@@ -104,6 +104,7 @@ export const ICON_MANIFEST = {
   languages: 'lucide:languages',
   check: 'lucide:check',
   'check-circle': 'lucide:circle-check',
+  'check-square': 'lucide:square-check',
   plus: 'lucide:plus',
   minus: 'lucide:minus',
   pencil: 'lucide:pencil',

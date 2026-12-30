@@ -4,12 +4,11 @@
  * full spell text in a side drawer, so the list keeps its place. Spells a feature always prepares are shown as
  * greyed out with their source (always prepared, other choices).
  */
-import { EntryNotice } from '../../content/SrdNotice';
 import { useMemo, useState } from 'react';
 import OptionCard from '../../base/OptionCard';
 import { useWizardFilter } from '../../base/wizard/WizardSearch';
 import Icon from '../../base/Icon';
-import RulesText from '../../base/RulesText';
+import { later } from '../../base/Later';
 import SegmentedControl from '../../base/SegmentedControl';
 import SearchField from '../../base/SearchField';
 import DetailDrawer from '../../base/DetailDrawer';
@@ -21,10 +20,12 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/characters';
-import { spellEffectFacts } from '../../content/valueFacts';
 import type { RulesLabels } from '../labels';
 import SpellPicture, { spellLevelLabel, spellSubtitle } from '../SpellPicture';
 import { compareLabels } from '../../../lib/ui/collate';
+
+/** Reads what the spell does from its text, which only an opened drawer needs */
+const SpellDetails = later(() => import('./SpellDetails'), { spinner: true });
 
 interface SpellPickerProps {
   slot: ChoiceSlot;
@@ -40,34 +41,6 @@ interface SpellPickerProps {
 }
 
 type LevelFilter = number | 'all';
-
-/** Full spell text for the detail drawer. */
-export function SpellDetails({ spell, labels, dictionary, caster }: { spell: ContentEntry<'spell'>; labels: RulesLabels; dictionary: TranslationDictionary; caster?: Parameters<typeof spellEffectFacts>[2] }) {
-  const t = dictionary.characterWizard.spellPicker;
-  const data = spell.data;
-  const components = data.components.join(', ') + (data.material ? ` (${labels.text(data.material)})` : '');
-  const facts: Array<[string, string]> = [
-    [t.castingTime, labels.text(data.castingTime)],
-    [t.range, labels.text(data.range)],
-    [t.duration, labels.text(data.duration)],
-    ...spellEffectFacts(spell, dictionary, caster),
-  ];
-  return (
-    <div className="space-y-4">
-      <dl className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3">
-        {facts.map(([term, value]) => (
-          <div key={term} className="rounded-lg border border-line-subtle bg-surface-sunken px-3 py-2">
-            <dt className="text-2xs uppercase tracking-wide text-fg-muted">{term}</dt>
-            <dd className="text-xs font-semibold text-fg">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="text-2xs text-fg-muted">{formatMessage(t.components, { components })}</p>
-      <RulesText text={labels.text(spell.description)} />
-      <EntryNotice dictionary={dictionary} entry={spell} />
-    </div>
-  );
-}
 
 export default function SpellPicker({ slot, picks, onChange, content, labels, dictionary, takenBy, kept }: SpellPickerProps) {
   const t = dictionary.characterWizard.spellPicker;

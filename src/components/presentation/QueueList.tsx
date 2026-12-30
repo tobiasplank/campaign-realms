@@ -2,6 +2,7 @@
 import ActionMenu from '../base/ActionMenu';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/presentation';
+import { titleOf } from '../../lib/presentation/albums';
 import type { OpenPicture } from '../../lib/presentation/store';
 import { formatMessage } from '../../lib/ui/format';
 import ParchmentPicture from './ParchmentPicture';
@@ -20,7 +21,7 @@ export default function QueueList({ pictures, shownId, actions, t }: Props) {
   return (
     <ol className="space-y-1">
       {pictures.map((picture, index) => {
-        const name = picture.payload.line ?? t.unnamed;
+        const name = titleOf(picture.payload) ?? t.unnamed;
         const shown = picture.id === shownId;
         return (
           <li key={picture.id} className="realm-table-row" data-shown={shown || undefined}>

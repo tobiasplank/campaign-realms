@@ -26,6 +26,7 @@ import Tabs, { panelId, tabPanelProps, type TabItem } from '../../base/Tabs';
 import { useAllTranslations } from '../../../i18n/useAllTranslations';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/sheetSearch';
+import type { SpellbookTabProps } from './SpellbookTab';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterStorySection } from '../../../lib/rules/srd521/parse';
@@ -47,6 +48,9 @@ import { companionSearchNames, useMonsterIndex } from './useCreatureNames';
 import type { Companion } from '../../../lib/rules/srd521/companions';
 import { summonSpellOf, type SummonSpell } from '../../../lib/play/summons';
 import { hasSpells, sheetSpellRefs } from '../../../lib/rules/srd521/featureSpells';
+import type { SheetPersona } from './PersonaTab';
+import type { CreatureEntryTerms } from './searchIndex';
+import { COMPANION_PLAY_LIMITS } from '../../../lib/play/companions';
 import type { SpellbookEdit } from './CopySpell';
 
 // Loaded when they are shown (fix plan S8)
@@ -107,12 +111,20 @@ interface CharacterSheetTabsProps {
   companionEdit?: CompanionEdit;
   /** The owner may copy spells into a spellbook */
   spellbookEdit?: SpellbookEdit;
+  /** Prepared spells change only after a rest (campaign rule); `open` leads to the choices while one waits for an answer */
+  restOnly?: SpellbookTabProps['restOnly'];
   /** Gold and items from the campaign's inventory ledger */
   inventory?: InventoryLedgerView | null;
   /** Tabs left out (other members' view of a character: no persona, no inventory) */
   hiddenTabs?: readonly SheetTab[];
   /** Another action in the Companions tab; shows the tab without companions too (DM roles: assign a companion) */
   companionAction?: ReactNode;
+  /** NPC pages: story and notes of the persona tab */
+  persona?: SheetPersona;
+  /** NPCs with a stat block: its entries in place of the actions of a class */
+  creature?: { actions: ReactNode; entries: readonly CreatureEntryTerms[]; /** Above the inventory */ gear?: ReactNode };
+  /** The tab shown first, when it isn't the first there is */
+  start?: SheetTab;
 }
 
 /** Phones and tablets: no keyboard to name a shortcut for */
@@ -124,7 +136,7 @@ const watchTouch = (changed: () => void) => {
 };
 
 export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
-  const { sheet, build, story, notes, references, content, labels, dictionary, lang, userId, roller, play, toolbar, companions = [], companionEdit, spellbookEdit, inventory = null, portrait, hiddenTabs, companionAction } = props;
+  const { sheet, build, story, notes, references, content, labels, dictionary, lang, userId, roller, play, toolbar, companions = [], companionEdit, spellbookEdit, restOnly, inventory = null, portrait, hiddenTabs, companionAction, persona, creature } = props;
   const t = dictionary.characters.sheet;
   const s = dictionary.sheetSearch;
   const touch = useSyncExternalStore(watchTouch, () => window.matchMedia(TOUCH).matches, () => false);
@@ -151,7 +163,8 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
     [sheet, hasCompanions, itemSpells, hiddenTabs],
   );
   const monsterIndex = useMonsterIndex(companions.length > 0 || summons.length > 0);
-  const [active, setActive] = useState<SheetTab>('abilities');
+  const start = props.start && available.includes(props.start) ? props.start : available[0];
+  const [active, setActive] = useState<SheetTab>(start);
   const [query, setQuery] = useState('');
   // The tab before the search moved away from it; restored when the query is cleared
   const before = useRef<SheetTab | null>(null);
@@ -161,17 +174,17 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
 
   // Follow the hash on load and on back and forward
   useEffect(() => {
-    const sync = () => setActive(tabFromHash(available) ?? 'abilities');
+    const sync = () => setActive(tabFromHash(available) ?? start);
     sync();
     window.addEventListener('hashchange', sync);
     return () => window.removeEventListener('hashchange', sync);
-  }, [available]);
+  }, [available, start]);
 
   const show = useCallback((tab: SheetTab) => {
     setActive(tab);
     // replaceState keeps the history short and doesn't scroll to an element
-    window.history.replaceState(window.history.state, '', tab === 'abilities' ? window.location.pathname + window.location.search : `#${tab}`);
-  }, []);
+    window.history.replaceState(window.history.state, '', tab === start ? window.location.pathname + window.location.search : `#${tab}`);
+  }, [start]);
 
   const select = (tab: SheetTab) => {
     before.current = null;
@@ -217,9 +230,10 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
       playNotes: play?.state.notes,
       limits: play?.limits ?? playLimits(sheet, content, null),
       locales,
+      creature: creature?.entries,
       companions: [...companions, ...summons].map((companion) => ({ id: companion.id, names: companionSearchNames(companion, monsterIndex), notes: play?.state.companions?.[companion.id]?.notes ?? '' })),
     });
-  }, [searching, buildSheetIndex, languages, sheet, content, build, story, notes, play?.state.notes, play?.state.companions, play?.limits, labels, lang, references, companions, summons, monsterIndex]);
+  }, [searching, buildSheetIndex, languages, sheet, content, build, story, notes, play?.state.notes, play?.state.companions, play?.limits, labels, lang, references, companions, summons, monsterIndex, creature?.entries]);
   const result = useMemo(() => (index ? searchSheet(index, query, lang) : EMPTY_RESULT), [index, query, lang]);
   const total = [...result.tabCounts.values()].reduce((sum, count) => sum + count, 0);
 
@@ -304,8 +318,8 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
           ) : (
             <>
               {toolbar && ROLL_TABS.has(active) && <div className="pt-4">{toolbar}</div>}
-              {panel('abilities', <AbilitiesTab sheet={sheet} labels={labels} dictionary={dictionary} lang={lang} userId={userId} roller={roller} />)}
-              {panel('actions', <ActionsTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} roller={roller} play={play} />)}
+              {available.includes('abilities') && panel('abilities', <AbilitiesTab sheet={sheet} labels={labels} dictionary={dictionary} lang={lang} userId={userId} roller={roller} />)}
+              {available.includes('actions') && panel('actions', creature ? creature.actions : <ActionsTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} roller={roller} play={play} inventory={inventory} />)}
               {available.includes('spells') && panel('spells', <SpellbookTab
                     sheet={sheet}
                     build={build}
@@ -316,13 +330,16 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
                     roller={roller}
                     play={play}
                     spellbookEdit={spellbookEdit}
+                    restOnly={restOnly}
                     onSummon={(spell) => {
                       setSummonRequest({ spell, id: Date.now() });
                       select('companions');
                     }}
                   />)}
-              {panel(
+              {available.includes('inventory') && panel(
                 'inventory',
+                <>
+                {creature?.gear}
                 <InventoryTab
                   sheet={sheet}
                   content={content}
@@ -364,9 +381,10 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
                         }
                       : undefined
                   }
-                />,
+                />
+                </>,
               )}
-              {panel('features', <FeaturesTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} />)}
+              {available.includes('features') && panel('features', <FeaturesTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} />)}
               {panel(
                 'persona',
                 <PersonaTab
@@ -376,7 +394,8 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
                   notes={notes}
                   labels={labels}
                   dictionary={dictionary}
-                  playNotes={play ? { value: play.state.notes ?? '', onChange: (value) => play.onChange(setPlayNotes(play.state, value)) } : undefined}
+                  playNotes={play ? { value: play.state.notes ?? '', onChange: (value) => play.onChange(setPlayNotes(play.state, value)), ...(sheet.creature ? { max: COMPANION_PLAY_LIMITS.notes } : {}) } : undefined}
+                  persona={persona}
                 />,
               )}
               {available.includes('companions') &&

@@ -18,7 +18,8 @@ import Icon from '../../base/Icon';
 import SearchField from '../../base/SearchField';
 import RollButton from './RollButton';
 import TextField from '../../base/TextField';
-import StatBlock, { formatChallengeRating } from '../../content/StatBlock';
+import StatBlock from '../../content/StatBlock';
+import { formatChallengeRating } from '../../content/statBlockLines';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
@@ -63,7 +64,7 @@ const PICKER_LIMIT = 40;
 export interface CompanionEdit {
   /** Stores the new list in the sheet */
   save: (next: Companion[]) => Promise<void>;
-  /** The character plays in a campaign: the DM approves the change */
+  /** The character plays in a campaign: a new companion waits for a DM role */
   needsApproval: boolean;
 }
 

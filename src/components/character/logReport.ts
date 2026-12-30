@@ -15,6 +15,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import { buildChanges, enrichLog, type LogDetails, type LogSlotChange } from '../../lib/campaign/logs';
 import { resolveBuild, type ResolvedBuild } from '../../lib/rules/srd521/choices';
 import { hasRuleConflicts, type ConformRules } from '../../lib/rules/srd521/conform';
+import { withoutAllowed, type Allowance } from '../../lib/characters/allowances';
 import type { RulesContent } from '../../lib/rules/srd521/content';
 import type { CharacterSheetSection } from '../../lib/rules/srd521/parse';
 import { validateResolved, type RulesOptions } from '../../lib/rules/srd521/validate';
@@ -35,6 +36,8 @@ export interface SheetReport {
   options: RulesOptions;
   /** The campaign's character rules; null when the saving view enforced them itself */
   conform: ConformRules | null;
+  /** What a DM role allows on the sheet is no violation */
+  allowed: readonly Allowance[];
 }
 
 const FIELD_KINDS = { class: 'class', species: 'species', background: 'background', multiclass: 'class' } as const;
@@ -59,7 +62,7 @@ function slotTitle(id: string, resolved: ResolvedBuild[], labels: RulesLabels, d
 
 /** Details and severity of a saved sheet */
 export function sheetReport(report: Omit<SheetReport, 'campaignId' | 'logId' | 'identity'>): { severity: 'error' | 'warning'; details: LogDetails } {
-  const { before, after, content, labels, dictionary, options, conform } = report;
+  const { before, after, content, labels, dictionary, options, conform, allowed } = report;
   const resolvedAfter = resolveBuild(after.build, content);
   const resolvedBefore = before ? resolveBuild(before.build, content) : null;
   const raw = buildChanges(before?.build ?? null, after.build);
@@ -69,7 +72,7 @@ export function sheetReport(report: Omit<SheetReport, 'campaignId' | 'logId' | '
     removed: slotNames(change.id, change.removed, resolvedBefore, labels),
   }));
 
-  const issues = validateResolved(resolvedAfter, content, options)
+  const issues = withoutAllowed(validateResolved(resolvedAfter, content, options), resolvedAfter, allowed)
     .filter((issue) => issue.severity === 'error')
     .map((issue) => labels.issue(issue));
   if (conform && hasRuleConflicts(after.build, conform)) issues.unshift(dictionary.campaignLogs.issues.ruleConflict);

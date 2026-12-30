@@ -21,10 +21,11 @@
  *
  * Names are decrypted in the browser; the server sees ids only.
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Icon, { type IconName } from '../../base/Icon';
+import { later } from '../../base/Later';
 import { KeptArea, PlaceholderBar, PlaceholderRows } from '../../base/Placeholder';
 import UserAvatar from '../../base/UserAvatar';
 import { usePortraitUrl } from '../../character/usePortraitUrl';
@@ -34,6 +35,7 @@ import { useSrdPicture } from '../../../lib/srd/useSrdPicture';
 import type { PortraitRef } from '../../../lib/rules/srd521/parse';
 import IdentityGate from '../../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/base';
 import '../../../i18n/parts/dashboards';
 import '../../../i18n/parts/identity';
 import '../../../i18n/parts/logs';
@@ -42,32 +44,37 @@ import type { Identity } from '../../../lib/crypto/identity';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import { campaignCharacterPath, campaignProposalPath, characterEditPath, characterPath } from '../../../lib/characters/paths';
+import { playersUnread } from '../../../lib/campaign/playersUnread';
 import { openCharacterCards, type CardSummary } from '../../../lib/campaign/characterCards';
 import { attentionCount, groupLogEntries, logGroupTarget, type LogGroup, type TargetContext } from '../../../lib/campaign/dashboard';
 import { campaignLogsPath } from '../../../lib/campaign/paths';
 import { DEFAULT_LOG_FILTER, loadLogPage, logReader, logText, type LogEntry, type LogSeverity } from '../../../lib/campaign/logs';
 import type { AttentionCharacter, CampaignAttention } from '../../../lib/campaign/players';
 import { sessionReadiness, type PlayerReadiness } from '../../../lib/campaign/readiness';
-import { acceptPartyRequest, leaveParty } from '../../../lib/campaign/parties';
+import { AlreadyDecidedError } from '../../../lib/campaign/alreadyDecided';
+import { acceptPartyRequest, declinePartyRequest } from '../../../lib/campaign/parties';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
-import { approvalState, approvalTarget, openGrantedSection } from '../../../lib/characters/sharing';
-import { addLedgerEntry, entryForRequest, openRequests, rejectRequest, type OpenRequest } from '../../../lib/campaign/advancements';
-import { loadAdvancementRequests, loadLedger, notifyAdvancement, updateLedger, type OpenLedger } from '../../../lib/campaign/advancementStore';
-import { xpForLevel } from '../../../lib/rules/srd521/advancement';
-import { uuidV7 } from '../../../lib/crypto/campaignContent';
+import { openRequests, type OpenRequest } from '../../../lib/campaign/advancements';
+import { answerAdvancement as decideAdvancement } from '../../../lib/campaign/answerAdvancement';
+import { loadAdvancementRequests, loadLedger, type OpenLedger } from '../../../lib/campaign/advancementStore';
+import { countsAtOnce, type CampaignCharacterRules } from '../../../lib/campaign/rules';
+import { LevelUnknownError } from '../../../lib/campaign/trustedEntries';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
+import { needsYou, onNeedsYou } from '../../../lib/ui/needsYou';
 import { showToast } from '../../../lib/ui/toast';
 import { usePartyData } from '../workspace/usePartyData';
-import { loadWiki } from '../../../lib/wiki/store';
 import { fetchWikiReads, markWikiRead, newWikiEntries } from '../../../lib/wiki/reads';
-import { wikiTitlesOf } from '../../../lib/wiki/titles';
 import { useLogNpcNames, useLogTitles } from '../logs/useLogTitles';
 import { useEncounterTitles } from '../../encounters/useEncounterTitles';
 import { campaignPath, textBoardPath } from '../../../lib/campaign/invites';
 import { fetchWire, type ErrorFactory } from '../../../lib/api/client';
 import { arr, looseObject, nullable, obj, raw, str, type Parser } from '../../../lib/api/wire';
 import '../../../styles/campaign.css';
+import AttentionRow from './AttentionRow';
+import '../../../styles/dashboard.css';
+
+const RequestAnswer = later(() => import('./RequestAnswer'));
 
 interface CampaignDashboardProps {
   lang: Locale;
@@ -75,6 +82,7 @@ interface CampaignDashboardProps {
   campaignId: string;
   campaignPublicId: string;
   isDm: boolean;
+  advancement: Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>;
   /** Codex module on: show new wiki entries */
   codex: boolean;
   /** Encounters module on: encounter rows lead to the encounters page */
@@ -84,6 +92,7 @@ interface CampaignDashboardProps {
   records: CampaignCharacterRecord[];
 }
 
+const OwnNeeds = later(() => import('./OwnNeeds'));
 
 const ATTENTION_TABLES = ['campaign_party_members', 'characters', 'character_approvals', 'character_proposals', 'campaign_messages', 'campaign_content', 'campaign_inventory_entries'] as const;
 const LOG_TABLES = ['campaign_logs'] as const;
@@ -156,6 +165,19 @@ function Zone({ icon, title, drawing, count, action, children }: { icon: IconNam
       </div>
       {children}
     </section>
+  );
+}
+
+/** Text of a news row with its category and time: beside it, on phones below it, so the text keeps the row's width */
+function NewsText({ meta, time, children }: { meta: string; time?: ReactNode; children: ReactNode }) {
+  return (
+    <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3">
+      <span className="min-w-0 text-sm text-fg sm:flex-1">{children}</span>
+      <span className="flex shrink-0 flex-wrap gap-x-3 text-2xs text-fg-muted">
+        <span>{meta}</span>
+        {time}
+      </span>
+    </span>
   );
 }
 
@@ -240,34 +262,6 @@ function DashboardPlaceholder({ props, dictionary }: { props: CampaignDashboardP
         </DashboardZone>
       ))}
     </div>
-  );
-}
-
-/** One open item: text, optional details link and answer buttons */
-function AttentionRow({ icon, text, meta, href, linkLabel, children }: { icon: IconName; text: ReactNode; meta?: string; href?: string; linkLabel?: string; children?: ReactNode }) {
-  return (
-    <li className="flex flex-wrap items-center gap-3 rounded-lg border border-line-subtle bg-surface-sunken p-3">
-      <Icon name={icon} className="shrink-0 text-gold" />
-      <div className="min-w-0 flex-1">
-        {href ? (
-          <a href={href} className="text-sm text-fg hover:text-accent">
-            {text}
-          </a>
-        ) : (
-          <p className="text-sm text-fg">{text}</p>
-        )}
-        {meta && <p className="text-2xs text-fg-muted">{meta}</p>}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {children}
-        {href && linkLabel && (
-          <a href={href} className="realm-btn realm-btn--ghost realm-btn--sm">
-            <Icon name="arrow-right" />
-            {linkLabel}
-          </a>
-        )}
-      </div>
-    </li>
   );
 }
 
@@ -358,7 +352,7 @@ function ReadinessZone({ dictionary, lines, own, members, records, cards, campai
           {t.allReady}
         </p>
       ) : toFix.length === 0 ? null : (
-        <ul className="space-y-1">
+        <ul className="realm-open-points">
           {toFix.map((line) => {
             const character = line.character;
             const issue = character?.issues[0];
@@ -366,21 +360,25 @@ function ReadinessZone({ dictionary, lines, own, members, records, cards, campai
             const text = !character || !issue ? t.noCharacter : formatMessage(t.issues[issue], { character: characterName(character.id) });
             const more = (character?.issues.length ?? 0) - 1;
             return (
-              <li key={line.userId} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+              <li key={line.userId} className="realm-open-point gap-2 text-xs">
                 <Icon name="hourglass" className="shrink-0 text-warning" />
-                <span className="font-semibold text-fg">{nameOf(line.userId)}</span>
-                <span className="min-w-0 flex-1 text-fg-secondary">
-                  {text}
-                  {more > 0 && <span className="text-fg-muted"> {formatMessage(t.more, { count: more })}</span>}
-                </span>
-                {issue === 'approval' && publicId && (
-                  <a href={campaignCharacterPath(campaignPublicId, publicId)} className="realm-details-link shrink-0">
-                    {t.review}
-                  </a>
-                )}
-                <button type="button" className="realm-details-link shrink-0" onClick={() => setSelected(line.userId)}>
-                  {t.howToFix}
-                </button>
+                <div className="realm-open-point__row">
+                  <span className="font-semibold text-fg">{nameOf(line.userId)}</span>
+                  <span className="min-w-0 text-fg-secondary sm:flex-1">
+                    {text}
+                    {more > 0 && <span className="text-fg-muted"> {formatMessage(t.more, { count: more })}</span>}
+                  </span>
+                  <span className="flex shrink-0 flex-wrap gap-x-4">
+                    {issue === 'approval' && publicId && (
+                      <a href={campaignCharacterPath(campaignPublicId, publicId)} className="realm-details-link">
+                        {t.review}
+                      </a>
+                    )}
+                    <button type="button" className="realm-details-link" onClick={() => setSelected(line.userId)}>
+                      {t.howToFix}
+                    </button>
+                  </span>
+                </div>
               </li>
             );
           })}
@@ -461,7 +459,7 @@ function ReadinessDetails({ line, name, t, when, characterName, publicIdOf, camp
         {line.ready && <span className="text-2xs font-semibold text-success">{t.ready}</span>}
       </p>
       {!line.ready && (
-        <ul className="space-y-1">
+        <ul className="realm-open-points">
           {!character && <ReadinessIssue text={t.noCharacter} fix={t.fix.noCharacter} />}
           {character?.issues.map((issue) => (
             <ReadinessIssue
@@ -481,13 +479,13 @@ function ReadinessDetails({ line, name, t, when, characterName, publicIdOf, camp
 
 function ReadinessIssue({ text, fix, href, linkLabel }: { text: string; fix: string; href?: string; linkLabel?: string }) {
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <div className="min-w-0 flex-1">
+    <li className="realm-open-point__row">
+      <div className="min-w-0 sm:flex-1">
         <p className="text-xs text-fg">{text}</p>
         <p className="text-2xs text-fg-muted">{fix}</p>
       </div>
       {href && linkLabel && (
-        <a href={href} className="realm-btn realm-btn--ghost realm-btn--sm">
+        <a href={href} className="realm-btn realm-btn--ghost realm-btn--sm realm-open-point__link">
           <Icon name="arrow-right" />
           {linkLabel}
         </a>
@@ -502,6 +500,8 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   const { campaignId, campaignPublicId, isDm, records } = props;
 
   const [cards, setCards] = useState<Map<string, CardSummary>>(new Map());
+  /** Null while the cards are read */
+  const [cardsRead, setCardsRead] = useState<boolean | null>(null);
   const [attention, setAttention] = useState<CampaignAttention | null>(null);
   const [presence, setPresence] = useState<Map<string, string> | null>(null);
   const [waiting, setWaiting] = useState<AttentionCharacter[]>([]);
@@ -524,16 +524,24 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   /** Log entries marked read after the window start */
   const [readIds, setReadIds] = useState<Set<string>>(new Set());
   const [wikiTitles, setWikiTitles] = useState<Map<string, string>>(new Map());
-  /** Characters the server lists as unapproved whose approval still holds (null while checking) */
+  /** Characters the server lists as unapproved that wait for nobody after all (null while checking) */
   const [stillApproved, setStillApproved] = useState<Set<string> | null>(null);
   /** DM roles: characters whose answers say more than yes to everything (null while checking) */
   const [toRead, setToRead] = useState<Set<string> | null>(null);
   const parties = usePartyData(campaignId, identity, props.lang);
+  // Rolls and offers for own characters: the workspace watches them on every page (OwnRolls.tsx, OwnOffers.tsx)
+  const own = useSyncExternalStore(onNeedsYou, needsYou);
 
   useEffect(() => {
     void openCharacterCards(campaignId, records, identity)
-      .then(setCards)
-      .catch((err) => console.warn('[dashboard] Opening character cards failed:', err));
+      .then((opened) => {
+        setCards(opened);
+        setCardsRead(true);
+      })
+      .catch((err) => {
+        console.warn('[dashboard] Opening character cards failed:', err);
+        setCardsRead(false);
+      });
   }, [campaignId, records, identity]);
 
   // The visit is recorded once; live updates reuse the same window
@@ -566,7 +574,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
     if (isDm) {
       void (async () => {
         const keys = await ensureCampaignKeys(campaignId, identity);
-        const [loaded, open] = await Promise.all([loadLedger(campaignId, keys, identity), loadAdvancementRequests(campaignId, keys)]);
+        const [loaded, open] = await Promise.all([loadLedger(campaignId, keys, identity), loadAdvancementRequests(campaignId, keys, identity)]);
         if (!active) return;
         setLedger(loaded);
         setRequests(open);
@@ -604,7 +612,8 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
     if (!props.codex) return;
     let active = true;
     void (async () => {
-      const keys = await ensureCampaignKeys(campaignId, identity);
+      // What opens the wiki is large, and the page stands without it
+      const [{ loadWiki }, { wikiTitlesOf }, keys] = await Promise.all([import('../../../lib/wiki/store'), import('../../../lib/wiki/titles'), ensureCampaignKeys(campaignId, identity)]);
       const [wiki, reads] = await Promise.all([loadWiki(campaignId, keys, identity), fetchWikiReads(campaignId)]);
       if (!active) return;
       const ids = newWikiEntries(wiki.items, wiki.comments, reads, props.userId);
@@ -623,33 +632,23 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
     };
   }, [campaignId, identity, props.codex, props.userId, attentionRun]);
 
-  // The server matches approvals by sheet revision only; re-encrypting a sheet
-  // (key rotation) makes a new revision with the same content, which the
-  // approval still covers. Check each listed sheet here like the character page.
+  // The server only knows which sheets have no approval of exactly their revision;
+  // which of them wait for a DM role is decided here (settledSheets.ts)
   useEffect(() => {
     if (!attention) return;
     let active = true;
     void (async () => {
-      const items = [...attention.unapproved, ...waiting];
-      if (items.length === 0) return new Set<string>();
-      const keys = await ensureCampaignKeys(campaignId, identity);
-      const held = new Set<string>();
-      await Promise.all(
-        items.map(async (item) => {
-          const record = records.find((entry) => entry.id === item.characterId);
-          if (!record || record.approvals.length === 0) return;
-          const sheet = await openGrantedSection(record.id, 'sheet', record.sections.sheet, record.owner.signingKeys, keys);
-          if (sheet.ok && (await approvalState(approvalTarget(record), sheet.plaintext)).kind === 'approved') held.add(record.id);
-        }),
-      );
-      return held;
+      const ids = new Set([...attention.unapproved, ...waiting].map((item) => item.characterId));
+      if (ids.size === 0) return new Set<string>();
+      const [keys, { settledCharacters }] = await Promise.all([ensureCampaignKeys(campaignId, identity), import('../../../lib/characters/settledSheets')]);
+      return settledCharacters(campaignId, records.filter((record) => ids.has(record.id)), keys, identity);
     })()
       .then((held) => {
         if (!active) return;
         setStillApproved(held);
-        // The players badge counts the same server list; take these out there too
-        const settled = attention.unapproved.filter((item) => held.has(item.characterId)).length;
-        window.dispatchEvent(new CustomEvent('realm:ribbon-badge', { detail: { area: 'players', settled } }));
+        // The server can't judge the sheets for the menu's badge; here they are counted
+        const sheets = attention.unapproved.filter((item) => !held.has(item.characterId)).length;
+        window.dispatchEvent(new CustomEvent('realm:ribbon-badge', { detail: { area: 'players', open: attention.partyRequests.length + attention.itemRequests.length + sheets } }));
       })
       .catch((err) => {
         console.warn('[dashboard] Checking approvals failed:', err);
@@ -725,7 +724,8 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   const time = new Intl.DateTimeFormat(props.lang, { dateStyle: 'medium', timeStyle: 'short' });
   const when = (iso: string) => time.format(new Date(iso));
 
-  const advancement = ledger && !ledger.unreadable ? openRequests(ledger.ledger, requests, owners) : [];
+  // What counts without an answer asks for none; the DM pages take it over (TrustedEntriesAutomat)
+  const advancement = ledger && !ledger.unreadable ? openRequests(ledger.ledger, requests, owners).filter((entry) => !countsAtOnce(props.advancement, entry.request)) : [];
 
   /** Runs an answer with a busy marker on its row and a toast on failure */
   const answer = async (key: string, work: () => Promise<void>, done: string) => {
@@ -735,8 +735,14 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
       showToast(done);
       setAttentionRun((count) => count + 1);
     } catch (err) {
+      if (err instanceof AlreadyDecidedError) {
+        showToast(dictionary.ui.alreadyDecided, 'info');
+        setAttentionRun((count) => count + 1);
+        return;
+      }
       console.error('[dashboard] Answering failed:', err);
-      showToast(t.answerFailed, 'danger');
+      if (err instanceof LevelUnknownError) showToast(t.levelUnknown, 'warning');
+      else showToast(t.answerFailed, 'danger');
     } finally {
       setBusy(null);
     }
@@ -748,23 +754,18 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
       async () => {
         if (!ledger) return;
         const keys = await ensureCampaignKeys(campaignId, identity);
-        const startXp = (id: string) => xpForLevel(cards.get(id)?.level ?? 1);
-        const next = await updateLedger(campaignId, keys, identity, ledger, (current) =>
-          accepted ? addLedgerEntry(current, entryForRequest(request, uuidV7(), new Date().toISOString()), startXp) : rejectRequest(current, request.id),
-        );
-        setLedger(next);
-        if (accepted) void notifyAdvancement(campaignId, request.request.kind === 'xp' ? 'xp_awarded' : 'level_granted', [request.request.characterId]);
+        setLedger(await decideAdvancement({ campaignId, identity, keys, ledger }, request, accepted, cards.get(request.request.characterId)?.level));
       },
       accepted ? t.accepted : t.declined,
     );
 
-  // Rows the browser checks wait for that, so none flashes up for nothing
+  // Rows the browser checks wait for that, so none flashes up for nothing; without the characters it can't be made
   const open: CampaignAttention | null = attention && {
     ...attention,
-    unapproved: stillApproved ? attention.unapproved.filter((item) => !stillApproved.has(item.characterId)) : [],
+    unapproved: stillApproved && !playersUnread() ? attention.unapproved.filter((item) => !stillApproved.has(item.characterId)) : [],
     proposals: isDm ? attention.proposals.filter((item) => toRead?.has(item.characterId)) : attention.proposals,
   };
-  const total = open ? attentionCount(open, advancement.length) : 0;
+  const total = (open ? attentionCount(open, advancement.length) : 0) + own.length;
 
   const cardNames = new Map([...npcNames, ...[...cards].flatMap(([id, card]) => (card.name ? [[id, card.name] as const] : []))]);
   const reader = logReader(props.userId, isDm, records);
@@ -829,6 +830,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   const showAttention = attentionFailed || total > 0;
   const checked = attentionFailed || (attention !== null && stillApproved !== null && toRead !== null);
   const zone = { props, dictionary };
+  const answering = { cards, cardsRead, records, disabled: busy !== null, dictionary };
 
   return (
     <div className={ZONES_CLASS}>
@@ -837,7 +839,8 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
         {showAttention && (
         <Zone drawing={1} icon="bell" title={t.attention.heading} count={total}>
           {attentionFailed && <Alert tone="danger">{t.loadFailed}</Alert>}
-          {open && total > 0 && (
+          {own.length > 0 && <OwnNeeds rows={own} />}
+          {open && total > own.length && (
             <ul className="space-y-2">
               {open.partyRequests.map((request) => {
                 const key = `${request.partyId}:${request.characterId}`;
@@ -848,25 +851,13 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
                     text={formatMessage(t.attention.partyRequest, { character: characterName(request.characterId), party: partyName(request.partyId) })}
                     meta={when(request.createdAt)}
                   >
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      icon="check"
+                    <RequestAnswer
+                      {...answering}
+                      characterId={request.characterId}
                       busy={busy === key}
-                      disabled={busy !== null}
-                      onClick={() => void answer(key, () => acceptPartyRequest(campaignId, request.partyId, request.characterId), t.accepted)}
-                    >
-                      {t.accept}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      icon="close"
-                      disabled={busy !== null}
-                      onClick={() => void answer(key, () => leaveParty(campaignId, request.partyId, request.characterId), t.declined)}
-                    >
-                      {t.decline}
-                    </Button>
+                      onAccept={() => void answer(key, () => acceptPartyRequest(campaignId, request.partyId, request.characterId), t.accepted)}
+                      onDecline={() => void answer(key, () => declinePartyRequest(campaignId, request.partyId, request.characterId), t.declined)}
+                    />
                   </AttentionRow>
                 );
               })}
@@ -880,12 +871,13 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
                   })}
                   meta={[request.request.reason, when(request.createdAt)].filter(Boolean).join(' · ')}
                 >
-                  <Button size="sm" variant="primary" icon="check" busy={busy === request.id} disabled={busy !== null} onClick={() => void answerAdvancement(request, true)}>
-                    {t.accept}
-                  </Button>
-                  <Button size="sm" variant="ghost" icon="close" disabled={busy !== null} onClick={() => void answerAdvancement(request, false)}>
-                    {t.decline}
-                  </Button>
+                  <RequestAnswer
+                    {...answering}
+                    characterId={request.request.characterId}
+                    busy={busy === request.id}
+                    onAccept={() => void answerAdvancement(request, true)}
+                    onDecline={() => void answerAdvancement(request, false)}
+                  />
                 </AttentionRow>
               ))}
               {open.itemRequests.map((item) => (
@@ -947,7 +939,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
             icon="clock"
             title={since ? t.since.heading : t.since.headingFirst}
             action={
-              <div className="flex flex-wrap gap-2">
+              <div className="-ml-4 flex flex-wrap gap-x-2 sm:ml-0">
                 <Button size="sm" variant="ghost" icon="check-check" busy={busy === 'read-all'} disabled={busy !== null} onClick={markAllRead}>
                   {t.since.markAllRead}
                 </Button>
@@ -978,11 +970,10 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
                   <Icon name="check" className="realm-dashboard-item__check" />
                 </button>
                 <a href={wikiNews.length === 1 ? `${codexHref}?entry=${wikiNews[0].code}` : `${codexHref}?new=1`} className="realm-dashboard-row min-w-0 flex-1">
-                  <span className="min-w-0 flex-1 text-sm text-fg">
+                  <NewsText meta={t.since.wikiCategory}>
                     {wikiNews.length === 1 ? t.since.wikiOne : formatMessage(t.since.wikiMany, { count: wikiNews.length })}
                     <span className="block truncate text-xs text-fg-muted">{wikiNewsTitles}</span>
-                  </span>
-                  <span className="shrink-0 text-2xs text-fg-muted">{t.since.wikiCategory}</span>
+                  </NewsText>
                   <Icon name="chevron-right" className="shrink-0 text-fg-faint" />
                 </a>
               </div>
@@ -998,11 +989,16 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
                         <Icon name="check" className="realm-dashboard-item__check" />
                       </button>
                       <a href={logGroupTarget(group, target)} className="realm-dashboard-row min-w-0 flex-1" onClick={() => markGroupRead(group)}>
-                        <span className="min-w-0 flex-1 text-sm text-fg">{groupText(group)}</span>
-                        <span className="shrink-0 text-2xs text-fg-muted">{logT.categories[group.category]}</span>
-                        <time className="shrink-0 text-2xs text-fg-faint" dateTime={group.latest}>
-                          {when(group.latest)}
-                        </time>
+                        <NewsText
+                          meta={logT.categories[group.category]}
+                          time={
+                            <time className="text-fg-faint" dateTime={group.latest}>
+                              {when(group.latest)}
+                            </time>
+                          }
+                        >
+                          {groupText(group)}
+                        </NewsText>
                         <Icon name="chevron-right" className="shrink-0 text-fg-faint" />
                       </a>
                     </li>

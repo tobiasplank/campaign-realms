@@ -1,0 +1,4 @@
+{
+  "parts": { "players": "patch", "character-sheet": "patch" },
+  "summary": "Show a rest or damage another member stored for an NPC on its open page at once"
+}

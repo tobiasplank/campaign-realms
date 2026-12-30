@@ -14,11 +14,13 @@ import Icon from '../base/Icon';
 import StatBlock from './StatBlock';
 import SrdNotice from './SrdNotice';
 import { spellEffectFacts, weaponFacts } from './valueFacts';
+import { wearersLine } from '../character/wearer';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/content';
 import '../../i18n/parts/library';
 import '../../i18n/parts/vocabulary';
+import '../../i18n/parts/wearers';
 import { campaignRef, localize, parseContentRef, parseLocalizedText, type LocalizedText } from '../../lib/srd/content';
 import { parseContentData, type CommonerGmData, type CommonerProfileData } from '../../lib/srd/schema';
 import { srdEntry } from '../../lib/srd/entries';
@@ -197,6 +199,12 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
             </div>
           ))}
         </dl>
+      )}
+      {item?.wearers && (
+        <p className="text-xs text-fg-secondary">
+          <span className="font-semibold">{dictionary.wearers.fact}: </span>
+          {wearersLine(item.wearers, dictionary, locale)}
+        </p>
       )}
       {language && (
         <dl className="space-y-1 text-xs">

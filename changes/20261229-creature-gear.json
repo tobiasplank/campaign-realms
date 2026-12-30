@@ -1,0 +1,5 @@
+{
+  "parts": { "players": "none", "encounters": "none" },
+  "summary": "Know which items an SRD monster carries and which attack it makes with them",
+  "reason": "Only the groundwork for the inventory of NPCs, no page uses it yet"
+}

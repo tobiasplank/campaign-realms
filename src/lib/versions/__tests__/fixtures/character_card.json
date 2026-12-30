@@ -27,5 +27,34 @@
       "level": 3,
       "art": "species-human-2"
     }
+  },
+  {
+    "name": "an NPC the assistant helped with, with a picture of the campaign",
+    "value": {
+      "version": 1,
+      "name": "Mira",
+      "portrait": {
+        "path": "00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000002.bin",
+        "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        "crop": {
+          "x": 0.1,
+          "y": 0,
+          "width": 0.5,
+          "height": 0.5
+        },
+        "cropTall": {
+          "x": 0.2,
+          "y": 0,
+          "width": 0.3,
+          "height": 0.8
+        },
+        "shared": true
+      },
+      "classLabel": "Fighter",
+      "speciesLabel": "Human",
+      "level": 3,
+      "art": "species-human-2",
+      "ai": "assisted"
+    }
   }
 ]

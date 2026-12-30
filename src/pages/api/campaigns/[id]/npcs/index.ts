@@ -4,12 +4,13 @@
  */
 import type { APIRoute } from 'astro';
 import { json } from '../../../../../lib/http';
-import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../../lib/characters/server';
+import { answerLoad, characterRequest, characterWriteError, errorResponse, UUID } from '../../../../../lib/characters/server';
 import { loadCampaignNpcs } from '../../../../../lib/npcs/server';
 
 /**
  * NPC characters of a campaign (plan 20261211_plan_phaseP2e_npcs).
- * GET  the NPCs the caller may see, with sections, grants and signer keys.
+ * GET  the NPCs the caller may see, with sections, grants and signer keys;
+ *      `?story=unchecked` only those whose story a DM role has yet to look at.
  * POST a DM role creates an NPC (public.create_npc); the client then saves
  *      card and story through /npcs/<npcId>.
  */
@@ -18,7 +19,9 @@ export const GET: APIRoute = async (context) => {
   if (request instanceof Response) return request;
   const campaignId = context.params.id ?? '';
   if (!UUID.test(campaignId)) return errorResponse('invalidRequest', 400, request.locale);
-  return json({ success: true, ...(await loadCampaignNpcs(request.supabase, campaignId, request.userId)) });
+  const story = context.url.searchParams.get('story');
+  if (story !== null && story !== 'unchecked') return errorResponse('invalidRequest', 400, request.locale);
+  return answerLoad(request.locale, async () => json({ success: true, ...(await loadCampaignNpcs(request.supabase, campaignId, request.userId, { uncheckedOnly: story === 'unchecked' })) }));
 };
 
 export const POST: APIRoute = async (context) => {

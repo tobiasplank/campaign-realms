@@ -3,9 +3,10 @@
  * Character wizard for an existing own character.
  */
 import WizardLayout from '../../../layouts/WizardLayout.astro';
-import CharacterWizard from '../../../components/character/wizard/CharacterWizard';
-import { characterPage, loadOwnCharacters, loadWizardCampaign } from '../../../lib/characters/server';
-import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
+import SheetUnread from '../../../components/character/SheetUnread.astro';
+import OwnCharacterWizard from '../../../components/character/wizard/OwnCharacterWizard';
+import { characterPage } from '../../../lib/characters/server';
+import { pageRead, readForEditing } from '../../../lib/characters/pages';
 import { characterPath, isCharacterPublicId } from '../../../lib/characters/paths';
 import { SOURCE_PARTS } from '../../../lib/srd/rulesFiles';
 import { pageRulesFiles } from '../../../lib/srd/rulesFilesServer';
@@ -19,22 +20,26 @@ if (page instanceof Response) return page;
 const { publicId } = Astro.params;
 if (!isCharacterPublicId(publicId)) return new Response(null, { status: 404 });
 
-const [record] = await loadOwnCharacters(page.supabase, page.userId, { sections: CHARACTER_SECTIONS, publicId });
-if (!record) return new Response(null, { status: 404 });
+// A draft started from a campaign keeps `?campaign=`; assigned characters stay where they are.
+const loaded = await pageRead(Astro, () => readForEditing(page.supabase, page.userId, publicId, Astro.url.searchParams.get('campaign')));
+if (loaded && !loaded.value) return new Response(null, { status: 404 });
+const own = loaded?.value;
 
 const locale = Astro.locals.locale || resolveLocale(Astro);
-// A draft started from a campaign keeps `?campaign=`; assigned characters stay where they are.
-const [rulesFiles, campaign, assigned] = await Promise.all([
-  pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS),
-  record.campaignId ? Promise.resolve(null) : loadWizardCampaign(page.supabase, page.userId, Astro.url.searchParams.get('campaign')),
-  // Rules of the campaign the character plays in: saved sheets are checked for the campaign log
-  record.campaignId ? page.supabase.from('campaigns').select('id, title, character_rules').eq('id', record.campaignId).maybeSingle() : Promise.resolve(null),
-]);
-const assignedRules = assigned?.data ? parseCharacterRules(assigned.data.character_rules) : null;
+const rulesFiles = await pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS);
+// Rules of the campaign the character plays in: saved sheets are checked for the campaign log
+const assigned = own?.campaign;
+const assignedRules = assigned ? parseCharacterRules(assigned.character_rules) : null;
 // The campaign it plays in: its sharing toggles are a step of the wizard
-const assignedCampaign = assigned?.data ? { id: assigned.data.id, title: assigned.data.title } : null;
+const assignedCampaign = assigned ? { id: assigned.id, title: assigned.title } : null;
 ---
 
-<WizardLayout wide title={`${t('characterWizard.editTitle')} | ${t('nav.brand')}`}>
-  <CharacterWizard client:only="react" lang={locale} userId={page.userId} rulesFiles={rulesFiles} record={record} campaign={campaign} assignedRules={assignedRules} assignedCampaign={assignedCampaign} cancelHref={characterPath(record.publicId)} />
-</WizardLayout>
+{
+  own ? (
+    <WizardLayout wide title={`${t('characterWizard.editTitle')} | ${t('nav.brand')}`}>
+      <OwnCharacterWizard client:only="react" lang={locale} userId={page.userId} rulesFiles={rulesFiles} record={own.record} campaign={own.startedFrom} assignedRules={assignedRules} assignedCampaign={assignedCampaign} cancelHref={characterPath(own.record.publicId)} />
+    </WizardLayout>
+  ) : (
+    <SheetUnread />
+  )
+}

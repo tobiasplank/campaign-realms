@@ -354,7 +354,7 @@
     --color-realm-amber: var(--realm-gold-light);
     --color-realm-bronze: var(--realm-gold-dark);
 
-    /* Session timer bar under the navbar: theme color while plenty of time is left,
+    /* Session timer bar at the top of the page: green while plenty of time is left,
        then amber from half the time, red for the last 15 percent */
     --realm-session-bar-start: var(--realm-switch-on);
     --realm-session-bar-mid: #d09a35;
@@ -1626,15 +1626,6 @@
   50% { background-position: 100% 40%; }
   100% { background-position: 30% 100%; }
 }
-@keyframes realm-session-bar {
-  0% { transform: scaleX(1); background: var(--realm-session-bar-start); }
-  45% { background: var(--realm-session-bar-start); }
-  55% { background: var(--realm-session-bar-mid); }
-  80% { background: var(--realm-session-bar-mid); }
-  88% { background: var(--realm-session-bar-end); }
-  100% { transform: scaleX(0); background: var(--realm-session-bar-end); }
-}
-
 /* Split button (SplitButton.tsx): main action plus a narrow arrow menu */
 .realm-split-button {
   display: flex;

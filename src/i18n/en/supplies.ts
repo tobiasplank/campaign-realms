@@ -2,6 +2,7 @@
 export const texts = {
   needs: {
     heading: "Load and supplies",
+    load: "Carrying capacity",
     ofCapacity: "of {capacity} carrying capacity",
     unburdened: "Unburdened",
     ofNeed: "{amount} of {need}",

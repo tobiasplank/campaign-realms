@@ -185,6 +185,12 @@ export const texts = {
     weapon: "Weapon",
     weight: "Weight",
     xp: "XP",
+    wearers: "Only for",
+    "wearers.species": "Species",
+    "wearers.classes": "Classes",
+    "wearers.backgrounds": "Backgrounds",
+    "wearers.sizes": "Sizes",
+    "wearers.characters": "Named characters",
   },
   contentHistory: {
     open: "Version history",
@@ -220,6 +226,7 @@ export const texts = {
       encounterPausedLimit: "Ten fights are already paused in this campaign. End one of them first.",
       encounterNotEnded: "Only a fight that has ended can be deleted.",
       encounterConfirmed: "The result has already been taken over for this character.",
+      lootDistributed: "The reward of this fight has already been handed out in the meantime.",
       documentMoved: "Someone was faster: the paper is somewhere else by now. You see where it is now.",
       documentShared: "Several members have this paper together right now. A DM can give it to one of them.",
       signInRequired: "Please sign in to use campaign content.",
@@ -305,6 +312,12 @@ export const texts = {
       copyButton: "Copy",
       noTargets: "There is no other campaign where you can add content and that doesn't have this entry yet.",
       copied: "Copied to {campaign}: {count} entries.",
+      quoted: "\"{name}\"",
+      /** "Only for" named only characters or content the target campaign doesn't have */
+      fitsAll: {
+        one: "{items} now fits everyone in {campaign}. Those who could equip it before don't exist there. Edit it there if it should be for certain wearers only.",
+        several: "{items} now fit everyone in {campaign}. Those who could equip them before don't exist there. Edit them there if they should be for certain wearers only.",
+      },
       copyForeign: "This can't be copied: it needs content by other authors ({names}).",
       copyMissing: "This can't be copied: it needs campaign content you can't open.",
       copyAlready: "The target campaign already has this entry. Use \"Transfer corrections\" instead.",
@@ -325,6 +338,8 @@ export const texts = {
       after: "New",
       there: "There now",
       states: { apply: "Will be applied", same: "Already equal", conflict: "Changed there", blocked: "Needs content this campaign lacks" },
+      /** A list of "Only for" that can't go, because nothing else would be left */
+      staysClosed: "Stays, or it would fit everyone there",
       takeConflict: "Apply anyway",
       adjustConflict: "Adjust by hand",
       adjustedValue: "Value for this copy",

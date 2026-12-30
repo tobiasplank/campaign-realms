@@ -1,0 +1,28 @@
+---
+/**
+ * Stands in for a part of a page that could not be read: most likely a short
+ * disruption, so it never says that there is nothing.
+ */
+import Alert from './Alert.astro';
+interface Props {
+  title: string;
+  text?: string;
+  /** The page opens without its players; its views say so where they need them (src/lib/campaign/playersUnread.ts) */
+  players?: boolean;
+}
+const { t } = Astro.locals;
+const { players = false, title, text = t(players ? 'unread.playersText' : 'unread.text') } = Astro.props;
+---
+
+<Alert tone="warning">
+  {players && <span hidden data-players-unread={title} />}
+  <strong class="block text-heading">{title}</strong>
+  {text}
+  <span class="block mt-3">
+    <button type="button" class="realm-btn realm-btn--secondary realm-btn--sm" data-unread-reload>{t('unread.reload')}</button>
+  </span>
+</Alert>
+
+<script>
+  document.querySelectorAll('[data-unread-reload]').forEach((button) => button.addEventListener('click', () => window.location.reload()));
+</script>

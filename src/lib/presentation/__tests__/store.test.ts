@@ -7,16 +7,19 @@ const opened = vi.fn();
 const upload = vi.fn();
 const removed = vi.fn();
 const row = vi.fn();
+const gone = vi.fn();
 vi.mock('../../campaignContent/client', async (original) => ({
   ...(await original<typeof import('../../campaignContent/client')>()),
   saveCampaignContent: (_kinds: unknown, input: unknown) => saved(input),
   fetchCampaignContent: (_id: string, kinds: string[]) => fetched(kinds),
   openCampaignContent: () => opened(),
   requestContentRow: () => row(),
+  deleteCampaignContent: (_campaign: string, content: string) => gone(content),
 }));
+vi.mock('../../campaign/sessionsClient', () => ({ fetchRunningSession: async () => null }));
 vi.mock('../pictures', () => ({ uploadPicture: () => upload(), deletePictureFiles: (files: unknown) => removed(files) }));
 
-const { enqueuePicture, keepPicture } = await import('../store');
+const { deletePictures, enqueuePicture, keepPicture, showPicture } = await import('../store');
 const { ContentRequestError } = await import('../../campaignContent/client');
 const id = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const context = { campaignId: id(1), keys: {}, identity: {} } as unknown as Opened;
@@ -114,5 +117,39 @@ describe('the queue', () => {
     expect(await enqueuePicture(context, id(2))).toBe(false);
     expect(saved).not.toHaveBeenCalled();
     expect(await enqueuePicture(context, id(100))).toBe(true);
+  });
+});
+
+describe('what the DM decides while showing', () => {
+  const payload = { v: 1, ...files } as unknown as Parameters<typeof showPicture>[2];
+  it.each([
+    ['as the picture is set', { ...payload, once: true as const }, undefined, 0],
+    ['once, against its setting', payload, true, 0],
+    ['to look at again, against its setting', { ...payload, once: true as const }, false, 1],
+  ])('%s', async (_how, picture, once, kept) => {
+    fetched.mockResolvedValue([]);
+    const stage = await showPicture(context, id(5), picture, once);
+    expect([stage.shown?.id, stage.today.length]).toEqual([id(5), kept]);
+  });
+});
+
+describe('deleting several pictures', () => {
+  it('clears table, queue and albums in one step each, then rows and files', async () => {
+    const rows: Record<string, unknown> = {
+      stage: { v: 1, shown: { id: id(1) }, session: null, today: [{ id: id(2) }, { id: id(3) }] },
+      stage_queue: { v: 1, items: [id(1), id(3)] },
+      picture_albums: { v: 1, albums: [{ id: id(9), name: 'Mill', items: [id(2), id(3)] }] },
+    };
+    let kind = '';
+    fetched.mockImplementation(async ([asked]: string[]) => [{ kind: (kind = asked ?? '') }]);
+    opened.mockImplementation(async () => ({ ok: true, value: { kind, payload: rows[kind] }, handle: {} }));
+    await deletePictures(context, [id(1), id(2)].map((one) => ({ id: one, payload: files as never })));
+    expect(saved.mock.calls.map(([input]) => [input.kind, input.payload])).toEqual([
+      ['stage', { v: 1, shown: null, session: null, today: [{ id: id(3) }] }],
+      ['stage_queue', { v: 1, items: [id(3)] }],
+      ['picture_albums', { v: 1, albums: [{ id: id(9), name: 'Mill', items: [id(3)] }] }],
+    ]);
+    expect(gone.mock.calls.flat()).toEqual([id(1), id(2)]);
+    expect(removed).toHaveBeenCalledTimes(2);
   });
 });

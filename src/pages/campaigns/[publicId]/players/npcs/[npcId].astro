@@ -6,13 +6,14 @@
  * campaign membership.
  */
 import CampaignAreaLayout from '../../../../../layouts/CampaignAreaLayout.astro';
-import BackLink from '../../../../../components/base/BackLink.astro';
+import { NpcPageFallback } from '../../../../../components/campaign/players/NpcPlaceholder';
 import NpcPage from '../../../../../components/campaign/players/NpcPage';
 import { memberPage } from '../../../../../lib/campaignContent/pages';
 import { isCampaignDm } from '../../../../../lib/rbac';
 import { SOURCE_PARTS } from '../../../../../lib/srd/rulesFiles';
 import { pageRulesFiles } from '../../../../../lib/srd/rulesFilesServer';
 import { campaignPath } from '../../../../../lib/campaign/invites';
+import { spellsOnlyAfterRest } from '../../../../../lib/campaign/spellRule';
 const { t } = Astro.locals;
 
 const page = await memberPage(Astro);
@@ -20,21 +21,24 @@ if (page instanceof Response) return page;
 const { campaign, locale, publicId } = page;
 const npcId = Astro.params.npcId ?? '';
 if (!/^[0-9a-z]{6,20}$/i.test(npcId)) return Astro.redirect(`${campaignPath(publicId)}/players?tab=npcs`);
-const rulesFiles = await pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS);
+const [rulesFiles, { data: settings }] = await Promise.all([
+  pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS),
+  page.supabase.from('campaigns').select('module_settings').eq('id', campaign.id).maybeSingle(),
+]);
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('players.tabs.npcs')} current="players" width="wide">
-  <div class="space-y-4">
-    <BackLink fallback={`${campaignPath(publicId)}/players?tab=npcs`} fallbackName={t('players.tabs.npcs')} />
-    <NpcPage
-      client:only="react"
-      lang={locale}
-      userId={page.userId}
-      campaignId={campaign.id}
-      campaignPublicId={publicId}
-      npcPublicId={npcId}
-      isDm={isCampaignDm(page.role)}
-      rulesFiles={rulesFiles}
-    />
-  </div>
+  <NpcPage
+    client:only="react"
+    lang={locale}
+    userId={page.userId}
+    campaignId={campaign.id}
+    campaignPublicId={publicId}
+    npcPublicId={npcId}
+    isDm={isCampaignDm(page.role)}
+    spellsAfterRest={spellsOnlyAfterRest(settings?.module_settings)}
+    rulesFiles={rulesFiles}
+  >
+    <NpcPageFallback slot="fallback" lang={locale} campaignPublicId={publicId} />
+  </NpcPage>
 </CampaignAreaLayout>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { emptyPlayState, parsePlayState, resetRestChoices, setRestChoice } from '../state';
+import { applyPlayPatch, playPatch } from '../requests';
+import { closeRestWindow, emptyPlayState, openRestWindow, parsePlayState, resetRestChoices, setRestChoice } from '../state';
 
 const bless = 'srd:spell:bless';
 const bolt = 'srd:spell:guiding-bolt';
@@ -28,5 +29,33 @@ describe('rest choices in the play state', () => {
     expect(parsePlayState({ ...emptyPlayState(), restChoices: { 'class.spells': 'bless' } })).toBeNull();
     const many = Object.fromEntries(Array.from({ length: 21 }, (_, index) => [`slot-${index}`, ['a']]));
     expect(parsePlayState({ ...emptyPlayState(), restChoices: many })).toBeNull();
+  });
+});
+
+describe('choices that wait after a rest', () => {
+  const read = (state: unknown) => parsePlayState(JSON.parse(JSON.stringify(state)));
+
+  it('keep the picks at the rest until the player has answered, also after loading again', () => {
+    const rested = openRestWindow(setRestChoice(emptyPlayState(), 'class.spells', [bless]), 'long');
+    const changed = setRestChoice(rested, 'class.spells', [bolt]);
+    expect(read(changed)?.restWindow).toEqual({ rest: 'long', before: { 'class.spells': [bless] } });
+    expect(closeRestWindow(changed)).not.toHaveProperty('restWindow');
+    expect(closeRestWindow(changed).restChoices).toEqual({ 'class.spells': [bolt] });
+  });
+
+  it('stay those of a Long Rest when a Short Rest follows, and start over with the next Long Rest', () => {
+    const long = openRestWindow(emptyPlayState(), 'long');
+    expect(openRestWindow(long, 'short')).toBe(long);
+    expect(openRestWindow(setRestChoice(long, 'class.spells', [bolt]), 'long').restWindow).toEqual({ rest: 'long', before: { 'class.spells': [bolt] } });
+    expect(openRestWindow(openRestWindow(emptyPlayState(), 'short'), 'long').restWindow).toEqual({ rest: 'long' });
+  });
+
+  it('reach the player when a DM role starts the rest', () => {
+    const { patch, merge } = playPatch(emptyPlayState(), openRestWindow(emptyPlayState(), 'long'));
+    expect(applyPlayPatch(emptyPlayState(), patch, merge)?.restWindow).toEqual({ rest: 'long' });
+  });
+
+  it('are parsed strictly', () => {
+    for (const restWindow of [null, 'long', {}, { rest: 'day' }, { rest: 'long', until: 1 }, { rest: 'long', before: {} }]) expect(read({ ...emptyPlayState(), restWindow })).toBeNull();
   });
 });

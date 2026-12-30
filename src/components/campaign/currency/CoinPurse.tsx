@@ -167,9 +167,12 @@ const discsFor = (count: number) => Math.min(7, Math.max(1, Math.ceil(Math.log2(
  * Coins as stacks in their metal (inventory, phase F2, C2): one stack per
  * coin held, largest first, the count and name below. Empty kinds are left
  * out. Below the stacks the total value in the main coin of each currency.
+ * With `before` the stacks show a change to `purse`: what comes on top or
+ * goes away stands out (`shares.late.css`); null when the coins before are
+ * not known.
  */
-export function CoinStacks({ purse, book, labels: t, lang, noTotal = false }: Omit<CoinPurseProps, 'onExchange'> & { noTotal?: boolean }) {
-  const lines = purseLines(purse, book);
+export function CoinStacks({ purse, before, book, labels: t, lang, noTotal = false }: Omit<CoinPurseProps, 'onExchange'> & { before?: Purse | null; noTotal?: boolean }) {
+  const lines = purseLines({ ...purse, ...before }, book);
   const currencies = [...new Map(lines.flatMap((line) => (line.currency ? [[line.currency.id, line.currency] as const] : []))).values()];
   const totals = currencies.map((currency) => {
     const held: Purse = Object.fromEntries(lines.filter((line) => line.currency?.id === currency.id).map((line) => [line.key, line.count]));
@@ -178,21 +181,36 @@ export function CoinStacks({ purse, book, labels: t, lang, noTotal = false }: Om
     const value = purseValue(held, currency) / main.value;
     return { key: currency.id, name: currencies.length > 1 ? currencyName(currency, t) : null, text: `${totalText(value, lang)} ${coinAbbr(currency, main, t)}` };
   });
+  const compared = !!before && lines.some((line) => (purse[line.key] ?? 0) !== (before[line.key] ?? 0));
   return (
     <div className="space-y-4">
-      <ul className="realm-coin-stacks">
+      <ul className="realm-coin-stacks" data-compared={compared || undefined}>
         {lines.map((line) => {
           const name = line.currency && line.coin ? coinName(line.currency, line.coin, t) : t.unknownCoin;
           const tone = line.coin?.icon.kind === 'set' ? line.coin.icon.tone : 'neutral';
+          const count = purse[line.key] ?? 0;
+          const start = before === undefined ? count : (before?.[line.key] ?? 0);
+          const change = count - start;
+          const stay = Math.min(count, start) > 0 ? discsFor(Math.min(count, start)) : 0;
+          // A change too small for a disc of its own marks the one on top
+          const discs = change === 0 ? stay : Math.max(stay, discsFor(Math.max(count, start)));
+          const marked = Math.min(stay, discs - 1);
           return (
-            <li key={line.key} className={`realm-coin-stack realm-coin--${tone}`}>
+            <li key={line.key} className={`realm-coin-stack realm-coin--${tone}`} data-change={change === 0 ? undefined : change > 0 ? 'more' : 'less'}>
+              {change !== 0 && <span className="realm-coin-stack__change realm-num">{change.toLocaleString(lang, { signDisplay: 'exceptZero' })}</span>}
               <span className="realm-coin-stack__discs" aria-hidden="true">
-                {Array.from({ length: discsFor(line.count) }, (_, index) => (
-                  <span key={index} className="realm-coin-stack__disc" />
+                {Array.from({ length: discs }, (_, index) => (
+                  <span key={index} className="realm-coin-stack__disc" data-new={change !== 0 && index >= marked ? 'true' : undefined} />
                 ))}
               </span>
-              <span className="realm-num text-xl font-bold text-heading">{line.count.toLocaleString(lang)}</span>
+              {before !== null && <span className="realm-num text-xl font-bold text-heading">{count.toLocaleString(lang)}</span>}
               <span className="text-2xs text-fg-muted">{name}</span>
+              {compared && (
+                // Also without a change, unseen: the numbers of all stacks stand on one line
+                <span className={change === 0 ? 'invisible text-2xs' : 'text-2xs text-fg-muted'} aria-hidden={change === 0}>
+                  {formatMessage(t.before, { count: start.toLocaleString(lang) })}
+                </span>
+              )}
             </li>
           );
         })}

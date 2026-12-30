@@ -68,6 +68,7 @@ export const LOG_EVENTS = [
   'inventory.dm_changed',
   'inventory.exchanged',
   'inventory.used',
+  'inventory.recovered',
   'inventory.text_changed',
   'inventory.item_requested',
   'inventory.item_given',
@@ -392,7 +393,7 @@ export class CampaignLogError extends Error {
 const call = <T>(url: string, init: RequestInit | undefined, parser: Parser<T>): Promise<T> =>
   fetchWire(url, init, parser, (status, message) => new CampaignLogError(status, message ?? 'request failed'), { requireSuccess: true });
 
-const logPageWire: Parser<LogPage> = looseObject({
+const logPageWire = looseObject({
   entries: arr(
     obj({
       id: str,
@@ -403,7 +404,7 @@ const logPageWire: Parser<LogPage> = looseObject({
       encounterId: nullable(str),
       category: oneOf(LOG_CATEGORIES),
       severity: oneOf(LOG_SEVERITIES),
-      event: oneOf(LOG_EVENTS),
+      event: str,
       createdAt: str,
       keyVersion: nullable(int),
       iv: nullable(str),
@@ -415,21 +416,26 @@ const logPageWire: Parser<LogPage> = looseObject({
   notifyLevel: oneOf(LOG_NOTIFY_LEVELS),
 });
 
-/** A page of the log; details of an older key version or that don't parse are left out */
+/**
+ * A page of the log; details of an older key version or that don't parse are
+ * left out, and so are entries of events this page doesn't know: it may be
+ * older than the server. `next` is where the next page starts.
+ */
 export async function loadLogPage(
   campaignId: string,
   identity: Identity,
   filter: LogFilter,
   offset = 0,
   after: string | null = null,
-): Promise<{ entries: LogEntry[]; people: Record<string, string>; hasMore: boolean; notifyLevel: LogNotifyLevel }> {
+): Promise<Omit<LogPage, 'entries'> & { entries: LogEntry[]; next: number }> {
   const params = logFilterParams(filter, offset);
   if (after) params.set('after', after);
   const page = await call(`/api/campaigns/${campaignId}/logs?${params}`, undefined, logPageWire);
   const needsKey = page.entries.some((entry) => entry.ciphertext !== null);
   const campaignKey = needsKey ? (await ensureCampaignKeys(campaignId, identity)).keys.campaign : null;
   const entries: LogEntry[] = [];
-  for (const { keyVersion, iv, ciphertext, ...entry } of page.entries) {
+  for (const { keyVersion, iv, ciphertext, event, ...entry } of page.entries) {
+    if (!isLogEvent(event)) continue;
     let details: LogDetails | null = null;
     if (campaignKey && ciphertext && iv && keyVersion === campaignKey.version) {
       try {
@@ -438,9 +444,9 @@ export async function loadLogPage(
         // Damaged or foreign ciphertext: shown without details
       }
     }
-    entries.push({ ...entry, details });
+    entries.push({ ...entry, event, details });
   }
-  return { entries, people: page.people, hasMore: page.hasMore, notifyLevel: page.notifyLevel };
+  return { entries, people: page.people, hasMore: page.hasMore, notifyLevel: page.notifyLevel, next: offset + page.entries.length };
 }
 
 /**

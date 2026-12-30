@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WindowLimiter } from '../../planning/live';
 import { parseScenePicture, parseStagePiece, pieceOf, PICTURE_LIMITS, type ScenePicturePayload, type StagePiece } from '../piece';
 import { scaledPicture } from '../pictures';
-import { clearTable, EMPTY_QUEUE, EMPTY_STAGE, isOnStage, moved, nextInQueue, parseStage, parseStageQueue, queued, reworded, show, shownToday, STAGE_LIMITS, unqueued, withoutPiece } from '../stage';
+import { clearTable, EMPTY_QUEUE, EMPTY_STAGE, isOnStage, moved, nextInQueue, onlyOnTable, parseStage, parseStageQueue, queued, reworded, show, shownToday, STAGE_LIMITS, unqueued, withoutPiece } from '../stage';
 import { TableViewers } from '../viewers';
 
 const id = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -17,14 +17,16 @@ describe('pictures of scenes', () => {
   it('reads a picture with and without its words', () => {
     expect(parseScenePicture({ ...picture })).toEqual(picture);
     expect(parseScenePicture({ v: 1, image: file(10), preview: file(11) })).toEqual({ v: 1, image: file(10), preview: file(11) });
+    expect(parseScenePicture({ ...picture, name: 'Mill', once: true })).toEqual({ ...picture, name: 'Mill', once: true });
   });
 
   it('refuses unknown fields, long words and broken files', () => {
-    const wrong = [{ title: 'x' }, { line: 'x'.repeat(PICTURE_LIMITS.line + 1) }, { line: '' }, { note: 'x'.repeat(PICTURE_LIMITS.note + 1) }, { preview: undefined }, { image: { ...file(10), alt: 'x' } }, { image: { ...file(10), path: 'x' } }];
+    const wrong = [{ title: 'x' }, { line: 'x'.repeat(PICTURE_LIMITS.line + 1) }, { line: '' }, { name: '' }, { name: 'x'.repeat(PICTURE_LIMITS.name + 1) }, { once: false }, { note: 'x'.repeat(PICTURE_LIMITS.note + 1) }, { preview: undefined }, { image: { ...file(10), alt: 'x' } }, { image: { ...file(10), path: 'x' } }];
     for (const change of wrong) expect(parseScenePicture({ ...picture, ...change })).toBeNull();
   });
 
-  it('never puts the note on the table', () => {
+  it('never puts name or note on the table', () => {
+    expect(pieceOf(id(1), { ...picture, name: 'Druid in disguise', once: true }, NOW)).toEqual(piece(1));
     expect(JSON.stringify(piece(1))).not.toContain('druid');
     expect(parseStagePiece({ ...piece(1), note: 'x' })).toBeNull();
     expect(parseStagePiece({ ...piece(1), at: 'today' })).toBeNull();
@@ -54,6 +56,15 @@ describe('the table', () => {
     const alone = show(EMPTY_STAGE, piece(1), null, NOW);
     expect(shownToday(alone, null, later(11))).toHaveLength(1);
     expect(shownToday(alone, null, later(13))).toEqual([]);
+  });
+
+  it('keeps nothing of a picture that is shown only once', () => {
+    const before = show(show(EMPTY_STAGE, piece(1), SESSION, NOW), piece(2), SESSION, NOW);
+    const once = show(before, piece(1), SESSION, NOW, true);
+    expect(once.shown?.id).toBe(id(1));
+    expect(once.today.map((entry) => entry.id)).toEqual([id(2)]);
+    expect(isOnStage(clearTable(once), id(1))).toBe(false);
+    expect(isOnStage(show(once, piece(3), SESSION, NOW), id(1))).toBe(false);
   });
 
   it('never grows past its limit', () => {
@@ -102,11 +113,19 @@ describe('scaling a picture', () => {
     return async () => ({ blob: { size: left.shift() ?? 0 } as Blob, width: 1, height: 1 });
   };
   it('takes the best quality that is small enough', async () => {
-    expect((await scaledPicture(new Blob(), sizes(2_000_000, 900_000, 1))).blob.size).toBe(900_000);
+    expect((await scaledPicture(new Blob(), sizes(2_000_000, 590_000, 1))).blob.size).toBe(590_000);
   });
-  it('takes the smallest when none is, and refuses what stays too large', async () => {
-    expect((await scaledPicture(new Blob(), sizes(2_900_000, 2_500_000, 2_000_000))).blob.size).toBe(2_000_000);
-    await expect(scaledPicture(new Blob(), sizes(9_000_000, 8_000_000, 7_000_000))).rejects.toMatchObject({ status: 413 });
+  it('takes the smallest when none is', async () => {
+    expect((await scaledPicture(new Blob(), sizes(2_900_000, 2_500_000, 2_000_000, 2_100_000))).blob.size).toBe(2_000_000);
+  });
+});
+
+describe('a picture that is shown only once from now on', () => {
+  it('stays on the table but not in what was shown today', () => {
+    const stage = show(EMPTY_STAGE, piece(1), SESSION, NOW);
+    const next = onlyOnTable(stage, id(1));
+    expect([next.shown?.id, next.today]).toEqual([id(1), []]);
+    expect(onlyOnTable(next, id(1))).toBe(next);
   });
 });
 

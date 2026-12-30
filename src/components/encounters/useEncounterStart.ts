@@ -17,11 +17,10 @@ import { difficultyOf, partyBudget, type Difficulty } from '../../lib/encounters
 import { COMBATANTS_MAX, type CombatantImage } from '../../lib/encounters/events';
 import { loadCombatantImages, loadCreatureTypes, loadNpcPortraits } from '../../lib/encounters/images';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
-import { loadNpcCombatStats } from '../../lib/encounters/npcCombat';
 import { isFightStale, reloadedFight } from '../../lib/encounters/liveFight';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { loadOpponentFacts, NO_GEAR } from '../../lib/encounters/opponents';
-import { participantKey, type EncounterPayload, type EncounterSide, type PreparedParticipant } from '../../lib/encounters/prepared';
+import { participantKey, type EncounterPayload, type PreparedParticipant } from '../../lib/encounters/prepared';
 import { factsKey, opponentGroups, opponentsXp } from '../../lib/encounters/reward';
 import { markPlayed, type CombatStats, type EncounterSources, type OpenEncounter, type SourceOption } from '../../lib/encounters/sources';
 import type { useRunningFight } from '../../lib/encounters/useRunningFight';
@@ -34,7 +33,6 @@ import { whenIdle } from '../../lib/ui/whenIdle';
 import type { usePartyData } from '../campaign/workspace/usePartyData';
 import type { useWorldGraph } from '../world/useWorldGraph';
 import { fightHref, type OpenEncountersProps } from './encounterPages';
-import type { Surprise } from './EncounterWizard';
 import type { useCharacterSheets } from './useCharacterSheets';
 import type { useParticipants } from './useParticipants';
 
@@ -56,6 +54,7 @@ interface StartContext {
 
 /** Only a start needs these, so the page opens without them */
 const launching = () => codeFile(() => import('../../lib/encounters/launch'));
+const npcCode = () => codeFile(() => import('./npcGear'));
 const arranging = () => codeFile(() => import('../../lib/encounters/launchEvents'));
 
 export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, sources, parties, running, graph, sheets, loadSheets, participants: { options, names, levelsOf }, setBusy, onStarted }: StartContext) {
@@ -70,10 +69,20 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
   /** NPC values are read fresh from their sheets on every start, so wounds carry over */
   const npcStatsFor = async (participants: readonly PreparedParticipant[]): Promise<Map<string, CombatStats>> => {
     if (!keys || !participants.some((item) => item.source === 'npc')) return new Map();
-    return loadNpcCombatStats({ campaignId: props.campaignId, keys, identity, sources: props.sources, locale: props.lang, unarmedName: dictionary.characters.play.unarmedStrike }).catch((err: unknown) => {
+    const { loadNpcCombatStats } = await npcCode();
+    return loadNpcCombatStats({ campaignId: props.campaignId, keys, identity, sources: props.sources, locale: props.lang, npcIds: participants.flatMap((item) => (item.source === 'npc' ? [item.ref] : [])), unarmedName: dictionary.characters.play.unarmedStrike }).catch((err: unknown) => {
       console.error('[encounters] Loading NPC values failed:', err);
       return new Map<string, CombatStats>();
     });
+  };
+
+  /** NPCs get the gear of their stat block when the fight begins; a failure leaves that to their page */
+  const fillGearOf = async (participants: readonly PreparedParticipant[]): Promise<void> => {
+    const ids = participants.flatMap((item) => (item.source === 'npc' ? [item.ref] : []));
+    if (!keys || ids.length === 0) return;
+    await npcCode()
+      .then(({ fillFightGear }) => fillFightGear(props.campaignId, keys, identity, props.sources, dictionary, ids))
+      .catch((err: unknown) => console.error('[encounters] Filling the inventories failed:', err instanceof Error ? err.name : 'unknown'));
   };
 
   /** The creature type of an SRD monster or campaign creature */
@@ -108,7 +117,7 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
       return sheets;
     });
 
-  const launchContext = (surprised: Surprise, npcStats: ReadonlyMap<string, CombatStats>, images: ReadonlyMap<string, CombatantImage>, complete: ReadonlyMap<string, DerivedSheet>) => ({
+  const launchContext = (surprised: ReadonlySet<string>, npcStats: ReadonlyMap<string, CombatStats>, images: ReadonlyMap<string, CombatantImage>, complete: ReadonlyMap<string, DerivedSheet>) => ({
     npcStats,
     images,
     names,
@@ -117,7 +126,7 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
       parties.parties.map((party) => [party.id, parties.memberships.filter((member) => member.partyId === party.id && member.status === 'active').map((member) => member.characterId)]),
     ),
     characters: new Set(props.records.map((record) => record.id)),
-    surprised: new Set<EncounterSide>(surprised === 'none' ? [] : [surprised]),
+    surprised,
     unknownName: t.unknownParticipant,
     characterInitMods: new Map([...complete].map(([id, derived]) => [id, derived.sheet.initiative])),
     locale: props.lang,
@@ -149,7 +158,7 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
   };
 
   /** Starts a running encounter from a prepared or quick one */
-  const start = async (payload: EncounterPayload, surprised: Surprise, preparedId: string | null = null) => {
+  const start = async (payload: EncounterPayload, surprised: ReadonlySet<string>, preparedId: string | null = null) => {
     if (!keys) return;
     setBusy(true);
     try {
@@ -163,6 +172,7 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
           console.error('[encounters] Working out the difficulty failed:', err);
           return null;
         }),
+        fillGearOf(payload.participants),
       ]);
       const built = await buildLaunch(payload.participants, launchContext(surprised, npcStats, images, complete));
       // Hidden opponents join without name and picture (G7); with the kind shown players see their creature type
@@ -205,8 +215,8 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
     sending.current = true;
     setAdding(true);
     try {
-      const [{ buildLaunch }, { joiningEvents }, npcStats, images, complete] = await Promise.all([launching(), arranging(), npcStatsFor([participant]), imagesFor([participant]), completeSheets()]);
-      const launch = await buildLaunch([participant], launchContext('none', npcStats, images, complete), present);
+      const [{ buildLaunch }, { joiningEvents }, npcStats, images, complete] = await Promise.all([launching(), arranging(), npcStatsFor([participant]), imagesFor([participant]), completeSheets(), fillGearOf([participant])]);
+      const launch = await buildLaunch([participant], launchContext(new Set(), npcStats, images, complete), present);
       if (launch.combatants.length === 0) {
         showToast(t.alreadyIn);
         return;

@@ -1,7 +1,7 @@
 ---
 /**
  * AppNavbar: top navigation bar with brand logo.
- * Slots: "badge" (next to the logo), default (right-hand actions).
+ * Slots: "badge" (next to the logo), "middle", default (right-hand actions).
  */
 import BrandLogo from './BrandLogo.astro';
 
@@ -19,6 +19,7 @@ const { brandHref = '/', sticky = false } = Astro.props;
       <BrandLogo href={brandHref} size="sm" compactName />
       <slot name="badge" />
     </div>
+    <slot name="middle" />
     <nav class="flex items-center gap-2 sm:gap-3 shrink-0">
       <slot />
     </nav>

@@ -54,10 +54,14 @@ export function shownToday({ session, today }: StagePayload, running: string | n
   return running ? today : today.filter(({ at }) => now.getTime() - Date.parse(at) < TODAY_MS);
 }
 
-/** Puts a piece on the table and to the front of what was shown today */
-export function show(stage: StagePayload, piece: StagePiece, running: string | null, now: Date): StagePayload {
+/**
+ * Puts a piece on the table and to the front of what was shown today. Shown
+ * `once` it lies only on the table: as soon as something else does or the
+ * table is cleared, the row everyone reads holds neither its file nor its key.
+ */
+export function show(stage: StagePayload, piece: StagePiece, running: string | null, now: Date, once = false): StagePayload {
   const before = shownToday(stage, running, now).filter(({ id }) => id !== piece.id);
-  return { v: 1, shown: piece, session: running, today: [piece, ...before].slice(0, STAGE_LIMITS.today) };
+  return { v: 1, shown: piece, session: running, today: once ? before : [piece, ...before].slice(0, STAGE_LIMITS.today) };
 }
 
 /** Clears the table; what was shown today stays readable */
@@ -70,6 +74,10 @@ export function reworded(stage: StagePayload, id: string, line: string | undefin
   const { shown, today } = stage;
   return { ...stage, shown: shown?.id === id ? change(shown) : shown, today: today.map((piece) => (piece.id === id ? change(piece) : piece)) };
 }
+
+/** Out of what was shown today, but still on the table if it lies there: from now on it is shown only once */
+export const onlyOnTable = (stage: StagePayload, id: string): StagePayload =>
+  stage.today.some((piece) => piece.id === id) ? { ...stage, today: stage.today.filter((piece) => piece.id !== id) } : stage;
 
 /** Without a piece anywhere, so the row everyone reads holds neither its file nor its key: before it is deleted, or when it was shown by mistake */
 export const withoutPiece = (stage: StagePayload, id: string): StagePayload =>

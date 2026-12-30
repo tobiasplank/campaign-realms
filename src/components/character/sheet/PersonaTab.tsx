@@ -6,7 +6,7 @@
  * tiles, the player's own play notes (play state: no DM approval, only the
  * owner reads them) and the notes of the sheet.
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import DetailDrawer from '../../base/DetailDrawer';
 import RulesText from '../../base/RulesText';
 import TextField from '../../base/TextField';
@@ -34,12 +34,19 @@ interface PersonaTabProps {
   labels: RulesLabels;
   dictionary: TranslationDictionary;
   /** Editable play notes of a complete character */
-  playNotes?: { value: string; onChange: (value: string) => void };
+  playNotes?: { value: string; onChange: (value: string) => void; max?: number };
+  /** NPC pages: the story as tiles of their own, changed in place, and who reads the notes */
+  persona?: SheetPersona;
+}
+
+export interface SheetPersona {
+  story: ReactNode;
+  notesHint: string;
 }
 
 const heading = 'font-serif font-bold text-heading mb-2';
 
-export default function PersonaTab({ build, content, story, notes, labels, dictionary, playNotes }: PersonaTabProps) {
+export default function PersonaTab({ build, content, story, notes, labels, dictionary, playNotes, persona }: PersonaTabProps) {
   const t = dictionary.characters.sheet;
   const view = dictionary.characters.view;
   const fieldLabels = dictionary.characterWizard.detailsStep.fields;
@@ -96,7 +103,8 @@ export default function PersonaTab({ build, content, story, notes, labels, dicti
         </dl>
       )}
 
-      {shows('story') && (
+      {persona?.story}
+      {!persona && shows('story') && (
       <section>
         <h3 className={heading}>{view.storyHeading}</h3>
         {fields.length > 0 && story ? (
@@ -122,9 +130,9 @@ export default function PersonaTab({ build, content, story, notes, labels, dicti
             value={playNotes.value}
             onChange={playNotes.onChange}
             rows={6}
-            maxLength={PLAY_NOTES_MAX}
+            maxLength={playNotes.max ?? PLAY_NOTES_MAX}
             placeholder={c.playNotesPlaceholder}
-            hint={c.playNotesHint}
+            hint={persona?.notesHint ?? c.playNotesHint}
           />
         </section>
       )}

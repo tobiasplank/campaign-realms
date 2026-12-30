@@ -18,6 +18,8 @@ import '../../styles/sheet.css';
 export function CharacterHeader({
   portrait,
   name,
+  nameAction,
+  naming,
   subtitle,
   children,
   actions,
@@ -27,6 +29,10 @@ export function CharacterHeader({
 }: {
   portrait: ReactNode;
   name: string;
+  /** Behind the name (NPCs: change name and role) */
+  nameAction?: ReactNode;
+  /** The fields for name and role in place of both, while they are changed */
+  naming?: ReactNode;
   subtitle?: string | null;
   /** Lines below the name (draft tag, XP bar, played by) */
   children?: ReactNode;
@@ -45,8 +51,15 @@ export function CharacterHeader({
         <div className="flex flex-col items-center sm:flex-row gap-5 flex-1">
           {portrait}
           <div className="min-w-[8rem] max-w-full flex-1 space-y-1 text-center sm:text-left">
-            <h1 className="font-serif text-3xl font-bold text-heading break-words">{name}</h1>
-            {subtitle && <p className="text-fg-secondary">{subtitle}</p>}
+            {naming ?? (
+              <>
+                <h1 className="font-serif text-3xl font-bold text-heading break-words">
+                  {name}
+                  {nameAction}
+                </h1>
+                {subtitle && <p className="text-fg-secondary">{subtitle}</p>}
+              </>
+            )}
             {children}
           </div>
         </div>

@@ -181,6 +181,7 @@ export const texts = {
       noMatches: "You know nobody with this name.",
       nobody: "You know nobody right now you could give it to.",
       blocked: "Not possible right now: the new key is not confirmed yet.",
+      unnamed: "Not possible right now: the name can't be read.",
       sealed: "The seal is whole and stays whole.",
       arrives: "{name} gets it at once and doesn't have to accept it.",
       npc: "Your DM plays this NPC.",

@@ -10,7 +10,7 @@ import { useState } from 'react';
 import Tag from '../../base/Tag';
 import ConfirmButton from '../../base/ConfirmButton';
 import { getTranslations, type Locale } from '../../../i18n';
-import '../../../i18n/parts/assistant';
+import '../../../i18n/parts/aiMark';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { AiMarked } from '../../../lib/campaignContent/aiMark';
 import { showToast } from '../../../lib/ui/toast';
@@ -23,7 +23,7 @@ interface AiTagProps {
 }
 
 /** The tag alone, for views that hold the dictionary (rules content of characters) */
-export function AiStageTag({ labels, marked }: { labels: TranslationDictionary['assistant']; marked: AiMarked['ai'] }) {
+export function AiStageTag({ labels, marked }: { labels: TranslationDictionary['aiMark']; marked: AiMarked['ai'] }) {
   if (!marked) return null;
   return (
     <Tag title={labels.tagHints[marked]}>
@@ -35,7 +35,7 @@ export function AiStageTag({ labels, marked }: { labels: TranslationDictionary['
 
 export default function AiTag({ lang, marked, onRemove }: AiTagProps) {
   if (!marked) return null;
-  const tag = <AiStageTag labels={getTranslations(lang).assistant} marked={marked} />;
+  const tag = <AiStageTag labels={getTranslations(lang).aiMark} marked={marked} />;
   if (!onRemove) return tag;
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
@@ -49,7 +49,7 @@ export default function AiTag({ lang, marked, onRemove }: AiTagProps) {
 export function AiRemoveButton({ lang, marked, onRemove }: { lang: Locale; marked: AiMarked['ai']; onRemove: () => Promise<boolean | void> }) {
   const [busy, setBusy] = useState(false);
   if (!marked) return null;
-  const t = getTranslations(lang).assistant;
+  const t = getTranslations(lang).aiMark;
   const remove = async () => {
     setBusy(true);
     try {

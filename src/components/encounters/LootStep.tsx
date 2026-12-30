@@ -243,6 +243,7 @@ export default function LootStep(props: LootStepProps) {
                 )}
               </div>
               <LinesEditor dictionary={dictionary} context={context} lines={lines} emptyStage="random" label={formatMessage(l.addItemTo, { name })} onChange={(next) => setGroup(item.key, { loot: next })} />
+              {item.source === 'npc' && <p className="text-2xs text-fg-muted">{formatMessage(l.fromInventory, { name })}</p>}
             </div>
           );
         })}

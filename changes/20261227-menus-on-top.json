@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "patch", "dashboard": "patch", "quests": "patch" },
+  "summary": "Keep three-dot menus above everything, load pages with the side menus as they were left, and fit the latest changes to phones"
+}

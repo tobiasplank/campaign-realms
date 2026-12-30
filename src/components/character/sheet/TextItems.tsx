@@ -24,7 +24,8 @@ import '../../../i18n/parts/characters';
 import { INVENTORY_LIMITS, itemKey, textMark, type HeldItem, type ItemChange, type TextDetails } from '../../../lib/campaign/inventory';
 import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import { isImageFile } from '../../../lib/images/compressor';
-import { uploadWikiImage, WikiImageError } from '../../../lib/wiki/images';
+import { uploadWikiImage } from '../../../lib/wiki/imageUpload';
+import { WikiImageError } from '../../../lib/wiki/images';
 import { rememberTextItem } from '../../../lib/items/textItemHandoff';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast, showUndoToast } from '../../../lib/ui/toast';
@@ -87,7 +88,7 @@ export default function TextItems({ view, onView, items, available, ledger, onRe
       onClose={() => onView(null)}
       closeLabel={dictionary.ui.close}
       footer={
-        ledger && (
+        ledger && !ledger.readOnly && (
           <div className="flex flex-wrap justify-end gap-2">
             <Button
               variant="ghost"

@@ -1,6 +1,7 @@
 /**
  * Data and props shared by the campaign wizard steps.
  */
+import type { ReactNode } from 'react';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CampaignModules } from '../../../types/database.types';
 import type { ImageUploadValue } from '../../base/ImageUploadField';
@@ -9,6 +10,7 @@ import type { MessageRetention } from '../../../lib/campaign/messages';
 import type { CampaignStorageInfo } from './StepStorage';
 import type { CrownsData } from './StepCrowns';
 import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
+import type { ApprovalMode } from '../../../lib/campaign/approvalMode';
 import type { UnitChoice } from '../../../lib/campaign/units';
 import type { EncounterOptions } from '../../../lib/encounters/settings';
 import type { JournalModuleSettings } from '../../../lib/journal/entry';
@@ -25,6 +27,10 @@ export interface CampaignWizardFormData {
   rules: CampaignCharacterRules;
   /** Unit system of the campaign's displays (module_settings.units) */
   units: UnitChoice;
+  /** Players change prepared spells only after a rest (module_settings.spellChanges) */
+  spellsAfterRest: boolean;
+  /** When characters wait for a DM role's approval (module_settings.approval) */
+  approval: ApprovalMode;
   /** Reaction time and fight history of the encounters module (module_settings.encounters, P8.3) */
   encounters: EncounterOptions;
   /** Who writes party entries of the journal module (module_settings.journal) */
@@ -41,6 +47,12 @@ export interface CampaignStepProps {
   data: CampaignWizardFormData;
   update: (patch: Partial<CampaignWizardFormData>) => void;
   t: CampaignWizardText;
+}
+
+/** Props of the rules in the settings step */
+export interface RulesStepProps extends CampaignStepProps {
+  /** Stands below the choice that players enter experience points themselves */
+  playerEntryNote?: ReactNode;
 }
 
 export interface CampaignWizardProps {

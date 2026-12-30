@@ -17,8 +17,8 @@ const { campaign, locale, publicId } = page;
 // The stored row decides the kind: monsters for commoner stat blocks, classes and feats for references
 // Items and languages for the gear and languages of stat blocks (phase F7)
 const [rulesFiles, srdLanguages] = await Promise.all([pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, ['names']), loadSrdLanguageNames(page.supabase, locale)]);
-// Spells for the spells magic items cast
-const srdKinds = ['monster', 'class', 'feat', 'item', 'spell'];
+// Spells for the spells magic items cast, species and backgrounds for whom an item is made (house rule "Only for")
+const srdKinds = ['monster', 'class', 'feat', 'item', 'spell', 'species', 'background'];
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('contentManager.pageTitle')}`} current="content" width="wide">

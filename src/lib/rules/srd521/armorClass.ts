@@ -7,12 +7,13 @@
  */
 import type { Ability } from '../../srd/schema.ts';
 import { abilityModifier } from './abilities.ts';
-import type { ResolvedBuild } from './choices.ts';
+import { sizeOf, type ResolvedBuild } from './choices.ts';
 import type { RulesContent } from './content.ts';
 import type { AbilityScores, CharacterSheet, InventoryEntry, SheetConditions } from './types.ts';
 import { armorContribution, itemTier, stageOf } from '../../items/conditions.ts';
 import type { WornArmor, WornItem } from '../../play/equipment.ts';
 import { magicWorks } from '../../items/magic.ts';
+import { assumedWorn, wearerOf } from '../../items/wearers.ts';
 
 export const SHIELD_BONUS = 2;
 
@@ -36,14 +37,16 @@ export function armorClass(
     const item = content.get('item', entry.item);
     return item ? [{ entry, item, stage: stages.length > 0 ? stageOf(stages, entry.condition) : null }] : [];
   });
+  // Assumed is only what the character could put on, or had before the item was changed; whom an item names stays open here, so such armor counts once it is worn
+  const wearer = wearerOf(resolved.build, sizeOf(resolved), null);
   const armors = worn
     ? lines.filter(({ entry, item }) => item.data.armor && item.data.armor.training !== 'shield' && isWorn(worn.armor, entry.item, entry.condition)).slice(0, 1)
-    : lines.filter(({ item }) => item.data.armor && item.data.armor.training !== 'shield' && armorTraining.has(item.data.armor.training));
+    : lines.filter(({ entry, item }) => item.data.armor && item.data.armor.training !== 'shield' && armorTraining.has(item.data.armor.training) && assumedWorn(item, entry.item, wearer));
   // The best shield after its condition, or the one in hand
   const shield =
     (worn
       ? lines.filter(({ entry, item }) => item.data.armor?.training === 'shield' && isWorn(worn.shield, entry.item, entry.condition))
-      : lines.filter(({ item }) => item.data.armor?.training === 'shield' && armorTraining.has('shield'))
+      : lines.filter(({ entry, item }) => item.data.armor?.training === 'shield' && armorTraining.has('shield') && assumedWorn(item, entry.item, wearer))
     ).sort((a, b) => armorContribution(SHIELD_BONUS, b.stage, itemTier(b.item)) - armorContribution(SHIELD_BONUS, a.stage, itemTier(a.item)))[0] ?? null;
   // Magic bonuses (plan 20261217_plan_srd_magic_items.md, M2): a Shield +1 adds to its own share,
   // armor +1 to the armor's value, worn items such as a Ring of Protection to every value, Bracers

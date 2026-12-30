@@ -258,6 +258,12 @@ export const texts = {
         character: "{actor} declined a request of your character.",
         actorCharacter: "You declined a request of your character.",
       },
+      "inventory.recovered": {
+        other: "{actor} picked up ammunition of {character}.",
+        actor: "You picked up ammunition of {character}.",
+        character: "{actor} picked up ammunition of your character.",
+        actorCharacter: "You picked up ammunition of your character.",
+      },
       "inventory.text_changed": {
         other: "{actor} changed text items of {character}.",
         actor: "You changed text items of {character}.",

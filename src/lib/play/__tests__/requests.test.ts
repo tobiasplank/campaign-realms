@@ -74,6 +74,10 @@ describe('roll asks', () => {
     expect(parseRollAsk({ type: 'd20', kind: 'check', label: 'Strength check', modifier: -1, ability: 'str' })).toEqual({ type: 'd20', kind: 'check', label: 'Strength check', modifier: -1, ability: 'str' });
     expect(parseRollAsk({ type: 'formula', kind: 'damage', label: 'Dagger', formula: '1d4+3', critical: true })).toMatchObject({ formula: '1d4+3', critical: true });
     expect(parseRollAsk({ type: 'formula', kind: 'damage', label: 'x', formula: 'alert(1)' })).toBeNull();
+    const stealth = { type: 'd20', kind: 'skill', label: 'Stealth', modifier: 5, ability: 'dex', skill: 'stealth' };
+    expect(parseRollAsk(stealth)).toEqual(stealth);
+    expect(parseRollAsk({ ...stealth, skill: 'juggling' })).toBeNull();
+    expect(parseRollAsk({ ...stealth, kind: 'save' })).toBeNull();
     expect(parseRollAsk({ type: 'd20', kind: 'nope', label: 'x', modifier: 1 })).toBeNull();
     expect(parseRollAsk({ type: 'd20', kind: 'check', label: '', modifier: 1 })).toBeNull();
     // Only known keys; percent is a whole number

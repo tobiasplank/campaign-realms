@@ -29,12 +29,14 @@ interface GiveDialogProps {
   /** Persons of the world that everyone behind these audience keys can read about */
   sendersFor: (targets: readonly string[]) => NamedOption[];
   busy: boolean;
+  /** Why nothing can be given now: the characters are not known */
+  missing: string | null;
   /** `label` names the receivers for the message */
   onGive: (choice: Giving, label: string) => void;
   onClose: () => void;
 }
 
-export default function GiveDialog({ document, dictionary, parties, characters, reachable, holders, sendersFor, busy, onGive, onClose }: GiveDialogProps) {
+export default function GiveDialog({ document, dictionary, parties, characters, reachable, holders, sendersFor, busy, missing, onGive, onClose }: GiveDialogProps) {
   const t = dictionary.documents;
   const g = t.giveDialog;
   const [copies, setCopies] = useState(false);
@@ -69,14 +71,14 @@ export default function GiveDialog({ document, dictionary, parties, characters, 
           <Button variant="ghost" onClick={onClose} disabled={busy}>
             {g.cancel}
           </Button>
-          <Button variant="primary" icon="hand-coins" busy={busy} disabled={targets.length === 0} onClick={() => onGive({ targets, copies, sealed: sealed && !locked, from: sender ? `w:${sender.id}` : null }, label)}>
+          <Button variant="primary" icon="hand-coins" busy={busy} disabled={targets.length === 0 || missing !== null} onClick={() => onGive({ targets, copies, sealed: sealed && !locked, from: sender ? `w:${sender.id}` : null }, label)}>
             {g.submit}
           </Button>
         </>
       }
     >
-      {groups.length === 0 ? (
-        <p className="text-sm text-fg-muted">{g.nobody}</p>
+      {groups.length === 0 || missing ? (
+        <p className="text-sm text-fg-muted">{missing ?? g.nobody}</p>
       ) : (
         <div className="space-y-4">
           <SegmentedControl

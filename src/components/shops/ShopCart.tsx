@@ -17,6 +17,7 @@ import { priceLabel, stageLabel, type ShopContext, type ShopLabels } from './Sho
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/items';
+import '../../i18n/parts/wearers';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CharacterRecord } from '../../lib/characters/wire';
 import type { ContentSource } from '../../lib/rules/srd521/content';
@@ -26,7 +27,9 @@ import { decideShopRequest, fetchInventory, holdingsOf, isAlreadyDecided, openIn
 import { partiesOf } from '../../lib/campaign/parties';
 import { loadCharacterSheets, type DerivedSheet } from '../../lib/encounters/initiative';
 import { useRealtime } from '../../lib/realtime/useRealtime';
+import { playersUnread } from '../../lib/campaign/playersUnread';
 import { formatMessage } from '../../lib/ui/format';
+import { OCCUPIED } from '../../lib/ui/occupied';
 import { showToast } from '../../lib/ui/toast';
 import { InventoryError } from '../../lib/campaign/inventoryStore';
 import { buyPrice, haggleKey, haggleShift, lineTotal, paperHaggleKey, paperPrice, priceOrder, repairPrice, repairTargets, sellPrice, type Customer, type ShopOrder } from '../../lib/shops/order';
@@ -194,7 +197,9 @@ export default function ShopCart(props: ShopCartProps) {
     if (!priced || !payment || priced.problems.length > 0) return;
     setBusy(true);
     try {
-      await requestShopTrade(props.campaignId, context.keys, props.identity, shop.id, characterId, order, priced, payment);
+      // What is bought today comes in today's version, however old the shop's line is
+      const bought = priced.bought.map((line) => ({ ...line, ref: context.currentRef(line.ref) }));
+      await requestShopTrade(props.campaignId, context.keys, props.identity, shop.id, characterId, order, { ...priced, bought }, payment);
       showToast(t.sent);
       setBuy({});
       setSell({});
@@ -261,7 +266,7 @@ export default function ShopCart(props: ShopCartProps) {
 
   return (
     <div className="space-y-5">
-      {!props.isDm && props.ownRecords.length === 0 && <Alert tone="info">{t.noCharacter}</Alert>}
+      {!props.isDm && props.ownRecords.length === 0 && <Alert tone="info">{playersUnread() ?? t.noCharacter}</Alert>}
       {trading && props.ownRecords.length > 1 && (
         <SelectField label={t.character} value={characterId} onChange={setCharacterId} options={props.ownRecords.map((record) => ({ value: record.id, label: context.characters.find((entry) => entry.id === record.id)?.name ?? t.unknown }))} />
       )}
@@ -283,6 +288,7 @@ export default function ShopCart(props: ShopCartProps) {
               const soldOut = line.quantity !== null && line.quantity <= inCart;
               const stage = stageLabel(context, dictionary, line.condition);
               const name = label(line.ref, line.name);
+              const wearers = context.wearersOf(line.ref);
               return (
                 <li key={line.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
                   <span className="min-w-0 flex-1">
@@ -291,6 +297,11 @@ export default function ShopCart(props: ShopCartProps) {
                       {stage && <span className="text-fg-muted"> ({stage})</span>}
                     </span>
                     <span className="block text-2xs text-fg-muted">{line.quantity === null ? t.unlimited : line.quantity === 0 ? t.soldOut : formatMessage(t.inStock, { count: line.quantity })}</span>
+                    {wearers && (
+                      <span className="block text-2xs text-fg-muted">
+                        {dictionary.wearers.fact}: {wearers}
+                      </span>
+                    )}
                   </span>
                   <span className="text-sm font-medium text-heading">{unit === null ? t.notForSale : price(unit)}</span>
                   {trading && payload.open && unit !== null && (
@@ -419,7 +430,7 @@ export default function ShopCart(props: ShopCartProps) {
       )}
 
       {trading && !empty && priced && (
-        <section className="space-y-3 rounded-md border border-line-accent bg-surface-sunken p-4" aria-labelledby="shop-cart">
+        <section {...OCCUPIED} className="space-y-3 rounded-md border border-line-accent bg-surface-sunken p-4" aria-labelledby="shop-cart">
           <h3 id="shop-cart" className="font-serif text-base font-bold text-heading">
             {t.cart}
           </h3>

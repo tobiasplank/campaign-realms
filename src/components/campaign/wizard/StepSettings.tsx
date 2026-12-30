@@ -5,9 +5,9 @@
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import StepMessages from './StepMessages';
 import StepRules from './StepRules';
-import type { CampaignStepProps } from './types';
+import type { RulesStepProps } from './types';
 
-export default function StepSettings(props: CampaignStepProps) {
+export default function StepSettings(props: RulesStepProps) {
   return (
     <div>
       <WizardStepHeader title={props.t.settingsStep.title} description={props.t.settingsStep.description} />

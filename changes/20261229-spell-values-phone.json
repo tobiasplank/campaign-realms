@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch" },
+  "summary": "Fit the casting values and the prepare button of the spellbook into their box on phones"
+}

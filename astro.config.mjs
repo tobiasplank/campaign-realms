@@ -38,6 +38,11 @@ export default defineConfig({
   security: {
     allowedDomains: [{ hostname: 'campaign-realms.eu', protocol: 'https' }],
   },
+  // The editors for the values of an NPC became one page (plan 20261229_plan_npc_like_characters.md, phase 3)
+  redirects: {
+    '/campaigns/[publicId]/players/npcs/[npcId]/sheet': '/campaigns/[publicId]/players/npcs/[npcId]/edit',
+    '/campaigns/[publicId]/players/npcs/[npcId]/statblock': '/campaigns/[publicId]/players/npcs/[npcId]/edit',
+  },
   integrations: [react(), srdPictures, streamPressure()],
   adapter: node({
     mode: 'standalone',
@@ -52,6 +57,8 @@ export default defineConfig({
       __REALM_RELEASES__: JSON.stringify(releases),
       __REALM_MIGRATION__: JSON.stringify(latestMigration(import.meta.dirname)),
     },
+    // It finds its .wasm file beside itself, which a bundled copy of the dev server would not
+    optimizeDeps: { exclude: ['@jsquash/webp'] },
     // Top-level await: the i18n core loads the page's dictionary before islands render (fix plan WP-25)
     // One list of browsers for the styles of pages and of parts loaded later, otherwise both ship their own copy of a file
     build: {

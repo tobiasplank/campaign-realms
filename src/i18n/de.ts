@@ -7,12 +7,20 @@ import { texts as base } from './de/base';
 import { texts as settings } from './de/settings';
 import { texts as identity } from './de/identity';
 import { texts as campaign } from './de/campaign';
+import { texts as ammunition } from './de/ammunition';
+import { texts as askRolls } from './de/askRolls';
+import { texts as asks } from './de/asks';
+import { texts as aiMark } from './de/aiMark';
+import { texts as openChoices } from './de/openChoices';
+import { texts as takeover } from './de/takeover';
 import { texts as assistant } from './de/assistant';
 import { texts as crowns } from './de/crowns';
 import { texts as dashboards } from './de/dashboards';
 import { texts as campaignWizard } from './de/campaignWizard';
 import { texts as characters } from './de/characters';
 import { texts as vocabulary } from './de/vocabulary';
+import { texts as fightField } from './de/fightField';
+import { texts as terms } from './de/terms';
 import { texts as characterEdits } from './de/characterEdits';
 import { texts as characterWizard } from './de/characterWizard';
 import { texts as checkpoints } from './de/checkpoints';
@@ -20,6 +28,7 @@ import { texts as sheetSearch } from './de/sheetSearch';
 import { texts as sheetSearchWords } from './de/sheetSearchWords';
 import { texts as levelUpMoment } from './de/levelUpMoment';
 import { texts as restChoices } from './de/restChoices';
+import { texts as wearers } from './de/wearers';
 import { texts as handover } from './de/handover';
 import { texts as supplies } from './de/supplies';
 import { texts as toNpc } from './de/toNpc';
@@ -31,7 +40,9 @@ import { texts as keyNotice } from './de/keyNotice';
 import { texts as onlyKey } from './de/onlyKey';
 import { texts as library } from './de/library';
 import { texts as players } from './de/players';
+import { texts as advancement } from './de/advancement';
 import { texts as npcs } from './de/npcs';
+import { texts as npcPage } from './de/npcPage';
 import { texts as encounters } from './de/encounters';
 import { texts as fightStart } from './de/fightStart';
 import { texts as chase } from './de/chase';
@@ -41,6 +52,7 @@ import { texts as codex } from './de/codex';
 import { texts as world } from './de/world';
 import { texts as maps } from './de/maps';
 import { texts as mapDrawing } from './de/mapDrawing';
+import { texts as unnamed } from './de/unnamed';
 import { texts as mapFog } from './de/mapFog';
 import { texts as mapFigures } from './de/mapFigures';
 import { texts as quests } from './de/quests';
@@ -60,12 +72,20 @@ export const de: TranslationDictionary = {
   ...settings,
   ...identity,
   ...campaign,
+  ...ammunition,
+  ...askRolls,
+  ...asks,
+  ...aiMark,
+  ...openChoices,
+  ...takeover,
   ...assistant,
   ...crowns,
   ...dashboards,
   ...campaignWizard,
   ...characters,
   ...vocabulary,
+  ...fightField,
+  ...terms,
   ...characterEdits,
   ...characterWizard,
   ...checkpoints,
@@ -73,6 +93,7 @@ export const de: TranslationDictionary = {
   ...sheetSearchWords,
   ...levelUpMoment,
   ...restChoices,
+  ...wearers,
   ...handover,
   ...supplies,
   ...toNpc,
@@ -84,7 +105,9 @@ export const de: TranslationDictionary = {
   ...onlyKey,
   ...library,
   ...players,
+  ...advancement,
   ...npcs,
+  ...npcPage,
   ...encounters,
   ...fightStart,
   ...chase,
@@ -96,6 +119,7 @@ export const de: TranslationDictionary = {
   ...mapDrawing,
   ...mapFog,
   ...mapFigures,
+  ...unnamed,
   ...quests,
   ...documents,
   ...presentation,

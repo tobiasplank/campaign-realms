@@ -13,6 +13,7 @@ import Toggle from '../base/Toggle';
 import QuestPaperView, { type PaperContent, type PaperState } from './QuestPaper';
 import { paperLabels } from './QuestBoards';
 import { copyPortrait, uploadPortrait } from '../../lib/characters/client';
+import type { PortraitFile } from '../../lib/characters/portrait';
 import { compressImageToWebP } from '../../lib/images/compressor';
 import { fetchNpcs, openNpcSection } from '../../lib/npcs/client';
 import { QUEST_ENDINGS, QUEST_PAPERS, type QuestImage, type QuestPaper } from '../../lib/quests/quest';
@@ -30,7 +31,7 @@ export interface PaperValue {
   board: string;
 }
 
-const PICTURE_PRESET = { maxWidth: 1024, maxHeight: 768, quality: 0.8, targetFormat: 'image/webp' as const };
+const PICTURE_PRESET = { maxWidth: 1024, maxHeight: 768, quality: 0.8 };
 const PREVIEW_STATES: PaperState[] = ['open', ...QUEST_ENDINGS, 'sealed'];
 
 interface PaperFieldsProps {
@@ -55,7 +56,7 @@ export default function PaperFields(props: PaperFieldsProps) {
   const [state, setState] = useState<PaperState>('open');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [npcs, setNpcs] = useState<{ id: string; name: string; portrait: { path: string; key: string } }[] | null>(null);
+  const [npcs, setNpcs] = useState<{ id: string; name: string; portrait: PortraitFile }[] | null>(null);
   const [npc, setNpc] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const set = (change: Partial<PaperValue>) => props.onChange({ ...value, ...change });
@@ -84,7 +85,7 @@ export default function PaperFields(props: PaperFieldsProps) {
       const opened = await Promise.all(
         list.records.map(async (record) => {
           const card = await openNpcSection(record, 'card', list, props.keys, props.identity).catch(() => null);
-          return card?.ok && card.value.portrait ? { id: record.id, name: card.value.name, portrait: { path: card.value.portrait.path, key: card.value.portrait.key } } : null;
+          return card?.ok && card.value.portrait ? { id: record.id, name: card.value.name, portrait: card.value.portrait } : null;
         }),
       );
       const found = opened.filter((entry): entry is NonNullable<typeof entry> => entry !== null).sort((x, y) => x.name.localeCompare(y.name));

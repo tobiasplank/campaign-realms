@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "patch", "dashboard": "patch" },
+  "summary": "Give the dashboard's open points the full width on phones and close three-dot menus on Tab or once their button scrolls away"
+}

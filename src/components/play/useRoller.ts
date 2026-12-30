@@ -26,7 +26,7 @@ import { formatMessage } from '../../lib/ui/format';
 import { showActionToast, showRollToast } from '../../lib/ui/toast';
 import { keptDie, rerollRollOf, type RerollChoice } from '../../lib/play/rerolls';
 import type { RerollRoll } from '../../lib/srd/schema';
-import { sheetRollAnnouncement } from '../../lib/campaign/rollStream';
+import { sheetRollAnnouncement, unrolledAnnouncement } from '../../lib/campaign/rollAnnounce';
 import { useRollStream } from './RollStream';
 
 type RollLabels = TranslationDictionary['characters']['rolls'];
@@ -66,7 +66,8 @@ export interface Roller {
   setMode: (mode: RollMode) => void;
   /** Null when the roll fails automatically (a condition) and nothing is rolled */
   /** `skill`: the skill of a skill check (homebrew traits may give Advantage on it) */
-  d20: (kind: RollKind, label: string, modifier: number, ability?: Ability, skill?: Skill) => RollEntry | null;
+  /** `ask`: the play request this roll answers */
+  d20: (kind: RollKind, label: string, modifier: number, ability?: Ability, skill?: Skill, ask?: string) => RollEntry | null;
   /** Rolls dice or a fixed amount (`3` for an unarmed strike); null for an invalid formula */
   /** `percent`: share of the total that counts (worn weapons, phase L); rounded down, at least 1 */
   /** `then`: what the owner's browser does with the result when the roll is asked of them (`heal`: heals by the total) */
@@ -96,13 +97,14 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
   const stream = useRollStream();
 
   const d20 = useCallback(
-    (kind: RollKind, label: string, base: number, ability?: Ability, skill?: Skill) => {
+    (kind: RollKind, label: string, base: number, ability?: Ability, skill?: Skill, ask?: string) => {
       const adjustment: RollAdjustment = conditions
         ? rollAdjustment(conditions.active, conditions.exhaustion, kind, ability, conditions.rollModes, skill)
         : { modifier: 0, advantage: [], disadvantage: [], autoFail: [] };
       const names = (list: Condition[], trait?: true) => [...list.map((condition) => conditionNames[condition]), ...(trait ? [play.traitReason] : [])].join(', ');
       if (adjustment.autoFail.length > 0) {
         showRollToast(formatMessage(texts.autoFail, { label, reasons: names(adjustment.autoFail) }), 'warning');
+        if (ask) stream?.(unrolledAnnouncement(ask, label, adjustment.autoFail));
         setMode('normal');
         return null;
       }
@@ -150,12 +152,12 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
                   ...(kept === 20 ? { natural: 'critical' as const } : kept === 1 ? { natural: 'fumble' as const } : {}),
                 });
                 announce(again, labels, formatMessage(labels.rerollNote, { old, die, kept }));
-                stream?.(sheetRollAnnouncement(again));
+                stream?.(sheetRollAnnouncement(again, ask));
               },
             }
           : undefined;
       announce(entry, labels, note || undefined, reroll);
-      stream?.(sheetRollAnnouncement(entry));
+      stream?.(sheetRollAnnouncement(entry, ask));
       setMode('normal');
       return entry;
     },

@@ -29,14 +29,33 @@ export interface LootPrefill {
   result?: 'victory' | 'defeat';
   /** What the confirmed distribution books afterwards (audit WP-14): quest parts paid, or the shop emptied */
   booking?: LootBooking;
+  /** Defeated NPCs with an inventory, whose things belong to the loot */
+  npcs?: LootNpcs;
   /** The ended fight this is the loot of */
   fight?: LootFight;
+  /** Nobody settled it yet and the past fights go on offering it, so a cancelled distribution loses nothing */
+  stillOffered?: true;
+}
+
+/**
+ * The NPCs, and what of the loot the DM entered: what they hold of it comes only once.
+ * The distribution page reads their inventories itself (npcLoot.ts)
+ */
+export interface LootNpcs {
+  ids: string[];
+  planned: { items: LootItem[]; coins: Record<string, number> };
 }
 
 /** Whose loot is handed out, and the latest distribution the DM knew of when they began (null: none yet) */
 export interface LootFight {
   id: string;
   known: string | null;
+}
+
+/** The distribution of a fight whose reward can't be worked out any more: who took part, for the DM to fill in; it settles the fight all the same */
+export function lootByHand(fight: LootFight, report: { title: string; fighters: readonly { kind: string; characterId?: string }[] } | undefined): LootPrefill {
+  const characters = [...new Set((report?.fighters ?? []).flatMap((item) => (item.kind === 'pc' && item.characterId ? [item.characterId] : [])))];
+  return { v: 1, title: report?.title ?? '', characters, xp: 0, gear: [], fight, ...(fight.known === null ? { stillOffered: true as const } : {}) };
 }
 
 /** Booked only when the distribution is confirmed, so a cancelled wizard changes nothing */

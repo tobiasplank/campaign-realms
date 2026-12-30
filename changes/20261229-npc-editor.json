@@ -1,0 +1,4 @@
+{
+  "parts": { "players": "minor", "character-sheet": "patch" },
+  "summary": "Create an NPC with name, role and picture, and change its values in the same steps as a character or a creature"
+}

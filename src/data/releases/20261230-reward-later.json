@@ -1,0 +1,28 @@
+{
+  "audience": "dm",
+  "highlight": false,
+  "area": "encounters",
+  "title": {
+    "en": "Hand out the reward of a fight later",
+    "de": "Belohnung eines Kampfes später verteilen"
+  },
+  "points": [
+    {
+      "en": "Every past fight now shows whether its reward is still open, was handed out or was skipped.",
+      "de": "An jedem vergangenen Kampf steht jetzt, ob seine Belohnung noch offen, verteilt oder übersprungen ist."
+    },
+    {
+      "en": "With “Hand out reward” you give out experience points and loot whenever you like, even days later.",
+      "de": "Mit „Belohnung verteilen“ gibst du Erfahrung und Beute, wann du möchtest, auch noch Tage später."
+    },
+    {
+      "en": "If you hand it out yourself or not at all, choose “Skip”. You can still hand it out afterwards.",
+      "de": "Verteilst du selbst oder gar nicht, wählst du „Überspringen“. Nachholen kannst du es trotzdem."
+    },
+    {
+      "en": "If you cancel while handing out, the app now asks first, so nothing you entered gets lost by accident.",
+      "de": "Brichst du das Verteilen ab, fragt die App jetzt nach, damit deine Eingaben nicht versehentlich verloren gehen."
+    }
+  ],
+  "art": "event-victory"
+}

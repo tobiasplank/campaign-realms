@@ -11,7 +11,7 @@ import {
   levelUpSwapSlots,
   withoutSwaps,
   xpForLevel,
-  xpProgress,
+  xpChange, xpProgress,
   XP_THRESHOLDS,
 } from '../advancement.ts';
 import { resolveBuild } from '../choices.ts';
@@ -315,5 +315,34 @@ describe('replacing picks on a level up', () => {
     const shown = [ref('spell', 'guidance'), ref('spell', 'mending'), ref('spell', 'sacred-flame'), ref('spell', 'thaumaturgy')];
     expect(withoutSwaps(plan, 'class.cantrips', shown)).toEqual([...cantrips, ref('spell', 'thaumaturgy')]);
     expect(withoutSwaps(plan, 'class.skills', ['perception'])).toEqual(['perception']);
+  });
+});
+
+describe('xpChange', () => {
+  it('shows the way to the next level before and after', () => {
+    // Level 4 needs 2,700, level 5 needs 6,500
+    expect(xpChange(4600, 5550, 4)).toEqual({ level: 4, before: 0.5, after: 0.75, reached: null, missing: 950, below: false });
+    expect(xpChange(5550, 4600, 4)).toEqual({ level: 4, before: 0.75, after: 0.5, reached: null, missing: 1900, below: false });
+  });
+
+  it('names the level the points reach, also several at once', () => {
+    expect(xpChange(2380, 2700, 3)).toMatchObject({ level: 3, after: 1, reached: 4, missing: null });
+    expect(xpChange(0, 2700, 1)).toMatchObject({ level: 1, after: 1, reached: 4, missing: null });
+  });
+
+  it('goes on from a level the points reached before the sheet did', () => {
+    expect(xpChange(2700, 3000, 3)).toMatchObject({ level: 4, before: 0, reached: 4, missing: 3500 });
+  });
+
+  it('goes back to the way of a level the points no longer reach', () => {
+    expect(xpChange(2700, 2520, 3)).toMatchObject({ level: 3, before: 1, reached: null, missing: 180, below: false });
+  });
+
+  it('keeps the level when points fall below what it needs', () => {
+    expect(xpChange(2950, 2650, 4)).toMatchObject({ level: 4, after: 0, reached: null, missing: 3850, below: true });
+  });
+
+  it('has no next level at 20', () => {
+    expect(xpChange(355000, 360000, 20)).toEqual({ level: 20, before: 1, after: 1, reached: null, missing: null, below: false });
   });
 });

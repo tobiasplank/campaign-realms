@@ -36,7 +36,7 @@ describe('diffFields', () => {
         { key: 'initiative', name: { en: 'Initiative' }, text: { en: 'Add twice your PB.' } },
       ],
     });
-    const changes = diffFields(before, after).map((change) => [change.path.join('/'), fieldText(change.before), fieldText(change.after)]);
+    const changes = diffFields(before, after).map((change) => [change.path.join('/'), fieldText(change.before, 'en'), fieldText(change.after, 'en')]);
     expect(changes).toEqual([
       ['data/repeatable', 'false', 'true'],
       ['data/features/#new/key', '', 'new'],
@@ -68,4 +68,11 @@ describe('compareFields', () => {
     expect(rows.every((row) => !row.differs)).toBe(true);
     expect(diffFields({ description: { de: '' } }, {})).toEqual([]);
   });
+});
+
+it('reads each list of "Only for" as one field with the stored names', () => {
+  const item = (species: string, name: string) => ({ data: { wearers: { species: [{ ref: `srd:species:${species}`, name: { en: name } }] } } });
+  const [change, ...others] = diffFields(item('dwarf', 'Dwarf'), item('elf', 'Elf'));
+  expect(others).toEqual([]);
+  expect([change.path.join('/'), fieldText(change.before, 'de'), fieldText(change.after, 'de')]).toEqual(['data/wearers/species', 'Dwarf', 'Elf']);
 });

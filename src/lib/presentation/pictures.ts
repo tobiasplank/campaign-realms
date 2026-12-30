@@ -3,21 +3,27 @@
  * browser, a small one beside it for lists, each locked with a key of its own.
  * They count into the campaign's pictures like those of the codex.
  */
-import { deleteWikiImage, toWebp, uploadScaledImage, WikiImageError, type ScaledImage } from '../wiki/images';
+import { deleteWikiImage } from '../wiki/images';
+import { toWebp, uploadScaledImage, type ScaledImage } from '../wiki/imageUpload';
 import { PICTURE_LIMITS, type SceneSight } from './piece';
 
-/** Tried in this order until the file is small enough */
-const QUALITIES = [0.85, 0.75, 0.6] as const;
+/** Tried in this order until the file is small enough; the last ones are for drawings full of detail */
+const STEPS = [
+  { edge: PICTURE_LIMITS.edge, quality: 0.82 },
+  { edge: PICTURE_LIMITS.edge, quality: 0.72 },
+  { edge: 1600, quality: 0.75 },
+  { edge: 1600, quality: 0.6 },
+] as const;
 
 /** The picture at the best quality that stays small, or the smallest there is */
 export async function scaledPicture(file: Blob, scale: (file: Blob, edge: number, quality: number) => Promise<ScaledImage> = toWebp): Promise<ScaledImage> {
   let best: ScaledImage | null = null;
-  for (const quality of QUALITIES) {
-    const next = await scale(file, PICTURE_LIMITS.edge, quality);
+  for (const { edge, quality } of STEPS) {
+    const next = await scale(file, edge, quality);
     if (!best || next.blob.size < best.blob.size) best = next;
-    if (best.blob.size <= PICTURE_LIMITS.goodBytes) return best;
+    if (best.blob.size <= PICTURE_LIMITS.goodBytes) break;
   }
-  if (!best || best.blob.size > PICTURE_LIMITS.bytes) throw new WikiImageError(413, '');
+  if (!best) throw new Error('nothing scaled');
   return best;
 }
 

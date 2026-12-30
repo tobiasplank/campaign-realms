@@ -14,6 +14,8 @@ import { toAssetProxyUrl } from '../lib/assets';
 import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../lib/images/crop';
 import CrownAnswer from '../components/campaign/crowns/CrownAnswer';
 import { loadOwnerCrownRequests } from '../lib/campaign/crownRequests';
+import SessionFold from '../components/campaign/workspace/SessionFold.astro';
+import SessionRoom from '../components/campaign/workspace/SessionRoom';
 import SessionTimer from '../components/campaign/workspace/SessionTimer';
 import AccessLost from '../components/campaign/workspace/AccessLost.astro';
 import StaleBar from '../components/campaign/workspace/StaleBar.astro';
@@ -23,6 +25,7 @@ import WorkspaceParts from '../components/campaign/workspace/WorkspaceParts';
 import type { RunningSession } from '../lib/campaign/sessionTimer';
 import { canManageCampaign, hasCampaignRight, isCampaignDm } from '../lib/rbac';
 import { campaignKeysUrl, campaignPath } from '../lib/campaign/invites';
+import { loadRunningSession } from '../lib/campaign/runningSession';
 import { countPlayerAttention } from '../lib/campaign/players';
 import { storageNotice, type StorageNotice as StorageNoticeData } from '../lib/storage/quota';
 import { ownDocumentIds } from '../lib/documents/server';
@@ -35,6 +38,7 @@ import type { RibbonArea } from '../lib/campaign/modules';
 import { materialLinks, menuArea, type AreaLinks } from '../lib/campaign/navigation';
 import type { UnitSystem } from '../lib/ui/units';
 import { logApiError } from '../lib/api/errors';
+import { countsAtOnce, parseCharacterRules } from '../lib/campaign/rules';
 import { campaignUnitSystem } from '../lib/campaign/units';
 import { AssistantMenu } from '../components/campaign/assistant/AssistantParts';
 import { assistantEnabled } from '../lib/campaign/assistant';
@@ -107,16 +111,19 @@ const links: AreaLinks = {
 const playersAttention = playersHref && campaign.id && isCampaignDm(userRole) ? await countPlayerAttention(createSupabaseServerClient(Astro), campaign.id).catch(() => 0) : 0;
 // Players see at the menu entry how many documents they have not opened yet
 const ownDocuments = modules.handouts && campaign.id && user && !isCampaignDm(userRole) ? await ownDocumentIds(createSupabaseServerClient(Astro), campaign.id, user.id) : undefined;
-// Running play session with its planned end: the timer bar under the navbar (phase S)
+// Running play session with its planned end: the bar at the top of the page (phase S)
 let runningSession: RunningSession | null = null;
 // The campaign's unit system for every measure on its pages
 let units: UnitSystem | undefined;
 // The assistant's symbol asks for the agreements only where it is switched on
 let assistantOn = false;
-// Own characters: the browser takes over what DM roles change on them, `waits` and `changes` what they changed before
-let ownCharacters: { id: string; waits: boolean; changes: boolean }[] = [];
-// DM roles hear when the room for texts runs out
+// Own characters: the browser takes over what DM roles change on them, `waits` and `changes` what they changed before; `rolls`: they asked for one
+let ownCharacters: { id: string; publicId: string; waits: boolean; changes: boolean; rolls: boolean }[] = [];
+// Experience points players enter themselves: DM pages take them into the ledger
+let playersEnterXp = false;
+// DM roles hear when the room for texts or for maps runs out
 let storage: StorageNoticeData | null = null;
+let mapStorage: StorageNoticeData | null = null;
 // What guests see on the invite, for the preview in the invite dialog
 let inviteCover: InviteCoverData = { src: null, crop: null, banner: null };
 // Requests for the gold crown wait only for the owner
@@ -126,20 +133,23 @@ if (campaign.id) {
   if (!user?.isAdmin) (Astro.locals.early ??= []).push(campaignKeysUrl(campaign.id));
   const db = createSupabaseServerClient(Astro);
   const isDm = isCampaignDm(userRole);
-  const [{ data }, { data: settings }, usage, limits, own] = await Promise.all([
-    db.from('campaign_sessions').select('id, started_at, planned_end_at').eq('campaign_id', campaign.id).is('ended_at', null).maybeSingle(),
-    db.from('campaigns').select('title, thumbnail_url, thumbnail_crops, fallback_banner, module_settings').eq('id', campaign.id).maybeSingle(),
+  const [running, { data: settings }, usage, mapUsage, limits, own] = await Promise.all([
+    loadRunningSession(db, campaign.id),
+    db.from('campaigns').select('title, thumbnail_url, thumbnail_crops, fallback_banner, module_settings, character_rules').eq('id', campaign.id).maybeSingle(),
     isDm ? db.from('storage_usage').select('text_bytes').eq('subject_type', 'campaign').eq('subject_id', campaign.id).maybeSingle() : null,
-    isDm ? db.from('plan_limits').select('campaign_text_bytes').eq('plan', 'free').maybeSingle() : null,
-    user && !user.isAdmin ? db.from('characters').select('id, character_edits(character_id), character_play_requests(kind)').eq('campaign_id', campaign.id).eq('owner_id', user.id).eq('kind', 'pc').eq('rekey_required', false) : null,
+    isDm ? db.from('campaign_map_usage').select('bytes').eq('campaign_id', campaign.id).maybeSingle() : null,
+    isDm ? db.from('plan_limits').select('campaign_text_bytes, campaign_map_bytes').eq('plan', 'free').maybeSingle() : null,
+    user && !user.isAdmin ? db.from('characters').select('id, public_id, character_edits(character_id), character_play_requests(kind)').eq('campaign_id', campaign.id).eq('owner_id', user.id).eq('kind', 'pc').eq('rekey_required', false) : null,
   ]);
   // Without both numbers there is no notice; the page works without it
   if (usage?.data && limits?.data) storage = storageNotice(usage.data.text_bytes, limits.data.campaign_text_bytes, current === 'overview');
+  if (mapUsage?.data && limits?.data) mapStorage = storageNotice(mapUsage.data.bytes, limits.data.campaign_map_bytes, current === 'overview');
   // Without an answer they wait for the next page
   if (own?.error) logApiError('campaign', 'Loading own characters failed', own.error);
-  ownCharacters = (own?.data ?? []).map((row) => ({ id: row.id, waits: Array.isArray(row.character_edits) ? row.character_edits.length > 0 : row.character_edits !== null, changes: row.character_play_requests.some(({ kind }) => kind === 'change') }));
-  if (data) runningSession = { id: data.id, startedAt: data.started_at, plannedEndAt: data.planned_end_at };
+  ownCharacters = (own?.data ?? []).map((row) => ({ id: row.id, publicId: row.public_id, waits: Array.isArray(row.character_edits) ? row.character_edits.length > 0 : row.character_edits !== null, changes: row.character_play_requests.some(({ kind }) => kind === 'change'), rolls: row.character_play_requests.some(({ kind }) => kind === 'roll') }));
+  runningSession = running;
   units = campaignUnitSystem(settings?.module_settings);
+  playersEnterXp = settings !== null && countsAtOnce(parseCharacterRules(settings.character_rules), { kind: 'xp' });
   assistantOn = assistantEnabled(settings?.module_settings) && !user?.isAdmin;
   if (settings) {
     inviteCover = {
@@ -176,12 +186,15 @@ if (campaign.id) {
         <div class="h-4 w-px bg-line shrink-0 hidden sm:block" />
 
         <div class="flex items-center gap-2 min-w-0">
-          <span class="text-fg-faint text-xs hidden md:inline">{t('nav.dashboard')} /</span>
+          <span data-crumb class="text-fg-faint text-xs hidden md:inline">{t('nav.dashboard')} /</span>
           <h1 class="text-sm font-serif font-bold tracking-wide truncate min-w-0 max-w-xs sm:max-w-md text-heading">
             {campaignTitle}
           </h1>
         </div>
       </div>
+
+      <!-- Middle, while a session runs: time played and time of day (SessionClock.tsx) -->
+      <div class="hidden" data-session-clock></div>
 
       <!-- Right: invite button (DMs), the assistant once everyone agreed, and profile dropdown with campaign role -->
       <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
@@ -217,6 +230,7 @@ if (campaign.id) {
         campaignId={campaign.id}
         isDm={isCampaignDm(userRole)}
         modules={modules}
+        playersEnterXp={playersEnterXp}
         fightHref={modules.encounters && encountersHref && current !== 'encounters' ? encountersHref.replace(/\/encounters$/, '/fight') : undefined}
         tableHref={current !== 'table' ? materialTabs.table : undefined}
         ownDocuments={ownDocuments}
@@ -226,7 +240,10 @@ if (campaign.id) {
     )}
 
     {campaign.id && (
-      <SessionTimer client:only="react" lang={locale} campaignId={campaign.id} isDm={isCampaignDm(userRole)} initial={runningSession} />
+      <SessionFold />
+      <SessionTimer client:only="react" lang={locale} campaignId={campaign.id} isDm={isCampaignDm(userRole)} initial={runningSession}>
+        {runningSession && <SessionRoom slot="fallback" />}
+      </SessionTimer>
     )}
 
     {/* A DM asks for the owner's crown (plan 20261221_plan_next_stage/03_roles.md, section 4) */}
@@ -240,7 +257,8 @@ if (campaign.id) {
       <!-- Center Main Workspace / Stage -->
       <main class="realm-workspace-main flex-1 overflow-auto relative flex flex-col bg-surface-sunken">
         {campaign.id && user?.id && <KeyNotice client:only="react" lang={locale} userId={user.id} campaignId={campaign.id} isDm={isCampaignDm(userRole)} />}
-        {storage && campaign.public_id && settingsHref && <StorageNotice notice={storage} campaign={campaign.public_id} settingsHref={settingsHref} />}
+        {storage && campaign.public_id && settingsHref && <StorageNotice room="texts" notice={storage} campaign={campaign.public_id} settingsHref={settingsHref} />}
+        {mapStorage && campaign.public_id && settingsHref && <StorageNotice room="maps" notice={mapStorage} campaign={campaign.public_id} settingsHref={settingsHref} />}
         <slot />
       </main>
 

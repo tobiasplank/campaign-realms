@@ -114,7 +114,8 @@ export function spellFacts(text: string | undefined, stored?: SpellFactsData, re
   const body = text.split(/\*\*(?:Using a Higher-Level Spell Slot|Cantrip Upgrade)\.\*\*/)[0];
   const attack = body.match(/\b(melee|ranged) spell attack/i);
   if (attack) facts.attack = attack[1].toLowerCase() as 'melee' | 'ranged';
-  const save = body.match(/\b(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) saving throw/);
+  // "Advantage on Dexterity saving throws" (Haste) is a boon, no save
+  const save = body.match(/\b(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) saving throw(?!s)/);
   if (save) facts.save = ABILITY_NAMES[save[1].toLowerCase()];
   const damageRe = new RegExp(`(${DICE}) (${DAMAGE_TYPES.map((type) => type[0].toUpperCase() + type.slice(1)).join('|')}) damage`, 'g');
   for (const match of body.matchAll(damageRe)) {

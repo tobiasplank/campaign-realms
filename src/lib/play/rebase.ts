@@ -27,25 +27,28 @@ const HIT_POINTS = ['damage', 'tempHp', 'tempMax', 'deathSaves', 'encounter', 'f
 /** Exhaustion counts the levels a pursuit cost among its own */
 const EXHAUSTION = ['exhaustion', 'chased'] as const satisfies readonly (keyof CharacterPlayState)[];
 
-type Key = keyof CharacterPlayState;
-const changedKeys = (keys: readonly Key[], from: CharacterPlayState, to: CharacterPlayState) => keys.filter((key) => !sameValue(from[key], to[key]));
+/** The hit points of a play state: a character's, or those of an NPC with a stat block, which never dies by Death Saving Throws */
+export type HitPointsPlay = Pick<CharacterPlayState, 'damage' | 'tempHp' | 'tempMax' | 'encounter' | 'fights'> & Partial<Pick<CharacterPlayState, 'deathSaves' | 'trackers'>>;
 
-function takeKeys(onto: CharacterPlayState, keys: readonly Key[], from: CharacterPlayState): CharacterPlayState {
-  const next: Record<string, unknown> = { ...onto };
+type Key = keyof CharacterPlayState;
+const changedKeys = <K extends string>(keys: readonly K[], from: Partial<Record<K, unknown>>, to: Partial<Record<K, unknown>>) => keys.filter((key) => !sameValue(from[key], to[key]));
+
+function takeKeys<T extends object, K extends string>(onto: T, keys: readonly K[], from: Partial<Record<K, unknown>>): T {
+  const next: Partial<Record<string, unknown>> = Object.assign({}, onto);
   for (const key of keys) {
     if (from[key] === undefined) delete next[key];
     else next[key] = from[key];
   }
-  return next as unknown as CharacterPlayState;
+  return next as unknown as T;
 }
 
 /** Amounts spent: every change is one of its own, also when both sides end at the same number */
 const SPENT_BY_ENTRY = ['spentHitDice', 'spentUses'] as const satisfies readonly Key[];
 /** Amounts that don't add up: when both sides end at the same number, it may still have happened twice */
-const AMOUNTS: ReadonlySet<string> = new Set(['companions', 'summons', 'doses', 'liquids', 'stowedFuel', 'sustenance', 'wear'] satisfies Key[]);
+export const AMOUNTS: ReadonlySet<string> = new Set(['companions', 'summons', 'doses', 'liquids', 'stowedFuel', 'sustenance', 'wear'] satisfies Key[]);
 
 /** Both sides' changes of an amount; null when the same change may stand in both */
-function added(base: number, mine: number, theirs: number, repeated: boolean): number | null {
+export function added(base: number, mine: number, theirs: number, repeated: boolean): number | null {
   if (mine === base) return theirs;
   if (theirs === base) return mine;
   if (repeated) return mine === theirs ? theirs : null;
@@ -53,21 +56,21 @@ function added(base: number, mine: number, theirs: number, repeated: boolean): n
 }
 
 /** Both devices booked the same events of a fight: what these changed is the same change */
-const bookedAlike = (base: CharacterPlayState, mine: CharacterPlayState, theirs: CharacterPlayState) =>
+export const bookedAlike = (base: HitPointsPlay, mine: HitPointsPlay, theirs: HitPointsPlay) =>
   changedKeys(['encounter', 'fights'], base, mine).length > 0 && changedKeys(['encounter', 'fights'], mine, theirs).length === 0;
 
 /** Our damage was counted on the maximum of a newer sheet than the other device's */
-const countsAnew = (base: CharacterPlayState, mine: CharacterPlayState, theirs: CharacterPlayState) =>
+const countsAnew = (base: HitPointsPlay, mine: HitPointsPlay, theirs: HitPointsPlay) =>
   mine.trackers !== undefined && mine.trackers.sheet > Math.max(base.trackers?.sheet ?? -1, theirs.trackers?.sheet ?? -1);
 
 /** The fights a state has booked something of */
-const bookedFights = ({ encounter, fights = [] }: CharacterPlayState): string[] => [...(encounter ? [encounter.id] : []), ...fights.map((item) => item.id)];
+const bookedFights = ({ encounter, fights = [] }: HitPointsPlay): string[] => [...(encounter ? [encounter.id] : []), ...fights.map((item) => item.id)];
 
 /**
  * `theirs` with our hit points; null when nobody can tell how they go together. `once`: the same change may stand in
  * both. `forgotten`: the other device may have booked a fight and taken its marker away again (`withoutFights`)
  */
-function withHitPoints(base: CharacterPlayState, mine: CharacterPlayState, theirs: CharacterPlayState, once: boolean, forgotten: boolean): CharacterPlayState | null {
+export function withHitPoints<T extends HitPointsPlay>(base: T, mine: T, theirs: T, once: boolean, forgotten: boolean): T | null {
   const anew = countsAnew(base, mine, theirs);
   // The same number on another maximum is another damage
   const ours = HIT_POINTS.filter((key) => (anew && key === 'damage') || !sameValue(base[key], mine[key]));
@@ -173,7 +176,15 @@ export interface CaughtUp<T = CharacterPlayState> {
  * nobody stored meanwhile (the save was refused for another reason), null when
  * it can't be told or the section has another key.
  */
-export function catchUp(local: LocalChanges, newest: { value: CharacterPlayState; handle: SectionHandle }): CaughtUp | 'current' | null {
+export const catchUp = (local: LocalChanges, newest: { value: CharacterPlayState; handle: SectionHandle }) => catchUpWith(samePlayState, rebasePlayState, local, newest);
+
+/** The same for a play state of any kind: how two of them compare, and how changes go on top (`rebasePlayState`) */
+export function catchUpWith<T>(
+  same: (a: T, b: T) => boolean,
+  rebase: (base: T, mine: T, theirs: T, repeated: boolean, forgotten: boolean) => T | null,
+  local: LocalChanges<T>,
+  newest: { value: T; handle: SectionHandle },
+): CaughtUp<T> | 'current' | null {
   if (newest.handle.keyVersion !== local.handle.keyVersion) return null;
   if (newest.handle.revision <= local.handle.revision) return 'current';
   const theirs = local.normalize(newest.value);
@@ -181,13 +192,13 @@ export function catchUp(local: LocalChanges, newest: { value: CharacterPlayState
   const [base, mine] = [local.base, local.mine()].map(local.normalize);
   const unsure = local.unsure.map(local.normalize);
   // Nothing was changed here, only fitted to the sheet: whatever the other devices did counts
-  if ([mine, ...unsure].every((value) => samePlayState(base, value))) return { value: theirs, theirs, handle: newest.handle, stored: true };
+  if ([mine, ...unsure].every((value) => same(base, value))) return { value: theirs, theirs, handle: newest.handle, stored: true };
   // One of the page's own saves may have arrived although its answer didn't: then changes are measured from there
-  const own = unsure.find((value) => samePlayState(value, theirs));
+  const own = unsure.find((value) => same(value, theirs));
   if (own === undefined && unsure.length > 0 && newest.handle.revision !== local.handle.revision + 1) return null;
   // A marker goes only after the booking was stored, so with a save of its own
-  const merged = rebasePlayState(own ?? base, mine, theirs, local.repeated(), newest.handle.revision > local.handle.revision + 1);
+  const merged = rebase(own ?? base, mine, theirs, local.repeated(), newest.handle.revision > local.handle.revision + 1);
   if (!merged) return null;
   const value = local.normalize(merged);
-  return { value, theirs, handle: newest.handle, stored: samePlayState(value, theirs) };
+  return { value, theirs, handle: newest.handle, stored: same(value, theirs) };
 }

@@ -30,7 +30,6 @@ import {
   logFilterParams,
   logReader,
   logText,
-  LOG_PAGE_SIZE,
   setLogNotifyLevel,
   type LogEntry,
   type LogFilter,
@@ -44,6 +43,7 @@ import { npcNames } from '../../../lib/npcs/client';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
+import { playersUnread } from '../../../lib/campaign/playersUnread';
 import { formatMessage } from '../../../lib/ui/format';
 import { loadWikiTitles } from '../../../lib/wiki/titles';
 import { codexPath } from '../../../lib/wiki/paths';
@@ -87,6 +87,8 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
   const [entries, setEntries] = useState<LogEntry[] | null>(null);
   const [people, setPeople] = useState<Record<string, string>>({});
   const [hasMore, setHasMore] = useState(false);
+  /** Where the next page starts; entries this page doesn't know are left out but counted */
+  const [next, setNext] = useState(0);
   const [notifyLevel, setNotifyLevel] = useState<LogNotifyLevel>('error');
   const [failed, setFailed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -136,6 +138,7 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
         setEntries((current) => (offset === 0 ? page.entries : [...(current ?? []), ...page.entries]));
         setPeople((current) => ({ ...current, ...page.people }));
         setHasMore(page.hasMore);
+        setNext(page.next);
         setNotifyLevel(page.notifyLevel);
         setFailed(false);
       } catch (err) {
@@ -159,7 +162,7 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
 
   const loadMore = async () => {
     setLoadingMore(true);
-    await load(entries?.length ?? 0);
+    await load(next);
     setLoadingMore(false);
   };
 
@@ -223,6 +226,7 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
               onChange={(value) => setFilter((current) => ({ ...current, player: value || null }))}
             />
           )}
+          {props.isDm && players.length === 0 && playersUnread() && <p className="self-center text-2xs text-fg-muted">{playersUnread()}</p>}
           <SelectField
             label={t.sortLabel}
             value={filter.sort}
@@ -321,7 +325,7 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
         </ol>
       )}
 
-      {hasMore && entries !== null && entries.length >= LOG_PAGE_SIZE && (
+      {hasMore && entries !== null && (
         <div className="flex justify-center">
           <Button variant="secondary" icon="chevron-down" busy={loadingMore} onClick={() => void loadMore()}>
             {t.loadMore}

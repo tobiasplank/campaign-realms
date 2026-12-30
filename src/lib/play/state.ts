@@ -47,6 +47,12 @@ export interface BookedFight {
 /** Fights remembered beside the one booked last: as many as a campaign may pause */
 export const FIGHTS_MAX = 10;
 
+/** The choices after a rest that still wait for the player; `before`: the changed picks at that rest, which limits count from */
+export interface RestWindow {
+  rest: 'short' | 'long';
+  before?: Record<string, string[]>;
+}
+
 export interface CharacterPlayState {
   version: typeof PLAY_STATE_VERSION;
   /** Hit points lost; current hit points are `max - damage` */
@@ -93,6 +99,13 @@ export interface CharacterPlayState {
    * the rules allow the change. Absent when none.
    */
   restChoices?: Record<string, string[]>;
+  /**
+   * A rest whose choices are not answered yet. Kept only where the campaign
+   * lets players change prepared spells after a rest alone
+   * (src/lib/campaign/spellRule.ts), so the choices stay open on every device
+   * until the player answers. Absent when nothing waits.
+   */
+  restWindow?: RestWindow;
   /** Spells the player marked as favorites in the spellbook (refs); absent when none */
   favoriteSpells?: string[];
   /**
@@ -591,7 +604,7 @@ const exhaustionField = (level: number) => (level > 0 ? { exhaustion: Math.min(l
 /** Drops optional fields that are undefined, so the stored JSON stays minimal */
 function compact(state: CharacterPlayState): CharacterPlayState {
   const result = { ...state };
-  for (const key of ['conditions', 'exhaustion', 'chased', 'notes', 'turnNote', 'xp', 'companions', 'summons', 'restChoices', 'favoriteSpells', 'attuned', 'doses'] as const) if (result[key] === undefined) delete result[key];
+  for (const key of ['conditions', 'exhaustion', 'chased', 'notes', 'turnNote', 'xp', 'companions', 'summons', 'restChoices', 'restWindow', 'favoriteSpells', 'attuned', 'doses'] as const) if (result[key] === undefined) delete result[key];
   return result;
 }
 
@@ -670,6 +683,25 @@ export function setRestChoice(state: CharacterPlayState, slotId: string, picks: 
   return compact({ ...state, restChoices: parsed ?? undefined });
 }
 
+/**
+ * The state with the choices of a finished rest open. A Short Rest leaves
+ * the choices of a Long Rest open that nobody has answered: they allow more.
+ */
+export function openRestWindow(state: CharacterPlayState, rest: RestWindow['rest']): CharacterPlayState {
+  if (rest === 'short' && state.restWindow?.rest === 'long') return state;
+  return { ...state, restWindow: { rest, ...(state.restChoices ? { before: state.restChoices } : {}) } };
+}
+
+/** The state once the player has answered the choices after a rest */
+export const closeRestWindow = (state: CharacterPlayState): CharacterPlayState => compact({ ...state, restWindow: undefined });
+
+function parseRestWindow(value: unknown): RestWindow | null {
+  if (!isObject(value) || !hasOnly(value, ['rest', 'before']) || (value.rest !== 'short' && value.rest !== 'long')) return null;
+  if (value.before === undefined) return { rest: value.rest };
+  const before = parseRestChoices(value.before);
+  return before ? { rest: value.rest, before } : null;
+}
+
 // Favorite spells (spellbook tab): the player's own marks, no DM approval
 
 const FAVORITE_REF = /^[a-z]+:[a-z0-9:@._-]{1,200}$/i;
@@ -746,7 +778,7 @@ const COUNT_KEY = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*|(?:item|grant):[a-z0-9:@._-]{1,2
  * `tempMax` came later; states stored before it are still read. `trackers`
  * once held a list of the player's own counters; any such list is dropped.
  */
-const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'chased', 'notes', 'turnNote', 'companions', 'summons', 'restChoices', 'favoriteSpells', 'attuned', 'encounter', 'fights', 'wear', 'repairs', 'equipped', 'packs', 'sustenance', 'liquids', 'stowedFuel', 'doses'];
+const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'chased', 'notes', 'turnNote', 'companions', 'summons', 'restChoices', 'restWindow', 'favoriteSpells', 'attuned', 'encounter', 'fights', 'wear', 'repairs', 'equipped', 'packs', 'sustenance', 'liquids', 'stowedFuel', 'doses'];
 /** Highest Experience Point total a play state keeps */
 export const PLAY_XP_MAX = 1_000_000;
 const STATE_KEYS = ['version', 'damage', 'tempHp', 'deathSaves', 'spentSlots', 'spentPact', 'spentHitDice', 'spentUses', 'inspiration'];
@@ -822,6 +854,8 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     if (!parsed) return null;
     restChoices = parsed;
   }
+  const restWindow = value.restWindow === undefined ? undefined : parseRestWindow(value.restWindow);
+  if (restWindow === null) return null;
   let favoriteSpells: string[] | undefined;
   if (value.favoriteSpells !== undefined) {
     const list = value.favoriteSpells;
@@ -829,43 +863,14 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     if (!list.every((ref) => typeof ref === 'string' && FAVORITE_REF.test(ref)) || new Set(list).size !== list.length) return null;
     favoriteSpells = list as string[];
   }
-  let attuned: string[] | undefined;
-  if (value.attuned !== undefined) {
-    const list = value.attuned;
-    if (!Array.isArray(list) || list.length === 0 || list.length > ATTUNEMENT_MAX) return null;
-    if (!list.every((ref) => typeof ref === 'string' && FAVORITE_REF.test(ref)) || new Set(list).size !== list.length) return null;
-    attuned = list as string[];
-  }
   const encounter = value.encounter === undefined ? undefined : parseEncounterMarker(value.encounter);
   if (encounter === null) return null;
   const fights = value.fights === undefined ? undefined : parseBookedFights(value.fights);
   if (fights === null) return null;
-  let wear: Record<string, number> | undefined;
-  if (value.wear !== undefined) {
-    const entries = isObject(value.wear) ? Object.entries(value.wear) : null;
-    if (!entries || entries.length === 0 || entries.length > WEAR_LIMITS.lines) return null;
-    if (!entries.every(([key, count]) => WEAR_KEY.test(key) && isCount(count, WEAR_LIMITS.uses) && (count as number) > 0)) return null;
-    wear = Object.fromEntries(entries) as Record<string, number>;
-  }
-  let repairs: Record<string, 'short' | 'long'> | undefined;
-  if (value.repairs !== undefined) {
-    const entries = isObject(value.repairs) ? Object.entries(value.repairs) : null;
-    if (!entries || entries.length === 0 || entries.length > WEAR_LIMITS.lines) return null;
-    if (!entries.every(([key, rest]) => REPAIR_KEY.test(key) && (rest === 'short' || rest === 'long'))) return null;
-    repairs = Object.fromEntries(entries) as Record<string, 'short' | 'long'>;
-  }
-  const equipped = value.equipped === undefined ? undefined : parseEquipped(value.equipped);
-  if (equipped === null) return null;
-  const packs = value.packs === undefined ? undefined : parsePacks(value.packs);
-  if (packs === null) return null;
   const sustenance = value.sustenance === undefined ? undefined : parseSustenance(value.sustenance);
   if (sustenance === null) return null;
-  const liquids = value.liquids === undefined ? undefined : parseLiquids(value.liquids);
-  if (liquids === null) return null;
-  const stowedFuel = value.stowedFuel === undefined ? undefined : parseLiquids(value.stowedFuel);
-  if (stowedFuel === null || (stowedFuel && Object.values(stowedFuel).some((hours) => hours > 24))) return null;
-  const doses = value.doses === undefined ? undefined : parseDoses(value.doses);
-  if (doses === null) return null;
+  const carried = parseCarriedPlay(value);
+  if (!carried) return null;
   const on = value.trackers;
   return {
     version: PLAY_STATE_VERSION,
@@ -887,19 +892,61 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     ...(companions ? { companions } : {}),
     ...(summons ? { summons } : {}),
     ...(restChoices ? { restChoices } : {}),
+    ...(restWindow ? { restWindow } : {}),
     ...(favoriteSpells ? { favoriteSpells } : {}),
-    ...(attuned ? { attuned } : {}),
     ...(encounter ? { encounter } : {}),
     ...(fights ? { fights } : {}),
+    ...(sustenance ? { sustenance } : {}),
+    ...carried,
+    ...(isObject(on) && hasExactKeys(on, ['maxHp', 'sheet']) && isCount(on.maxHp, PLAY_LIMITS.hitPoints) && isCount(on.sheet, Number.MAX_SAFE_INTEGER) ? { trackers: { maxHp: on.maxHp, sheet: on.sheet } } : {}),
+  };
+}
+
+/** What a play state says about the things one carries: worn and attuned items, containers, and what is left in them */
+export type CarriedPlay = Pick<CharacterPlayState, 'attuned' | 'wear' | 'repairs' | 'equipped' | 'packs' | 'liquids' | 'stowedFuel' | 'doses'>;
+
+/** Strict parser of the carried part, shared by characters and NPCs with a stat block (statBlock.ts); looks at its own keys only */
+export function parseCarriedPlay(value: Record<string, unknown>): CarriedPlay | null {
+  let attuned: string[] | undefined;
+  if (value.attuned !== undefined) {
+    const list = value.attuned;
+    if (!Array.isArray(list) || list.length === 0 || list.length > ATTUNEMENT_MAX) return null;
+    if (!list.every((ref) => typeof ref === 'string' && FAVORITE_REF.test(ref)) || new Set(list).size !== list.length) return null;
+    attuned = list as string[];
+  }
+  let wear: Record<string, number> | undefined;
+  if (value.wear !== undefined) {
+    const entries = isObject(value.wear) ? Object.entries(value.wear) : null;
+    if (!entries || entries.length === 0 || entries.length > WEAR_LIMITS.lines) return null;
+    if (!entries.every(([key, count]) => WEAR_KEY.test(key) && isCount(count, WEAR_LIMITS.uses) && (count as number) > 0)) return null;
+    wear = Object.fromEntries(entries) as Record<string, number>;
+  }
+  let repairs: Record<string, 'short' | 'long'> | undefined;
+  if (value.repairs !== undefined) {
+    const entries = isObject(value.repairs) ? Object.entries(value.repairs) : null;
+    if (!entries || entries.length === 0 || entries.length > WEAR_LIMITS.lines) return null;
+    if (!entries.every(([key, rest]) => REPAIR_KEY.test(key) && (rest === 'short' || rest === 'long'))) return null;
+    repairs = Object.fromEntries(entries) as Record<string, 'short' | 'long'>;
+  }
+  const equipped = value.equipped === undefined ? undefined : parseEquipped(value.equipped);
+  if (equipped === null) return null;
+  const packs = value.packs === undefined ? undefined : parsePacks(value.packs);
+  if (packs === null) return null;
+  const liquids = value.liquids === undefined ? undefined : parseLiquids(value.liquids);
+  if (liquids === null) return null;
+  const stowedFuel = value.stowedFuel === undefined ? undefined : parseLiquids(value.stowedFuel);
+  if (stowedFuel === null || (stowedFuel && Object.values(stowedFuel).some((hours) => hours > 24))) return null;
+  const doses = value.doses === undefined ? undefined : parseDoses(value.doses);
+  if (doses === null) return null;
+  return {
+    ...(attuned ? { attuned } : {}),
     ...(wear ? { wear } : {}),
     ...(repairs ? { repairs } : {}),
     ...(equipped ? { equipped } : {}),
     ...(packs ? { packs } : {}),
-    ...(sustenance ? { sustenance } : {}),
     ...(liquids ? { liquids } : {}),
     ...(stowedFuel ? { stowedFuel } : {}),
     ...(doses ? { doses } : {}),
-    ...(isObject(on) && hasExactKeys(on, ['maxHp', 'sheet']) && isCount(on.maxHp, PLAY_LIMITS.hitPoints) && isCount(on.sheet, Number.MAX_SAFE_INTEGER) ? { trackers: { maxHp: on.maxHp, sheet: on.sheet } } : {}),
   };
 }
 

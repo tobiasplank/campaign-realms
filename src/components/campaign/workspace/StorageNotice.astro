@@ -1,6 +1,6 @@
 ---
 /**
- * Tells DM roles that the room for texts of their campaign runs out (plan
+ * Tells DM roles that the room for texts or for maps of their campaign runs out (plan
  * documentation/20261221_plan_next_stage, storage notice): quietly on the
  * overview from 80 percent on, on every page from 95 percent on
  * (`storageNotice`, src/lib/storage/quota.ts). The quiet one can be hidden;
@@ -12,22 +12,28 @@ import { formatMessage } from '../../../lib/ui/format';
 import type { StorageNotice } from '../../../lib/storage/quota';
 
 interface Props {
+  /** What the room is for; each has a notice of its own */
+  room: 'texts' | 'maps';
   notice: StorageNotice;
   /** Public id of the campaign */
   campaign: string;
   settingsHref: string;
 }
 
-const { notice, campaign, settingsHref } = Astro.props;
+const { room, notice, campaign, settingsHref } = Astro.props;
 const { t, locale } = Astro.locals;
 const percent = new Intl.NumberFormat(locale, { style: 'percent' }).format(notice.percent / 100);
 const near = notice.level === 'near';
+const text = {
+  texts: { near: 'campaignWorkspace.storage.near', full: 'campaignWorkspace.storage.full' },
+  maps: { near: 'campaignWorkspace.storage.nearMaps', full: 'campaignWorkspace.storage.fullMaps' },
+} as const;
 ---
 
-<div class="px-4 pt-4 sm:px-6" data-storage-notice={near ? `realm:storage-notice:${campaign}` : undefined}>
+<div class="px-4 pt-4 sm:px-6" data-storage-notice={near ? `realm:storage-notice:${campaign}${room === 'maps' ? ':maps' : ''}` : undefined}>
   <Alert tone={near ? 'info' : 'warning'} wide>
     <span class="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <span class="min-w-0 flex-1 basis-64">{formatMessage(t(near ? 'campaignWorkspace.storage.near' : 'campaignWorkspace.storage.full'), { percent })}</span>
+      <span class="min-w-0 flex-1 basis-64">{formatMessage(t(text[room][notice.level]), { percent })}</span>
       <span class="flex items-center gap-1">
         <a class="realm-btn realm-btn--secondary realm-btn--sm" href={`${settingsHref}?step=storage`}>{t('campaignWorkspace.storage.open')}</a>
         {near && (
@@ -43,7 +49,8 @@ const near = notice.level === 'near';
 {near && (
   <script is:inline>
     {
-      const box = document.querySelector('[data-storage-notice]');
+      // Its own notice: there may be one for texts and one for maps
+      const box = document.currentScript?.previousElementSibling;
       const key = box?.dataset.storageNotice;
       try {
         if (key && localStorage.getItem(key)) box.hidden = true;

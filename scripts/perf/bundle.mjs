@@ -129,7 +129,7 @@ const textsOf = (files) => {
 const GUESTS = ['/login', '/login/forgot', '/login/reset', '/register', '/register/check-email'];
 const MEMBER_PARTS = ['src/layouts/BaseDocument.astro', 'src/components/navigation/ProfileDropdown.astro', 'src/components/settings/'];
 /**
- * The views of an island that loads the one of its reader's role on its own
+ * The views of an island that loads one of them on its own, by its reader's role
  * (src/components/encounters/laterViews.ts). `first` holds the page's place
  * at once and counts as part of the page; `soon` follows within the same
  * visit, as soon as the data is there or the page is quiet, and has a limit
@@ -146,6 +146,8 @@ const ROLE_VIEWS = {
     { first: encounters('PlayerEncounters'), soon: encounters('EncounterRun', 'EncounterSummary') },
   ],
   '/campaigns/[publicId]/encounters/history': [{ first: encounters('HistoryEncounters'), soon: encounters('FightHistory') }],
+  // One of the two editors, by the kind of values the NPC has
+  '/campaigns/[publicId]/players/npcs/[npcId]/edit': ['NpcClassEditor', 'NpcBlockEditor'].map((name) => ({ first: [`src/components/campaign/players/${name}.tsx`], soon: [] })),
 };
 const total = (files) => [...files].reduce((sum, file) => sum + sizeOf(file), 0);
 /** A page's files with these views */

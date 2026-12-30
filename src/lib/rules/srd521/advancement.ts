@@ -59,6 +59,37 @@ export function xpProgress(xp: number): XpProgress {
   return { level, floor, next, ratio: Math.min(1, Math.max(0, ratio)) };
 }
 
+export interface XpChange {
+  /** Level whose way to the next one the bar shows: the sheet's, or a higher one the points reach before and after */
+  level: number;
+  /** Progress before and after, 0 to 1 */
+  before: number;
+  after: number;
+  /** Highest level the points reach afterwards, when the sheet doesn't have it yet */
+  reached: number | null;
+  /** Points still missing for the next level; null at level 20 and once it is reached */
+  missing: number | null;
+  /** The points fall below what the sheet's level needs; the level stays */
+  below: boolean;
+}
+
+/** How a total changes on the bar when points are given or taken away */
+export function xpChange(before: number, after: number, sheetLevel: number): XpChange {
+  const level = Math.max(sheetLevel, levelForXp(Math.min(before, after)));
+  const floor = xpForLevel(level);
+  const next = level < MAX_LEVEL ? xpForLevel(level + 1) : null;
+  const ratio = (xp: number) => (next === null ? (xp >= floor ? 1 : 0) : Math.min(1, Math.max(0, (xp - floor) / (next - floor))));
+  const reached = levelForXp(after);
+  return {
+    level,
+    before: ratio(before),
+    after: ratio(after),
+    reached: reached > sheetLevel ? reached : null,
+    missing: next !== null && after < next ? next - after : null,
+    below: after < xpForLevel(sheetLevel),
+  };
+}
+
 export interface EarnedLevelInput {
   advancement: Advancement;
   /** Experience Points of the character (`xp`) */

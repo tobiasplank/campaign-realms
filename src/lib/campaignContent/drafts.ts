@@ -20,12 +20,15 @@ import {
   type CreatureType,
   type DamageType,
   type ItemData,
+  type ItemWearers,
   type ItemRarity,
   type ItemSlot,
   type ConsumeVerb,
   type CurableCondition,
   CURABLE_CONDITIONS,
   type MonsterData,
+  type NpcBlock,
+  type EntryUse,
   type SrdEdition,
   type MonsterDetail,
   type MonsterSection,
@@ -119,6 +122,11 @@ export const payloadLanguage = (payload: Pick<EntryPayload, 'name'>, preferred: 
 export interface EntryForm {
   name: string;
   text: string;
+  /** Kept from the stat block, see attackLink */
+  item?: string;
+  crumbles?: true;
+  /** Only in stat blocks of NPCs */
+  use?: EntryUse;
 }
 
 /** Detail lines generated from structured values (phase F7) */
@@ -255,14 +263,17 @@ function structuredValues(data: MonsterData, lang: string, names: StatBlockNames
   return { defenses, languages: refs('languages'), gear: refs('gear') };
 }
 
-export function creatureFromMonster(data: MonsterData, lang: string, names: StatBlockNames = NO_STAT_BLOCK_NAMES): CreatureForm {
+/** What an attack is made with; no field shows it yet, editing keeps it (plan 20261229_plan_npc_like_characters.md) */
+const attackLink = ({ item, crumbles, use }: Pick<EntryForm, 'item' | 'crumbles' | 'use'>): Pick<EntryForm, 'item' | 'crumbles' | 'use'> => ({ ...(item ? { item } : {}), ...(crumbles ? { crumbles } : {}), ...(use ? { use } : {}) });
+
+export function creatureFromMonster(data: NpcBlock, lang: string, names: StatBlockNames = NO_STAT_BLOCK_NAMES): CreatureForm {
   const sections = emptySections();
   for (const key of MONSTER_SECTIONS) {
     const section = data.sections[key];
     if (!section) continue;
     sections[key] = {
       intro: textIn(section.intro, lang),
-      entries: section.entries.map((entry) => ({ name: textIn(entry.name, lang), text: textIn(entry.text, lang) })),
+      entries: section.entries.map((entry) => ({ name: textIn(entry.name, lang), text: textIn(entry.text, lang), ...attackLink(entry) })),
     };
   }
   const speedText = textIn(data.speedText, lang);
@@ -323,18 +334,18 @@ export function formSpeed(form: CreatureForm): MonsterData['speed'] {
   return speed;
 }
 
-export function creatureToMonster(form: CreatureForm, lang: string): MonsterData {
+export function creatureToMonster(form: CreatureForm, lang: string): NpcBlock {
   const speed = formSpeed(form);
   const details: MonsterData['details'] = {};
   for (const key of MONSTER_DETAILS) {
     const text = optional(form.details[key], lang);
     if (text) details[key] = text;
   }
-  const sections: MonsterData['sections'] = {};
+  const sections: NpcBlock['sections'] = {};
   for (const key of MONSTER_SECTIONS) {
     const entries = form.sections[key].entries
       .filter((entry) => entry.name.trim() || entry.text.trim())
-      .map((entry) => ({ name: wrap(entry.name, lang), text: wrap(entry.text, lang) }));
+      .map((entry) => ({ name: wrap(entry.name, lang), text: wrap(entry.text, lang), ...attackLink(entry) }));
     if (entries.length === 0) continue;
     const intro = optional(form.sections[key].intro, lang);
     sections[key] = intro ? { intro, entries } : { entries };
@@ -513,6 +524,8 @@ export const AMMUNITION_SLUGS = ['arrows', 'bolts', 'firearm-bullets', 'needles'
 
 export interface ItemForm {
   itemKind: ItemFormKind;
+  /** House rule "Only for" (src/lib/items/wearers.ts); null: everyone. Empty while nothing is chosen */
+  wearers: ItemWearers | null;
   /** In gold pieces; null when the item has no price */
   costGp: number | null;
   weight: number | null;
@@ -612,6 +625,7 @@ type ItemUseCategory = NonNullable<ItemData['use']>['category'];
 const WORN_CATEGORIES: readonly ItemUseCategory[] = ['gear', 'focus', 'clothing'];
 
 export const blankItem = (): ItemForm => ({
+  wearers: null,
   itemKind: 'gear',
   costGp: null,
   weight: null,
@@ -698,6 +712,7 @@ export function itemFromData(data: ItemData, lang: string): ItemForm {
     };
   }
   if (data.armor) form.armor = { ...data.armor, strength: data.armor.strength ?? null };
+  form.wearers = data.wearers ?? null;
   if (data.durability) {
     form.durabilityUses = data.durability.uses ?? null;
     form.indestructible = data.durability.indestructible ?? false;
@@ -776,6 +791,9 @@ export function withItemBase(form: ItemForm, slug: string | null, data: ItemData
     kept: { ...form.kept, base: slug },
   };
 }
+
+/** Whether an item is worn or held at all, so it can name who may */
+export const itemIsWorn = (form: ItemForm): boolean => form.itemKind !== 'gear' || (itemToData({ ...form, wearers: null }, 'en').use?.slots?.length ?? 0) > 0;
 
 export function itemToData(form: ItemForm, lang: string): ItemData {
   const data: { -readonly [K in keyof ItemData]: ItemData[K] } = {};
@@ -875,6 +893,8 @@ export function itemToData(form: ItemForm, lang: string): ItemData {
       }));
     if (spells.length > 0 && form.spellSaveDc !== null) data.spellSaveDc = form.spellSaveDc;
   }
+  // Only what is worn or held can name who may; nothing chosen fits everyone
+  if (form.wearers && Object.keys(form.wearers).length > 0 && (data.weapon || data.armor || data.use?.slots?.length)) data.wearers = form.wearers;
   return data;
 }
 

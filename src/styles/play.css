@@ -88,6 +88,15 @@
   body:has(.realm-roll-log-anchor):not(.realm-workspace) {
     padding-bottom: 5rem;
   }
+
+  /* The hint of the table stands above the hexagon, the page ends above both */
+  body:not(.realm-workspace) .realm-fight-pill {
+    bottom: calc(5.5rem + var(--realm-bottom-inset));
+  }
+
+  body:has(.realm-fight-pill):not(.realm-workspace) {
+    padding-bottom: 10rem;
+  }
 }
 
 .realm-hp-ring {

@@ -4,11 +4,12 @@
  */
 import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../../lib/http';
-import { hasOnly, isObject, objectWith } from '../../../../../lib/validate';
+import { hasOnly, isInt, isObject, objectWith } from '../../../../../lib/validate';
 import { againAfterDeadlock } from '../../../../../lib/api/errors';
 import { parseSectionEnvelope } from '../../../../../lib/crypto/characterSections';
 import { envelopeToSectionColumns, firstSectionArgs, isWrappedKey, MAX_SECTION_BODY_BYTES, resealArgs, toCharacterSection, toCharacterStatus } from '../../../../../lib/characters/wire';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../../lib/characters/server';
+import { isRateLimitError } from '../../../../../lib/storage/quota';
 import { toNpcCombat, toNpcRecipientKind } from '../../../../../lib/npcs/wire';
 
 /**
@@ -18,15 +19,20 @@ import { toNpcCombat, toNpcRecipientKind } from '../../../../../lib/npcs/wire';
  * POST `{ action }`:
  * - `section`  next revision of a section; the first revision brings the
  *              section key wrapped for the DM key (`dmWrappedKey`, `dmKeyVersion`).
+ *              `leaving`: the page is closing and can't try again, so a save too
+ *              soon after the last one waits here.
  * - `grants`   grants of the current key version (campaign, DM key, controller).
  * - `reseal`   next revision of a section under a new key, with all its grants.
  * - `reveal`   reveal to the members or hide again.
  * - `controller` assign to a member (or nobody), optionally with play permission.
  * - `combat`   kind of combat sheet.
  * - `status`   draft or complete.
+ * - `storyChecked` a DM role has looked at the story at this revision; the assigned member may read it.
  * DELETE removes the NPC.
  */
 const MAX_GRANTS = 16;
+/** The database takes one save of a section per second */
+const SECTION_SPACE_MS = 1000;
 
 async function npcOf(supabase: Awaited<ReturnType<typeof characterRequest>>, campaignId: string, npcId: string) {
   if (supabase instanceof Response) return null;
@@ -36,13 +42,14 @@ async function npcOf(supabase: Awaited<ReturnType<typeof characterRequest>>, cam
 
 /** The keys each action of the body may carry besides `action` ([SEC-3]: anything else is rejected) */
 const ACTION_KEYS = new Map<string, readonly string[]>([
-  ['section', ['section', 'envelope', 'dmWrappedKey', 'dmKeyVersion']],
+  ['section', ['section', 'envelope', 'dmWrappedKey', 'dmKeyVersion', 'leaving']],
   ['grants', ['grants']],
   ['reseal', ['section', 'envelope', 'grants']],
   ['reveal', ['revealed']],
   ['controller', ['userId', 'canPlay']],
   ['combat', ['combat']],
   ['status', ['status']],
+  ['storyChecked', ['revision']],
 ]);
 
 /** The grants of a body as the database functions take them, null when one of them is malformed */
@@ -90,7 +97,8 @@ export const POST: APIRoute = async (context) => {
         if (error) return characterWriteError(error, locale);
         return json({ success: true, revision: 1 });
       }
-      const { data, error } = await againAfterDeadlock(() =>
+      if (value.leaving !== undefined && value.leaving !== true) return errorResponse('invalidRequest', 400, locale);
+      const save = () => againAfterDeadlock(() =>
         supabase
           .from('character_sections')
           .update(envelopeToSectionColumns(envelope))
@@ -99,6 +107,11 @@ export const POST: APIRoute = async (context) => {
           .eq('revision', envelope.revision - 1)
           .select('revision'),
       );
+      let { data, error } = await save();
+      if (value.leaving && isRateLimitError(error)) {
+        await new Promise((resolve) => setTimeout(resolve, SECTION_SPACE_MS));
+        ({ data, error } = await save());
+      }
       if (error) return characterWriteError(error, locale);
       if (!data?.length) return errorResponse('revisionConflict', 409, locale);
       return json({ success: true, revision: envelope.revision });
@@ -154,6 +167,13 @@ export const POST: APIRoute = async (context) => {
       const { data, error } = await supabase.from('characters').update({ status }).eq('id', npcId).select('id');
       if (error) return characterWriteError(error, locale);
       if (!data?.length) return errorResponse('forbidden', 403, locale);
+      return json({ success: true });
+    }
+
+    case 'storyChecked': {
+      if (!isInt(value.revision, 0, 2_147_483_647)) return errorResponse('invalidRequest', 400, locale);
+      const { error } = await supabase.rpc('confirm_npc_story', { p_character_id: npcId, p_revision: value.revision });
+      if (error) return characterWriteError(error, locale);
       return json({ success: true });
     }
 

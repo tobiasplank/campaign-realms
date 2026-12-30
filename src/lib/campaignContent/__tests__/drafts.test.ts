@@ -14,6 +14,7 @@ import {
   creatureFromMonster,
   creatureToMonster,
   itemFromData,
+  itemIsWorn,
   itemToData,
   itemTakesWeaponBonus,
   withItemBase,
@@ -156,6 +157,18 @@ describe('creature forms', () => {
     expect(validateContentData('monster', { ...data, gear: ['campaign:01a240e4-26d7-79b3-b850-bfdd13a7bc1d@2'] }, ['en'])).toEqual([]);
   });
 
+  it('keeps what an attack is made with while its text is edited', () => {
+    const form = blankCreature('en');
+    form.sections.actions.entries.push({ name: 'Axe', text: 'Hits.', item: 'greataxe' }, { name: 'Frost Axe', text: 'Hits.', crumbles: true }, { name: 'Bite', text: 'Bites.' });
+    const again = creatureFromMonster(creatureToMonster(form, 'en'), 'en');
+    again.sections.actions.entries[0] = { ...again.sections.actions.entries[0], text: 'Hits hard.' };
+    expect(creatureToMonster(again, 'en').sections.actions?.entries).toEqual([
+      { name: { en: 'Axe' }, text: { en: 'Hits hard.' }, item: 'greataxe' },
+      { name: { en: 'Frost Axe' }, text: { en: 'Hits.' }, crumbles: true },
+      { name: { en: 'Bite' }, text: { en: 'Bites.' } },
+    ]);
+  });
+
   it('turns a blank form into a valid stat block with a generated type line', () => {
     const form = blankCreature('de');
     expect(form.typeLine).toBe('Mittelgroßer Humanoide, neutral');
@@ -199,6 +212,16 @@ describe('spell and item forms', () => {
       const single = only(data, 'en');
       expect(itemToData(itemFromData(single, 'en'), 'en'), slug).toEqual(single);
     }
+  });
+
+  it('keeps who an item is for only on what is worn or held', () => {
+    const wearers = { sizes: ['small' as const] };
+    const worn = { ...blankItem(), useKind: 'wear' as const, useSlots: ['head' as const], wearers };
+    expect(itemToData(worn, 'en').wearers).toEqual(wearers);
+    expect(itemFromData(itemToData(worn, 'en'), 'en').wearers).toEqual(wearers);
+    expect(itemToData({ ...blankItem(), wearers }, 'en')).not.toHaveProperty('wearers');
+    expect(itemToData({ ...worn, wearers: {} }, 'en')).not.toHaveProperty('wearers');
+    expect([itemIsWorn(worn), itemIsWorn(blankItem()), itemIsWorn({ ...blankItem(), itemKind: 'weapon' })]).toEqual([true, false, true]);
   });
 
   it('writes magic items the schema accepts', () => {

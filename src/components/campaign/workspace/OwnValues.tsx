@@ -2,7 +2,7 @@
  * What DM roles change in the values of own characters (hit points,
  * conditions, slots) is taken over on any page of the campaign, without the
  * sheet being open: one window of the browser does it
- * (src/lib/play/waitingChanges.ts). Rolls they ask for wait for the sheet.
+ * (src/lib/play/waitingChanges.ts). Rolls they ask for: OwnRolls.tsx.
  * Waits until the vault is open in this tab; it never asks for it.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -40,10 +40,17 @@ interface Opened {
 export default function OwnValues({ lang, userId, campaignId, characters, fights }: OwnValuesProps) {
   const [opened, setOpened] = useState<Opened | null>(null);
   const [looks, setLooks] = useState({ count: 0, all: false });
-  useDmAutomat(userId, campaignId, TABLES, async (keys, identity) => {
-    setOpened({ keys, identity });
-    setLooks(({ count }) => ({ count: count + 1, all: count > 0 || performance.now() > FRESH_MS }));
-  });
+  useDmAutomat(
+    userId,
+    campaignId,
+    TABLES,
+    async (keys, identity, first) => {
+      setOpened({ keys, identity });
+      setLooks(({ count }) => ({ count: count + 1, all: !first || performance.now() > FRESH_MS }));
+    },
+    // A change between the page's answer and the stream is announced to nobody
+    { catchUp: 'always' },
+  );
   const asked = useRef<{ at: number; answer: Promise<string[]> } | null>(null);
   const waiting = useCallback(() => {
     const now = Date.now();

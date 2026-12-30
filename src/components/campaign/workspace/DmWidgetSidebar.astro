@@ -62,6 +62,16 @@ const notesLabels = {
   data-collapsed={String(collapsedByDefault)}
   data-view="chat"
   data-storage-key={collapsedByDefault ? undefined : 'realm_dm_sidebar_collapsed'}>
+  {/* Stands first, so the sidebar never shows in another state than the one it was left in */}
+  <script is:inline>
+    try {
+      const sidebar = document.currentScript.parentElement;
+      const stored = sidebar.dataset.storageKey ? localStorage.getItem(sidebar.dataset.storageKey) : null;
+      if (stored === 'true' || stored === 'false') sidebar.dataset.collapsed = stored;
+    } catch {
+      // Storage unavailable: the sidebar starts open
+    }
+  </script>
   <!-- Header / collapse toggle -->
   <div class="realm-sidebar__head px-4 py-3 border-b border-line-subtle flex items-center justify-between">
     <div class="realm-sidebar__content flex items-center gap-2">
@@ -122,7 +132,7 @@ const notesLabels = {
     <!-- Chat, dice stream and encounter events (phase P5a) -->
     <div class="flex-1 flex flex-col min-h-[320px] p-3 border-b border-line-subtle" data-cockpit-chat data-cockpit-view="chat">
       {campaignId && userId ? (
-        <CockpitChat client:only="react" lang={locale} userId={userId} campaignId={campaignId} encounters={encounters} />
+        <CockpitChat client:only="react" lang={locale} userId={userId} campaignId={campaignId} encounters={encounters} asks={isDm} />
       ) : (
         <p class="text-2xs text-fg-muted">{tr('chatUnavailable')}</p>
       )}
@@ -199,10 +209,12 @@ const notesLabels = {
         fab.setAttribute('aria-expanded', String(open));
       }
     };
-    const setCollapsed = (value: boolean, persist = true) => {
+    const setCollapsed = (value: boolean) => {
+      // It moves only once the member uses it, never while a page loads
+      sidebar.dataset.moves = '';
       sidebar.dataset.collapsed = String(value);
       syncLabel();
-      if (!persist || !storageKey) return;
+      if (!storageKey) return;
       try {
         localStorage.setItem(storageKey, String(value));
       } catch {
@@ -261,12 +273,6 @@ const notesLabels = {
       else setCollapsed(false);
       sidebar.querySelector<HTMLElement>('[data-cockpit-chat]')?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
     });
-    try {
-      const stored = storageKey ? localStorage.getItem(storageKey) : null;
-      if (stored === 'true' || stored === 'false') setCollapsed(stored === 'true', false);
-    } catch {
-      // Storage unavailable: the sidebar starts open
-    }
     syncLabel();
   }
 </script>

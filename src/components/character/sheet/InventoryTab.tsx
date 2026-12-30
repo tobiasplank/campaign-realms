@@ -24,12 +24,13 @@ import Icon from '../../base/Icon';
 import RulesText from '../../base/RulesText';
 import SearchField from '../../base/SearchField';
 import type { TranslationDictionary } from '../../../i18n/en';
-import '../../../i18n/parts/assistant';
+import '../../../i18n/parts/aiMark';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/supplies';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/vocabulary';
+import '../../../i18n/parts/wearers';
 import '../../../i18n/parts/trades';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
@@ -59,6 +60,7 @@ import type { InventoryLedgerView } from '../useInventoryLedger';
 import SrdAvatar from '../../base/SrdAvatar';
 import { entryImage } from '../../../lib/srd/entryImage';
 import { KIND_ICONS } from './itemIcons';
+import { useWearerCheck } from '../wearer';
 import type { RulesLabels } from '../labels';
 import type { Roller } from '../../play/useRoller';
 import SearchAlias from './SearchAlias';
@@ -68,7 +70,8 @@ import { defaultConditionOf } from '../../../lib/items/carried';
 import type { ItemFilter } from '../../../lib/campaign/offerPicker';
 import { cardKind, cardRarity } from '../../../lib/items/cards';
 import { weaponAttacks } from '../../../lib/play/attacks';
-import { unequip, assumedEquipped, consumeOf, curesOf, dosesOf, EQUIPMENT_SLOTS, handednessOf, healingOf, isConsumable, refuel, setFuel, wornFromLines, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
+import { equip, unequip, assumedEquipped, consumeOf, curesOf, dosesOf, EQUIPMENT_SLOTS, handednessOf, healingOf, isConsumable, refuel, setFuel, wornFromLines, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
+import { slotFor } from '../../../lib/play/slotFor';
 import { assignPack, containersOf, isContainer, packedCount, packItem, packsNow, packWeight, renamePack, unpackItem, type Packs } from '../../../lib/play/packs';
 import PacksPanel, { readDragged, type DraggedLine } from './PacksPanel';
 import NeedsBars, { FillSlider } from './NeedsBars';
@@ -77,6 +80,7 @@ import { drink, eat, EMPTY_SUSTENANCE, type Sustenance } from '../../../lib/play
 import { itemCategory, itemUse } from '../../../lib/items/use';
 import type { InventoryLedgerView as LedgerView } from '../useInventoryLedger';
 import PaperDoll from './PaperDoll';
+import WearerNotice from './WearerNotice';
 import ItemCards, { type ItemCard } from './ItemCards';
 import TradeDialog, { TradeList } from '../trades/TradeDialog';
 import DmInventoryDialog from './DmInventoryDialog';
@@ -140,6 +144,8 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const e = dictionary.characters.equipment;
   const tr = dictionary.trades;
   const c = dictionary.itemConditions;
+  const w = dictionary.wearers.sheet;
+  const wearers = useWearerCheck(dictionary);
   // Details of any item: a card, a pack line or a slot (then with "Change" and "Take off")
   const [detail, setDetail] = useState<{ ref: string; condition?: string; slot?: EquipmentSlot } | null>(null);
   const setDetailRef = (ref: string, condition?: string, slot?: EquipmentSlot) => setDetail({ ref, ...(condition ? { condition } : {}), ...(slot ? { slot } : {}) });
@@ -251,6 +257,25 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     if (line.fromSlot && equipment) equipment.onLife({ equipped: unequip(worn, line.fromSlot), packs: packsNow(next, containers, heldOfLine) });
     else savePacks(next);
   };
+  /** How many of a line are not worn (in a pack or loose) */
+  const looseOf = (line: { ref: string; condition?: string }) => heldOfLine(line) - EQUIPMENT_SLOTS.filter((slot) => worn[slot]?.ref === line.ref && (worn[slot]?.condition ?? null) === (line.condition ?? null)).length;
+  /** Puts on what `next` says; answers how to take it back */
+  const wear = (next: Equipped): TakeBack | undefined => {
+    if (!equipment) return undefined;
+    // Something put on that sits in a pack comes out of it (the dragged-from pack first), in the same update
+    let nextPacks = packs;
+    for (const slot of EQUIPMENT_SLOTS) {
+      const line = next[slot];
+      if (!line || (worn[slot]?.ref === line.ref && (worn[slot]?.condition ?? null) === (line.condition ?? null))) continue;
+      const wornCount = EQUIPMENT_SLOTS.filter((other) => next[other]?.ref === line.ref && (next[other]?.condition ?? null) === (line.condition ?? null)).length;
+      const short = wornCount - (heldOfLine(line) - packedCount(nextPacks, line));
+      if (short <= 0) continue;
+      const keys = [...(dragging?.from ? [dragging.from] : []), ...Object.keys(nextPacks)];
+      const key = keys.find((candidate) => nextPacks[candidate]?.items.some((item) => item.ref === line.ref && (item.condition ?? null) === (line.condition ?? null)));
+      if (key) nextPacks = unpackItem(nextPacks, key, line, short);
+    }
+    return nextPacks !== packs ? equipment.onLife({ equipped: next, packs: packsNow(nextPacks, containers, heldOfLine) }) : equipment.onChange(next);
+  };
   const [looseOver, setLooseOver] = useState(false);
 
   // Weight: everything held plus coins, minus what companions carry in packs
@@ -274,9 +299,9 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           const trade = ledger.trades.find((entry) => entry.distributionId === distributionId);
           if (decision === 'applied' && trade && !trade.outgoing && tooHeavy(lineWeight(trade.gets) - lineWeight(trade.gives))) {
             refuseHeavy();
-            return;
+            return false;
           }
-          await ledger.decideTrade(distributionId, decision);
+          return ledger.decideTrade(distributionId, decision);
         },
         confirmTrade: async (tradeId, confirmed) => {
           const negotiation = ledger.negotiations.find((entry) => entry.trade.id === tradeId);
@@ -388,6 +413,13 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   /** What is worn and eaten once the server has answered: another device may have changed it meanwhile */
   const live = useRef({ equipment, worn });
   live.current = { equipment, worn };
+  // "Equip" in the details: the first free slot it fits; its place is taken where none is free
+  const equipFrom = (line: WornItem) => {
+    const slot = slotFor(itemOf(line.ref), worn, itemOf);
+    if (!slot) return;
+    const takeBack = wear(equip(worn, slot, line, heldOfLine(line), itemOf));
+    if (takeBack) showUndoToast(formatMessage(w.equipped, { item: wornLabel(line) }), undoWith(null, takeBack));
+  };
   const consumeItem = async (line: WornItem) => {
     const name = labels.entry('item', line.ref);
     const item = itemOf(line.ref);
@@ -510,6 +542,19 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
 
   const detailImage = entryImage(item);
 
+  // Below the worn equipment; where nothing is worn (NPCs without values, someone looking only) above the items
+  const ledgerNotes = ledger && (
+    <>
+      {ledger.changes.length > 0 && (
+        <p className="flex items-center gap-1.5 text-2xs text-fg-muted">
+          <Icon name="package" />
+          {formatMessage(t.campaignInventoryChanges, { count: ledger.changes.length })}
+        </p>
+      )}
+      {ledger.unreadable > 0 && <p className="text-2xs text-warning">{formatMessage(t.campaignInventoryUnreadable, { count: ledger.unreadable })}</p>}
+    </>
+  );
+
   return (
     <section className="realm-inventory space-y-6">
       {ledger && (ledger.replacedAt.size > 0 || ledger.requestEntries.length > requests.length) && (
@@ -554,8 +599,9 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         )}
         {equipment && (
           <div className="realm-frame realm-surface realm-inventory-card realm-inventory-supplies space-y-4 lg:only:col-span-2" data-drawing="2">
-            <h3 className="font-serif text-lg font-bold text-heading">{dictionary.needs.heading}</h3>
+            <h3 className="font-serif text-lg font-bold text-heading">{sheet.creature ? dictionary.needs.load : dictionary.needs.heading}</h3>
             <NeedsBars
+              loadOnly={sheet.creature !== undefined}
               food={equipment.sustenance?.food ?? 0}
               foodNeed={needs.food}
               water={equipment.sustenance?.water ?? 0}
@@ -574,28 +620,14 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
 
       {/* Equipment and items: beside each other where the tab is wide enough, so items can be dragged onto the slots without scrolling the page; the item list then scrolls inside its card, which is as high as the equipment */}
       <div className="realm-inventory-main">
-      <div className="realm-frame realm-surface realm-inventory-card realm-inventory-equipment space-y-4" data-drawing="3">
-        <h3 className="font-serif text-lg font-bold text-heading">{t.equipment}</h3>
-        {equipment && (
+      {equipment && (
+        <div className="realm-frame realm-surface realm-inventory-card realm-inventory-equipment space-y-4" data-drawing="3">
+          <h3 className="font-serif text-lg font-bold text-heading">{t.equipment}</h3>
           <PaperDoll
             blocked={(line) => stages.find((stage) => stage.id === line.condition)?.unusable ?? false}
             equipped={worn}
-            onChange={(next) => {
-              // Something put on that sits in a pack comes out of it (the dragged-from pack first), in the same update
-              let nextPacks = packs;
-              for (const slot of EQUIPMENT_SLOTS) {
-                const line = next[slot];
-                if (!line || (worn[slot]?.ref === line.ref && (worn[slot]?.condition ?? null) === (line.condition ?? null))) continue;
-                const wornCount = EQUIPMENT_SLOTS.filter((other) => next[other]?.ref === line.ref && (next[other]?.condition ?? null) === (line.condition ?? null)).length;
-                const short = wornCount - (heldOfLine(line) - packedCount(nextPacks, line));
-                if (short <= 0) continue;
-                const keys = [...(dragging?.from ? [dragging.from] : []), ...Object.keys(nextPacks)];
-                const key = keys.find((candidate) => nextPacks[candidate]?.items.some((item) => item.ref === line.ref && (item.condition ?? null) === (line.condition ?? null)));
-                if (key) nextPacks = unpackItem(nextPacks, key, line, short);
-              }
-              if (nextPacks !== packs) equipment.onLife({ equipped: next, packs: packsNow(nextPacks, containers, heldOfLine) });
-              else equipment.onChange(next);
-            }}
+            onChange={wear}
+            lock={(line) => wearers.lock(itemOf(line.ref))}
             items={items}
             itemOf={itemOf}
             labelOf={wornLabel}
@@ -631,15 +663,9 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
               </>
             }
           />
-        )}
-        {ledger && ledger.changes.length > 0 && (
-          <p className="flex items-center gap-1.5 text-2xs text-fg-muted">
-            <Icon name="package" />
-            {formatMessage(t.campaignInventoryChanges, { count: ledger.changes.length })}
-          </p>
-        )}
-        {ledger && ledger.unreadable > 0 && <p className="text-2xs text-warning">{formatMessage(t.campaignInventoryUnreadable, { count: ledger.unreadable })}</p>}
-      </div>
+          {ledgerNotes}
+        </div>
+      )}
 
       <div className="realm-frame realm-surface realm-inventory-card realm-inventory-items space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -682,6 +708,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
             onSave={ledger.dmChange}
           />
         )}
+        {!equipment && ledgerNotes}
         {items.length === 0 && requests.length === 0 ? (
           <p className="text-xs text-fg-muted">{t.noEquipment}</p>
         ) : (
@@ -721,7 +748,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
             onDetails={(card) => (card.line ? setDetailRef(card.line.ref, card.line.condition) : setTextView({ kind: 'details', line: card.key }))}
             onRepair={(card) => card.line?.condition && setRepairing({ ref: card.line.ref, condition: card.line.condition })}
             stateFilter={!equipment}
-            onRemove={ledger ? (card, count) => void removeItems(card, count) : undefined}
+            onRemove={ledger && !ledger.readOnly ? (card, count) => void removeItems(card, count) : undefined}
             extra={ledger && requests.length > 0 ? <WaitingRequests requests={requests} labelOf={itemLabel} onWithdraw={ledger.withdrawItem} dictionary={dictionary} /> : undefined}
           />
           </div>
@@ -885,14 +912,32 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
                 {e.change}
               </Button>
             </div>
+          ) : equipment && detail && slotFor(item, worn, itemOf) && looseOf(detail) > 0 ? (
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                variant="primary"
+                size="sm"
+                icon="shield-check"
+                disabled={wearers.lock(item) !== null || (stages.find((stage) => stage.id === detail.condition)?.unusable ?? false)}
+                aria-describedby={wearers.lock(item) ? 'item-wearers' : undefined}
+                onClick={() => {
+                  equipFrom({ ref: detail.ref, ...(detail.condition ? { condition: detail.condition } : {}) });
+                  close();
+                }}
+              >
+                {w.equip}
+              </Button>
+            </div>
           ) : undefined
         }
       >
         {item && detailRef && (
           <div className="space-y-4">
-            <AiStageTag labels={dictionary.assistant} marked={item.ai} />
+            <AiStageTag labels={dictionary.aiMark} marked={item.ai} />
+            {equipment && item.data.wearers && <WearerNotice id="item-wearers" itemRef={detailRef} item={item} worn={detail?.slot !== undefined} ledger={ledger} dictionary={dictionary} />}
             <dl className="realm-item-facts">
-              {factsOf(detailRef, detail?.condition, item).map(([label, value]) => (
+              {/* The notice above already says whom the item fits */}
+              {factsOf(detailRef, detail?.condition, item).filter(([label]) => label !== dictionary.wearers.fact || !equipment || !wearers.lock(item)).map(([label, value]) => (
                 <div key={label}>
                   <dt>{label}</dt>
                   <dd>{value}</dd>

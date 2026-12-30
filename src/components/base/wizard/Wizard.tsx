@@ -45,6 +45,8 @@ interface WizardProps<TData> {
   cancelHref: string;
   /** Unsaved changes: Cancel asks for confirmation and leaving the page warns */
   isDirty: boolean;
+  /** Asks in a dialog of its own before Cancel gives unsaved changes up, instead of the button's second click */
+  askDiscard?: (answer: { stay: () => void; leave: () => void }) => ReactNode;
   /** Cancel was confirmed and gives the unsaved changes up */
   onDiscard?: () => void;
   /** Every step may be saved as it is, although one of them is open (it was before) */
@@ -59,7 +61,7 @@ interface WizardProps<TData> {
   navFooterNote?: ReactNode;
   /**
    * Opens a step as soon as it exists, e.g. the first sub-step after an action
-   * created it. A new object (new `nonce`) requests the jump again.
+   * created it, also when earlier steps are still open. A new object (new `nonce`) requests the jump again.
    */
   requestedStep?: { key: string; nonce: number } | null;
   /**
@@ -93,6 +95,7 @@ export default function Wizard<TData>({
   onSubmit,
   cancelHref,
   isDirty,
+  askDiscard,
   onDiscard,
   submitOpen = false,
   notice,
@@ -115,13 +118,13 @@ export default function Wizard<TData>({
 
   // Jump to a requested step once it is part of the flow.
   const handledRequest = useRef<number | null>(null);
-  const { flow, goTo } = wizard;
+  const { flow, open } = wizard;
   useEffect(() => {
     if (!requestedStep || handledRequest.current === requestedStep.nonce) return;
     if (!flow.some((candidate) => candidate.key === requestedStep.key)) return;
     handledRequest.current = requestedStep.nonce;
-    goTo(requestedStep.key);
-  }, [requestedStep, flow, goTo]);
+    open(requestedStep.key);
+  }, [requestedStep, flow, open]);
 
   // Warn before closing the tab or navigating away with unsaved changes; whoever
   // confirmed Cancel was asked already.
@@ -184,6 +187,8 @@ export default function Wizard<TData>({
     leave();
   };
 
+  const [asking, setAsking] = useState(false);
+
   const handleSubmit = () => {
     if (submitOpen || wizard.validateAll()) onSubmit();
     else onIncomplete?.();
@@ -202,14 +207,18 @@ export default function Wizard<TData>({
             <Icon name={icon} size={20} />
           </span>
           <div className="min-w-0">
-            <h1 id="wizard-title" className="text-lg font-serif font-bold text-heading truncate">
+            <h1 id="wizard-title" className="text-lg font-serif font-bold text-heading max-sm:line-clamp-2 sm:truncate">
               {title}
             </h1>
             {subtitle && <p className="hidden sm:block text-xs text-fg-muted">{subtitle}</p>}
           </div>
         </div>
 
-        {isDirty ? (
+        {isDirty && askDiscard ? (
+          <Button variant="ghost" size="sm" icon="close" onClick={() => setAsking(true)} disabled={isSubmitting}>
+            {labels.cancel}
+          </Button>
+        ) : isDirty ? (
           <ConfirmButton icon="close" confirmLabel={labels.discardConfirm} onConfirm={discard} disabled={isSubmitting}>
             {labels.cancel}
           </ConfirmButton>
@@ -296,6 +305,7 @@ export default function Wizard<TData>({
           </div>
         )}
       </footer>
+      {asking && askDiscard?.({ stay: () => setAsking(false), leave: discard })}
     </section>
   );
 }

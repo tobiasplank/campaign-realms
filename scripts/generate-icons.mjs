@@ -282,6 +282,32 @@ const srdPictureSection = [...batches].sort(([a], [b]) => a.localeCompare(b)).ma
   ].join('\n');
 }).join('\n');
 
+/**
+ * Code whose license asks for its notice wherever it is passed on: the WebP
+ * encoder browsers load that can't write WebP (src/lib/images/encode.ts).
+ */
+const webpDir = dirname(require.resolve('@jsquash/webp/package.json'));
+const webpVersion = JSON.parse(readFileSync(resolve(webpDir, 'package.json'), 'utf8')).version;
+const libwebpNotice = readFileSync(resolve(webpDir, 'codec/LICENSE.codec.md'), 'utf8').trim();
+const softwareSection = [
+  '### jSquash WebP',
+  '',
+  '- Package: ' + code('@jsquash/webp') + ' ' + webpVersion + ' (https://github.com/jamsinclair/jSquash)',
+  '- Author: Jamie Sinclair; based on Squoosh, Copyright 2020 Google Inc.',
+  '- License: ' + licenseText('Apache-2.0'),
+  '- Unmodified',
+  '',
+  '### libwebp',
+  '',
+  '- Part of ' + code('@jsquash/webp') + ', compiled to WebAssembly (https://chromium.googlesource.com/webm/libwebp)',
+  '- License: BSD 3-Clause',
+  '',
+  '```text',
+  libwebpNotice,
+  '```',
+  '',
+].join('\n');
+
 const licenses = [
   '# Third-Party Licenses',
   '',
@@ -299,6 +325,9 @@ const licenses = [
   '## Icons',
   '',
   iconSections,
+  '## Software',
+  '',
+  softwareSection,
   '## Rules Content',
   '',
   rulesSection,

@@ -10,7 +10,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
-import { sendRoll, type RollAnnouncement } from '../../lib/campaign/rollStream';
+import { sendRoll } from '../../lib/campaign/rollAnnounce';
+import type { RollAnnouncement } from '../../lib/campaign/rollStream';
 import { showToast } from '../../lib/ui/toast';
 
 export type AnnounceRoll = (roll: RollAnnouncement) => void;

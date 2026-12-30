@@ -4,11 +4,12 @@
  * returns only what the campaign may read; decryption runs in the browser.
  */
 import WizardLayout from '../../../../../layouts/WizardLayout.astro';
+import SheetUnread from '../../../../../components/character/SheetUnread.astro';
 import PlayerCharacterEditor from '../../../../../components/character/PlayerCharacterEditor';
-import { characterPage, loadCampaignCharacters } from '../../../../../lib/characters/server';
+import { characterPage } from '../../../../../lib/characters/server';
+import { pageRead, readCampaignSheet } from '../../../../../lib/characters/pages';
 import { campaignCharacterPath, characterEditPath, isCharacterPublicId } from '../../../../../lib/characters/paths';
 import { isPublicId } from '../../../../../lib/campaign/invites';
-import { campaignRoleOf } from '../../../../../lib/campaign/roles';
 import { parseCharacterRules } from '../../../../../lib/campaign/rules';
 import { campaignUnitSystem } from '../../../../../lib/campaign/units';
 import { isCampaignDm } from '../../../../../lib/rbac';
@@ -24,21 +25,23 @@ const campaignPublicId = Astro.params.publicId?.toLowerCase();
 const characterPublicId = Astro.params.characterId?.toLowerCase();
 if (!isPublicId(campaignPublicId) || !isCharacterPublicId(characterPublicId)) return new Response(null, { status: 404 });
 
-const { data: campaign } = await page.supabase.from('campaigns').select('id, owner_id, module_settings, character_rules').eq('public_id', campaignPublicId).maybeSingle();
-if (!campaign) return new Response(null, { status: 404 });
-const { data: member } = await page.supabase.from('campaign_members').select('role').eq('campaign_id', campaign.id).eq('user_id', page.userId).maybeSingle();
-if (!member || !isCampaignDm(campaignRoleOf(campaign.owner_id, page.userId, member.role))) return new Response(null, { status: 404 });
-
-const [record] = await loadCampaignCharacters(page.supabase, campaign.id, { publicId: characterPublicId });
-if (!record) return new Response(null, { status: 404 });
-if (record.owner.id === page.userId) return Astro.redirect(characterEditPath(record.publicId));
-const doneHref = campaignCharacterPath(campaignPublicId, record.publicId);
-if (record.status !== 'complete' || record.handoverPending) return Astro.redirect(doneHref);
+const loaded = await pageRead(Astro, () => readCampaignSheet(page.supabase, page.userId, campaignPublicId, characterPublicId));
+if (loaded && !(loaded.value && isCampaignDm(loaded.value.ownRole))) return new Response(null, { status: 404 });
+const sheet = loaded?.value;
+if (sheet?.record.owner.id === page.userId) return Astro.redirect(characterEditPath(sheet.record.publicId));
+const doneHref = campaignCharacterPath(campaignPublicId, characterPublicId);
+if (sheet && (sheet.record.status !== 'complete' || sheet.record.handoverPending)) return Astro.redirect(doneHref);
 
 const locale = Astro.locals.locale || resolveLocale(Astro);
 const rulesFiles = await pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS);
 ---
 
-<WizardLayout wide title={`${t('characterWizard.editTitle')} | ${t('nav.brand')}`} units={campaignUnitSystem(campaign.module_settings)}>
-  <PlayerCharacterEditor client:only="react" lang={locale} userId={page.userId} rulesFiles={rulesFiles} record={record} rules={parseCharacterRules(campaign.character_rules)} doneHref={doneHref} />
-</WizardLayout>
+{
+  sheet ? (
+    <WizardLayout wide title={`${t('characterWizard.editTitle')} | ${t('nav.brand')}`} units={campaignUnitSystem(sheet.campaign.module_settings)}>
+      <PlayerCharacterEditor client:only="react" lang={locale} userId={page.userId} rulesFiles={rulesFiles} record={sheet.record} rules={parseCharacterRules(sheet.campaign.character_rules)} doneHref={doneHref} />
+    </WizardLayout>
+  ) : (
+    <SheetUnread />
+  )
+}

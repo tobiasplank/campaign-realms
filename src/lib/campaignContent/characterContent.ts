@@ -109,7 +109,7 @@ export function characterContentSources(
 // ---------------------------------------------------------------------------
 
 /** Keys whose references name something the entry works without: spell lists of a class */
-const LOOSE_KEYS: ReadonlySet<string> = new Set(['spellList', 'restSwap']);
+const LOOSE_KEYS: ReadonlySet<string> = new Set(['spellList', 'restSwap', 'wearers']);
 
 /** Every campaign reference inside `data`, however deep (grants, options, equipment, gifts) */
 function campaignRefsIn(value: unknown, found: Set<string>): void {
@@ -181,7 +181,7 @@ export const unlockVisibility = (rule: CharacterOptionRule): 'party' | 'selected
  * (`requiresApproval`), for the review. Scans every reference of the build.
  */
 export function approvalRequiredPicks(build: CharacterBuild, content: RulesContent): ContentEntry[] {
-  const refs = new Set<string>([build.class, build.background, build.species, ...Object.values(build.choices).flat()].filter((value): value is string => typeof value === 'string'));
+  const refs = new Set<string>([build.class, ...(build.multiclass ?? []).map((entry) => entry.class), build.background, build.species, ...Object.values(build.choices).flat(), ...build.purchases.map((purchase) => purchase.item)].filter((value): value is string => typeof value === 'string'));
   const found = new Map<string, ContentEntry>();
   for (const ref of refs) {
     if (parseContentRef(ref)?.source !== 'campaign') continue;

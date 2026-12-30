@@ -12,12 +12,13 @@ import { defaultConditionSettings } from '../../../src/lib/items/conditions';
 import { changeTitle, proposalSteps } from '../../../src/components/character/proposalText';
 import { createRulesLabels } from '../../../src/components/character/labels';
 import { loadTranslations } from '../../../src/i18n';
+import { DEFAULT_CHARACTER_RULES } from '../../../src/lib/campaign/rules';
 import type { CharacterStorySection } from '../../../src/lib/rules/srd521/parse';
 
 const en = await loadTranslations('en');
 const de = await loadTranslations('de');
 const labels = [createRulesLabels(en, 'en', srd), createRulesLabels(de, 'de', srd)];
-const words = { dictionary: en, labels: labels[0] };
+const words = { dictionary: en, labels: labels[0], lang: 'en' as const };
 const build = fighterBuild();
 const story: CharacterStorySection = { version: 1, fields: { appearance: '', personality: '', ideals: 'Old ideal.', bonds: '', flaws: '', backstory: '', secrets: '' } };
 const plan = (request: Parameters<typeof planSheet>[2]) => planSheet(build, srd, request, labels, story);
@@ -160,6 +161,8 @@ describe('the whole plan', () => {
     expect(() => planUpdate(loaded({ ledger, holdings }), updateRequest({ background: 'sage', coins: { gp: 5 } }), labels)).toThrow(/second call/);
     expect(planUpdate(loaded({ ledger, holdings }), updateRequest({ coins: { gp: 5 } }), labels).inventory?.coins).toEqual({ 'srd:gp': 2 });
     expect(() => planUpdate(character, updateRequest({ xp: 100 }), labels)).toThrow(/rules/);
+    const milestones = loaded({ rules: { ...DEFAULT_CHARACTER_RULES, advancement: 'milestone' }, standing: { xp: 0, level: null } });
+    expect(() => planUpdate(milestones, updateRequest({ xp: 100 }), labels)).toThrow(/grants the next level/);
     expect(() => planUpdate(loaded({ missing: ['content'] }), updateRequest({ species: 'elf' }), labels)).toThrow(/content/);
   });
 });

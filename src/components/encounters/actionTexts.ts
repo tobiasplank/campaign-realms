@@ -9,12 +9,10 @@ import '../../i18n/parts/encounters';
 import '../../i18n/parts/vocabulary';
 import type { SpellAction } from '../../lib/encounters/spellActions';
 import { actionKind, type AttackOption } from '../../lib/encounters/events';
-import { localDice } from '../../lib/play/dice';
+import { localDice, signed } from '../../lib/play/dice';
 import type { CastOption } from '../../lib/play/spellbook';
 import { formatMessage } from '../../lib/ui/format';
 import type { IconName } from '../base/Icon';
-
-export const signed = (value: number) => (value >= 0 ? `+${value}` : String(value));
 
 /** The symbol of an action: weapon attack, save, healing, other effect */
 export const iconOf = (item: AttackOption): IconName => {
@@ -23,6 +21,8 @@ export const iconOf = (item: AttackOption): IconName => {
   if (kindOf === 'effect') return item.heal ? 'heart' : item.damage ? 'zap' : 'sparkles';
   return item.ranged ? 'ranged-weapon' : 'slot-weapon';
 };
+
+export { signed };
 
 export function actionTexts(dictionary: TranslationDictionary) {
   const t = dictionary.encounters.attack;

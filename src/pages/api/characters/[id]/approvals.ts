@@ -19,7 +19,7 @@ export const GET: APIRoute = async (context) => {
   if (!UUID.test(characterId)) return errorResponse('notFound', 404, locale);
 
   return answerLoad(locale, async () => {
-    const approvals = await loadApprovals(supabase, [characterId], true);
+    const approvals = await loadApprovals(supabase, [characterId]);
     return json({ success: true, approvals: approvals.get(characterId) ?? [] });
   });
 };

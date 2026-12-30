@@ -22,6 +22,7 @@ import SegmentedControl from '../base/SegmentedControl';
 import SplitButton from '../base/SplitButton';
 import StepSlider from '../base/StepSlider';
 import Toggle from '../base/Toggle';
+import type { RestKind } from '../../lib/srd/schema';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
@@ -80,6 +81,8 @@ interface PlayPanelProps {
   /** `hero`: no own surface and heading, for the sheet head */
   variant?: 'panel' | 'hero';
   className?: string;
+  /** What a finished rest leaves in the state besides its own effects (choices that stay open) */
+  afterRest?: (rest: RestKind, state: CharacterPlayState) => CharacterPlayState;
   /** Called after a long rest (choices the rules let change then) */
   onLongRest?: () => void;
   /** Called after a short rest (Memorize Spell) */
@@ -88,6 +91,8 @@ interface PlayPanelProps {
   correctsDeath?: boolean;
   /** Food and water a day needs and the Constitution save bonus: the Long Rest ends the day (plan 20261220, 4.3) */
   dayNeeds?: { food: number; water: number; conSave: number };
+  /** A stat block: its rests are its own, it has no hit dice and makes no death saves */
+  creature?: { shortRest: () => void; longRest: () => void };
 }
 
 const PIP_LIMIT = 10;
@@ -501,7 +506,7 @@ function ShortRestPanel({
   );
 }
 
-export default function PlayPanel({ state, limits, onChange, roller, dictionary, labels, stats, className, onLongRest, onShortRest, correctsDeath = false, variant = 'panel', dayNeeds }: PlayPanelProps) {
+export default function PlayPanel({ state, limits, onChange, roller, dictionary, labels, stats, className, afterRest = (_rest, rested) => rested, onLongRest, onShortRest, correctsDeath = false, variant = 'panel', dayNeeds, creature }: PlayPanelProps) {
   const t = dictionary.characters.play;
   const [amount, setAmount] = useState('');
   const [critical, setCritical] = useState(false);
@@ -542,6 +547,11 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
 
   const longRestButton = (
     <ConfirmButton variant="secondary" size="sm" icon="bed" confirmLabel={t.longRestConfirm} disabled={dead} onConfirm={async () => {
+      if (creature) {
+        creature.longRest();
+        showToast(t.longRestDone);
+        return;
+      }
       // Item charges that come back by a roll ("1d6 + 1 daily at dawn") are rolled now; asked rolls
       // can't come back here, so then they all come back
       const regained: Record<string, number> = {};
@@ -555,7 +565,7 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
       let foodSave: number | undefined;
       if (dayNeeds && state.sustenance && !roller.asks && endDay(state.sustenance, dayNeeds).foodSave) foodSave = roller.d20('save', n.foodSave, dayNeeds.conSave)?.total;
       const { state: rested, day } = longRestEndingDay(state, limits, dayNeeds ?? null, regained, foodSave);
-      onChange(rested);
+      onChange(afterRest('long', rested));
       setResting(false);
       if (!day) showToast(t.longRestDone);
       else if (day.gained === 0) showToast(n.restNewDay);
@@ -570,7 +580,11 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
   );
   const rests = (
     <div className="realm-vitals__rests">
-      <Button variant="secondary" size="sm" icon="hourglass" disabled={dead} aria-expanded={resting} onClick={() => setResting((value) => !value)}>
+      <Button variant="secondary" size="sm" icon="hourglass" disabled={dead} aria-expanded={creature ? undefined : resting} onClick={() => {
+        if (!creature) return setResting((value) => !value);
+        creature.shortRest();
+        showToast(t.shortRestDone);
+      }}>
         {t.shortRest}
       </Button>
       {longRestButton}
@@ -656,7 +670,7 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
           dictionary={dictionary}
           onCancel={() => setResting(false)}
           onFinish={(next, healed) => {
-            onChange(next);
+            onChange(afterRest('short', next));
             setResting(false);
             showToast(healed > 0 ? `${formatMessage(t.healedBy, { amount: healed })} ${t.shortRestDone}` : t.shortRestDone);
             onShortRest?.();
@@ -664,10 +678,10 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
         />
       )}
 
-      {dying && !dead && <Toggle checked={critical} onChange={setCritical} label={t.critical} size="sm" />}
+      {dying && !dead && !creature && <Toggle checked={critical} onChange={setCritical} label={t.critical} size="sm" />}
       {dead && <CorrectDeath state={state} limits={limits} onChange={onChange} corrects={correctsDeath} dictionary={dictionary} />}
 
-      {dying && (
+      {dying && !creature && (
         <div className="space-y-2">
           <h3 className={heading}>{t.deathSaves}</h3>
           <div className="flex flex-wrap items-center gap-6">
@@ -794,7 +808,8 @@ export function ClassResources({
 }
 
 /** Advantage switch for the next d20 roll, shown above the sheet */
-export function RollModeSwitch({ roller, dictionary }: { roller: Roller; dictionary: TranslationDictionary }) {
+/** `plain`: without the hint that values can be clicked, where there are none */
+export function RollModeSwitch({ roller, dictionary, plain = false }: { roller: Roller; dictionary: TranslationDictionary; plain?: boolean }) {
   const t = dictionary.characters.play;
   return (
     <div className="flex flex-wrap items-center gap-3 text-xs text-fg-muted">
@@ -809,7 +824,7 @@ export function RollModeSwitch({ roller, dictionary }: { roller: Roller; diction
           { value: 'disadvantage', label: t.disadvantage },
         ]}
       />
-      <span className="text-fg-faint">{t.rollHint}</span>
+      {!plain && <span className="text-fg-faint">{t.rollHint}</span>}
     </div>
   );
 }

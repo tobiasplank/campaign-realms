@@ -1,0 +1,9 @@
+{
+  "parts": {
+    "encounters": "minor",
+    "character-sheet": "minor",
+    "rules-engine": "patch",
+    "design-system": "patch"
+  },
+  "summary": "Find attacks, spells, actions and checks in a fight by what fits now, prepare them before the own turn, and read what each term means for the character"
+}

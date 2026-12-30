@@ -7,12 +7,12 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { useRealtime } from '../../lib/realtime/useRealtime';
-import { loadPastFights, type PastFight } from '../../lib/encounters/pastFights';
+import { loadPastFights, type PastFight, type PastLoot } from '../../lib/encounters/pastFights';
 import { showToast } from '../../lib/ui/toast';
 import { hasReport, loadReports, storeReport, type OpenReport } from '../../lib/encounters/reports';
 
-/** A fight that ended, was changed or deleted, and confirmations; reports are campaign content */
-const HISTORY_TABLES = ['campaign_encounters', 'campaign_encounter_bookings', 'campaign_content'] as const;
+/** A fight that ended, was changed or deleted, confirmations and its loot; reports are campaign content */
+const HISTORY_TABLES = ['campaign_encounters', 'campaign_encounter_bookings', 'campaign_encounter_loot', 'campaign_content'] as const;
 
 /** The report of this fight was written from this device */
 const MARK_PREFIX = 'realm:encounter-report:';
@@ -64,6 +64,8 @@ export interface FightHistory {
   reports: ReadonlyMap<string, OpenReport>;
   /** DM roles: fights somebody hasn't taken over yet */
   unconfirmed: ReadonlySet<string>;
+  /** DM roles: fights whose loot was handed out or skipped */
+  loot: ReadonlyMap<string, PastLoot>;
 }
 
 /** The ended fights and their reports; DM roles write missing reports from the events still stored */
@@ -81,7 +83,8 @@ export function useFightHistory(campaignId: string, keys: CampaignKeys | null, i
       if (!active) return;
       const { fights } = past;
       const unconfirmed = new Set(past.unconfirmed);
-      setHistory({ fights, reports, unconfirmed });
+      const loot = new Map(past.loot.map((item) => [item.id, item]));
+      setHistory({ fights, reports, unconfirmed, loot });
       setFailed(false);
       if (!backfill) return;
       // A report written here once may have been pruned since (history option): the
@@ -95,7 +98,7 @@ export function useFightHistory(campaignId: string, keys: CampaignKeys | null, i
         if (!active) return;
       }
       const filled = await loadReports(campaignId, keys, identity);
-      if (active) setHistory({ fights, reports: filled, unconfirmed });
+      if (active) setHistory({ fights, reports: filled, unconfirmed, loot });
     })().catch((err: unknown) => {
       console.error('[encounters] Loading the fight history failed:', err);
       if (active) setFailed(true);

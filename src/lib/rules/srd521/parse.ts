@@ -25,6 +25,7 @@ import {
   type ExtraTraining,
 } from './types.ts';
 import { MAX_LEVEL, MIN_LEVEL } from './validate.ts';
+import { readAiMark, type AiStage } from '../../campaignContent/aiMark.ts';
 import { isObject } from '../../validate.ts';
 import { MAX_MULTICLASSES } from './multiclass.ts';
 import { isFormerRef, MAX_REFERENCES, type CharacterReferences } from './references.ts';
@@ -300,6 +301,8 @@ export interface CharacterCardSection {
   classLabel: string;
   speciesLabel: string;
   level: number;
+  /** The assistant's part in an NPC, as on campaign content (aiMark.ts); absent without one */
+  ai?: AiStage;
 }
 
 export const STORY_FIELDS = ['appearance', 'personality', 'ideals', 'bonds', 'flaws', 'backstory', 'secrets'] as const;
@@ -374,7 +377,9 @@ const PORTRAIT_ART = /^species-[a-z]+(-[a-z]+)?(-[23])?$/;
 
 export function parseCharacterCard(value: unknown): CharacterCardSection | null {
   const keys = ['version', 'name', 'portrait', 'classLabel', 'speciesLabel', 'level'];
-  if (!isObject(value) || !hasKeys(value, [...keys, 'art'], keys)) return null;
+  if (!isObject(value) || !hasKeys(value, [...keys, 'art', 'ai'], keys)) return null;
+  const mark = readAiMark(value.ai);
+  if (!mark) return null;
   if (value.art !== undefined && (typeof value.art !== 'string' || value.art.length > LIMITS.portraitArt || !PORTRAIT_ART.test(value.art))) return null;
   if (value.version !== SECTION_VERSION || !isInt(value.level, MIN_LEVEL, MAX_LEVEL)) return null;
   if (!isText(value.name, LIMITS.name) || value.name.trim().length === 0) return null;
@@ -392,6 +397,7 @@ export function parseCharacterCard(value: unknown): CharacterCardSection | null 
     speciesLabel: value.speciesLabel,
     level: value.level,
     ...(typeof value.art === 'string' ? { art: value.art } : {}),
+    ...mark,
   };
 }
 

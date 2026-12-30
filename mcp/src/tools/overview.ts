@@ -21,7 +21,11 @@ import { loadWorldNodes, type WorldNode } from '../../../src/lib/world';
 import { localize } from '../../../src/lib/srd/content';
 import { srdContent } from '../rulesSource';
 import { explain, requireDm, requireModule, type ToolContext } from './context';
-import type { RulesContent } from '../../../src/lib/rules/srd521/content';
+import { refKey, type RulesContent } from '../../../src/lib/rules/srd521/content';
+import { loadCampaignLibrary } from '../../../src/lib/campaignContent/library';
+import { wearersText } from '../../../src/lib/items/wearerView';
+import { parseContentData } from '../../../src/lib/srd/schema';
+import type { OpenCampaign } from '../session';
 
 const fail = (message: string): ToolResult => ({ text: message, isError: true });
 const LANGUAGE = { language: { type: 'string', enum: ['en', 'de'], description: 'Language of the member, for dates. Default en.' } } as const;
@@ -76,15 +80,29 @@ function stockName(ref: string, snapshot: string | undefined, content: RulesCont
   return entry ? localize(entry.name, lang, ['en']) : ref;
 }
 
-export function shopText(shop: OpenShop, nodes: readonly WorldNode[], content: RulesContent, lang: Locale, details: boolean): string {
+export function shopText(shop: OpenShop, nodes: readonly WorldNode[], content: RulesContent, lang: Locale, details: boolean, onlyFor: ReadonlyMap<string, string> = new Map()): string {
   const { payload } = shop;
   const papers = payload.papers?.length ?? 0;
   const where = nodeTitle(nodes, payload.worldId);
   const merchant = nodeTitle(nodes, payload.merchant.worldId) ?? payload.merchant.name;
   const head = `- ${shop.id} "${payload.name}"${where ? ` in ${where}` : ''}${merchant ? `, merchant ${merchant}` : ''}${payload.open ? '' : ' (closed)'}${shop.visibility === 'gm' ? ' [hidden from players]' : ''}: ${payload.stock.length} goods${papers ? `, ${papers} documents for sale` : ''}, prices ${payload.factor}%`;
   if (!details) return head;
-  const goods = payload.stock.map((line) => `  - ${stockName(line.ref, line.name, content, lang)}${line.quantity === null ? '' : ` x${line.quantity}`}`);
+  const goods = payload.stock.map((line) => {
+    const who = onlyFor.get(refKey(line.ref));
+    return `  - ${stockName(line.ref, line.name, content, lang)}${line.quantity === null ? '' : ` x${line.quantity}`}${who ? ` (only for: ${who})` : ''}`;
+  });
   return [head, payload.description ? `  ${payload.description}` : '', ...goods].filter(Boolean).join('\n');
+}
+
+/** Whom the campaign's own items fit (house rule "Only for"), by content id; only for details, since it opens the library */
+async function wearersOfGoods(open: OpenCampaign, lang: Locale): Promise<Map<string, string>> {
+  const [library, dictionary] = await Promise.all([loadCampaignLibrary(open.summary.id, open.keys, open.identity), loadTranslations(lang)]);
+  return new Map(
+    library.entries.flatMap((entry) => {
+      const wearers = entry.kind === 'item' ? parseContentData('item', entry.payload.data)?.wearers : undefined;
+      return wearers ? [[entry.id, wearersText(wearers, dictionary.wearers.who, dictionary.rules.sizes, lang)] as const] : [];
+    }),
+  );
 }
 
 /** Opponents that aren't SRD monsters are named in the app; their ids mean nothing to the model */
@@ -180,7 +198,7 @@ export function overviewTools({ session }: ToolContext): Tool[] {
     {
       name: 'shop_list',
       title: 'List shops',
-      description: 'Lists the shops the member can see with place, merchant and number of goods; with details, also description and goods. Prices and trading stay in the app.',
+      description: 'Lists the shops the member can see with place, merchant and number of goods; with details, also description and goods, and whom an item fits if only certain characters can equip it (everyone can still buy it). Prices and trading stay in the app.',
       inputSchema: { type: 'object', properties: { ...CAMPAIGN_PROPERTY, query: { type: 'string' }, details: { type: 'boolean' }, ...LANGUAGE }, required: ['campaign'], additionalProperties: false },
       readOnly: true,
       async call(input) {
@@ -194,7 +212,8 @@ export function overviewTools({ session }: ToolContext): Tool[] {
           requireModule(open, 'shops');
           const [shops, nodes, content] = await Promise.all([loadShops(open.summary.id, open.keys, open.identity), loadWorldNodes(open.summary.id, open.keys, open.identity), srdContent()]);
           const found = shops.filter((shop) => words.every((word) => `${shop.payload.name} ${shop.payload.description}`.toLowerCase().includes(word)));
-          return { text: found.length ? found.map((shop) => shopText(shop, nodes, content, lang, details)).join('\n') : 'No matching shops.' };
+          const onlyFor = details && found.some((shop) => shop.payload.stock.some((line) => line.ref.startsWith('campaign:'))) ? await wearersOfGoods(open, lang) : undefined;
+          return { text: found.length ? found.map((shop) => shopText(shop, nodes, content, lang, details, onlyFor)).join('\n') : 'No matching shops.' };
         } catch (err) {
           return fail(explain(err));
         }

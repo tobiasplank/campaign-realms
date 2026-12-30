@@ -15,6 +15,7 @@
  * - Nothing is saved before the last step; payloads are checked with the
  *   strict parser first.
  */
+import { later } from '../../base/Later';
 import { withSrdNames } from '../../base/withRules';
 import { grantProblem } from '../../../lib/campaignContent/grantDrafts';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -31,7 +32,8 @@ import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
 import IdentityGate from '../../identity/IdentityGate';
-import StatBlock, { formatChallengeRating } from '../StatBlock';
+import StatBlock from '../StatBlock';
+import { formatChallengeRating } from '../statBlockLines';
 import type { CommonerBuild, useCommonerBuild } from './commonerBuild';
 import { CreatureAbilityFields, creatureProblem, CreatureSectionFields, CreatureTypeFields, CreatureVitalsFields } from './CreatureFields';
 import { ItemBasicsFields, itemBaseOptions, itemProblem, ItemPropertiesFields, SpellBasicsFields, SpellMechanicsFields, spellProblem } from './SpellItemFields';
@@ -55,6 +57,7 @@ import {
   type ClassChoice,
   type FeatChoice,
 } from './OptionFields';
+import WearerFields from './WearerFields';
 import TemplatePicker, { fetchSrdTemplate, type SrdTemplate } from './TemplatePicker';
 import { gearChoices, gearProblemText, StartingEquipmentFields, ToolProficiencyFields } from './GearFields';
 import type { GiftChoices } from './GrantEditor';
@@ -102,6 +105,7 @@ import {
   creatureFromMonster,
   creatureToMonster,
   entryPayload,
+  itemIsWorn,
   commonerFromData,
   commonerGmData,
   commonerProfileData,
@@ -118,6 +122,8 @@ import { CONTENT_NAME_MAX, contentNameTarget, contentTemplateTarget, storeHandof
 import { parseContentData, problemFields } from '../../../lib/srd/schema';
 
 export type WizardMode = { type: 'new'; template: string | null; variant: boolean } | { type: 'edit' };
+
+const AffectedCharacters = later(() => import('./AffectedCharacters'));
 
 interface ContentWizardProps {
   lang: Locale;
@@ -840,7 +846,28 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
 
   if (kind === 'item') {
     const setItem = setForm('item');
-    steps.push(basicsStep(<ItemBasicsFields form={data.item} onChange={setItem} dictionary={dictionary} spells={spellOptions} bases={itemBases} lang={lang} />));
+    steps.push(
+      basicsStep(
+        <>
+          <ItemBasicsFields form={data.item} onChange={setItem} dictionary={dictionary} spells={spellOptions} bases={itemBases} lang={lang} />
+          {itemIsWorn(data.item) && (
+            <WearerFields
+              value={data.item.wearers}
+              onChange={(wearers) => setItem({ wearers })}
+              srd={props.srd}
+              library={library}
+              excluded={excluded}
+              characters={targets?.characters ?? null}
+              campaignId={props.campaignId}
+              keys={keys}
+              identity={identity}
+              dictionary={dictionary}
+              lang={lang}
+            />
+          )}
+        </>,
+      ),
+    );
     if (data.item.itemKind !== 'gear') {
       steps.push(step('properties', t.steps.properties, <ItemPropertiesFields form={data.item} onChange={setItem} dictionary={dictionary} />, (draft) => itemProblem(draft.item, dictionary)));
     }
@@ -903,7 +930,11 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   if (kind === 'background') {
     const setBackground = setForm('background');
     steps.push(
-      basicsStep(<BackgroundFields form={data.background} onChange={setBackground} dictionary={dictionary} feats={featsWithVariants} choiceFeats={allFeats} />, (draft) =>
+      basicsStep(<BackgroundFields form={data.background} onChange={setBackground} dictionary={dictionary} feats={featsWithVariants} choiceFeats={allFeats} affected={
+          storedId && session.initial.background.abilityScores.some((ability) => !data.background.abilityScores.includes(ability)) ? (
+            <AffectedCharacters campaignId={props.campaignId} keys={keys} contentId={storedId} allowed={data.background.abilityScores} dictionary={dictionary} lang={lang} />
+          ) : null
+        } />, (draft) =>
         backgroundProblem(draft.background, dictionary, featsWithVariants),
       ),
       step('equipment', t.steps.toolsEquipment, equipmentFields(data.background, setBackground, true), (draft) => equipmentProblem(draft.background)),
