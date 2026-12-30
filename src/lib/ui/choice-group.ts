@@ -36,11 +36,33 @@ function onClick(event: Event): void {
   );
 }
 
+const FORWARD = ['ArrowRight', 'ArrowDown'];
+const BACK = ['ArrowLeft', 'ArrowUp'];
+
+/**
+ * Arrow keys in a single choice, for `onKeyDown` of its options: they go to the
+ * next option that can be chosen, choose it and start over at the end.
+ */
+export function chooseByArrow(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'altKey' | 'metaKey' | 'shiftKey' | 'preventDefault'> & { target: EventTarget | null }): void {
+  const step = FORWARD.includes(event.key) ? 1 : BACK.includes(event.key) ? -1 : 0;
+  if (step === 0 || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || !(event.target instanceof HTMLElement) || event.target.getAttribute('role') !== 'radio') return;
+  const group = event.target.closest('[role="radiogroup"]');
+  const options = [...(group?.querySelectorAll<HTMLElement>('[role="radio"]:not(:disabled)') ?? [])].filter((option) => option.closest('[role="radiogroup"]') === group);
+  const next = options[(options.indexOf(event.target) + step + options.length) % options.length];
+  if (!next || next === event.target) return;
+  event.preventDefault();
+  next.focus();
+  next.click();
+}
+
 let installed = false;
 
-/** Installs one delegated click listener for all choice groups on the page. */
+/** Installs the delegated listeners for all choice groups on the page. */
 export function installChoiceGroups(): void {
   if (installed) return;
   installed = true;
   document.addEventListener('click', onClick);
+  document.addEventListener('keydown', (event) => {
+    if (event.target instanceof Element && event.target.closest('[data-choice-group]')) chooseByArrow(event);
+  });
 }

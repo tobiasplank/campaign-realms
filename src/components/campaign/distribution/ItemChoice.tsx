@@ -25,6 +25,7 @@ import { earlierRefs, type TextBoard } from '../../../lib/items/textBoard';
 import { parseContentRef } from '../../../lib/srd/content';
 import { compareLabels } from '../../../lib/ui/collate';
 import { formatMessage } from '../../../lib/ui/format';
+import { chooseByArrow } from '../../../lib/ui/choice-group';
 import type { DistributionLedger } from './useDistributionLedger';
 import '../../../styles/campaign.css';
 
@@ -80,7 +81,7 @@ export default function ItemChoice({ ledger, candidates, suggestions, picked, on
     ].filter(Boolean);
     const on = picked === value;
     return (
-      <button key={value} type="button" role="radio" aria-checked={on} className="realm-option-card realm-text-item-option" onClick={() => onPick(value)}>
+      <button key={value} type="button" role="radio" aria-checked={on} className="realm-option-card realm-text-item-option" onKeyDown={chooseByArrow} onClick={() => onPick(value)}>
         <ItemSymbol image={entryImage(entry)} icon={KIND_ICONS[cardKind(value, entry.data)]} className="realm-text-item-icon" />
         <span className="min-w-0">
           <span className="block text-sm font-semibold text-fg">{label(value)}</span>

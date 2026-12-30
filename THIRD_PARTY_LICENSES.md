@@ -67,7 +67,7 @@ CampaignRealms is a 5E-compatible tool and is not affiliated with or endorsed by
 
 Attribution (required by CC BY 3.0): Icons by Lorc, Delapouite and contributors, from https://game-icons.net, licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Icons are used unmodified except for color (currentColor) and size.
 
-Icons used: `castle`, `chest`, `crossed-swords`, `hood`, `person`, `shield`, `treasure-map`
+Icons used: `castle`, `chest`, `hood`, `person`, `shield`, `treasure-map`
 
 ### Simple Icons
 
@@ -275,7 +275,7 @@ The default pictures in public/art are AI-generated for CampaignRealms; the prom
 - Generated: 2026-12-21
 - Terms: Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.
 
-### `event-session`, `event-combat`, `event-victory`, `event-defeat`, `event-escape`, `event-ended`, `event-level-up`, `event-death`, `page-404`, `page-maintenance`
+### `event-session`, `event-victory`, `event-defeat`, `event-escape`, `event-ended`, `event-level-up`, `event-death`, `page-404`, `page-maintenance`
 
 - Our own AI-generated artwork, no third-party copyright; no attribution required
 - Tool: Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, endpoint version 20261208, images API at 2K, loose impressionist plein air study in a muted mid-value palette with edges that fade out for the brush mask, no style reference, scripts/paint-art.mjs)
@@ -287,6 +287,13 @@ The default pictures in public/art are AI-generated for CampaignRealms; the prom
 - Our own AI-generated artwork, no third-party copyright; no attribution required
 - Tool: Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, images API at 2K, loose impressionist plein air study in a muted mid-value palette with edges that fade out for the brush mask, event-escape as style reference, then one edit of the painted picture that corrects the shackles and the background, scripts/paint-art.mjs)
 - Generated: 2026-12-24
+- Terms: Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.
+
+### `event-combat`, `place-hearth`, `place-map-table`
+
+- Our own AI-generated artwork, no third-party copyright; no attribution required
+- Tool: Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, images API at 4K, impressionist oil painting in 21:9 with a calm left third, no paper edge; event-combat with its former picture as reference)
+- Generated: 2026-12-30
 - Terms: Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.
 
 ### Pictures of SRD entries, 2026-12-24: 3 of kind `background`, 17 of kind `feat`, 486 of kind `item`, 17 of kind `language`, 66 of kind `monster`, 8 of kind `spell`, 11 of kind `subclass`

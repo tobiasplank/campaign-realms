@@ -3,6 +3,7 @@
  * (same .realm-segmented styling), controlled via value / onChange.
  */
 import Icon, { type IconName } from './Icon';
+import { chooseByArrow } from '../../lib/ui/choice-group';
 
 interface SegmentOption<T> {
   value: T;
@@ -37,6 +38,7 @@ export default function SegmentedControl<T extends string | number | null>({
           aria-checked={option.value === value ? 'true' : 'false'}
           disabled={option.disabled}
           onClick={() => onChange(option.value)}
+          onKeyDown={chooseByArrow}
         >
           {option.icon && <Icon name={option.icon} className="mr-1.5 inline-block align-[-0.2em]" />}
           {option.label}

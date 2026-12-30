@@ -2,6 +2,7 @@
 export const texts = {
   nav: {
     brand: "CampaignRealms",
+    wordmark: "Campaign Realms",
     home: "Home",
     login: "Sign in",
     register: "Create account",
