@@ -54,6 +54,8 @@ export default function GiveDialog({ document, dictionary, parties, characters, 
   const [sealed, setSealed] = useState(Boolean(document.payload.seal) && !broken);
   // A copy gets wax of its own, whatever happened to the original
   const locked = broken && !copies;
+  // Copies start without it: it was allowed for the paper of one character
+  const plainLost = copies && document.inside.state === 'open' && (document.inside.row.payload.puzzle?.plainFor.length ?? 0) > 0;
   const name = document.inside.state === 'open' ? document.inside.row.payload.title : t.kinds[document.payload.kind];
   const receivers: { key: string; label: string; hint: string; lead: ReactNode }[] = [
     ...characters.map(({ id, name: label, portrait, art }) => ({ key: `c:${id}`, label, hint: '', lead: <CharacterAvatar portrait={portrait} art={art} size="sm" /> })),
@@ -119,6 +121,7 @@ export default function GiveDialog({ document, dictionary, parties, characters, 
           )}
           <Toggle label={g.sealed} description={locked ? g.brokenHint : t.seal.hint} checked={sealed && !locked} disabled={locked} onChange={setSealed} />
           {!copies && holders && targets.length > 0 && <Alert>{formatMessage(g.moves, { holders })}</Alert>}
+          {plainLost && <Alert>{g.plainLost}</Alert>}
         </div>
       )}
     </Dialog>

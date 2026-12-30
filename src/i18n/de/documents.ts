@@ -142,6 +142,7 @@ export const texts: typeof en = {
       brokenHint: "Sein Siegel ist bereits gebrochen.",
       unreachable: "Hier ist gerade niemand, der es bekommen kann.",
       moves: "Es verlässt {holders}.",
+      plainLost: "In den Kopien ist „Klartext“ noch für niemanden erlaubt. Du kannst es danach in jeder Kopie einstellen.",
       sender: "Im Namen von",
       senderHint: "Freiwillig. Auf dem Papier steht dann „Von“ und der Name. Zur Wahl stehen nur NPCs, die alle Gewählten schon kennen.",
       senderSearch: "NPC suchen",

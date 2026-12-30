@@ -381,14 +381,14 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
       phoneLine={fight ? (fight.round > 0 ? formatMessage(figureTexts.fight.headRound, { round: fight.round }) : figureTexts.fight.head) : scale}
       side={side}
       placing={taken}
-      tools={
+      tools={(hinted || tools.length > 0) && (
         <>
           {hinted && <p className="realm-map-tools__hint">{t.open.tools.own}</p>}
           {tools.map(({ run, ...tool }) => (
             <MapToolButton key={tool.name} {...tool} onClick={run} />
           ))}
         </>
-      }
+      )}
       menu={fight && tools.length > 0 && <ActionMenu label={t.open.tools.menu} items={tools.map(({ name, icon, label, on, run }) => ({ id: name, label, icon, selected: on, onSelect: run }))} />}
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.defaultPrevented || dialog) return;
