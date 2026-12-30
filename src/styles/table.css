@@ -311,10 +311,6 @@ button.realm-table-thumb[aria-pressed='true']::after {
 }
 
 @media (max-width: 39.99rem) {
-  .realm-table-head {
-    max-width: none;
-  }
-
   /* A second screen stands beside a computer */
   .realm-table-tv {
     display: none;
