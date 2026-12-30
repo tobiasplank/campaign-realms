@@ -154,6 +154,7 @@ aside > .realm-codex-portrait { width: 13rem; }
 
 /* Tools above a text, and the text itself on a surface */
 .realm-text-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem; max-width: 30rem; }
+@media (width < 30rem) { .realm-text-tools { gap: 0; } }
 .realm-text-tool { display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; min-width: 2.75rem; min-height: 2.75rem; color: var(--realm-ink-soft); font-size: 1.125rem; cursor: pointer; }
 .realm-text-tool:hover, .realm-text-tool[aria-pressed="true"] { color: var(--realm-action); }
 .realm-text-tool[aria-pressed="true"] { box-shadow: inset 0 -3px 0 -1px var(--realm-lamp); }
@@ -246,15 +247,6 @@ aside > .realm-codex-portrait { width: 13rem; }
   float: left;
   height: 0;
   pointer-events: none;
-}
-
-/* Text style picker in the wiki toolbar: compact, as wide as its label */
-.realm-input.realm-wiki-block-select {
-  width: auto;
-  height: 2rem;
-  padding: 0 2rem 0 0.625rem;
-  font-size: var(--text-xs);
-  line-height: 2rem;
 }
 
 /* What a line says about the passage above it (WikiDocView.tsx) */

@@ -24,9 +24,11 @@ interface PictureRowProps {
   onOpen?: (event: MouseEvent<HTMLElement>) => void;
   /** Whose turn it is, or what is open beside the list: a golden ground */
   current?: boolean;
+  /** The button folds something open below the list */
+  expanded?: boolean;
 }
 
-export default function PictureRow({ id, picture, name, detail, lead, end, href, onOpen, current }: PictureRowProps) {
+export default function PictureRow({ id, picture, name, detail, lead, end, href, onOpen, current, expanded }: PictureRowProps) {
   const words = (
     <>
       {picture}
@@ -42,7 +44,7 @@ export default function PictureRow({ id, picture, name, detail, lead, end, href,
       {href !== undefined ? (
         <a href={href} className="realm-picture-rows__link" onClick={onOpen}>{words}</a>
       ) : onOpen ? (
-        <button type="button" className="realm-picture-rows__link" onClick={onOpen}>{words}</button>
+        <button type="button" className="realm-picture-rows__link" aria-expanded={expanded} onClick={onOpen}>{words}</button>
       ) : (
         <span className="realm-picture-rows__link">{words}</span>
       )}

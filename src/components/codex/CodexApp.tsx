@@ -194,8 +194,22 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
     };
   }, [audiences, props.isDm, t]);
 
+  /** The open editor asks before the browser's back button closes it */
+  const guard = useRef<(() => boolean) | null>(null);
+  /** The step of the browser's history that is shown */
+  const open = useRef<{ state: unknown; address: string }>({ state: null, address: '' });
   useEffect(() => {
-    const onPop = () => setRoute(parseRoute(window.location.search));
+    open.current = { state: window.history.state, address: window.location.href };
+  }, [route]);
+  useEffect(() => {
+    const onPop = () => {
+      // An editor with something typed stays until the reader has answered
+      if (guard.current?.()) {
+        window.history.pushState(open.current.state, '', open.current.address);
+        return;
+      }
+      setRoute(parseRoute(window.location.search));
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
@@ -215,6 +229,10 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
   useEffect(() => {
     if (parseRoute(window.location.search).page === 'home' && stepsSinceList() === null) window.history.replaceState({ [STEPS]: 0 }, '');
   }, []);
+  const leaveEditor = () => {
+    if (stepsSinceList()) window.history.back();
+    else navigate(route.page === 'edit' && route.code ? { page: 'entry', code: route.code } : { page: 'home', view: lastView.current }, true);
+  };
   const toList = () => {
     const steps = stepsSinceList();
     if (steps) window.history.go(-steps);
@@ -293,7 +311,7 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
     const current = stored ?? open;
     if (current && (props.isDm || open || editors.editable.includes(current.id))) editing.current = current;
     if (!props.isDm && current && editing.current === current)
-      return <CodexTextEdit key={current.code} t={t} dictionary={dictionary} graph={graph} campaignId={props.campaignId} keys={keys} identity={identity} item={current} navigate={navigate} onSaved={reload} />;
+      return <CodexTextEdit key={current.code} t={t} dictionary={dictionary} graph={graph} campaignId={props.campaignId} keys={keys} identity={identity} item={current} navigate={navigate} onLeave={leaveEditor} guard={guard} onSaved={reload} />;
     if (!props.isDm || (route.code !== null && !current)) return <Alert tone="warning">{t.entry.notFound}</Alert>;
     return (
       <CodexEditor
@@ -306,7 +324,8 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
         current={current}
         reserved={fragmentIds}
         editors={current ? editorsOf(editors.editors, current.id) : { parties: [], characters: [] }}
-        comments={current ? commentsOf(comments, current.id) : []}
+        onLeave={leaveEditor}
+        guard={guard}
         onSaved={reload}
       />
     );

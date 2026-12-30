@@ -17,7 +17,7 @@ function listener(width: string) {
   };
 }
 
-const LISTENERS = { '64rem': listener('64rem'), '80rem': listener('80rem') };
+const LISTENERS = { '22.5rem': listener('22.5rem'), '30rem': listener('30rem'), '64rem': listener('64rem'), '80rem': listener('80rem') };
 
 /** Whether the window is at least this wide */
 export function useAtLeast(width: keyof typeof LISTENERS): boolean {

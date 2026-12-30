@@ -8,6 +8,7 @@ import { useEditorState, type Editor } from '@tiptap/react';
 import ActionMenu, { type ActionMenuItem } from './ActionMenu';
 import Icon, { type IconName } from './Icon';
 import { insertTable, type TableLabels } from './TableTools';
+import { useAtLeast } from './useSplit';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../styles/writing.css';
 
@@ -43,6 +44,9 @@ export default function TextToolbar({ editor, labels, tableLabels, headings, ins
       secret: current.isActive('secret'),
     }),
   });
+  // On phones the list, on very small ones italic too waits behind the dots, so all stays one row
+  const roomForList = useAtLeast('30rem');
+  const roomForItalic = useAtLeast('22.5rem');
   const chain = () => editor.chain().focus();
   const button = (icon: IconName, label: string, active: boolean, run: () => void) => (
     // The cursor stays in the text while a tool is pressed
@@ -52,6 +56,8 @@ export default function TextToolbar({ editor, labels, tableLabels, headings, ins
   );
   const blockName = (level: number) => (level === 0 ? labels.paragraph : labels.heading.replace('{level}', String(level)));
   const more: ActionMenuItem[] = [
+    ...(roomForItalic ? [] : [{ id: 'italic', label: labels.italic, icon: 'italic' as const, selected: state.italic, onSelect: () => void chain().toggleItalic().run() }]),
+    ...(roomForList ? [] : [{ id: 'list', label: labels.bulletList, icon: 'list' as const, selected: state.bulletList, onSelect: () => void chain().toggleBulletList().run() }]),
     { id: 'underline', label: labels.underline, icon: 'underline', selected: state.underline, onSelect: () => chain().toggleUnderline().run() },
     { id: 'strike', label: labels.strike, icon: 'strikethrough', selected: state.strike, onSelect: () => chain().toggleStrike().run() },
     { id: 'quote', label: labels.quote, icon: 'quote', selected: state.blockquote, onSelect: () => chain().toggleBlockquote().run() },
@@ -87,8 +93,8 @@ export default function TextToolbar({ editor, labels, tableLabels, headings, ins
         }))}
       />
       {button('bold', labels.bold, state.bold, () => chain().toggleBold().run())}
-      {button('italic', labels.italic, state.italic, () => chain().toggleItalic().run())}
-      {button('list', labels.bulletList, state.bulletList, () => chain().toggleBulletList().run())}
+      {roomForItalic && button('italic', labels.italic, state.italic, () => chain().toggleItalic().run())}
+      {roomForList && button('list', labels.bulletList, state.bulletList, () => chain().toggleBulletList().run())}
       {button('link', inside.label, false, inside.open)}
       {secret && button('eye-off', secret.label, state.secret, secret.open)}
       <ActionMenu label={labels.more} items={more} />

@@ -255,6 +255,15 @@ function walk(nodes: readonly WikiNode[] | undefined, visit: (node: WikiNode) =>
   }
 }
 
+/** Whether a passage the reader can't open left its veil in the text */
+export function holdsVeils(doc: WikiDoc): boolean {
+  let found = false;
+  walk(doc.content, (node) => {
+    if (node.type === 'veil' || node.type === 'veilBlock') found = true;
+  });
+  return found;
+}
+
 /** Plain text of a node */
 export function nodeText(node: WikiNode): string {
   if (node.type === 'text') return node.text ?? '';

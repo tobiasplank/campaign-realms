@@ -6,6 +6,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import Alert from './Alert';
 import Button from './Button';
+import FormHead from './FormHead';
 import '../../styles/campaign.css';
 
 interface FormPageProps {
@@ -35,15 +36,7 @@ export default function FormPage({ title, about, cancel, save, busy, error, onCa
         onSubmit();
       }}
     >
-      <header className="realm-on-picture space-y-1">
-        <Button type="button" variant="ghost" size="sm" icon="arrow-left" className="-ml-2" onClick={onCancel} disabled={busy}>
-          {cancel}
-        </Button>
-        <h1 ref={top} tabIndex={-1} className="realm-module-header__title">
-          {title}
-        </h1>
-        {about && <p>{about}</p>}
-      </header>
+      <FormHead ref={top} title={title} about={about} cancel={cancel} busy={busy} onCancel={onCancel} />
       <div className="max-w-3xl space-y-6">
         {children}
         {error && <Alert tone="danger">{error}</Alert>}
