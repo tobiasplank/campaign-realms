@@ -20,7 +20,6 @@ import type { RulesLabels } from '../labels';
 import { spellSubtitle } from '../SpellPicture';
 import SpellFilterBar from './SpellFilterBar';
 import { compareSpells, emptySpellFilter, matchesSpell, type SpellFilter } from './spellFilters';
-import '../../../styles/sheet.css';
 
 
 export interface PrepareSlot {

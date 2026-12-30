@@ -16,70 +16,23 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/vocabulary';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
-import { spellAt, withModifier, type SpellAtLevel, type SpellFacts } from '../../../lib/rules/srd521/spellFacts';
+import { spellAt, withModifier } from '../../../lib/rules/srd521/spellFacts';
 import { castableNow, mainChoice, type CastChoice, type CastingStats, type SheetCast, type SpellbookEntry } from '../../../lib/play/spellbook';
 import type { FreeCast } from '../../../lib/rules/srd521/types';
 import type { PlayResource } from '../../../lib/play/state';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Roller } from '../../play/useRoller';
 import { localDice } from '../../../lib/play/dice';
-import { factsOfSpell } from '../../content/valueFacts';
 import type { RulesLabels } from '../labels';
 import { InfoMarker } from './InfoDot';
 import SearchAlias from './SearchAlias';
 import { searchId } from './searchContext';
-import { formatMeasure } from '../../../lib/ui/units';
 import { castAnnouncement } from '../../../lib/campaign/rollAnnounce';
 import { showRollToast } from '../../../lib/ui/toast';
 import { useRollStream } from '../../play/RollStream';
 import { useSheetFight } from '../../play/SheetFight';
+import { areaText, effectText, extrasOf, factsOf } from './spellTexts';
 import '../../../styles/play.css';
-import '../../../styles/sheet.css';
-
-type Labels = TranslationDictionary['characters']['spellbook'];
-
-/** Facts of a spell from its stored facts, its English text or what the server read from it (cached per reference, which names the revision) */
-const factsCache = new Map<string, SpellFacts>();
-export function factsOf(content: RulesContent, ref: string): SpellFacts {
-  const cached = factsCache.get(ref);
-  if (cached) return cached;
-  const facts = factsOfSpell(content.get('spell', ref));
-  factsCache.set(ref, facts);
-  return facts;
-}
-
-/** "20 ft." or "6 m" */
-function distance(feet: number, locale: string): string {
-  return formatMeasure(feet, 'foot', locale, 1);
-}
-
-export function areaText(area: SpellFacts['area'], t: Labels, locale: string): string | null {
-  if (!area) return null;
-  const size = distance(area.size, locale);
-  if (area.shape === 'line' && area.width) return formatMessage(t.area.lineWide, { size, width: distance(area.width, locale) });
-  return formatMessage(t.area[area.shape], { size });
-}
-
-/** Damage or healing in short form: "8d6 Fire", "2d8 + 3 HP" */
-export function effectText(at: SpellAtLevel, facts: SpellFacts, dictionary: TranslationDictionary, healMod: number): string | null {
-  const t = dictionary.characters.spellbook.card;
-  const rolls = dictionary.characters.rolls;
-  const types = dictionary.vocabulary.damageTypes;
-  if (at.damage.length > 0) return at.damage.map((entry) => [localDice(withModifier(entry, healMod), rolls), entry.type ? types[entry.type] : null].filter(Boolean).join(' ')).join(' + ');
-  if (at.heal) return at.heal.modifier ? formatMessage(t.healMod, { dice: localDice(at.heal.dice, rolls), mod: healMod }) : formatMessage(t.heal, { dice: localDice(at.heal.dice, rolls) });
-  if (facts.conditions.length > 0) return facts.conditions.map((condition) => dictionary.vocabulary.conditions[condition]).join(', ');
-  return null;
-}
-
-/** What a level adds besides damage and healing: more targets, a bigger area, Hit Points */
-export function extrasOf(at: SpellAtLevel, t: Labels, locale: string): string[] {
-  const extras: string[] = [];
-  if (at.more && at.more.count > 0) extras.push(formatMessage(t.card.more[at.more.noun], { count: at.more.count }));
-  if (at.bonus) extras.push(formatMessage(t.card.bonus[at.bonus.target], { amount: at.bonus.amount }));
-  if (at.text) extras.push(t.card.higherText);
-  void locale;
-  return extras;
-}
 
 export interface SpellCardProps {
   entry: SpellbookEntry;
@@ -310,56 +263,5 @@ export function SpellCard({ entry, content, labels, dictionary, locale, characte
         </div>
       )}
     </li>
-  );
-}
-
-/** Where a spell comes from, for its details */
-export function SpellSources({ entry, stats, labels, dictionary, itemName }: { entry: SpellbookEntry; stats: readonly CastingStats[]; labels: RulesLabels; dictionary: TranslationDictionary; itemName: (ref: string) => string }) {
-  const t = dictionary.characters.spellbook.sources;
-  return (
-    <section className="space-y-2">
-      <h4 className="text-2xs font-semibold text-fg-muted">{t.heading}</h4>
-      <ul className="space-y-1 text-xs">
-        {entry.sources.map((source, index) => {
-          const name = source.kind === 'item' ? itemName(source.ref) : labels.entry(source.kind === 'class' ? 'class' : source.kind, source.ref);
-          const own = stats.find((entry) => entry.key === source.key);
-          const extra = source.item ? (source.item.atWill ? t.itemAtWill : source.item.charges > 0 ? formatMessage(t.itemCharges, { cost: source.item.charges }) : null) : null;
-          return (
-            <li key={`${source.key}-${source.origin}-${index}`} className="flex flex-wrap items-baseline gap-x-2">
-              <span className="font-semibold text-fg">{name}</span>
-              <span className="text-fg-muted">
-                {[t.kinds[source.kind], t.origins[source.origin], extra].filter(Boolean).join(' · ')}
-              </span>
-              {own && <span className="text-fg-faint">{formatMessage(t.stats, { dc: own.saveDc, attack: labels.modifier(own.attackBonus) })}</span>}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
-/** What each higher slot the character has changes, for the details */
-export function HigherLevels({ entry, content, dictionary, locale, characterLevel, levels, abilityModifier }: { entry: SpellbookEntry; content: RulesContent; dictionary: TranslationDictionary; locale: string; characterLevel: number; levels: readonly number[]; abilityModifier: number }) {
-  const t = dictionary.characters.spellbook;
-  const facts = factsOf(content, entry.ref);
-  if (entry.level === 0 || !facts.upcast || facts.upcast.kind === 'text') return null;
-  const rows = levels.filter((level) => level > entry.level).map((level) => {
-    const at = spellAt(facts, entry.level, level, characterLevel);
-    return [level, [effectText(at, facts, dictionary, abilityModifier), areaText(at.area, t, locale), ...extrasOf(at, t, locale)].filter(Boolean).join(' · ')] as const;
-  });
-  if (rows.length === 0) return null;
-  return (
-    <section className="space-y-2">
-      <h4 className="text-2xs font-semibold text-fg-muted">{t.higherLevels}</h4>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
-        {rows.map(([level, text]) => (
-          <div key={level} className="contents">
-            <dt className="text-fg-muted">{formatMessage(dictionary.rules.spellLevel, { level })}</dt>
-            <dd className="font-semibold text-fg">{text}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
   );
 }

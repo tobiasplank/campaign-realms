@@ -51,7 +51,9 @@ import { repairPowerOf, type RepairSpell } from '../../../lib/items/care';
 import { useItemCareContext } from '../useItemCare';
 import SpellPreparePanel, { type PrepareSlot } from './SpellPreparePanel';
 import { compareSpells, emptySpellFilter, matchesSpell, type SpellFilter } from './spellFilters';
-import '../../../styles/sheet.css';
+import styles from '../../../styles/spellbook.late.css?url';
+
+export { styles };
 
 export interface SpellbookTabProps {
   sheet: CharacterSheet;

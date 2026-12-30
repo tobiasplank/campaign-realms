@@ -66,7 +66,6 @@ import type { CampaignCharacterRecord } from '../characters/wire';
 import type { ContentSource } from '../rules/srd521/content';
 import type { CharacterSheet } from '../rules/srd521/types';
 import { loadWizardSources } from '../srd/wizardSources';
-import { loadCharacterBases } from '../campaign/startingEquipment';
 import { loadConditionSettings } from '../items/conditionStore';
 import { parseContentData } from '../srd/schema';
 import { srdEntries } from '../srd/entries';
@@ -602,6 +601,8 @@ async function bookingContext(campaignId: string, keys: CampaignKeys, identity: 
           .then(async ({ records, sources }) => {
             const record = records.find((item) => item.id === characterId);
             if (!record) return null;
+            // Works out a whole sheet, which only a booking needs
+            const { loadCharacterBases } = await import('../campaign/startingEquipment');
             const derived = (await loadCharacterBases(campaignId, [record], keys, identity, sources, rules.context ?? undefined)).get(characterId);
             return derived && !derived.incomplete ? derived.equipment : null;
           })

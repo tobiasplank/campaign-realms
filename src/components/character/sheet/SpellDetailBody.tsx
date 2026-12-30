@@ -15,7 +15,7 @@ import { entryImage } from '../../../lib/srd/entryImage';
 import { AiStageTag } from '../../campaign/assistant/AiTag';
 import type { RulesLabels } from '../labels';
 import SpellDetails from '../wizard/SpellDetails';
-import { HigherLevels, SpellSources } from './SpellCards';
+import { HigherLevels, SpellSources } from './SpellDetailParts';
 
 interface SpellDetailBodyProps {
   spell: ContentEntry<'spell'>;
