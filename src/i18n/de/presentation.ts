@@ -147,6 +147,7 @@ export const texts: typeof en = {
       text: "Der DM zeigt ein Bild",
       open: "Ansehen",
       hide: "Hinweis ausblenden",
+      look: "Bild ansehen",
     },
   },
 };

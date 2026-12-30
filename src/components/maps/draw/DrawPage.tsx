@@ -35,8 +35,6 @@ import { useDrawing, useSaver } from './useDrawing';
 export { styles };
 
 const ICONS: Record<ToolName, IconName> = { select: mapIcon('pointer'), ground: mapIcon('brush'), water: mapIcon('waves'), path: mapIcon('route'), room: mapIcon('room'), wall: mapIcon('wall'), door: mapIcon('door'), object: 'armchair', label: 'type', place: 'map-pin', erase: mapIcon('eraser') };
-/** As in map-drawing.late.css */
-const TABLET = '(max-width: 80rem)';
 const FinishDialog = later(() => import('./FinishDialog'));
 const DrawingDialog = later(() => import('./DrawingDialog'));
 
@@ -126,13 +124,6 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
   const options = useMemo(() => ({ ...chosen, snap: chosen.snap && settings.grid !== null }), [chosen, settings.grid]);
   const size = useMemo(() => ({ width: settings.width * CELL, height: settings.height * CELL }), [settings.width, settings.height]);
   const stopped = saved.problem === 'stopped';
-  // On a tablet the names of the areas would take half of the map
-  useEffect(() => {
-    if (!window.matchMedia(TABLET).matches) return;
-    const ribbon = (small: boolean) => window.dispatchEvent(new CustomEvent('realm:ribbon-small', { detail: { small } }));
-    ribbon(true);
-    return () => void ribbon(false);
-  }, []);
   useEffect(() => root.current?.querySelector<HTMLElement>('[data-draw-back]')?.focus({ preventScroll: true }), []);
 
   // Places a DM has put, moved or taken off on the finished map

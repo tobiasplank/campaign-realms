@@ -9,6 +9,7 @@ import { useCallback, useEffect } from 'react';
 import { fetchContentOutline } from '../../lib/campaignContent/client';
 import { SEEN_EVENT, parseSeen, seenKey, unreadIds } from '../../lib/documents/seen';
 import { useRealtime } from '../../lib/realtime/useRealtime';
+import { tellCount } from '../../lib/ui/campaignEvents';
 
 // Stands for the outside of a document, and reaches only those who hold it before or after (`announce_document_change`)
 const TABLES = ['campaign_document_steps'] as const;
@@ -18,7 +19,7 @@ export default function UnreadDocuments({ campaignId, own }: { campaignId: strin
     fetchContentOutline(campaignId, 'document').then(
       (outline) => {
         const open = unreadIds(outline, new Set([...own, ...parseSeen(window.localStorage.getItem(seenKey(campaignId)))])).length;
-        window.dispatchEvent(new CustomEvent('realm:ribbon-badge', { detail: { area: 'documents', open } }));
+        tellCount('documents', open);
       },
       (err: unknown) => console.error('[documents] Counting the unread documents failed:', err instanceof Error ? err.name : 'unknown'),
     );

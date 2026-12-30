@@ -9,10 +9,9 @@ import { later } from '../../base/Later';
 import type { Locale } from '../../../i18n';
 import type { RunningSession } from '../../../lib/campaign/sessionTimer';
 import { OPEN_SESSION_PLAN_EVENT } from '../../../lib/ui/campaignEvents';
-import SessionRoom from './SessionRoom';
 import { useRunningSession } from './useRunningSession';
 
-const SessionBar = later(() => import('./SessionBar'), { placeholder: SessionRoom });
+const SessionBar = later(() => import('./SessionBar'));
 const SessionPlan = later(() => import('./SessionStartDialog'), { start: 'event', event: OPEN_SESSION_PLAN_EVENT });
 
 interface SessionTimerProps {
