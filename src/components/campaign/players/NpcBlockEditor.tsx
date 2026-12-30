@@ -374,7 +374,6 @@ function Editor(props: NpcBlockEditorProps & { identity: Identity; dictionary: T
       <Wizard
         title={formatMessage(loaded.sheet ? s.editTitle : s.createTitle, { name: npcName })}
         subtitle={editing ? s.editSubtitle : s.subtitle}
-        icon="scroll-text"
         steps={steps}
         data={data}
         onUpdate={update}

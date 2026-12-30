@@ -310,7 +310,8 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
   // Counted is who stands here: a character set inactive waits for nobody
   const counted = (readiness ?? []).filter((line) => !line.character || !isCharacterInactive(roster, line.character.id));
   const ready = counted.filter((line) => line.ready).length;
-  const note = !props.isDm || counted.length === 0 ? undefined : ready === counted.length ? t.readiness.allReady : formatMessage(t.readiness.count, { ready, total: counted.length });
+  // Once the session runs nobody waits for anybody
+  const note = !props.isDm || running || counted.length === 0 ? undefined : ready === counted.length ? t.readiness.allReady : formatMessage(t.readiness.count, { ready, total: counted.length });
 
   const describe = (row: Row) => {
     if (!row.card) return undefined;
@@ -346,8 +347,8 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
       </>
     );
   };
-  /** DM roles know who is there: "Ylva, online", "Ylva, 2 hours ago" */
-  const seen = (line: PlayerReadiness) => (line.online ? t.readiness.online : line.lastSeen ? ago(props.lang, line.lastSeen) : t.readiness.neverSeen);
+  /** DM roles know who is there: "online", "2 hr. ago" */
+  const seen = (line: PlayerReadiness) => (line.online ? t.readiness.online : line.lastSeen ? ago(props.lang, line.lastSeen, Date.now(), 'short') : t.readiness.neverSeen);
   /** Before the session only: once it runs, everybody who plays is there */
   const why = (line: PlayerReadiness, name: string) => (!running && !line.ready && showReasons ? { onWhy: () => showReasons(line.userId), whyLabel: formatMessage(t.readiness.showReasons, { name }) } : {});
 
@@ -363,7 +364,8 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
         hrefLabel={`${nameOf(row)}: ${dictionary.characters.card.open}`}
         line={describe(row)}
         vital={running ? vitals.get(row.id) : undefined}
-        owner={line && owner && !row.reserve ? `${owner}, ${seen(line)}` : owner}
+        owner={owner}
+        seen={line && !row.reserve ? seen(line) : undefined}
         online={line && !row.reserve ? line.online === true : undefined}
         {...(line?.character?.id === row.id ? why(line, row.ownerName ?? nameOf(row)) : {})}
         extra={extra(row)}

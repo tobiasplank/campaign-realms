@@ -257,7 +257,7 @@ function Gallery({ context, table, reload, lang }: { context: Opened; table: Loa
           )}
           {(!open || found) && (
             <div className="flex flex-wrap items-center gap-2">
-              <SearchField className="min-w-0 flex-[1_1_18rem]" label={t.gallery.search} placeholder={t.gallery.search} hideLabel clearLabel={t.gallery.clearSearch} value={query} onChange={setQuery} />
+              <SearchField className="min-w-0 flex-1 basis-64" label={t.gallery.search} placeholder={t.gallery.search} hideLabel clearLabel={t.gallery.clearSearch} value={query} onChange={setQuery} />
               {addButton}
               {table.albums && (
                 <Button variant="secondary" icon="folder" onClick={() => setNaming({})}>

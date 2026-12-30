@@ -21,6 +21,7 @@ import CampaignPreviewCard from './CampaignPreviewCard';
 import AssistantSettings from '../assistant/AssistantSettings';
 import { getTranslations } from '../../../i18n';
 import '../../../i18n/parts/base';
+import '../../../i18n/parts/imageUpload';
 import '../../../i18n/parts/campaignWizard';
 import { campaignPath } from '../../../lib/campaign/invites';
 import { DEFAULT_CAMPAIGN_MODULES, parseModulesInput } from '../../../lib/campaign/modules';
@@ -337,7 +338,6 @@ export default function CampaignWizard({
     <Wizard
       title={mode === 'create' ? t.createTitle : t.settingsTitle}
       subtitle={mode === 'create' ? t.createSubtitle : t.settingsSubtitle}
-      icon={mode === 'create' ? 'plus' : 'settings'}
       steps={steps}
       data={data}
       onUpdate={update}

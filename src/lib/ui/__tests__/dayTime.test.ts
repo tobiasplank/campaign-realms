@@ -19,6 +19,7 @@ describe('ago', () => {
   it('counts minutes, hours and days', () => {
     expect(ago('de', at(30, 16), now.getTime())).toBe('vor 2 Stunden');
     expect(ago('de', new Date(now.getTime() - 300_000).toISOString(), now.getTime())).toBe('vor 5 Minuten');
+    expect(ago('de', at(30, 16), now.getTime(), 'short')).toBe('vor 2 Std.');
     expect(ago('de', at(28, 18), now.getTime())).toBe('vorgestern');
   });
 });
