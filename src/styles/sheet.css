@@ -992,15 +992,6 @@
     min-width: 2.125rem;
     padding-inline: 0.1875rem;
   }
-
-  .realm-sheet-bar .realm-tab[aria-selected="true"] > span {
-    position: static;
-    width: auto;
-    height: auto;
-    margin: 0;
-    overflow: visible;
-    clip-path: none;
-  }
 }
 
 /* The narrowest phones: six tabs and the head's three actions stay in one line */

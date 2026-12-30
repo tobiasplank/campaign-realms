@@ -345,7 +345,7 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
             </div>
           )}
           <div className="flex items-center gap-1">
-            <Tabs tabs={tabs} value={active} onChange={select} label={t.tabsLabel} compact idPrefix={ID_PREFIX} className="min-w-0 flex-1" />
+            <Tabs tabs={tabs} value={active} onChange={select} label={t.tabsLabel} compact="others" idPrefix={ID_PREFIX} className="min-w-0 flex-1" />
             <button
               type="button"
               className="realm-btn realm-btn--icon shrink-0"
