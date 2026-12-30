@@ -57,7 +57,7 @@ export default function CommonerSheet({ build, library, lang, dictionary }: { bu
   const summary = [labels.text(resolved.species?.name), labels.text(resolved.classEntry?.name), formatMessage(dictionary.characterWizard.preview.level, { level: build.level })];
   return (
     <div className="space-y-3">
-      <p className="text-sm font-semibold text-fg">{summary.filter(Boolean).join(' · ')}</p>
+      <p className="text-sm font-semibold text-fg">{summary.filter(Boolean).join(', ')}</p>
       <CharacterSheetView sheet={sheet} content={content} labels={labels} dictionary={dictionary} />
     </div>
   );

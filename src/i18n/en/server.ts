@@ -474,7 +474,7 @@ export const texts = {
       campaigns: "All campaigns",
       campaignsHint: "And your characters",
       catalog: "Your content",
-      catalogHint: "Your catalog for all campaigns",
+      catalogHint: "From all your campaigns",
       news: "What's new",
       newsHint: "What changed, versions",
       newsMark: "new",

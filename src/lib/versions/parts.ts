@@ -249,6 +249,7 @@ export const PARTS = {
     nameKey: 'versions.parts.content',
     paths: [
       'src/components/catalog/',
+      'src/styles/library.css',
       'src/components/content/',
       'src/lib/campaignContent/',
       'src/lib/catalog/',

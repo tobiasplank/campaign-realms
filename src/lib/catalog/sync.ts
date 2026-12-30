@@ -28,6 +28,8 @@ export interface CatalogCampaign {
   publicId: string;
   title: string;
   role: CampaignRole;
+  /** Address of its small picture; missing for a painting this release doesn't have */
+  picture?: string;
 }
 
 /** What the catalog holds of one campaign for detail views and copying */
