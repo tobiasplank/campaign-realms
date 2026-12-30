@@ -373,7 +373,7 @@ export const texts = {
     quickName: "Ambush",
     surprise: {
       title: "Who is surprised?",
-      hint: "Surprised combatants roll initiative with disadvantage. Pick single ones or switch on a whole side.",
+      hint: "Surprised combatants roll Initiative with Disadvantage. Pick single ones or switch on a whole side.",
       all: "All",
       allNamed: "Surprised, all: {side}",
       names: "Surprised: {names}",
