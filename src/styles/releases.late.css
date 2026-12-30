@@ -14,6 +14,17 @@
   font-weight: 700;
 }
 
+/* The picture leaves room for the words below it */
+.realm-whats-new__slide img {
+  max-height: 38dvh;
+  object-fit: cover;
+}
+
+/* Screenshots say most at their top */
+.realm-whats-new__slide .realm-note-picture > img {
+  object-position: top;
+}
+
 .realm-whats-new__foot {
   display: flex;
   flex-direction: column;

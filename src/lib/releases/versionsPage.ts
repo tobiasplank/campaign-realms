@@ -72,3 +72,10 @@ export const noteSteps = (blocks: readonly VersionBlock[], locale: Locale): Note
       note.slides.map((slide) => ({ ...slideFor(note, slide, locale), version, date })),
     ),
   );
+
+/** Which note of its version a step is, counted from 1 */
+export function placeInVersion(steps: readonly NoteStep[], index: number): { n: number; total: number } {
+  const version = steps[index]?.version;
+  const own = steps.filter((step) => step.version === version);
+  return { n: steps.slice(0, index + 1).filter((step) => step.version === version).length, total: own.length };
+}

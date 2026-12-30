@@ -1,7 +1,7 @@
 /** The versions page (plan 20261221_plan_next_stage/01_versioning.md, phase 3) */
 import { describe, expect, it } from 'vitest';
 import type { ReleaseNote } from '../notes';
-import { noteSteps, versionsPage } from '../versionsPage';
+import { noteSteps, placeInVersion, versionsPage } from '../versionsPage';
 import type { HistoricVersion } from '../../versions/history';
 
 const text = (value: string) => ({ en: value, de: value });
@@ -45,5 +45,7 @@ describe('versionsPage', () => {
     expect(steps.map((step) => [step.noteId, step.title, step.version])).toEqual([['b', 'Zwei', '0.31.0-alpha'], ['b', 'More', '0.31.0-alpha'], ['c', 'c', '0.31.0-alpha'], ['a', 'a', '0.30.0-alpha']]);
     expect(steps[0].details).toBe('Wie');
     expect(steps[1]).not.toHaveProperty('details');
+    // The count is that of the version
+    expect(steps.map((_, index) => placeInVersion(steps, index))).toEqual([{ n: 1, total: 3 }, { n: 2, total: 3 }, { n: 3, total: 3 }, { n: 1, total: 1 }]);
   });
 });
