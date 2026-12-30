@@ -48,6 +48,7 @@ import { clip } from '../../lib/validate';
 import { ATTACK_NAME_MAX } from '../../lib/encounters/events';
 import { turnMovement } from '../../lib/encounters/movement';
 import { formatMeasure } from '../../lib/ui/units';
+import { useSneakAttack } from './useSneakAttack';
 import '../../styles/play.css';
 import '../../styles/fight.css';
 
@@ -104,6 +105,8 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   // Spells always show; levelled ones are cast by the owner, whose browser spends the slot (S0, B4)
   const spells = useMemo(() => (actor?.characterId ? (pcSpells.get(actor.characterId) ?? []) : []), [actor, pcSpells]);
   const features = useMemo(() => (actor?.characterId ? (pcFeatures.get(actor.characterId) ?? []) : []), [actor, pcFeatures]);
+  const weapon = queue && !queue.free ? null : choice?.from === 'option' && actor?.characterId ? (options[choice.index]?.name ?? null) : null;
+  const sneak = useSneakAttack({ dictionary, lang, state, actor, sheet: actor?.characterId ? pcSheets.get(actor.characterId) : undefined, weapon, targets: chosenTargets ?? [], mode });
   const blocked = actor?.characterId && !ownState ? (blockedPlay.get(actor.characterId) ?? 'owner') : null;
 
   useEffect(() => {
@@ -201,6 +204,9 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const selfOnly = feature?.kind === 'self' || feature?.kind === 'heal-self';
   const needsTargets = !selfOnly && (acting !== null || feature?.kind === 'target' || kind !== 'effect' || heals || !!option?.damage);
 
+  // A spell without a roll may still name whom it is for (Bless); it needs no target
+  const mayTarget = !needsTargets && !!spell;
+
   // No target is chosen for the actor: every target is picked on purpose (S0, B3)
   const present = state.combatants.filter((item) => !item.away);
   const others = present.filter((item) => item.pid !== actor.pid);
@@ -213,7 +219,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const masteryTexts = dictionary.characters.info.weapon.masteryTexts;
   /** The attacker's hint when the weapon's mastery comes into play: on a hit, Graze on a miss */
   const masteryNote = (record: AttackRecord): string | undefined => {
-    const used = record.kind === 'attack' ? options.find((item) => item.name === record.name && item.mastery) : undefined;
+    const used = record.kind === 'attack' ? options.find((item) => (item.name === record.name || record.name.startsWith(`${item.name} (`)) && item.mastery) : undefined;
     if (!used?.mastery) return undefined;
     const landed = record.outcome === 'hit' || record.outcome === 'half';
     const applies = used.mastery === 'graze' ? record.outcome === 'miss' : landed;
@@ -240,7 +246,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     // Outside the own turn an action is a Reaction (G5)
     const cost = option.cost ?? (actor.pid === state.turn ? undefined : 'reaction');
     // Everyone rolls the damage of an attack as its own step once it hit (G4; S2 for DM-run creatures)
-    const events = actionEvents(actor.pid, option, feature?.kind === 'heal-self' ? [actor.pid] : needsTargets ? targets : [], kind === 'attack' ? mode : 'normal', spell && castLevel > 0 ? castLevel : undefined, undefined, cost, true);
+    const events = actionEvents(actor.pid, sneak.add(option), feature?.kind === 'heal-self' ? [actor.pid] : needsTargets || mayTarget ? targets : [], kind === 'attack' ? mode : 'normal', spell && castLevel > 0 ? castLevel : undefined, undefined, cost, true);
     // The action names what the owner's play state spends on it, so taking it back gives exactly that back (S1)
     const paid: ActionPaid | null = spell && cast && ownState ? paidForCast(cast) : feature?.use && ownState ? paidForUse(feature.use, spending) : null;
     const first = events[0];
@@ -249,6 +255,8 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     if (limited) events.push({ scope: 'gm', event: { t: 'use', pid: actor.pid, key: limited.key, delta: 1 } });
     const stored = await onSend(events);
     if (!stored) return;
+    // What was chosen may be used up: the next cast starts with the best way again
+    setCastIndex('0');
     // The owner's browser spends the slot as on the sheet
     if (spell && cast && ownState) ownState.update((now) => castWith(now, ownState.limits, cast));
     // A feature with limited uses spends one in the owner's play state, as on the sheet
@@ -363,7 +371,8 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     if (reactionOnly && costOf(cast) !== 'reaction') return [];
     const locked = level > 0 && !ownState;
     const none = level > 0 && !!ownState && castOptions(item.entry, ownState.state, ownState.limits).length === 0;
-    const detail = [item.longCast ?? economy[costOf(cast)], locked ? t.castBlocked.short : none ? t.noSlots : summary(cast, false)].join(' · ');
+    const free = !locked && !none && level > 0 && !!ownState && castOptions(item.entry, ownState.state, ownState.limits)[0]?.kind === 'free';
+    const detail = [item.longCast ?? economy[costOf(cast)], locked ? t.castBlocked.short : none ? t.noSlots : summary(cast, false), free ? t.freeCast : null].filter(Boolean).join(' · ');
     return [
       <ActionCard
         key={`s${index}`}
@@ -569,6 +578,9 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
           queue={queue}
           onStopQueue={() => setQueue(null)}
           needsTargets={needsTargets}
+          mayTarget={mayTarget}
+          unread={!!spell?.unread}
+          extra={sneak.box}
           pool={pool}
           targets={targets}
           lastTarget={lastTarget}

@@ -11,7 +11,7 @@ import { later } from '../base/Later';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
 import { openOwnSection, storeSection, type SectionHandle } from '../../lib/characters/client';
-import type { CharacterRecord } from '../../lib/characters/wire';
+import { isStateShared, type CharacterRecord } from '../../lib/characters/wire';
 import type { Identity } from '../../lib/crypto/identity';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
 import { emptyPlayState, openedPlayState, parsePlayState, playLimits, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
@@ -72,13 +72,25 @@ export default function CharacterLink(props: CharacterLinkProps) {
 function Linked({ campaignId, record, derived, identity, dictionary, opened, onPlay, fights = true, changedText = dictionary.encounters.run.booked, onIdle, onConflict }: CharacterLinkProps & { opened: Opened }) {
   const own = useMemo(() => playLimits(derived.sheet, derived.content, derived.revision), [derived]);
   const stateKey = useRef<string | null>(record.sections.state?.wrappedKey ?? null);
+  // DM roles read the play state, too: a character who never had one gets it here first, and its own page may never open
+  const shared = useRef(isStateShared(record));
   const store = useCallback<PlayStateWriter>(
     async (value, handle) => {
       const result = await storeSection(record.id, 'state', value, handle, identity, stateKey.current);
       stateKey.current = result.stored.wrappedKey;
+      if (!shared.current) {
+        shared.current = true;
+        import('../../lib/characters/shareState')
+          .then(({ shareState }) => shareState(campaignId, { ...record, sections: { ...record.sections, state: result.stored } }, identity))
+          .catch((err: unknown) => {
+            console.error('[encounters] Sharing the play state with the DM roles failed:', err);
+            // Tried again with the next change
+            shared.current = false;
+          });
+      }
       return result.handle;
     },
-    [record.id, identity],
+    [campaignId, record, identity],
   );
   const rebase = useMemo(() => ownRebase(record.id, identity, (stored) => (stateKey.current = stored.wrappedKey)), [record.id, identity]);
   const writable = !opened.damaged && !record.rekeyRequired;
@@ -107,7 +119,6 @@ function Linked({ campaignId, record, derived, identity, dictionary, opened, onP
     bookedText: dictionary.encounters.run.booked,
   });
   const requestLink = useMemo(() => ({ campaignId, characterId: record.id }), [campaignId, record.id]);
-  const requestKey = useMemo(() => (opened.handle ? { key: opened.handle.key, keyVersion: opened.handle.keyVersion } : null), [opened.handle]);
   const { update } = stored;
   useEffect(() => {
     if (!onPlay) return;
@@ -117,7 +128,7 @@ function Linked({ campaignId, record, derived, identity, dictionary, opened, onP
   return (
     <HandedValues
       link={requestLink}
-      stateKey={requestKey}
+      stateKey={play.sectionKey}
       state={state}
       limits={limits}
       update={update}

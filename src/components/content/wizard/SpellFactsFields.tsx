@@ -2,8 +2,8 @@
  * Numbers of a campaign spell's card (plan
  * 20261215_plan_homebrew_mechanics_and_reserve.md, E, phase M5): attack or
  * saving throw, damage, healing, conditions and more dice with higher spell
- * slots. Without them the card reads its numbers from the English rules
- * text; with them, spells written in any language get numbers.
+ * slots. Without them the numbers come from the spell's own text
+ * (`campaignSpellFacts`); the field says what it found there and starts with it.
  */
 import Button from '../../base/Button';
 import Checkbox from '../../base/Checkbox';
@@ -14,8 +14,12 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/content';
 import '../../../i18n/parts/vocabulary';
-import { blankSpellFacts, type SpellFactsForm } from '../../../lib/campaignContent/drafts';
+import { blankSpellFacts, spellFactsForm, type SpellFactsForm } from '../../../lib/campaignContent/drafts';
+import { localDice } from '../../../lib/play/dice';
+import { campaignSpellFacts } from '../../../lib/rules/srd521/freeSpellText';
+import type { SpellFacts } from '../../../lib/rules/srd521/spellFacts';
 import { ABILITIES, CONDITIONS, DAMAGE_TYPES, type Ability, type DamageType } from '../../../lib/srd/schema';
+import { formatMessage } from '../../../lib/ui/format';
 import CheckboxGroup from './CheckboxGroup';
 
 const ROLLS = ['none', 'melee', 'ranged', 'save'] as const;
@@ -24,18 +28,36 @@ const MAX_DAMAGE_PARTS = 2;
 
 interface SpellFactsFieldsProps {
   facts: SpellFactsForm | null;
+  /** The campaign spell's own text; missing for SRD spells */
+  text?: string;
   onChange: (facts: SpellFactsForm | null) => void;
   dictionary: TranslationDictionary;
 }
 
-export default function SpellFactsFields({ facts, onChange, dictionary }: SpellFactsFieldsProps) {
+/** What the text names, as the fight will use it */
+function foundIn(read: SpellFacts, dictionary: TranslationDictionary): string[] {
+  const t = dictionary.contentWizard.spell.facts;
+  const dice = (value: string) => localDice(value, dictionary.characters.rolls);
+  return [
+    read.attack ? t.rolls[read.attack] : null,
+    read.save && !read.attack ? `${t.saveAbility}: ${dictionary.rules.abilities[read.save]}` : null,
+    ...read.damage.map((part) => `${t.targets.damage}: ${[dice(part.dice), part.type ? dictionary.vocabulary.damageTypes[part.type] : null].filter(Boolean).join(' ')}`),
+    read.save && read.half ? t.half : null,
+    read.heal ? `${t.targets.healing}: ${dice(read.heal.dice)}` : null,
+  ].filter((value): value is string => value !== null);
+}
+
+export default function SpellFactsFields({ facts, text, onChange, dictionary }: SpellFactsFieldsProps) {
   const t = dictionary.contentWizard.spell.facts;
   const damageTypes = dictionary.vocabulary.damageTypes;
   const set = (patch: Partial<SpellFactsForm>) => facts && onChange({ ...facts, ...patch });
+  const read = !facts && text?.trim() ? campaignSpellFacts(text) : null;
+  const found = read ? foundIn(read, dictionary) : [];
   return (
     <fieldset className="space-y-4 border-t border-line-subtle pt-4">
       <legend className="sr-only">{t.title}</legend>
-      <Toggle checked={facts !== null} onChange={(on) => onChange(on ? blankSpellFacts() : null)} label={t.title} description={t.hint} />
+      <Toggle checked={facts !== null} onChange={(on) => onChange(on ? (read && found.length > 0 ? spellFactsForm(read) : blankSpellFacts()) : null)} label={t.title} description={t.hint} />
+      {read && <p className="text-xs text-fg-secondary">{found.length > 0 ? formatMessage(t.found, { list: found.join(', ') }) : t.foundNothing}</p>}
       {facts && (
         <>
           <div className="grid gap-4 sm:grid-cols-3">
