@@ -4,8 +4,8 @@
  * phone and is what screen readers meet; the places only show it. Its value
  * holds the code without the dash.
  */
-import { cleanCode, codeLength, isCodeShape, wholeCode, type CodeShape } from './codeShapes';
-import { showToast } from './toast';
+import { cleanCode, codeLength, isCodeShape, isOtherText, wholeCode, type CodeShape } from './codeShapes';
+import { setFieldError } from './fieldError';
 
 const shapeOf = (root: HTMLElement): CodeShape => (isCodeShape(root.dataset.shape) ? root.dataset.shape : 'app');
 const inputOf = (root: HTMLElement): HTMLInputElement | null => root.querySelector('[data-code-input]');
@@ -40,6 +40,8 @@ function settle(root: HTMLElement, input: HTMLInputElement): void {
 /** A whole code takes the place of what stands there, a part goes where the caret is */
 function insert(root: HTMLElement, input: HTMLInputElement, text: string): void {
   const shape = shapeOf(root);
+  // Nothing of a wrong link looks like the start of a code
+  if (isOtherText(shape, text)) return setFieldError(input.id, root.dataset.pasteEmpty ?? '');
   const whole = wholeCode(shape, text);
   const before = input.value.slice(0, input.selectionStart ?? 0) + cleanCode(shape, text);
   const value = whole ?? cleanCode(shape, before + input.value.slice(input.selectionEnd ?? 0));
@@ -53,7 +55,7 @@ function switchTo(root: HTMLElement, input: HTMLInputElement, shape: CodeShape):
   root.dataset.shape = shape;
   input.value = '';
   input.inputMode = shape === 'app' ? 'numeric' : 'text';
-  input.removeAttribute('aria-invalid');
+  setFieldError(input.id, null);
   for (const part of root.querySelectorAll<HTMLElement>('[data-code-for]')) part.hidden = !part.dataset.codeFor?.split(' ').includes(shape);
   draw(root, input);
 }
@@ -78,7 +80,7 @@ export function wireCodeField(root: HTMLElement): () => void {
     if (event.inputType === 'insertText' && event.data?.length === 1 && cleanCode(shapeOf(root), event.data) && at === input.selectionEnd && at < input.value.length) input.setSelectionRange(at, at + 1);
   });
   on(input, 'input', (event) => {
-    input.removeAttribute('aria-invalid');
+    setFieldError(input.id, null);
     if (composing) return draw(root, input);
     // A keyboard's own clipboard writes the whole code at the caret
     const whole = event instanceof InputEvent && event.data && event.data.length > 1 ? wholeCode(shapeOf(root), event.data) : null;
@@ -114,7 +116,7 @@ export function wireCodeField(root: HTMLElement): () => void {
       input.focus();
       const whole = text === null ? null : wholeCode(shapeOf(root), text);
       if (whole) insert(root, input, whole);
-      else showToast((text === null ? root.dataset.pasteFailed : root.dataset.pasteEmpty) ?? '', 'warning');
+      else setFieldError(input.id, (text === null ? root.dataset.pasteFailed : root.dataset.pasteEmpty) ?? '');
     });
   }
   const other = root.querySelector<HTMLButtonElement>('[data-code-switch]');
@@ -144,10 +146,7 @@ export function readCodeField(id: string): { shape: CodeShape; code: string } {
   return { shape, code: cleanCode(shape, (root && inputOf(root)?.value) ?? '') };
 }
 
-/** Marks the code as wrong until it is changed, with the caret behind it */
-export function refuseCode(id: string): void {
-  const root = rootOf(id);
-  const input = root && inputOf(root);
-  input?.setAttribute('aria-invalid', 'true');
-  input?.focus();
+/** Marks the code as wrong until it is changed, with the reason below unless the page says it elsewhere */
+export function refuseCode(id: string, message = ''): void {
+  setFieldError(id, message);
 }

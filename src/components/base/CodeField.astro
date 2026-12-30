@@ -6,6 +6,7 @@
  * recovery code. Scripts read it with `readCodeField(id)`. Islands: CodeField.tsx.
  */
 import '../../styles/code-field.css';
+import Icon from './Icon.astro';
 import { CODE_GROUPS, type CodeShape } from '../../lib/ui/codeShapes';
 
 interface Props {
@@ -36,7 +37,7 @@ const shapes = [...new Set<CodeShape>([shape, ...(recovery ? (['app', 'recovery'
   data-paste-failed={t('auth.codeField.pasteFailed')}
 >
   <div class="flex items-center justify-between gap-3">
-    <label for={id} class="block text-xs font-semibold text-fg-secondary tracking-wider uppercase font-sans">
+    <label for={id} class="realm-field-label">
       <span data-code-for={shapes.filter((item) => item !== 'recovery' || !recovery).join(' ')} hidden={recovery && shape === 'recovery'}>{label}</span>
       {recovery && <span data-code-for="recovery" hidden={shape !== 'recovery'}>{t('auth.mfaChallenge.recoveryLabel')}</span>}
       {required && <span class="realm-text-accent ml-0.5" title={t('ui.required')}>*</span>}
@@ -70,7 +71,11 @@ const shapes = [...new Set<CodeShape>([shape, ...(recovery ? (['app', 'recovery'
       </span>
     ))}
   </div>
-  {hint && <p id={`${id}-hint`} class="text-2xs text-fg-faint font-sans leading-tight">{hint}</p>}
+  <p class="realm-field-error" id={`${id}-error`} hidden>
+    <Icon name="alert-circle" />
+    <span></span>
+  </p>
+  {hint && <p id={`${id}-hint`} class="text-2xs text-fg-muted">{hint}</p>}
   {recovery && (
     <button type="button" class="realm-code-switch" data-code-switch data-code-for="app recovery" hidden={shape !== 'app' && shape !== 'recovery'}>
       <span data-code-for="app" hidden={shape === 'recovery'}>{t('auth.mfaChallenge.useRecoveryPrompt')}</span>
