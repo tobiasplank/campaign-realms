@@ -39,8 +39,8 @@ export interface ItemWindowProps {
   text: string;
   facts: [string, string][];
   level: ItemCard['level'];
-  /** The slot it is worn in; `canEquip`: it fits one and a piece is free, `blocked`: but it can't be put on now */
-  worn: { slot: string | null; canEquip: boolean; blocked: boolean; onEquip: () => void; onTakeOff: () => void; onChange: () => void } | null;
+  /** The slot it is worn in; `canEquip`: it fits one and a piece is free, `blocked`: the id of what says why it can't be put on now */
+  worn: { slot: string | null; canEquip: boolean; blocked: string | null; onEquip: () => void; onTakeOff: () => void; onChange: () => void } | null;
   /** Attuned items; null where it needs none or nothing is tracked */
   attunement: { attuned: readonly string[]; onAttune: (ref: string, attuned: boolean) => void } | null;
   held: number;
@@ -106,7 +106,7 @@ export default function ItemWindow({ item, itemRef, name, text, facts, level, wo
             {act(e.takeOff, worn.onTakeOff)}
           </span>
         ) : (
-          act(dictionary.wearers.sheet.equip, worn.onEquip, { disabled: worn.blocked, 'aria-describedby': worn.blocked ? 'item-wearers' : undefined })
+          act(dictionary.wearers.sheet.equip, worn.onEquip, { disabled: worn.blocked !== null, 'aria-describedby': worn.blocked ?? undefined })
         ),
       ),
     attunement && row('sparkles', a.heading, attuned ? formatMessage(a.count, { count: attunement.attuned.length, max: ATTUNEMENT_MAX }) : full ? a.full : a.hint, act(attuned ? a.end : a.attune, () => attunement.onAttune(itemRef, !attuned), { disabled: full })),
@@ -122,7 +122,7 @@ export default function ItemWindow({ item, itemRef, name, text, facts, level, wo
         ),
       ),
     place && row('backpack', e.liesIn, place.text, place.choices.length > 0 && <ActionMenu label={e.repack} trigger={{ icon: 'chevron-down', className: 'realm-btn realm-btn--ghost realm-btn--sm', text: e.repack }} items={place.choices} />),
-    condition && row('wrench', dictionary.itemConditions.condition, condition.durability ? `${condition.name}, ${formatMessage(e.durabilityLeft, { left: Math.round(condition.durability.left), total: condition.durability.total })}` : condition.name, condition.onRepair && act(dictionary.itemConditions.repair, condition.onRepair)),
+    condition && row('wrench', dictionary.itemConditions.condition, <span id="item-condition">{condition.durability ? `${condition.name}, ${formatMessage(e.durabilityLeft, { left: Math.round(condition.durability.left), total: condition.durability.total })}` : condition.name}</span>, condition.onRepair && act(dictionary.itemConditions.repair, condition.onRepair)),
     onGive && row('gift', e.giveAway, e.giveAwayHint, act(e.giveAwayShort, onGive)),
   ].filter(Boolean);
 

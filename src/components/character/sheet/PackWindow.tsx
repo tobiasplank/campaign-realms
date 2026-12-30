@@ -138,7 +138,7 @@ export default function PackWindow({ container, packs, companions, itemOf, label
               icon="info"
               onClick={() => {
                 onClose();
-                onDetails({ ref: container.ref });
+                onDetails({ ref: container.ref, ...(container.condition ? { condition: container.condition } : {}) });
               }}
             >
               {dictionary.ui.details}

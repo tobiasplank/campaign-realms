@@ -57,7 +57,7 @@ import { cardKind, cardRarity } from '../../../lib/items/cards';
 import { weaponAttacks } from '../../../lib/play/attacks';
 import { equip, unequip, assumedEquipped, bothHands, consumeOf, curesOf, dosesOf, EQUIPMENT_SLOTS, handednessOf, healingOf, isConsumable, refuel, setFuel, wornFromLines, type DraggedLine, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
 import { slotFor } from '../../../lib/play/slotFor';
-import { assignPack, containersOf, isContainer, packedCount, packItem, packsNow, packWeight, renamePack, unpackItem, type Packs } from '../../../lib/play/packs';
+import { assignPack, containersOf, isContainer, moveToPack, packedCount, packsNow, packWeight, renamePack, unpackItem, type Packs } from '../../../lib/play/packs';
 import { readDragged, useOfferToPortrait } from '../../play/itemDrag';
 import PacksPanel, { packName } from './PacksPanel';
 import NeedsBars from './NeedsBars';
@@ -232,17 +232,8 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const savePacks = (next: Packs) => equipment?.onPacks(packsNow(next, containers, heldOfLine));
   const wornCountOf = (line: WornItem) => EQUIPMENT_SLOTS.filter((slot) => worn[slot]?.ref === line.ref && (worn[slot]?.condition ?? null) === (line.condition ?? null)).length;
   const pack = (key: string, line: DraggedLine) => {
-    const held = heldOfLine(line);
-    // From another container: everything of it there; from a slot: that one; from the items: every loose one, or what the other containers hold when none is loose
-    const free = held - wornCountOf(line);
-    const quantity = line.from
-      ? (packs[line.from]?.items.find((entry) => entry.ref === line.ref && (entry.condition ?? null) === (line.condition ?? null))?.quantity ?? 0)
-      : line.fromSlot
-        ? 1
-        : free - packedCount(packs, line) || free;
-    if (quantity <= 0) return;
-    let next = line.from ? unpackItem(packs, line.from, line, quantity) : packs;
-    next = packItem(next, key, line, quantity, held);
+    const next = moveToPack(packs, key, line, heldOfLine(line), wornCountOf(line));
+    if (next === packs) return;
     // From a slot it comes off too, in the same update
     if (line.fromSlot && equipment) equipment.onLife({ equipped: unequip(worn, line.fromSlot), packs: packsNow(next, containers, heldOfLine) });
     else savePacks(next);
@@ -580,7 +571,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
             ? {
                 slot: slot === 'mainHand' && bothHands(worn, itemOf) ? dictionary.characters.play.inBothHands : slot ? e.slots[slot] : null,
                 canEquip: free > 0 && slotFor(item, worn, itemOf) !== null,
-                blocked: wearers.lock(item) !== null || (stages.find((stage) => stage.id === line.condition)?.unusable ?? false),
+                blocked: wearers.lock(item) !== null ? 'item-wearers' : stages.find((stage) => stage.id === line.condition)?.unusable ? 'item-condition' : null,
                 onEquip: () => {
                   equipFrom(line);
                   close();
@@ -633,7 +624,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
                 { id: 'fill', label: e.fillWater, icon: 'droplet' as const, disabled: water.pints >= water.full, onSelect: () => fillWater(line.ref) },
               ]
             : []),
-          ...(slot && oil && ledger ? [{ id: 'refuel', label: formatMessage(e.refuelWith, { fuel: labels.entry('item', oil.ref) }), icon: 'flame' as const, onSelect: () => void refuelSlot(slot, { ref: oil.ref }) }] : []),
+          ...(slot && oil && ledger ? [{ id: 'refuel', label: formatMessage(e.refuelWith, { fuel: labels.entry('item', oil.ref) }), icon: 'flame' as const, onSelect: () => void refuelSlot(slot, { ref: oil.ref, ...(oil.condition ? { condition: oil.condition } : {}) }) }] : []),
         ]}
         onGive={
           ledger?.actor === 'owner' && ledger.partners.length + ledger.parties.length > 0

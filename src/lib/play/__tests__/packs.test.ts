@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assignPack, containersOf, packedCount, packItem, packsNow, parsePacks, renamePack, unpackItem } from '../packs';
+import { assignPack, containersOf, moveToPack, packedCount, packItem, packsNow, parsePacks, renamePack, unpackItem } from '../packs';
 import { canRefuel, refuel } from '../equipment';
 import { itemUse } from '../../items/use';
 import { ref, srd } from '../../rules/srd521/__tests__/fixtures';
@@ -27,6 +27,31 @@ describe('packs', () => {
     expect(packedCount(packs, { ref: torch })).toBe(1);
     // Containers don't go into themselves
     expect(packItem(packs, `${backpack}#1`, { ref: backpack }, 1, 2)).toBe(packs);
+  });
+
+  it('never packs a piece that is worn', () => {
+    const dagger = { ref: ref('item', 'dagger') };
+    const [a, b] = [`${backpack}#1`, `${backpack}#2`];
+    const quantities = (packs: ReturnType<typeof moveToPack>) => [a, b].map((key) => packs[key]?.items[0]?.quantity ?? 0);
+    // Three held: one in hand, two in the first backpack
+    let packs = moveToPack({}, a, dagger, 3, 1);
+    expect(quantities(packs)).toEqual([2, 0]);
+    packs = moveToPack(packs, b, dagger, 3, 1);
+    expect(quantities(packs)).toEqual([0, 2]);
+    packs = moveToPack(packs, a, dagger, 3, 1);
+    expect(quantities(packs)).toEqual([2, 0]);
+    // Dragged from the pack: all of it there; from the hand: that one
+    expect(quantities(moveToPack(packs, b, { ...dagger, from: a }, 3, 1))).toEqual([0, 2]);
+    expect(quantities(moveToPack(packs, b, { ...dagger, fromSlot: 'mainHand' }, 3, 1))).toEqual([2, 1]);
+    // All of them worn: nothing moves
+    expect(moveToPack({}, a, dagger, 1, 1)).toEqual({});
+  });
+
+  it('knows the condition of each container', () => {
+    expect(containersOf([{ ref: backpack, quantity: 1, condition: 'worn' }, { ref: backpack, quantity: 1 }], itemOf).map(({ key, condition }) => [key, condition])).toEqual([
+      [`${backpack}#1`, 'worn'],
+      [`${backpack}#2`, undefined],
+    ]);
   });
 
   it('drops packs of lost containers and clamps to holdings', () => {

@@ -312,9 +312,13 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
   const rankOf = (level: number | 'favorites') => (level === 'favorites' ? -1 : level);
   ready.sort(([one], [other]) => rankOf(one) - rankOf(other));
 
-  // Beside the list a spell is always open: the first one until another is chosen
+  // Beside the list a spell is always open: the first one until another is chosen. It stays open when it moves
+  // within the list (another level, a favorite), or a damage roll that waits in it would be lost
   const first = [...ready, ...groups.learned].flatMap(([, items]) => items)[0]?.ref ?? null;
-  const detailRef = opened ?? (wide ? first : null);
+  const [standing, setStanding] = useState<string | null>(null);
+  const byItself = standing && shownEntries.some((entry) => entry.ref === standing) ? standing : first;
+  if (wide && !opened && byItself !== standing) setStanding(byItself);
+  const detailRef = opened ?? (wide ? byItself : null);
   const detailEntry = detailRef ? (shownEntries.find((entry) => entry.ref === detailRef) ?? null) : null;
   const detailSpell = detailRef ? content.get('spell', detailRef) : null;
   const counts = prepareSlots.length > 0 ? prepareSlots.map((slot) => ({ key: slot.slot.id, title: slot.title, count: slot.picks.length, max: slot.max })) : preparedCounts(sheet).map((entry) => ({ key: entry.key, title: labels.entry('class', entry.ref), count: entry.count, max: entry.max }));
