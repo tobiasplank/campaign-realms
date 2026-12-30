@@ -53,6 +53,15 @@ describe('changes of a DM role that wait for an own character', () => {
     expect(calls.taken).toBe(1);
   });
 
+  it('are taken over within seconds when the page left before still had the character', async () => {
+    sheetOpen = true;
+    watch().look();
+    await vi.advanceTimersByTimeAsync(START_MS + 500);
+    sheetOpen = false;
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(calls.taken).toBe(1);
+  });
+
   it('are tried again after a failure, at once when a signal comes', async () => {
     works = false;
     const { look } = watch();
