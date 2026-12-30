@@ -115,7 +115,9 @@ export const texts = {
     left: {
       heading: "Journals of campaigns you left",
       subtitle: "Your private journal stays here for 30 days after leaving a campaign.",
-      meta: "{entries} entries, readable until {date} ({days} days left)",
+      entries: { one: "1 entry", other: "{count} entries" },
+      until: "readable until {date}",
+      daysLeft: { one: "1 day left", other: "{count} days left" },
       read: "Read",
       close: "Close",
       export: "Export",

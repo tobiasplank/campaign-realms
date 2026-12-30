@@ -219,6 +219,22 @@
   color: var(--realm-ink-soft);
 }
 
+/* Phones: day and time of day stand below the words, not in a column beside them */
+@media (max-width: 479.98px) {
+  .realm-settings-rows[data-full] > li {
+    flex-wrap: wrap;
+  }
+
+  .realm-settings-rows[data-full] .realm-settings-rows__words {
+    flex-basis: calc(100% - 2.125rem);
+  }
+
+  .realm-settings-rows[data-full] .realm-settings-rows__end {
+    flex-basis: 100%;
+    padding-inline-start: 2.125rem;
+  }
+}
+
 /* Under a list, inside its surface */
 .realm-settings-rows > .realm-settings-rows__all {
   justify-content: center;

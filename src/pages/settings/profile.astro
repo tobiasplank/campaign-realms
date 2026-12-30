@@ -19,7 +19,7 @@ const entries = events && historyEntries(events, getTranslations(locale).setting
 
 <SettingsLayout area="profile">
   <ProfilePicture client:load lang={locale} name={user.displayName || user.username || ''} avatarUrl={toAssetProxyUrl(user.avatarUrl)} />
-  <ProfileForm user={user} />
+  <ProfileForm user={user} pendingEmail={user.pendingEmail} />
   <section slot="side" class="realm-settings__part">
     <h3>{t('settings.history.heading')}</h3>
     {entries?.length ? <HistoryList client:load lang={locale} entries={entries} now={new Date().toISOString()} allHref="/settings/history" /> : <p class="text-fg-secondary">{t(entries ? 'settings.history.empty' : 'settings.history.loadFailed')}</p>}

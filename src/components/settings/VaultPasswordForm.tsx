@@ -32,6 +32,12 @@ export default function VaultPasswordForm({ lang, identity, labels, about, onSav
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ of?: 'current' | 'next'; text: string } | null>(null);
 
+  /** What was wrong about the old text says nothing about the new one */
+  const type = (value: string) => {
+    setCurrent(value);
+    if (problem?.of === 'current') setProblem(null);
+  };
+
   const save = async (event: SubmitEvent) => {
     event.preventDefault();
     const next = fieldText(event.currentTarget, 'password');
@@ -55,7 +61,7 @@ export default function VaultPasswordForm({ lang, identity, labels, about, onSav
     <form className="space-y-4" onSubmit={(event) => void save(event)}>
       {/* Password managers keep the vault password apart from the login */}
       <input type="text" name="username" autoComplete="username" value={`vault:${identity.userId}`} readOnly hidden />
-      <TextField type="password" label={t.passwordCurrent} value={current} onChange={setCurrent} autoComplete="current-password" error={problem?.of === 'current' ? problem.text : null} required />
+      <TextField type="password" label={t.passwordCurrent} value={current} onChange={type} autoComplete="current-password" error={problem?.of === 'current' ? problem.text : null} required />
       <NewPassword kind="vault" replaces labels={labels} passwordLabel={t.passwordNew} confirmLabel={t.passwordRepeat} about={about} error={problem?.of === 'next' ? problem.text : null} wasUsed={problem?.of === 'next'} />
       <p className="text-xs text-fg-secondary">{t.passwordNote}</p>
       {problem && !problem.of && <Alert tone="warning">{problem.text}</Alert>}

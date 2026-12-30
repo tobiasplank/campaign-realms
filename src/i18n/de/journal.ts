@@ -117,7 +117,9 @@ export const texts: typeof english = {
     left: {
       heading: "Journale verlassener Kampagnen",
       subtitle: "Dein privates Journal bleibt nach dem Verlassen einer Kampagne 30 Tage hier.",
-      meta: "{entries} Einträge, lesbar bis {date} (noch {days} Tage)",
+      entries: { one: "1 Eintrag", other: "{count} Einträge" },
+      until: "lesbar bis {date}",
+      daysLeft: { one: "noch 1 Tag", other: "noch {count} Tage" },
       read: "Lesen",
       close: "Schließen",
       export: "Exportieren",

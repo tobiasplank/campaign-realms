@@ -14,6 +14,7 @@ import type { OpenPrivateEntry } from '../../lib/journal/store';
 import { daysLeft, deleteLeftJournal, leftJournalDocument, openLeftJournal, readableUntil, type LeftJournalSummary } from '../../lib/journal/left';
 import { downloadText, exportFileName, journalMarkdown } from '../../lib/journal/export';
 import { replaceMentions } from '../../lib/mentions';
+import { counted } from '../presentation/counted';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { getTranslations, type Locale } from '../../i18n';
@@ -108,7 +109,7 @@ function Journals({ identity, dictionary, lang, journals: initial }: LeftJournal
             <li key={journal.campaignId}>
               <h3 className="wrap-anywhere font-serif text-2xl font-medium text-heading">{journal.title}</h3>
               <p className="text-sm text-fg-secondary">
-                {formatMessage(t.meta, { entries: journal.entries, date: dateFormat.format(readableUntil(journal.leftAt)), days: daysLeft(journal.leftAt, now) })}
+                {[counted(t.entries, journal.entries, lang), formatMessage(t.until, { date: dateFormat.format(readableUntil(journal.leftAt)) }), counted(t.daysLeft, daysLeft(journal.leftAt, now), lang)].join(', ')}
               </p>
               {isOpen && (
                 <div className="mt-4 max-w-[42rem] space-y-6">

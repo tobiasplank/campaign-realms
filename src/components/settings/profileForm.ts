@@ -40,6 +40,10 @@ export function setupProfileForm(): void {
   // What the browser kept from before the page was loaded again
   askPassword();
 
+  const address = pending.querySelector('[data-new-address]');
+  const againField = document.getElementById('profile-again-field');
+  const back = document.getElementById('profile-back');
+
   /** The refusal's code; null when it was saved, undefined when the page leaves for a code */
   async function send(body: Record<string, string>): Promise<string | null | undefined> {
     const response = await apiFetch('/api/user/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -78,8 +82,10 @@ export function setupProfileForm(): void {
         return;
       }
       if (!changes) return showToast(texts.saved ?? '');
-      const address = pending.querySelector('[data-new-address]');
       if (address) address.textContent = typed('email');
+      // The password was typed just now
+      if (againField) againField.hidden = true;
+      if (back) back.hidden = false;
       form.hidden = true;
       pending.hidden = false;
       pending.querySelector<HTMLElement>('h3')?.focus();
@@ -88,8 +94,10 @@ export function setupProfileForm(): void {
 
   document.getElementById('profile-again')?.addEventListener('click', (event) => {
     void run(event.currentTarget as HTMLElement, 'profile-pending-alert', async () => {
-      const refusal = await send({ email: typed('email').toLowerCase(), currentPassword: field('password')?.value ?? '' });
+      const asked = againField?.hidden === false;
+      const refusal = await send({ email: address?.textContent?.trim().toLowerCase() ?? '', currentPassword: field(asked ? 'again-password' : 'password')?.value ?? '' });
       if (refusal === null) showToast(texts.sent ?? '');
+      else if (refusal && asked && FIELD_OF[refusal] === 'password') setFieldError('profile-again-password', texts[refusal] ?? '');
       else if (refusal) showAlert('profile-pending-alert', texts[refusal] ?? texts.failed ?? '', 'warning');
     });
   });

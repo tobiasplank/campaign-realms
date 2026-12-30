@@ -37,7 +37,7 @@ interface HistoryListProps {
 export default function HistoryList({ lang, entries, now, full = false, allHref }: HistoryListProps) {
   const t = getTranslations(lang).settings.history;
   return (
-    <ul className="realm-surface realm-list-rule realm-settings-rows">
+    <ul className="realm-surface realm-list-rule realm-settings-rows" data-full={full || undefined}>
       {entries.map(({ kind, at, where }, index) => (
         <li key={index}>
           <Icon name={ICONS[kind]} size="1.25rem" />
