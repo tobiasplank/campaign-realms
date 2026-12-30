@@ -786,6 +786,23 @@
   margin: -0.25rem -0.625rem 0 0;
 }
 
+/* Pages below another one: the way up on the left, the seal on the right, the title below the painting */
+.realm-page__back {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin: -0.5rem -0.25rem 0 -0.75rem;
+}
+
+.realm-page__title:has(.realm-page__back) {
+  align-content: space-between;
+}
+
+.realm-page__wide {
+  display: none;
+}
+
 .realm-page__tools {
   width: 100%;
   margin-top: auto;
@@ -882,8 +899,14 @@
     max-width: 48rem;
   }
 
-  .realm-page__close {
+  .realm-page__close,
+  .realm-page__back,
+  .realm-page__narrow {
     display: none;
+  }
+
+  .realm-page__wide {
+    display: inline;
   }
 
   .realm-page__tools {

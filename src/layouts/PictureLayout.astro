@@ -4,13 +4,15 @@
  * documentation/20261230_plan_redesign_foundation.md): the painting of the
  * page under a transparent header, the title upon it, the content below.
  * Phones have no header: the title begins at the top, a cross leads back to
- * where the visitor came from.
+ * where the visitor came from. Pages below another one (the settings) have an
+ * arrow there instead, with the seal on the right.
  *
  * Slots: `tools` right of the title (search, a choice), `clock` for the running
  * session.
  */
 import Layout from './Layout.astro';
 import HeadPicture from '../components/base/HeadPicture';
+import BrandSeal from '../components/base/BrandSeal.astro';
 import Icon from '../components/base/Icon.astro';
 import PageHeader from '../components/navigation/PageHeader.astro';
 import type { ArtId } from '../lib/art';
@@ -30,6 +32,10 @@ interface Props {
   current?: 'overview' | 'catalog' | 'admin';
   /** Only seal and name in the header: pages that must work without the database */
   plain?: boolean;
+  /** Phones: an arrow to this page above in place of the cross; `back` without `up` follows where the visitor came from */
+  back?: { href: string; label: string; up?: boolean };
+  /** The title on phones, where it names the part of the page */
+  phoneTitle?: string;
   /** Where the cross leads when nobody knows where the visitor came from */
   closeHref?: string;
   footer?: boolean;
@@ -37,12 +43,12 @@ interface Props {
   units?: UnitSystem;
 }
 
-const { title, tabTitle = title, intro, picture, stage = false, current, plain = false, footer = true, units } = Astro.props;
+const { title, tabTitle = title, intro, picture, stage = false, current, plain = false, back, phoneTitle, footer = true, units } = Astro.props;
 const { t, user } = Astro.locals;
 const { closeHref = user ? '/dashboard' : '/' } = Astro.props;
 ---
 
-<Layout title={`${tabTitle} | ${t('nav.brand')}`} footer={footer} settingsModal={!plain} units={units}>
+<Layout title={`${tabTitle} | ${t('nav.brand')}`} footer={footer} units={units}>
   <slot name="head" slot="head" />
   <div class="realm-page relative isolate flex-1" data-stage={stage || undefined}>
     <HeadPicture id={picture} tall={stage} />
@@ -50,11 +56,23 @@ const { closeHref = user ? '/dashboard' : '/' } = Astro.props;
     <slot name="clock" />
     <main class="realm-page__main">
       <header class="realm-page__title realm-on-picture">
+        {back && (
+          <div class="realm-page__back">
+            <a href={back.href} class="realm-btn realm-btn--icon" data-page-close={!back.up || undefined} aria-label={back.label}>
+              <Icon name="arrow-left" size="1.5rem" />
+            </a>
+            <BrandSeal size={48} />
+          </div>
+        )}
         <div class="min-w-0 flex-1">
-          <h1 data-page-title>{title}</h1>
+          {phoneTitle ? (
+            <h1 data-page-title><span class="realm-page__wide">{title}</span><span class="realm-page__narrow">{phoneTitle}</span></h1>
+          ) : (
+            <h1 data-page-title>{title}</h1>
+          )}
           {intro && <p data-page-intro>{intro}</p>}
         </div>
-        {!stage && (
+        {!stage && !back && (
           <a href={closeHref} class="realm-btn realm-btn--icon realm-page__close" data-page-close aria-label={t('ui.close')}>
             <Icon name="close" size="1.5rem" />
           </a>

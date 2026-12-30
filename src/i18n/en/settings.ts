@@ -145,7 +145,7 @@ export const texts = {
       unknown: "Unknown device",
       assistant: "Assistant",
       onSystem: "{browser} on {system}",
-      place: "{country}, {detail}",
+      place: "{detail}, {country}",
       note: "A device leaves this list 30 days after it was last used.",
       loadFailed: "Your devices can't be loaded right now. Reload the page in a few minutes.",
       signOut: "Sign out",

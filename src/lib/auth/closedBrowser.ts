@@ -75,9 +75,10 @@ function stayOpen(signIn: string): void {
 
 /** Called once by every page (BaseDocument.astro); `signIn` names a sign-in that ends with its browser */
 export async function watchClosedBrowser(signIn: string | undefined): Promise<void> {
-  const root = document.documentElement;
+  // The page's head may have hidden the page without knowing any of this
+  const show = () => (document.documentElement.style.visibility = '');
+  if (!signIn || !('locks' in navigator) || !isComputer(navigator)) return void show();
   try {
-    if (!signIn || !('locks' in navigator) || !isComputer(navigator)) return;
     if (wasClosed(localStorage.getItem(LAST_OPEN_KEY), signIn, Date.now()) && !wasAsleep()) {
       const { held = [] } = await navigator.locks.query();
       if (!held.some(({ name }) => name === LOCK)) {
@@ -91,5 +92,5 @@ export async function watchClosedBrowser(signIn: string | undefined): Promise<vo
   } catch (err) {
     console.error('[session] Watching the open pages failed:', err instanceof Error ? err.name : 'unknown');
   }
-  root.style.visibility = '';
+  show();
 }

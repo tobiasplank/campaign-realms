@@ -147,7 +147,7 @@ export const texts: typeof english = {
       unknown: "Unbekanntes Gerät",
       assistant: "Assistent",
       onSystem: "{browser} auf {system}",
-      place: "{country}, {detail}",
+      place: "{detail}, {country}",
       note: "Ein Gerät verschwindet hier 30 Tage nach der letzten Nutzung.",
       loadFailed: "Deine Geräte lassen sich gerade nicht laden. Lade die Seite in ein paar Minuten neu.",
       signOut: "Abmelden",
