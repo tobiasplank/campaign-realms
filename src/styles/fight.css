@@ -503,8 +503,8 @@
 }
 
 @media (min-width: 64rem) {
-  body:has(.realm-fight-head, .realm-encounters__ways) .realm-head-picture img {
-    opacity: 0.5;
+  body:has(.realm-fight-head, .realm-encounters__ways) {
+    --realm-head-strength: 0.5;
   }
 }
 
