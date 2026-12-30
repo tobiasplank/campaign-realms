@@ -16,8 +16,8 @@
       "de": "Die Suche findet einen Check auch über andere Wörter: „Klettern“ führt zu Athletik."
     },
     {
-      "en": "If the DM enters a Difficulty Class, players do not see it, and each answer says whether it was enough.",
-      "de": "Trägt der DM einen Schwierigkeitsgrad ein, sehen Spieler ihn nicht, und bei jeder Antwort steht, ob sie reicht."
+      "en": "If the DM enters a Difficulty Class, players do not see it. For each answer, the DM sees whether it is enough.",
+      "de": "Trägt der DM einen Schwierigkeitsgrad ein, sehen Spieler ihn nicht. Der DM sieht bei jeder Antwort, ob sie reicht."
     },
     {
       "en": "Traits of a character that help with a skill now count in an asked roll without anyone adding them.",
