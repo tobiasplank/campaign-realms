@@ -8,6 +8,7 @@ import { texts as settings } from './de/settings';
 import { texts as identity } from './de/identity';
 import { texts as campaign } from './de/campaign';
 import { texts as ammunition } from './de/ammunition';
+import { texts as askRolls } from './de/askRolls';
 import { texts as asks } from './de/asks';
 import { texts as assistant } from './de/assistant';
 import { texts as crowns } from './de/crowns';
@@ -64,6 +65,7 @@ export const de: TranslationDictionary = {
   ...identity,
   ...campaign,
   ...ammunition,
+  ...askRolls,
   ...asks,
   ...assistant,
   ...crowns,

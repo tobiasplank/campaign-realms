@@ -11,7 +11,7 @@ import { CAMPAIGN_PROPERTY, campaignArg, choice, count, InputError, only, text }
 import { loadTranslations, type Locale } from '../../../src/i18n';
 import type { TranslationDictionary } from '../../../src/i18n/en';
 import { CHAT_STREAM_LIMIT, loadChat, type ChatEntry } from '../../../src/lib/campaign/chat';
-import { loadRolls, type StreamRoll } from '../../../src/lib/campaign/rollStream';
+import { loadRolls, showsInStream, type StreamRoll } from '../../../src/lib/campaign/rollStream';
 import { rollLine } from '../../../src/components/campaign/streams/rollLine';
 import type { PlainObject } from '../../../src/lib/validate';
 import { explain, type ToolContext } from './context';
@@ -86,7 +86,7 @@ export function streamTools({ session }: ToolContext): Tool[] {
             stream === 'chat' ? [] : loadRolls(open.summary.id, open.identity),
             loadTranslations(lang),
           ]);
-          const lines = [...chat.map(chatLine), ...rolls.map((roll) => rollStreamLine(roll, dictionary))];
+          const lines = [...chat.map(chatLine), ...rolls.filter(showsInStream).map((roll) => rollStreamLine(roll, dictionary))];
           return { text: streamText(lines, since, limit) };
         } catch (err) {
           return fail(explain(err));
