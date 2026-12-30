@@ -749,7 +749,7 @@
   max-height: 85dvh;
   isolation: isolate;
   /* The page is not dimmed behind it: the shadow lifts it off, along the torn edge */
-  filter: drop-shadow(0 0 0.75px var(--realm-raised-edge)) drop-shadow(0 -4px 16px rgba(6, 10, 4, 0.45));
+  filter: drop-shadow(0 0 0.75px var(--realm-raised-edge)) drop-shadow(0 -4px 16px rgba(0, 0, 0, 0.45));
   outline: none;
   animation: realm-drawer-up 180ms ease-out;
 }
@@ -968,7 +968,7 @@
   width: min(26rem, 100%);
   align-items: center;
   pointer-events: auto;
-  filter: drop-shadow(0 10px 14px rgba(6, 10, 4, 0.4));
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.4));
   animation: realm-toast-in 180ms ease-out;
 }
 

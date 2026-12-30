@@ -13,7 +13,7 @@ import { parseHexColor, THEME_SEEDS } from './themeColors';
 import { isObject } from './validate';
 
 /** `own` takes its colors from `ownBase` and `ownAccent`, the others from THEME_SEEDS (src/lib/themeColors.ts) */
-export const THEMES = ['deep-forest', 'ancient-gold', 'midnight-realm', 'amethyst-sanctum', 'own'] as const;
+export const THEMES = ['warm-coal', 'green-forest', 'ancient-gold', 'midnight-realm', 'amethyst-sanctum', 'own'] as const;
 export type RealmTheme = (typeof THEMES)[number];
 
 /** Dark (default), light, or following the device; `data-mode` on <html> holds the resolved one */
@@ -55,10 +55,10 @@ export type AppearanceKey = keyof AppearanceSettings;
  * and devices that report no preference get dark (`resolvedMode`).
  */
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
-  theme: 'deep-forest',
+  theme: 'warm-coal',
   colorMode: 'system',
-  ownBase: THEME_SEEDS['deep-forest'].base,
-  ownAccent: THEME_SEEDS['deep-forest'].accent,
+  ownBase: THEME_SEEDS['green-forest'].base,
+  ownAccent: THEME_SEEDS['green-forest'].accent,
   fonts: 'book',
   density: 'comfortable',
   reducedMotion: false,
@@ -88,8 +88,14 @@ export const APPEARANCE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
  */
 export const PAST_APPEARANCE_KEYS = ['ambientGlow', 'headingFont', 'bodyFont', 'frames', 'smallFrames', 'largeFrames'] as const;
 
-/** The red Crimson Dungeon theme was replaced by the violet Amethyst Sanctum. */
-const LEGACY_THEMES: Record<string, RealmTheme> = {
+/**
+ * The red Crimson Dungeon theme was replaced by the violet Amethyst Sanctum.
+ * `deep-forest` was the default until Warm Coal: every change of any setting
+ * stored it along, so it is no choice and gives way to the new default. Who
+ * picks the green look again stores `green-forest`.
+ */
+export const LEGACY_THEMES: Readonly<Record<string, RealmTheme>> = {
+  'deep-forest': 'warm-coal',
   'crimson-dungeon': 'amethyst-sanctum',
 };
 
@@ -202,7 +208,8 @@ export interface ThemeOption {
 }
 
 export const THEME_OPTIONS: ThemeOption[] = [
-  { id: 'deep-forest', icon: 'trees', i18nKey: 'themeDeepForest' },
+  { id: 'warm-coal', icon: 'flame', i18nKey: 'themeWarmCoal' },
+  { id: 'green-forest', icon: 'trees', i18nKey: 'themeDeepForest' },
   { id: 'ancient-gold', icon: 'coins', i18nKey: 'themeAncientGold' },
   { id: 'midnight-realm', icon: 'moon-star', i18nKey: 'themeMidnightRealm' },
   { id: 'amethyst-sanctum', icon: 'wand', i18nKey: 'themeAmethystSanctum' },
