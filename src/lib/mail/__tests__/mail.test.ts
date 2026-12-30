@@ -5,8 +5,11 @@ import { LOCALES } from '../../../i18n';
 import { isStaticPath } from '../../staticPaths';
 import { AUTH_MAIL_NAMES, authTemplate } from '../authTemplates';
 import { crownRequestMail, mailLocale, type CrownMailData } from '../crownRequest';
+import { contrast } from '../../themeColors';
+import { MAIL_COLORS } from '../layout';
 import { ATTACHED_SEAL, HOSTED_SEAL, MAIL_SEAL_PATH } from '../seal';
 import { MAIL_SEAL } from '../seal.generated';
+import { signInCodeMail } from '../signInCode';
 import { mailRequest, sendMail, type MailConfig } from '../send';
 
 const data: CrownMailData = {
@@ -86,6 +89,29 @@ describe('sending', () => {
     expect(await sendMail(mail, { apiKey: '', from: '', inbox: null })).toBe(false);
     expect(log).toHaveBeenCalledTimes(3);
     expect(JSON.stringify(log.mock.calls)).not.toMatch(/owner@|Lena|Eichen/);
+  });
+});
+
+describe('mailDocument', () => {
+  it.each([0, 1])('keeps every text readable on its ground (light 0, dark 1: %i)', (mode) => {
+    const color = (name: keyof typeof MAIL_COLORS) => MAIL_COLORS[name][mode];
+    for (const ground of ['ground', 'card'] as const) for (const text of ['ink', 'soft', 'action'] as const) expect(contrast(color(text), color(ground)), `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(color('ink'), color('code'))).toBeGreaterThanOrEqual(7);
+  });
+
+  it('gives every light color its dark one, where the program knows dark mails', () => {
+    const { html } = crownRequestMail(data);
+    expect(html).toContain('<meta name="color-scheme" content="light dark">');
+    const style = html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
+    for (const name of new Set([...html.matchAll(/class="([^"]+)"/g)].flatMap((match) => match[1].split(' ')))) expect(style).toContain(`.${name}{`);
+  });
+
+  it('makes the code the one thing that stands out: the way to a new password is a text link', () => {
+    const { html } = signInCodeMail({ to: 'a@example.test', locale: 'de', origin: 'https://realm.example.test', at: new Date('2026-12-30T01:50:00Z'), device: 'Firefox auf Linux', code: 'K7RM2QXD', confirms: false });
+    expect(html).toContain('>K7RM-2QXD</p>');
+    expect(html.match(/<a /g)).toHaveLength(1);
+    expect(html).not.toContain('Falls der Button');
+    expect(crownRequestMail(data).html.match(/<a /g)).toHaveLength(2);
   });
 });
 

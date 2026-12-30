@@ -732,7 +732,7 @@ export const texts = {
     passwordChanged: {
       heading: "Your password has been changed",
       text: "The login password of your Campaign Realms account ({email}) was just changed. Your vault password is not affected.",
-      more: "Was this not you? Reset your password right away with \"Forgot password\" and tell your game master.",
+      more: "Was this not you? Reset your password right away with \"Forgot password\" and write to us through the imprint.",
       footer: "You get this email because the password of your account changed.",
     },
   },

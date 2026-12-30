@@ -734,7 +734,7 @@ export const texts: typeof english = {
     passwordChanged: {
       heading: "Dein Passwort wurde geändert",
       text: "Das Login-Passwort deines Campaign-Realms-Kontos ({email}) wurde soeben geändert. Dein Tresor-Passwort bleibt davon unberührt.",
-      more: "Warst du das nicht? Setze dein Passwort sofort über „Passwort vergessen“ zurück und melde dich bei deinem DM.",
+      more: "Warst du das nicht? Setze dein Passwort sofort über „Passwort vergessen“ zurück und schreib uns über das Impressum.",
       footer: "Du bekommst diese E-Mail, weil sich das Passwort deines Kontos geändert hat.",
     },
   },
