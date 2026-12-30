@@ -287,6 +287,7 @@ export const texts: typeof english = {
     notEnough: "Nicht genug Münzen: {characters}. Es wurde nichts abgenommen.",
     notEnoughFor: "Nicht genug zum Abnehmen",
     storageShort: "Die Truhe enthält nicht genug: {what}",
+    npcsShort: "Einiges tragen die NPCs inzwischen nicht mehr bei sich. Zu viel verteilt: {what}. Nimm es aus der Verteilung und speichere noch einmal.",
     done: "Verteilung gespeichert.",
     bookingQuestFailed: "Die Verteilung ist gespeichert, aber die Belohnungsteile konnten nicht als ausgegeben markiert werden. Markiere sie in der Quest.",
     bookingShopFailed: "Die Verteilung ist gespeichert, aber der Laden konnte nicht geleert werden. Setze Bestand und Kasse dort von Hand auf 0, sonst werden die Waren beim nächsten Plündern noch einmal verteilt.",
