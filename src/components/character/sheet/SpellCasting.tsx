@@ -11,6 +11,7 @@ import Button from '../../base/Button';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/spellbook';
+import '../../../i18n/parts/vocabulary';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import { spellAt, timesDice, withModifier, type SpellAtLevel } from '../../../lib/rules/srd521/spellFacts';
 import { castableNow, mainChoice, type CastChoice, type CastingStats, type SheetCast, type SpellbookEntry } from '../../../lib/play/spellbook';
