@@ -662,6 +662,15 @@ body:has([data-own-head] [data-head-picture]) [data-head-picture]:not([data-own-
   z-index: 50;
 }
 
+/* Opened from the card with a roll it takes the card's place: where the
+   button stands may be scrolled away or closed (RollLogButton.tsx) */
+.realm-dice__front {
+  position: fixed;
+  z-index: 50;
+  right: 1rem;
+  bottom: calc(1rem + var(--realm-bottom-inset, 0px));
+}
+
 /* In the chat on phones the panel takes the width of the sheet */
 @media (max-width: 68.74rem) {
   .realm-dice {

@@ -39,7 +39,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
-import { campaignCharacterPath, campaignProposalPath, characterPath } from '../../../lib/characters/paths';
+import { campaignCharacterPath, campaignProposalPath, characterPath, PROPOSAL_HASH } from '../../../lib/characters/paths';
 import { playersUnread } from '../../../lib/campaign/playersUnread';
 import { openCharacterCards, type CardSummary } from '../../../lib/campaign/characterCards';
 import { attentionCount, groupLogEntries, logGroupTarget, type LogGroup, type TargetContext } from '../../../lib/campaign/dashboard';
@@ -611,7 +611,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
                   key={`proposal:${item.characterId}`}
                   text={formatMessage(isDm ? t.attention.proposalAnswered : t.attention.proposalSent, { character: characterName(item.characterId) })}
                   meta={when(item.at)}
-                  href={isDm ? campaignProposalPath(campaignPublicId, item.publicId) : characterPath(item.publicId)}
+                  href={isDm ? campaignProposalPath(campaignPublicId, item.publicId) : `${characterPath(item.publicId)}${PROPOSAL_HASH}`}
                   linkLabel={t.details}
                 />
               ))}

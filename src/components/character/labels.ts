@@ -70,6 +70,9 @@ export interface RulesLabels {
   traitOption: (trait: string, option: string) => string;
 }
 
+/** "Bruno (Mastiff)"; just the creature while nobody gave it a name of its own */
+export const companionLabel = (name: string, creature: string): string => (name === creature ? name : `${name} (${creature})`);
+
 const lookup = (table: Record<string, string>, key: string): string => table[key] ?? key;
 
 /**
@@ -198,7 +201,7 @@ export function createRulesLabels(dictionary: TranslationDictionary, locale: str
     },
     classes: (classes) =>
       classes.length === 1 ? entry('class', classes[0].ref) : classes.map((cls) => `${entry('class', cls.ref)} ${cls.level}`).join(' / '),
-    modifier: (value) => (value >= 0 ? `+${value}` : `${value}`),
+    modifier: (value) => (value >= 0 ? `+${value}` : `−${-value}`),
     gp,
     backgroundFeat: (data) => {
       const origin = dictionary.characterWizard.originStep;

@@ -11,6 +11,7 @@ import { PlaceholderRows } from '../../base/Placeholder';
 import OverviewZone from '../dashboard/OverviewZone';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/campaign';
+import '../../../i18n/parts/rollStream';
 import type { ChatEntry } from '../../../lib/campaign/chat';
 import { noOverviewPeople, onOverviewPeople, overviewPeople } from '../../../lib/campaign/overviewPeople';
 import type { StreamRoll } from '../../../lib/campaign/rollStream';

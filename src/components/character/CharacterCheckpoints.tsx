@@ -12,12 +12,15 @@ import BackLink from '../base/BackLink';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
-import Tag from '../base/Tag';
+import DetailDrawer from '../base/DetailDrawer';
+import EmptyArt from '../base/EmptyArt';
 import IdentityGate from '../identity/IdentityGate';
 import CampaignRulesGate from './CampaignRulesGate';
 import { useAllowances } from './useAllowances';
 import CharacterSheetTabs from './sheet/CharacterSheetTabs';
-import CoreStats from './sheet/CoreStats';
+import { stillHead } from './sheet/CoreStats';
+import { CharacterHeader } from './CharacterHeader';
+import SheetLayout from './SheetLayout';
 import PortraitImage from './PortraitImage';
 import { createRulesLabels } from './labels';
 import { reportSheetSave } from './logReport';
@@ -27,6 +30,7 @@ import '../../i18n/parts/characters';
 import '../../i18n/parts/checkpoints';
 import '../../i18n/parts/identity';
 import type { TranslationDictionary } from '../../i18n/en';
+import { dayLabel } from '../../lib/ui/dayDividers';
 import { formatMessage } from '../../lib/ui/format';
 import { queueToast, showToast } from '../../lib/ui/toast';
 import { formatBytes } from '../../lib/storage/quota';
@@ -105,22 +109,37 @@ function Checkpoints({
 }: Omit<CharacterCheckpointsProps, 'userId' | 'sources'> & { identity: Identity; content: RulesContent; dictionary: TranslationDictionary }) {
   const t = dictionary.checkpoints;
   const [selected, setSelected] = useState<string | null>(() => new URLSearchParams(window.location.search).get(CHECKPOINT_PARAM));
+  /** The whole sheet of the chosen one instead of the list; its address leads there again */
+  const [whole, setWhole] = useState(selected !== null);
   const checkpoint = checkpoints.find((candidate) => candidate.id === selected) ?? null;
   const [opened, setOpened] = useState<OpenedCheckpoint | null>(null);
   const [busy, setBusy] = useState<'restore' | 'delete' | 'create' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const cards = useCardLines(record, checkpoints, identity);
+  /** The character as it is today, beside what it was */
+  const [today, setToday] = useState<SectionValues['card'] | null>(null);
+  useEffect(() => {
+    let active = true;
+    void openOwnSection(record.id, 'card', record.sections.card, identity, false).then((result) => active && result.ok && setToday(result.value));
+    return () => {
+      active = false;
+    };
+  }, [record, identity]);
   const { points: allowed } = useAllowances();
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content, opened?.sheet?.references), [dictionary, lang, content, opened]);
   const sheet = useMemo(() => (opened?.sheet ? deriveCharacterSheet(opened.sheet.build, content) : null), [opened, content]);
-  const dateTime = useMemo(() => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }), [lang]);
+  const time = useMemo(() => new Intl.DateTimeFormat(lang, { timeStyle: 'short' }), [lang]);
   const size = (bytes: number) => formatBytes(bytes, lang);
-  const cardLine = (card: SectionValues['card'] | null | undefined) =>
-    card ? [card.name, formatMessage(dictionary.characters.card.level, { level: card.level })].join(' · ') : null;
+  const moment = (entry: StoredCheckpoint) => `${dayLabel(entry.createdAt, lang)}, ${time.format(new Date(entry.createdAt))}`;
+  const levelOf = (card: SectionValues['card'] | null | undefined) => (card ? formatMessage(dictionary.characters.card.level, { level: card.level }) : null);
 
   const select = (id: string | null) => {
     setSelected(id);
     setError(null);
+  };
+  const showWhole = (id: string | null) => {
+    select(id);
+    setWhole(id !== null);
     const url = new URL(window.location.href);
     if (id === null) url.searchParams.delete(CHECKPOINT_PARAM);
     else url.searchParams.set(CHECKPOINT_PARAM, id);
@@ -217,38 +236,38 @@ function Checkpoints({
     }
   };
 
-  if (checkpoint) {
+  const restoreButton = checkpoint && (
+    <Button
+      variant="primary"
+      busy={busy === 'restore'}
+      disabled={busy !== null || !opened || opened.unreadable || !opened.sheet || checkpoint.matchesCurrent}
+      title={checkpoint.matchesCurrent ? t.currentHint : undefined}
+      onClick={() => void restore()}
+    >
+      {busy === 'restore' ? t.restoring : t.restore}
+    </Button>
+  );
+  const deleteButton = (
+    <ConfirmButton variant="danger" confirmLabel={t.deleteConfirm} busy={busy === 'delete'} disabled={busy !== null} onConfirm={remove}>
+      {t.delete}
+    </ConfirmButton>
+  );
+
+  if (checkpoint && whole) {
     const name = opened?.card?.name ?? dictionary.characters.card.unnamed;
     return (
       <div className="space-y-6">
         <div className="realm-checkpoint-island">
-          <div className="flex min-w-0 items-center gap-3">
-            <Button variant="ghost" size="sm" icon="arrow-left" onClick={() => select(null)} disabled={busy !== null}>
-              {t.all}
-            </Button>
+          <div className="flex min-w-0 items-center gap-2">
+            <Button icon="arrow-left" className="realm-btn--icon" aria-label={t.all} title={t.all} onClick={() => showWhole(null)} disabled={busy !== null} />
             <div className="min-w-0">
-              <p className="flex flex-wrap items-center gap-2 font-serif font-bold text-heading">
-                {t.reasons[checkpoint.reason]}
-                {checkpoint.matchesCurrent && <Tag variant="primary">{t.current}</Tag>}
-              </p>
-              <p className="text-2xs text-fg-muted">{[dateTime.format(new Date(checkpoint.createdAt)), size(checkpoint.bytes)].join(' · ')}</p>
+              <p className="font-serif text-lg leading-tight font-medium text-heading">{t.reasons[checkpoint.reason]}</p>
+              <p className="text-2xs text-fg-secondary">{[moment(checkpoint), checkpoint.matchesCurrent ? t.current : null].filter(Boolean).join(', ')}</p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <ConfirmButton variant="ghost" size="sm" icon="trash" confirmLabel={t.deleteConfirm} busy={busy === 'delete'} disabled={busy !== null} onConfirm={remove}>
-              {t.delete}
-            </ConfirmButton>
-            <Button
-              variant="primary"
-              size="sm"
-              icon="history"
-              busy={busy === 'restore'}
-              disabled={busy !== null || !opened || opened.unreadable || !opened.sheet || checkpoint.matchesCurrent}
-              title={checkpoint.matchesCurrent ? t.currentHint : undefined}
-              onClick={() => void restore()}
-            >
-              {busy === 'restore' ? t.restoring : t.restore}
-            </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {deleteButton}
+            {restoreButton}
           </div>
         </div>
 
@@ -260,24 +279,22 @@ function Checkpoints({
         ) : (
           <>
             {opened.unreadable && <Alert tone="warning">{t.unreadable}</Alert>}
-            <header className="flex items-center gap-5 p-5 rounded-xl border border-line realm-surface">
-              <PortraitImage portrait={opened.card?.portrait ?? null} art={opened.card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="w-20 h-20 shrink-0" />
-              <div className="min-w-0 space-y-1">
-                <h1 className="font-serif text-2xl font-bold text-heading truncate">{name}</h1>
-                {opened.card && (
-                  <p className="text-sm text-fg-muted">
-                    {[opened.card.speciesLabel, opened.card.classLabel, formatMessage(dictionary.characters.card.level, { level: opened.card.level })].filter(Boolean).join(' · ')}
-                  </p>
-                )}
-                {!checkpoint.matchesCurrent && <p className="text-2xs text-fg-muted">{t.restoreHint}</p>}
-              </div>
-            </header>
-            {sheet && opened.sheet && (
-              <>
-                <div className="flex flex-wrap items-stretch gap-2">
-                  <CoreStats sheet={sheet} labels={labels} dictionary={dictionary} />
-                </div>
+            <SheetLayout
+              head={
+                <CharacterHeader
+                  dictionary={dictionary}
+                  parts={sheet ? stillHead(sheet, labels, dictionary) : undefined}
+                  portrait={<PortraitImage portrait={opened.card?.portrait ?? null} art={opened.card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="realm-sheet-head__image" />}
+                  name={name}
+                  subtitle={opened.card && [opened.card.speciesLabel, opened.card.classLabel, formatMessage(dictionary.characters.card.level, { level: opened.card.level })].filter(Boolean).join(', ')}
+                >
+                  {!checkpoint.matchesCurrent && <p className="text-2xs text-fg-muted">{t.restoreHint}</p>}
+                </CharacterHeader>
+              }
+            >
+              {sheet && opened.sheet && (
                 <CharacterSheetTabs
+                  brief={{ name }}
                   sheet={sheet}
                   build={opened.sheet.build}
                   story={opened.story}
@@ -290,8 +307,8 @@ function Checkpoints({
                   userId={identity.userId}
                   companions={opened.sheet.companions ?? []}
                 />
-              </>
-            )}
+              )}
+            </SheetLayout>
           </>
         )}
       </div>
@@ -300,53 +317,83 @@ function Checkpoints({
 
   const totalBytes = checkpoints.reduce((sum, entry) => sum + entry.bytes, 0);
   const canCreate = record.status === 'complete' && !record.rekeyRequired;
+  const then = checkpoint ? (opened?.card ?? cards[checkpoint.id]) : null;
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-2xl space-y-6">
       <BackLink labels={dictionary.ui} fallback={characterPath(record.publicId)} fallbackName={t.character} />
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="flex items-center gap-2 font-serif text-2xl font-bold text-heading">
-            <Icon name="history" className="text-accent" />
-            {t.heading}
-          </h1>
-          <p className="text-sm text-fg-muted">{formatMessage(t.intro, { max: MAX_CHECKPOINTS })}</p>
-          {checkpoints.length > 0 && <p className="text-xs text-fg-muted">{formatMessage(t.total, { count: checkpoints.length, size: size(totalBytes) })}</p>}
-        </div>
+      <header className="space-y-2">
+        <h1 className="font-serif text-3xl leading-tight font-medium text-heading">{t.heading}</h1>
+        <p className="text-sm text-fg-secondary">{t.intro}</p>
+      </header>
+      {error && !checkpoint && <Alert tone="danger">{error}</Alert>}
+      {checkpoints.length === 0 ? (
+        <EmptyArt size="stage" title={t.empty}>
+          {t.emptyText}
+        </EmptyArt>
+      ) : (
+        <ul className="realm-surface realm-list-rule px-4">
+          {checkpoints.map((entry) => (
+            <li key={entry.id}>
+              <button type="button" className="realm-point-row" aria-haspopup="dialog" aria-expanded={entry.id === selected} onClick={() => select(entry.id)}>
+                <Icon name="history" className="shrink-0 text-xl text-fg-secondary" />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-fg">{t.reasons[entry.reason]}</span>
+                  <span className="block text-2xs text-fg-secondary">{[moment(entry), levelOf(cards[entry.id]), entry.matchesCurrent ? t.current : null].filter(Boolean).join(', ')}</span>
+                </span>
+                <Icon name="chevron-right" className="shrink-0 text-fg-secondary" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-col items-center gap-3">
         {canCreate && (
-          <Button variant="secondary" size="sm" icon="plus" busy={busy === 'create'} disabled={busy !== null} onClick={() => void create()}>
+          <Button variant="primary" className="w-full max-w-80" busy={busy === 'create'} disabled={busy !== null} onClick={() => void create()}>
             {t.create}
           </Button>
         )}
-      </header>
-      {error && <Alert tone="danger">{error}</Alert>}
-      {checkpoints.length === 0 && <Alert tone="info">{t.empty}</Alert>}
-      <ul className="space-y-2">
-        {checkpoints.map((entry) => (
-          <li key={entry.id}>
-            <button
-              type="button"
-              className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border border-line realm-surface px-4 py-3 text-left transition-colors hover:bg-surface-hover"
-              onClick={() => select(entry.id)}
-            >
-              <span className="min-w-0 space-y-0.5">
-                <span className="flex flex-wrap items-center gap-2 font-semibold text-heading">
-                  {t.reasons[entry.reason]}
-                  {entry.matchesCurrent && <Tag variant="primary">{t.current}</Tag>}
-                </span>
-                <span className="block text-2xs text-fg-muted">{[dateTime.format(new Date(entry.createdAt)), cardLine(cards[entry.id])].filter(Boolean).join(' · ')}</span>
-              </span>
-              <span className="flex items-center gap-3 text-xs text-fg-muted">
-                <span className="flex items-center gap-1.5">
-                  <Icon name="hard-drive" />
-                  {size(entry.bytes)}
-                </span>
-                <Icon name="chevron-right" />
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+        <p className="text-center text-2xs text-fg-secondary">
+          {formatMessage(t.limit, { max: MAX_CHECKPOINTS })}
+          {checkpoints.length > 0 && ` ${formatMessage(t.total, { count: checkpoints.length, size: size(totalBytes) })}`}
+        </p>
+      </div>
+      <DetailDrawer
+        open={checkpoint !== null}
+        title={checkpoint ? t.reasons[checkpoint.reason] : ''}
+        subtitle={checkpoint ? moment(checkpoint) : undefined}
+        onClose={() => busy === null && select(null)}
+        closeLabel={dictionary.ui.close}
+        footer={
+          checkpoint && (
+            <div className="flex w-full flex-col items-center gap-1">
+              {restoreButton}
+              {deleteButton}
+            </div>
+          )
+        }
+      >
+        {checkpoint && (
+          <div className="space-y-4">
+            {then && (
+              <div className="flex items-center gap-4">
+                <PortraitImage portrait={today?.portrait ?? null} art={today?.art ?? then.art} alt="" className="realm-point-picture" />
+                <div className="min-w-0">
+                  <p className="font-serif text-xl leading-tight font-medium text-heading break-words">{then.name}</p>
+                  <p className="text-sm text-fg-secondary">{[then.speciesLabel, then.classLabel].filter(Boolean).join(', ')}</p>
+                  <p className="text-sm font-semibold">{today && today.level !== then.level ? formatMessage(t.levelToday, { level: then.level, today: today.level }) : levelOf(then)}</p>
+                </div>
+              </div>
+            )}
+            {error && <Alert tone="danger">{error}</Alert>}
+            {opened?.unreadable && <Alert tone="warning">{t.unreadable}</Alert>}
+            <p className="text-sm text-fg-secondary">{checkpoint.matchesCurrent ? t.currentHint : t.restoreHint}</p>
+            <Button icon="scroll-text" className="-ml-2.5" onClick={() => showWhole(checkpoint.id)}>
+              {t.wholeSheet}
+            </Button>
+          </div>
+        )}
+      </DetailDrawer>
     </div>
   );
 }

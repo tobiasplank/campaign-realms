@@ -8,20 +8,20 @@
  * pack every sheet loads (PlayPanel.tsx), so its address tells nobody of a
  * death ([SEC-1]).
  */
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { artPicturePath } from '../../lib/srd/pictureKinds';
 import { usePicturesEnded, useSrdPicture, useSrdPictures } from '../../lib/srd/useSrdPicture';
 import Button from '../base/Button';
-import Checkbox from '../base/Checkbox';
 import Dialog from '../base/Dialog';
 import Icon from '../base/Icon';
-import NumberStepper from '../base/NumberStepper';
+import Toggle from '../base/Toggle';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
 import { correctDeath, deadOfExhaustion, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
+import AmountStepper from './AmountStepper';
 
 interface CorrectDeathProps {
   state: CharacterPlayState;
@@ -38,12 +38,14 @@ export default function CorrectDeath({ state, limits, onChange, corrects, dictio
   /** Its place stays free while it loads */
   const loading = !usePicturesEnded('death');
   const wanted = useSrdPictures(null);
+  const heading = useId();
   const [open, setOpen] = useState(false);
-  const [hp, setHp] = useState(1);
+  const [hp, setHp] = useState<number | null>(1);
   const exhausted = deadOfExhaustion(state);
   const [lower, setLower] = useState(exhausted);
 
   const confirm = () => {
+    if (hp === null) return;
     onChange(correctDeath(state, limits, hp, lower));
     setOpen(false);
     showToast(formatMessage(t.done, { hp }));
@@ -53,14 +55,16 @@ export default function CorrectDeath({ state, limits, onChange, corrects, dictio
     <div className="space-y-2">
       {/* A quiet painting marks the death before the facts (plan 20261220 phase 8) */}
       {wanted && (painting || loading) && <div className="realm-art realm-art--brush realm-event-art max-w-md">{painting && <img src={painting} alt="" />}</div>}
-      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-danger-line bg-danger-surface px-3 py-2">
-        <Icon name="skull" className="text-danger" />
-        <p className="min-w-0 flex-1 text-xs text-fg-secondary">{corrects ? t.hintDm : t.hintPlayer}</p>
+      <section className="realm-surface space-y-3 px-4 py-3" aria-labelledby={heading}>
+        <h3 id={heading} className="flex items-center gap-2 font-serif text-lg font-medium text-danger">
+          <Icon name="skull" />
+          {t.dead}
+        </h3>
+        <p className="text-sm">{corrects ? t.hintDm : t.hintPlayer}</p>
         {corrects && (
           <Button
-            variant="secondary"
-            size="sm"
-            icon="heart-pulse"
+            className="w-full"
+            aria-haspopup="dialog"
             onClick={() => {
               setHp(1);
               setLower(exhausted);
@@ -81,18 +85,19 @@ export default function CorrectDeath({ state, limits, onChange, corrects, dictio
               <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
                 {dictionary.ui.cancel}
               </Button>
-              <Button variant="primary" size="sm" icon="heart-pulse" disabled={exhausted && !lower} onClick={confirm}>
+              <Button variant="primary" size="sm" icon="heart-pulse" disabled={hp === null || (exhausted && !lower)} onClick={confirm}>
                 {t.confirm}
               </Button>
             </>
           }
         >
           <div className="space-y-4">
-            <NumberStepper label={t.hp} decreaseLabel={dictionary.characters.play.hpDown} increaseLabel={dictionary.characters.play.hpUp} value={hp} min={1} max={limits.maxHp} onChange={setHp} typeable />
-            {exhausted && <Checkbox checked={lower} onChange={setLower} label={t.lowerExhaustion} description={t.lowerExhaustionHint} />}
+            <p className="text-center text-sm font-semibold">{t.hp}</p>
+            <AmountStepper label={t.hp} downLabel={dictionary.characters.play.hpDown} upLabel={dictionary.characters.play.hpUp} value={hp} max={limits.maxHp} onChange={setHp} onEnter={confirm} />
+            {exhausted && <Toggle checked={lower} onChange={setLower} label={t.lowerExhaustion} description={t.lowerExhaustionHint} />}
           </div>
         </Dialog>
-      </div>
+      </section>
     </div>
   );
 }

@@ -180,5 +180,16 @@ export function creatureAttack(text: string): CreatureAttack | null {
   };
 }
 
+/** What a hit does besides its damage, in the language of the text ("If the target is a Large or smaller creature, it has the Prone condition."); null without */
+export function hitEffect(text: string): string | null {
+  const plain = text.replaceAll('*', '');
+  const hit = /\b(?:Hit|Treffer):\s*/.exec(plain);
+  if (!hit) return null;
+  const outcome = plain.slice(hit.index + hit[0].length).trim();
+  // Damage begins with its average; anything else is the effect as it stands
+  const rest = /^\d/.test(outcome) ? /^.*?(?:damage|schaden)\b[^.]*\.\s*(.*)$/is.exec(outcome)?.[1] : outcome;
+  return rest?.trim() || null;
+}
+
 /** Maximum hit points of a stat block */
 export const creatureMaxHp = (data: MonsterData) => Math.max(1, Math.min(COMPANION_PLAY_LIMITS.hitPoints, data.hitPoints.average));

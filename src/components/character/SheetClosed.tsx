@@ -28,16 +28,17 @@ export default function SheetClosed({ state, denied, onRetry, dictionary }: Shee
   const explain = useDelayedFlag(state === 'key', EXPLAIN_MS);
   if (state === 'failed') return <LoadFailed text={t.sheetFailed} onRetry={onRetry} dictionary={dictionary} />;
   return (
-    <section className="p-5 rounded-xl border border-line realm-surface">
+    <section className="realm-surface px-5 py-8">
       {state === 'denied' ? (
         denied && (
-          <div className="space-y-2">
-            <p className="font-semibold text-fg">{denied.title}</p>
+          <div className="mx-auto max-w-prose space-y-3 text-center">
+            <Icon name="lock" className="mx-auto text-3xl text-gold" />
+            <h2 className="font-serif text-xl font-medium text-heading">{denied.title}</h2>
             <p className="text-sm text-fg-secondary">{denied.text}</p>
           </div>
         )
       ) : (
-        <div role="status" className="space-y-1 py-6 text-center text-sm text-fg-muted">
+        <div role="status" className="space-y-1 text-center text-sm text-fg-secondary">
           <p className="flex items-center justify-center gap-2">
             <Icon name="loader" className="animate-spin text-accent" />
             {t.sheetOpening}
@@ -52,13 +53,8 @@ export default function SheetClosed({ state, denied, onRetry, dictionary }: Shee
 /** A request failed: says so and tries again */
 export function LoadFailed({ text, onRetry, dictionary }: { text: string; onRetry: () => void; dictionary: TranslationDictionary }) {
   return (
-    <Alert tone="warning">
-      <span className="flex flex-wrap items-center justify-between gap-3">
-        <span>{text}</span>
-        <Button type="button" size="sm" variant="secondary" icon="rotate-ccw" onClick={onRetry}>
-          {dictionary.srdEntry.retry}
-        </Button>
-      </span>
+    <Alert tone="warning" action={<Button onClick={onRetry}>{dictionary.srdEntry.retry}</Button>}>
+      {text}
     </Alert>
   );
 }

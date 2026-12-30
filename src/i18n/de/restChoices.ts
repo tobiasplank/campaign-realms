@@ -4,11 +4,14 @@ import type { texts as english } from '../en/restChoices';
 export const texts: typeof english = {
   restChoices: {
     onlyAfterRest: { locked: "In dieser Kampagne änderst du vorbereitete Zauber nur nach einer Rast. Dein DM kann sie jederzeit anpassen.", open: "Du hast gerade gerastet und kannst deine vorbereiteten Zauber ändern.", learned: "Im Zauberbuch, aber gerade nicht vorbereitet: Wirken lassen sie sich so nicht, nur Rituale gehen auch ohne Vorbereitung." },
-    title: "Nach der langen Rast wählen",
+    title: "Nach der langen Rast",
     text: "Diese Wahlen darfst du laut Regeln nach jeder langen Rast ändern. Sie gelten sofort am Tisch und brauchen keine Freigabe.",
-    titleShort: "Nach der kurzen Rast wählen",
+    titleShort: "Nach der kurzen Rast",
     textShort: "Diese Wahlen darfst du laut Regeln nach jeder kurzen Rast ändern. Sie gelten sofort am Tisch und brauchen keine Freigabe.",
     done: "Fertig",
+    goOn: "So weiterspielen",
+    fold: "Zuklappen",
+    picked: "{count} gewählt",
     reset: "Zurück zu den Wahlen des Bogens",
     resetDone: "Es gelten wieder die Wahlen des Bogens.",
     ask: { spells: "Möchtest du deine vorbereiteten Zauber ändern?", choices: "Möchtest du etwas an deinen Wahlen ändern, zum Beispiel vorbereitete Zauber oder Waffen?", others: { spells: "Möchtest du die vorbereiteten Zauber ändern?", choices: "Möchtest du etwas an den Wahlen des Charakters ändern, zum Beispiel vorbereitete Zauber oder Waffen?" }, change: "Ändern", keep: "So lassen" },

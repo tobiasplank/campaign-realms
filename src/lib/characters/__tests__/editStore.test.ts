@@ -162,7 +162,7 @@ describe('taking an edit over', () => {
     const question = asked(await take());
     expect(question).toMatchObject({ question: 'conflict', parts: ['notes'] });
     expect([question.mine.sheet.notes, question.theirs.sheet.notes]).toEqual(['Mine.', 'From the DM.']);
-    expect(await take({ edit: question.edit, version: 'theirs', parts: question.parts })).toEqual({ kind: 'taken', author: 'Mira', kept: false, parts: ['notes'] });
+    expect(await take({ edit: question.edit, parts: question.parts, keep: [] })).toEqual({ kind: 'taken', author: 'Mira', kept: false, parts: ['notes'] });
   });
 
   it('says so when the own version stays, alone or beside the rest', async () => {
@@ -170,7 +170,7 @@ describe('taking an edit over', () => {
     await save(notes('From the DM.'));
     await store(mine, 2);
     let question = asked(await take());
-    expect(await take({ edit: question.edit, version: 'mine', parts: question.parts })).toEqual({ kind: 'declined' });
+    expect(await take({ edit: question.edit, parts: question.parts, keep: question.parts })).toEqual({ kind: 'declined' });
     expect(server.edit).toBeNull();
 
     await save((draft) => {
@@ -178,7 +178,18 @@ describe('taking an edit over', () => {
       draft.card.name = 'Bram';
     });
     question = asked(await take());
-    expect(await take({ edit: question.edit, version: 'mine', parts: question.parts })).toEqual({ kind: 'taken', author: 'Mira', kept: true, parts: ['name'] });
+    expect(await take({ edit: question.edit, parts: question.parts, keep: question.parts })).toEqual({ kind: 'taken', author: 'Mira', kept: true, parts: ['name'] });
+  });
+
+  it('decides every part on its own', async () => {
+    await save((draft) => {
+      draft.sheet.notes = 'From the DM.';
+      draft.card.name = 'Bram';
+    });
+    await store({ ...start(), sheet: { ...start().sheet, notes: 'Mine.' }, card: { ...start().card, name: 'Own name' } }, 2);
+    const question = asked(await take());
+    expect(question.parts).toEqual(['notes', 'name']);
+    expect(await take({ edit: question.edit, parts: question.parts, keep: ['notes'] })).toEqual({ kind: 'taken', author: 'Mira', kept: true, parts: ['name'] });
   });
 
   it('counts an answer only for the edit it was given to', async () => {
@@ -186,7 +197,7 @@ describe('taking an edit over', () => {
     await store({ ...start(), sheet: { ...start().sheet, notes: 'Mine.' } }, 2);
     const question = asked(await take());
     await save(notes('Second.'));
-    const again = asked(await take({ edit: question.edit, version: 'theirs', parts: question.parts }));
+    const again = asked(await take({ edit: question.edit, parts: question.parts, keep: [] }));
     expect(again.edit).toEqual({ id: question.edit.id, revision: 2 });
     expect(again.theirs.sheet.notes).toBe('Second.');
   });

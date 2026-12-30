@@ -9,6 +9,7 @@ import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import '../../i18n/parts/terms';
 import '../../i18n/parts/vocabulary';
+import '../../i18n/parts/sheetInfo';
 import { weaponFacts } from '../../lib/encounters/weaponFacts';
 import type { RulesContent } from '../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../lib/rules/srd521/types';
@@ -38,7 +39,7 @@ export default function WeaponTerms({ weapon, sheet, content, dictionary, locale
   const facts = weapons.find((entry) => entry.attack.ref === weapon);
   if (!facts) return null;
   const { mastery, properties, ranged, attack } = facts;
-  const texts = dictionary.characters.info.weapon;
+  const texts = dictionary.sheetInfo.weapon;
   const learned = mastery !== null && attack.mastery === mastery;
   const ids: TermId[] = [...(ranged ? (['ranged'] as const) : []), ...(attack.distance ? (['range'] as const) : []), ...properties];
   // "For you" speaks about this weapon alone; the extra attack of Light weapons follows from both of them

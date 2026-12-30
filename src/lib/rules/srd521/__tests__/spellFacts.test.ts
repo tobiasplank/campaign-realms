@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { srd, ref } from './fixtures';
-import { addDice, spellAt, spellFacts } from '../spellFacts';
+import { addDice, readSpellFacts, spellAt, spellFacts, timesDice } from '../spellFacts';
 import { spellAction } from '../../../encounters/spellActions';
 import { validateContentData } from '../../../srd/schema';
+import { parseWire } from '../../../api/wire';
+import { spellFactsWire } from '../../../srd/spellFactsWire';
 
 const facts = (slug: string) => spellFacts(srd.get('spell', ref('spell', slug))?.description.en);
 
@@ -67,5 +69,28 @@ describe('stored facts of campaign spells (M5)', () => {
     expect(check({ attack: 'touch' })).not.toEqual([]);
     expect(check({ higher: { dice: '1d6', target: 'range' } })).not.toEqual([]);
     expect(check({ ...stored, area: 20 })).not.toEqual([]);
+  });
+});
+
+describe('darts, rays and beams', () => {
+  const factsOf = (slug: string) => readSpellFacts(srd.get('spell', ref('spell', slug))?.description?.en);
+
+  it('counts them with their damage, also at higher levels', () => {
+    const missile = factsOf('magic-missile');
+    expect(spellAt(missile, 1, 1, 1).shots).toBe(3);
+    expect(spellAt(missile, 1, 3, 5).shots).toBe(5);
+    expect(spellAt(factsOf('scorching-ray'), 2, 3, 5).shots).toBe(4);
+    expect(spellAt(factsOf('eldritch-blast'), 0, 0, 1).shots).toBeUndefined();
+    expect(spellAt(factsOf('eldritch-blast'), 0, 0, 5).shots).toBe(2);
+    expect(factsOf('fireball').shots).toBeUndefined();
+  });
+
+  it('rolls darts that hit together at once', () => {
+    expect(timesDice('1d4 + 1', 3)).toBe('3d4 + 3');
+    expect(timesDice('2d6', 1)).toBe('2d6');
+  });
+
+  it('comes through the wire', () => {
+    expect(parseWire(spellFactsWire, JSON.parse(JSON.stringify(factsOf('magic-missile'))))?.shots).toBe(3);
   });
 });

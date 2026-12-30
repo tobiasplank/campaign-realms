@@ -154,7 +154,7 @@ export function TradeList({
           </Button>
         </div>
       )}
-      {empty && <p className={inline ? 'text-xs text-fg-muted' : 'py-6 text-center text-xs text-fg-muted'}>{t.none}</p>}
+      {empty && !inline && <p className="py-6 text-center text-xs text-fg-muted">{t.none}</p>}
       {ledger.negotiations.length > 0 && (
         <section className="space-y-2">
           <h3 className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{t.negotiations}</h3>

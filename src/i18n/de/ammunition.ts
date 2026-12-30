@@ -6,6 +6,7 @@ export const texts: typeof english = {
     noAmmo: "Schießt du trotzdem, wird nichts abgezogen.",
     shootAnyway: "Trotzdem schießen {bonus}",
     ammoFailed: "Die Munition wurde nicht abgezogen. Trag sie im Inventar nach.",
+    countsDown: "Zählen beim Schießen von selbst herunter",
     ammoHalf: "Suchst du eine Minute, findest du die Hälfte wieder.",
     ammoLeave: "Liegen lassen",
     ammoCollectFailed: "Die Munition konnte nicht eingesammelt werden. Versuch es noch einmal.",

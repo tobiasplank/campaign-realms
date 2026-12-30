@@ -4,13 +4,13 @@
  * player set) and a drawer to set conditions and the Exhaustion level, with
  * a search over the condition names in every language. Conditions that
  * come with another one or with 0 hit points show without a cross.
- * Companions use it without Exhaustion.
+ * Companions use it without Exhaustion; the sheet's head shows one line in
+ * place of the chips (`row`).
  */
 import { useCallback, useMemo, useState } from 'react';
 import Button from '../base/Button';
 import DetailDrawer from '../base/DetailDrawer';
 import Icon from '../base/Icon';
-import NumberStepper from '../base/NumberStepper';
 import SearchField from '../base/SearchField';
 import Toggle from '../base/Toggle';
 import { useAllTranslations } from '../../i18n/useAllTranslations';
@@ -22,7 +22,12 @@ import { EXHAUSTION_MAX, TOGGLE_CONDITIONS, type ActiveCondition, type ToggleCon
 import { searchWords, wordMatches } from '../../lib/sheetSearch/search';
 import type { Condition } from '../../lib/srd/schema';
 import { formatMessage } from '../../lib/ui/format';
+import { formatMeasure } from '../../lib/ui/units';
 import '../../styles/play.css';
+import '../../styles/sheet.css';
+
+/** Come up most often at the table */
+const COMMON: readonly ToggleCondition[] = ['poisoned', 'charmed', 'blinded', 'prone', 'frightened'];
 
 const isToggle = (condition: Condition): condition is ToggleCondition => condition !== 'exhaustion';
 
@@ -34,15 +39,17 @@ interface ConditionsBarProps {
   exhaustion?: { level: number; onChange: (level: number) => void };
   active: readonly ActiveCondition[];
   dictionary: TranslationDictionary;
+  /** Language of the page, for `row` */
+  lang?: string;
   disabled?: boolean;
   /** Drawer title and hint, when they are not about the character */
   title?: string;
   hint?: string;
-  /** Own pill with heading (character page, next to the hit points) instead of an inline row */
-  panel?: boolean;
+  /** One line of the sheet's head that names the active ones and opens the window, instead of chips */
+  row?: boolean;
 }
 
-export default function ConditionsBar({ set: setList, onSet, exhaustion: exhaustionControl, active, dictionary, disabled = false, title, hint, panel = false }: ConditionsBarProps) {
+export default function ConditionsBar({ set: setList, onSet, exhaustion: exhaustionControl, active, dictionary, lang, disabled = false, title, hint, row = false }: ConditionsBarProps) {
   const t = dictionary.characters.conditions;
   const names = dictionary.vocabulary.conditions;
   const [open, setOpen] = useState(false);
@@ -63,24 +70,40 @@ export default function ConditionsBar({ set: setList, onSet, exhaustion: exhaust
     [languages],
   );
   const tokens = searchWords(query);
-  const listed = TOGGLE_CONDITIONS.filter((condition) => tokens.every((token) => (searchable.get(condition) ?? []).some((word) => wordMatches(token, word))));
+  const matching = TOGGLE_CONDITIONS.filter((condition) => tokens.every((token) => (searchable.get(condition) ?? []).some((word) => wordMatches(token, word))));
+  // Without a search the set and the common ones come first, the others on request; the order holds while the window is open
+  const [first, setFirst] = useState<readonly ToggleCondition[]>([]);
+  const [all, setAll] = useState(false);
+  const listed = tokens.length > 0 ? matching : all ? [...first, ...matching.filter((condition) => !first.includes(condition))] : first;
+  const openManage = () => {
+    setFirst([...TOGGLE_CONDITIONS.filter((condition) => set.has(condition)), ...COMMON.filter((condition) => !set.has(condition))]);
+    setAll(false);
+    setOpen(true);
+  };
 
   const label = (condition: Condition) => (condition === 'exhaustion' ? formatMessage(t.exhaustionLevel, { level: exhaustion }) : names[condition]);
   const origin = (entry: ActiveCondition | undefined) =>
     !entry?.from ? undefined : entry.from === 'zero-hp' ? t.fromZeroHp : formatMessage(t.fromCondition, { name: names[entry.from] });
   const exhaustionStepper = exhaustionControl && (
-    <NumberStepper
-      value={exhaustion}
-      min={0}
-      max={EXHAUSTION_MAX}
-      onChange={exhaustionControl.onChange}
-      label={t.exhaustion}
-      decreaseLabel={t.exhaustionDown}
-      increaseLabel={t.exhaustionUp}
-      format={(level) => `${level} / ${EXHAUSTION_MAX}`}
-    />
+    <div className="realm-surface flex items-center justify-between gap-2 px-3 py-2" role="group" aria-label={t.exhaustion}>
+      <Button icon="minus" aria-label={t.exhaustionDown} disabled={exhaustion <= 0} onClick={() => exhaustionControl.onChange(exhaustion - 1)} />
+      <p className="min-w-0 text-center" aria-live="polite">
+        <span className="block font-serif text-lg font-medium">{exhaustion === 0 ? t.none : formatMessage(t.exhaustionStep, { level: exhaustion })}</span>
+        {exhaustion > 0 && <span className="block text-xs text-fg-secondary">{exhaustion >= EXHAUSTION_MAX ? t.exhaustionDead : formatMessage(t.exhaustionEffect, { rolls: exhaustion * 2, speed: formatMeasure(exhaustion * 5, 'foot') })}</span>}
+      </p>
+      <Button icon="plus" aria-label={t.exhaustionUp} disabled={exhaustion >= EXHAUSTION_MAX} onClick={() => exhaustionControl.onChange(exhaustion + 1)} />
+    </div>
   );
   const detailEntry = active.find((entry) => entry.condition === detail);
+
+  // The line has room for two; the window names them all
+  const shownNames = active.map((entry) => label(entry.condition));
+  const shortList =
+    shownNames.length === 0
+      ? t.none
+      : shownNames.length > 2
+        ? new Intl.ListFormat(lang, { type: 'conjunction' }).format([shownNames[0], formatMessage(dictionary.ui.andMore, { count: shownNames.length - 1 })])
+        : new Intl.ListFormat(lang, { type: 'unit', style: 'short' }).format(shownNames);
 
   const chips = active.map((entry) => {
         const condition = entry.condition;
@@ -104,21 +127,20 @@ export default function ConditionsBar({ set: setList, onSet, exhaustion: exhaust
         );
       });
   const manage = (
-    <Button variant="ghost" size="sm" icon="plus" aria-label={exhaustionControl ? t.manageLabel : (title ?? t.manageLabel)} disabled={disabled} onClick={() => setOpen(true)}>
+    <Button variant="ghost" size="sm" icon="plus" aria-label={exhaustionControl ? t.manageLabel : (title ?? t.manageLabel)} disabled={disabled} onClick={openManage}>
         {t.manage}
       </Button>
   );
 
   return (
-    <div className={panel ? 'flex-1 min-w-64 p-4 rounded-xl border border-line bg-surface space-y-3' : 'flex flex-wrap items-center gap-2'}>
-      {panel ? (
-        <>
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-serif font-bold text-heading text-lg">{t.heading}</h2>
-            <Button variant="ghost" size="sm" icon="plus" aria-label={t.manageLabel} title={t.manageLabel} disabled={disabled} onClick={() => setOpen(true)} />
-          </div>
-          <div className="flex flex-wrap items-center gap-2">{active.length > 0 ? chips : <span className="text-xs text-fg-muted">{t.noneActive}</span>}</div>
-        </>
+    <div className={row ? undefined : 'flex flex-wrap items-center gap-2'}>
+      {row ? (
+        <button type="button" className="realm-sheet-line" aria-haspopup="dialog" disabled={disabled} onClick={openManage}>
+          <Icon name="heart-pulse" className="text-fg-muted" />
+          <span className="flex-1">{t.heading}</span>
+          <span className="min-w-0 text-right font-bold">{shortList}</span>
+          <Icon name="chevron-right" className="text-fg-muted" />
+        </button>
       ) : (
         <>
           {/* The button already says "Conditions"; the heading only introduces chips */}
@@ -130,28 +152,45 @@ export default function ConditionsBar({ set: setList, onSet, exhaustion: exhaust
 
       <DetailDrawer open={open} title={title ?? t.drawerTitle} onClose={closeManage} closeLabel={dictionary.ui.close}>
         <div className="space-y-5">
-          <p className="text-xs text-fg-muted">{hint ?? t.drawerHint}</p>
-          {exhaustionStepper && (
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="text-sm font-semibold text-fg">{t.exhaustion}</span>
-                {exhaustionStepper}
-              </div>
-              <p className="text-2xs text-fg-muted">{t.exhaustionHint}</p>
-            </div>
+          {/* What comes with another one or with 0 hit points can't be switched off, so it is only named */}
+          {row && active.some((entry) => entry.from) && (
+            <ul className="realm-surface realm-list-rule px-4">
+              {active
+                .filter((entry) => entry.from)
+                .map((entry) => (
+                  <li key={entry.condition} className="py-2.5">
+                    <p className="text-sm font-semibold text-fg">{label(entry.condition)}</p>
+                    <p className="text-2xs text-fg-muted">{origin(entry)}</p>
+                    <p className="text-xs text-fg-secondary">{t.rules[entry.condition]}</p>
+                  </li>
+                ))}
+            </ul>
           )}
           <SearchField label={t.search} hideLabel value={query} onChange={setQuery} placeholder={t.searchPlaceholder} clearLabel={t.clearSearch} />
           {listed.length === 0 ? (
             <p className="text-xs text-fg-muted">{t.noMatch}</p>
           ) : (
-            <ul className="space-y-3">
+            <ul className="realm-surface realm-list-rule px-4">
               {listed.map((condition) => (
-                <li key={condition}>
+                <li key={condition} className="py-2.5">
                   <Toggle checked={set.has(condition)} onChange={(on) => onSet(condition, on)} label={names[condition]} description={t.rules[condition]} size="sm" />
                 </li>
               ))}
             </ul>
           )}
+          {tokens.length === 0 && !all && (
+            <div className="flex justify-center">
+              <Button onClick={() => setAll(true)}>{formatMessage(t.showAll, { count: TOGGLE_CONDITIONS.length })}</Button>
+            </div>
+          )}
+          {exhaustionStepper && (
+            <section className="space-y-2">
+              <h3 className="realm-sheet-title">{t.exhaustion}</h3>
+              {exhaustionStepper}
+              <p className="text-xs text-fg-secondary">{t.exhaustionHint}</p>
+            </section>
+          )}
+          <p className="text-xs text-fg-secondary">{hint ?? t.drawerHint}</p>
         </div>
       </DetailDrawer>
 

@@ -1,7 +1,7 @@
 /** Texts of gifts and trades between characters (inventory tab, distribution). */
 export const texts = {
   trades: {
-    newTradeOrGift: "Trade or give",
+    newTradeOrGift: "Trade",
     giftOnlyHint: "You act for this side yourself, so you can only give it something.",
     pill: "Trades",
     waitingCount: "{count} waiting for you",

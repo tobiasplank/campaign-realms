@@ -1,7 +1,8 @@
 /** What the three sheets of an NPC's page have in common: with a stat block, with class levels and without values */
 import type { ReactNode } from 'react';
+import type { HeadParts as SheetHeadParts } from '../../character/CharacterHeader';
 import type { RulesLabels } from '../../character/labels';
-import type { SheetPersona } from '../../character/sheet/PersonaTab';
+import type { SheetPersona } from '../../character/sheet/PersonaStory';
 import type { InventoryLedgerView } from '../../character/useInventoryLedger';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Locale } from '../../../i18n';
@@ -9,13 +10,9 @@ import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterStorySection } from '../../../lib/rules/srd521/parse';
 
 /** What a sheet puts into the page's head */
-export interface HeadParts {
+export interface HeadParts extends SheetHeadParts {
   /** The stat block's name, or species, class and level */
-  values?: string;
-  /** Around the picture (Heroic Inspiration) */
-  frame?: (picture: ReactNode) => ReactNode;
-  vitals?: ReactNode;
-  conditions?: ReactNode;
+  about?: string;
 }
 
 export interface NpcSheetProps {

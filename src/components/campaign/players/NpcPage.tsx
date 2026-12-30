@@ -379,15 +379,14 @@ function NpcView({
       }
     : null;
 
-  const head = ({ values = '', frame, vitals, conditions }: HeadParts) => (
+  const head = ({ about = '', ...parts }: HeadParts) => (
     <NpcHead
       names={{ name: storedName, role }}
-      values={values}
-      portrait={<NpcPicture card={card.value} actions={pictureActions} frame={frame} dictionary={dictionary} />}
+      about={about}
+      portrait={<NpcPicture card={card.value} actions={pictureActions} dictionary={dictionary} />}
       leading={!isDm && leads(record, identity)}
       actions={actions}
-      vitals={vitals}
-      conditions={conditions}
+      parts={parts}
       dictionary={dictionary}
     />
   );
@@ -422,9 +421,9 @@ function NpcView({
         />
       ),
     },
-    portrait: <PortraitImage portrait={portrait} art={art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="realm-doll__image" tall />,
+    portrait: <PortraitImage portrait={portrait} art={art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} tall />,
     top: (saving) => (
-      <div className="flex items-center justify-between gap-3">
+      <div className="realm-sheet-back flex items-center justify-between gap-3">
         {back}
         {saving && (
           <span className="flex items-center gap-1.5 text-2xs text-fg-muted" role="status">

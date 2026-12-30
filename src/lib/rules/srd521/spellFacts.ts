@@ -42,6 +42,8 @@ export interface SpellFacts {
   heal?: { dice: string; modifier: boolean };
   area?: { shape: AreaShape; size: number; width?: number };
   conditions: Condition[];
+  /** Darts or rays at the spell's own level, each with the damage (Magic Missile, Scorching Ray) */
+  shots?: number;
   upcast?: UpcastRule;
   cantrip?: CantripScaling;
   /** Half damage on a successful save, when the spell's stored facts say so (otherwise read from the text) */
@@ -145,6 +147,8 @@ export function spellFacts(text: string | undefined, stored?: SpellFactsData, re
     if ((CONDITIONS as readonly string[]).includes(condition)) conditions.add(condition);
   }
   facts.conditions = [...conditions];
+  const shots = body.match(/You (?:create|hurl) (two|three|four|five)(?: \w+)? (?:darts|rays)\b/);
+  if (shots) facts.shots = WORDS[shots[1]];
   facts.upcast = parseUpcast(text);
   facts.cantrip = parseCantrip(text);
   return facts;
@@ -175,12 +179,21 @@ export function addDice(base: string, extra: string, times: number): string {
   return `${base} + ${times} x (${extra})`;
 }
 
+/** The dice of several darts that all hit, in one roll: three times "1d4 + 1" is "3d4 + 3" */
+export function timesDice(dice: string, times: number): string {
+  const parts = dice.match(/^(\d+)d(\d+)(?: \+ (\d+))?$/);
+  if (!parts || times <= 1) return dice;
+  return `${Number(parts[1]) * times}d${parts[2]}${parts[3] ? ` + ${Number(parts[3]) * times}` : ''}`;
+}
+
 const cantripStep = (characterLevel: number): number => (characterLevel >= 17 ? 3 : characterLevel >= 11 ? 2 : characterLevel >= 5 ? 1 : 0);
 
 /** The values at a spell slot level (or the character level for cantrips) */
 export interface SpellAtLevel {
   damage: SpellDamage[];
   heal?: { dice: string; modifier: boolean };
+  /** Darts, rays or beams in all, each with the damage; absent for one */
+  shots?: number;
   /** Targets, darts, rays, bolts or beams more than at the spell's own level */
   more?: { count: number; noun: 'target' | 'dart' | 'ray' | 'bolt' | 'beam' };
   area?: SpellFacts['area'];
@@ -191,11 +204,14 @@ export interface SpellAtLevel {
 }
 
 export function spellAt(facts: SpellFacts, spellLevel: number, castLevel: number, characterLevel: number): SpellAtLevel {
-  const result: SpellAtLevel = { damage: facts.damage.map((entry) => ({ ...entry })), ...(facts.heal ? { heal: { ...facts.heal } } : {}), ...(facts.area ? { area: { ...facts.area } } : {}) };
+  const result: SpellAtLevel = { damage: facts.damage.map((entry) => ({ ...entry })), ...(facts.heal ? { heal: { ...facts.heal } } : {}), ...(facts.area ? { area: { ...facts.area } } : {}), ...(facts.shots ? { shots: facts.shots } : {}) };
   if (spellLevel === 0) {
     const step = cantripStep(characterLevel);
     if (step > 0 && facts.cantrip?.kind === 'dice' && result.damage[0]) result.damage[0] = { ...result.damage[0], dice: facts.cantrip.steps[step - 1] };
-    if (step > 0 && facts.cantrip?.kind === 'count') result.more = { count: facts.cantrip.steps[step - 1] - 1, noun: 'beam' };
+    if (step > 0 && facts.cantrip?.kind === 'count') {
+      result.shots = facts.cantrip.steps[step - 1];
+      result.more = { count: result.shots - 1, noun: 'beam' };
+    }
     return result;
   }
   const above = Math.max(0, castLevel - spellLevel);
@@ -215,6 +231,7 @@ export function spellAt(facts: SpellFacts, spellLevel: number, castLevel: number
       break;
     case 'targets':
       result.more = { count: rule.count * above, noun: rule.noun };
+      if (result.shots) result.shots += rule.count * above;
       break;
     case 'area':
       if (result.area) result.area = { ...result.area, size: result.area.size + rule.feet * above };

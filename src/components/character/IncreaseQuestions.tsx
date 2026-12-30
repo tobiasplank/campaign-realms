@@ -40,7 +40,7 @@ export default function IncreaseQuestions({ question, labels, dictionary, lang }
         <p id={`${id}-${index}`} className="text-sm font-semibold text-fg">
           {formatMessage(repair.misfits.length > 0 ? t.questionInstead : t.question, { points })}
         </p>
-        <div role="radiogroup" aria-labelledby={`${id}-${index}`} className="space-y-2">
+        <div role="radiogroup" aria-labelledby={`${id}-${index}`} className="realm-list-rule">
           {allowed.map((ability) => {
             const name = labels.ability(ability);
             const rises = others[ability];
@@ -60,14 +60,14 @@ export default function IncreaseQuestions({ question, labels, dictionary, lang }
                 onClick={() => pick(index, ability)}
               >
                 <span className="realm-pick-row__dot" aria-hidden="true" />
-                <span className="font-medium">{name}</span>
+                <span className="font-semibold">{name}</span>
                 <span className="ml-auto flex items-center gap-1.5 text-fg-secondary">
                   {reason ??
                     (before && after && (
                       <>
                         {before[ability]}
                         <Icon name="arrow-right" className="text-fg-muted" />
-                        <strong className="text-base text-heading">{after[ability]}</strong>
+                        <strong className="lining-nums tabular-nums text-gold">{after[ability]}</strong>
                       </>
                     ))}
                 </span>
@@ -103,7 +103,7 @@ export default function IncreaseQuestions({ question, labels, dictionary, lang }
               })}
             </p>
           )}
-      {drops.length > 0 && <p className="text-xs text-fg-muted">{drops.map(({ ability, before: from, after }) => formatMessage(t.drops, { ability: labels.ability(ability), before: from, after })).join(' ')}</p>}
+      {drops.length > 0 && <p className="text-sm text-fg-secondary">{drops.map(({ ability, before: from, after }) => formatMessage(t.drops, { ability: labels.ability(ability), before: from, after })).join(' ')}</p>}
     </div>
   );
 }

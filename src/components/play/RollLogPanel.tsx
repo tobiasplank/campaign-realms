@@ -91,7 +91,7 @@ export default function RollLogPanel({ id, userId, lang, dictionary, formula, on
           <li key={entry.id} className="py-2 flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-xs text-fg truncate">
-                {entry.label}
+                {entry.part ? `${entry.label} · ${entry.part}` : entry.label}
                 {entry.source && <span className="text-fg-faint"> · {entry.source}</span>}
               </p>
               <p className="text-2xs text-fg-muted">
@@ -99,7 +99,7 @@ export default function RollLogPanel({ id, userId, lang, dictionary, formula, on
               </p>
               {entry.natural && <p className={`text-2xs ${entry.natural === 'critical' ? 'text-gold' : 'text-danger'}`}>{entry.natural === 'critical' ? t.critical : t.fumble}</p>}
             </div>
-            <span className={`font-mono text-lg font-bold ${entry.natural === 'critical' ? 'text-gold' : entry.natural === 'fumble' ? 'text-danger' : 'text-heading'}`}>{entry.total}</span>
+            <span className={`realm-num text-lg font-semibold ${entry.natural === 'critical' ? 'text-gold' : entry.natural === 'fumble' ? 'text-danger' : 'text-heading'}`}>{entry.total}</span>
           </li>
         ))}
       </ol>
@@ -114,7 +114,7 @@ export default function RollLogPanel({ id, userId, lang, dictionary, formula, on
               <button
                 key={sides}
                 type="button"
-                className={`realm-btn realm-btn--${count > 0 ? 'primary' : 'secondary'} realm-btn--sm font-mono relative`}
+                className={`realm-btn realm-btn--${count > 0 ? 'primary' : 'secondary'} realm-btn--sm realm-num relative`}
                 aria-label={count > 0 ? formatMessage(t.dieCount, { die: localDice(`d${sides}`, t), count }) : formatMessage(t.addDie, { die: localDice(`d${sides}`, t) })}
                 onClick={() => addDie(sides)}
               >
@@ -141,7 +141,7 @@ export default function RollLogPanel({ id, userId, lang, dictionary, formula, on
             aria-label={t.formula}
             aria-invalid={invalid || undefined}
             placeholder={t.formula}
-            className="realm-input min-w-0 flex-1 font-mono"
+            className="realm-input realm-num min-w-0 flex-1"
           />
           {formula && (
             <button type="button" className="realm-btn realm-btn--ghost realm-btn--sm" aria-label={t.clearTray} title={t.clearTray} onClick={() => onFormula(() => '')}>

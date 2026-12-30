@@ -117,6 +117,23 @@ export function rollAdjustment(
   return adjustment;
 }
 
+/** What conditions do to the character's own rolls by themselves */
+export type RollEffect = 'advantage' | 'disadvantage' | 'autoFail' | 'penalty';
+
+/** The conditions behind each effect that counts in own rolls, so the sheet can say so before the roll */
+export function countingConditions(active: readonly ActiveCondition[], exhaustion: number): { effect: RollEffect; conditions: Condition[] }[] {
+  const changed: Record<RollEffect, Set<Condition>> = { advantage: new Set(), disadvantage: new Set(), autoFail: new Set(), penalty: new Set(exhaustion > 0 ? ['exhaustion'] : []) };
+  for (const kind of D20_TESTS) {
+    for (const ability of ['str', 'dex'] as const) {
+      const adjustment = rollAdjustment(active, 0, kind, ability);
+      for (const effect of ['advantage', 'disadvantage', 'autoFail'] as const) adjustment[effect].forEach((condition) => changed[effect].add(condition));
+    }
+  }
+  // What came with another condition counts under its name
+  const named = (conditions: Set<Condition>) => [...new Set(active.filter((entry) => conditions.has(entry.condition)).map((entry) => (entry.from === null || entry.from === 'zero-hp' ? entry.condition : entry.from)))];
+  return (['advantage', 'disadvantage', 'autoFail', 'penalty'] as const).map((effect) => ({ effect, conditions: named(changed[effect]) })).filter(({ conditions }) => conditions.length > 0);
+}
+
 /**
  * The mode of a roll from the player's choice and the conditions: any
  * Advantage and any Disadvantage cancel each other, several of one kind

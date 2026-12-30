@@ -1,61 +1,60 @@
 /**
- * Attacks in the Actions tab: one card per weapon line.
- * - Weapons other than the Unarmed Strike attack only while held: the card
- *   chooses the hands (main, off or both, as the weapon allows: One-handed,
- *   Two-handed such as bows and crossbows, or Versatile) or puts it away.
- * - "Roll attack", then "Roll damage" (critical after a natural 20).
- * - Weapons with the Ammunition property show how much is left; each attack
- *   takes a piece (useShots.ts). Without any they still shoot, after a hint.
- * - With item conditions, a ring around the icon shows the condition; a
+ * Attacks in the Actions tab: one row per weapon line (redesign, stage 6).
+ * - Weapons other than the Unarmed Strike attack only while held: "Take in
+ *   hand" puts them where there is room; the three dots choose the hands
+ *   (main, off or both, as the weapon allows: One-handed, Two-handed such as
+ *   bows and crossbows, or Versatile) or put it away.
+ * - A click on the attack rolls it, then the damage can be rolled (critical
+ *   after a natural 20).
+ * - Ammunition has rows of its own with how much is left; each attack takes a
+ *   piece (useShots.ts). Without any they still shoot, after a hint.
+ * - With item conditions, a stroke below the picture shows the condition; a
  *   broken weapon is greyed out and can't be held.
- * - A small "i" at the top right opens the weapon's rules (properties,
- *   mastery, range, description).
- * Without a play state (read-only sheets) the cards only roll.
+ * - The row opens the weapon's rules (properties, mastery, range, description).
+ * Without a play state (read-only sheets) the rows only roll.
  */
 import Icon from '../../base/Icon';
-import { useCallback, useMemo, useState } from 'react';
-import DetailDrawer from '../../base/DetailDrawer';
+import { useMemo, useState } from 'react';
 import { later } from '../../base/Later';
-import { AiStageTag } from '../../campaign/assistant/AiTag';
-import RulesText from '../../base/RulesText';
 import { InfoMarker } from './InfoDot';
 import Button from '../../base/Button';
-import SegmentedControl from '../../base/SegmentedControl';
+import ActionMenu from '../../base/ActionMenu';
+import SrdAvatar from '../../base/SrdAvatar';
 import type { TranslationDictionary } from '../../../i18n/en';
-import { pageLocale } from '../../../i18n/load';
 import '../../../i18n/parts/ammunition';
-import '../../../i18n/parts/aiMark';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
-import '../../../i18n/parts/content';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/vocabulary';
+import '../../../i18n/parts/sheetInfo';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { UNARMED_STRIKE, weaponAttacks, type WeaponAttack } from '../../../lib/play/attacks';
 import { equip, handednessOf, setGrip, unequip, type Equipped, type ItemLike } from '../../../lib/play/equipment';
 import { conditionLevel, stageName } from '../../../lib/items/conditions';
+import { entryImage } from '../../../lib/srd/entryImage';
+import type { SrdImage } from '../../../lib/srd/overrides';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Roller } from '../../play/useRoller';
 import { localDice } from '../../../lib/play/dice';
-import { weaponFacts } from '../../content/valueFacts';
 import Tag from '../../base/Tag';
 import { ammoLevel, changesInForce } from '../../../lib/play/ammunition';
+import { defaultCurrencyBook, type CurrencyBook } from '../../../lib/campaign/currency';
 import type { InventoryLedgerView } from '../useInventoryLedger';
 import SpentAmmo from './SpentAmmo';
 import { ammoText, useShots, type Ammo } from './useShots';
 import type { RulesLabels } from '../labels';
-import { useItemCareContext } from '../useItemCare';
+import { useItemCareContext, type ItemCare } from '../useItemCare';
 import { useWearerCheck } from '../wearer';
-import ConditionRing from './ConditionRing';
+import RollValue from './RollValue';
 import SearchAlias from './SearchAlias';
-import { searchId, useSearchFilter } from './searchContext';
+import WearStroke from './WearStroke';
+import { searchId, useSearchFilter, useSearching } from './searchContext';
 import { useSheetFight } from '../../play/SheetFight';
 import '../../../styles/play.css';
 import '../../../styles/sheet.css';
 
-// Explains the mastery and the properties, once details open
-const WeaponTerms = later(() => import('../../terms/WeaponTerms'), { spinner: true });
+const WeaponWindow = later(() => import('./WeaponWindow'));
 
 type Hands = 'none' | 'main' | 'off' | 'both';
 
@@ -100,9 +99,12 @@ export default function WeaponCards({ sheet, content, labels, dictionary, roller
   const counted = useMemo(() => (ledger ? changesInForce(sheet.equipment, ledger) : []), [ledger, sheet.equipment]);
   // One bow or three: the arrows are looked for once
   const spentKinds = [...new Map(all.flatMap(({ ref }) => ammoOf(ref) ?? []).map((ammo) => [ammo.ref, ammo])).values()];
-  const [detail, setDetail] = useState<WeaponAttack | null>(null);
-  const close = useCallback(() => setDetail(null), []);
-  const nameOf = (ref: string) => (ref === UNARMED_STRIKE ? play.unarmedStrike : labels.entry('item', ref));
+  const searching = useSearching();
+  const counting = searching ? [] : spentKinds;
+  const imageOf = (ref: string): SrdImage | null => {
+    const item = ref === UNARMED_STRIKE ? null : itemOf(ref);
+    return item ? entryImage(item) : null;
+  };
 
   return (
     <section>
@@ -110,7 +112,7 @@ export default function WeaponCards({ sheet, content, labels, dictionary, roller
       {ledger && recover && !fight && (
         <SpentAmmo ammo={spentKinds} ledger={{ changes: counted, undo: ledger.undo, recover }} t={dictionary.ammunition} conditionOf={(ref) => carried.find((line) => line.item === ref)?.condition} />
       )}
-      <ul className="grid gap-3 md:grid-cols-2">
+      <ul className="realm-surface realm-list-rule px-3">
         {attacks.map((attack) => (
           <WeaponCard
             key={`${attack.ref}|${attack.condition ?? ''}`}
@@ -121,6 +123,7 @@ export default function WeaponCards({ sheet, content, labels, dictionary, roller
             wield={wield}
             lock={attack.ref === UNARMED_STRIKE ? null : wearers.lock(itemOf(attack.ref))}
             itemOf={itemOf}
+            image={imageOf(attack.ref)}
             held={attack.ref === UNARMED_STRIKE ? 1 : Math.max(1, heldOf(attack.ref, attack.condition))}
             ammo={ammoOf(attack.ref)}
             shots={shots}
@@ -131,13 +134,20 @@ export default function WeaponCards({ sheet, content, labels, dictionary, roller
             level={stages.length > 0 && attack.ref !== UNARMED_STRIKE ? conditionLevel(stages, attack.condition, stageWear(care?.durability(attack.ref, attack.condition))) : null}
             durability={attack.ref !== UNARMED_STRIKE ? (care?.durability(attack.ref, attack.condition) ?? null) : null}
             onUsed={(fumble) => attack.ref !== UNARMED_STRIKE && care?.weaponUsed(attack.ref, attack.condition, fumble)}
-            onDetails={() => setDetail(attack)}
+            sheet={sheet}
+            content={content}
+            care={care}
+            book={ledger?.book ?? defaultCurrencyBook()}
           />
         ))}
       </ul>
-      <DetailDrawer open={detail !== null} title={detail ? nameOf(detail.ref) : ''} onClose={close} closeLabel={dictionary.ui.close}>
-        {detail && <WeaponDetails attack={detail} sheet={sheet} content={content} labels={labels} dictionary={dictionary} />}
-      </DetailDrawer>
+      {counting.length > 0 && (
+        <ul className="realm-surface realm-list-rule mt-3 px-3">
+          {counting.map((ammo) => (
+            <AmmoRow key={ammo.ref} ammo={ammo} left={shots.left(ammo.ref)} image={imageOf(ammo.ref)} texts={dictionary.ammunition} />
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
@@ -150,6 +160,7 @@ function WeaponCard({
   wield,
   lock,
   itemOf,
+  image,
   held,
   ammo,
   shots,
@@ -157,7 +168,10 @@ function WeaponCard({
   level,
   durability,
   onUsed,
-  onDetails,
+  sheet,
+  content,
+  care,
+  book,
 }: {
   attack: WeaponAttack;
   labels: RulesLabels;
@@ -167,6 +181,7 @@ function WeaponCard({
   /** Whom it fits, where that isn't this character: it can't be taken in hand, only stay there */
   lock: string | null;
   itemOf: (ref: string) => ItemLike;
+  image: SrdImage | null;
   held: number;
   /** The ammunition the weapon needs, as the campaign's content resolves it */
   ammo: Ammo | null;
@@ -175,7 +190,10 @@ function WeaponCard({
   level: ReturnType<typeof conditionLevel>;
   durability: { left: number; total: number } | null;
   onUsed: (fumble: boolean) => void;
-  onDetails: () => void;
+  sheet: CharacterSheet;
+  content: RulesContent;
+  care: ItemCare | null;
+  book: CurrencyBook;
 }) {
   const play = dictionary.characters.play;
   const words = dictionary.ammunition;
@@ -185,12 +203,14 @@ function WeaponCard({
   const conditionTexts = dictionary.itemConditions;
   // The last attack roll of this card: damage follows it (critical after a natural 20)
   const [rolled, setRolled] = useState<{ total: number; critical: boolean } | null>(null);
+  const [open, setOpen] = useState(false);
   const unarmed = attack.ref === UNARMED_STRIKE;
   const item = unarmed ? null : itemOf(attack.ref);
   const weapon = item?.data.weapon;
   const name = unarmed ? play.unarmedStrike : labels.entry('item', attack.ref);
   const stage = attack.condition ? stageLabel(attack.condition) : null;
-  const title = stage ? `${name} (${stage})` : name;
+  // The usual stage goes without saying
+  const title = stage && level?.kind !== 'full' ? `${name} (${stage})` : name;
   const handed = unarmed ? null : handednessOf(item);
   const ranged = weapon?.range === 'ranged';
 
@@ -239,19 +259,47 @@ function WeaponCard({
     setRolled(null);
   };
 
+  const attackValue = labels.modifier(attack.attackBonus);
+  const damageValue = localDice(damage, rolls);
+  const facts = [
+    hands === 'none' && !unarmed && wield ? `${damageValue} ${damageType}` : damageType,
+    handedText,
+    wield && !unarmed ? play.hands[hands] : null,
+    !attack.proficient ? play.notProficient : null,
+  ];
+  /** Where there is room: the main hand, then the off hand; with both full it takes the main hand */
+  const take = () => hold(handed === 'two' ? 'both' : wield?.equipped.mainHand && !wield.equipped.offHand && wield.equipped.mainHand.grip !== 'two' && handednessOf(itemOf(wield.equipped.mainHand.ref)) !== 'two' ? 'off' : 'main');
+
+  const picture = (
+    <>
+      <SrdAvatar kind="item" image={image} size="md" shape="square" fallback={unarmed ? 'slot-gloves' : ranged ? 'crosshair' : 'slot-weapon'} />
+      {level && <WearStroke level={level} />}
+    </>
+  );
+  /** It could attack, once a hand holds it */
+  const ready = mustHold && hands === 'none' && !locked && !attack.unusable;
+  /** What the window rolls next: the damage of an attack that was rolled, otherwise the attack */
+  const next = fight
+    ? { label: play.inFight, run: () => fight.act({ kind: 'attack', ref: attack.ref }) }
+    : !roller
+      ? null
+      : rolled
+        ? { label: formatMessage(rolled.critical ? play.rollCritical : play.rollDamage, { dice: damageValue }), run: rollDamage }
+        : { label: formatMessage(ammoState === 'none' ? words.shootAnyway : play.rollAttack, { bonus: attackValue }), run: rollAttack };
+
   return (
-    <li className={`realm-weapon-card realm-cover${attack.unusable ? ' realm-unusable' : ''}`} data-held={hands !== 'none' || unarmed || undefined}>
+    <li className={`realm-weapon-card realm-cover${attack.unusable ? ' realm-unusable' : ''}`} data-entry={searchId.attack(attack.ref)}>
       <div className="flex items-start gap-3">
-        <ConditionRing level={level} icon={unarmed ? 'slot-gloves' : ranged ? 'crosshair' : 'slot-weapon'} label={stage ? formatMessage(dictionary.itemConditions.stageHouseRule, { stage }) : undefined} />
+        <span className="realm-weapon-card__picture" role={stage ? 'img' : undefined} aria-label={stage ? formatMessage(conditionTexts.stageHouseRule, { stage }) : undefined} title={stage ? formatMessage(conditionTexts.stageHouseRule, { stage }) : undefined}>
+          {picture}
+        </span>
         <div className="min-w-0 flex-1">
-          {/* The whole card opens the details; hands and rolls stay usable (.realm-cover__keep) */}
-          <button type="button" className="realm-cover__open text-sm text-fg" aria-haspopup="dialog" aria-label={formatMessage(dictionary.characters.info.details, { name })} onClick={onDetails}>
-            <span className="font-semibold">{title}</span>
+          {/* The whole row opens the details; hands and rolls stay usable (.realm-cover__keep) */}
+          <button type="button" className="realm-cover__open" aria-haspopup="dialog" aria-label={formatMessage(dictionary.sheetInfo.details, { name })} onClick={() => setOpen(true)}>
+            <span className="font-serif text-lg leading-tight font-semibold text-heading">{title}</span>
           </button>
           <SearchAlias id={searchId.attack(attack.ref)} />
-          <p className="text-2xs text-fg-muted">
-            {[handedText, `${localDice(damage, rolls)} ${damageType}`, !attack.proficient ? play.notProficient : null].filter(Boolean).join(' · ')}
-          </p>
+          <p className="text-2xs text-fg-secondary">{facts.filter(Boolean).join(' · ')}</p>
           {attack.damagePercent < 100 && !attack.unusable && (
             <p className="flex items-center gap-1 text-2xs text-warning">
               <Icon name="warning" />
@@ -259,85 +307,90 @@ function WeaponCard({
             </p>
           )}
           {attack.conditionBonus && !attack.unusable && <p className="text-2xs text-accent">{formatMessage(conditionTexts.damageRaised, { bonus: attack.conditionBonus, stage: stage ?? '' })}</p>}
-          {durability && <p className="text-2xs text-fg-faint">{formatMessage(dictionary.characters.equipment.durabilityText, durability)}</p>}
-          {ammo && ammoLeft !== null && (
-            <Tag variant={ammoState === 'none' ? 'danger' : ammoState === 'low' ? 'gold' : 'neutral'} className="mt-1">
+          {durability && <p className="text-2xs text-fg-muted">{formatMessage(dictionary.characters.equipment.durabilityText, durability)}</p>}
+          {ammo && ammoLeft !== null && ammoState && ammoState !== 'enough' && (
+            <Tag variant={ammoState === 'none' ? 'danger' : 'gold'} className="mt-1">
               {ammoState === 'none' && <Icon name="warning" />}
               {ammoText(words.ammo, ammo, ammoLeft)}
             </Tag>
           )}
         </div>
-        <InfoMarker className="realm-info-dot--slide -mr-1 -mt-0.5 [--slide-gap:0.75rem]" />
+        <InfoMarker className="mt-1" />
+        {mustHold && !locked && !attack.unusable && (
+          <span className="realm-cover__keep -mr-2 -mt-1.5">
+            <ActionMenu
+              label={formatMessage(play.handsLabel, { weapon: title })}
+              items={handOptions.map((value) => ({ id: value, label: value === 'none' ? play.putAway : play.hands[value], selected: value === hands, separated: value === 'none', onSelect: () => hold(value) }))}
+            />
+          </span>
+        )}
       </div>
 
-      {mustHold && !locked && (
-        <SegmentedControl<Hands>
-          label={formatMessage(play.handsLabel, { weapon: title })}
-          value={hands}
-          onChange={(next) => !attack.unusable && hold(next)}
-          options={handOptions.map((value) => ({ value, label: play.hands[value] }))}
-          className="realm-weapon-card__hands realm-cover__keep"
+      {fight ? (
+        <Button className="realm-cover__keep mt-1" size="sm" icon="swords" disabled={!!blocked} title={play.inFightHint} onClick={() => fight.act({ kind: 'attack', ref: attack.ref })}>
+          {play.inFight}
+        </Button>
+      ) : (
+        <div className="realm-weapon-card__rolls">
+          <RollValue term={play.attack} value={attackValue} label={formatMessage(ammoState === 'none' ? words.shootAnyway : play.rollAttack, { bonus: attackValue })} onRoll={roller && !blocked ? rollAttack : undefined} />
+          {ready ? (
+            <Button className="realm-cover__keep" size="sm" onClick={take}>
+              {play.takeInHand}
+            </Button>
+          ) : (
+            <RollValue
+              term={rolled?.critical ? play.critical : play.damage}
+              value={damageValue}
+              label={formatMessage(rolled?.critical ? play.rollCritical : play.rollDamage, { dice: damageValue })}
+              onRoll={roller && rolled ? rollDamage : undefined}
+              ready={rolled !== null}
+            />
+          )}
+        </div>
+      )}
+      {rolled && !fight && (
+        <p className="text-center text-2xs text-fg-muted" role="status">
+          {formatMessage(play.rolledAttack, { total: rolled.total })}
+        </p>
+      )}
+      {(attack.unusable || locked) && <p className="text-2xs text-fg-muted">{blocked}</p>}
+      {!blocked && ammoState === 'none' && roller && !fight && <p className="text-2xs text-fg-muted">{words.noAmmo}</p>}
+      {open && (
+        <WeaponWindow
+          attack={attack}
+          title={name}
+          picture={<span className="realm-weapon-card__picture">{picture}</span>}
+          sheet={sheet}
+          content={content}
+          labels={labels}
+          dictionary={dictionary}
+          hands={mustHold && !locked && !attack.unusable ? { value: hands, options: handOptions.map((value) => ({ value, label: play.hands[value] })), onChange: (value) => hold(handOptions.find((option) => option === value) ?? hands) } : null}
+          stage={stage}
+          care={care}
+          book={book}
+          ammo={ammo && ammoLeft !== null ? { name: ammo.name, left: ammoLeft } : null}
+          roll={next}
+          onTake={ready ? take : null}
+          blocked={blocked}
+          onClose={() => setOpen(false)}
         />
       )}
-
-      {fight ? (
-        <div className="realm-cover__keep flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="secondary" icon="swords" disabled={!!blocked} title={play.inFightHint} onClick={() => fight.act({ kind: 'attack', ref: attack.ref })}>
-            {play.inFight}
-          </Button>
-        </div>
-      ) : roller && (
-        <div className="realm-cover__keep flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="secondary" icon="dices" disabled={!!blocked} onClick={rollAttack}>
-            {formatMessage(ammoState === 'none' ? words.shootAnyway : play.rollAttack, { bonus: labels.modifier(attack.attackBonus) })}
-          </Button>
-          <Button size="sm" variant={rolled?.critical ? 'primary' : 'secondary'} icon="swords" disabled={!rolled} onClick={rollDamage}>
-            {formatMessage(rolled?.critical ? play.rollCritical : play.rollDamage, { dice: localDice(damage, rolls) })}
-            {attack.damagePercent < 100 && ` (${attack.damagePercent}%)`}
-          </Button>
-          {rolled && <span className="text-2xs text-fg-muted">{formatMessage(play.rolledAttack, { total: rolled.total })}</span>}
-        </div>
-      )}
-      {blocked ? <p className="text-2xs text-fg-muted">{blocked}</p> : ammoState === 'none' && roller && !fight && <p className="text-2xs text-fg-muted">{words.noAmmo}</p>}
     </li>
   );
 }
 
-/** Rules of a weapon: values, properties with their rules, mastery and the item text */
-function WeaponDetails({ attack, sheet, content, labels, dictionary }: { attack: WeaponAttack; sheet: CharacterSheet; content: RulesContent; labels: RulesLabels; dictionary: TranslationDictionary }) {
-  const info = dictionary.characters.info;
-  const w = info.weapon;
-  const vocabulary = dictionary.vocabulary;
-  const rolls = dictionary.characters.rolls;
-  const item = attack.ref === UNARMED_STRIKE ? null : content.get('item', attack.ref);
-  const weapon = item?.data.weapon;
-  const stageEntry = attack.condition ? sheet.itemConditions?.stages.find((entry) => entry.id === attack.condition) : undefined;
-  const stage = stageEntry ? stageName(stageEntry, dictionary.itemConditions.stages) : null;
-  const rows: [string, string][] = [
-    [dictionary.characters.play.attack, labels.modifier(attack.attackBonus)],
-    ...(weapon ? weaponFacts(weapon, dictionary, undefined, attack) : [[vocabulary.values.damage, `${localDice(attack.damage, rolls)} ${vocabulary.damageTypes[attack.damageType]}`] as [string, string]]),
-    ...(weapon ? [[w.category, dictionary.contentWizard.item.weaponCategories[weapon.category]] as [string, string]] : []),
-    ...(stage ? [[dictionary.itemConditions.conditionHouseRule, stage] as [string, string]] : []),
-    ...(attack.damagePercent < 100 ? [[vocabulary.values.damage, formatMessage(dictionary.itemConditions.damageAfter, { percent: attack.damagePercent })] as [string, string]] : []),
-  ];
+/** Ammunition of the weapons, with what is left */
+function AmmoRow({ ammo, left, image, texts }: { ammo: Ammo; left: number; image: SrdImage | null; texts: TranslationDictionary['ammunition'] }) {
   return (
-    <div className="space-y-4">
-      <AiStageTag labels={dictionary.aiMark} marked={item?.ai} />
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
-        {rows.map(([term, value]) => (
-          <div key={term} className="contents">
-            <dt className="text-fg-muted">{term}</dt>
-            <dd className="font-mono font-semibold text-fg">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      {!weapon && <p className="text-sm text-fg-secondary">{w.unarmed}</p>}
-      {weapon && <WeaponTerms weapon={attack.ref} sheet={sheet} content={content} dictionary={dictionary} locale={pageLocale()} />}
-      {item && labels.text(item.description) && (
-        <div className="border-t border-line-subtle pt-3">
-          <RulesText text={labels.text(item.description)} />
-        </div>
-      )}
-    </div>
+    <li className="flex items-center gap-3 py-2">
+      <span className="realm-weapon-card__picture" aria-hidden="true">
+        <SrdAvatar kind="item" image={image} size="md" shape="square" fallback="crosshair" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-serif text-lg leading-tight font-semibold text-heading">{ammo.name}</span>
+        <span className="block text-2xs text-fg-secondary">{texts.countsDown}</span>
+      </span>
+      <span className="realm-num text-xl font-semibold">{left}</span>
+    </li>
   );
 }

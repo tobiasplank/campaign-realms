@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "minor", "character-wizard": "patch", "design-system": "patch" },
+  "summary": "See the weapon in hand, favorite spells and healing potions beside the rolls of the sheet, and count successes and failures of death saves in words"
+}

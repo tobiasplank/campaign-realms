@@ -1,10 +1,11 @@
 /**
- * The story of an NPC in the persona tab, one tile per field, each changed in
+ * The story of an NPC in the features tab, one text per field, each changed in
  * place (plan 20261229_plan_npc_like_characters.md, phase 2). DM roles see
- * every field, others only what is written. What somebody is typing is held by
+ * what is written and add the rest from one menu, others only read. What somebody is typing is held by
  * the page (`StoryEdits`), so it stays while they look at another tab.
  */
 import type { Dispatch, SetStateAction } from 'react';
+import ActionMenu from '../../base/ActionMenu';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
@@ -20,11 +21,9 @@ import { NPC_SECRET_MAX } from '../../../lib/npcs/secret';
 import { STORY_FIELDS, type CharacterStorySection, type StoryField } from '../../../lib/rules/srd521/parse';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
-import '../../../styles/play.css';
+import '../../../styles/sheet.css';
 
 const FIELD_MAX = 4000;
-/** Long texts take the full width */
-const WIDE = 160;
 
 export interface StoryEdit {
   /** The text when the field was opened: only that one is written over */
@@ -75,20 +74,36 @@ export default function NpcStory({ story, secret, onSave, edits, setEdits, dicti
     }
   };
 
+  // Fields without a text wait in one menu instead of a line each
+  const isOpenField = (field: StoryField) => onSave !== null && !edits[field] && textOf(field).trim() === '' && !(field === 'secrets' && secret === null);
+  const missing = fields.filter(isOpenField);
+  const shown = fields.filter((field) => !isOpenField(field));
+
   if (fields.length === 0) return shows('story') ? <p className="text-sm text-fg-muted">{t.noStory}</p> : null;
   return (
-    <section aria-label={dictionary.characters.view.storyHeading}>
-      <ul className="grid gap-3 sm:grid-cols-2">
-        {fields.map((field) => {
+    <section>
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4">
+        <h3 className="realm-sheet-title">{dictionary.characters.view.storyHeading}</h3>
+        {missing.length > 0 && (
+          <ActionMenu
+            label={dictionary.npcPage.addField}
+            trigger={{ icon: 'chevron-down', leading: 'plus', className: 'realm-btn realm-btn--ghost realm-btn--sm', text: dictionary.npcPage.addField }}
+            items={missing.map((field) => ({ id: field, label: t[field], hint: field === 'secrets' ? dictionary.npcPage.secretsHint : undefined, onSelect: () => patch(field, { shown: '', text: '' }) }))}
+          />
+        )}
+      </div>
+      {shown.length === 0 && <p className="text-xs text-fg-muted">{dictionary.npcPage.empty}</p>}
+      <ul className="space-y-2">
+        {shown.map((field) => {
           const edit = edits[field];
           const text = textOf(field);
           const label = t[field];
           const locked = field === 'secrets' && secret === null;
           return (
-            <li key={field} className={`realm-tile min-w-0 space-y-2 p-4${edit || text.length > WIDE ? ' sm:col-span-2' : ''}`}>
+            <li key={field} className="min-w-0">
               {edit ? (
                 <form
-                  className="space-y-3"
+                  className="space-y-3 py-2"
                   onSubmit={(event) => {
                     event.preventDefault();
                     void save(field, edit);
@@ -107,11 +122,11 @@ export default function NpcStory({ story, secret, onSave, edits, setEdits, dicti
                 </form>
               ) : (
                 <>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                      <h3 className="min-w-0 font-serif font-bold text-heading">{label}</h3>
+                  <div className="flex items-center gap-1">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+                      <h4 className="min-w-0 text-xs font-semibold text-fg">{label}</h4>
                       {field === 'secrets' && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-line-gold px-2 py-0.5 text-2xs text-gold" title={dictionary.npcPage.secretsHint}>
+                        <span className="inline-flex items-center gap-1.5 text-2xs text-fg-muted" title={dictionary.npcPage.secretsHint}>
                           <Icon name="eye-off" />
                           {dictionary.npcPage.dmOnly}
                         </span>
@@ -120,7 +135,7 @@ export default function NpcStory({ story, secret, onSave, edits, setEdits, dicti
                     {onSave && !locked && (
                       <button
                         type="button"
-                        className="grid h-7 w-7 shrink-0 place-items-center rounded text-fg-muted hover:text-accent"
+                        className="realm-btn realm-btn--icon -my-1 shrink-0"
                         aria-label={formatMessage(dictionary.npcPage.writeField, { field: label })}
                         title={formatMessage(dictionary.npcPage.writeField, { field: label })}
                         onClick={() => patch(field, { shown: text, text })}
@@ -129,7 +144,7 @@ export default function NpcStory({ story, secret, onSave, edits, setEdits, dicti
                       </button>
                     )}
                   </div>
-                  {text.trim() ? <p className="whitespace-pre-line break-words text-sm text-fg-secondary">{text}</p> : <p className="text-sm text-fg-faint">{locked ? t.locked : dictionary.npcPage.empty}</p>}
+                  {text.trim() ? <p className="whitespace-pre-line break-words font-serif text-base leading-relaxed text-fg-secondary">{text}</p> : <p className="text-xs text-fg-muted">{locked ? t.locked : dictionary.npcPage.empty}</p>}
                 </>
               )}
             </li>

@@ -1,0 +1,7 @@
+{
+  "parts": {
+    "character-sheet": "minor",
+    "encounters": "patch"
+  },
+  "summary": "Attack from painted rows with the damage beside it, take a weapon in hand with one tap, and see ammunition, limited uses and hit dice at a glance"
+}

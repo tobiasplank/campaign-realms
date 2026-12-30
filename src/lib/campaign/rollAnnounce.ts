@@ -14,7 +14,7 @@ import { parseRollMessage, postStreamMessage, ROLL_MESSAGE_VERSION, ROLL_TEXT_MA
 /** The stream announcement of a roll made on the playable sheet */
 export function sheetRollAnnouncement(entry: RollEntry, ask?: string): RollAnnouncement {
   return {
-    occasion: { kind: 'sheet', roll: entry.kind, label: entry.label.slice(0, ROLL_TEXT_MAX) || entry.kind },
+    occasion: { kind: 'sheet', roll: entry.kind, label: (entry.part ? `${entry.label} · ${entry.part}` : entry.label).slice(0, ROLL_TEXT_MAX) || entry.kind },
     formula: entry.formula,
     dice: entry.dice,
     modifier: entry.modifier,

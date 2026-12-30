@@ -69,6 +69,8 @@ export const texts = {
     values: {
       damage: "Damage",
       healing: "Healing",
+      /** Darts and rays of a spell, each with the damage */
+      times: "{count} times {damage}",
       withModifier: "{dice} + spellcasting ability modifier",
       versatile: "With two hands",
       range: "Range",

@@ -30,20 +30,20 @@ interface AskedPointProps {
 
 export default function AskedPoint({ title, text, ask, solved, declined, comment, editHref, t, onDecline, onComment, children }: AskedPointProps) {
   return (
-    <li className="space-y-3 rounded-lg border border-line-subtle bg-surface-sunken p-4">
+    <li className="space-y-3 py-5 first:pt-0">
       <div className="space-y-1">
-        <h3 className="text-sm font-semibold text-fg">{title}</h3>
+        <h3 className="font-serif text-xl leading-tight font-medium text-heading">{title}</h3>
         <p className="text-sm text-fg-secondary">{text}</p>
       </div>
       {ask && (
-        <div className="border-l-2 border-line-gold pl-3">
-          <p className="text-xs text-fg-muted">{t.fromDm}</p>
-          <p className="text-sm text-fg whitespace-pre-line">{ask}</p>
+        <div>
+          <p className="text-2xs text-fg-secondary">{t.fromDm}</p>
+          <p className="font-serif text-lg leading-snug text-fg italic whitespace-pre-line">{ask}</p>
         </div>
       )}
       {solved ? (
-        <p className="flex items-center gap-2 text-sm text-success">
-          <Icon name="check" />
+        <p className="flex items-center gap-2 text-sm font-semibold">
+          <Icon name="check" className="text-gold" />
           {t.solved}
         </p>
       ) : declined ? (
@@ -54,12 +54,11 @@ export default function AskedPoint({ title, text, ask, solved, declined, comment
       {!solved && (
         <div className="flex flex-wrap items-center gap-3">
           {!declined && editHref && (
-            <a className="realm-btn realm-btn--secondary realm-btn--sm" href={editHref}>
-              <Icon name="arrow-right" />
+            <a className="realm-btn realm-btn--secondary" href={editHref}>
               {t.changeNow}
             </a>
           )}
-          <Button variant="ghost" size="sm" onClick={() => onDecline(!declined)}>
+          <Button variant="ghost" onClick={() => onDecline(!declined)}>
             {declined ? t.changeAfterAll : t.wontDo}
           </Button>
         </div>

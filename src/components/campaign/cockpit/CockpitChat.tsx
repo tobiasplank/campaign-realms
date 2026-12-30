@@ -11,6 +11,7 @@ import { later } from '../../base/Later';
 import SegmentedControl from '../../base/SegmentedControl';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/campaign';
+import '../../../i18n/parts/rollStream';
 import { CHAT_TEXT_MAX, sendChatMessage, type ChatEntry } from '../../../lib/campaign/chat';
 import type { StreamRoll } from '../../../lib/campaign/rollStream';
 import type { EventLine } from '../../../lib/encounters/describe';

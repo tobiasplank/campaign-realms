@@ -12,6 +12,9 @@ import { isPageOutdated } from '../versions/outdated';
 import type { AlertTone } from './alert';
 import { failureOf } from './serverMessage';
 
+/** Window event: something the messages must not cover (`data-keep-clear`) came onto the page, so they look for their place again */
+export const PLACE_TOASTS = 'realm:place-toasts';
+
 export interface ToastDetail {
   message: string;
   tone: AlertTone;
@@ -63,9 +66,20 @@ export function showFailure(err: unknown, fallback: string, shown?: boolean): vo
   showToast(text, tone);
 }
 
+/** The messages about rolls that may still stand, each with a topic of its own */
+const rolls: string[] = [];
+
 /** Dice results: the same stack at the bottom right (the dice tray sits at the bottom left) */
 export function showRollToast(message: string, tone: AlertTone = 'success'): void {
-  showToast(message, tone);
+  if (typeof window === 'undefined' || !message) return;
+  const topic = `roll:${rolls.length}`;
+  rolls.push(topic);
+  window.dispatchEvent(new CustomEvent<ToastDetail>(TOAST_EVENT, { detail: { ...detailFor(message, tone), topic } }));
+}
+
+/** Those about rolls go once a newer roll shows on its card */
+export function dismissRollToasts(): void {
+  for (const topic of rolls.splice(0)) dismissToast(topic);
 }
 
 /** How long a toast with "Undo" stays, so there is time to take the action back */

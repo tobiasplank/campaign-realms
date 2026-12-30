@@ -126,9 +126,10 @@ export async function withdrawEdit(campaignId: string, characterId: string, edit
 /** What the owner decided about one edit; it counts for no other one */
 export interface EditDecision {
   edit: EditRef;
-  /** Whose version of `parts` counts */
-  version?: 'theirs' | 'mine';
+  /** The parts the owner was asked about */
   parts?: readonly EditPart[];
+  /** Those of `parts` where their own version stays; the others are taken over */
+  keep?: readonly EditPart[];
   /** Go on without a checkpoint */
   unkept?: boolean;
 }
@@ -202,12 +203,13 @@ async function takeOver(characterId: string, campaignId: string, identity: Ident
   const { sections: current, handles } = await openSections(record, identity);
   const proven = await isProven(characterId, opened, { sheet: handles.sheet.key, story: handles.story?.key ?? null });
   const parts = proven ? await editConflicts(characterId, current, edit) : openParts(current, edit);
-  if (parts.some((part) => !decision?.version || !decision.parts?.includes(part))) {
+  if (parts.some((part) => !decision?.keep || !decision.parts?.includes(part))) {
     return { kind: 'ask', question: proven ? 'conflict' : 'unproven', author, edit: ref, parts, mine: current, theirs: applyEdit(current, edit) };
   }
-  const kept = parts.length > 0 && decision?.version === 'mine';
-  const changed = openParts(current, edit).filter((part) => !kept || !parts.includes(part));
-  const next = applyEdit(current, edit, kept ? parts : []);
+  const keep = parts.filter((part) => decision?.keep?.includes(part));
+  const kept = keep.length > 0;
+  const changed = openParts(current, edit).filter((part) => !keep.includes(part));
+  const next = applyEdit(current, edit, keep);
 
   const sections: { section: 'sheet' | 'card' | 'story'; envelope: SectionEnvelope }[] = [];
   for (const section of ['sheet', 'card', 'story'] as const) {
