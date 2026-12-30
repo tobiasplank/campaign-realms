@@ -3,7 +3,7 @@
  * inventory and can be taken back. The count goes down at once; until the
  * inventory shows it, the shots under way are counted on top of it.
  */
-import { useCallback, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { InventoryEntry } from '../../../lib/rules/srd521/types';
 import { ammoCount, ammoLevel, shotLine } from '../../../lib/play/ammunition';
@@ -39,20 +39,20 @@ interface Shots {
   fire: (ammo: Ammo) => void;
 }
 
+interface Shot {
+  ref: string;
+  /** The inventory there was when it was stored; null while it is on its way */
+  storedWith: { changes: InventoryLedgerView['changes'] | undefined } | null;
+}
+
 export function useShots(carried: readonly InventoryEntry[], ledger: Pick<InventoryLedgerView, 'use' | 'undo' | 'changes'> | null, play: TranslationDictionary['characters']['play']): Shots {
   const changes = ledger?.changes;
-  /** Shots the inventory doesn't show yet, and the inventory they were fired with: a newer one counts by itself, also after an undo */
-  const [fired, setFired] = useState<Record<string, { changes: typeof changes; shots: number }>>({});
-  const underWay = (ref: string) => (fired[ref]?.changes === changes ? (fired[ref]?.shots ?? 0) : 0);
+  const newest = useRef(changes);
+  newest.current = changes;
+  /** Shots the inventory doesn't show yet: those on their way, and stored ones until a newer inventory is there, which counts by itself, also after an undo */
+  const [fired, setFired] = useState<readonly Shot[]>([]);
+  const underWay = (ref: string) => fired.filter((shot) => shot.ref === ref && (shot.storedWith === null || shot.storedWith.changes === changes)).length;
   const left = (ref: string) => Math.max(0, ammoCount(carried, ref) - underWay(ref));
-  const count = useCallback(
-    (ref: string, by: 1 | -1) =>
-      setFired((now) => {
-        const known = now[ref]?.changes === changes ? now[ref].shots : 0;
-        return { ...now, [ref]: { changes, shots: Math.max(0, known + by) } };
-      }),
-    [changes],
-  );
 
   const fire = (ammo: Ammo) => {
     const line = shotLine(carried, ammo.ref, underWay(ammo.ref));
@@ -61,12 +61,17 @@ export function useShots(carried: readonly InventoryEntry[], ledger: Pick<Invent
     const rest = left(ammo.ref) - 1;
     const words = wordsFor(play.ammo, ammo.slug);
     const message = formatMessage(rest > 0 ? words.used : words.usedLast, { ammo: ammo.name, count: rest });
-    count(ammo.ref, 1);
+    const shot: Shot = { ref: ammo.ref, storedWith: null };
+    setFired((now) => [...now.filter(({ storedWith }) => storedWith === null || storedWith.changes === changes), shot]);
     ledger.use([{ ref: ammo.ref, quantity: 1, ...(line.condition ? { condition: line.condition } : {}) }]).then(
-      (id) => (id ? showUndoToast(message, () => ledger.undo(id)) : showToast(message)),
+      (id) => {
+        setFired((now) => now.map((other) => (other === shot ? { ...shot, storedWith: { changes: newest.current } } : other)));
+        if (id) showUndoToast(message, () => ledger.undo(id));
+        else showToast(message);
+      },
       (err: unknown) => {
         console.error('[inventory] Taking ammunition failed:', err);
-        count(ammo.ref, -1);
+        setFired((now) => now.filter((other) => other !== shot));
         showToast(play.ammoFailed, 'danger');
       },
     );

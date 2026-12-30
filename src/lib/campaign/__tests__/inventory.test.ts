@@ -466,10 +466,29 @@ describe('picking ammunition up again', () => {
 
   it('gives back at most half of what was shot, rounded down', () => {
     expect(left([...shots(9), booked(50, 'recover', 4)])).toBe(15);
+    expect(left([...shots(9), booked(50, 'recover', 5)])).toBe(15);
     const skipped = new Set<string>();
-    expect(left([...shots(9), booked(50, 'recover', 5)], skipped)).toBe(11);
+    expect(left([...shots(1), booked(50, 'recover', 1)], skipped)).toBe(19);
     expect([...skipped]).toEqual([id(50)]);
     expect(left([booked(50, 'recover', 1)])).toBe(20);
+  });
+
+  it('keeps what was found when a shot from before is taken back', () => {
+    const found = booked(50, 'recover', 4);
+    expect(left([...shots(8), found])).toBe(16);
+    expect(left([...shots(7), found])).toBe(16);
+  });
+
+  it('counts no shot that was fired with nothing left', () => {
+    const three = { ...base, items: [{ item: 'srd:item:arrows', quantity: 3 }] };
+    const skipped = new Set<string>();
+    expect(applyInventoryChanges(three, [...shots(4), booked(50, 'recover', 2)], book, null, skipped).items[0]?.quantity).toBe(1);
+    expect([...skipped]).toEqual([id(3)]);
+  });
+
+  it('shares the half between stages of the same ammunition', () => {
+    const both = booked(50, 'recover', 2, { items: [{ ref: 'srd:item:arrows', quantity: 2, condition: 'good' }, { ref: 'srd:item:arrows', quantity: 2, condition: 'worn' }] });
+    expect(applyInventoryChanges(base, [...shots(6), both], book, 'good').items.map((item) => [item.condition, item.quantity])).toEqual([['good', 16], ['worn', 1]]);
   });
 
   it('counts every shot once', () => {
