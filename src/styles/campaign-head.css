@@ -7,6 +7,14 @@
    ========================================================================== */
 .realm-workspace {
   --realm-head-height: 5.25rem;
+  /* How far the page reaches under the header */
+  --realm-head-over: 0px;
+}
+
+/* Upon a painting the page begins at the top of the window, the header only shades it.
+   A notice between the two (`data-workspace-notice`) keeps its place: then the page begins below it */
+.realm-workspace:has([data-head-picture]):not(:has([data-workspace-notice]:not([hidden]))) {
+  --realm-head-over: var(--realm-head-height);
 }
 
 /* It begins where the page's title does; the script lets it grow to the right (--realm-head-grow) before anything goes */
@@ -35,19 +43,18 @@
   pointer-events: none;
 }
 
-/* Upon a painting the page begins at the top of the window, the header only shades it */
-.realm-workspace:has([data-head-picture]) [data-workspace-stage] {
-  margin-top: calc(-1 * var(--realm-head-height));
+[data-workspace-stage] {
+  margin-top: calc(-1 * var(--realm-head-over));
 }
 
-.realm-workspace:has([data-head-picture]) .realm-head::before {
+.realm-workspace:has([data-head-picture]):not(:has([data-workspace-notice]:not([hidden]))) .realm-head::before {
   bottom: -1rem;
   background: linear-gradient(var(--realm-ground) 70%, transparent);
   opacity: 0;
   transition: opacity 150ms;
 }
 
-.realm-workspace:has([data-head-picture]) .realm-head[data-scrolled]::before {
+.realm-workspace:has([data-head-picture]):not(:has([data-workspace-notice]:not([hidden]))) .realm-head[data-scrolled]::before {
   opacity: 1;
 }
 
@@ -61,6 +68,14 @@
   height: 7.5rem;
   background: linear-gradient(color-mix(in srgb, var(--realm-ground) 82%, transparent), color-mix(in srgb, var(--realm-ground) 68%, transparent) 55%, transparent);
   pointer-events: none;
+}
+
+/* Phones by night: the painting is dark itself, and only the name and the seal stand on it */
+@media (max-width: 799.98px) {
+  :root:not([data-mode="light"]) [data-head-picture]::before {
+    height: 5rem;
+    background: linear-gradient(color-mix(in srgb, var(--realm-ground) 46%, transparent), color-mix(in srgb, var(--realm-ground) 40%, transparent) 60%, transparent);
+  }
 }
 
 /* On very wide windows the header begins where the page does (CampaignAreaLayout.astro: 84rem beside the folded column) */

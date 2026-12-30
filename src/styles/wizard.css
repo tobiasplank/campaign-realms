@@ -184,11 +184,11 @@ body:has([data-head-picture]) .realm-wizard[data-narrow] .realm-wizard__body {
 
 /* Campaign pages with a painting begin under their header (campaign-head.css) */
 .realm-workspace:has([data-head-picture]) .realm-wizard:not([data-narrow]) .realm-wizard__body {
-  padding-top: calc(var(--realm-head-height) - 0.5rem);
+  padding-top: max(0px, var(--realm-head-over) - 0.5rem);
 }
 
 .realm-workspace:has([data-head-picture]) .realm-wizard[data-narrow] .realm-wizard__body {
-  padding-top: calc(var(--realm-head-height) + 2.5rem);
+  padding-top: calc(var(--realm-head-over) + 2.5rem);
 }
 
 /* --- The list of steps ----------------------------------------------------- */

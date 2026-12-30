@@ -116,7 +116,16 @@
 }
 
 .realm-picture-rows > [aria-current="true"] {
+  isolation: isolate;
+}
+
+.realm-picture-rows > [aria-current="true"]::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
   background: color-mix(in srgb, var(--realm-lamp) 16%, transparent);
+  mask: var(--realm-picture-edge);
 }
 
 .realm-picture-rows__link {
@@ -222,6 +231,27 @@
 /* Script upon a painting: a glow in the color of the ground */
 .realm-on-picture {
   text-shadow: 0 0 18px var(--realm-ground), 0 0 7px color-mix(in srgb, var(--realm-ground) 70%, transparent);
+}
+
+/* A word to press between them, or the way back above the title: a soft patch of the ground behind it */
+.realm-on-picture [class*="btn--ghost"],
+.realm-overview__head [class*="btn--ghost"],
+.realm-back-link {
+  position: relative;
+  isolation: isolate;
+}
+
+.realm-on-picture [class*="btn--ghost"]::before,
+.realm-overview__head [class*="btn--ghost"]::before,
+.realm-back-link::before {
+  content: "";
+  position: absolute;
+  inset: 0 -0.5rem;
+  z-index: -1;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--realm-ground) 92%, transparent);
+  filter: blur(8px);
+  pointer-events: none;
 }
 
 /* --- Buttons (Button.astro, Link.astro, Button.tsx) ------------------------- */
