@@ -28,7 +28,7 @@ export const texts = {
     seedFileName: "campaignrealms-recovery-seed.txt",
     seedFileHeader: "Campaign Realms recovery seed. Keep this file offline and private; anyone with these words can unlock your keys.",
     seedConfirmCheck: "I have stored the 12 words in a safe place",
-    seedUnconfirmed: "Your vault is set up. If you don't have your 12 words, renew them in the settings under \"Key vault & recovery\".",
+    seedUnconfirmed: "Your vault is set up. If you don't have your 12 words, create new ones in the settings under \"Vault\".",
     continue: "Continue",
     forgotPassword: "Forgot your vault password?",
     recoverTitle: "Restore your vault",

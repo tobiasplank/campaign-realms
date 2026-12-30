@@ -1,7 +1,7 @@
 /** Setting up the vault again after the first answer got lost: the stored vault goes on, with the words that open it */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { loadIdentityState } from '../identity';
-import { createIdentity, recoverIdentityWithSeed, renewRecoverySeed, unlockIdentity } from '../vaultActions';
+import { changeVaultPassword, createIdentity, recoverIdentityWithSeed, renewRecoverySeed, unlockIdentity } from '../vaultActions';
 import { cryptoMemoryStore } from '../memoryStore';
 import { objectWith } from '../../validate';
 
@@ -113,4 +113,29 @@ it('begins the list of a vault from before it with the password that opens it', 
   await unlockIdentity(USER, PASSWORD, locked);
   expect(state.stored?.usedPasswords).toEqual(expect.stringContaining('ciphertext'));
   expect(JSON.stringify(state.stored)).not.toContain(PASSWORD);
+}, 60_000);
+
+it('changes the vault password of an open vault, only with the present one and to one not used before', async () => {
+  const state = server();
+  const { identity, mnemonic } = await createIdentity(USER, PASSWORD);
+  // A vault from before the list
+  if (state.stored) state.stored.usedPasswords = null;
+  await expect(changeVaultPassword(identity, 'not the same password', 'another vault password')).rejects.toMatchObject({ code: 'wrong-password' });
+  await expect(changeVaultPassword(identity, PASSWORD, PASSWORD)).rejects.toMatchObject({ code: 'password-used' });
+  state.needsCode = true;
+  await expect(changeVaultPassword(identity, PASSWORD, 'another vault password')).rejects.toMatchObject({ code: 'code-needed' });
+  state.needsCode = false;
+  await changeVaultPassword(identity, PASSWORD, 'another vault password');
+  await expect(changeVaultPassword(identity, 'another vault password', PASSWORD)).rejects.toMatchObject({ code: 'password-used' });
+
+  const locked = async () => {
+    cryptoMemoryStore.lock();
+    const next = await loadIdentityState(USER);
+    if (next.state !== 'locked') throw new Error('expected a locked vault');
+    return next;
+  };
+  await expect(unlockIdentity(USER, PASSWORD, await locked())).rejects.toMatchObject({ code: 'wrong-password' });
+  expect((await unlockIdentity(USER, 'another vault password', await locked())).publicKeys).toEqual(identity.publicKeys);
+  // The words for emergencies still open it
+  expect((await recoverIdentityWithSeed(USER, mnemonic ?? '', 'a third vault password', await locked())).publicKeys).toEqual(identity.publicKeys);
 }, 60_000);

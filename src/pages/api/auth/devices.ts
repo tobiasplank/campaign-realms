@@ -1,6 +1,6 @@
 /**
  * DELETE /api/auth/devices { id }: signs out one other device of the account
- * (accountDevices.ts). This device signs out with /api/auth/logout, which also
+ * (accountDevices.ts). This device signs out with the button in the menu, which also
  * clears its cookies. The account's live connections close; those that still
  * count come back by themselves.
  */
