@@ -29,6 +29,8 @@ interface RestPassingProps {
   rest: OpenRest;
   people: readonly RestPerson[] | null;
   dates: RestDates;
+  /** Midnight is past: the day after shows in the heading too */
+  onNextDay: () => void;
   onDone: () => void;
   t: TranslationDictionary['rests'];
 }
@@ -39,7 +41,7 @@ const place = (name: string, { x, y, shown }: SkyPlace): [string, string][] => [
   [`--${name}`, String(shown)],
 ];
 
-export default function RestPassing({ rest, people, dates, onDone, t }: RestPassingProps) {
+export default function RestPassing({ rest, people, dates, onNextDay, onDone, t }: RestPassingProps) {
   const { from, minutes } = rest.plan;
   const kind = restOfLength(minutes) ?? 'short';
   const scene = useRef<HTMLDivElement>(null);
@@ -78,6 +80,11 @@ export default function RestPassing({ rest, people, dates, onDone, t }: RestPass
     return () => cancelAnimationFrame(frame);
   }, [over, minutes, from.time, crosses, show]);
 
+  const nextDay = crosses && (over || line === 2);
+  useEffect(() => {
+    if (nextDay) onNextDay();
+  }, [nextDay, onNextDay]);
+
   const done = kind === 'long' ? t.passing.longDone : t.passing.shortDone;
   const day = (next: boolean) => dateText(dates, next && dates.calendar ? restEnd(dates.calendar, rest.plan) : from) ?? (next ? t.nextDay : t.passing[kind]);
   const text = over ? done : line === 0 ? t.passing[kind] : day(line === 2);
@@ -106,7 +113,7 @@ export default function RestPassing({ rest, people, dates, onDone, t }: RestPass
             const gained = gains && restFor(gains, minutes) === 'long' ? gains.long.hp : 0;
             return (
               <li key={characterId}>
-                <span className="realm-passing__face">
+                <span className="realm-passing__face realm-rest-face">
                   <CharacterAvatar portrait={person?.card?.portrait ?? null} art={person?.card?.art} size="lg" />
                 </span>
                 {gained > 0 && over && (

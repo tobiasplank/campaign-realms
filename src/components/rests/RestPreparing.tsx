@@ -198,7 +198,7 @@ export default function RestPreparing({ lang, campaignId, keys, identity, isDm, 
                     </div>
                   )}
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <Button variant="ghost" icon="user-plus" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+                    <Button variant="ghost" icon={adding ? 'check' : 'user-plus'} aria-expanded={adding} onClick={() => setAdding(!adding)}>
                       {adding ? t.addDone : t.add}
                     </Button>
                     <Button variant="primary" className="ml-auto max-sm:w-full" busy={busy} disabled={!kind || characters.length === 0} onClick={() => void start()}>

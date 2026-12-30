@@ -63,7 +63,9 @@ export default function RestRecovery(props: RestRecoveryProps) {
   return (
     <div className="mx-auto max-w-xl space-y-5">
       <div className="flex items-center gap-4">
-        <CharacterAvatar portrait={person?.card?.portrait ?? null} art={person?.card?.art} size="lg" />
+        <span className="realm-rest-face">
+          <CharacterAvatar portrait={person?.card?.portrait ?? null} art={person?.card?.art} size="lg" />
+        </span>
         <div className="min-w-0 flex-1">
           <h3 className="font-serif text-2xl font-medium leading-tight text-heading">{title}</h3>
           {!(gains && !kind) && <p className="text-sm text-fg-secondary">{name}</p>}
@@ -145,8 +147,10 @@ function HitDice({ lang, userId, play, linked, name, onDone }: RestRecoveryProps
     const entry = roller.formula('hit-die', formatMessage(dictionary.characters.play.hitDieLabel, { die: local }), `1d${die}`);
     const spent = entry && spendHitDice(state, limits, die, entry.dice);
     if (!entry || !spent) return;
-    const count = currentHp(spent.state, limits) - hp;
-    setLast({ from: hp, text: formatMessage(count === 1 ? t.rolled.one : t.rolled.other, { die: localDice(`1d${die}`, labels), roll: entry.total, count }) });
+    const now = currentHp(spent.state, limits);
+    const count = now - hp;
+    const texts = now >= limits.maxHp ? t.rolledFull : t.rolled;
+    setLast({ from: hp, text: formatMessage(count === 1 ? texts.one : texts.other, { dice: `${localDice(`1d${die}`, labels)}${bonus}`, total: spent.healed, count }) });
     update(spent.state);
   };
   return (

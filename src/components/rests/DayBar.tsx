@@ -20,7 +20,7 @@ const share = (minutes: number) => `${(minutes / DAY_MINUTES) * 100}%`;
 /** Fixed places of the stars: left of dawn and right of dusk */
 const STARS = Array.from({ length: 26 }, (_, i) => {
   const x = ((i * 37) % 100) / 100;
-  return { left: `${i % 2 ? 1 + x * 13 : 87 + x * 11}%`, top: `${10 + ((i * 53) % 55)}%`, size: i % 5 === 0 ? 3 : 2 };
+  return { left: i % 2 ? 1 + x * 13 : 87 + x * 11, top: `${10 + ((i * 53) % 55)}%`, size: i % 5 === 0 ? 3 : 2 };
 });
 
 /** Whether the next day shows: slides there by itself once a rest passes midnight */
@@ -95,16 +95,21 @@ export default function DayBar({ now, minutes, next, onDay, onChangeNow, rest, t
   );
 }
 
+/** Percent left and right of the moon in which no star stands */
+const MOON_CLEAR = 6;
+
 function Day({ orb, hidden, t, children }: { orb: number; hidden: boolean; t: TranslationDictionary['rests']; children: ReactNode }) {
+  const night = isNight(orb / 60);
+  const stars = night ? STARS.filter(({ left }) => Math.abs(left - (orb / DAY_MINUTES) * 100) > MOON_CLEAR) : STARS;
   return (
     <div className="realm-day__one" aria-hidden={hidden || undefined}>
       <div className="realm-day__picture">
         <Artwork id="banner-road" sizes="(min-width: 52rem) 48rem, 100vw" eager />
         <span className="realm-day__hues" />
-        {STARS.map((star, index) => (
-          <i key={index} className="realm-day__star" style={{ left: star.left, top: star.top, width: star.size, height: star.size }} />
+        {stars.map((star, index) => (
+          <i key={index} className="realm-day__star" style={{ left: `${star.left}%`, top: star.top, width: star.size, height: star.size }} />
         ))}
-        <span className="realm-day__orb" data-night={isNight(orb / 60) || undefined} style={{ left: share(orb) }} />
+        <span className="realm-day__orb" data-night={night || undefined} style={{ left: share(orb) }} />
       </div>
       <div className="realm-day__strip">{children}</div>
       <div className="realm-day__hours" aria-hidden="true">

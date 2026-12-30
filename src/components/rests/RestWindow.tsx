@@ -74,6 +74,9 @@ export default function RestWindow(props: RestWindowProps) {
   const [closed, setClosed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [passed, setPassed] = useState(!live);
+  /** The time that passes went by midnight */
+  const [turned, setTurned] = useState(false);
+  const onNextDay = useCallback(() => setTurned(true), []);
   const [recovered, setRecovered] = useState(0);
   const [recoveries, setRecoveries] = useState<Readonly<Record<string, Recovery>>>({});
   const started = rest?.startedAt != null;
@@ -152,7 +155,7 @@ export default function RestWindow(props: RestWindowProps) {
   return (
     <>
       {links}
-      <Dialog open={!closed} size="lg" title={(started && passed ? after : day) ?? t.title} description={started && rest ? spanText(rest.plan, dates, lang, t) : known === undefined ? t.noTimeYet : t.dayParts[dayPartOf(known)]} onClose={close} closeLabel={t.close}>
+      <Dialog open={!closed} size="lg" title={(started && (passed || turned) ? after : day) ?? t.title} description={started && rest ? spanText(rest.plan, dates, lang, t) : known === undefined ? t.noTimeYet : t.dayParts[dayPartOf(known)]} onClose={close} closeLabel={t.close}>
         {!rest ? (
           clock !== undefined && known === undefined && isDm && <TimeQuestion time={null} busy={busy} onAnswer={(time) => void answerFirst(time)} t={t} />
         ) : !passed ? (
@@ -160,6 +163,7 @@ export default function RestWindow(props: RestWindowProps) {
             rest={rest}
             people={people}
             dates={dates}
+            onNextDay={onNextDay}
             onDone={() => {
               if (mine.length === 0 && !isDm) close();
               else setPassed(true);

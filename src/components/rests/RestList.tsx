@@ -15,7 +15,9 @@ const ICONS: Record<RestPlace, IconName> = { waiting: 'hourglass', ready: 'check
 export function PersonRow({ person, name, state, children }: { person: RestPerson | undefined; name: string; state: ReactNode; children?: ReactNode }) {
   return (
     <li className="realm-rest-row">
-      <CharacterAvatar portrait={person?.card?.portrait ?? null} art={person?.card?.art} />
+      <span className="realm-rest-face">
+        <CharacterAvatar portrait={person?.card?.portrait ?? null} art={person?.card?.art} />
+      </span>
       <div className="min-w-0">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
           <b className="font-serif text-xl font-semibold leading-tight text-heading">{name}</b>
