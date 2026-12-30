@@ -207,7 +207,7 @@ export const texts: typeof english = {
       rollsElsewhere: "Dieses Gerät hat den DM-Schlüssel noch nicht und kann nicht verdeckt würfeln. Ein anderer DM kann den Zwischenfall auflösen, oder du beginnst die Runde ohne einen.",
       rollStuck: "Der verdeckte Wurf ist noch nicht gespeichert. Du kannst ihn selbst auslösen.",
       rollSecret: "Verdeckt würfeln",
-      hiddenHint: "Dann würfelst du auch die Zwischenfälle verdeckt; Spielende sehen, dass das eingeschaltet ist.",
+      hiddenHint: "Dann würfelst du auch die Zwischenfälle verdeckt; Spieler sehen, dass das eingeschaltet ist.",
       affects: "Betrifft",
       ways: "Daran vorbei",
       way: "{check} gegen SG {dc}",

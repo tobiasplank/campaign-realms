@@ -12,7 +12,7 @@ import { mayClose } from './foldEscape';
 import { isFreeWay, mayComplicate, mayStrike } from './foldComplications';
 import { mayGiveUp, mayPlace, mayRun, mayStartPursuit } from './foldTrack';
 import { undoablePcEffect } from './stateTypes';
-import { lastPause, nextTurn } from './turns';
+import { lastPause, nextTurn, turnAfter } from './turns';
 
 /** Whether an event takes effect: its author may send it and it fits the state */
 export function applies(fold: Fold, event: PublicEvent, authorId: string | null, isDm: boolean): boolean {
@@ -131,9 +131,10 @@ function playerMayApply(fold: Fold, event: PublicEvent, authorId: string | null)
     case 'flee':
       return own(event.pid) && state.turn === null;
     case 'turn': {
-      const next = nextTurn(state);
+      // The plain order counts too: that is what fights from before `turnAfter` hold
+      const next = [turnAfter(state), nextTurn(state)].find((item) => item?.pid === event.pid);
       // The closing step of a pursuit's round belongs to DM roles
-      return state.turn !== null && !state.track?.closing && own(state.turn) && !!next && next.pid === event.pid && next.round === event.round;
+      return state.turn !== null && !state.track?.closing && own(state.turn) && next?.round === event.round;
     }
     default:
       return false;

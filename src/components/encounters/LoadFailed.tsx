@@ -8,6 +8,7 @@ import '../../i18n/parts/encounters';
 import type { TranslationDictionary } from '../../i18n/en';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
+import '../../styles/fight.css';
 
 interface LoadFailedProps {
   dictionary: TranslationDictionary;
@@ -24,7 +25,7 @@ export default function LoadFailed({ dictionary, known, locked = false, denied =
   return (
     <Alert
       tone={known ? 'warning' : 'danger'}
-      className={known ? 'mb-6' : undefined}
+      className={known ? 'realm-fight-stale mb-6' : undefined}
       action={
         <Button size="sm" onClick={retry}>
           {dictionary.srdEntry.retry}

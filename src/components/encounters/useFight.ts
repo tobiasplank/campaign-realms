@@ -20,7 +20,7 @@ import { shownState } from '../../lib/encounters/shownHitPoints';
 import { fightReader } from '../../lib/encounters/reader';
 import type { ChaseValues } from '../../lib/encounters/pursuit';
 import type { PursuitRules } from '../../lib/encounters/pursuitRules';
-import { nextTurn, type Combatant, type EncounterState } from '../../lib/encounters/state';
+import { turnAfter, type Combatant, type EncounterState } from '../../lib/encounters/state';
 import { mayEndTurn } from '../../lib/encounters/turnEnd';
 import type { Ability } from '../../lib/srd/schema';
 import { bookedThrough } from '../../lib/encounters/pcSync';
@@ -102,7 +102,7 @@ export function useFightState(props: EncounterRunProps) {
   const full = useMemo(() => shownState(loaded), [loaded]);
   /** Players see hidden opponents only as unknown, or with their creature type (G7, phase 8) */
   const state = useMemo(() => (isDm ? full : playerView(full, (type) => (type ? t.unknownKinds[type] : t.unknownCreature))), [full, isDm, t]);
-  const next = nextTurn(full);
+  const next = turnAfter(full);
   const { busy, setBusy, mayAct, course, send, endTurn } = useFightSend(props);
   const [mods, setMods] = useState<Record<string, number>>({});
 

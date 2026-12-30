@@ -66,7 +66,7 @@ export default function ParticipantPicker({ dictionary, options, taken, locked =
       <SearchField label={t.search} value={query} onChange={setQuery} placeholder={t.searchPlaceholder} clearLabel={dictionary.ui.clearSearch} hideLabel />
       {full && <Alert tone="info">{t.participantsFull}</Alert>}
       {shown.length === 0 ? (
-        <p className="text-xs text-fg-secondary">{options[source].length === 0 ? t.sourceEmpty[source] : t.noMatches}</p>
+        <p className="text-xs text-fg-secondary">{options[source].length === 0 ? t.sourceEmpty[source] : query.trim() ? t.noMatches : t.allIn}</p>
       ) : (
         <ul className="realm-surface realm-list-rule realm-picture-rows realm-count-rows realm-participant-picker__list">
           {shown.map((option) => {

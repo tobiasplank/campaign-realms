@@ -58,9 +58,11 @@ interface EncounterSummaryProps {
   changed?: boolean;
   /** The reader's one character of the fight */
   you: FightReader;
+  /** Players: what their characters were given since (EndLoot.tsx) */
+  received?: ReactNode;
 }
 
-export default function EncounterSummary({ dictionary, lang, state, endedAt, portraits, onClose, onDistribute, distributedAt = null, onSkip, skippedAt = null, busy = false, extra, past = false, note, changed = false, you }: EncounterSummaryProps) {
+export default function EncounterSummary({ dictionary, lang, state, endedAt, portraits, onClose, onDistribute, distributedAt = null, onSkip, skippedAt = null, busy = false, extra, past = false, note, changed = false, you, received }: EncounterSummaryProps) {
   const t = dictionary.encounters.run.summary;
   const summary = useMemo(() => summarize(state), [state]);
   const number = useMemo(() => new Intl.NumberFormat(lang), [lang]);
@@ -91,8 +93,9 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
   };
   // Whoever reads for one character finds it first
   const characters = [...summary.characters].sort((a, b) => Number(you.has(b.combatant.pid)) - Number(you.has(a.combatant.pid)));
-  // After a pursuit its groups say who got away
+  // After a pursuit its groups say who got away, unless the character's own line says the same
   const chased = summary.chase.length > 0;
+  const chase = summary.chase.filter(({ combatant, end }) => (end.fate || end.side === 'quarry') && !characters.some((item) => item.combatant.pid === combatant.pid && item.outcome === end.fate));
   const opponents = [
     { state: t.foe.defeated, list: summary.defeated },
     ...(chased ? [] : [{ state: t.foe.fled, list: summary.fled }, { state: t.foe.remaining, list: summary.remaining }]),
@@ -174,7 +177,7 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
           </section>
         )}
         <div className="space-y-3 empty:hidden">
-          {chased && <ChaseGroups dictionary={dictionary} entries={summary.chase} portraits={portraits} />}
+          {chase.length > 0 && <ChaseGroups dictionary={dictionary} entries={chase} portraits={portraits} />}
           {opponents.length > 0 && (
             <section aria-labelledby="encounter-summary-foes" className="space-y-3">
               <h3 id="encounter-summary-foes" className={`realm-fight-heading ${characters.length > 0 ? 'realm-encounter-summary__narrow' : ''}`}>
@@ -212,15 +215,19 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
       ) : (
         !past && (
           <footer className="realm-encounter-summary__foot">
-            <p>
-              {reward === 'given'
-                ? formatMessage(t.distributedAt, { time: when(distributedAt) })
-                : reward === 'skipped'
-                  ? formatMessage(t.skippedAt, { time: when(skippedAt) })
-                  : onDistribute
-                    ? t.lootDm
-                    : t.lootPlayer}
-            </p>
+            {!onDistribute && received ? (
+              received
+            ) : (
+              <p>
+                {reward === 'given'
+                  ? formatMessage(t.distributedAt, { time: when(distributedAt) })
+                  : reward === 'skipped'
+                    ? formatMessage(t.skippedAt, { time: when(skippedAt) })
+                    : onDistribute
+                      ? t.lootDm
+                      : t.lootPlayer}
+              </p>
+            )}
             {buttons(false)}
           </footer>
         )

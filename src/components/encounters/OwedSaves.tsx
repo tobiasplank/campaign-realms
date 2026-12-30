@@ -23,7 +23,7 @@ export default function OwedSaves({ fight }: { fight: Fight }) {
   return (
     <section className="space-y-3" aria-label={dictionary.encounters.attack.save.roll}>
       {isDm && owedMonsterSaves.length > 0 && (
-        <Button variant="primary" fullWidth icon="dices" busy={busy === 'saves'} disabled={busy !== null} onClick={() => void send('saves', owedMonsterSaves.map(saveEvent))}>
+        <Button variant="primary" className="mx-auto flex w-full max-w-md" icon="dices" busy={busy === 'saves'} disabled={busy !== null} onClick={() => void send('saves', owedMonsterSaves.map(saveEvent))}>
           {formatMessage(dictionary.encounters.attack.save.rollMonsters, { count: owedMonsterSaves.length })}
         </Button>
       )}

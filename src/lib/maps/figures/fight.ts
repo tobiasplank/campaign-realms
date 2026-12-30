@@ -8,7 +8,7 @@
  */
 import { playerView } from '../../encounters/conceal';
 import { mayEndTurn } from '../../encounters/turnEnd';
-import { isDown, isUnknown, nextTurn, type Authority, type Combatant, type EncounterState } from '../../encounters/state';
+import { isDown, isUnknown, turnAfter, type Authority, type Combatant, type EncounterState } from '../../encounters/state';
 import type { CombatantImage, CombatantKind, HealthState } from '../../encounters/events';
 import type { Camp } from '../../encounters/prepared';
 import { activeConditions, type ActiveCondition } from '../../play/conditions';
@@ -97,7 +97,7 @@ export function fightOnMap(encounter: string, state: EncounterState, { userId, a
   const nameless = isDm && state.combatants.some(({ hidden, name }) => hidden && !name) ? new Map(playerView(state, unknown).combatants.map(({ pid, name }) => [pid, name])) : null;
   const course = !whole ? 'partly' : !view.ended && view.pursuit ? 'pursuit' : !view.ended && view.track?.closing ? 'closing' : 'turns';
   const turn = view.ended || course !== 'turns' ? null : view.turn;
-  const next = turn === null ? null : (nextTurn(state)?.pid ?? null);
+  const next = turn === null ? null : (turnAfter(state)?.pid ?? null);
   const owns = ({ characterId }: Combatant) => characterId !== undefined && authority.owners.get(characterId) === userId;
   const fighters = new Map<string, Fighter>();
   for (const item of view.combatants) {

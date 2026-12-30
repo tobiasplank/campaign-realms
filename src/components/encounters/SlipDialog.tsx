@@ -7,7 +7,6 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import '../../i18n/parts/base';
-import '../../i18n/parts/characters';
 import '../../i18n/parts/chase';
 import { slipMod, slipRolls } from '../../lib/encounters/escape';
 import type { AttackMode } from '../../lib/encounters/events';
@@ -70,8 +69,6 @@ export default function SlipDialog({ fight }: { fight: Fight }) {
     const chosen = mode ?? entry.mode;
     const mod = slipMod(state, item, bodyOf);
     const outcome = entry.outcome === 'open' ? null : entry.outcome;
-    const symbol = dictionary.characters.rolls.dieSymbol;
-    const rolled = entry.slip?.mode ?? chosen;
     return (
       <Dialog
         open
@@ -91,14 +88,13 @@ export default function SlipDialog({ fight }: { fight: Fight }) {
         }
       >
         <div className="space-y-4 text-center" aria-live="polite">
-          <div key={outcome ? 'rolled' : 'open'} className="realm-initiative-die mx-auto" data-rolled={outcome ? 'true' : undefined} aria-hidden="true">
-            <b>{entry.slip ? entry.slip.natural : '?'}</b>
-            <span>{rolled === 'normal' ? `${symbol}20` : `2${symbol}20`}</span>
-          </div>
           {outcome && entry.slip ? (
             <>
+              <p className="realm-initiative-value" aria-hidden="true">
+                {entry.slip.total}
+              </p>
               <p className="realm-fight-heading realm-fight-heading--action">{t.results[outcome]}</p>
-              <p className="text-sm text-fg-secondary">{formatMessage(t.total, { total: entry.slip.total })}</p>
+              <p className="sr-only">{formatMessage(t.total, { total: entry.slip.total })}</p>
             </>
           ) : (
             <>

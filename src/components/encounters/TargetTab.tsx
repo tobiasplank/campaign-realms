@@ -97,6 +97,9 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
   const kind = option ? actionKind(option) : 'attack';
   const heals = !!option?.heal;
   const opponents = pool.filter((item) => opposes(state, actor, item));
+  const standing = opponents.filter((item) => item.health !== 'defeated').map((item) => item.pid);
+  /** "All opponents" becomes "Clear" in the same place, so the rows below never move */
+  const allChosen = standing.every((pid) => targets.includes(pid));
   // The points of a pool go to one creature at a time, as an attack of a sheet or of a Multiattack does
   const single = !!poolPoints || !!queue || acting !== null || (!isDm && kind === 'attack' && !spell);
   const toggleTarget = (pid: string) => onTargets(single ? [pid] : targets.includes(pid) ? targets.filter((other) => other !== pid) : [...targets, pid]);
@@ -132,7 +135,7 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
           <h3 className="realm-fight-heading realm-fight-heading--action">
             {chosenLabel}
             {spell && (
-              <button type="button" className="realm-details-link" aria-haspopup="dialog" aria-label={formatMessage(dictionary.characters.info.details, { name: spell.name })} onClick={() => onSpellDetails(spell)}>
+              <button type="button" className="realm-details-link ml-2" aria-haspopup="dialog" aria-label={formatMessage(dictionary.characters.info.details, { name: spell.name })} onClick={() => onSpellDetails(spell)}>
                 {dictionary.ui.details}
               </button>
             )}
@@ -171,8 +174,8 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-x-5">
             <h4 className="mr-auto text-sm font-bold text-fg">{mayTarget ? t.targetsOptional : single ? field.aim.who : kind === 'attack' ? field.aim.each : field.aim.who}</h4>
-            {!single && opponents.length > 1 && (
-              <Button size="sm" onClick={() => onTargets(opponents.filter((item) => item.health !== 'defeated').map((item) => item.pid))}>
+            {!single && opponents.length > 1 && !allChosen && (
+              <Button size="sm" onClick={() => onTargets(standing)}>
                 {t.allOpponents}
               </Button>
             )}
@@ -181,7 +184,7 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
                 {formatMessage(t.lastTarget, { name: nameOf(lastTarget) })}
               </Button>
             )}
-            {!single && targets.length > 0 && (
+            {!single && targets.length > 0 && (allChosen || opponents.length < 2) && (
               <Button size="sm" onClick={() => onTargets([])}>
                 {t.clearTargets}
               </Button>
