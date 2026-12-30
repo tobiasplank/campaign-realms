@@ -25,6 +25,8 @@ export interface WorkProps {
   modules: CampaignModules;
   /** Players enter experience points themselves (campaign rule) */
   playersEnterXp?: boolean;
+  /** The page doesn't count itself what waits for DM roles */
+  counts: boolean;
   /** The fight page, where the pill leads; missing on the fight's own pages */
   fightHref?: string;
   /** Where the hint leads that something lies on the table; missing on that page and without the module */
@@ -35,11 +37,11 @@ export interface WorkProps {
   ownCharacters?: readonly { id: string; publicId: string; waits: boolean; changes: boolean; rolls: boolean }[];
 }
 
-export default function WorkspaceWork({ lang, userId, campaignId, isDm, modules, playersEnterXp, fightHref, tableHref, ownDocuments, ownCharacters }: WorkProps) {
+export default function WorkspaceWork({ lang, userId, campaignId, isDm, modules, playersEnterXp, counts, fightHref, tableHref, ownDocuments, ownCharacters }: WorkProps) {
   const own = { lang, userId, campaignId };
   return (
     <>
-      {isDm && <DmWork {...own} modules={modules} playersEnterXp={playersEnterXp} />}
+      {isDm && <DmWork {...own} modules={modules} playersEnterXp={playersEnterXp} counts={counts} />}
       <ChestKeys userId={userId} campaignId={campaignId} isDm={isDm} />
       {ownCharacters && ownCharacters.length > 0 && <OwnCharacters {...own} characters={ownCharacters} fights={modules.encounters} />}
       <Dice userId={userId} lang={lang} general />
