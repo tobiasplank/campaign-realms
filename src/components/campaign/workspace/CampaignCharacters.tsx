@@ -55,7 +55,7 @@ import { ago } from '../../../lib/ui/ago';
 import GroupMember from '../dashboard/GroupMember';
 import OverviewZone, { PLACE } from '../dashboard/OverviewZone';
 import OwnCharacter from '../dashboard/OwnCharacter';
-import type { Vital } from '../dashboard/vital';
+import type { Vitals as Values } from '../dashboard/vital';
 import { useRunningSession } from './useRunningSession';
 import '../../../styles/dashboard.css';
 
@@ -72,6 +72,8 @@ interface CampaignCharactersProps {
   /** The member's own characters in this campaign, with their owner grants */
   own: CharacterRecord[];
   ownApprovals: Record<string, ApprovalRecord[]>;
+  /** Own characters that have no play state yet */
+  untouched?: string[];
   /** Everyone else's characters (sections as RLS allows) */
   others: CampaignCharacterRecord[];
   /** Advancement rules, for the "Advancement" marker */
@@ -136,6 +138,7 @@ async function openRows(props: CampaignCharactersProps, identity: Identity): Pro
 }
 
 const NOBODY: CampaignCharacterRecord[] = [];
+const NONE: readonly string[] = [];
 const PICTURE = 'realm-group__picture';
 
 const groupArea = (props: CampaignCharactersProps) => `campaign:${props.campaignPublicId}:characters`;
@@ -223,7 +226,8 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
   const t = dictionary.campaignDashboard;
   const { readiness, showReasons } = useSyncExternalStore(onOverviewPeople, overviewPeople, noOverviewPeople);
   const { session } = useRunningSession(props.campaignId, props.session);
-  const [vitals, setVitals] = useState<ReadonlyMap<string, Vital>>(new Map());
+  const [{ read: vitals, unread }, setVitals] = useState<Values>({ read: new Map(), unread: new Set() });
+  const [attempt, setAttempt] = useState(0);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [failed, setFailed] = useState(false);
   const changed = () => props.onChanged?.();
@@ -316,7 +320,10 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
     return items.length > 0 && <ActionMenu label={formatMessage(dictionary.roster.characterActions, { character: nameOf(row) })} items={items} />;
   };
   // With a single party its name says nothing new
-  const several = parties.parties.filter((party) => party.cast === 'pc').length > 1;
+  const pcParties = parties.parties.filter((party) => party.cast === 'pc');
+  const several = pcParties.length > 1;
+  // A party everyone belongs to filters nothing
+  const filters = activeFilter !== null || several || pcParties.some((party) => rows.some((row) => !membersOf(party.id, parties.memberships).has(row.id)));
   const extra = (row: Row) => {
     const active = several ? parties.memberships.filter((membership) => membership.characterId === row.id && membership.status === 'active' && !isPartyInactive(roster, membership.partyId)) : [];
     return (
@@ -363,9 +370,23 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
     );
   };
 
+  const hurt = (list: readonly Row[], text: string) => {
+    const names = list.filter((row) => unread.has(row.id)).map(nameOf);
+    return (
+      names.length > 0 && (
+        <p className="realm-group__unread" role="status">
+          {formatMessage(text, { names: new Intl.ListFormat(props.lang, { type: 'conjunction' }).format(names) })}{' '}
+          <button type="button" className="realm-details-link" onClick={() => setAttempt((count) => count + 1)}>
+            {t.group.retry}
+          </button>
+        </p>
+      )
+    );
+  };
+
   return (
     <>
-      {(props.isDm ? running : mainOwn !== null) && <Vitals campaignId={props.campaignId} identity={identity} own={readable.own} shared={props.isDm ? readable.others : NOBODY} onRead={setVitals} />}
+      {(props.isDm ? running : mainOwn !== null) && <Vitals campaignId={props.campaignId} identity={identity} own={readable.own} shared={props.isDm ? readable.others : NOBODY} untouched={props.untouched ?? NONE} attempt={attempt} onRead={setVitals} />}
       {hasOwnZone(props) && (
         <KeptArea area={ownArea(props)} ready className={PLACE.own} placeholder={null}>
           {mainOwn && (
@@ -376,7 +397,12 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
               line={describe(mainOwn) ?? ''}
               vital={vitals.get(mainOwn.id)}
               readiness={readiness?.find((line) => line.character?.id === mainOwn.id) ?? null}
-              extra={extra(mainOwn)}
+              extra={
+                <>
+                  {hurt([mainOwn], t.own.unread)}
+                  {extra(mainOwn)}
+                </>
+              }
               menu={actionMenu(mainOwn)}
               lang={props.lang}
               dictionary={dictionary}
@@ -387,7 +413,7 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
       <KeptArea area={groupArea(props)} ready className={PLACE.group} placeholder={null}>
         <GroupZone props={props} note={note} running={running} dictionary={dictionary}>
           <div className="space-y-4">
-            {parties.parties.some((party) => party.cast === 'pc') && <PartyFilter data={parties} value={activeFilter} onChange={setFilter} labels={p} cast="pc" />}
+            {filters && <PartyFilter data={parties} value={activeFilter} onChange={setFilter} labels={p} cast="pc" />}
             {group.length + without.length > 0 ? (
               <ul className="realm-group" data-vitals={(running && props.isDm) || undefined}>
                 {group.map(member)}
@@ -411,6 +437,7 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
             ) : (
               <p className="text-fg-secondary">{members ? p.filterEmpty : props.isDm ? t.group.empty : t.group.emptyPlayer}</p>
             )}
+            {running && props.isDm && hurt(group, t.group.unread)}
             {/* The tiles are too narrow for a panel, so it opens below them */}
             {opened && menu.panel(opened.id, target(opened))}
             {menu.dialogs}
@@ -467,7 +494,7 @@ const LIST_TABLES = ['characters', 'character_edits', 'character_approvals', 'ch
  * them through the API, new campaign keys reopen them.
  */
 export default function CampaignCharacters(props: CampaignCharactersProps) {
-  const [lists, setLists] = useState<CampaignCharacterLists>({ own: props.own, ownApprovals: props.ownApprovals, others: props.others });
+  const [lists, setLists] = useState<CampaignCharacterLists>({ own: props.own, ownApprovals: props.ownApprovals, untouched: props.untouched, others: props.others });
 
   const reload = useCallback(async () => {
     try {

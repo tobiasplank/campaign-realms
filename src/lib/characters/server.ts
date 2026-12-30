@@ -438,6 +438,8 @@ export interface CampaignCharacterLists {
   ownApprovals: Record<string, ApprovalRecord[]>;
   /** The approvals of the own characters could not be read */
   approvalsUnread?: true;
+  /** Own characters that have no play state yet: nobody has played them, so they are unhurt */
+  untouched?: string[];
   others: CampaignCharacterRecord[];
 }
 
@@ -453,13 +455,14 @@ export async function loadCampaignCharacterLists(
 ): Promise<CampaignCharacterLists> {
   const [own, campaignCharacters] = await Promise.all([
     canBring
-      ? loadOwnCharacters(supabase, userId, { sections: ['card', 'sheet'] }).then((records) => records.filter((record) => record.campaignId === campaignId))
+      ? loadOwnCharacters(supabase, userId, { sections: ['card', 'sheet', 'state'] }).then((records) => records.filter((record) => record.campaignId === campaignId))
       : Promise.resolve([]),
     loadCampaignCharacters(supabase, campaignId),
   ]);
   // The list opens without them
   const approvals = await orUnread(loadApprovals(supabase, own.map((record) => record.id)));
-  return { own, ownApprovals: Object.fromEntries(approvals ?? []), ...(approvals ? {} : { approvalsUnread: true as const }), others: campaignCharacters.filter((record) => record.owner.id !== userId) };
+  const untouched = own.filter((record) => !record.sections.state).map((record) => record.id);
+  return { own, ownApprovals: Object.fromEntries(approvals ?? []), ...(approvals ? {} : { approvalsUnread: true as const }), untouched, others: campaignCharacters.filter((record) => record.owner.id !== userId) };
 }
 
 /** Byte length of a bytea column as PostgREST returns it (`\\x` hex) */
