@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "minor", "character-wizard": "patch", "encounters": "patch", "content": "patch", "players": "patch" },
+  "summary": "Assistants with several steps show the steps beside a large title upon the painting, on phones in a sheet"
+}

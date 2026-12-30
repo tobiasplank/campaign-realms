@@ -36,6 +36,12 @@ export interface WizardStep<TData> {
   icon?: IconName;
   /** Small label next to the step (footer steps), or a tag that marks it (e.g. "House rule") */
   badge?: string;
+  /**
+   * This step and its sub steps form a group with this name: the navigation
+   * names the group, and only the open group lists its steps, this one first
+   * (redesign, stage 6: at most six entries on a level)
+   */
+  group?: string;
   /** Sub steps, shown indented and unnumbered below this step */
   children?: WizardStep<TData>[];
   /** Returns a translated error message, or null when the step is valid */
@@ -47,4 +53,11 @@ export interface WizardStep<TData> {
   /** Hides Next / Submit, for steps with their own action (e.g. deletion) */
   hideFooterActions?: boolean;
   render: (context: WizardStepContext<TData>) => ReactNode;
+}
+
+/** Why the last save failed, and what helps; shown in the bar, on narrow screens as a word that opens it */
+export interface WizardFailure {
+  message: string;
+  /** `submit` is the way of the wizard's own button, with all its checks */
+  action?: { label: string; onClick: (submit: () => void) => void };
 }

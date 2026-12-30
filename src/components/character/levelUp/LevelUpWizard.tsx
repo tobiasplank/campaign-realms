@@ -488,7 +488,6 @@ function Editor({
       <Wizard
         title={t.title}
         subtitle={formatMessage(t.subtitle, { name, from: base.level, to: final.level })}
-        icon="level-up"
         steps={steps}
         data={data}
         onUpdate={update}
