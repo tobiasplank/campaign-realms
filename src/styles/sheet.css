@@ -134,12 +134,26 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.625rem 0.875rem;
-  border-radius: 1rem;
-  border: 1px solid var(--realm-border-accent);
-  background: color-mix(in srgb, var(--realm-bg-canvas) 86%, transparent);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 12px 32px -12px color-mix(in srgb, var(--realm-bg-canvas) 80%, transparent);
+  padding: 0.5rem 0.75rem;
+  background: var(--realm-ground);
+}
+
+/* A checkpoint in the list, and the picture beside what it kept */
+.realm-point-row {
+  display: flex;
+  width: 100%;
+  min-height: 3.75rem;
+  align-items: center;
+  gap: 0.875rem;
+  padding-block: 0.625rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.realm-point-picture {
+  width: 5rem;
+  height: 5rem;
+  flex-shrink: 0;
 }
 
 .realm-trade-pill__count {
