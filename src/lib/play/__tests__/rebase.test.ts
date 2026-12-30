@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { bookEffects } from '../../encounters/pcSync';
 import { closedFights, withoutFights } from '../../encounters/markers';
 import { catchUp, rebasePlayState, samePlayState } from '../rebase';
-import { emptyPlayState, type CharacterPlayState, type PlayLimits } from '../state';
+import { emptyPlayState, normalizePlayState, type CharacterPlayState, type PlayLimits } from '../state';
 
 const FIGHT = '0190a000-0000-7000-8000-0000000000e1';
 const base: CharacterPlayState = { ...emptyPlayState(), damage: 10, spentSlots: [1, 0, 0, 0, 0, 0, 0, 0, 0], spentUses: { rages: 1 } };
@@ -136,5 +136,34 @@ describe('samePlayState', () => {
     const { damage, ...rest } = base;
     expect(samePlayState({ ...rest, damage }, base)).toBe(true);
     expect(samePlayState(from({ damage: 9 }), base)).toBe(false);
+  });
+});
+
+describe('a change from the DM counted on a newer sheet than this device has', () => {
+  const [before, after] = [{ maxHp: 19, sheet: 4 }, { maxHp: 12, sheet: 5 }];
+  const limits = (sheet: typeof before): PlayLimits => ({ maxHp: sheet.maxHp, sheet: sheet.sheet, conModifier: 0, slots: [4, 0, 0, 0, 0, 0, 0, 0, 0], pact: null, hitDice: [], uses: [], freeCasts: [] });
+  const old = (damage: number, change: Partial<CharacterPlayState> = {}): CharacterPlayState => normalizePlayState({ ...emptyPlayState(), damage, trackers: before, ...change }, limits(before));
+  /** What the device with the old sheet makes of it, and what every page with the new one shows then */
+  const merged = (held: CharacterPlayState, mine: Partial<CharacterPlayState>, theirs: CharacterPlayState, repeated = false) => {
+    const caught = catchUp({ base: held, unsure: [], repeated: () => repeated, handle: { key: new Uint8Array(32), keyVersion: 1, revision: 3 }, mine: () => ({ ...held, ...mine }), normalize: (value) => normalizePlayState(value, limits(before)) }, { value: theirs, handle: { key: new Uint8Array(32), keyVersion: 1, revision: 4 } });
+    if (!caught || caught === 'current') return caught;
+    const { damage, trackers } = caught.value;
+    return { damage, trackers, left: 12 - normalizePlayState(caught.value, limits(after)).damage };
+  };
+
+  it('keeps the maximum its damage was counted on', () => {
+    expect(merged(old(0), { damage: 7, trackers: after }, old(0, { inspiration: true }), true)).toEqual({ damage: 7, trackers: after, left: 5 });
+  });
+
+  it('keeps it, too, when the number stays the same', () => {
+    expect(merged(old(7), { damage: 7, trackers: after }, old(7, { inspiration: true }), true)).toEqual({ damage: 7, trackers: after, left: 5 });
+  });
+
+  it('adds what the other device counted on the old one', () => {
+    expect(merged(old(4), { damage: 7, trackers: after }, old(6))).toEqual({ damage: 9, trackers: after, left: 3 });
+  });
+
+  it('never takes the same number on another maximum for the same change', () => {
+    expect(merged(old(0), { damage: 7, trackers: after }, old(7), true)).toBeNull();
   });
 });

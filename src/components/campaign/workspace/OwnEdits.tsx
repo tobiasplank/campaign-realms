@@ -1,35 +1,36 @@
 /**
- * What DM roles changed on own characters is taken over on any page of the
- * campaign, one character after the other (EditTakeover.tsx). Waits until
- * the vault is open in this tab; it never asks for it. The page was made
- * with the former characters (names, approvals), so it loads once more
- * afterwards, unless something is typed already.
+ * What DM roles change on own characters is taken over on any page of the
+ * campaign as soon as it arrives (LiveEdit.tsx), the running fight included.
+ * Waits until the vault is open in this tab; it never asks for it.
  */
-import { useRef, useState } from 'react';
-import EditTakeover from '../../character/EditTakeover';
+import { useState } from 'react';
+import { later } from '../../base/Later';
 import { useDmAutomat } from './useDmAutomat';
 import type { Locale } from '../../../i18n';
 import type { Identity } from '../../../lib/crypto/identity';
-import type { AlertTone } from '../../../lib/ui/alert';
-import { queueToast, showToast } from '../../../lib/ui/toast';
-import { ownTypedText, reloadPage } from '../../../lib/ui/unsavedText';
 
-export default function OwnEdits({ lang, userId, campaignId, characterIds }: { lang: Locale; userId: string; campaignId: string; characterIds: readonly string[] }) {
+const LiveEdit = later(() => import('../../character/LiveEdit'));
+const TABLES = ['character_edits'] as const;
+/** This long the page's own answer says which edits wait; a vault opened later may have missed one */
+const FRESH_MS = 15_000;
+
+interface OwnEditsProps {
+  lang: Locale;
+  userId: string;
+  campaignId: string;
+  /** Own characters of the campaign; `waits`: an edit waited when the page was made */
+  characters: readonly { id: string; waits: boolean }[];
+}
+
+export default function OwnEdits({ lang, userId, campaignId, characters }: OwnEditsProps) {
   const [identity, setIdentity] = useState<Identity | null>(null);
-  const [done, setDone] = useState(0);
-  const changedAny = useRef(false);
-  const told = useRef<{ message: string; tone?: AlertTone }[]>([]);
-  useDmAutomat(userId, campaignId, [], async (_keys, opened) => setIdentity(opened), { repeat: false });
-  const characterId = characterIds[done];
-  if (!identity || !characterId) return null;
-  const finish = (changed: boolean) => {
-    changedAny.current ||= changed;
-    if (done + 1 === characterIds.length) {
-      const reload = changedAny.current && ownTypedText() === '';
-      for (const { message, tone } of told.current) (reload ? queueToast : showToast)(message, tone);
-      if (reload) reloadPage();
-    }
-    setDone(done + 1);
-  };
-  return <EditTakeover key={characterId} characterId={characterId} campaignId={campaignId} identity={identity} lang={lang} tell={(message, tone) => void told.current.push({ message, tone })} onDone={finish} />;
+  const [looks, setLooks] = useState({ count: 0, all: false });
+  useDmAutomat(userId, campaignId, TABLES, async (_keys, opened) => {
+    // A change may arrive while there is no network: its code is here by then
+    LiveEdit.preload();
+    setIdentity(opened);
+    setLooks(({ count }) => ({ count: count + 1, all: count > 0 || performance.now() > FRESH_MS }));
+  });
+  if (!identity) return null;
+  return characters.filter(({ waits }) => waits || looks.all).map(({ id }) => <LiveEdit key={id} characterId={id} campaignId={campaignId} identity={identity} lang={lang} look={looks.count} />);
 }

@@ -54,8 +54,8 @@ async function npcSections(record: CharacterRecord, identity: Identity): Promise
     card: { value: card.value, revision: card.handle.revision },
     sheet: { value: sheet.value, revision: sheet.handle.revision },
     story: story.ok ? { value: story.value, revision: story.handle.revision } : { value: emptyStory(), revision: 0 },
-    // No fight of the player character counts again for the NPC (every one is taken over by now)
-    state: state.ok ? { value: withoutFights(state.value, closedFights(state.value, new Set())), revision: state.handle.revision } : { value: emptyPlayState(), revision: 0 },
+    // No fight of the player character counts again for the NPC (every one is taken over by now), and its damage counts on the NPC's own sheet
+    state: state.ok ? { value: { ...withoutFights(state.value, closedFights(state.value, new Set())), trackers: undefined }, revision: state.handle.revision } : { value: emptyPlayState(), revision: 0 },
   };
 }
 

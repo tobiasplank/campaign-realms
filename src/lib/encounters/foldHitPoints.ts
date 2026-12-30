@@ -84,11 +84,18 @@ export function applyHitPoints(fold: Fold, event: HitPointEvent, seq: number): v
     case 'pcstate': {
       // Reports from before the owner booked a DM role's set don't replace it (S4); older reports carry no `applied`
       const applied = event.applied ?? seq;
+      // An older report that comes late (from another device) says less than what is known already
+      if (event.applied !== undefined && event.applied < item.reported) break;
       item.reported = Math.max(item.reported, event.applied ?? 0);
+      const reported = { hp: event.hp, hpMax: event.hpMax, temp: event.temp, dying: event.dying, dead: event.dead, conditions: event.conditions, deathSaves: event.deathSaves };
+      if (item.setPending === null || event.applied !== undefined) {
+        const within = state.pcEffects.filter((effect) => effect.pid === item.pid && effect.born <= applied);
+        item.reports = [...item.reports, { applied, pc: reported, effects: within.some((effect) => effect.rev > applied) ? null : within.map((effect) => ({ ...effect })) }];
+      }
       if (item.setPending !== null && (event.applied === undefined || event.applied < item.setPending)) break;
       item.setPending = null;
       item.awaiting = false;
-      item.pc = { hp: event.hp, hpMax: event.hpMax, temp: event.temp, dying: event.dying, dead: event.dead, conditions: event.conditions, deathSaves: event.deathSaves };
+      item.pc = reported;
       item.pendingHp = state.pcEffects.filter((effect) => effect.pid === item.pid && effect.rev > applied).length;
       // A report from before the owner booked a hold doesn't loosen it
       item.conditions = !event.conditions.includes('grappled') && state.holds.some((hold) => hold.target === item.pid && hold.seq > applied) ? [...event.conditions, 'grappled'] : event.conditions;

@@ -173,7 +173,7 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
       story,
       notes,
       playNotes: play?.state.notes,
-      limits: play?.limits ?? playLimits(sheet, content),
+      limits: play?.limits ?? playLimits(sheet, content, null),
       locales,
       companions: [...companions, ...summons].map((companion) => ({ id: companion.id, names: companionSearchNames(companion, monsterIndex), notes: play?.state.companions?.[companion.id]?.notes ?? '' })),
     });

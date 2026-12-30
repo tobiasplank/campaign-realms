@@ -84,6 +84,8 @@ For documents we also see who wrote and last changed a document, which members c
 
 Content you share in a campaign is visible, depending on the visibility you choose, to all members, only to the game master, or to selected people. The game master of a campaign decides on membership.
 
+While you have a page of a campaign or the sheet of one of its characters open, the DMs of the campaign see that you are online, even if the tab is in the background. When you are not online, they see when you were last there. They do not see which page you have open. The legal basis is our legitimate interest and that of your fellow players in preparing a session together (Art. 6(1)(f) GDPR).
+
 So that no campaign is orphaned, we check from your last activity (sign-in, session or visit to a campaign) whether you, as its owner, have been away for a while. After 14 days your Co-Owner, and after 30 days any DM of the campaign, can ask to take it over; from 14 days on, the DMs see for how many days you have been away. You receive an email about it and can refuse within the stated period. The legal basis is our legitimate interest, and that of your fellow players, in the campaign being able to continue (Art. 6(1)(f) GDPR).
 
 If you leave a campaign, your private journal of that campaign remains available on your dashboard for 30 days and is then deleted automatically. Chat messages, dice rolls and the campaign log are deleted according to the campaign's settings or, once its storage quota is used up, starting with the oldest entries. Deleting a campaign deletes all of its content.

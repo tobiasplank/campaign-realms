@@ -1,7 +1,8 @@
 /**
  * Prepared encounters (encounter overhaul, phase E1): search, filters by
  * location (a place includes everything inside it), status (played or not)
- * and tags, and sorting by last change, name or last played. Each fight is a
+ * and tags, and sorting by last change, name or last played. A fight that was
+ * played stands among the ended ones, so here it shows only when asked for. Each fight is a
  * card (plan 20261221_plan_next_stage/02_interface_polish.md, phase 3) with
  * its strongest opponent, location and difficulty, with Start (surprise
  * first), Edit and Delete.
@@ -33,6 +34,8 @@ import '../../styles/play.css';
 import '../../styles/fight.css';
 
 type Status = 'all' | 'open' | 'played';
+/** Which fights the list opens with */
+const FIRST_STATUS: Status = 'open';
 type Sort = 'changed' | 'name' | 'played';
 
 interface EncounterListProps {
@@ -72,7 +75,7 @@ export default function EncounterList(props: EncounterListProps) {
   const l = t.list;
   const [query, setQuery] = useState('');
   const [place, setPlace] = useState('');
-  const [status, setStatus] = useState<Status>('all');
+  const [status, setStatus] = useState<Status>(FIRST_STATUS);
   const [tag, setTag] = useState('');
   const [sort, setSort] = useState<Sort>('changed');
   const [surprise, setSurprise] = useState<Surprise>('none');
@@ -96,7 +99,8 @@ export default function EncounterList(props: EncounterListProps) {
     const inside = place && graph ? new Set([place, ...descendantIds(graph, place)]) : place ? new Set([place]) : null;
     const list = prepared.filter((item) => {
       const payload = item.payload;
-      if (status === 'open' && payload.playedAt) return false;
+      // One about to start stays in sight, also when it was played before
+      if (status === 'open' && payload.playedAt && item.id !== props.starting) return false;
       if (status === 'played' && !payload.playedAt) return false;
       if (tag && !(payload.tags ?? []).includes(tag)) return false;
       const location = payload.location ? parseWorldRef(payload.location) : null;
@@ -110,13 +114,13 @@ export default function EncounterList(props: EncounterListProps) {
     if (sort === 'played') return list.sort((a, b) => (b.payload.playedAt ?? '').localeCompare(a.payload.playedAt ?? '') || byName(a, b));
     return list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts are fixed for the page
-  }, [prepared, query, place, status, tag, sort, graph, nameOf]);
+  }, [prepared, query, place, status, tag, sort, graph, nameOf, props.starting]);
 
-  const filtered = query.trim() !== '' || place !== '' || status !== 'all' || tag !== '';
+  const filtered = query.trim() !== '' || place !== '' || status !== FIRST_STATUS || tag !== '';
   const reset = () => {
     setQuery('');
     setPlace('');
-    setStatus('all');
+    setStatus(FIRST_STATUS);
     setTag('');
   };
 
@@ -191,12 +195,10 @@ export default function EncounterList(props: EncounterListProps) {
         <p className="text-sm text-fg-muted">{t.noPrepared}</p>
       ) : shown.length === 0 ? (
         <p className="text-sm text-fg-muted">
-          {l.noMatches}{' '}
-          {filtered && (
-            <button type="button" className="realm-details-link" onClick={reset}>
-              {l.reset}
-            </button>
-          )}
+          {filtered ? l.noMatches : l.allPlayed}{' '}
+          <button type="button" className="realm-details-link" onClick={filtered ? reset : () => setStatus('played')}>
+            {filtered ? l.reset : l.showPlayed}
+          </button>
         </p>
       ) : (
         <ul className="realm-fight-grid">
@@ -213,7 +215,7 @@ export default function EncounterList(props: EncounterListProps) {
                 <FightCard
                   id={`prepared-${item.id}`}
                   dictionary={dictionary}
-                  status="prepared"
+                  status={payload.playedAt ? 'played' : 'prepared'}
                   marks={<AiTag lang={props.lang} marked={payload.ai} onRemove={() => props.onRemoveAi(item.id)} />}
                   title={payload.name}
                   place={location && <WorldBreadcrumb graph={graph} id={location} labels={dictionary.world} />}

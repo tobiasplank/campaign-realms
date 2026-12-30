@@ -97,6 +97,8 @@ export function playPatch(before: CharacterPlayState, after: CharacterPlayState)
   const merge: PlayMerge = {};
   const keys = new Set([...Object.keys(before), ...Object.keys(after)]) as Set<keyof CharacterPlayState>;
   for (const key of keys) {
+    // Says on which maximum the damage was counted, so it goes along with that and is no change of its own
+    if (key === 'trackers') continue;
     // No choices are the same as an empty map of them: the first change is one entry, too
     const was: unknown = before[key] ?? (key === 'restChoices' ? {} : undefined);
     const now: unknown = after[key] ?? (key === 'restChoices' ? {} : undefined);
@@ -111,6 +113,7 @@ export function playPatch(before: CharacterPlayState, after: CharacterPlayState)
     }
     patch[key] = now === undefined ? null : now;
   }
+  if ('damage' in patch && after.trackers) patch.trackers = after.trackers;
   return { patch, merge };
 }
 
@@ -247,6 +250,11 @@ const storedRequestWire: Parser<StoredPlayRequest> = obj({
 export async function fetchPlayRequests(characterId: string): Promise<StoredPlayRequest[]> {
   const body = await call(`/api/characters/${characterId}/play-requests`, undefined, looseObject({ requests: arr(storedRequestWire) }));
   return body.requests;
+}
+
+/** Own characters of a campaign with changes of DM roles that wait, in one answer */
+export async function fetchWaitingChanges(campaignId: string): Promise<string[]> {
+  return (await call(`/api/campaigns/${campaignId}/play-requests`, undefined, looseObject({ characters: arr(str) }))).characters;
 }
 
 /** Seals a request under an id of its own */

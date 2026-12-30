@@ -22,6 +22,7 @@ import { useInventoryLedger } from './useInventoryLedger';
 import { useCampaignSheet } from './useCampaignSheet';
 import { useDmChanges } from './useDmChanges';
 import { useReviewRecord, type ReviewRecord } from './useReviewRecord';
+import SheetClosed from './SheetClosed';
 import InspirationPortrait from '../play/InspirationPortrait';
 import XpBar from '../play/XpBar';
 import { PlaySession, PlayableSheet, type PlaySessionValue } from '../play/PlayableSheet';
@@ -56,7 +57,10 @@ import {
   openGrantedSection,
   type ApprovalState,
 } from '../../lib/characters/sharing';
+import { closedSheet, type ClosedSheet } from '../../lib/characters/sheetAccess';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
+import { onCampaignKeysChanged } from '../../lib/realtime/events';
+import { useRealtime } from '../../lib/realtime/useRealtime';
 import { refKey, type ContentSource, type RulesContent } from '../../lib/rules/srd521/content';
 import CampaignRulesGate from './CampaignRulesGate';
 import { CHARACTER_OPTION_KINDS } from '../../lib/campaignContent/characterContent';
@@ -103,8 +107,11 @@ interface Opened {
   outcomes: ReviewRecord['outcomes'];
   /** null: no earlier approval or no comparable snapshot */
   changes: SheetChange[] | null;
+  /** Why the sheet is not open; null when it is */
+  closed: ClosedSheet | null;
 }
 
+const KEY_TABLES = ['campaign_keys'] as const;
 const SRD_REF = /^srd:([a-z-]+):/;
 
 /** Display text of a changed value: content names, rules vocabulary, or the raw key */
@@ -239,13 +246,16 @@ function Review({
   ownerIsDm,
   rules,
   outcomes,
+  confirmed,
+  reloadFailed,
   openChanges,
   reload,
-}: Omit<CharacterReviewProps, 'userId' | 'sources'> & Pick<ReviewRecord, 'outcomes'> & { openChanges: { current: () => string[] }; reload: () => void; identity: Identity; content: RulesContent; dictionary: TranslationDictionary }) {
+}: Omit<CharacterReviewProps, 'userId' | 'sources'> & Pick<ReviewRecord, 'outcomes' | 'confirmed'> & { reloadFailed: boolean; openChanges: { current: () => string[] }; reload: () => void; identity: Identity; content: RulesContent; dictionary: TranslationDictionary }) {
   const t = dictionary.characters.review;
   const target = useMemo(() => approvalTarget(record), [record]);
   const [opened, setOpened] = useState<Opened | null>(null);
   const [failed, setFailed] = useState(false);
+  const [run, setRun] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
 
@@ -267,7 +277,9 @@ function Review({
           approval = await approvalState(target, sheet.plaintext);
           if (approval.kind === 'changed') changes = await approvalDiff(target, approval.approval, sheet.handle, sheet.value);
         }
-        if (active) setOpened({ card, sheet, story, state, approval, outcomes, changes });
+        if (!active) return;
+        setOpened({ card, sheet, story, state, approval, outcomes, changes, closed: sheet.ok ? null : closedSheet(sheet.reason, record.sections.sheet, keys, confirmed) });
+        setFailed(false);
       } catch (err) {
         console.error('[characters] Opening the character failed:', err);
         if (active) setFailed(true);
@@ -276,7 +288,20 @@ function Review({
     return () => {
       active = false;
     };
-  }, [record, outcomes, identity, target]);
+  }, [record, outcomes, confirmed, identity, target, run]);
+  const closed = opened?.closed ?? null;
+  // The key arrives while the page is open
+  const again = useCallback(() => setRun((count) => count + 1), []);
+  useRealtime(record.campaignId, KEY_TABLES, again, { enabled: closed !== null });
+  useEffect(() => onCampaignKeysChanged(record.campaignId, again), [record.campaignId, again]);
+  useEffect(() => {
+    if (closed === 'unsure') reload();
+  }, [closed, reload]);
+  const retry = () => {
+    setFailed(false);
+    again();
+    if (closed !== null) reload();
+  };
 
   const sheetValue = opened?.sheet.ok ? opened.sheet.value : null;
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content, sheetValue?.references), [dictionary, lang, content, sheetValue]);
@@ -342,7 +367,7 @@ function Review({
   const [assigning, setAssigning] = useState(false);
   const closeAssign = useCallback(() => setAssigning(false), []);
 
-  if (failed && !opened) return <Alert tone="danger">{t.locked}</Alert>;
+  if (failed && !opened) return <SheetClosed state="failed" onRetry={retry} dictionary={dictionary} />;
   if (!opened) {
     return (
       <p className="flex items-center justify-center py-16 text-fg-muted">
@@ -653,9 +678,7 @@ function Review({
           />
         </div>
       ) : (
-        <section className="p-5 rounded-xl border border-line realm-surface">
-          <p className="text-sm text-fg-muted">{t.sheetLocked}</p>
-        </section>
+        <SheetClosed state={closed === 'unsure' ? (reloadFailed ? 'failed' : 'loading') : (closed ?? 'loading')} onRetry={retry} dictionary={dictionary} />
       )}
     </div>
   );
@@ -669,6 +692,7 @@ function Review({
       userId={identity.userId}
       opened={{ sheet: sheetValue, story, state: { value: stateOpened.value, handle: stateOpened.handle }, stateDamaged: false }}
       sheet={derived}
+      sheetRevision={opened.sheet.ok ? opened.sheet.handle.revision : null}
       content={content}
       dictionary={dictionary}
       name={name}
@@ -688,7 +712,7 @@ const OTHER_MEMBER_HIDDEN_TABS = ['persona', 'inventory'] as const;
 
 function CharacterReview({ lang, userId, sources, ...initialProps }: CharacterReviewProps) {
   const dictionary = getTranslations(lang);
-  const { record, outcomes, open, reload } = useReviewRecord(initialProps.record, initialProps.isDm);
+  const { record, outcomes, confirmed, failed, open, reload } = useReviewRecord(initialProps.record, initialProps.isDm);
   const props = { ...initialProps, record };
   // Other members don't see what a character carries
   const { campaignPublicId, isDm, modules } = initialProps;
@@ -700,7 +724,7 @@ function CharacterReview({ lang, userId, sources, ...initialProps }: CharacterRe
         <CampaignRulesGate sources={sources} campaignId={props.record.campaignId} characterId={props.record.id} identity={identity} dictionary={dictionary}>
           {(content) => (
             <SheetPapersProvider campaign={papers} characterId={props.record.id} identity={identity} isDm={props.isDm}>
-              <Review {...props} outcomes={outcomes} openChanges={open} reload={reload} lang={lang} identity={identity} content={content} dictionary={dictionary} />
+              <Review {...props} outcomes={outcomes} confirmed={confirmed} reloadFailed={failed} openChanges={open} reload={reload} lang={lang} identity={identity} content={content} dictionary={dictionary} />
             </SheetPapersProvider>
           )}
         </CampaignRulesGate>

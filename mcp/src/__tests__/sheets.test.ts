@@ -15,20 +15,20 @@ describe('character sheets for the assistant', () => {
     const labels = createRulesLabels(await loadTranslations('en'), 'en', srd);
     const play = { ...emptyPlayState(), damage: 3, conditions: ['poisoned' as const], notes: 'Owes the miller 5 gp.' };
     const own = { status: 'complete', notes: '', campaign: null };
-    const text = sheetText({ name: 'Brom', classLabel: 'Fighter 1', speciesLabel: 'Human', build, sheet, content: srd, labels, play, own });
+    const text = sheetText({ name: 'Brom', classLabel: 'Fighter 1', speciesLabel: 'Human', build, sheet, content: srd, labels, play, sheetRevision: 1, own });
     expect(text).toContain('# Brom');
     expect(text).toContain(`Hit points ${sheet.hitPoints.max - 3} of ${sheet.hitPoints.max}`);
     expect(text).toContain('Now: poisoned');
     expect(text).toContain('## Play notes\nOwes the miller 5 gp.');
     expect(text).toContain('in no campaign');
-    const shared = sheetText({ name: 'Brom', classLabel: 'Fighter 1', speciesLabel: 'Human', build, sheet, content: srd, labels, play, own: null });
+    const shared = sheetText({ name: 'Brom', classLabel: 'Fighter 1', speciesLabel: 'Human', build, sheet, content: srd, labels, play, sheetRevision: 1, own: null });
     expect(shared).not.toContain('Play notes');
     expect(shared).not.toContain('Status:');
     expect(shared).not.toContain('Warning:');
-    const hidden = sheetText({ name: 'Brom', classLabel: 'Fighter 1', speciesLabel: 'Human', build, sheet, content: srd, labels, play, own: null, storyHidden: true });
+    const hidden = sheetText({ name: 'Brom', classLabel: 'Fighter 1', speciesLabel: 'Human', build, sheet, content: srd, labels, play, sheetRevision: 1, own: null, storyHidden: true });
     expect(shared).not.toContain('## Story');
     expect(hidden).toContain('Hintergrund für den DM sichtbar');
-    const partial = sheetText({ name: 'Brom', classLabel: 'Fighter 1', speciesLabel: 'Human', build, sheet, content: srd, labels, play, own: null, missing: ['inventory'] });
+    const partial = sheetText({ name: 'Brom', classLabel: 'Fighter 1', speciesLabel: 'Human', build, sheet, content: srd, labels, play, sheetRevision: 1, own: null, missing: ['inventory'] });
     expect(partial).toContain('Warning: The inventory could not be loaded');
   });
 
@@ -38,7 +38,7 @@ describe('character sheets for the assistant', () => {
     const open = { ...fighterBuild(), class: 'srd:class:wizard', choices: { 'class.cantrips': ['srd:spell:light'] } };
     const sheet = deriveCharacterSheet(open, srd);
     const text = sheetText({
-      name: 'Ila', classLabel: 'Wizard 1', speciesLabel: 'Elf', build: open, sheet, content: srd, labels, play: null, own: null,
+      name: 'Ila', classLabel: 'Wizard 1', speciesLabel: 'Elf', build: open, sheet, content: srd, labels, play: null, sheetRevision: 1, own: null,
       holdings: { items: [{ ref: 'srd:item:torch', quantity: 5 }, { name: 'Torn map', quantity: 1 }], coins: { 'srd:gp': 12 } },
     });
     expect(text).toContain(`- ${first} (`);
@@ -62,7 +62,7 @@ describe('character sheets for the assistant', () => {
     ]);
     const labels = createRulesLabels(await loadTranslations('en'), 'en', content);
     const build = { ...fighterBuild(), background: `campaign:${id}@2` };
-    const text = sheetText({ name: 'Brom', classLabel: 'Fighter 1', speciesLabel: 'Human', build, sheet: deriveCharacterSheet(build, content), content, labels, play: null, own: null, holdings: { items: [{ ref: `campaign:${blade}@1`, quantity: 1 }], coins: {} } });
+    const text = sheetText({ name: 'Brom', classLabel: 'Fighter 1', speciesLabel: 'Human', build, sheet: deriveCharacterSheet(build, content), content, labels, play: null, sheetRevision: 1, own: null, holdings: { items: [{ ref: `campaign:${blade}@1`, quantity: 1 }], coins: {} } });
     expect(text).toContain(`- Background: Lamplighter [campaign:${id}@3]`);
     expect(text).toContain(`1x Ash Blade [campaign:${blade}@2]`);
     expect(text).not.toContain(`${id}@2`);
@@ -72,7 +72,7 @@ describe('character sheets for the assistant', () => {
     const labels = createRulesLabels(await loadTranslations('en'), 'en', srd);
     const build = fighterBuild();
     const final = { ...build, backgroundBonus: {}, abilities: { method: 'manual' as const, base: { ...build.abilities!.base, str: 20 }, final: true as const } };
-    const text = sheetText({ name: 'Brom', classLabel: 'Fighter 1', speciesLabel: 'Human', build: final, sheet: deriveCharacterSheet(final, srd), content: srd, labels, play: null, own: null });
+    const text = sheetText({ name: 'Brom', classLabel: 'Fighter 1', speciesLabel: 'Human', build: final, sheet: deriveCharacterSheet(final, srd), content: srd, labels, play: null, sheetRevision: 1, own: null });
     expect(text).toContain('final scores');
     expect(text).toContain('(str) 20 = base 20;');
   });

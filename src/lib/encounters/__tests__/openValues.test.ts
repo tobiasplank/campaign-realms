@@ -49,10 +49,10 @@ vi.mock('../../characters/sharing', async (original) => ({
   openGrantedSection: async (_id: string, section: string) => ({ ok: true, value: section === 'card' ? { name: 'Hero' } : sheet.play, handle: { key: new Uint8Array(32), keyVersion: 1, revision: 4 } }),
 }));
 const limits = vi.hoisted(() => ({ maxHp: 20, conModifier: 0, slots: [0, 0, 0, 0, 0, 0, 0, 0, 0], pact: null, hitDice: [], uses: [], freeCasts: [] }));
-vi.mock('../initiative', () => ({ loadCharacterSheets: async () => new Map([[HERO, { sheet: {}, content: {} }]]) }));
-vi.mock('../../play/state', async (original) => ({ ...(await original<object>()), playLimits: () => limits }));
+vi.mock('../initiative', () => ({ loadCharacterSheets: async () => new Map([[HERO, { sheet: {}, content: {}, revision: 4 }]]) }));
+vi.mock('../../play/state', async (original) => ({ ...(await original<object>()), playLimits: (_sheet: unknown, _content: unknown, sheet: number) => ({ ...limits, sheet }) }));
 
-import { changedSince, handOverOpenValues } from '../openValues';
+import { changedSince, handOverOpenValues, loadPeople } from '../openValues';
 
 const input = { campaignId: 'c', keys: {} as CampaignKeys, identity: {} as Identity, sources: [] };
 const fight = (id: string, hour: number) => ({ id, startedAt: at(hour), endedAt: at(hour + 1), tracked: true });
@@ -68,6 +68,11 @@ describe('open values when the next fight starts', () => {
     server.missing = new Map([['new', [HERO]], ['old', [HERO]]]);
     expect(await handOverOpenValues(input)).toBeNull();
     expect(server.handed).toEqual(['old:hero', 'new:hero']);
+  });
+
+  it('count the damage of a sheet that lost hit points since on its new maximum', async () => {
+    sheet.play = { ...emptyPlayState(), damage: 25, trackers: { maxHp: 30, sheet: 3 } };
+    expect((await loadPeople(input, fight('new', 20), [HERO])).get(HERO)?.values?.result).toMatchObject({ now: { hp: 5 }, hpMax: 20 });
   });
 
   it('go to the sheet of a character that was taken out of the fight, unless that was before its damage counted', async () => {

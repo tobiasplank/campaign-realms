@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "encounters": "patch" },
+  "summary": "Keep the hit point maximum together with the damage when two devices of a player bring their changes together"
+}

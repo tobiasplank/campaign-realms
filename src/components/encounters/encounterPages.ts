@@ -50,8 +50,14 @@ export interface EncountersAppProps {
   maps: boolean;
 }
 
+/** The characters of the page, which stay up to date while it is open (LiveCharacters.tsx) */
+export type HeldCharacters = Pick<EncountersAppProps, 'records' | 'ownRecords'>;
+
 /** Props of a page once the reader's identity is open */
 export type OpenEncountersProps = EncountersAppProps & { identity: Identity; dictionary: TranslationDictionary };
+
+/** The encounter the wizard is open for (`?encounter=`) */
+export const ENCOUNTER_PARAM = 'encounter';
 
 export const fightHref = (base: string) => `${base}/fight`;
 export const listHref = (base: string) => `${base}/encounters`;

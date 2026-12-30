@@ -21,7 +21,7 @@ import { readsWhole } from '../../lib/encounters/client';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { ownImages, PARTICIPANT_LABEL_MAX, participantKey, type EncounterPayload, type PreparedParticipant } from '../../lib/encounters/prepared';
 import { DEFAULT_PURSUIT } from '../../lib/encounters/pursuit';
-import { deletePreparedEncounter, loadEncounterSources, loadPreparedEncounters, savePreparedEncounter, sourceKey, type EncounterSources, type OpenEncounter } from '../../lib/encounters/sources';
+import { deletePreparedEncounter, loadEncounterSources, loadPreparedEncounters, savePreparedEncounter, sourceKey, withStored, type EncounterSources, type OpenEncounter } from '../../lib/encounters/sources';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
 import { useRunningFight } from '../../lib/encounters/useRunningFight';
 import { useRealtime } from '../../lib/realtime/useRealtime';
@@ -34,7 +34,7 @@ import { fightParam, parseFightParam } from '../../lib/world/secret';
 import type { LootFight } from '../../lib/items/lootPrefill';
 import { usePartyData } from '../campaign/workspace/usePartyData';
 import { useWorldGraph } from '../world/useWorldGraph';
-import { fightHref, historyHref, listHref, type OpenEncountersProps } from './encounterPages';
+import { ENCOUNTER_PARAM, fightHref, historyHref, listHref, type OpenEncountersProps } from './encounterPages';
 import { EncounterList, EncounterRun, EncounterSummary, PausedFights } from './laterViews';
 import { addEndMark, readMarks } from './endMarks';
 import LoadFailed from './LoadFailed';
@@ -69,8 +69,6 @@ const PREPARED_TABLES = ['campaign_content'] as const;
 
 /** What the DM page shows besides the list: the wizard for a new, an existing or a quick encounter (`?encounter=`) */
 type Editing = { id: string | null } | { quick: true; extra?: PreparedParticipant; pursuit?: true } | null;
-
-const ENCOUNTER_PARAM = 'encounter';
 
 function editingFromUrl(): Editing {
   if (typeof window === 'undefined') return null;
@@ -207,7 +205,9 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
     setBusy(true);
     try {
       const stored = editing.id ? prepared?.find((item) => item.id === editing.id) : undefined;
-      await savePreparedEncounter(props.campaignId, payload, stored ?? null, keys, identity);
+      const saved = await savePreparedEncounter(props.campaignId, payload, stored ?? null, keys, identity);
+      // At once, not with the reload: whoever starts it right away gets what was just saved
+      setPrepared((list) => withStored(list ?? [], saved));
       // Images the encounter no longer needs leave the storage
       const kept = new Set(ownImages(payload));
       for (const path of stored ? ownImages(stored.payload) : []) if (!kept.has(path)) void deleteWikiImage(path);
@@ -461,7 +461,8 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         onRemoveAi={async (id) => {
           const stored = prepared?.find((item) => item.id === id);
           if (!stored || !keys) return;
-          await savePreparedEncounter(props.campaignId, { ...stored.payload, ai: false }, stored, keys, identity);
+          const saved = await savePreparedEncounter(props.campaignId, { ...stored.payload, ai: false }, stored, keys, identity);
+          setPrepared((list) => withStored(list ?? [], saved));
           reload();
         }}
         onStartOpen={(id) => setStarting(starting === id ? null : id)}
