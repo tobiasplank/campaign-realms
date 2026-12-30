@@ -60,7 +60,7 @@ export default function DayBar({ now, minutes, next, onDay, onChangeNow, rest, t
   const time = clockText(now);
   const label = formatMessage(t.now, { time });
   return (
-    <div className="realm-day" role="group" aria-label={formatMessage(t.dayBar, { now: formatMessage(t.clock, { time }), rest })}>
+    <div className="realm-day" role="group" aria-label={formatMessage(t.dayBar, { now: formatMessage(t.clock, { time }), rest }).trim()}>
       <div className="realm-day__track" data-next={next || undefined}>
         <Day orb={now} t={t} hidden={next}>
           <span className="realm-day__past" style={{ width: share(now) }} />

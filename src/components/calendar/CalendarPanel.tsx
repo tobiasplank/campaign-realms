@@ -7,10 +7,12 @@ import { useEffect, useMemo, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
+import { later } from '../base/Later';
 import NumberField from '../base/NumberField';
 import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
 import { useCalendar } from './useCalendar';
+import type { Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
@@ -40,9 +42,11 @@ interface CalendarPanelProps {
   keys: CampaignKeys;
   identity: Identity;
   isDm: boolean;
-  lang: string;
+  lang: Locale;
   labels: Labels;
 }
+
+const GameTime = later(() => import('../rests/GameTime'));
 
 export default function CalendarPanel(props: CalendarPanelProps) {
   const { labels: t } = props;
@@ -82,15 +86,22 @@ export default function CalendarPanel(props: CalendarPanelProps) {
     );
   }
 
+  // Without a calendar the row holds nothing but the time
+  const saveTime = (time: number) => store({ ...(clock?.payload ?? { ...defaultCalendar(props.lang), clockOnly: true as const }), time }, clock ?? null);
+  const gameTime = <GameTime lang={props.lang} time={clock?.payload.time} isDm={props.isDm} busy={busy} onTime={saveTime} />;
+
   if (calendar === null) {
     return (
-      <div className="space-y-3 rounded-xl border border-line realm-surface p-5">
-        <p className="text-sm text-fg-secondary">{props.isDm ? t.emptyDm : t.empty}</p>
-        {props.isDm && (
-          <Button variant="primary" icon="calendar" onClick={() => setEditing(true)}>
-            {t.setUp}
-          </Button>
-        )}
+      <div className="space-y-4">
+        <div className="space-y-3 rounded-xl border border-line realm-surface p-5">
+          <p className="text-sm text-fg-secondary">{props.isDm ? t.emptyDm : t.empty}</p>
+          {props.isDm && (
+            <Button variant="primary" icon="calendar" onClick={() => setEditing(true)}>
+              {t.setUp}
+            </Button>
+          )}
+        </div>
+        {gameTime}
       </div>
     );
   }
@@ -128,6 +139,7 @@ export default function CalendarPanel(props: CalendarPanelProps) {
           </div>
         )}
       </section>
+      {gameTime}
       <MonthView calendar={payload} labels={t} onPick={props.isDm && !busy ? moveTo : undefined} />
     </div>
   );

@@ -3,7 +3,7 @@
  * in the game, the length and who comes along; players see it change and say
  * that they are ready.
  */
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
 import Dialog from '../base/Dialog';
@@ -17,8 +17,9 @@ import '../../i18n/parts/rests';
 import { DAY_MINUTES } from '../../lib/calendar';
 import { REST_MINUTES, addMinutes, dayPartOf, restOfLength, type GameMoment } from '../../lib/calendar/time';
 import { resting, type OpenRest } from '../../lib/rests/openRest';
+import { loadRestNpcs, restNpcs, travelsAlong, type RestNpc } from '../../lib/rests/npcs';
 import { placeByDm, placeOwn } from '../../lib/rests/publish';
-import { RestChanged, sendRestAction } from '../../lib/rests/wire';
+import { RestChanged, fetchRests, sendRestAction } from '../../lib/rests/wire';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import DayBar, { useShownDay } from './DayBar';
@@ -51,11 +52,36 @@ export default function RestPreparing({ lang, campaignId, keys, identity, isDm, 
   const parties = usePartyData(campaignId, identity, lang);
   const [next, setNext] = useShownDay(crossesMidnight(plan));
   const kind = restOfLength(plan.minutes);
-  const characters = resting(rest);
+  const characters = useMemo(() => resting(rest), [rest]);
   const ready = characters.filter(({ place }) => place !== 'waiting').length;
   const mine = characters.filter(({ characterId }) => own.some(({ id }) => id === characterId));
   const allReady = mine.length > 0 && mine.every(({ place }) => place === 'ready');
   const reader = { campaignId, keys, identity };
+  /** DM roles only: players never learn that an NPC is with them */
+  const [npcs, setNpcs] = useState<readonly RestNpc[]>([]);
+  const [staying, setStaying] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (!isDm) return;
+    let active = true;
+    loadRestNpcs(campaignId, keys, identity)
+      .then((loaded) => active && setNpcs(loaded))
+      .catch((err: unknown) => console.error('[rests] Loading the NPCs failed:', err));
+    return () => {
+      active = false;
+    };
+  }, [isDm, campaignId, keys, identity]);
+  const companions = useMemo(() => {
+    const along = travelsAlong(parties.parties, parties.memberships, plan.party, new Set(characters.map(({ characterId }) => characterId)));
+    return npcs.filter(({ id }) => along.has(id));
+  }, [npcs, parties.parties, parties.memberships, plan.party, characters]);
+  const along = companions.filter(({ id }) => !staying.has(id));
+  const restCompanions = async () => {
+    if (along.length === 0) return;
+    const { last } = await fetchRests(campaignId);
+    const at = last?.id === rest.id && last.startedAt ? Date.parse(last.startedAt) : null;
+    const failed = at === null ? along.length : await restNpcs(campaignId, along.map(({ id }) => id), { id: rest.id, at, minutes: plan.minutes }, keys, identity);
+    if (failed > 0) throw new Error(`${failed} not stored`);
+  };
 
   const step = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -84,6 +110,10 @@ export default function RestPreparing({ lang, campaignId, keys, identity, isDm, 
         console.error('[rests] Moving the time in the game on failed:', err);
         showToast(t.clockFailed, 'danger');
       }),
+      restCompanions().catch((err: unknown) => {
+        console.error('[rests] The NPCs could not rest:', err);
+        showToast(t.npcs.failed, 'danger');
+      }),
       onReload(),
     ]);
   };
@@ -107,7 +137,7 @@ export default function RestPreparing({ lang, campaignId, keys, identity, isDm, 
   const span = kind ? spanText(plan, dates, lang, t) : plan.minutes > REST_MINUTES.max ? t.tooLong : t.tooShort;
   const partyOf = (characterId: string) => parties.memberships.some((membership) => membership.partyId === plan.party && membership.characterId === characterId && membership.status === 'active');
   const all = people?.filter(({ id }) => !plan.party || partyOf(id)) ?? [];
-  const groups = parties.parties.filter((party) => parties.memberships.some((membership) => membership.partyId === party.id && membership.status === 'active'));
+  const groups = parties.parties.filter((party) => party.cast === 'pc' && parties.memberships.some((membership) => membership.partyId === party.id && membership.status === 'active'));
 
   return (
     <Dialog open={open} size="lg" title={title} description={next ? t.intoNextDay : t.dayParts[dayPartOf(plan.from.time)]} onClose={onClose} closeLabel={t.close}>
@@ -133,6 +163,7 @@ export default function RestPreparing({ lang, campaignId, keys, identity, isDm, 
               <RestList characters={characters} people={people} minutes={plan.minutes} lang={lang} dictionary={dictionary} />
               {isDm ? (
                 <>
+                  {along.length > 0 && <p className="text-sm text-fg-secondary">{formatMessage(t.npcs.along, { names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(along.map(({ name }) => name ?? t.unnamed)) })}</p>}
                   {adding && (
                     <div className="realm-surface space-y-3 px-4 py-3">
                       {groups.length > 1 && (
@@ -150,6 +181,14 @@ export default function RestPreparing({ lang, campaignId, keys, identity, isDm, 
                         <Checkbox key={id} label={card?.name ?? t.unnamed} checked={characters.some(({ characterId }) => characterId === id)} onChange={(along) => void step(() => placeByDm(reader, rest, record, along))} />
                       ))}
                       <p className="text-2xs text-fg-muted">{t.addHint}</p>
+                      {companions.map(({ id, name }) => (
+                        <Checkbox
+                          key={id}
+                          label={formatMessage(t.npcs.one, { name: name ?? t.unnamed })}
+                          checked={!staying.has(id)}
+                          onChange={(rests) => setStaying((now) => new Set(rests ? [...now].filter((other) => other !== id) : [...now, id]))}
+                        />
+                      ))}
                     </div>
                   )}
                   <div className="flex flex-wrap items-center justify-between gap-3">
