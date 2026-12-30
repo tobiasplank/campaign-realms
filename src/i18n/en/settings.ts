@@ -201,7 +201,6 @@ export const texts = {
       open: "Your vault is open",
       openHint: "In this browser, for 12 hours at most",
       locked: "Your vault is closed",
-      lockedHint: "Unlock it to see your fingerprint and to create new words.",
       words: "Your 12 words",
       wordsText: "They open the vault if you forget the vault password. If you lost them or someone may have seen them, create new ones. The old ones then no longer count.",
       renew: "Create new words",

@@ -203,7 +203,6 @@ export const texts: typeof english = {
       open: "Dein Tresor ist offen",
       openHint: "In diesem Browser, höchstens 12 Stunden",
       locked: "Dein Tresor ist zu",
-      lockedHint: "Entsperre ihn, um deinen Fingerabdruck zu sehen und neue Wörter zu erstellen.",
       words: "Deine 12 Wörter",
       wordsText: "Sie öffnen den Tresor, falls du das Tresor-Passwort vergisst. Hast du sie verloren oder könnte sie jemand gesehen haben, erstelle neue. Die alten gelten dann nicht mehr.",
       renew: "Neue Wörter erstellen",

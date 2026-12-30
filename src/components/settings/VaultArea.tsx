@@ -130,7 +130,7 @@ export default function VaultArea({ lang, userId, passwordLabels, about, next, s
               <>
                 <span className="realm-settings-rows__words">
                   {identity ? t.open : t.locked}
-                  <span className="realm-settings-rows__detail">{identity ? t.openHint : t.lockedHint}</span>
+                  {identity && <span className="realm-settings-rows__detail">{t.openHint}</span>}
                 </span>
                 <Icon name={identity ? 'lock-open' : 'lock'} size="1.25rem" />
               </>

@@ -37,7 +37,7 @@ export default function ColorPreview({ lang, own, mode, shownNarrow }: ColorPrev
       <div className="realm-mixer__row">
         <svg viewBox={SEAL_VIEW_BOX} width={34} height={34} className="realm-brand-seal shrink-0" aria-hidden="true">
           {SEAL.map(({ d, tone, transform }) => (
-            <path key={d} data-tone={tone} fillRule="evenodd" transform={transform} d={d} />
+            <path key={`${tone}${d}`} data-tone={tone} fillRule="evenodd" transform={transform} d={d} />
           ))}
         </svg>
         <Mark>{2}</Mark>
@@ -50,7 +50,7 @@ export default function ColorPreview({ lang, own, mode, shownNarrow }: ColorPrev
         <Mark>{1}</Mark>
       </p>
       <p className="mt-1 text-sm">
-        {t.sampleRoll} <b className="text-accent">17</b>
+        {t.sampleRoll} <b className="realm-mixer__value">17</b>
       </p>
       <div className="realm-mixer__row mt-3">
         <span className="realm-btn realm-btn--primary">{t.sampleButton}</span>
@@ -64,7 +64,7 @@ export default function ColorPreview({ lang, own, mode, shownNarrow }: ColorPrev
           <b className="ml-auto">{formatMessage(t.sampleXpValue, { value: number.format(XP.value), all: number.format(XP.all) })}</b>
         </div>
         <span className="realm-mixer__bar" />
-        <div className="realm-mixer__row mt-2">
+        <div className="realm-mixer__row mt-2" data-line="">
           {t.sampleSwitch}
           <Mark>{1}</Mark>
           <span className="ml-auto" />

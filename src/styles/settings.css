@@ -93,6 +93,8 @@
     display: grid;
     grid-template-columns: 11rem minmax(0, 1fr);
     gap: 2.5rem;
+    /* What is written begins where the painting ends */
+    margin-top: 3.5rem;
   }
 
   .realm-settings:not([data-list]) .realm-settings__nav {
@@ -423,6 +425,8 @@
 }
 
 .realm-mixer__title small {
+  font-family: var(--font-sans);
+  font-weight: 500;
   font-size: var(--text-xs);
   color: var(--realm-ink-soft);
 }
@@ -472,7 +476,7 @@
 .realm-mixer__preview {
   position: relative;
   isolation: isolate;
-  padding: 1.25rem 1.25rem 1.5rem;
+  padding: 1.75rem 1.625rem 2rem;
   background: var(--realm-ground);
   color: var(--realm-ink);
   mask: var(--realm-picture-edge);
@@ -485,7 +489,7 @@
   width: 78%;
   height: 72%;
   object-fit: cover;
-  mask: linear-gradient(90deg, transparent, #000 60%), linear-gradient(#000 50%, transparent);
+  mask: linear-gradient(90deg, transparent 22%, #000 85%), linear-gradient(#000 45%, transparent 95%);
   mask-composite: intersect;
 }
 
@@ -494,6 +498,14 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.375rem 0.625rem;
+}
+
+.realm-mixer__row[data-line] {
+  flex-wrap: nowrap;
+}
+
+.realm-mixer__value {
+  color: var(--realm-lamp);
 }
 
 .realm-mixer__well {
@@ -548,6 +560,14 @@
     order: -1;
   }
 
+  .realm-mixer__preview {
+    padding-inline: 1.25rem;
+  }
+
+  .realm-mixer__row {
+    gap: 0.25rem 0.375rem;
+  }
+
   .realm-mixer__preview[data-hidden-narrow] {
     display: none;
   }
@@ -577,7 +597,7 @@
     grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
   }
 
-  .realm-mixer__narrow {
+  .realm-mixer .realm-mixer__narrow {
     display: none;
   }
 }

@@ -795,6 +795,10 @@
   margin: -0.5rem -0.25rem 0 -0.75rem;
 }
 
+.realm-page__back + div {
+  flex-basis: 100%;
+}
+
 .realm-page__title:has(.realm-page__back) {
   align-content: space-between;
 }
