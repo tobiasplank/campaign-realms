@@ -42,6 +42,7 @@ interface NewPasswordProps {
 }
 
 type State = 'open' | 'met' | 'later';
+const Mark = ({ state }: { state: State }) => <span className="realm-pass-needs__mark">{state === 'met' && <Icon name="check" />}</span>;
 /** More reasons at once help nobody */
 const REASONS_MAX = 3;
 
@@ -151,12 +152,18 @@ export default function NewPassword({ kind, labels, passwordLabel, confirmLabel,
 
   const reasons = reasonsOf(check);
   const reasonText = ({ kind: why, part }: Pattern) => formatMessage(labels.why[why], { part });
+  /** A red point never stands without its reason */
+  const whyGuessed = (): string[] => {
+    if (!password) return [labels.untyped];
+    if (!check.patterns) return check.tooLong ? [] : [labels.checking];
+    return reasons.length > 0 || check.patterns.length === 0 ? reasons.map(reasonText) : [labels.tooShort];
+  };
   const needs: { key: string; text: string; state: State; why?: string[] }[] = [
-    { key: 'length', text: formatMessage(labels.length, { min }), state: check.length ? 'met' : 'open', why: check.tooLong ? [labels.tooLong] : undefined },
+    { key: 'length', text: formatMessage(labels.length, { min }), state: check.length && !check.tooLong ? 'met' : 'open', why: check.tooLong ? [labels.tooLong] : undefined },
     { key: 'letters', text: labels.letters, state: check.letters ? 'met' : 'open' },
     { key: 'digit', text: labels.digit, state: check.digit ? 'met' : 'open' },
     { key: 'special', text: labels.special, state: check.special ? 'met' : 'open' },
-    { key: 'patterns', text: labels.patterns, state: check.patterns?.length === 0 ? 'met' : 'open', why: reasons.map(reasonText) },
+    { key: 'patterns', text: labels.patterns, state: check.patterns?.length === 0 ? 'met' : 'open', why: whyGuessed() },
     ...(replaces ? [{ key: 'used', text: labels.used, state: 'later' as const }] : []),
   ];
   const judged = needs.filter((need) => need.state !== 'later');
@@ -174,6 +181,7 @@ export default function NewPassword({ kind, labels, passwordLabel, confirmLabel,
     if (password && !common) void readWords();
   }, [password, common, readWords]);
 
+  const isSame = password !== '' && password === confirm;
   const type = (next: string) => {
     setPassword(next);
     setProposed(null);
@@ -197,7 +205,7 @@ export default function NewPassword({ kind, labels, passwordLabel, confirmLabel,
   const shown = problem ?? (error ? { field: 'password' as const, text: error } : null);
   const below = (field: 'password' | 'confirm') => (shown?.field === field ? shown.text : null);
   return (
-    <div ref={root} className="space-y-4">
+    <div ref={root} className="space-y-4" onFocus={() => void (common ?? readWords())}>
       <TextField type="password" label={passwordLabel} field="password" value={password} onChange={type} autoComplete="new-password" error={below('password')} required />
       <div>
         <p id={listId} className="sr-only">
@@ -206,7 +214,7 @@ export default function NewPassword({ kind, labels, passwordLabel, confirmLabel,
         <ul className="realm-pass-needs" aria-labelledby={listId}>
           {needs.map(({ key, text, state, why }) => (
             <li key={key} className="realm-pass-needs__item" data-state={state}>
-              <span className="realm-pass-needs__mark">{state === 'met' && <Icon name="check" />}</span>
+              <Mark state={state} />
               <div>
                 {text}
                 {state !== 'later' && <span className="sr-only"> {state === 'met' ? labels.met : labels.open}</span>}
@@ -224,7 +232,7 @@ export default function NewPassword({ kind, labels, passwordLabel, confirmLabel,
         </p>
       </div>
       {proposed ? (
-        <div className="realm-pass-proposed">
+        <div className="realm-surface realm-pass-proposed">
           <code className="realm-pass-proposed__text">{proposed}</code>
           <div className="realm-pass-proposed__ways">
             <Button size="sm" icon="copy" onClick={() => void copy(proposed)}>
@@ -234,26 +242,35 @@ export default function NewPassword({ kind, labels, passwordLabel, confirmLabel,
               {labels.another}
             </Button>
           </div>
-          <p className="text-2xs text-fg-muted">{labels.proposedHint}</p>
+          <p className="text-xs text-fg-secondary">{labels.proposedHint}</p>
         </div>
       ) : (
-        <Button size="sm" icon="dices" onClick={() => void propose()}>
+        <Button size="sm" icon="dices" className="-ml-2.5" onClick={() => void propose()}>
           {labels.propose}
         </Button>
       )}
-      <TextField
-        type="password"
-        label={confirmLabel}
-        field="confirm"
-        value={confirm}
-        onChange={(next) => {
-          setConfirm(next);
-          setProblem(null);
-        }}
-        autoComplete="new-password"
-        error={below('confirm')}
-        required
-      />
+      <div className="space-y-2">
+        <TextField
+          type="password"
+          label={confirmLabel}
+          field="confirm"
+          value={confirm}
+          onChange={(next) => {
+            setConfirm(next);
+            setProblem(null);
+          }}
+          autoComplete="new-password"
+          error={below('confirm')}
+          required
+        />
+        {/* The field's own error says the same */}
+        {!below('confirm') && (
+          <p className="realm-pass-needs realm-pass-needs__item" data-state={isSame ? 'met' : 'open'} role="status">
+            <Mark state={isSame ? 'met' : 'open'} />
+            {isSame ? labels.same : labels.notSame}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
