@@ -28,5 +28,12 @@
     "en": "You find NPCs under “Players & characters” in the tab “NPCs”. “New NPC” only asks for a name, role and picture, everything else you write on the page of the NPC. If you give it a stat block, it gets the matching weapons and armor. Players see an NPC once you reveal it, and never your notes for DMs. If the creature an NPC came from changes later, its page tells you, shows the differences and takes the new values over if you like.",
     "de": "NPCs findest du unter „Spieler & Charaktere“ im Reiter „NPCs“. „Neuer NPC“ fragt nur nach Name, Rolle und Bild, alles Weitere schreibst du auf der Seite des NPC. Gibst du ihm einen Werteblock, bekommt er die passenden Waffen und Rüstungen. Spieler sehen einen NPC erst, wenn du ihn aufdeckst, und nie deine Notizen für DMs. Ändert sich später die Vorlage, aus der ein NPC entstanden ist, sagt dir seine Seite Bescheid, zeigt die Unterschiede und übernimmt die neuen Werte, wenn du möchtest."
   },
-  "art": "empty-characters"
+  "image": {
+    "en": "/releases/20261230-npcs-like-characters/npc-en.webp",
+    "de": "/releases/20261230-npcs-like-characters/npc-de.webp"
+  },
+  "alt": {
+    "en": "The page of the NPC Garrick Holm with picture, Armor Class, hit points, further values and the buttons for resting",
+    "de": "Die Seite des NPCs Garrick Holm mit Bild, Rüstungsklasse, Trefferpunkten, weiteren Werten und den Knöpfen für die Rast"
+  }
 }
