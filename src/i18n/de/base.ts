@@ -18,6 +18,7 @@ export const texts: typeof english = {
     noMatches: "Nichts passt zu deiner Suche.",
     options: "Optionen",
     required: "Pflichtfeld",
+    showPassword: "Passwort anzeigen",
     back: "Zurück",
     backTo: "Zurück zu {page}",
     clearSearch: "Suche leeren",
@@ -25,7 +26,7 @@ export const texts: typeof english = {
     details: "Details",
     save: "Speichern",
     cancel: "Abbrechen",
-    houseRule: "Hausregel",
+    houseRule: "Homebrew",
     alreadyDecided: "Darüber wurde inzwischen schon entschieden.",
     nameUnread: "Der Name ließ sich nicht laden. Lade die Seite neu, dann kannst du entscheiden.",
     tables: {

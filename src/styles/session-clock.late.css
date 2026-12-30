@@ -87,7 +87,13 @@
   outline-offset: -2px;
 }
 
-@media (max-width: 80rem) {
+/* No room for it in the header (fitHeader, src/lib/ui/campaignMenu.ts) */
+[data-tight~="clock"] .realm-head-clock__wide,
+[data-tight~="time"] .realm-head-clock > span {
+  display: none;
+}
+
+@media (max-width: 68.74rem) {
   .realm-head-clock__wide {
     display: none;
   }

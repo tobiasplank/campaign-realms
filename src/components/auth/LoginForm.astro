@@ -68,7 +68,8 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
 <div id="login-texts" data-messages={pageTexts} hidden></div>
 
 <script>
-    import { apiFetch } from '../../lib/api/request';
+  import { apiFetch } from '../../lib/api/request';
+  import { hideAlert, showAlert } from '../../lib/ui/alert';
   import { pageMessages } from '../../lib/ui/pageMessages';
 
   const texts = pageMessages('login-texts');
@@ -79,21 +80,8 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
   const submitBtn = document.getElementById('login-form-submit-btn') as HTMLButtonElement | null;
   const btnText = document.getElementById('login-form-btn-text');
   const btnLoading = document.getElementById('login-form-btn-loading');
-  const errorAlert = document.getElementById('login-form-error-alert');
-  const errorText = document.getElementById('login-form-error-text');
 
-  function showError(msgKey: string) {
-    if (errorAlert && errorText) {
-      errorText.textContent = texts[msgKey] ?? texts.unknownError;
-      errorAlert.classList.remove('hidden');
-    }
-  }
-
-  function hideError() {
-    if (errorAlert) {
-      errorAlert.classList.add('hidden');
-    }
-  }
+  const showError = (key: string) => showAlert('login-form-error-alert', texts[key] ?? texts.unknownError, 'danger');
 
   function setLoading(loading: boolean) {
     if (submitBtn) {
@@ -115,7 +103,7 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
   if (form) {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      hideError();
+      hideAlert('login-form-error-alert');
       setLoading(true);
 
       const formData = new FormData(form);

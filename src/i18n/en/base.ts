@@ -16,6 +16,7 @@ export const texts = {
     noMatches: "Nothing matches your search.",
     options: "Options",
     required: "Required",
+    showPassword: "Show password",
     back: "Back",
     backTo: "Back to {page}",
     clearSearch: "Clear search",

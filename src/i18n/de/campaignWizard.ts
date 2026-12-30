@@ -21,7 +21,7 @@ export const texts: typeof english = {
       crowns: "Kronen",
       currencies: "Währungen",
       itemConditions: "Gegenstandszustände",
-      houseRule: "Hausregel",
+      houseRule: "Homebrew",
     },
     deletion: {
       title: "Gefahrenzone: Kampagne löschen",
