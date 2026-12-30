@@ -1012,7 +1012,7 @@
 }
 
 .realm-toast[data-stacked] .realm-alert__message {
-  flex-basis: calc(100% - 5rem);
+  flex-basis: calc(100% - 7rem);
 }
 
 .realm-toast[data-stacked] .realm-toast__action {

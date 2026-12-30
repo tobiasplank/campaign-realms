@@ -69,7 +69,14 @@ export default function TablePill({ lang, userId, campaignId, tableHref }: Props
   useRealtime(campaignId, TABLES, () => void load(), { enabled: identity !== null, throttleMs: 1000 });
 
   const [place] = useState(() => document.querySelector('[data-live]'));
-  if (!shown || hidden === markOf(shown)) return null;
+  const told = shown && hidden !== markOf(shown);
+  // Said once: the words stay the same while the DM leafs through an album
+  const spoken = (
+    <p className="sr-only" aria-live="polite">
+      {told ? t.text : ''}
+    </p>
+  );
+  if (!told) return spoken;
   const hide = () => {
     window.sessionStorage.setItem(HIDDEN_KEY, markOf(shown));
     setHidden(markOf(shown));
@@ -78,7 +85,7 @@ export default function TablePill({ lang, userId, campaignId, tableHref }: Props
     <aside className="realm-live" data-table aria-label={t.label}>
       <a className="realm-live__link" href={tableHref} title={shown.line}>
         <Icon name="eye" className="shrink-0" />
-        <span className="min-w-0 truncate" aria-live="polite">
+        <span className="min-w-0 truncate">
           <span className="realm-live__long">{t.text}</span>
           <span className="realm-live__short">{t.look}</span>
         </span>
@@ -89,5 +96,10 @@ export default function TablePill({ lang, userId, campaignId, tableHref }: Props
       </button>
     </aside>
   );
-  return place ? createPortal(strip, place) : strip;
+  return (
+    <>
+      {spoken}
+      {place ? createPortal(strip, place) : strip}
+    </>
+  );
 }

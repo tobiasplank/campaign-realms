@@ -10,8 +10,8 @@
 /** The window the owner looks at goes first, so the toast stands there */
 export const START_MS = 1_000;
 export const HIDDEN_START_MS = 3_000;
-/** After a try, or while another page has the character; the last one repeats */
-export const AGAIN_MS = [10_000, 30_000, 120_000, 300_000] as const;
+/** After a try, or while another page has the character; the first one is short because a page being left lets go of it at once; the last one repeats */
+export const AGAIN_MS = [2_000, 10_000, 30_000, 120_000, 300_000] as const;
 
 interface WaitingChanges {
   /** Asks the server whether changes wait */
