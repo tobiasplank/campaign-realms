@@ -26,6 +26,7 @@ import { featureDescription, type RulesLabels } from '../labels';
 import SearchAlias from './SearchAlias';
 import TraitActions from './TraitActions';
 import { searchId, useSearchFilter, useSearchModule } from './searchContext';
+import { sneakOf } from '../../../lib/play/sneakAttack';
 import { STANDARD_ACTIONS, type StandardAction } from '../../../lib/play/standardActions';
 import { compareLabels } from '../../../lib/ui/collate';
 import '../../../styles/play.css';
@@ -64,6 +65,12 @@ export default function ActionsTab({ sheet, content, labels, dictionary, roller,
     const feature = sheet.features.find((entry) => entry.key === own) ?? sheet.features.find((entry) => own.startsWith(`${entry.key}-`)) ?? sheet.features.find((entry) => `${entry.key}s` === use.key) ?? sheet.features.find((entry) => labels.text(content.get(entry.source, entry.ref)?.name) === name);
     return feature ? featureDescription(feature, content, labels) : '';
   };
+  // Sneak Attack takes the weapon's damage type, so no grant holds it
+  const sneak = sneakOf(sheet, content);
+  const extraDamage = [
+    ...(sneak ? [{ name: labels.text(sneak.name), dice: sneak.dice, type: t.weaponDamage, when: t.sneakWhen, once: true }] : []),
+    ...(sheet.traits?.extraDamage ?? []).map((damage) => ({ name: labels.text(damage.name), dice: damage.dice, type: dictionary.vocabulary.damageTypes[damage.damageType], when: damage.when ? labels.text(damage.when) : null, once: damage.oncePerTurn === true })),
+  ];
   return (
     <div className="space-y-6">
       {attacks && shows('attacks') && <WeaponCards
@@ -94,23 +101,21 @@ export default function ActionsTab({ sheet, content, labels, dictionary, roller,
 
       {attacks && shows('attacks') && <TraitActions actions={sheet.traits?.actions ?? []} limits={play?.limits} state={play?.state} dictionary={dictionary} labels={labels} roller={roller} heading={heading} onChange={play?.onChange} />}
 
-      {(sheet.traits?.extraDamage ?? []).length > 0 && shows('attacks') && (
+      {extraDamage.length > 0 && shows('attacks') && (
         <section>
           <h3 className={heading}>{t.extraDamage}</h3>
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {(sheet.traits?.extraDamage ?? []).map((damage, index) => {
-              const name = labels.text(damage.name);
-              const type = dictionary.vocabulary.damageTypes[damage.damageType];
+            {extraDamage.map(({ name, dice, type, when, once }, index) => {
               return (
                 <li key={`${name}.${index}`} className="realm-tile flex flex-wrap items-center gap-3 p-3">
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-fg">{name}</p>
-                    <p className="text-xs text-fg-secondary">{formatMessage(t.extraDamageDice, { dice: localDice(damage.dice, dictionary.characters.rolls), type })}</p>
-                    {damage.when && <p className="text-2xs text-fg-muted">{labels.text(damage.when)}</p>}
-                    {damage.oncePerTurn && <p className="text-2xs text-fg-muted">{t.extraDamageOnce}</p>}
+                    <p className="text-xs text-fg-secondary">{formatMessage(t.extraDamageDice, { dice: localDice(dice, dictionary.characters.rolls), type })}</p>
+                    {when && <p className="text-2xs text-fg-muted">{when}</p>}
+                    {once && <p className="text-2xs text-fg-muted">{t.extraDamageOnce}</p>}
                   </div>
                   {roller && (
-                    <Button type="button" size="sm" variant="secondary" icon="dices" onClick={() => roller.formula('damage', formatMessage(dictionary.characters.play.damageLabel, { weapon: name }), damage.dice)}>
+                    <Button type="button" size="sm" variant="secondary" icon="dices" onClick={() => roller.formula('damage', formatMessage(dictionary.characters.play.damageLabel, { weapon: name }), dice)}>
                       {t.extraDamageRoll}
                     </Button>
                   )}

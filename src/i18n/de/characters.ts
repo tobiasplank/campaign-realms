@@ -522,6 +522,8 @@ export const texts: typeof english = {
       extraDamage: "Zusätzlicher Schaden",
       extraDamageDice: "{dice} {type}",
       extraDamageOnce: "Einmal pro Zug",
+      weaponDamage: "Schaden der Waffe",
+      sneakWhen: "Mit einer Finesse- oder Fernkampfwaffe: bei Vorteil oder wenn ein kampffähiger Verbündeter direkt neben dem Ziel steht und du keinen Nachteil hast.",
       extraDamageRoll: "Würfeln",
       standardActions: "Standardaktionen",
       standardActionsHint: "Diese Aktionen kann jeder Charakter in seinem Zug ausführen.",

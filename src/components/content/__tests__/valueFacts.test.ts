@@ -45,6 +45,14 @@ describe('effect of a spell', () => {
     expect(await spell('cure-wounds', 'de')).toEqual([['Heilung', '2W8 + Modifikator des Zauberattributs']]);
   });
 
+  it('shows what a spell of the campaign says in German, with the modifier it adds', async () => {
+    const own = { ...srd.get('spell', 'srd:spell:fire-bolt')!, ref: 'campaign:018f0000-0000-7000-8000-000000000001@1', textFacts: undefined, description: { de: 'Mache einen Fernkampf-Zauberangriff gegen das Ziel. Bei einem Treffer erleidet das Ziel Feuerschaden in Höhe von 1W8 plus deinem Zauberattributsmodifikator.' } };
+    const [de, en] = await Promise.all([loadTranslations('de'), loadTranslations('en')]);
+    expect(spellEffectFacts(own, de)).toEqual([['Schaden', '1W8 Feuer + Modifikator des Zauberattributs']]);
+    expect(spellEffectFacts(own, en, { level: 1, modifier: 3 })).toEqual([['Damage', '1d8+3 Fire']]);
+    expect(spellEffectFacts(own, en, { level: 1, modifier: 0 })).toEqual([['Damage', '1d8 Fire']]);
+  });
+
   it('stays silent about spells without numbers', async () => {
     expect(await spell('light', 'en')).toEqual([]);
   });

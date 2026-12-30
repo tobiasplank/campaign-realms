@@ -329,6 +329,7 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
           portraits={portraits}
           isDm={isDm}
           busy={working}
+          sheet={current.characterId ? pcSheets.get(current.characterId) : undefined}
           onSend={async (events) => {
             setStruck(true);
             const stored = await send('attack', events);

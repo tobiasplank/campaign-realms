@@ -832,7 +832,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
         <SpellBasicsFields form={data.spell} onChange={setSpell} dictionary={dictionary} classes={classChoices} />,
         (draft) => spellProblem(draft.spell, 'basics', dictionary),
       ),
-      step('mechanics', t.steps.mechanics, <SpellMechanicsFields form={data.spell} onChange={setSpell} dictionary={dictionary} itemConditions={session.itemConditions} />, (draft) =>
+      step('mechanics', t.steps.mechanics, <SpellMechanicsFields form={data.spell} text={data.description} onChange={setSpell} dictionary={dictionary} itemConditions={session.itemConditions} />, (draft) =>
         spellProblem(draft.spell, 'mechanics', dictionary),
       ),
     );

@@ -1,9 +1,11 @@
 /**
- * Hidden DM rolls of the encounters module (S3, moved into the fight in P8.3
- * of plan 20261219_plan_ui_feedback_round.md).
+ * What open fights follow of the campaign's settings, and hidden DM rolls of
+ * the encounters module (S3, moved into the fight in P8.3 of plan
+ * 20261219_plan_ui_feedback_round.md).
  *
- * GET    { hiddenRolls } for members (RLS on campaigns), so open fights
- *        follow a switch live (realtime signal on `campaigns`).
+ * GET    { hiddenRolls, reactionSeconds, pursuitRules } for members (RLS on
+ *        campaigns), so open fights follow a change live (realtime signal on
+ *        `campaigns`).
  * PATCH  { hiddenRolls } DM roles switch whether DM roles roll hidden in a
  *        fight; players are told in the fight while it is on. The other
  *        encounter options are campaign settings (/settings, `encounters`).
@@ -18,6 +20,7 @@ import { createSupabaseServiceClient } from '../../../../lib/supabase';
 import { isCampaignDm } from '../../../../lib/rbac';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
 import { parseEncounterSettings, withHiddenRolls } from '../../../../lib/encounters/settings';
+import { campaignPursuitRules } from '../../../../lib/encounters/pursuitRules';
 import { type Locale, translate } from '../../../../i18n';
 
 const settingsError = (key: string, status: number, locale: Locale): Response => json({ success: false, error: translate(locale, `encounters.settings.errors.${key}`) }, status);
@@ -28,11 +31,12 @@ export const GET: APIRoute = async (context) => {
   const { supabase, locale, campaignId } = request;
   const { data: campaign, error } = await supabase.from('campaigns').select('module_settings').eq('id', campaignId).maybeSingle();
   if (error) {
-    console.error('[encounters] Reading hidden rolls failed:', error.code);
+    console.error('[encounters] Reading the settings of fights failed:', error.code);
     return settingsError('loadFailed', 500, locale);
   }
   if (!campaign) return settingsError('notFound', 404, locale);
-  return json({ success: true, hiddenRolls: parseEncounterSettings(campaign.module_settings).hiddenRolls });
+  const { hiddenRolls, reactionSeconds } = parseEncounterSettings(campaign.module_settings);
+  return json({ success: true, hiddenRolls, reactionSeconds, pursuitRules: campaignPursuitRules(campaign.module_settings) });
 };
 
 export const PATCH: APIRoute = async (context) => {

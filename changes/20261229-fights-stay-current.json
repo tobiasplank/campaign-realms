@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch", "character-sheet": "patch", "players": "patch" },
+  "summary": "Let open fights take in new characters, changed sheets, armor put on or off and settings by themselves"
+}

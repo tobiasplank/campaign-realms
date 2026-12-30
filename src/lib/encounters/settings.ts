@@ -16,7 +16,7 @@ import { DEFAULT_LOOT_MODE, LOOT_MODES, type LootMode } from './prepared';
 import { changedRules, DEFAULT_PURSUIT_RULES, parsePursuitRules, type PursuitRules } from './pursuitRules';
 import { isObject, objectWith } from '../validate';
 import { fetchWire } from '../api/client';
-import { bool, looseObject } from '../api/wire';
+import { bool, looseObject, narrowed } from '../api/wire';
 import { ServerMessageError } from '../ui/serverMessage';
 
 /** Seconds a player has to answer a reaction prompt; 0 turns the prompts off */
@@ -95,8 +95,13 @@ export async function saveHiddenRolls(campaignId: string, on: boolean): Promise<
   return body.hiddenRolls;
 }
 
-/** Members read the current value, so an open fight follows a switch */
-export async function loadHiddenRolls(campaignId: string): Promise<boolean> {
-  const body = await fetchWire(`/api/campaigns/${campaignId}/encounter-settings`, {}, looseObject({ hiddenRolls: bool }), (status, message) => new ServerMessageError(message ?? '', status), { requireSuccess: true });
-  return body.hiddenRolls;
+/** What an open fight follows live */
+export type FightSettings = Pick<EncounterModuleSettings, 'hiddenRolls' | 'reactionSeconds'> & { pursuitRules: PursuitRules };
+
+const fightSettingsWire = looseObject({ hiddenRolls: bool, reactionSeconds: narrowed(toReactionSeconds), pursuitRules: narrowed(parsePursuitRules) });
+
+/** Members read the current values, so an open fight follows a change */
+export async function loadFightSettings(campaignId: string): Promise<FightSettings> {
+  const { hiddenRolls, reactionSeconds, pursuitRules } = await fetchWire(`/api/campaigns/${campaignId}/encounter-settings`, {}, fightSettingsWire, (status, message) => new ServerMessageError(message ?? '', status), { requireSuccess: true });
+  return { hiddenRolls, reactionSeconds, pursuitRules };
 }

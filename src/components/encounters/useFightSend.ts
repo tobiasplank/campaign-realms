@@ -12,7 +12,7 @@ import type { CampaignKeys } from '../../lib/campaign/keys';
 import { encounterErrorText, encounterErrorTone, readsCourse, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { isFightStale } from '../../lib/encounters/liveFight';
 import { appendEvents, movesCourse } from '../../lib/encounters/sending';
-import { loadHiddenRolls } from '../../lib/encounters/settings';
+import { loadFightSettings } from '../../lib/encounters/settings';
 import type { EncounterState } from '../../lib/encounters/state';
 import { turnEndEvents } from '../../lib/encounters/turnEnd';
 import { formatMessage } from '../../lib/ui/format';
@@ -74,7 +74,7 @@ export function useFightSend({ dictionary, campaignId, userId, keys, loaded, sta
     setBusy('turn');
     let events: OutgoingEvent[];
     try {
-      events = await turnEndEvents(state, () => loadHiddenRolls(campaignId));
+      events = await turnEndEvents(state, async () => (await loadFightSettings(campaignId)).hiddenRolls);
     } catch (err) {
       console.error('[encounters] Reading hidden rolls failed:', err);
       showToast(t.sendFailed, 'danger');

@@ -7,7 +7,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/vocabulary';
 import { formatModifier, localDice } from '../../lib/play/dice';
 import type { ContentEntry } from '../../lib/rules/srd521/types';
-import { spellAt, spellFacts, type SpellFacts } from '../../lib/rules/srd521/spellFacts';
+import { spellAt, spellFacts, withModifier, type SpellDamage, type SpellFacts } from '../../lib/rules/srd521/spellFacts';
 import type { DamageType, ItemData } from '../../lib/srd/schema';
 import { entryTextFacts } from '../../lib/srd/spellFactsWire';
 import { formatMessage } from '../../lib/ui/format';
@@ -31,20 +31,25 @@ export function weaponFacts(weapon: NonNullable<ItemData['weapon']>, dictionary:
 }
 
 /** The numbers of a spell from its stored facts, its English text or what the server read from it */
-export function factsOfSpell(spell: Pick<ContentEntry<'spell'>, 'description' | 'data' | 'textFacts'> | null): SpellFacts {
+export function factsOfSpell(spell: Pick<ContentEntry<'spell'>, 'ref' | 'description' | 'data' | 'textFacts'> | null): SpellFacts {
   const description = spell?.description;
   return spellFacts(description?.en ?? Object.values(description ?? {})[0], spell?.data.facts, entryTextFacts(spell));
 }
 
 /** Damage or healing of a spell at its own level; `caster` adds what is known of who casts it */
-export function spellEffectFacts(spell: Pick<ContentEntry<'spell'>, 'description' | 'data' | 'textFacts'>, dictionary: TranslationDictionary, caster?: { level: number; modifier: number | null }): Fact[] {
+export function spellEffectFacts(spell: Pick<ContentEntry<'spell'>, 'ref' | 'description' | 'data' | 'textFacts'>, dictionary: TranslationDictionary, caster?: { level: number; modifier: number | null }): Fact[] {
   const t = dictionary.vocabulary.values;
   const { level } = spell.data;
   const { damage, heal } = spellAt(factsOfSpell(spell), level, level, caster?.level ?? 1);
-  const facts: Fact[] = damage.length > 0 ? [[t.damage, damage.map((entry) => typed(entry.dice, entry.type, dictionary)).join(' + ')]] : [];
+  const modifier = caster?.modifier ?? null;
+  const damageOf = (entry: SpellDamage) => {
+    if (modifier !== null) return typed(withModifier(entry, modifier).replace(/\s+/g, ''), entry.type, dictionary);
+    const dice = typed(entry.dice, entry.type, dictionary);
+    return entry.modifier ? formatMessage(t.withModifier, { dice }) : dice;
+  };
+  const facts: Fact[] = damage.length > 0 ? [[t.damage, damage.map(damageOf).join(' + ')]] : [];
   if (heal) {
     const dice = typed(heal.dice, undefined, dictionary);
-    const modifier = caster?.modifier ?? null;
     facts.push([t.healing, !heal.modifier ? dice : modifier === null ? formatMessage(t.withModifier, { dice }) : `${dice}${formatModifier(modifier)}`]);
   }
   return facts;

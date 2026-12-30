@@ -19,7 +19,7 @@ import '../../i18n/parts/base';
 import '../../i18n/parts/content';
 import '../../i18n/parts/library';
 import '../../i18n/parts/vocabulary';
-import { localize, parseContentRef, parseLocalizedText, type LocalizedText } from '../../lib/srd/content';
+import { campaignRef, localize, parseContentRef, parseLocalizedText, type LocalizedText } from '../../lib/srd/content';
 import { parseContentData, type CommonerGmData, type CommonerProfileData } from '../../lib/srd/schema';
 import { srdEntry } from '../../lib/srd/entries';
 import { isObject } from '../../lib/validate';
@@ -166,7 +166,8 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
           [fields.castingTime, text(spell.castingTime)],
           [fields.range, text(spell.range)],
           [fields.duration, text(spell.duration)],
-          ...spellEffectFacts({ description: content.description, data: spell, textFacts: content.textFacts }, dictionary),
+          // The text of a campaign spell is read here, whichever revision it is
+          ...spellEffectFacts({ ref: entry.contentId ? campaignRef(entry.contentId, 1) : entry.key, description: content.description, data: spell, textFacts: content.textFacts }, dictionary),
         ] satisfies [string, string][])
       : []),
   ];

@@ -6,14 +6,18 @@
  * derives them is a file of its own, asked for as soon as the page stands;
  * when it can't be had the page says so.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createElement, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { CampaignCharacterRecord, CharacterRecord } from '../../lib/characters/wire';
 import type { Identity } from '../../lib/crypto/identity';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
 import type { ContentSource } from '../../lib/rules/srd521/content';
+import type { OwnPlay } from './CharacterLink';
 import { codeFile, CodeFileError } from '../../lib/ui/codeFile';
-import { reportFailure } from '../base/Later';
+import { later, reportFailure } from '../base/Later';
+
+/** Works in the background, never the first a page needs ([ARCH-6]) */
+const WornSheets = later(() => import('./WornSheets'));
 
 type Sheets = ReadonlyMap<string, DerivedSheet>;
 
@@ -24,6 +28,10 @@ export interface SheetsInput {
   ownRecords: CharacterRecord[];
   records: CampaignCharacterRecord[];
   isDm: boolean;
+  /** DM roles: revisions of the characters' play states as the server holds them now */
+  plays: ReadonlyMap<string, number>;
+  /** Play states of the reader's own characters, from their links */
+  ownPlay: ReadonlyMap<string, OwnPlay>;
 }
 
 const NONE: Sheets = new Map();
@@ -33,9 +41,14 @@ const deriving = () => codeFile(() => import('../../lib/encounters/initiative'))
  * `complete`: the page shows or uses values that depend on what characters
  * carry. Until then other members' sheets come without their ledger, good
  * for levels only. `load` gives the complete sheets for one action.
+ * `watch` belongs into the page: it keeps the sheets at what everyone wears now.
  */
-export function useCharacterSheets({ campaignId, sources, ownRecords, records, isDm }: SheetsInput, identity: Identity, keys: CampaignKeys | null, complete: boolean): { sheets: Sheets; load: () => Promise<Sheets> } {
-  const [sheets, setSheets] = useState<Sheets>(NONE);
+export function useCharacterSheets(input: SheetsInput, identity: Identity, keys: CampaignKeys | null, complete: boolean): { sheets: Sheets; load: () => Promise<Sheets>; watch: ReactNode } {
+  const { campaignId, sources, ownRecords, records, isDm } = input;
+  const [base, setSheets] = useState<Sheets>(NONE);
+  // Derived again since, for the sheets they came from (WornSheets.tsx)
+  const [worn, setWorn] = useState<{ base: Sheets; sheets: Sheets } | null>(null);
+  const onWorn = useCallback((from: Sheets, now: Sheets) => setWorn((held) => (held?.base === from && held.sheets === now ? held : { base: from, sheets: now })), []);
   const read = useMemo(() => {
     const started = new Map<'all' | 'own', Promise<Sheets>>();
     return (ledgers: 'all' | 'own'): Promise<Sheets> => {
@@ -66,6 +79,10 @@ export function useCharacterSheets({ campaignId, sources, ownRecords, records, i
       active = false;
     };
   }, [read, complete]);
-  const load = useCallback(() => read('all'), [read]);
-  return { sheets, load };
+  const load = useCallback(async () => {
+    const loaded = await read('all');
+    return worn?.base === loaded ? worn.sheets : loaded;
+  }, [read, worn]);
+  const watch = keys && base !== NONE ? createElement(WornSheets, { ...input, identity, keys, base, complete, onWorn }) : null;
+  return { sheets: worn?.base === base ? worn.sheets : base, load, watch };
 }

@@ -520,6 +520,8 @@ export const texts = {
       extraDamage: "Extra damage",
       extraDamageDice: "{dice} {type}",
       extraDamageOnce: "Once per turn",
+      weaponDamage: "the weapon's damage",
+      sneakWhen: "With a Finesse or Ranged weapon: with Advantage, or when an ally who can act stands right beside the target and you don't have Disadvantage.",
       extraDamageRoll: "Roll",
       standardActions: "Standard actions",
       standardActionsHint: "Every character can take these actions on their turn.",
