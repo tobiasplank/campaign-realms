@@ -172,6 +172,7 @@ function HitDice({ lang, userId, play, linked, name, onDone }: RestRecoveryProps
           )}
           <Button
             variant={canRoll ? 'ghost' : 'primary'}
+            className={canRoll ? undefined : 'w-full max-w-80'}
             onClick={() => {
               update((now) => endRestDice(now));
               onDone();

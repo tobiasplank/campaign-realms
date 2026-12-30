@@ -35,6 +35,8 @@ export async function openRest(keys: CampaignKeys, identity: Identity, stored: S
       taken: takenAt !== null,
     })),
   );
+  // The server names whoever changed last at the end; in the window nobody changes places
+  characters.sort((a, b) => (a.characterId < b.characterId ? -1 : 1));
   return { id: stored.id, createdBy: stored.createdBy, revision: stored.revision, terms: stored.terms, startedAt: stored.startedAt, plan, characters };
 }
 

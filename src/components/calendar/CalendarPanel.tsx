@@ -267,7 +267,7 @@ function CalendarEditor(props: { initial: CalendarPayload; labels: Labels; busy:
         <legend className="text-sm font-medium text-fg">{t.months}</legend>
         {months.map((month, index) => (
           <div key={index} className="flex flex-wrap items-end gap-2">
-            <TextField className="min-w-0 flex-1" label={formatMessage(t.monthName, { number: index + 1 })} value={month.name} onChange={(name) => setMonths((list) => list.map((item, i) => (i === index ? { ...item, name } : item)))} maxLength={CALENDAR_LIMITS.name} />
+            <TextField className="min-w-0 flex-1 max-sm:basis-full" label={formatMessage(t.monthName, { number: index + 1 })} value={month.name} onChange={(name) => setMonths((list) => list.map((item, i) => (i === index ? { ...item, name } : item)))} maxLength={CALENDAR_LIMITS.name} />
             <NumberField className="w-28" label={t.days} value={month.days} min={1} max={CALENDAR_LIMITS.daysPerMonth} onChange={(days) => days !== null && setMonths((list) => list.map((item, i) => (i === index ? { ...item, days } : item)))} />
             <Button type="button" size="sm" variant="ghost" icon="arrow-up" disabled={index === 0} onClick={() => moveMonth(index, -1)} aria-label={t.moveUp} />
             <Button type="button" size="sm" variant="ghost" icon="arrow-down" disabled={index === months.length - 1} onClick={() => moveMonth(index, 1)} aria-label={t.moveDown} />
