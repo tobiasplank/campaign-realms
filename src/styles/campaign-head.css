@@ -71,8 +71,13 @@
   pointer-events: none;
 }
 
-/* Phones by night: the painting is dark itself, and only the name and the seal stand on it */
+/* Phones: only the name and the seal stand on the painting; by night it is dark itself */
 @media (max-width: 799.98px) {
+  [data-head-picture]::before {
+    height: 4.75rem;
+    background: linear-gradient(color-mix(in srgb, var(--realm-ground) 68%, transparent), color-mix(in srgb, var(--realm-ground) 60%, transparent) 60%, transparent);
+  }
+
   :root:not([data-mode="light"]) [data-head-picture]::before {
     height: 5rem;
     background: linear-gradient(color-mix(in srgb, var(--realm-ground) 46%, transparent), color-mix(in srgb, var(--realm-ground) 40%, transparent) 60%, transparent);
@@ -380,16 +385,25 @@
   transform: translateX(-50%);
 }
 
-/* Both at once stand one above the other, the fight nearer to the thumb */
+/* Both at once share one strip, the fight at the right, nearer to the thumb */
 [data-live]:has(.realm-live) {
-  flex-direction: column;
-  gap: 0.375rem;
+  isolation: isolate;
+}
+
+[data-live]:has(.realm-live + .realm-live)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--realm-lamp) 24%, var(--realm-ground));
+  clip-path: var(--realm-cut-panel);
 }
 
 [data-live] .realm-live {
   position: relative;
   inset: auto;
-  width: 100%;
+  flex: 1 1 0;
+  min-width: 0;
   transform: none;
 }
 
@@ -444,6 +458,44 @@
   display: none;
 }
 
+@media (max-width: 68.74rem) {
+  [data-live]:has(.realm-live + .realm-live) {
+    .realm-live {
+      padding-inline: 0.75rem 0;
+    }
+
+    .realm-live::before,
+    .realm-live__long,
+    .realm-live__go {
+      display: none;
+    }
+
+    .realm-live__short {
+      display: inline;
+    }
+
+    .realm-live__link {
+      gap: 0.5rem;
+    }
+
+    .realm-live[data-fight] {
+      border-left: 1px solid;
+      border-image: linear-gradient(transparent 18%, var(--realm-edge) 18% 82%, transparent 82%) 1;
+    }
+  }
+
+  @media (max-width: 22.49rem) {
+    [data-live]:has(.realm-live + .realm-live) .realm-live__link > svg {
+      display: none;
+    }
+  }
+
+  /* What sticks to the lower edge of a page keeps above the strip */
+  .realm-workspace:has(.realm-live) {
+    --realm-live-inset: 4.25rem;
+  }
+}
+
 .realm-live__link:hover .realm-live__go {
   color: var(--realm-action-hover);
 }
@@ -451,20 +503,21 @@
 @media (min-width: 68.75rem) {
   [data-live]:has(.realm-live) {
     position: static;
-    flex-direction: row;
     gap: 0.25rem;
     width: auto;
     transform: none;
   }
 
   [data-live] .realm-live {
+    flex: none;
     width: auto;
     min-height: 0;
     padding: 0;
   }
 
   [data-live]:has(.realm-live)::before,
-  [data-live] .realm-live::before {
+  [data-live] .realm-live::before,
+  [data-live]:has(.realm-live + .realm-live)::after {
     content: none;
   }
 
