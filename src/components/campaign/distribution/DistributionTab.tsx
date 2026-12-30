@@ -101,7 +101,7 @@ export default function DistributionTab({ campaignId, campaignPublicId, distribu
 
   if (part) {
     return (
-      <section aria-labelledby="distribution-part" className="mx-auto max-w-3xl space-y-5">
+      <section aria-labelledby="distribution-part" className="max-w-4xl space-y-5">
         <div>
           <Button variant="ghost" size="sm" icon="arrow-left" className="mb-2 -ml-2" onClick={() => setPart(null)}>
             {dictionary.distribution.heading}
@@ -128,22 +128,25 @@ export default function DistributionTab({ campaignId, campaignPublicId, distribu
     </div>
   );
   return (
-    <div className="mx-auto max-w-3xl space-y-8">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <HeaderPart place="line">{dictionary.distribution.openHint}</HeaderPart>
-      <ul className="realm-surface realm-list-rule">
-        {PARTS.map((name) => (
-          <li key={name}>
-            <button type="button" className="realm-waiting realm-waiting--link w-full text-left" onClick={() => setPart(name)}>
-              <Icon name={ICONS[name]} className="shrink-0 text-xl text-fg-secondary" />
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold">{o.parts[name]}</span>
-                <span className="block text-xs text-fg-secondary">{lines[name]}</span>
-              </span>
-              <Icon name="chevron-right" className="shrink-0 text-fg-secondary" />
-            </button>
-          </li>
-        ))}
-      </ul>
+      <div className="space-y-6">
+        <ul className="realm-surface realm-list-rule">
+          {PARTS.map((name) => (
+            <li key={name}>
+              <button type="button" className="realm-waiting realm-waiting--link w-full text-left" onClick={() => setPart(name)}>
+                <Icon name={ICONS[name]} className="shrink-0 text-xl text-fg-secondary" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">{o.parts[name]}</span>
+                  <span className="block text-xs text-fg-secondary">{lines[name]}</span>
+                </span>
+                <Icon name="chevron-right" className="shrink-0 text-fg-secondary" />
+              </button>
+            </li>
+          ))}
+        </ul>
+        {handOut('max-lg:hidden flex *:w-auto!')}
+      </div>
       {latest.length > 0 && (
         <section aria-labelledby="distribution-latest">
           <h2 id="distribution-latest" className="realm-section-title">
@@ -156,7 +159,6 @@ export default function DistributionTab({ campaignId, campaignPublicId, distribu
           </ul>
         </section>
       )}
-      {handOut('max-lg:hidden flex justify-center *:w-auto!')}
       {handOut('realm-module-new lg:hidden')}
     </div>
   );
