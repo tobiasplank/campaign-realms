@@ -61,7 +61,7 @@ export default function TextField({
     disabled,
     autoComplete,
     'data-field': field,
-    className: 'realm-input',
+    className: 'realm-input realm-input--field',
     'aria-invalid': error ? true : undefined,
     'aria-describedby': describedBy,
     onChange: handleChange,
@@ -70,7 +70,7 @@ export default function TextField({
   return (
     <div className={className ? `space-y-1.5 ${className}` : 'space-y-1.5'}>
       <div className="flex items-center justify-between gap-3">
-        <label htmlFor={id} className={hideLabel ? 'sr-only' : 'text-sm font-medium text-fg'}>
+        <label htmlFor={id} className={hideLabel ? 'sr-only' : 'realm-field-label'}>
           {label}
           {required && (
             <span className="text-accent ml-1" aria-hidden="true">
@@ -93,7 +93,7 @@ export default function TextField({
           <span>{error}</span>
         </p>
       ) : hint ? (
-        <p id={`${id}-hint`} className="text-2xs text-fg-faint">
+        <p id={`${id}-hint`} className="text-2xs text-fg-muted">
           {hint}
         </p>
       ) : null}

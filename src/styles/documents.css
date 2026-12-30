@@ -53,7 +53,7 @@
 /* Lines for signatures: a name in a hand of its own, or an open line */
 .realm-paper-signs { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 1rem 3.5rem; margin-top: 1.4rem; }
 .realm-paper-signs b { display: block; min-height: 2.2rem; overflow: hidden; font: 400 1rem/2.2rem 'Homemade Apple', cursive; text-align: center; text-overflow: ellipsis; white-space: nowrap; color: #22355f; }
-.realm-paper-signs span { display: block; min-height: 1.5rem; padding-top: 0.2rem; border-top: 1px solid #7a5a22; font-size: 0.875rem; text-align: center; color: #6a5232; }
+.realm-paper-signs span { display: block; min-height: 1.5rem; padding-top: 0.2rem; border-top: 1px solid #7a5a22; font-size: var(--text-2xs); text-align: center; color: #6a5232; }
 
 .realm-paper__sheet[data-paper='page'] {
   --paper: #eadfbf;
@@ -122,7 +122,7 @@
 /* ---------- Handwriting and ink ---------- */
 /* Weighted above the rules of the kinds of paper: the chosen hand wins everywhere */
 [data-paper] .realm-paper__scroll .realm-hand--print .realm-paper__text, [data-paper] .realm-paper__scroll .realm-hand--print .realm-paper__head h2 { font-family: 'IM Fell English', Georgia, serif; font-style: normal; font-weight: 400; }
-[data-paper] .realm-paper__scroll .realm-hand--fine .realm-paper__text { font-family: 'Homemade Apple', cursive; font-style: normal; font-size: 0.9375rem; line-height: 2; }
+[data-paper] .realm-paper__scroll .realm-hand--fine .realm-paper__text { font-family: 'Homemade Apple', cursive; font-style: normal; font-size: var(--text-xs); line-height: 2; }
 [data-paper] .realm-paper__scroll .realm-hand--fine .realm-paper__head h2 { font-family: 'Homemade Apple', cursive; font-size: 1.25rem; line-height: 1.6; }
 [data-paper] .realm-paper__scroll .realm-hand--plain .realm-paper__text { font-family: 'Caveat', cursive; font-style: normal; font-weight: 600; font-size: 1.35rem; line-height: 1.25; }
 [data-paper] .realm-paper__scroll .realm-hand--plain .realm-paper__head h2 { font-family: 'Caveat', cursive; font-weight: 600; font-size: 1.95rem; }
@@ -139,11 +139,11 @@
 .realm-paper--still .realm-paper-later { padding-top: 0; }
 
 /* ---------- Plain text, page turning, state ---------- */
-.realm-paper-plain { font-family: var(--font-sans); font-size: 1rem; line-height: 1.6; color: #2b1d0e; }
+.realm-paper-plain { font-family: var(--font-sans); font-size: var(--text-sm); line-height: 1.6; color: #2b1d0e; }
 .realm-paper-plain h2 { padding-right: 3rem; margin-bottom: 0.5rem; font: 600 1.25rem/1.3 var(--font-sans); color: #2b1d0e; }
 .realm-paper-turn { display: flex; align-items: center; justify-content: center; gap: 1rem; }
 .realm-paper-turn .realm-paper__round:disabled { opacity: 0.45; }
-.realm-paper-note { padding-top: 0.6rem; border-top: 1px solid rgba(90, 60, 25, 0.3); font-size: 0.9375rem; color: #4a3519; }
+.realm-paper-note { padding-top: 0.6rem; border-top: 1px solid rgba(90, 60, 25, 0.3); font-size: var(--text-xs); color: #4a3519; }
 
 /* Shown inside a page instead of a dialog (preview of the editor) */
 .realm-paper--still { --paper-max-h: 60rem; width: min(100%, var(--paper-w, 34rem)); }
@@ -178,7 +178,7 @@
 }
 
 /* ---------- Editor ---------- */
-.realm-kind-chip { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.55rem 0.3rem; border: 1px solid var(--realm-border-control); border-radius: 0.6rem; background: var(--color-surface); font-size: 0.875rem; color: var(--color-fg-secondary); }
+.realm-kind-chip { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.55rem 0.3rem; border: 1px solid var(--realm-border-control); border-radius: 0.6rem; background: var(--color-surface); font-size: var(--text-2xs); color: var(--color-fg-secondary); }
 .realm-kind-chip:is(:hover, [aria-pressed='true']) { background: var(--color-surface-hover); color: var(--color-fg); }
 .realm-kind-chip[aria-pressed='true'] { border-color: var(--color-line-strong); box-shadow: inset 0 0 0 1px var(--color-line-strong); }
 .realm-kind-chip .realm-icon { font-size: 1.4rem; color: var(--color-accent); }

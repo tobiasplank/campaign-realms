@@ -128,9 +128,6 @@ const textsOf = (files) => {
 /** Pages only signed-out visitors open; the islands every page gets for its member don't load there */
 const GUESTS = ['/login', '/login/forgot', '/login/reset', '/register', '/register/check-email'];
 const MEMBER_PARTS = ['src/layouts/BaseDocument.astro', 'src/components/navigation/ProfileDropdown.astro', 'src/components/settings/'];
-/** The frame drawings a page loads beside its styles (src/lib/frameFiles.ts): the largest of each kind */
-const drawings = readdirSync(join(CLIENT, '_astro')).filter((file) => file.endsWith('.css'));
-const frames = ['small', 'large', 'set'].reduce((sum, kind) => sum + Math.max(0, ...drawings.filter((file) => file.startsWith(`${kind}-`)).map((file) => sizeOf(`_astro/${file}`))), 0);
 /**
  * The views of an island that loads the one of its reader's role on its own
  * (src/components/encounters/laterViews.ts). `first` holds the page's place
@@ -183,7 +180,7 @@ for (const { routeData, styles } of routes) {
   const page = files;
   files = largest(roles.map(({ first }) => withViews(routeData.route, page, first)), page);
   const views = roles.length === 0 ? null : total(largest(roles.map(({ first, soon }) => withViews(routeData.route, page, [...first, ...soon])), page));
-  const css = styles.reduce((sum, style) => sum + (style.type === 'external' ? sizeOf(style.src.replace(/^\//, '')) : gzipSync(style.content ?? '').length), frames);
+  const css = styles.reduce((sum, style) => sum + (style.type === 'external' ? sizeOf(style.src.replace(/^\//, '')) : gzipSync(style.content ?? '').length), 0);
   pages.push({ page: routeData.route, islands, js: total(files), views, css, files: [...files] });
 }
 pages.sort((a, b) => b.js - a.js);

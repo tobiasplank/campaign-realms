@@ -49,7 +49,7 @@
   border-radius: 999px;
   background: var(--realm-bg-sunken);
   color: var(--faction-tone);
-  font-size: 1rem;
+  font-size: var(--text-sm);
 }
 
 .realm-faction-badge[data-size='lg'] {

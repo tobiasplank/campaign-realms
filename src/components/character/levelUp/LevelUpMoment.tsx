@@ -100,7 +100,7 @@ export default function LevelUpMoment({ name, build, level, earned, href, conten
           <i key={`${spark.left}${spark.top}`} className="realm-level-up__spark" style={spark} />
         ))}
       </div>
-      <div className="realm-level-up__panel realm-frame realm-frame--standard">
+      <div className="realm-level-up__panel realm-frame">
         <Artwork id="event-level-up" eager sizes="(min-width: 32rem) 38rem, 120vw" className="realm-level-up__art" />
         <div className="realm-level-up__body">
           <div className="realm-level-up__ring" aria-hidden="true">

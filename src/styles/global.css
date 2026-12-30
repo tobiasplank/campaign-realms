@@ -1,6 +1,8 @@
 @import "tailwindcss";
-/* Frame sets and initials (scripts/generate-frames.mjs) */
-@import "./frames.generated.css";
+/* The colors of every theme, computed from two (src/lib/themeColors.ts, `pnpm themes`) */
+@import "./themes.generated.css";
+/* The painted parts: brush strokes, surfaces, buttons, fields, tabs, switches */
+@import "./paint.css";
 
 /* ==========================================================================
    Typography mapping: Tailwind's font-sans / font-serif utilities follow the
@@ -15,17 +17,18 @@
   /* Narrative text: quests, wiki, journal, descriptions (font-narrative) */
   --font-narrative: var(--realm-font-narrative);
 
-  /* Type scale: the smallest UI text (badges, captions, hints) is 14px,
-     labels and descriptions 15px, body copy 16px. Everything scales with
+  /* Type scale: the smallest UI text (badges, captions, hints) is 15px,
+     labels and descriptions 16px, body copy 17.5px. Alegreya Sans is drawn
+     small, so 15px of it look like 14px of Inter (`plain` takes a smaller root). Everything scales with
      the root font size (compact density lowers it slightly). */
-  --text-2xs: 0.875rem;
-  --text-2xs--line-height: 1.45;
-  --text-xs: 0.9375rem;
-  --text-xs--line-height: 1.55;
-  --text-sm: 1rem;
-  --text-sm--line-height: 1.6;
-  --text-base: 1.0625rem;
-  --text-base--line-height: 1.65;
+  --text-2xs: 0.9375rem;
+  --text-2xs--line-height: 1.35;
+  --text-xs: 1rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 1.09375rem;
+  --text-sm--line-height: 1.4;
+  --text-base: 1.15625rem;
+  --text-base--line-height: 1.45;
 
   /* Semantic color utilities (text-fg-muted, bg-surface, border-line-subtle, ...).
      They only reference realm tokens, so every theme switch applies to them. */
@@ -68,117 +71,93 @@
 
 @layer base {
   :root,
-  [data-theme-preview="deep-forest"] {
+  [data-theme-preview] {
     /* ==========================================================================
        CampaignRealms Design System - Theme Tokens (Single Source of Truth)
        Theme: High Fantasy Woodland & Adventure (Natural Pine, Moss, Antique Gold)
        ========================================================================== */
 
-    /* Typography: available font families (SIL OFL 1.1, bundled locally) */
-    /* System serif stack: rendered with locally installed fonts, nothing is downloaded. */
-    --realm-font-family-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
-    --realm-font-family-cinzel: "Cinzel Variable", ui-serif, Georgia, "Times New Roman", serif;
+    /* Fonts, bundled with the application (SIL OFL 1.1) */
     --realm-font-family-garamond: "EB Garamond Variable", ui-serif, Georgia, "Times New Roman", serif;
-    --realm-font-family-system: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --realm-font-family-alegreya-sans: "Alegreya Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
     --realm-font-family-inter: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-    --realm-font-family-alegreya: "Alegreya Variable", ui-serif, Georgia, "Times New Roman", serif;
 
-    /* Typography: three roles. Titles (switched via data-heading-font),
-       narrative text (quests, wiki, journal, descriptions) and the UI
-       (switched via data-body-font). Numbers use the narrative face with
-       lining, tabular figures (.realm-num). */
-    --realm-font-heading: var(--realm-font-family-alegreya);
-    /* Wordmark only (BrandLogo), independent of the heading font setting */
-    --realm-font-brand: var(--realm-font-family-cinzel);
-    --realm-font-body: var(--realm-font-family-inter);
-    --realm-font-narrative: var(--realm-font-family-garamond);
+    /* Their roles: titles, everything else, long texts and numbers (.realm-num) */
+    --realm-font-heading: var(--realm-font-family-garamond);
+    --realm-font-body: var(--realm-font-family-alegreya-sans);
+    --realm-font-narrative: var(--realm-font-family-alegreya-sans);
     --realm-font-numeric: var(--realm-font-family-garamond);
+    /* The wordmark (BrandLogo), whatever the member chooses */
+    --realm-font-brand: var(--realm-font-family-garamond);
 
-    /* Palette: Natural Forest & Moss Greens */
-    --realm-forest-deep: #0d2818;
-    --realm-forest-dark: #1b4332;
-    --realm-forest: #2d6a4f;
-    --realm-forest-light: #40916c;
-    --realm-forest-leaf: #52b788;
-    --realm-forest-sprout: #74c69d;
-    --realm-forest-mist: #d8f3dc;
-
-    /* Palette: Antique Gold & Warm Bronze Accents */
-    --realm-gold-deep: #5e461f;
-    --realm-gold-dark: #8a6d3b;
-    --realm-gold: #c5a059;
-    --realm-gold-light: #e2c275;
-    --realm-gold-shimmer: #faedcd;
-
-    /* Backgrounds & Surfaces */
-    --realm-bg-canvas: #090d10;
-    /* Cards are (nearly) opaque in every theme: text on them must not compete with
-       the page background shining through. Translucency is for overlays only. */
-    --realm-bg-card: rgba(15, 23, 34, 0.96);
-    --realm-bg-card-hover: rgba(22, 33, 49, 0.98);
-    --realm-bg-card-hero: linear-gradient(
-      135deg,
-      rgba(15, 23, 34, 0.95) 0%,
-      rgba(15, 23, 34, 0.85) 60%,
-      rgba(27, 67, 50, 0.25) 100%
-    );
+    /* Ground and surfaces: a surface is the ground with a breath of `tint`
+       over it, light in the dark and dark in the light. Opaque, so nothing
+       shines through behind text; one surface upon another adds nothing. */
+    --realm-tint: #fff8e8;
+    --realm-bg-canvas: var(--realm-ground);
+    --realm-bg-card: color-mix(in srgb, var(--realm-tint) 8.5%, var(--realm-ground));
+    --realm-bg-card-hover: color-mix(in srgb, var(--realm-tint) 13%, var(--realm-ground));
+    --realm-bg-card-hero: var(--realm-bg-card);
+    --realm-bg-field: color-mix(in srgb, var(--realm-tint) 11%, var(--realm-ground));
+    /* Panels that lie over the page: menus, dialogs, drawers */
+    --realm-bg-panel: color-mix(in srgb, var(--realm-tint) 5%, var(--realm-ground));
 
     /* Navbar, Header & Footer (Centralized Theme Tokens) */
-    --realm-navbar-bg: rgba(13, 19, 27, 0.85);
-    --realm-navbar-border: rgba(51, 65, 85, 0.65);
+    --realm-navbar-bg: color-mix(in srgb, var(--realm-ground) 92%, transparent);
+    --realm-navbar-border: transparent;
     --realm-navbar-backdrop: blur(12px);
-    --realm-navbar-shadow: 0 4px 20px -2px rgba(2, 6, 23, 0.6);
+    --realm-navbar-shadow: none;
 
-    --realm-footer-bg: rgba(9, 13, 16, 0.8);
-    --realm-footer-border: rgba(51, 65, 85, 0.4);
-    --realm-footer-text: var(--realm-text-faint);
+    --realm-footer-bg: transparent;
+    --realm-footer-border: var(--realm-border-subtle);
+    --realm-footer-text: var(--realm-ink-soft);
 
     /* Dropdowns & Popovers */
-    --realm-dropdown-bg: rgb(13, 19, 27);
+    --realm-dropdown-bg: var(--realm-bg-panel);
     --realm-overlay-backdrop: rgba(2, 4, 8, 0.6);
     --realm-qr-bg: #ffffff;
     /* The table on a screen of its own: dark in every theme and mode */
     --realm-screen-bg: #0b0a09;
     --realm-screen-text: #efe6d2;
-    --realm-dropdown-border: rgba(51, 65, 85, 0.8);
+    --realm-dropdown-border: color-mix(in srgb, var(--realm-ink) 14%, transparent);
     --realm-dropdown-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.85);
-    --realm-dropdown-trigger-bg: rgba(15, 23, 34, 0.75);
-    --realm-dropdown-trigger-bg-hover: rgba(22, 33, 49, 0.9);
-    --realm-dropdown-trigger-border: rgba(51, 65, 85, 0.6);
-    --realm-dropdown-trigger-border-hover: rgba(82, 183, 136, 0.6);
-    --realm-dropdown-divider: rgba(51, 65, 85, 0.5);
+    --realm-dropdown-trigger-bg: transparent;
+    --realm-dropdown-trigger-bg-hover: color-mix(in srgb, var(--realm-ink) 8%, transparent);
+    --realm-dropdown-trigger-border: transparent;
+    --realm-dropdown-trigger-border-hover: transparent;
+    --realm-dropdown-divider: var(--realm-border-default);
 
     /* Borders */
-    --realm-border-default: rgba(51, 65, 85, 0.65);
-    --realm-border-subtle: rgba(51, 65, 85, 0.35);
-    --realm-border-accent: rgba(64, 145, 108, 0.45);
-    --realm-border-accent-strong: rgba(116, 198, 157, 0.75);
-    --realm-border-accent-glow: rgba(82, 183, 136, 0.25);
-    --realm-border-gold: rgba(197, 160, 89, 0.45);
+    --realm-border-default: color-mix(in srgb, var(--realm-ink) 20%, transparent);
+    --realm-border-subtle: color-mix(in srgb, var(--realm-ink) 11%, transparent);
+    --realm-border-accent: color-mix(in srgb, var(--realm-edge) 55%, transparent);
+    --realm-border-accent-strong: var(--realm-lamp);
+    --realm-border-accent-glow: color-mix(in srgb, var(--realm-lamp) 16%, transparent);
+    --realm-border-gold: color-mix(in srgb, var(--realm-lamp) 55%, transparent);
     /* Boundaries of controls (inputs, secondary and icon buttons): at least 3:1 against
        canvas and cards in every theme and mode, derived from the muted text color */
-    --realm-border-control: color-mix(in srgb, var(--realm-text-muted) 62%, transparent);
+    --realm-border-control: var(--realm-ink-dim);
 
     /* Typography & Branding */
-    --realm-text-brand: #d8f3dc;
-    --realm-text-brand-hover: #ffffff;
-    --realm-text-heading: #f8fafc;
-    --realm-text-heading-accent: #d8f3dc;
-    --realm-text-subheading: #a8b9ad;
-    --realm-text-accent: #74c69d;
-    --realm-text-accent-hover: #95d5b2;
-    --realm-text-gold: #e2c275;
+    --realm-text-brand: var(--realm-action);
+    --realm-text-brand-hover: var(--realm-action-hover);
+    --realm-text-heading: var(--realm-ink);
+    --realm-text-heading-accent: var(--realm-ink);
+    --realm-text-subheading: var(--realm-ink-soft);
+    --realm-text-accent: var(--realm-action);
+    --realm-text-accent-hover: var(--realm-action-hover);
+    --realm-text-gold: var(--realm-lamp);
 
     /* Neutral text scale (body copy, labels, hints) */
     /* Neutral text scale, tinted per theme (sage for Deep Forest).
        muted >= 7:1 and faint >= 4.5:1 against the canvas. */
-    --realm-text-primary: #eef4ef;
-    --realm-text-secondary: #d2ddd5;
-    --realm-text-muted: #a8b9ad;
-    --realm-text-faint: #839789;
+    --realm-text-primary: var(--realm-ink);
+    --realm-text-secondary: color-mix(in srgb, var(--realm-ink) 55%, var(--realm-ink-soft));
+    --realm-text-muted: var(--realm-ink-soft);
+    --realm-text-faint: var(--realm-ink-dim);
 
     /* Sunken surfaces (inputs, wells, image placeholders) */
-    --realm-bg-sunken: rgba(2, 6, 23, 0.6);
+    --realm-bg-sunken: var(--realm-well);
 
     /* Status colors (theme-independent so meaning stays recognizable) */
     --realm-status-success-text: #6ee7b7;
@@ -221,85 +200,53 @@
     --realm-faction-slate: #93a3b0;
     --realm-faction-ivory: #e3dcc6;
     --realm-faction-on: #14171a;
-    --realm-status-danger-text: #fca5a5;
-    --realm-status-danger-bg: rgba(127, 29, 29, 0.3);
-    --realm-status-danger-border: rgba(185, 28, 28, 0.5);
-
-    /* Ambient Atmosphere / Radial Glows */
-    --realm-ambient-glow-1: rgba(45, 106, 79, 0.14);
-    --realm-ambient-glow-2: rgba(27, 67, 50, 0.09);
+    --realm-status-danger-text: var(--realm-danger);
+    --realm-status-danger-bg: color-mix(in srgb, var(--realm-danger-line) 16%, transparent);
+    --realm-status-danger-border: color-mix(in srgb, var(--realm-danger-line) 60%, transparent);
 
     /* Selection */
-    --realm-selection-bg: rgba(45, 106, 79, 0.4);
-    --realm-selection-text: #d8f3dc;
+    --realm-selection-bg: var(--realm-patch);
+    --realm-selection-text: var(--realm-ink);
 
     /* Buttons: Primary (Natural Woodland & High Fantasy Adventure - High Contrast & Accessible) */
-    --btn-primary-bg: linear-gradient(135deg, #2d6a4f 0%, #1e4a37 55%, #133326 100%);
-    --btn-primary-bg-hover: linear-gradient(135deg, #3d8c68 0%, #29684b 55%, #1b4533 100%);
-    --btn-primary-border: rgba(149, 213, 178, 0.85);
-    --btn-primary-border-hover: #ffffff;
-    --btn-primary-color: #ffffff;
-    --btn-primary-shadow: 0 0 0 1px rgba(82, 183, 136, 0.25), 0 4px 14px rgba(13, 40, 24, 0.65), 0 2px 4px rgba(0, 0, 0, 0.5);
-    --btn-primary-shadow-hover: 0 0 0 1px rgba(184, 240, 209, 0.55), 0 6px 20px rgba(45, 106, 79, 0.7), 0 2px 6px rgba(0, 0, 0, 0.6);
-
-    /* Buttons: Gold (Antique Treasure / Hero) */
-    --btn-gold-bg: linear-gradient(135deg, #e2c275 0%, #c5a059 50%, #8a6d3b 100%);
-    --btn-gold-bg-hover: linear-gradient(135deg, #faedcd 0%, #e2c275 50%, #c5a059 100%);
-    --btn-gold-border: rgba(250, 237, 205, 0.85);
-    --btn-gold-border-hover: #ffffff;
-    --btn-gold-color: #1c1305;
-    --btn-gold-shadow: 0 4px 12px rgba(138, 109, 59, 0.4);
-    --btn-gold-shadow-hover: 0 6px 18px rgba(197, 160, 89, 0.5);
+    --btn-primary-bg: var(--realm-button);
+    --btn-primary-bg-hover: var(--realm-button-hover);
+    --btn-primary-border: transparent;
+    --btn-primary-border-hover: transparent;
+    --btn-primary-color: var(--realm-button-ink);
+    --btn-primary-shadow: none;
+    --btn-primary-shadow-hover: none;
 
     /* Buttons: Ghost & Secondary */
-    --btn-ghost-hover-color: var(--realm-text-accent);
-    --btn-ghost-hover-bg: rgba(45, 106, 79, 0.12);
+    --btn-ghost-hover-color: var(--realm-action-hover);
+    --btn-ghost-hover-bg: transparent;
 
-    /* Buttons: depth and focus shared by the Astro primitives (Button, Link) */
-    --btn-raised-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(0, 0, 0, 0.3);
-    --btn-raised-highlight-soft: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 -1px 0 rgba(0, 0, 0, 0.4);
-    --btn-label-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
-    --btn-drop-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
-    --realm-focus-ring: 0 0 0 2px var(--realm-bg-canvas), 0 0 0 4px var(--realm-border-accent-strong);
-
-    /* Buttons: Secondary, Danger and Icon follow the semantic tokens, so themes and light mode follow */
-    --btn-secondary-bg: var(--realm-bg-card);
-    --btn-secondary-bg-hover: var(--realm-bg-card-hover);
-    --btn-secondary-border: var(--realm-border-control);
-    --btn-secondary-border-hover: var(--realm-border-accent-strong);
-    --btn-secondary-color: var(--realm-text-secondary);
-    --btn-secondary-color-hover: var(--realm-text-primary);
-    --btn-danger-bg: var(--realm-status-danger-bg);
-    --btn-danger-bg-hover: color-mix(in srgb, var(--realm-status-danger-text) 18%, transparent);
-    --btn-danger-border: var(--realm-status-danger-border);
-    --btn-danger-border-hover: var(--realm-status-danger-text);
-    --btn-danger-color: var(--realm-status-danger-text);
-    --btn-icon-bg: var(--realm-bg-sunken);
-    --btn-icon-bg-hover: var(--realm-bg-card-hover);
-    --btn-icon-border: var(--realm-border-control);
-    --btn-icon-border-hover: var(--realm-border-accent-strong);
-    --btn-icon-color: var(--realm-text-secondary);
-    --btn-icon-color-hover: var(--realm-text-accent);
+    /* Focus: a gold ring that keeps a gap */
+    --realm-focus-ring: 0 0 0 3px var(--realm-ground), 0 0 0 5.5px var(--realm-lamp);
 
     /* Card depth (Card.astro) */
-    --realm-card-shadow: 0 10px 25px -5px rgba(2, 6, 23, 0.6);
-    --realm-card-shadow-raised: 0 25px 50px -12px rgba(2, 6, 23, 0.9);
-    --realm-card-shadow-hover: 0 16px 32px -8px rgba(0, 0, 0, 0.6);
+    --realm-card-shadow: none;
+    --realm-card-shadow-raised: none;
+    --realm-card-shadow-hover: none;
 
-    /* Heading gradients (Heading.astro variants forest and gold) */
-    --realm-heading-gradient-accent: linear-gradient(135deg, var(--realm-forest-mist) 0%, var(--realm-forest-sprout) 50%, var(--realm-forest-light) 100%);
-    --realm-heading-gradient-gold: linear-gradient(135deg, var(--realm-gold-shimmer) 0%, var(--realm-gold-light) 50%, var(--realm-gold) 100%);
+    /* Headings (Heading.astro): the drawings' sizes from the phone to the wide page */
+    --realm-heading-display: clamp(2.75rem, 1.9rem + 3.6vw, 4.25rem);
+    --realm-heading-page: clamp(2.25rem, 1.75rem + 2.2vw, 3.375rem);
+    --realm-heading-large: clamp(1.875rem, 1.6rem + 1.1vw, 2.375rem);
+    --realm-heading-section: clamp(1.6875rem, 1.6rem + 0.35vw, 1.8125rem);
+    --realm-heading-group: 1.5rem;
+    --realm-heading-entry: 1.34375rem;
 
     /* Inputs */
     --input-focus-border: var(--realm-border-accent-strong);
-    --input-focus-ring: rgba(64, 145, 108, 0.25);
-    --input-inset-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.25);
+    --input-focus-ring: transparent;
+    --input-inset-shadow: none;
 
     /* Form Alerts & Feedback */
-    --alert-success-bg: rgba(13, 40, 24, 0.7);
-    --alert-success-border: rgba(45, 106, 79, 0.8);
-    --alert-success-text: #d8f3dc;
-    --alert-success-icon: #74c69d;
+    --alert-success-bg: var(--realm-status-success-bg);
+    --alert-success-border: var(--realm-status-success-border);
+    --alert-success-text: var(--realm-status-success-text);
+    --alert-success-icon: var(--realm-status-success-text);
 
     /* Hit point ring: the ring blends from the accent to this color as
        hit points drop */
@@ -387,56 +334,11 @@
     --realm-progress-fill-complete: var(--realm-text-accent);
     --realm-progress-glow: 0 0 10px color-mix(in srgb, var(--realm-text-accent) 60%, transparent);
 
-    /* Toggles / Switches (High-Fantasy Relic Style)
-       Derived from the theme palette, so every data-theme recolors them
-       without its own toggle tokens. */
-    --toggle-track-bg: var(--realm-bg-sunken);
-    --toggle-track-border: var(--realm-border-default);
-    --toggle-track-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
-    --toggle-thumb-bg: linear-gradient(135deg, color-mix(in srgb, var(--realm-text-faint) 70%, var(--realm-bg-canvas)) 0%, color-mix(in srgb, var(--realm-text-faint) 25%, var(--realm-bg-canvas)) 100%);
-    --toggle-thumb-border: var(--realm-text-faint);
-    --toggle-thumb-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
-    --toggle-thumb-inner: color-mix(in srgb, var(--realm-text-primary) 35%, transparent);
-    --toggle-thumb-inner-active: var(--realm-text-primary);
-    --toggle-thumb-border-hover: var(--realm-text-secondary);
-    --toggle-focus-ring: 0 0 0 2px var(--realm-bg-canvas), 0 0 0 4px var(--realm-border-accent-strong);
-
-    --toggle-default-active-track: linear-gradient(135deg, color-mix(in srgb, var(--realm-forest-dark) 80%, transparent) 0%, color-mix(in srgb, var(--realm-forest-deep) 95%, transparent) 100%);
-    --toggle-default-active-border: var(--realm-border-accent-strong);
-    --toggle-default-active-thumb: linear-gradient(135deg, var(--realm-forest-sprout) 0%, var(--realm-forest-light) 60%, var(--realm-forest-dark) 100%);
-    --toggle-default-active-thumb-border: var(--realm-forest-mist);
-    --toggle-default-active-glow: 0 0 12px color-mix(in srgb, var(--realm-forest-sprout) 65%, transparent), 0 0 4px color-mix(in srgb, var(--realm-forest-leaf) 90%, transparent);
-
-    --toggle-gold-active-track: linear-gradient(135deg, color-mix(in srgb, var(--realm-gold-dark) 70%, transparent) 0%, color-mix(in srgb, var(--realm-gold-deep) 90%, transparent) 100%);
-    --toggle-gold-active-border: var(--realm-border-gold);
-    --toggle-gold-active-thumb: linear-gradient(135deg, var(--realm-gold-shimmer) 0%, var(--realm-gold-light) 50%, var(--realm-gold-dark) 100%);
-    --toggle-gold-active-thumb-border: var(--realm-gold-shimmer);
-    --toggle-gold-active-glow: 0 0 12px color-mix(in srgb, var(--realm-gold-light) 65%, transparent), 0 0 4px color-mix(in srgb, var(--realm-gold) 85%, transparent);
-
-    --toggle-subtle-active-track: linear-gradient(135deg, var(--realm-bg-card-hover) 0%, var(--realm-bg-card) 100%);
-    --toggle-subtle-active-border: var(--realm-text-muted);
-    --toggle-subtle-active-thumb: linear-gradient(135deg, var(--realm-text-secondary) 0%, var(--realm-text-muted) 100%);
-    --toggle-subtle-active-thumb-border: var(--realm-text-primary);
-    --toggle-subtle-active-glow: 0 0 8px color-mix(in srgb, var(--realm-text-muted) 45%, transparent);
-
-    /* Tags / Badges */
-    --tag-primary-bg: rgba(45, 106, 79, 0.18);
-    --tag-primary-border: rgba(64, 145, 108, 0.4);
-    --tag-primary-color: #74c69d;
-
-    --tag-gold-bg: linear-gradient(135deg, rgba(226, 194, 117, 0.15), rgba(94, 70, 31, 0.25));
-    --tag-gold-border: rgba(197, 160, 89, 0.45);
-    --tag-gold-color: #faedcd;
-
-    --tag-success-bg: rgba(13, 40, 24, 0.55);
-    --tag-success-border: rgba(45, 106, 79, 0.45);
-    --tag-success-color: #74c69d;
-
     /* Brand Logo / Icon Badge */
-    --brand-badge-bg: linear-gradient(135deg, #40916c 0%, #1b4332 100%);
-    --brand-badge-border: rgba(116, 198, 157, 0.4);
-    --brand-badge-shadow: 0 4px 12px rgba(6, 18, 11, 0.5);
-    --brand-badge-text: #06120b;
+    --brand-badge-bg: var(--realm-button);
+    --brand-badge-border: transparent;
+    --brand-badge-shadow: none;
+    --brand-badge-text: var(--realm-button-ink);
 
     /* Legacy CSS Variable Compatibility */
     --color-realm-forest: var(--realm-forest-dark);
@@ -454,390 +356,39 @@
 
     /* Session timer bar under the navbar: theme color while plenty of time is left,
        then amber from half the time, red for the last 15 percent */
-    --realm-session-bar-start: #52b788;
-    --realm-session-bar-mid: #e9c46a;
-    --realm-session-bar-end: #e76f51;
-    --realm-session-bar-track: rgba(2, 6, 23, 0.35);
+    --realm-session-bar-start: var(--realm-switch-on);
+    --realm-session-bar-mid: #d09a35;
+    --realm-session-bar-end: #b23a2c;
+    --realm-session-bar-track: color-mix(in srgb, var(--realm-ink) 14%, transparent);
   }
 
-  /* ==========================================================================
-     Theme: Ancient Gold (Warm Amber, Antique Bronze, Desert Sandstone & Hearth)
-     ========================================================================== */
-  :root[data-theme="ancient-gold"],
-  [data-theme-preview="ancient-gold"] {
-    --realm-forest-deep: #211504;
-    --realm-forest-dark: #3a2608;
-    --realm-forest: #6a4c13;
-    --realm-forest-light: #9e731e;
-    --realm-forest-leaf: #c5a059;
-    --realm-forest-sprout: #e2c275;
-    --realm-forest-mist: #faedcd;
-
-    --realm-gold-deep: #422d0c;
-    --realm-gold-dark: #7a581e;
-    --realm-gold: #c5a059;
-    --realm-gold-light: #e2c275;
-    --realm-gold-shimmer: #faedcd;
-
-    --realm-bg-canvas: #0b0906;
-    --realm-bg-card: rgba(24, 18, 12, 0.96);
-    --realm-bg-card-hover: rgba(34, 26, 18, 0.98);
-    --realm-bg-card-hero: linear-gradient(
-      135deg,
-      rgba(24, 18, 12, 0.95) 0%,
-      rgba(24, 18, 12, 0.85) 60%,
-      rgba(94, 70, 31, 0.25) 100%
-    );
-
-    --realm-navbar-bg: rgba(18, 14, 9, 0.88);
-    --realm-navbar-border: rgba(94, 70, 31, 0.55);
-    --realm-footer-bg: rgba(11, 9, 6, 0.85);
-    --realm-footer-border: rgba(94, 70, 31, 0.35);
-
-    --realm-dropdown-bg: rgb(18, 14, 9);
-    --realm-dropdown-border: rgba(94, 70, 31, 0.65);
-    --realm-dropdown-trigger-bg: rgba(24, 18, 12, 0.75);
-    --realm-dropdown-trigger-bg-hover: rgba(34, 26, 18, 0.9);
-    --realm-dropdown-trigger-border: rgba(94, 70, 31, 0.5);
-    --realm-dropdown-trigger-border-hover: rgba(226, 194, 117, 0.6);
-
-    --realm-border-default: rgba(94, 70, 31, 0.45);
-    --realm-border-subtle: rgba(94, 70, 31, 0.25);
-    --realm-border-accent: rgba(197, 160, 89, 0.55);
-    --realm-border-accent-strong: rgba(226, 194, 117, 0.8);
-    --realm-border-accent-glow: rgba(226, 194, 117, 0.22);
-    --realm-border-gold: rgba(226, 194, 117, 0.6);
-
-    --realm-text-brand: #faedcd;
-    --realm-text-brand-hover: #ffffff;
-    --realm-text-heading: #fefcf6;
-    --realm-text-primary: #f7f0e1;
-    --realm-text-secondary: #e3d8c0;
-    --realm-text-muted: #bfae8f;
-    --realm-text-faint: #97876c;
-    --realm-text-subheading: #bfae8f;
-    --realm-text-heading-accent: #faedcd;
-    --realm-text-accent: #e2c275;
-    --realm-text-accent-hover: #faedcd;
-    --realm-text-gold: #e2c275;
-
-    --realm-ambient-glow-1: rgba(197, 160, 89, 0.14);
-    --realm-ambient-glow-2: rgba(138, 109, 59, 0.09);
-
-    --realm-selection-bg: rgba(197, 160, 89, 0.35);
-    --realm-selection-text: #faedcd;
-
-    --btn-primary-bg: linear-gradient(135deg, #a1782c 0%, #73521a 55%, #422d0c 100%);
-    --btn-primary-bg-hover: linear-gradient(135deg, #c5a059 0%, #8a6d3b 55%, #5a3e12 100%);
-    --btn-primary-border: rgba(250, 237, 205, 0.85);
-    --btn-primary-border-hover: #ffffff;
-    --btn-primary-color: #ffffff;
-    --btn-primary-shadow: 0 0 0 1px rgba(197, 160, 89, 0.25), 0 4px 14px rgba(66, 45, 12, 0.65), 0 2px 4px rgba(0, 0, 0, 0.5);
-    --btn-primary-shadow-hover: 0 0 0 1px rgba(250, 237, 205, 0.55), 0 6px 20px rgba(197, 160, 89, 0.7), 0 2px 6px rgba(0, 0, 0, 0.6);
-
-    --btn-ghost-hover-color: var(--realm-text-accent);
-    --btn-ghost-hover-bg: rgba(197, 160, 89, 0.12);
-
-    --input-focus-border: rgba(197, 160, 89, 0.85);
-    --input-focus-ring: rgba(197, 160, 89, 0.25);
-
-    --brand-badge-bg: linear-gradient(135deg, #c5a059 0%, #7a581e 100%);
-    --brand-badge-border: rgba(226, 194, 117, 0.5);
-    --brand-badge-shadow: 0 4px 12px rgba(33, 21, 4, 0.5);
-    --brand-badge-text: #1a1205;
-
-    /* Session timer bar under the navbar: theme color while plenty of time is left,
-       then amber from half the time, red for the last 15 percent */
-    --realm-session-bar-start: #c5a059;
-    --realm-session-bar-mid: #e0a43a;
-    --realm-session-bar-end: #c0503a;
-    --realm-session-bar-track: rgba(2, 6, 23, 0.35);
-  }
-
-  /* ==========================================================================
-     Theme: Midnight Realm (Astral Blue, Starlight Indigo, Moonlight Silver & Slate)
-     ========================================================================== */
-  :root[data-theme="midnight-realm"],
-  [data-theme-preview="midnight-realm"] {
-    --realm-forest-deep: #0a1128;
-    --realm-forest-dark: #0d1b40;
-    --realm-forest: #1c3d72;
-    --realm-forest-light: #2563eb;
-    --realm-forest-leaf: #3b82f6;
-    --realm-forest-sprout: #60a5fa;
-    --realm-forest-mist: #dbeafe;
-
-    --realm-gold-deep: #1e293b;
-    --realm-gold-dark: #334155;
-    --realm-gold: #93c5fd;
-    --realm-gold-light: #bfdbfe;
-    --realm-gold-shimmer: #eff6ff;
-
-    --realm-bg-canvas: #060911;
-    --realm-bg-card: rgba(13, 20, 36, 0.96);
-    --realm-bg-card-hover: rgba(19, 30, 54, 0.98);
-    --realm-bg-card-hero: linear-gradient(
-      135deg,
-      rgba(13, 20, 36, 0.95) 0%,
-      rgba(13, 20, 36, 0.85) 60%,
-      rgba(29, 78, 216, 0.22) 100%
-    );
-
-    --realm-navbar-bg: rgba(10, 15, 29, 0.88);
-    --realm-navbar-border: rgba(43, 62, 102, 0.65);
-    --realm-footer-bg: rgba(6, 9, 17, 0.85);
-    --realm-footer-border: rgba(43, 62, 102, 0.4);
-
-    --realm-dropdown-bg: rgb(10, 15, 29);
-    --realm-dropdown-border: rgba(59, 130, 246, 0.4);
-    --realm-dropdown-trigger-bg: rgba(13, 20, 36, 0.75);
-    --realm-dropdown-trigger-bg-hover: rgba(19, 30, 54, 0.9);
-    --realm-dropdown-trigger-border: rgba(43, 62, 102, 0.6);
-    --realm-dropdown-trigger-border-hover: rgba(96, 165, 250, 0.6);
-
-    --realm-border-default: rgba(43, 62, 102, 0.65);
-    --realm-border-subtle: rgba(43, 62, 102, 0.35);
-    --realm-border-accent: rgba(59, 130, 246, 0.45);
-    --realm-border-accent-strong: rgba(96, 165, 250, 0.75);
-    --realm-border-accent-glow: rgba(59, 130, 246, 0.25);
-    --realm-border-gold: rgba(147, 197, 253, 0.45);
-
-    --realm-text-brand: #dbeafe;
-    --realm-text-brand-hover: #ffffff;
-    --realm-text-heading: #f8fafc;
-    --realm-text-primary: #eef2fb;
-    --realm-text-secondary: #d0d8eb;
-    --realm-text-muted: #a2aecb;
-    --realm-text-faint: #7c8aa9;
-    --realm-text-subheading: #a2aecb;
-    --realm-text-heading-accent: #bfdbfe;
-    --realm-text-accent: #60a5fa;
-    --realm-text-accent-hover: #93c5fd;
-    --realm-text-gold: #bfdbfe;
-
-    --realm-ambient-glow-1: rgba(37, 99, 235, 0.13);
-    --realm-ambient-glow-2: rgba(30, 58, 138, 0.08);
-
-    --realm-selection-bg: rgba(37, 99, 235, 0.4);
-    --realm-selection-text: #dbeafe;
-
-    --btn-primary-bg: linear-gradient(135deg, #1d4ed8 0%, #1e3a8a 55%, #0f172a 100%);
-    --btn-primary-bg-hover: linear-gradient(135deg, #2563eb 0%, #1d4ed8 55%, #1e293b 100%);
-    --btn-primary-border: rgba(147, 197, 253, 0.85);
-    --btn-primary-border-hover: #ffffff;
-    --btn-primary-color: #ffffff;
-    --btn-primary-shadow: 0 0 0 1px rgba(59, 130, 246, 0.25), 0 4px 14px rgba(10, 17, 40, 0.65), 0 2px 4px rgba(0, 0, 0, 0.5);
-    --btn-primary-shadow-hover: 0 0 0 1px rgba(191, 219, 254, 0.55), 0 6px 20px rgba(37, 99, 235, 0.7), 0 2px 6px rgba(0, 0, 0, 0.6);
-
-    --btn-ghost-hover-color: var(--realm-text-accent);
-    --btn-ghost-hover-bg: rgba(37, 99, 235, 0.12);
-
-    --input-focus-border: rgba(59, 130, 246, 0.85);
-    --input-focus-ring: rgba(59, 130, 246, 0.25);
-
-    --brand-badge-bg: linear-gradient(135deg, #2563eb 0%, #0d1b40 100%);
-    --brand-badge-border: rgba(96, 165, 250, 0.4);
-    --brand-badge-shadow: 0 4px 12px rgba(6, 10, 24, 0.5);
-    --brand-badge-text: #060911;
-
-    /* Session timer bar under the navbar: theme color while plenty of time is left,
-       then amber from half the time, red for the last 15 percent */
-    --realm-session-bar-start: #93c5fd;
-    --realm-session-bar-mid: #fcd34d;
-    --realm-session-bar-end: #f87171;
-    --realm-session-bar-track: rgba(2, 6, 23, 0.35);
-  }
-
-  /* ==========================================================================
-     Theme: Amethyst Sanctum (Twilight Amethyst, Arcane Plum, Antique Gold)
-     Muted violet for a calm, arcane mood; it replaced the earlier red theme.
-     ========================================================================== */
-  :root[data-theme="amethyst-sanctum"],
-  [data-theme-preview="amethyst-sanctum"] {
-    --realm-forest-deep: #1a1028;
-    --realm-forest-dark: #2a1840;
-    --realm-forest: #4c2a73;
-    --realm-forest-light: #6d43a3;
-    --realm-forest-leaf: #8b5cc4;
-    --realm-forest-sprout: #a78bdb;
-    --realm-forest-mist: #ede4fb;
-
-    --realm-gold-deep: #3d2a0c;
-    --realm-gold-dark: #6b4a17;
-    --realm-gold: #d4a64a;
-    --realm-gold-light: #e6c27a;
-    --realm-gold-shimmer: #f7ead0;
-
-    --realm-bg-canvas: #0b0910;
-    --realm-bg-card: rgba(22, 17, 32, 0.96);
-    --realm-bg-card-hover: rgba(31, 24, 45, 0.98);
-    --realm-bg-card-hero: linear-gradient(
-      135deg,
-      rgba(22, 17, 32, 0.95) 0%,
-      rgba(22, 17, 32, 0.85) 60%,
-      rgba(76, 42, 115, 0.22) 100%
-    );
-
-    --realm-navbar-bg: rgba(14, 11, 20, 0.88);
-    --realm-navbar-border: rgba(88, 60, 130, 0.55);
-    --realm-footer-bg: rgba(11, 9, 16, 0.85);
-    --realm-footer-border: rgba(88, 60, 130, 0.3);
-
-    --realm-dropdown-bg: rgb(14, 11, 20);
-    --realm-dropdown-border: rgba(139, 92, 196, 0.45);
-    --realm-dropdown-trigger-bg: rgba(22, 17, 32, 0.75);
-    --realm-dropdown-trigger-bg-hover: rgba(31, 24, 45, 0.9);
-    --realm-dropdown-trigger-border: rgba(88, 60, 130, 0.5);
-    --realm-dropdown-trigger-border-hover: rgba(167, 139, 219, 0.6);
-
-    --realm-border-default: rgba(88, 60, 130, 0.5);
-    --realm-border-subtle: rgba(88, 60, 130, 0.28);
-    --realm-border-accent: rgba(139, 92, 196, 0.45);
-    --realm-border-accent-strong: rgba(167, 139, 219, 0.75);
-    --realm-border-accent-glow: rgba(139, 92, 196, 0.25);
-    --realm-border-gold: rgba(212, 166, 74, 0.45);
-
-    --realm-text-brand: #ede4fb;
-    --realm-text-brand-hover: #ffffff;
-    --realm-text-heading: #f5f0fc;
-    --realm-text-primary: #efeaf6;
-    --realm-text-secondary: #ddd3ea;
-    --realm-text-muted: #b3a6c4;
-    --realm-text-faint: #8d809e;
-    --realm-text-subheading: #b3a6c4;
-    --realm-text-heading-accent: #cbb8f0;
-    --realm-text-accent: #b79be6;
-    --realm-text-accent-hover: #d3c2f3;
-    --realm-text-gold: #e6c27a;
-
-    --realm-ambient-glow-1: rgba(109, 67, 163, 0.14);
-    --realm-ambient-glow-2: rgba(107, 74, 23, 0.08);
-
-    --realm-selection-bg: rgba(109, 67, 163, 0.4);
-    --realm-selection-text: #ede4fb;
-
-    --btn-primary-bg: linear-gradient(135deg, #6d43a3 0%, #4c2a73 55%, #2a1840 100%);
-    --btn-primary-bg-hover: linear-gradient(135deg, #7d52b5 0%, #5a3486 55%, #34204f 100%);
-    --btn-primary-border: rgba(211, 194, 243, 0.8);
-    --btn-primary-border-hover: #ffffff;
-    --btn-primary-color: #ffffff;
-    --btn-primary-shadow: 0 0 0 1px rgba(139, 92, 196, 0.25), 0 4px 14px rgba(26, 16, 40, 0.65), 0 2px 4px rgba(0, 0, 0, 0.5);
-    --btn-primary-shadow-hover: 0 0 0 1px rgba(221, 211, 234, 0.55), 0 6px 20px rgba(109, 67, 163, 0.6), 0 2px 6px rgba(0, 0, 0, 0.6);
-
-    --btn-ghost-hover-color: var(--realm-text-accent);
-    --btn-ghost-hover-bg: rgba(109, 67, 163, 0.14);
-
-    --input-focus-border: rgba(139, 92, 196, 0.85);
-    --input-focus-ring: rgba(139, 92, 196, 0.25);
-
-    --brand-badge-bg: linear-gradient(135deg, #6d43a3 0%, #2a1840 100%);
-    --brand-badge-border: rgba(167, 139, 219, 0.4);
-    --brand-badge-shadow: 0 4px 12px rgba(16, 10, 24, 0.5);
-    --brand-badge-text: #0b0910;
-
-    /* Session timer bar under the navbar: theme color while plenty of time is left,
-       then amber from half the time, red for the last 15 percent */
-    --realm-session-bar-start: #9d84c7;
-    --realm-session-bar-mid: #e6c27a;
-    --realm-session-bar-end: #d9705f;
-    --realm-session-bar-track: rgba(2, 6, 23, 0.35);
-  }
-
-  /* ==========================================================================
-     Atmospheric Glow & Density Modifiers
-     ========================================================================== */
-  :root[data-ambient-glow="subtle"] {
-    --realm-ambient-glow-1: rgba(255, 255, 255, 0.03);
-    --realm-ambient-glow-2: rgba(255, 255, 255, 0.015);
-  }
-
-  :root[data-ambient-glow="none"] {
-    --realm-ambient-glow-1: transparent;
-    --realm-ambient-glow-2: transparent;
-  }
-
-  /* ==========================================================================
-     Typography Choices (user appearance settings)
-     ========================================================================== */
-  :root[data-heading-font="serif"] {
-    --realm-font-heading: var(--realm-font-family-serif);
-  }
-
-  :root[data-heading-font="cinzel"] {
-    --realm-font-heading: var(--realm-font-family-cinzel);
-  }
-
-  :root[data-heading-font="garamond"] {
-    --realm-font-heading: var(--realm-font-family-garamond);
-  }
-
-  :root[data-heading-font="inter"] {
+  /* The plain pair of fonts (appearance setting `fonts`) */
+  :root[data-fonts="plain"] {
     --realm-font-heading: var(--realm-font-family-inter);
-  }
-
-  :root[data-body-font="system"] {
-    --realm-font-body: var(--realm-font-family-system);
+    --realm-font-body: var(--realm-font-family-inter);
+    --realm-font-narrative: var(--realm-font-family-inter);
+    --realm-font-numeric: var(--realm-font-family-inter);
+    font-size: 15px;
   }
 
   /* ==========================================================================
-     Light mode (data-mode="light", from the color mode setting): parchment
-     backgrounds and ink-dark text, derived from the active theme's palette
-     scales (--realm-forest-*, --realm-gold-*), so every theme has a light
-     variant without tokens of its own. Comes after the themes, so it wins.
-     Theme previews (swatches in the appearance settings) define their own
-     palette scales, so they get the light tokens too and show the theme as
-     it looks in the active mode.
+     Light mode (data-mode="light", from the color mode setting). The computed
+     colors come from themes.generated.css; here stand the few values that no
+     theme changes: the tint of surfaces, shadows, status and item colors.
      ========================================================================== */
   :root[data-mode="light"],
   :root[data-mode="light"] [data-theme-preview] {
-    --realm-crown-gold: #77540f;
-    --realm-crown-silver: #56616b;
     color-scheme: light;
 
-    --realm-bg-canvas: color-mix(in oklab, var(--realm-forest-mist) 18%, #f6f2e9);
-    --realm-bg-card: color-mix(in srgb, color-mix(in oklab, var(--realm-forest-mist) 10%, #fffdf8) 98%, transparent);
-    --realm-bg-card-hover: color-mix(in oklab, var(--realm-forest-mist) 32%, #fffdf8);
-    --realm-bg-card-hero: linear-gradient(135deg, #fffdf8 0%, color-mix(in oklab, var(--realm-forest-mist) 20%, #fffdf8) 60%, color-mix(in oklab, var(--realm-gold-light) 30%, #fffdf8) 100%);
-    --realm-bg-sunken: color-mix(in oklab, var(--realm-forest-deep) 6%, #efeadf);
+    --realm-tint: #302412;
+    /* Panels lie over the page like a lighter sheet */
+    --realm-bg-panel: color-mix(in srgb, #fffaf0 45%, var(--realm-ground));
+    --realm-overlay-backdrop: rgba(40, 32, 18, 0.42);
+    --realm-dropdown-shadow: 0 18px 36px -12px rgba(40, 32, 18, 0.34);
+    --realm-status-danger-bg: color-mix(in srgb, var(--realm-danger-line) 11%, transparent);
 
-    --realm-navbar-bg: color-mix(in srgb, color-mix(in oklab, var(--realm-forest-mist) 12%, #fffdf8) 88%, transparent);
-    --realm-navbar-border: color-mix(in srgb, var(--realm-forest-deep) 16%, transparent);
-    --realm-navbar-shadow: 0 4px 18px -6px rgba(40, 32, 18, 0.18);
-    --realm-footer-bg: color-mix(in srgb, color-mix(in oklab, var(--realm-forest-mist) 14%, #f6f2e9) 90%, transparent);
-    --realm-footer-border: color-mix(in srgb, var(--realm-forest-deep) 12%, transparent);
-    --realm-footer-text: color-mix(in oklab, var(--realm-forest-deep) 45%, #77756f);
-
-    --realm-dropdown-bg: #fffdf8;
-    --realm-overlay-backdrop: rgba(40, 32, 18, 0.32);
-    --realm-dropdown-border: color-mix(in srgb, var(--realm-forest-deep) 18%, transparent);
-    --realm-dropdown-shadow: 0 18px 36px -12px rgba(40, 32, 18, 0.28);
-    --realm-dropdown-trigger-bg: color-mix(in srgb, #fffdf8 85%, transparent);
-    --realm-dropdown-trigger-bg-hover: color-mix(in oklab, var(--realm-forest-mist) 32%, #fffdf8);
-    --realm-dropdown-trigger-border: color-mix(in srgb, var(--realm-forest-deep) 18%, transparent);
-    --realm-dropdown-trigger-border-hover: color-mix(in srgb, var(--realm-forest) 55%, transparent);
-    --realm-dropdown-divider: color-mix(in srgb, var(--realm-forest-deep) 12%, transparent);
-
-    --realm-border-default: color-mix(in srgb, var(--realm-forest-deep) 20%, transparent);
-    --realm-border-subtle: color-mix(in srgb, var(--realm-forest-deep) 11%, transparent);
-    --realm-border-accent: color-mix(in srgb, var(--realm-forest) 45%, transparent);
-    --realm-border-accent-strong: color-mix(in srgb, var(--realm-forest) 75%, transparent);
-    --realm-border-accent-glow: color-mix(in srgb, var(--realm-forest-light) 20%, transparent);
-    --realm-border-control: color-mix(in srgb, var(--realm-text-muted) 78%, transparent);
-    --realm-border-gold: color-mix(in srgb, var(--realm-gold-dark) 55%, transparent);
-
-    --realm-text-brand: var(--realm-forest-dark);
-    --realm-text-brand-hover: var(--realm-forest-deep);
-    --realm-text-heading: color-mix(in oklab, var(--realm-forest-deep) 75%, #14120e);
-    --realm-text-heading-accent: var(--realm-forest-dark);
-    --realm-text-subheading: color-mix(in oklab, var(--realm-forest-deep) 45%, #6b685f);
-    --realm-text-accent: color-mix(in oklab, var(--realm-forest) 85%, #000000);
-    --realm-text-accent-hover: var(--realm-forest-dark);
-    --realm-text-gold: color-mix(in oklab, var(--realm-gold-dark) 85%, #000000);
-    --realm-text-primary: color-mix(in oklab, var(--realm-forest-deep) 60%, #1f1d18);
-    --realm-text-secondary: color-mix(in oklab, var(--realm-forest-deep) 45%, #3d3a33);
-    --realm-text-muted: color-mix(in oklab, var(--realm-forest-deep) 35%, #5f5b52);
-    --realm-text-faint: color-mix(in oklab, var(--realm-forest-deep) 28%, #706b61);
-
+    --realm-crown-gold: #77540f;
+    --realm-crown-silver: #56616b;
     --realm-status-success-text: #17603f;
     --realm-status-success-bg: rgba(29, 115, 80, 0.1);
     --realm-status-success-border: rgba(29, 115, 80, 0.35);
@@ -859,75 +410,27 @@
     --realm-faction-slate: #4d5b66;
     --realm-faction-ivory: #6b634c;
     --realm-faction-on: #fffdf6;
-    --realm-status-danger-text: #a3261f;
-    --realm-status-danger-bg: rgba(190, 48, 42, 0.1);
-    --realm-status-danger-border: rgba(180, 48, 42, 0.38);
     --realm-need-half: #c8901a;
     --realm-need-empty: #a8302a;
     --realm-hp-empty: #c62828;
-
     --realm-rarity-uncommon: #3f8a50;
     --realm-rarity-rare: #3b6fb0;
     --realm-rarity-very-rare: #7a55a8;
     --realm-rarity-legendary: #b07a14;
     --realm-rarity-artifact: #a84a30;
-
     --realm-coin-copper: #a5633a;
     --realm-coin-silver: #7f8a94;
     --realm-coin-electrum: #9a8b3c;
     --realm-coin-platinum: #8d9aa4;
-
-    --realm-ambient-glow-1: color-mix(in srgb, var(--realm-forest-light) 10%, transparent);
-    --realm-ambient-glow-2: color-mix(in srgb, var(--realm-gold-light) 12%, transparent);
-    --realm-selection-bg: color-mix(in srgb, var(--realm-forest-light) 28%, transparent);
-    --realm-selection-text: var(--realm-forest-deep);
-
-    --btn-primary-shadow: 0 0 0 1px color-mix(in srgb, var(--realm-forest) 25%, transparent), 0 3px 10px rgba(40, 32, 18, 0.22);
-    --btn-primary-shadow-hover: 0 0 0 1px color-mix(in srgb, var(--realm-forest) 40%, transparent), 0 6px 16px rgba(40, 32, 18, 0.28);
-    --btn-gold-shadow: 0 3px 10px rgba(120, 90, 30, 0.25);
-    --btn-gold-shadow-hover: 0 5px 14px rgba(120, 90, 30, 0.32);
-    --btn-ghost-hover-bg: color-mix(in srgb, var(--realm-forest-light) 12%, transparent);
-    --btn-raised-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -1px 0 rgba(40, 32, 18, 0.18);
-    --btn-raised-highlight-soft: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 -1px 0 rgba(40, 32, 18, 0.08);
-    --btn-drop-shadow: 0 3px 8px rgba(40, 32, 18, 0.15);
-    --realm-card-shadow: 0 8px 20px -8px rgba(40, 32, 18, 0.18);
-    --realm-card-shadow-raised: 0 18px 36px -14px rgba(40, 32, 18, 0.28);
-    --realm-card-shadow-hover: 0 12px 26px -10px rgba(40, 32, 18, 0.24);
-    --realm-heading-gradient-accent: linear-gradient(135deg, var(--realm-forest-dark) 0%, var(--realm-forest) 55%, color-mix(in oklab, var(--realm-forest) 80%, #000000) 100%);
-    --realm-heading-gradient-gold: linear-gradient(135deg, var(--realm-gold-deep) 0%, color-mix(in oklab, var(--realm-gold-dark) 80%, #000000) 50%, var(--realm-gold-deep) 100%);
-
-    --input-focus-border: var(--realm-border-accent-strong);
-    --input-inset-shadow: inset 0 1px 2px rgba(40, 32, 18, 0.1);
-    --input-focus-ring: color-mix(in srgb, var(--realm-forest-light) 22%, transparent);
-
-    --alert-success-bg: color-mix(in oklab, var(--realm-forest-mist) 55%, #fffdf8);
-    --alert-success-border: color-mix(in srgb, var(--realm-forest) 45%, transparent);
-    --alert-success-text: var(--realm-forest-deep);
-    --alert-success-icon: var(--realm-forest);
-
-    --toggle-track-shadow: inset 0 1px 3px rgba(40, 32, 18, 0.18);
-    --toggle-thumb-shadow: 0 1px 4px rgba(40, 32, 18, 0.3);
-
-    --tag-primary-bg: color-mix(in srgb, var(--realm-forest-light) 12%, transparent);
-    --tag-primary-border: color-mix(in srgb, var(--realm-forest) 35%, transparent);
-    --tag-primary-color: var(--realm-forest-dark);
-    --tag-gold-bg: color-mix(in srgb, var(--realm-gold-light) 22%, transparent);
-    --tag-gold-border: color-mix(in srgb, var(--realm-gold-dark) 45%, transparent);
-    --tag-gold-color: var(--realm-gold-deep);
-    --tag-success-bg: rgba(29, 115, 80, 0.1);
-    --tag-success-border: rgba(29, 115, 80, 0.35);
-    --tag-success-color: var(--realm-status-success-text);
-
-    --brand-badge-shadow: 0 3px 10px rgba(40, 32, 18, 0.22);
-    --realm-session-bar-track: rgba(40, 32, 18, 0.1);
-
-    /* Veils: brighter spots and a softer edge on parchment */
     --realm-veil-border: color-mix(in srgb, var(--realm-text-primary) 12%, transparent);
   }
 
-
   :root[data-density="compact"] {
     font-size: 15px;
+  }
+
+  :root[data-density="compact"][data-fonts="plain"] {
+    font-size: 14px;
   }
 
   :root[data-reduced-motion="true"] *,
@@ -953,11 +456,10 @@
 
   body {
     background-color: var(--realm-bg-canvas);
-    color: var(--realm-text-heading);
+    color: var(--realm-text-primary);
     @apply antialiased min-h-screen font-sans;
-    background-image: 
-      radial-gradient(at 0% 0%, var(--realm-ambient-glow-1) 0px, transparent 50%),
-      radial-gradient(at 100% 100%, var(--realm-ambient-glow-2) 0px, transparent 50%);
+    /* Between the weights of the drawings: 400 looks thin on the dark ground */
+    font-weight: 500;
   }
 
   ::selection {
@@ -966,7 +468,7 @@
   }
 
   h1, h2, h3, h4, h5, h6 {
-    @apply font-serif tracking-wide;
+    @apply font-serif;
     color: var(--realm-text-heading);
   }
 }
@@ -1007,10 +509,6 @@
   color: var(--brand-badge-text);
 }
 
-.realm-ambient-glow {
-  background-color: var(--realm-ambient-glow-1);
-}
-
 .realm-navbar {
   background-color: var(--realm-navbar-bg);
   border-bottom: 1px solid var(--realm-navbar-border);
@@ -1040,91 +538,6 @@
 
 .realm-footer-links a:hover {
   color: var(--realm-text-accent);
-}
-
-.realm-dropdown-trigger {
-  background-color: var(--realm-dropdown-trigger-bg);
-  border: 1px solid var(--realm-dropdown-trigger-border);
-}
-
-.realm-dropdown-trigger:hover {
-  background-color: var(--realm-dropdown-trigger-bg-hover);
-  border-color: var(--realm-dropdown-trigger-border-hover);
-}
-
-.realm-dropdown-menu {
-  background-color: var(--realm-dropdown-bg);
-  border: 1px solid var(--realm-dropdown-border);
-  box-shadow: var(--realm-dropdown-shadow);
-}
-
-.realm-dropdown-divider {
-  background-color: var(--realm-dropdown-divider);
-}
-
-/* Three-dot menu of rows and cards (src/components/base/ActionMenu.tsx) */
-.realm-action-menu__trigger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 0.625rem;
-  border: 1px solid transparent;
-  color: var(--realm-text-muted);
-  transition: color 150ms, background-color 150ms, border-color 150ms;
-}
-
-.realm-action-menu__trigger:hover,
-.realm-action-menu__trigger[aria-expanded="true"] {
-  color: var(--realm-text-primary);
-  background-color: var(--realm-bg-card-hover);
-  border-color: var(--realm-border-accent);
-}
-
-.realm-action-menu {
-  /* A popover (the browser lets it scroll), placed by ActionMenu.tsx */
-  position: fixed;
-  z-index: 50;
-  margin: 0;
-  min-width: 15rem;
-  max-width: calc(100vw - 1rem);
-  padding: 0.375rem;
-  border-radius: 0.75rem;
-  background-color: var(--realm-dropdown-bg);
-  border: 1px solid var(--realm-dropdown-border);
-  box-shadow: var(--realm-dropdown-shadow);
-}
-
-/* Entries with a sentence each */
-.realm-action-menu--wide {
-  width: min(21rem, 85vw);
-}
-
-.realm-action-menu__item {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 0.625rem;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem;
-  font-size: 0.9375rem;
-  text-align: left;
-  color: var(--realm-text-secondary);
-  transition: color 150ms, background-color 150ms;
-}
-
-.realm-action-menu__item:hover,
-.realm-action-menu__item:focus-visible {
-  outline: none;
-  color: var(--realm-text-primary);
-  background-color: var(--realm-bg-card-hover);
-}
-
-.realm-action-menu__item--danger:hover,
-.realm-action-menu__item--danger:focus-visible {
-  color: var(--realm-status-danger-text);
-  background-color: var(--realm-status-danger-bg);
 }
 
 /* ==========================================================================
@@ -1163,7 +576,7 @@
   background-color: var(--realm-text-accent);
   color: var(--realm-bg-canvas);
   box-shadow: 0 0 0 2px var(--realm-bg-canvas);
-  font-size: 0.8125rem;
+  font-size: var(--text-2xs);
   font-weight: 600;
   line-height: 1.25rem;
   text-align: center;
@@ -1249,153 +662,6 @@
 
 .realm-notification-dot.is-read {
   background-color: transparent;
-}
-
-/* ==========================================================================
-   Alert (src/components/base/Alert.astro)
-   Tone is set via data-tone; only the matching icon is shown.
-   ========================================================================== */
-.realm-alert {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-  padding: 0.75rem;
-  border-radius: 0.75rem;
-  border: 1px solid var(--realm-border-subtle);
-  background-color: var(--realm-bg-card);
-  color: var(--realm-text-secondary);
-  font-size: 0.875rem;
-  line-height: 1.5;
-}
-
-.realm-alert[hidden] {
-  display: none;
-}
-
-.realm-alert__icon {
-  display: none;
-  font-size: 1rem;
-  line-height: 1.1;
-}
-
-.realm-alert[data-tone="success"] {
-  background-color: var(--realm-status-success-bg);
-  border-color: var(--realm-status-success-border);
-  color: var(--realm-status-success-text);
-}
-
-.realm-alert[data-tone="warning"] {
-  background-color: var(--realm-status-warning-bg);
-  border-color: var(--realm-status-warning-border);
-  color: var(--realm-status-warning-text);
-}
-
-.realm-alert[data-tone="danger"] {
-  background-color: var(--realm-status-danger-bg);
-  border-color: var(--realm-status-danger-border);
-  color: var(--realm-status-danger-text);
-}
-
-.realm-alert[data-tone="info"] {
-  border-color: var(--realm-border-accent);
-}
-
-.realm-alert[data-tone="success"] [data-alert-icon="success"],
-.realm-alert[data-tone="warning"] [data-alert-icon="warning"],
-.realm-alert[data-tone="danger"] [data-alert-icon="danger"],
-.realm-alert[data-tone="info"] [data-alert-icon="info"] {
-  display: inline-flex;
-}
-
-/* Search field (src/components/base/SearchField.tsx) */
-.realm-search {
-  position: relative;
-}
-
-.realm-search__icon {
-  position: absolute;
-  top: 50%;
-  left: 0.75rem;
-  transform: translateY(-50%);
-  color: var(--realm-text-muted);
-  pointer-events: none;
-}
-
-/* Doubled class: .realm-input comes later in this file and sets its own padding */
-.realm-search__input.realm-search__input {
-  padding-left: 2.5rem;
-  padding-right: 2.5rem;
-}
-
-.realm-search__input::-webkit-search-cancel-button {
-  display: none;
-}
-
-.realm-search__clear {
-  position: absolute;
-  top: 50%;
-  right: 0.5rem;
-  transform: translateY(-50%);
-  display: inline-flex;
-  padding: 0.25rem;
-  border-radius: 0.375rem;
-  color: var(--realm-text-muted);
-  cursor: pointer;
-}
-
-.realm-search__clear:hover,
-.realm-search__clear:focus-visible {
-  color: var(--realm-text-primary);
-  background-color: var(--realm-bg-card-hover);
-}
-
-/* Selected values of a ComboboxField */
-.realm-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.125rem 0.25rem 0.125rem 0.75rem;
-  border: 1px solid var(--realm-border-default);
-  border-radius: 9999px;
-  background-color: var(--realm-bg-card);
-  color: var(--realm-text-primary);
-  font-size: var(--text-xs);
-}
-
-.realm-chip__remove {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.5rem;
-  min-height: 1.5rem;
-  padding: 0.125rem;
-  border-radius: 9999px;
-  color: var(--realm-text-muted);
-  cursor: pointer;
-}
-
-.realm-chip__remove:hover,
-.realm-chip__remove:focus-visible {
-  color: var(--realm-text-primary);
-  background-color: var(--realm-bg-card-hover);
-}
-
-/* "Details" link under option cards, opens the DetailDrawer */
-.realm-details-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.125rem 0.25rem;
-  border-radius: 0.375rem;
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  color: var(--realm-text-muted);
-  cursor: pointer;
-}
-
-.realm-details-link:hover,
-.realm-details-link:focus-visible {
-  color: var(--realm-text-accent);
 }
 
 /* Hint line in option cards (taken options, conflicts) */
@@ -1584,7 +850,7 @@
 .realm-outdated__text {
   flex: 1 1 16rem;
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: var(--text-xs);
   line-height: 1.45;
 }
 
@@ -1645,8 +911,7 @@
   width: min(26rem, 100%);
   align-items: center;
   pointer-events: auto;
-  box-shadow: var(--realm-dropdown-shadow);
-  backdrop-filter: blur(12px);
+  filter: drop-shadow(0 10px 14px rgba(6, 10, 4, 0.4));
   animation: realm-toast-in 180ms ease-out;
 }
 
@@ -1656,42 +921,24 @@
   transition: opacity 180ms ease-in, transform 180ms ease-in;
 }
 
-/* Toasts and notes on a map lie over pictures: the tint of their tone needs a solid ground */
-.realm-map__notes .realm-alert[data-tone="success"],
-.realm-toast[data-tone="success"] {
-  background: linear-gradient(var(--realm-status-success-bg), var(--realm-status-success-bg)) var(--realm-bg-card);
-}
-
-.realm-map__notes .realm-alert[data-tone="warning"],
-.realm-toast[data-tone="warning"] {
-  background: linear-gradient(var(--realm-status-warning-bg), var(--realm-status-warning-bg)) var(--realm-bg-card);
-}
-
-.realm-map__notes .realm-alert[data-tone="danger"],
-.realm-toast[data-tone="danger"] {
-  background: linear-gradient(var(--realm-status-danger-bg), var(--realm-status-danger-bg)) var(--realm-bg-card);
-}
-
 .realm-toast .realm-alert__message {
   flex: 1;
 }
 
 .realm-toast__action {
   flex-shrink: 0;
-  align-self: center;
-  border: 1px solid currentColor;
-  border-radius: 0.375rem;
-  padding: 0.125rem 0.5rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: inherit;
-  background: transparent;
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--realm-action);
   cursor: pointer;
 }
 
 .realm-toast__action:hover,
 .realm-toast__action:focus-visible {
-  background: var(--realm-bg-card-hover);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
 }
 
 .realm-toast__close {
@@ -1749,55 +996,6 @@
   }
 }
 
-/* ==========================================================================
-   Choice controls (SegmentedControl, OptionCard)
-   Active state follows aria-checked, set by src/lib/ui/choice-group.ts.
-   ========================================================================== */
-.realm-segmented {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  padding: 0.25rem;
-  border-radius: 0.5rem;
-  background-color: var(--realm-bg-sunken);
-  border: 1px solid var(--realm-border-subtle);
-}
-
-.realm-segmented__option {
-  padding: 0.375rem 0.75rem;
-  border-radius: 0.375rem;
-  border: 1px solid transparent;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--realm-text-secondary);
-  cursor: pointer;
-  transition: color 150ms, background-color 150ms, border-color 150ms;
-}
-
-.realm-segmented__option:hover {
-  color: var(--realm-text-primary);
-}
-
-.realm-segmented__option[aria-checked="true"] {
-  color: var(--realm-text-brand);
-  background-color: var(--realm-border-accent-glow);
-  border-color: var(--realm-border-accent-strong);
-}
-
-.realm-option-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  width: 100%;
-  padding: 0.875rem;
-  text-align: left;
-  border-radius: 0.75rem;
-  border: 1px solid var(--realm-border-subtle);
-  background-color: var(--realm-bg-card);
-  cursor: pointer;
-  transition: border-color 150ms, background-color 150ms, box-shadow 150ms;
-}
-
 .realm-option-card[data-media] {
   /* The picture stands beside the name, a single line beside its middle; where the card itself is too narrow for both, above it */
   flex-flow: row wrap;
@@ -1823,12 +1021,11 @@
   min-width: 0;
 }
 
-/* Class emblems: a rounded tile with a thin gold edge */
+/* Class emblems with a brushed edge */
 .realm-option-card__media .realm-art {
   width: 4.5rem;
   aspect-ratio: 1;
-  border-radius: 0.75rem;
-  box-shadow: 0 0 0 1px var(--realm-border-gold), 0 2px 6px -2px rgba(0, 0, 0, 0.35);
+  mask: var(--realm-picture-edge);
 }
 
 /* Pictures of SRD options (optionPictures.tsx), an icon until they are there */
@@ -1847,159 +1044,27 @@
   .realm-option-card__media .realm-art { width: 3.5rem; }
 }
 
-.realm-option-card:hover {
-  background-color: var(--realm-bg-card-hover);
-  border-color: var(--realm-border-default);
-}
-
-.realm-option-card[aria-checked="true"] {
-  border-color: var(--realm-border-accent-strong);
-  box-shadow: 0 0 0 1px var(--realm-border-accent-glow), 0 8px 20px -8px rgba(0, 0, 0, 0.6);
-}
-
-/* Drawings of the small frames by theme (SmallFrameGroup.astro): part of the
-   grid on top, a grid with a heading behind "More" */
-.realm-drawing-group {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
-  gap: 0.75rem;
-}
-
-.realm-drawing-group__heading {
-  grid-column: 1 / -1;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--realm-text-secondary);
-}
-
-[data-drawing-fitting] > .realm-drawing-group {
-  display: contents;
-}
-
-[data-drawing-fitting] > .realm-drawing-group > .realm-drawing-group__heading {
-  display: none;
-}
-
 .realm-option-card__badge,
 .realm-option-card__origin,
 .realm-option-card__active {
-  padding: 0.125rem 0.5rem;
-  border-radius: 9999px;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  border: 1px solid var(--realm-border-subtle);
-  color: var(--realm-text-muted);
-}
-
-/* In a very narrow card the badge breaks instead of leaving it */
-.realm-option-card__badge {
   min-width: 0;
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  color: var(--realm-ink-soft);
 }
 
 .realm-option-card__origin {
   hyphens: manual;
-  color: var(--realm-text-gold);
-  border-color: var(--realm-border-gold);
+  color: var(--realm-lamp);
 }
 
 .realm-option-card__active {
   hyphens: manual;
   display: none;
-  color: var(--realm-text-brand);
-  border-color: var(--realm-border-accent-strong);
-  background-color: var(--realm-border-accent-glow);
 }
 
-.realm-option-card__check {
-  display: none;
-  color: var(--realm-text-accent);
-}
-
-.realm-option-card[aria-checked="true"] .realm-option-card__active,
-.realm-option-card[aria-checked="true"] .realm-option-card__check {
-  display: inline-flex;
-}
-
-/* An option card shows either the "active" label or the check mark */
-.realm-option-card:has(.realm-option-card__active) .realm-option-card__check {
-  display: none;
-}
-
-/* Small overview dialog (native <dialog>, e.g. CampaignBanner.astro) */
-.realm-dialog {
-  width: min(100% - 1.5rem, 40rem);
-  max-height: min(100% - 1.5rem, 48rem);
-  margin: auto;
-  padding: 0;
-  border: 1px solid var(--realm-border-accent);
-  border-radius: 1rem;
-  background-color: var(--realm-bg-card);
-  color: var(--realm-text-primary);
-  /* The dialog sits where its island is mounted; it never takes over that place's alignment */
-  text-align: start;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
-  overflow: hidden;
-}
-
-/* The open dialog is a column, so the panel fills its bounded height and the
-   panel's scroll area scrolls; a percentage max-height on the panel itself
-   would resolve against the dialog's auto height and never bound it (phones) */
-.realm-dialog[open] {
-  display: flex;
-  flex-direction: column;
-}
-
-.realm-dialog::backdrop {
-  background-color: var(--realm-overlay-backdrop);
-  backdrop-filter: blur(6px);
-}
-
-.realm-dialog__panel {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.realm-dialog__panel > .overflow-y-auto {
-  min-height: 0;
-  overscroll-behavior: contain;
-}
-
-.realm-dialog--sm {
-  width: min(100% - 1.5rem, 32rem);
-}
-
-/* Framed dialog (Dialog.tsx `frame`): the dialog box turns transparent and
-   leaves room for the ornaments, which reach up to 22px beyond the panel; the
-   panel carries the frame set's surface (realm-frame--standard) and keeps its
-   content clear of the ornament line */
-.realm-dialog--framed {
-  padding: 0.75rem;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  overflow: visible;
-}
-
-.realm-dialog--framed .realm-dialog__panel {
-  padding: var(--realm-frame-inset, 0px);
-  background-color: var(--realm-bg-card);
-}
-
-/* Settings: the wide tabbed window (SettingsModal.astro) */
-.realm-dialog--xl {
-  width: min(100% - 1.5rem, 56rem);
-  max-height: min(100% - 1.5rem, 88dvh);
-}
-
-/* Large view (NoteViewer.tsx): the whole picture left, the text right */
-.realm-dialog--wide {
-  width: min(100% - 1.5rem, 72rem);
-  max-height: min(100% - 1.5rem, 94dvh);
+.realm-option-card[aria-checked="true"] .realm-option-card__active {
+  display: inline;
 }
 
 .realm-dialog--wide .realm-dialog__panel > header > div {
@@ -2081,112 +1146,6 @@
   background: linear-gradient(to top, color-mix(in srgb, var(--realm-bg-canvas) 85%, transparent) 0%, transparent 60%);
 }
 
-/* ==========================================================================
-   Tabs (src/components/base/TabButton.astro)
-   Active state follows aria-selected, set by src/lib/ui/tabs.ts.
-   ========================================================================== */
-.realm-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  white-space: nowrap;
-  cursor: pointer;
-  font-family: var(--font-sans);
-  font-weight: 600;
-  color: var(--realm-text-muted);
-  transition: color 150ms, background-color 150ms, border-color 150ms;
-}
-
-.realm-tab:hover {
-  color: var(--realm-text-secondary);
-}
-
-.realm-tab[aria-selected="true"] {
-  color: var(--realm-text-primary);
-}
-
-.realm-tab[aria-selected="true"] .realm-tab__icon {
-  color: var(--realm-text-accent);
-}
-
-.realm-tab--underline {
-  padding: 0.75rem;
-  font-size: 0.875rem;
-  border-bottom: 2px solid transparent;
-}
-
-.realm-tab--underline[aria-selected="true"] {
-  border-bottom-color: var(--btn-primary-border);
-}
-
-/* Tabs that share the width (encounter action steps, G2): on phones the symbol stands over a short label */
-.realm-tabs--fill .realm-tab {
-  flex: 1 1 0;
-  justify-content: center;
-}
-
-@media (max-width: 639.98px) {
-  .realm-tabs--fill .realm-tab {
-    flex-direction: column;
-    gap: 0.25rem;
-    padding: 0.5rem 0.25rem;
-    font-size: 0.8125rem;
-  }
-}
-
-.realm-tab--pill {
-  padding: 0.625rem 1rem;
-  font-size: 0.875rem;
-  letter-spacing: 0.05em;
-  border-radius: 0.5rem;
-  border: 1px solid transparent;
-}
-
-.realm-tab--pill:hover {
-  background-color: var(--realm-bg-card-hover);
-}
-
-.realm-tab--pill[aria-selected="true"] {
-  background-color: var(--realm-bg-card-hover);
-  border-color: var(--realm-border-accent);
-}
-
-/* React tab bar (src/components/base/Tabs.tsx): scrolls sideways when the tabs don't fit */
-.realm-tabs {
-  display: flex;
-  gap: 0.25rem;
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-
-.realm-tab:focus-visible {
-  outline: 2px solid var(--realm-border-accent-strong);
-  outline-offset: -2px;
-}
-
-.realm-tab:disabled {
-  cursor: default;
-  opacity: 0.45;
-}
-
-.realm-tab__count {
-  min-width: 1.5em;
-  padding: 0 0.375rem;
-  border-radius: 9999px;
-  font-family: var(--font-sans);
-  font-size: var(--text-2xs);
-  text-align: center;
-  color: var(--realm-text-secondary);
-  background-color: var(--realm-bg-sunken);
-}
-
-/* Grey bars in the place of content that is being opened (base/Placeholder.tsx) */
-.realm-placeholder {
-  display: block;
-  border-radius: 0.375rem;
-  background-color: color-mix(in srgb, var(--realm-text-muted) 22%, transparent);
-}
-
 /* Character cards on the campaign dashboard: as many per row as fit, then
    the next row. The name link stretches over the whole card; party links and
    the DM menu sit above it. The member's own characters are tinted. */
@@ -2202,270 +1161,15 @@
   align-items: center;
   gap: 0.75rem;
   padding: 0.625rem 0.5rem 0.625rem 0.75rem;
-  border-radius: 0.625rem;
-  border: 1px solid var(--realm-border-default);
-  background-color: var(--realm-bg-sunken);
-  transition: background-color 150ms, border-color 150ms, box-shadow 150ms;
 }
 
-.realm-character-card[data-mine] {
-  /* Tinted with the theme's accent, so every theme gets its own shade */
-  background:
-    linear-gradient(135deg, color-mix(in srgb, var(--realm-text-accent) 22%, transparent), color-mix(in srgb, var(--realm-text-accent) 7%, transparent) 70%),
-    var(--realm-bg-sunken);
-  border-color: var(--realm-border-accent);
-}
-
-.realm-character-card:hover,
-.realm-character-card:focus-within {
-  background-color: var(--realm-bg-card-hover);
-}
-
-.realm-character-card[data-mine]:hover,
-.realm-character-card[data-mine]:focus-within {
-  background:
-    linear-gradient(135deg, color-mix(in srgb, var(--realm-text-accent) 28%, transparent), color-mix(in srgb, var(--realm-text-accent) 11%, transparent) 70%),
-    var(--realm-bg-card-hover);
-}
-
-.realm-character-card:hover,
-.realm-character-card:focus-within {
-  border-color: var(--realm-border-accent);
+.realm-character-card:is([data-mine], :hover, :focus-within) {
+  border-image-source: var(--realm-leaf-strong);
 }
 
 /* Brand wordmark (BrandLogo) */
 .realm-font-brand {
   font-family: var(--realm-font-brand);
-}
-
-/* ==========================================================================
-   Checkbox (src/components/base/Checkbox.astro)
-   ========================================================================== */
-.realm-checkbox {
-  /* Holds the hidden native input: positioned elsewhere it widens an outer scroll area,
-     and focusing it scrolls that area away from the content */
-  position: relative;
-  display: inline-flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-  cursor: pointer;
-  user-select: none;
-}
-
-.realm-checkbox--disabled {
-  cursor: not-allowed;
-}
-
-/* The description often says why it can't be chosen, so it stays readable */
-.realm-checkbox--disabled .realm-checkbox__box,
-.realm-checkbox--disabled .realm-checkbox__label {
-  opacity: 0.55;
-}
-
-.realm-checkbox__input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.realm-checkbox__box {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 1.25rem;
-  height: 1.25rem;
-  margin-top: 0.125rem;
-  border-radius: 0.375rem;
-  border: 1.5px solid var(--realm-border-default);
-  background-color: var(--realm-bg-sunken);
-  color: transparent;
-  transition: background-color 150ms, border-color 150ms, color 150ms, box-shadow 150ms;
-}
-
-/* The check icon may be smaller than the global icon minimum. */
-.realm-checkbox__check {
-  min-width: 0;
-  min-height: 0;
-}
-
-.realm-checkbox:hover .realm-checkbox__box {
-  border-color: var(--realm-border-accent);
-}
-
-.realm-checkbox__input:checked + .realm-checkbox__box {
-  background: var(--btn-primary-bg);
-  border-color: var(--btn-primary-border);
-  color: var(--btn-primary-color);
-}
-
-.realm-checkbox__input:focus-visible + .realm-checkbox__box {
-  box-shadow: 0 0 0 3px var(--realm-border-accent-strong);
-}
-
-.realm-checkbox__text {
-  display: flex;
-  flex-direction: column;
-  gap: 0.125rem;
-}
-
-.realm-checkbox__label {
-  font-size: var(--text-sm);
-  line-height: var(--text-sm--line-height);
-  color: var(--realm-text-secondary);
-  transition: color 150ms;
-}
-
-.realm-checkbox:hover .realm-checkbox__label {
-  color: var(--realm-text-primary);
-}
-
-.realm-checkbox__description {
-  font-size: var(--text-xs);
-  line-height: var(--text-xs--line-height);
-  color: var(--realm-text-muted);
-}
-
-/* ==========================================================================
-   React island buttons (src/components/base/Button.tsx)
-   Rounded variant set for islands; colors come from the theme tokens.
-   ========================================================================== */
-.realm-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  border-radius: 0.75rem;
-  border: 1px solid transparent;
-  /* Buttons belong to the interface: the UI face, not the title face */
-  font-family: var(--realm-font-body);
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 150ms, border-color 150ms, color 150ms, box-shadow 150ms, transform 150ms;
-}
-
-.realm-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
-.realm-btn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--realm-bg-canvas), 0 0 0 4px var(--realm-border-accent-strong);
-}
-
-.realm-btn--sm {
-  min-height: 2.25rem;
-  padding: 0 0.875rem;
-  font-size: 0.875rem;
-}
-
-.realm-btn--md {
-  min-height: 2.75rem;
-  padding: 0 1.25rem;
-  font-size: 0.9375rem;
-}
-
-.realm-btn--lg {
-  min-height: 3.5rem;
-  max-width: 100%;
-  padding: 0.5rem 1.25rem;
-  font-size: 1.125rem;
-  white-space: normal;
-  text-align: center;
-}
-
-.realm-btn--primary {
-  background: var(--btn-primary-bg);
-  border-color: var(--btn-primary-border);
-  color: var(--btn-primary-color);
-  box-shadow: var(--btn-primary-shadow);
-}
-
-.realm-btn--primary:hover:not(:disabled) {
-  background: var(--btn-primary-bg-hover);
-  border-color: var(--btn-primary-border-hover);
-  box-shadow: var(--btn-primary-shadow-hover);
-  transform: translateY(-1px);
-}
-
-.realm-btn--secondary {
-  background: var(--realm-bg-card);
-  border-color: var(--realm-border-default);
-  color: var(--realm-text-secondary);
-}
-
-.realm-btn--secondary:hover:not(:disabled) {
-  background: var(--realm-bg-card-hover);
-  border-color: var(--realm-border-accent);
-  color: var(--realm-text-primary);
-}
-
-/* Octagon shape: the outer clip draws the border colour, the face is an
-   inner clip one pixel smaller behind the content. Clips cut off box-shadow
-   rings, so focus shows as a thick accent border (as in Button.astro). */
-.realm-btn--octagon {
-  --realm-btn-octagon-clip: polygon(12px 0%, calc(100% - 12px) 0%, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0% calc(100% - 12px), 0% 12px);
-  position: relative;
-  isolation: isolate;
-  border: none;
-  border-radius: 0;
-  box-shadow: none;
-  clip-path: var(--realm-btn-octagon-clip);
-}
-
-.realm-btn--octagon::before {
-  content: '';
-  position: absolute;
-  inset: 1px;
-  z-index: -1;
-  clip-path: var(--realm-btn-octagon-clip);
-  transition: background 150ms;
-}
-
-.realm-btn--octagon.realm-btn--primary,
-.realm-btn--octagon.realm-btn--primary:hover:not(:disabled) {
-  background: var(--btn-primary-border);
-  box-shadow: none;
-}
-
-.realm-btn--octagon.realm-btn--primary::before {
-  background: var(--btn-primary-bg);
-}
-
-.realm-btn--octagon.realm-btn--primary:hover:not(:disabled)::before {
-  background: var(--btn-primary-bg-hover);
-}
-
-/* Secondary octagons carry a strong 2px frame so they read on any surface */
-.realm-btn--octagon.realm-btn--secondary,
-.realm-btn--octagon.realm-btn--secondary:hover:not(:disabled) {
-  background: var(--realm-border-accent-strong);
-  color: var(--realm-text-primary);
-}
-
-.realm-btn--octagon.realm-btn--secondary::before {
-  inset: 2px;
-  background: var(--realm-bg-card);
-}
-
-.realm-btn--octagon.realm-btn--secondary:hover:not(:disabled)::before {
-  background: var(--realm-bg-card-hover);
-}
-
-.realm-btn--octagon:focus-visible,
-.realm-btn--octagon:focus-visible:hover:not(:disabled) {
-  background: var(--realm-border-accent-strong);
-  box-shadow: none;
-}
-
-.realm-btn--octagon:focus-visible::before,
-.realm-btn--octagon.realm-btn--secondary:focus-visible::before {
-  inset: 4px;
 }
 
 /* Floating action button (FloatingActionButton.tsx): a border ring drawn
@@ -2633,292 +1337,6 @@
   display: none;
 }
 
-.realm-btn--ghost {
-  background: transparent;
-  color: var(--realm-text-muted);
-}
-
-.realm-btn--ghost:hover:not(:disabled) {
-  background: var(--btn-ghost-hover-bg);
-  color: var(--btn-ghost-hover-color);
-}
-
-.realm-btn--danger {
-  background: transparent;
-  border-color: var(--color-danger-line);
-  color: var(--color-danger);
-}
-
-.realm-btn--danger:hover:not(:disabled) {
-  background: var(--color-danger-surface);
-}
-
-/* Any variant at rest, the danger colors on hover and focus (Button `tone="danger-hover"`) */
-.realm-btn--danger-hover:is(:hover, :focus-visible):not(:disabled) {
-  background: var(--color-danger-surface);
-  border-color: var(--color-danger-line);
-  color: var(--color-danger);
-}
-
-/* ==========================================================================
-   Toggle (src/components/base/Toggle.astro and Toggle.tsx)
-   Shared by the Astro and React toggles, so both look identical.
-   ========================================================================== */
-.toggle-control {
-  overflow: visible;
-}
-
-/* Rounded Pill Track Rail */
-.toggle-track {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 130%;
-  border-radius: 9999px;
-  background: var(--toggle-track-bg);
-  border: 1px solid var(--toggle-track-border);
-  box-shadow: var(--toggle-track-shadow);
-  transition: all 220ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-/* High Fantasy Diamond Thumb Base (45deg Rotation, Symmetrical Sliding) */
-.toggle-thumb {
-  position: absolute;
-  top: 50%;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 3px;
-  background: var(--toggle-thumb-bg);
-  border: 1px solid var(--toggle-thumb-border);
-  box-shadow: var(--toggle-thumb-shadow);
-  transform: translateY(-50%) rotate(45deg);
-  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1),
-              background 220ms ease,
-              border-color 220ms ease,
-              box-shadow 220ms ease;
-}
-
-.toggle-thumb-inner {
-  width: 36%;
-  height: 36%;
-  border-radius: 1px;
-  background: var(--toggle-thumb-inner);
-  opacity: 0.7;
-  transition: opacity 200ms ease;
-}
-
-/* Track Shapes */
-.toggle--shape-rounded .toggle-track,
-.toggle--shape-default .toggle-track {
-  border-radius: 9999px;
-}
-
-.toggle--shape-chamfered .toggle-track {
-  border-radius: 9999px;
-}
-
-/* Focus Ring */
-.toggle-input:focus-visible + .toggle-track {
-  outline: none;
-  box-shadow: var(--toggle-focus-ring);
-}
-
-/* Sizes: Precision calibrated so the diamond thumb comfortably covers the pill rail ends */
-/* SM */
-.toggle--sm {
-  width: 2.25rem; /* 36px */
-  height: 0.75rem; /* 12px */
-}
-.toggle--sm .toggle-thumb {
-  width: 1.05rem; /* 16.8px (diagonal ~23.8px) */
-  height: 1.05rem;
-  left: 0;
-}
-
-/* MD (Default) */
-.toggle--md {
-  width: 2.75rem; /* 44px */
-  height: 0.875rem; /* 14px */
-}
-.toggle--md .toggle-thumb {
-  width: 1.25rem; /* 20px (diagonal ~28.3px) */
-  height: 1.25rem;
-  left: 1px;
-}
-
-/* LG */
-.toggle--lg {
-  width: 3.5rem; /* 56px */
-  height: 1.125rem; /* 18px */
-}
-.toggle--lg .toggle-thumb {
-  width: 1.5rem; /* 24px (diagonal ~33.9px) */
-  height: 1.5rem;
-  left: 1px;
-}
-
-/* Checked Transformations (Glides smoothly to the right while maintaining upright 45deg diamond orientation) */
-.toggle--sm .toggle-input:checked ~ .toggle-thumb {
-  transform: translateX(1.1875rem) translateY(-50%) rotate(45deg);
-}
-
-.toggle--md .toggle-input:checked ~ .toggle-thumb {
-  transform: translateX(1.375rem) translateY(-50%) rotate(45deg);
-}
-
-.toggle--lg .toggle-input:checked ~ .toggle-thumb {
-  transform: translateX(1.875rem) translateY(-50%) rotate(45deg);
-}
-
-/* Checked Styles - Default (Forest Green / Active Theme Accent) */
-.toggle--default .toggle-input:checked + .toggle-track {
-  background: var(--toggle-default-active-track);
-  border-color: var(--toggle-default-active-border);
-}
-.toggle--default .toggle-input:checked ~ .toggle-thumb {
-  background: var(--toggle-default-active-thumb);
-  border-color: var(--toggle-default-active-thumb-border);
-  box-shadow: var(--toggle-default-active-glow);
-}
-.toggle--default .toggle-input:checked ~ .toggle-thumb .toggle-thumb-inner {
-  background: var(--toggle-thumb-inner-active);
-  opacity: 0.9;
-}
-
-/* Checked Styles - Gold */
-.toggle--gold .toggle-input:checked + .toggle-track {
-  background: var(--toggle-gold-active-track);
-  border-color: var(--toggle-gold-active-border);
-}
-.toggle--gold .toggle-input:checked ~ .toggle-thumb {
-  background: var(--toggle-gold-active-thumb);
-  border-color: var(--toggle-gold-active-thumb-border);
-  box-shadow: var(--toggle-gold-active-glow);
-}
-.toggle--gold .toggle-input:checked ~ .toggle-thumb .toggle-thumb-inner {
-  background: var(--toggle-thumb-inner-active);
-  opacity: 0.9;
-}
-
-/* Checked Styles - Subtle */
-.toggle--subtle .toggle-input:checked + .toggle-track {
-  background: var(--toggle-subtle-active-track);
-  border-color: var(--toggle-subtle-active-border);
-}
-.toggle--subtle .toggle-input:checked ~ .toggle-thumb {
-  background: var(--toggle-subtle-active-thumb);
-  border-color: var(--toggle-subtle-active-thumb-border);
-  box-shadow: var(--toggle-subtle-active-glow);
-}
-
-/* Hover States */
-.toggle-control:hover:not(.opacity-50) .toggle-track {
-  border-color: var(--realm-border-accent-strong);
-}
-.toggle-control:hover:not(.opacity-50) .toggle-thumb {
-  border-color: var(--toggle-thumb-border-hover);
-}
-
-.toggle-wrapper--disabled {
-  pointer-events: none;
-  opacity: 0.5;
-}
-
-/* ==========================================================================
-   Text inputs for React islands (src/components/base/TextField.tsx)
-   ========================================================================== */
-.realm-input {
-  width: 100%;
-  padding: 0.625rem 0.875rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--realm-border-control);
-  background-color: var(--realm-bg-sunken);
-  color: var(--realm-text-primary);
-  font-size: var(--text-sm);
-  line-height: var(--text-sm--line-height);
-  box-shadow: var(--input-inset-shadow);
-  outline: none;
-  transition: border-color 150ms, box-shadow 150ms;
-}
-
-.realm-input::placeholder {
-  color: var(--realm-text-faint);
-}
-
-.realm-input:focus {
-  border-color: var(--input-focus-border);
-  box-shadow: 0 0 0 3px var(--input-focus-ring), var(--input-inset-shadow);
-}
-
-.realm-input[aria-invalid="true"] {
-  border-color: var(--realm-status-danger-border);
-}
-
-.realm-input[aria-invalid="true"]:focus {
-  box-shadow: 0 0 0 3px var(--realm-status-danger-bg), var(--input-inset-shadow);
-}
-
-.realm-input:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-textarea.realm-input {
-  resize: vertical;
-  min-height: 6rem;
-}
-
-/* Native select: theme colors for the closed control and the option list */
-.realm-select {
-  cursor: pointer;
-  color-scheme: dark;
-}
-
-:root[data-mode="light"] .realm-select {
-  color-scheme: light;
-}
-
-.realm-select option {
-  background-color: var(--realm-bg-sunken);
-  color: var(--realm-text-primary);
-}
-
-/* ==========================================================================
-   Chip toggles (multi-select pills, e.g. campaign languages)
-   ========================================================================== */
-.realm-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.375rem 0.875rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--realm-border-subtle);
-  background-color: var(--realm-bg-sunken);
-  color: var(--realm-text-secondary);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  cursor: pointer;
-  transition: color 150ms, background-color 150ms, border-color 150ms;
-}
-
-.realm-chip:hover {
-  border-color: var(--realm-border-accent);
-  color: var(--realm-text-primary);
-}
-
-.realm-chip[aria-pressed="true"] {
-  color: var(--realm-text-brand);
-  background-color: var(--realm-border-accent-glow);
-  border-color: var(--realm-border-accent-strong);
-}
-
-.realm-chip:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--realm-bg-canvas), 0 0 0 4px var(--realm-border-accent-strong);
-}
-
 /* ==========================================================================
    Image upload drop zone (src/components/base/ImageUploadField.tsx)
    ========================================================================== */
@@ -2960,7 +1378,7 @@ textarea.realm-input {
   border-radius: 1rem;
   border: 1px solid var(--realm-border-accent);
   background-color: var(--realm-bg-card);
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6), 0 0 35px var(--realm-ambient-glow-1);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
   /* clip, not hidden: hidden would make the card the scroll container and
      break the sticky footer and preview below. */
   overflow: clip;
@@ -3137,7 +1555,7 @@ textarea.realm-input {
   border: 1px solid var(--realm-border-default);
   background-color: var(--realm-bg-card);
   color: var(--realm-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-2xs);
   font-weight: 700;
 }
 
@@ -3179,7 +1597,7 @@ textarea.realm-input {
   background: var(--realm-dropdown-bg);
   box-shadow: var(--realm-dropdown-shadow);
   color: var(--realm-text-primary);
-  font-size: 0.9375rem;
+  font-size: var(--text-xs);
   line-height: 1.4;
   white-space: normal;
   pointer-events: none;
@@ -3239,14 +1657,6 @@ textarea.realm-input {
   border-left-color: color-mix(in srgb, var(--realm-bg-canvas) 40%, transparent);
 }
 
-/* ==========================================================================
-   Inventory tab: trades pill, trade dialog and paper doll
-   (InventoryTab.tsx, trades/TradeDialog.tsx, sheet/PaperDoll.tsx)
-   ========================================================================== */
-.realm-dialog--lg {
-  width: min(100% - 1.5rem, 52rem);
-}
-
 /* Encounter sides face to face (wizard, list, run view): our side, the
    opponents and the neutral rest. The tokens follow the theme's accent and
    status colors, so light mode needs no values of its own. */
@@ -3268,15 +1678,6 @@ textarea.realm-input {
   --realm-fight-base: var(--realm-bg-card);
 }
 
-/* Excellent items glow in the theme's special accent */
-
-/* Options of a combobox (ComboboxField): opaque, the card under it is translucent */
-.realm-listbox {
-  border: 1px solid var(--realm-dropdown-border);
-  background: linear-gradient(var(--realm-dropdown-bg), var(--realm-dropdown-bg)), var(--realm-bg-canvas);
-  box-shadow: var(--realm-dropdown-shadow);
-}
-
 /* Wide screens: the page moves aside, so the bar covers none of the spells */
 @media (min-width: 1024px) {
   :root[data-side-panel] body {
@@ -3296,78 +1697,7 @@ textarea.realm-input {
   25% { border-color: var(--color-gold); box-shadow: 0 0 1.4rem 0.2rem color-mix(in srgb, var(--color-gold) 45%, transparent); }
 }
 
-:root {
-  --realm-texture: none;
-  /* Medallions are small: themes whose tile is too large for them give a smaller one (3.5) */
-  --realm-texture-medal: var(--realm-texture);
-  /* Inner shadow of islands and the page edge */
-  --realm-surface-vignette: rgba(0, 0, 0, 0.35);
-  /* Divider mark of the `schlicht` set and the fallback: a diamond */
-  --realm-rule-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath d='M7 1 13 7 7 13 1 7Z'/%3E%3C/svg%3E");
-  --realm-rule-mark-accent: var(--realm-rule-mark-empty);
-  --realm-rule-mark-width: 14px;
-  --realm-rule-mark-height: 14px;
-  /* An empty mask: marks without an accent layer (mask-image: none would show all of it) */
-  --realm-rule-mark-empty: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E");
-}
-
-:root[data-mode="light"] {
-  --realm-surface-vignette: rgba(94, 70, 31, 0.08);
-}
-
-/* Theme textures (seamless tiles, at most about 12 % light, so text keeps a contrast well above 7:1): forest leaves, wind and roots, gold wood grain, midnight star dust, amethyst crystal facets. Used only on small elements (capsules, item cards, sockets, containers), never on large surfaces. */
-:root, [data-theme-preview="deep-forest"] { --realm-texture: url("./textures/deep-forest.svg"); --realm-texture-medal: url("./textures/deep-forest-medal.svg"); }
-:root[data-theme="ancient-gold"], [data-theme-preview="ancient-gold"] { --realm-texture: url("./textures/ancient-gold.svg"); --realm-texture-medal: var(--realm-texture); }
-:root[data-theme="midnight-realm"], [data-theme-preview="midnight-realm"] { --realm-texture: url("./textures/midnight-realm.svg"); --realm-texture-medal: var(--realm-texture); }
-:root[data-theme="amethyst-sanctum"], [data-theme-preview="amethyst-sanctum"] { --realm-texture: url("./textures/amethyst-sanctum.svg"); --realm-texture-medal: var(--realm-texture); }
-
-/* Divider marks per frame set (masks: the gold layer, then the accent layer) */
-:root[data-frame="ranken"],
-[data-frame-preview="ranken"] {
-  --realm-rule-mark: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2270%22%20height%3D%2224%22%20viewBox%3D%220%200%2070%2024%22%3E%3Cpath%20d%3D%22M2%2012C14%204%2022%2020%2035%2012S56%204%2068%2012%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.3%22%20fill%3D%22none%22%2F%3E%3Ccircle%20cx%3D%2235%22%20cy%3D%2212%22%20r%3D%222.4%22%2F%3E%3C%2Fsvg%3E");
-  --realm-rule-mark-accent: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2270%22%20height%3D%2224%22%20viewBox%3D%220%200%2070%2024%22%3E%3Cpath%20d%3D%22M0%200c3-5%209-6%2012-3-3%204-8%206-12%203Z%22%20transform%3D%22translate(14%209)%20rotate(-40)%20scale(1)%22%2F%3E%3Cpath%20d%3D%22M0%200c3-5%209-6%2012-3-3%204-8%206-12%203Z%22%20transform%3D%22translate(26%2016)%20rotate(30)%20scale(0.9)%22%2F%3E%3Cpath%20d%3D%22M0%200c3-5%209-6%2012-3-3%204-8%206-12%203Z%22%20transform%3D%22translate(44%208)%20rotate(-30)%20scale(0.9)%22%2F%3E%3Cpath%20d%3D%22M0%200c3-5%209-6%2012-3-3%204-8%206-12%203Z%22%20transform%3D%22translate(55%2014)%20rotate(35)%20scale(1)%22%2F%3E%3C%2Fsvg%3E");
-  --realm-rule-mark-width: 70px;
-  --realm-rule-mark-height: 24px;
-}
-:root[data-frame="gold"],
-[data-frame-preview="gold"] {
-  --realm-rule-mark: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2276%22%20height%3D%2224%22%20viewBox%3D%220%200%2076%2024%22%3E%3Cpath%20d%3D%22M38%2012C30%204%2020%206%2022%2012s8%204%208%200-6-3-5%200M38%2012C46%204%2056%206%2054%2012s-8%204-8%200%206-3%205%200M38%2012C30%2020%2020%2018%2022%2012M38%2012C46%2020%2056%2018%2054%2012%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.2%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M38%206%2042%2012%2038%2018%2034%2012Z%22%2F%3E%3Cpath%20d%3D%22M2%2012H18M58%2012H74%22%20stroke%3D%22%23000%22%20stroke-width%3D%221%22%2F%3E%3C%2Fsvg%3E");
-  --realm-rule-mark-accent: var(--realm-rule-mark-empty);
-  --realm-rule-mark-width: 76px;
-  --realm-rule-mark-height: 24px;
-}
-:root[data-frame="spiegel"],
-[data-frame-preview="spiegel"] {
-  --realm-rule-mark: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2270%22%20height%3D%2224%22%20viewBox%3D%220%200%2070%2024%22%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2212%22%20r%3D%221.3%22%2F%3E%3Ccircle%20cx%3D%2222%22%20cy%3D%2212%22%20r%3D%221.6%22%2F%3E%3Ccircle%20cx%3D%2256%22%20cy%3D%2212%22%20r%3D%221.3%22%2F%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%2212%22%20r%3D%221.6%22%2F%3E%3Cpath%20d%3D%22M35%202L37.4%209.6%2045%2012%2037.4%2014.4%2035%2022%2032.6%2014.4%2025%2012%2032.6%209.6Z%22%2F%3E%3C%2Fsvg%3E");
-  --realm-rule-mark-accent: var(--realm-rule-mark-empty);
-  --realm-rule-mark-width: 70px;
-  --realm-rule-mark-height: 24px;
-}
-:root[data-frame="kristall"],
-[data-frame-preview="kristall"] {
-  --realm-rule-mark: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2260%22%20height%3D%2226%22%20viewBox%3D%220%200%2060%2026%22%3E%3Cpath%20d%3D%22M2%2021H16M44%2021H58%22%20stroke%3D%22%23000%22%20stroke-width%3D%221%22%2F%3E%3C%2Fsvg%3E");
-  --realm-rule-mark-accent: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2260%22%20height%3D%2226%22%20viewBox%3D%220%200%2060%2026%22%3E%3Cg%20fill-opacity%3D%22.55%22%20stroke%3D%22%23000%22%20stroke-width%3D%221%22%3E%3Cpath%20d%3D%22M30%201%2035%208%2033%2022%2027%2022%2025%208Z%22%2F%3E%3Cpath%20d%3D%22M20%208%2024%2011%2024%2020%2020%2020%2018%2012Z%22%2F%3E%3Cpath%20d%3D%22M40%208%2036%2011%2036%2020%2040%2020%2042%2012Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
-  --realm-rule-mark-width: 60px;
-  --realm-rule-mark-height: 26px;
-}
-:root[data-frame="zirkel"],
-[data-frame-preview="zirkel"] {
-  --realm-rule-mark: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2226%22%20viewBox%3D%220%200%2064%2026%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23000%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2213%22%20r%3D%229%22%20stroke-width%3D%221.2%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2213%22%20r%3D%226.2%22%20stroke-width%3D%22.6%22%2F%3E%3Cpath%20d%3D%22M41%2013L43.5%2013%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M38.4%2019.4L40.1%2021.1%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M32%2022L32%2024.5%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M25.6%2019.4L23.9%2021.1%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M23%2013L20.5%2013%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M25.6%206.6L23.9%204.9%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M32%204L32%201.5%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M38.4%206.6L40.1%204.9%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M27.5%2013C29.5%2010%2034.5%2010%2036.5%2013%2034.5%2016%2029.5%2016%2027.5%2013Z%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M2%2013H18M46%2013H62%22%20stroke-width%3D%221%22%2F%3E%3C%2Fg%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2213%22%20r%3D%221.4%22%2F%3E%3C%2Fsvg%3E");
-  --realm-rule-mark-accent: var(--realm-rule-mark-empty);
-  --realm-rule-mark-width: 64px;
-  --realm-rule-mark-height: 26px;
-}
-
-/* The `schlicht` set keeps the diamond (T1) */
-:root[data-frame="schlicht"],
-[data-frame-preview="schlicht"] {
-  --realm-rule-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath d='M7 1 13 7 7 13 1 7Z'/%3E%3C/svg%3E");
-  --realm-rule-mark-accent: var(--realm-rule-mark-empty);
-  --realm-rule-mark-width: 14px;
-  --realm-rule-mark-height: 14px;
-}
-
-/* Frame ornaments reach past their surfaces; at the page edge they must not
+/* Painted strokes reach past their buttons; at the page edge they must not
    widen the page (clip, unlike hidden, keeps sticky elements working). Both
    elements: on body alone the value passes to the viewport, which ignores
    clip, and phones could still pan sideways (F5) */
@@ -3375,112 +1705,8 @@ html,
 body {
   overflow-x: clip;
 }
-
-/* Island surface (F2 + F3): opaque card color with an inner vignette, no
-   texture (large areas stay calm; the texture sits on small elements). */
-.realm-surface {
-  background-color: var(--color-surface);
-}
-
-:root:not([data-frame="schlicht"]) .realm-surface {
-  box-shadow: inset 0 0 40px var(--realm-surface-vignette);
-}
-
-/* Divider: lines fading outwards, the frame set's mark in the middle. Markup:
-   <div class="realm-rule" role="separator"><span class="realm-rule__mark">
-   </span></div>. With a label (`realm-rule--label`: days, rounds) strong
-   lines in the theme colour hold <span class="realm-rule__label">Day 3</span>
-   (plan 20261221/02, 2.3); long labels wrap, the lines keep 1.5rem. */
-.realm-rule {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  color: var(--color-gold);
-}
-
-.realm-rule::before,
-.realm-rule::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, currentColor);
-}
-
-.realm-rule::after {
-  background: linear-gradient(90deg, currentColor, transparent);
-}
-
-.realm-rule__mark {
-  position: relative;
-  flex-shrink: 0;
-  width: var(--realm-rule-mark-width);
-  height: var(--realm-rule-mark-height);
-}
-
-/* Two layers, so marks can be two-colored (leaves, crystals): gold, then accent */
-.realm-rule__mark::before,
-.realm-rule__mark::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-color: currentColor;
-  mask: var(--realm-rule-mark) center / contain no-repeat;
-}
-
-.realm-rule__mark::after {
-  background-color: var(--color-accent);
-  mask-image: var(--realm-rule-mark-accent);
-}
-
-.realm-rule--label {
-  padding: 0.35rem 0;
-  color: var(--color-accent);
-}
-
-.realm-rule--label::before,
-.realm-rule--label::after {
-  flex: 1 1 1.5rem;
-  min-width: 1.5rem;
-  height: 1.5px;
-  border-radius: 9px;
-  background: linear-gradient(90deg, transparent, currentColor 30%);
-}
-
-.realm-rule--label::after {
-  background: linear-gradient(270deg, transparent, currentColor 30%);
-}
-
-.realm-rule__label {
-  flex: 0 1 auto;
-  font-family: var(--font-serif);
-  font-size: var(--text-2xs);
-  font-weight: 700;
-  line-height: 1.3;
-  letter-spacing: 0.08em;
-  text-align: center;
-  text-transform: uppercase;
-  text-wrap: balance;
-}
 :root {
   --realm-save-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 14C2 6.5 7 2 14.5 1.5C14.5 9 9.5 14 2 14Z'/%3E%3C/svg%3E");
-}
-:root[data-frame="ranken"] {
-  --realm-save-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 14C2 6.5 7 2 14.5 1.5C14.5 9 9.5 14 2 14Z'/%3E%3C/svg%3E");
-}
-:root[data-frame="gold"] {
-  --realm-save-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 .8L15.2 8L8 15.2L.8 8Z'/%3E%3C/svg%3E");
-}
-:root[data-frame="spiegel"] {
-  --realm-save-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 0L9.9 6.1L16 8L9.9 9.9L8 16L6.1 9.9L0 8L6.1 6.1Z'/%3E%3C/svg%3E");
-}
-:root[data-frame="kristall"] {
-  --realm-save-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 0L13 4.5V11.5L8 16L3 11.5V4.5Z'/%3E%3C/svg%3E");
-}
-:root[data-frame="zirkel"] {
-  --realm-save-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1Zm0 3.2a3.8 3.8 0 1 0 0 7.6a3.8 3.8 0 0 0 0-7.6Z'/%3E%3C/svg%3E");
-}
-:root[data-frame="schlicht"] {
-  --realm-save-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='4.5'/%3E%3C/svg%3E");
 }
 
 /* Character wizard: wider than the other wizards, so cards with a class emblem keep their texts on one line */
@@ -3566,7 +1792,7 @@ body {
 
 .realm-empty-art p {
   max-width: 28rem;
-  font-size: 0.875rem;
+  font-size: var(--text-2xs);
   color: var(--color-fg-muted);
 }
 
@@ -3621,9 +1847,10 @@ body {
 
 .realm-empty-stage__text :is(h2, h3) {
   font-family: var(--font-serif);
-  font-size: 1.5rem;
-  font-weight: 700;
-  line-height: 1.25;
+  font-size: var(--realm-heading-large);
+  font-weight: 500;
+  line-height: 1.15;
+  text-wrap: balance;
   color: var(--color-heading);
 }
 
@@ -3642,6 +1869,14 @@ body {
   gap: 0.75rem;
   margin-top: 1.1rem;
   padding-block: 0.25rem;
+}
+
+.realm-empty-stage__more {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 0.75rem;
+  margin-top: 0.5rem;
 }
 
 @container (max-width: 34rem) {

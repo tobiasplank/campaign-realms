@@ -25,7 +25,7 @@ const strings = {
   <div class="space-y-5" data-check-email data-redirect={redirect} data-strings={JSON.stringify(strings)}>
     <div class="flex flex-col items-center gap-3 text-center">
       <IconBadge icon="mail-check" tone="accent" />
-      <Heading tagName="h1" tagSize="h3" variant="default" class="!mb-0">{t('auth.confirm.title')}</Heading>
+      <Heading tagName="h1" tagSize="h3" class="!mb-0">{t('auth.confirm.title')}</Heading>
       <p class="text-sm text-fg-secondary" data-known-email hidden>
         {t('auth.confirm.sentTo')} <strong class="text-fg" data-email-label></strong>
       </p>

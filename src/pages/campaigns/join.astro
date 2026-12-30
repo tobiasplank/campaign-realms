@@ -39,7 +39,7 @@ const errorStrings = Object.fromEntries(
     </AppNavbar>
 
     <main class="flex-1 flex items-start justify-center px-4 py-12">
-      <Card variant="auth" shape="rounded" padding="lg" class="w-full max-w-md">
+      <Card variant="auth" padding="lg" class="w-full max-w-md">
         <div class="flex flex-col items-center text-center gap-3 mb-6">
           {letter ? <Artwork id="empty-invite" sizes="13rem" eager brush className="realm-invite-letter" /> : <IconBadge icon="log-in" size="lg" />}
           <Heading tagName="h1" tagSize="h3" class="!mb-0">{t('invites.join.title')}</Heading>
@@ -56,10 +56,9 @@ const errorStrings = Object.fromEntries(
             hint={t('invites.join.codeHint')}
             autocomplete="off"
             required
-            shape="rounded"
             class="font-mono tracking-wider"
           />
-          <Button type="submit" variant="primary" shape="rounded" fullWidth loadingLabel={t('invites.join.submitting')}>
+          <Button type="submit" variant="primary" fullWidth loadingLabel={t('invites.join.submitting')}>
             {t('invites.join.submit')}
           </Button>
         </form>

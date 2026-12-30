@@ -457,15 +457,16 @@ export const PARTS = {
       'src/layouts/',
       'src/lib/appearance.ts',
       'src/lib/art/',
-      'src/lib/frameFiles.ts',
       'src/lib/icons/',
       'src/lib/images/',
+      'src/lib/themeColors.ts',
       'src/lib/ui/',
       'src/pages/404.astro',
       'src/pages/dev/',
       'src/pages/index.astro',
-      'src/styles/frames.generated.css',
-      'src/styles/frames/',
+      'src/styles/paint.css',
+      'src/styles/paint/',
+      'src/styles/themes.generated.css',
     ],
   },
   assistant: {
@@ -512,7 +513,6 @@ export const SHARED_PATHS: readonly string[] = [
   'src/styles/__tests__/',
   'src/styles/crop.late.css',
   'src/styles/global.css',
-  'src/styles/textures/',
   'src/types/',
 ];
 

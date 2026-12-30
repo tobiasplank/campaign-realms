@@ -281,7 +281,7 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
   const holdersText = (row: TextRow) => row.holdings.map(({ holder, item }) => formatMessage(t.holderCount, { holder: holderName(holder), count: item.quantity })).join(' · ');
 
   return (
-    <section className="realm-frame realm-frame--standard space-y-4 rounded-xl border border-line-gold bg-surface p-4 sm:p-5" aria-labelledby="text-items">
+    <section className="realm-frame space-y-4 rounded-xl border border-line-gold bg-surface p-4 sm:p-5" aria-labelledby="text-items">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 id="text-items" className="font-serif text-lg font-bold text-heading">
           {t.heading}

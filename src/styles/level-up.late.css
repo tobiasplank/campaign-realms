@@ -61,7 +61,6 @@
   position: relative;
   width: min(100%, 30rem);
   margin: auto;
-  padding: var(--realm-frame-inset, 0px);
   background-color: var(--realm-bg-card);
   animation: realm-level-up-panel 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) both;
 }

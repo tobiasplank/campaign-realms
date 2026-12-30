@@ -28,7 +28,7 @@ if (!user) {
   <div class="space-y-6 w-full">
     <!-- Header matching Form.astro & LoginForm.astro -->
     <div class="space-y-1 text-center">
-      <Heading tagName="h2" tagSize="h2" variant="default" class="font-bold">
+      <Heading tagName="h2" tagSize="h2" class="font-bold">
         {t('auth.mfaChallenge.title')}
       </Heading>
       <p class="text-xs text-fg-muted font-sans mt-1">
@@ -59,7 +59,6 @@ if (!user) {
           maxlength={6}
           required={true}
           autocomplete="one-time-code"
-          shape="default"
           class="tracking-widest font-mono text-xl text-center"
         />
       </div>
@@ -73,7 +72,6 @@ if (!user) {
           label={t('auth.mfaChallenge.recoveryLabel')}
           placeholder={t('auth.mfaChallenge.recoveryPlaceholder')}
           maxlength={12}
-          shape="default"
           class="tracking-widest font-mono text-base text-center uppercase"
         />
       </div>
@@ -95,7 +93,6 @@ if (!user) {
           type="submit"
           id="mfa-challenge-submit-btn"
           variant="primary"
-          shape="octagon"
           size="md"
           fullWidth={true}
           loadingLabel={t('auth.mfaChallenge.loadingButton')}

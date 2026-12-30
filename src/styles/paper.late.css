@@ -175,7 +175,7 @@
 .realm-pbtn--notice.realm-pbtn--main:disabled::before { background: #cbb98c; box-shadow: none; }
 .realm-pbtn--notice.realm-pbtn--second::before { left: 0.8rem; right: 0.8rem; bottom: 0.35rem; height: 0.3rem; border-top: 2px solid currentColor; border-bottom: 1px solid currentColor; }
 
-.realm-btn.realm-pbtn--wanted { text-transform: uppercase; letter-spacing: 0.07em; font-size: 1rem; }
+.realm-btn.realm-pbtn--wanted { text-transform: uppercase; letter-spacing: 0.07em; font-size: var(--text-sm); }
 .realm-btn.realm-pbtn--wanted.realm-pbtn--main { padding-inline: 1.7rem; color: #3d0f08; font-weight: 800; }
 .realm-pbtn--wanted.realm-pbtn--main::before {
   inset: 0;

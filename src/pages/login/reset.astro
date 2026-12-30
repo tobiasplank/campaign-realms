@@ -35,7 +35,6 @@ const allowed = hasRecentRecovery(data?.claims?.amr);
         placeholder={t('auth.reset.passwordPlaceholder')}
         required={true}
         autocomplete="new-password"
-        shape="default"
       />
       <Input
         label={t('auth.reset.confirmLabel')}
@@ -44,7 +43,6 @@ const allowed = hasRecentRecovery(data?.claims?.amr);
         placeholder={t('auth.reset.confirmPlaceholder')}
         required={true}
         autocomplete="new-password"
-        shape="default"
       />
       <p class="text-2xs text-fg-muted leading-relaxed">{t('auth.reset.vaultHint')}</p>
     </Form>

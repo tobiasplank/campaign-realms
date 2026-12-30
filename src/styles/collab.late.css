@@ -26,7 +26,7 @@
   border-radius: 0.25rem 0.25rem 0.25rem 0;
   background-color: var(--realm-collab-current);
   color: var(--realm-collab-label-text);
-  font-size: 0.8125rem;
+  font-size: var(--text-2xs);
   font-weight: 600;
   line-height: 1.3;
   white-space: nowrap;
@@ -49,7 +49,7 @@
   border: 2px solid var(--realm-collab-current);
   background-color: var(--realm-bg-card-hover);
   color: var(--realm-text-primary);
-  font-size: 0.8125rem;
+  font-size: var(--text-2xs);
   font-weight: 600;
 }
 .realm-collab-avatar img { width: 100%; height: 100%; object-fit: cover; }

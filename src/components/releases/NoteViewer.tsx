@@ -63,7 +63,6 @@ export default function NoteViewer({ lang, steps }: Props) {
     <Dialog
       open={step !== undefined}
       size="wide"
-      frame
       title={step ? versionLabel(step.version, (path, params) => translate(lang, path, params)) : ''}
       description={step && day.format(new Date(step.date))}
       closeLabel={t.close}

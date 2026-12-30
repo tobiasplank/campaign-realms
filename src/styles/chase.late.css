@@ -175,7 +175,7 @@
   border-radius: 99px;
   background: var(--realm-bg-canvas);
   color: var(--realm-text-primary);
-  font-size: 0.875rem;
+  font-size: var(--text-2xs);
 }
 
 .realm-chase-breath {

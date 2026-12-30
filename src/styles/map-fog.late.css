@@ -41,7 +41,7 @@
   border: 1px solid transparent;
   border-radius: 0.5rem;
   color: var(--realm-text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--text-2xs);
   cursor: pointer;
 }
 

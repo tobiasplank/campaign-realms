@@ -34,13 +34,13 @@ const clientStrings = Object.fromEntries(
   <!-- Section Header -->
   <div class="space-y-1">
     <div class="flex items-center gap-3">
-      <Heading tagName="h3" tagSize="h4" variant="default" class="!mb-0 font-serif">
+      <Heading tagName="h3" tagSize="h4" class="!mb-0 font-serif">
         {t('settings.account.mfaSectionTitle')}
       </Heading>
       <!-- Only the state that needs action gets a tag ([UI-5]); the active view says 2FA is on -->
       <div id="mfa-status-badge">
         <span id="mfa-badge-inactive" class={isMfaActive ? 'hidden' : ''}>
-          <Tag variant="warning" size="sm" shape="pill">
+          <Tag variant="warning">
             {t('settings.account.mfaStatusInactive')}
           </Tag>
         </span>
@@ -51,7 +51,7 @@ const clientStrings = Object.fromEntries(
     </p>
   </div>
 
-  <Card variant="default" shape="rounded" padding="md">
+  <Card padding="md">
     <!-- Alert Box Container -->
     <Alert id="mfa-alert" class="mb-4" hidden />
 
@@ -90,14 +90,12 @@ const clientStrings = Object.fromEntries(
               type="password"
               label={t('settings.account.currentPasswordLabel')}
               placeholder="••••••••••••"
-              shape="rounded"
             />
           </div>
           <div class="flex items-center gap-2 justify-end">
             <Button
               type="button"
               variant="ghost"
-              shape="rounded"
               size="sm"
               id="mfa-cancel-disable-btn"
             >
@@ -106,7 +104,6 @@ const clientStrings = Object.fromEntries(
             <Button
               type="submit"
               variant="danger"
-              shape="rounded"
               size="sm"
               id="mfa-confirm-disable-btn"
               loadingLabel={t('settings.account.disablingMfa')}
@@ -128,7 +125,6 @@ const clientStrings = Object.fromEntries(
         <Button
           type="button"
           variant="primary"
-          shape="rounded"
           size="sm"
           id="mfa-start-enroll-btn"
           loadingLabel={t('settings.account.enrollingMfa')}
@@ -177,7 +173,6 @@ const clientStrings = Object.fromEntries(
               <Button
                 type="button"
                 variant="secondary"
-                shape="rounded"
                 size="sm"
                 id="mfa-copy-secret-btn"
                 class="shrink-0"
@@ -209,7 +204,6 @@ const clientStrings = Object.fromEntries(
             placeholder={t('settings.account.totpCodePlaceholder')}
             maxlength={6}
             required
-            shape="rounded"
             class="tracking-widest font-mono text-lg text-center"
           />
         </div>
@@ -218,7 +212,6 @@ const clientStrings = Object.fromEntries(
           <Button
             type="button"
             variant="ghost"
-            shape="rounded"
             size="sm"
             id="mfa-cancel-enroll-btn"
           >
@@ -228,7 +221,6 @@ const clientStrings = Object.fromEntries(
           <Button
             type="submit"
             variant="primary"
-            shape="rounded"
             size="sm"
             id="mfa-confirm-verify-btn"
           

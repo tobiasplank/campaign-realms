@@ -27,7 +27,7 @@ const clientStrings = {
     <div class="px-5 py-4 sm:px-6 sm:py-5 border-b border-line-subtle bg-canvas/60 flex items-center gap-3">
       <IconBadge icon="shield-alert" tone="warning" />
       <div>
-        <Heading tagName="h3" tagSize="h4" variant="default" id="recovery-modal-title" class="!mb-0 leading-tight">
+        <Heading tagName="h3" tagSize="h4" id="recovery-modal-title" class="!mb-0 leading-tight">
           {t('settings.account.recoveryCodesTitle')}
         </Heading>
         <p class="text-xs text-fg-muted font-sans">
@@ -54,7 +54,6 @@ const clientStrings = {
         <Button
           type="button"
           variant="secondary"
-          shape="rounded"
           size="sm"
           class="w-full sm:w-1/2 !justify-center"
           id="copy-recovery-codes-btn"
@@ -66,7 +65,6 @@ const clientStrings = {
         <Button
           type="button"
           variant="secondary"
-          shape="rounded"
           size="sm"
           class="w-full sm:w-1/2 !justify-center"
           id="download-recovery-codes-btn"
@@ -82,7 +80,6 @@ const clientStrings = {
       <Button
         type="button"
         variant="primary"
-        shape="rounded"
         size="sm"
         id="confirm-recovery-codes-btn"
         class="w-full sm:w-auto"

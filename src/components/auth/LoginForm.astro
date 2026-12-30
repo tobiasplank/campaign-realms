@@ -33,8 +33,6 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
   subtitle={t('auth.login.subtitle')}
   submitText={t('auth.login.submitButton')}
   loadingText={t('auth.login.loadingButton')}
-  submitVariant="primary"
-  submitShape="octagon"
   errorMessage={urlError}
   footerText={registrationOpen ? t('auth.login.noAccountPrompt') : t('auth.login.noAccountClosed')}
   footerLinkText={registrationOpen ? t('auth.login.registerLink') : undefined}
@@ -49,7 +47,6 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
     placeholder={t('auth.login.identifierPlaceholder')}
     required={true}
     autocomplete="username"
-    shape="default"
   />
 
   <Input
@@ -59,7 +56,6 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
     placeholder={t('auth.login.passwordPlaceholder')}
     required={true}
     autocomplete="current-password"
-    shape="default"
   />
 
   <div class="flex items-center justify-end text-xs">

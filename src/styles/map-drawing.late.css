@@ -34,7 +34,7 @@
   border-radius: 0.5rem;
   background: var(--realm-bg-card);
   color: var(--realm-text-primary);
-  font-size: 0.9375rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   white-space: nowrap;
   pointer-events: none;
@@ -66,7 +66,7 @@
   border: 1px solid transparent;
   border-radius: 0.5rem;
   color: var(--realm-text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--text-2xs);
   cursor: pointer;
 }
 
@@ -163,7 +163,7 @@ body:has(.realm-draw) .realm-fight-pill:not([data-stress]) > div {
   align-content: start;
   border-radius: 0.5rem;
   color: var(--realm-text-primary);
-  font-size: 0.875rem;
+  font-size: var(--text-2xs);
   line-height: 1.2;
   text-align: center;
   cursor: pointer;
@@ -220,7 +220,7 @@ body:has(.realm-draw) .realm-fight-pill:not([data-stress]) > div {
   left: 1rem;
   max-width: calc(100% - 2rem);
   padding: 0.5rem 0.875rem;
-  font-size: 0.9375rem;
+  font-size: var(--text-xs);
 }
 
 .realm-draw-area {
@@ -228,7 +228,7 @@ body:has(.realm-draw) .realm-fight-pill:not([data-stress]) > div {
   border: 1px solid var(--realm-border-control);
   border-radius: 0.5rem;
   color: var(--realm-text-primary);
-  font-size: 0.9375rem;
+  font-size: var(--text-xs);
   text-align: left;
   cursor: pointer;
 }

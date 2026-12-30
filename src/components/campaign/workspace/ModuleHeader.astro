@@ -28,7 +28,7 @@ const { area, title, intro } = Astro.props;
       <Icon name={AREA_EMBLEMS[area]} size="1.375rem" />
     </span>
     <div class="min-w-0 space-y-1.5">
-      <Heading tagName="h1" tagSize="h3" variant="emerald" class="!mb-0 wrap-anywhere">
+      <Heading tagName="h1" tagSize="h3" class="!mb-0 wrap-anywhere">
         {title}
       </Heading>
       {intro && <p class="max-w-3xl text-sm text-fg-secondary">{intro}</p>}

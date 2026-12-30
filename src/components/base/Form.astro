@@ -17,8 +17,6 @@ interface Props extends HTMLAttributes<'form'> {
   subtitle?: string;
   submitText?: string;
   loadingText?: string;
-  submitVariant?: 'primary' | 'secondary' | 'gold';
-  submitShape?: 'default' | 'rounded' | 'pill' | 'octagon' | 'hexagon' | 'chamfered';
   errorMessage?: string;
   successMessage?: string;
   footerText?: string;
@@ -34,8 +32,6 @@ const {
   subtitle,
   submitText,
   loadingText,
-  submitVariant = 'primary',
-  submitShape = 'octagon',
   errorMessage = '',
   successMessage = '',
   footerText,
@@ -51,7 +47,7 @@ const {
     <div class="space-y-1 text-center">
       <slot name="header">
         {title && (
-          <Heading tagName="h2" tagSize="h2" variant="default" class="font-bold">
+          <Heading tagName="h2" tagSize="h2" class="font-bold">
             {title}
           </Heading>
         )}
@@ -111,8 +107,6 @@ const {
         <Button
           type="submit"
           id={`${id}-submit-btn`}
-          variant={submitVariant}
-          shape={submitShape}
           fullWidth={true}
           size="md"
           loadingLabel={loadingText}

@@ -24,7 +24,7 @@ const pageTexts = messagesAttribute({ ...dictionary.errors, sent: dictionary.for
 <AuthLayout title={t('auth.forgot.title')}>
   <div class="space-y-5">
     <div class="space-y-3 text-center">
-      <Heading tagName="h2" tagSize="h2" variant="default" class="font-bold">{t('auth.forgot.title')}</Heading>
+      <Heading tagName="h2" tagSize="h2" class="font-bold">{t('auth.forgot.title')}</Heading>
       <SegmentedControl
         group="forgot-method"
         label={t('auth.seedReset.tabsLabel')}
@@ -52,7 +52,6 @@ const pageTexts = messagesAttribute({ ...dictionary.errors, sent: dictionary.for
           placeholder={t('auth.forgot.emailPlaceholder')}
           required={true}
           autocomplete="email"
-          shape="default"
         />
         <p class="text-2xs text-fg-muted leading-relaxed">{t('auth.forgot.vaultHint')}</p>
       </Form>

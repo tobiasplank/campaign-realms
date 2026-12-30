@@ -38,7 +38,7 @@ const clientStrings = {
 <div class="space-y-6" data-account-settings-container>
   <!-- Section Header -->
   <div class="space-y-1">
-    <Heading tagName="h3" tagSize="h4" variant="default" class="!mb-0 font-serif">
+    <Heading tagName="h3" tagSize="h4" class="!mb-0 font-serif">
       {t('settings.account.profileSectionTitle')}
     </Heading>
     <p class="text-xs text-fg-muted font-sans">
@@ -46,7 +46,7 @@ const clientStrings = {
     </p>
   </div>
 
-  <Card variant="default" shape="rounded" padding="md">
+  <Card padding="md">
     <!-- Profile picture (plan 20261219_plan_ui_feedback_round.md, 2.1): its own island, saved on its own -->
     {user && (
       <div class="mb-5 pb-5 border-b border-line-subtle">
@@ -70,7 +70,6 @@ const clientStrings = {
             hint={t('settings.account.usernameHint')}
             value={currentUsername}
             required
-            shape="rounded"
           />
         </div>
 
@@ -85,7 +84,6 @@ const clientStrings = {
             hint={t('settings.account.displayNameHint')}
             value={currentDisplayName}
             required
-            shape="rounded"
           />
         </div>
       </div>
@@ -101,7 +99,6 @@ const clientStrings = {
           hint={t('settings.account.emailHint')}
           value={currentEmail}
           required
-          shape="rounded"
         />
       </div>
 
@@ -113,7 +110,6 @@ const clientStrings = {
           type="password"
           label={t('settings.account.currentPasswordForEmailLabel')}
           placeholder="••••••••••••"
-          shape="rounded"
         />
       </div>
 
@@ -122,7 +118,6 @@ const clientStrings = {
         <Button
           type="submit"
           variant="primary"
-          shape="rounded"
           size="sm"
           id="profile-submit-btn"
           loadingLabel={t('settings.account.savingProfile')}

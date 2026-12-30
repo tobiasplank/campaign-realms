@@ -179,7 +179,7 @@
   min-width: 2rem;
   min-height: 1.5rem;
   color: var(--realm-text-secondary);
-  font-size: 0.9375rem;
+  font-size: var(--text-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
@@ -228,7 +228,7 @@
   border-radius: 0.5rem;
   background: var(--realm-bg-card);
   color: var(--realm-text-primary);
-  font-size: 1rem;
+  font-size: var(--text-sm);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -443,7 +443,7 @@
   position: static;
   gap: 0.5rem;
   padding: 0.5rem 0.875rem;
-  font-size: 1rem;
+  font-size: var(--text-sm);
   color: var(--realm-text-primary);
 }
 
@@ -699,7 +699,7 @@
   border-radius: 0.375rem;
   background: var(--realm-figure-ground);
   color: var(--realm-map-name);
-  font-size: 0.9375rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   line-height: 1.35;
   text-overflow: ellipsis;
@@ -988,7 +988,7 @@ body:has(.realm-fight-bar) .realm-fight-pill {
   border-radius: 0.5rem;
   background: var(--realm-figure-ground);
   color: var(--realm-map-name);
-  font-size: 1rem;
+  font-size: var(--text-sm);
   font-weight: 700;
   white-space: nowrap;
 }

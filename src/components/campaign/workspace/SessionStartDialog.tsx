@@ -289,7 +289,6 @@ export default function SessionStartDialog({ campaignId, lang, userId, fightHref
   return (
     <Dialog
       open={open}
-      frame
       icon="clock"
       title={t.startTitle}
       description={t.startIntro}

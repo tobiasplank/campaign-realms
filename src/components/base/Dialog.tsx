@@ -21,16 +21,14 @@ interface DialogProps {
   children: ReactNode;
   footer?: ReactNode;
   /** `wide`: a large view with a picture beside its text */
-  size?: 'md' | 'lg' | 'wide';
-  /** Ornaments of the chosen frame set around the panel */
-  frame?: boolean;
+  size?: 'sm' | 'md' | 'lg' | 'wide';
   /** Symbol before the title */
   icon?: IconName;
   /** Color class of the symbol (default: accent) */
   iconClassName?: string;
 }
 
-export default function Dialog({ open, title, description, onClose, closeLabel, children, footer, size = 'md', frame = false, icon, iconClassName = 'text-accent' }: DialogProps) {
+export default function Dialog({ open, title, description, onClose, closeLabel, children, footer, size = 'md', icon, iconClassName = 'text-accent' }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -51,7 +49,7 @@ export default function Dialog({ open, title, description, onClose, closeLabel, 
     // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-noninteractive-element-interactions -- a click on the backdrop closes; the native dialog closes with Escape
     <dialog
       ref={ref}
-      className={['realm-dialog', size !== 'md' && `realm-dialog--${size}`, frame && 'realm-dialog--framed'].filter(Boolean).join(' ')}
+      className={['realm-dialog', size !== 'md' && `realm-dialog--${size}`].filter(Boolean).join(' ')}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
@@ -63,21 +61,21 @@ export default function Dialog({ open, title, description, onClose, closeLabel, 
       }}
     >
       {open && (
-        <div className={frame ? 'realm-dialog__panel realm-frame realm-frame--standard' : 'realm-dialog__panel'}>
-          <header className="flex items-start justify-between gap-3 px-5 py-4 border-b border-line-subtle">
+        <div className="realm-dialog__panel">
+          <header className="flex items-start justify-between gap-3 px-5 pt-4 pb-2">
             <div className="min-w-0">
-              <h2 id={titleId} className="flex items-center gap-2 font-serif text-lg font-bold text-heading">
+              <h2 id={titleId} className="flex items-center gap-2 font-serif text-2xl font-medium leading-tight text-heading">
                 {icon && <Icon name={icon} className={iconClassName} />}
                 {title}
               </h2>
               {description && <p className="mt-0.5 text-xs text-fg-muted">{description}</p>}
             </div>
-            <button type="button" className="realm-btn realm-btn--ghost realm-btn--sm" aria-label={closeLabel} title={closeLabel} onClick={onClose}>
+            <button type="button" className="realm-btn realm-btn--icon -mr-2 shrink-0" aria-label={closeLabel} title={closeLabel} onClick={onClose}>
               <Icon name="close" />
             </button>
           </header>
           <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
-          {footer && <footer className="flex flex-wrap items-center justify-end gap-2 px-5 py-3 border-t border-line-subtle">{footer}</footer>}
+          {footer && <footer className="flex flex-wrap items-center justify-end gap-2 px-5 pt-2 pb-4">{footer}</footer>}
         </div>
       )}
     </dialog>

@@ -127,9 +127,9 @@ function fontLicense(pkg) {
  */
 const fontSources = [
   { family: 'Inter', pkgs: ['@fontsource-variable/inter'], authors: 'Rasmus Andersson', url: 'https://github.com/rsms/inter' },
-  { family: 'Cinzel', pkgs: ['@fontsource-variable/cinzel'], authors: 'Natanael Gama', url: 'https://github.com/NDISCOVER/Cinzel' },
   { family: 'EB Garamond', pkgs: ['@fontsource-variable/eb-garamond'], authors: 'Georg Duffner, Octavio Pardo', url: 'https://github.com/octaviopardo/EBGaramond12' },
   { family: 'Alegreya', pkgs: ['@fontsource-variable/alegreya'], authors: 'Juan Pablo del Peral, Huerta Tipográfica', url: 'https://github.com/huertatipografica/Alegreya' },
+  { family: 'Alegreya Sans', pkgs: ['@fontsource/alegreya-sans'], author: 'Juan Pablo del Peral, Huerta Tipográfica', url: 'https://github.com/huertatipografica/Alegreya-Sans' },
   { family: 'IM Fell English and IM Fell English SC', pkgs: ['@fontsource/im-fell-english', '@fontsource/im-fell-english-sc'], author: 'Igino Marini', url: 'https://iginomarini.com/fell/' },
   { family: 'Pirata One', pkgs: ['@fontsource/pirata-one'], authors: 'Rodrigo Fuenzalida, Nicolas Massi' },
   { family: 'Homemade Apple', pkgs: ['@fontsource/homemade-apple'], author: 'Font Diner' },

@@ -33,8 +33,8 @@ interface CampaignStreamsProps {
 function StreamCard({ title, drawing, icon, tab, seeAll, seeAllLabel, empty, loading, children }: { title: string; /** Version of the small frame's drawing, so neighbours differ */ drawing: 1 | 2 | 3; icon: IconName; tab: CockpitTab; seeAll: string; seeAllLabel: string; empty: string | null; /** Placeholder lines instead of the entries */ loading: boolean; children: ReactNode }) {
   const id = `stream-${tab}`;
   return (
-    <section className="realm-stream-card realm-frame realm-frame--standard flex h-80 min-w-0 flex-col" data-drawing={drawing} aria-labelledby={id}>
-      <header className="mx-(--realm-frame-inset) mt-(--realm-frame-inset) flex items-center justify-between gap-2 border-b border-line-subtle px-3 pt-2.5 pb-2">
+    <section className="realm-stream-card realm-frame flex h-80 min-w-0 flex-col" data-drawing={drawing} aria-labelledby={id}>
+      <header className="flex items-center justify-between gap-2 border-b border-line-subtle px-3 pt-2.5 pb-2">
         <h3 id={id} className="flex min-w-0 items-center gap-2 font-serif text-sm font-bold text-heading">
           <Icon name={icon} className="shrink-0 text-accent" />
           <span className="truncate">{title}</span>
@@ -45,7 +45,7 @@ function StreamCard({ title, drawing, icon, tab, seeAll, seeAllLabel, empty, loa
       </header>
       {/* The frame's inset keeps scrolling text and the focus ring clear of the drawing at the corners */}
       {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex -- it scrolls on its own, so keyboard users must be able to focus it (WCAG 2.1.1) */}
-      <div className="realm-stream-card__scroll mx-(--realm-frame-inset) mb-(--realm-frame-inset) min-h-0 flex-1 overflow-y-auto rounded-md px-3 py-2.5" tabIndex={0} role="region" aria-labelledby={id}>{loading ? <PlaceholderRows count={6} /> : empty ? <p className="text-2xs text-fg-muted">{empty}</p> : <ol className="space-y-2">{children}</ol>}</div>
+      <div className="realm-stream-card__scroll min-h-0 flex-1 overflow-y-auto rounded-md px-3 py-2.5" tabIndex={0} role="region" aria-labelledby={id}>{loading ? <PlaceholderRows count={6} /> : empty ? <p className="text-2xs text-fg-muted">{empty}</p> : <ol className="space-y-2">{children}</ol>}</div>
     </section>
   );
 }

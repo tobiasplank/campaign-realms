@@ -16,12 +16,6 @@ CampaignRealms is a 5E-compatible tool and is not affiliated with or endorsed by
 - Authors: Rasmus Andersson (https://github.com/rsms/inter)
 - License: SIL Open Font License 1.1 (https://openfontlicense.org)
 
-### Cinzel
-
-- Package: `@fontsource-variable/cinzel` 5.3.0
-- Authors: Natanael Gama (https://github.com/NDISCOVER/Cinzel)
-- License: SIL Open Font License 1.1 (https://openfontlicense.org)
-
 ### EB Garamond
 
 - Package: `@fontsource-variable/eb-garamond` 5.3.0
@@ -32,6 +26,12 @@ CampaignRealms is a 5E-compatible tool and is not affiliated with or endorsed by
 
 - Package: `@fontsource-variable/alegreya` 5.3.1
 - Authors: Juan Pablo del Peral, Huerta Tipográfica (https://github.com/huertatipografica/Alegreya)
+- License: SIL Open Font License 1.1 (https://openfontlicense.org)
+
+### Alegreya Sans
+
+- Package: `@fontsource/alegreya-sans` 6.0.1
+- Author: Juan Pablo del Peral, Huerta Tipográfica (https://github.com/huertatipografica/Alegreya-Sans)
 - License: SIL Open Font License 1.1 (https://openfontlicense.org)
 
 ### IM Fell English and IM Fell English SC

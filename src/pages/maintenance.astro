@@ -21,21 +21,15 @@ const maintenanceMessage = settings.maintenance_message;
 
 <Layout title={`${t('admin.maintenance.pageTitle')} | ${t('nav.brand')}`}>
   <div class="min-h-screen flex items-center justify-center p-4 sm:p-6 relative overflow-hidden bg-canvas">
-    <!-- Atmospheric Ambient Glows -->
-    <div
-      class="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[550px] h-[350px] realm-ambient-glow rounded-full blur-[120px] pointer-events-none opacity-40"
-      aria-hidden="true"
-    ></div>
-
     <div class="w-full max-w-lg relative z-10 space-y-6 text-center">
       <!-- Realm Brand Emblem, or the painted bridge repair once it exists (plan 20261220 phase 8) -->
       {artFor('page-maintenance') ? <Artwork id="page-maintenance" sizes="(min-width: 32rem) 32rem, 100vw" className="realm-event-art" brush eager /> : <BrandLogo size="xl" showName={false} pulse />}
 
       <!-- Main Status Card -->
-      <Card variant="auth" shape="rounded" padding="xl" class="space-y-6 text-center">
+      <Card variant="auth" padding="xl" class="space-y-6 text-center">
         <div class="space-y-2">
           <div class="flex justify-center">
-            <Tag variant="gold" size="sm" shape="pill">
+            <Tag variant="gold">
               {t('admin.maintenance.badge')}
             </Tag>
           </div>
@@ -58,7 +52,6 @@ const maintenanceMessage = settings.maintenance_message;
             <Link
               href="/"
               variant="secondary"
-              shape="rounded"
               size="md"
             >
               <span>{t('admin.maintenance.retryButton')}</span>
@@ -67,7 +60,6 @@ const maintenanceMessage = settings.maintenance_message;
             <Link
               href="/login"
               variant="ghost"
-              shape="rounded"
               size="md"
             >
               <span>{t('admin.maintenance.adminLoginLink')}</span>

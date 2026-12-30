@@ -1,7 +1,7 @@
 ---
 /**
  * Base primitive ([ARCH-3]): labelled input with required/optional marker,
- * hint, error state, prefix icon and fantasy shapes.
+ * hint, error state and prefix icon. Same look as TextField (.realm-input).
  */
 import Icon from './Icon.astro';
 const { t } = Astro.locals;
@@ -20,7 +20,6 @@ interface Props extends HTMLAttributes<'input'> {
   autocomplete?: string;
   hint?: string;
   error?: string;
-  shape?: 'default' | 'rounded' | 'chamfered';
   prefixIcon?: string;
 }
 
@@ -37,7 +36,6 @@ const {
   autocomplete,
   hint,
   error,
-  shape = 'default',
   prefixIcon,
   class: className,
   disabled = false,
@@ -49,7 +47,7 @@ const {
 <div class="input-field space-y-1.5 w-full">
   {label && (
     <div class="flex items-center justify-between">
-      <label for={id} class="block text-xs font-semibold text-fg-secondary tracking-wider uppercase font-sans">
+      <label for={id} class="realm-field-label">
         {label}
         {required && <span class="realm-text-accent ml-0.5" title={t('ui.required')}>*</span>}
       </label>
@@ -76,12 +74,11 @@ const {
       value={value}
       disabled={disabled}
       readonly={readonly}
+      aria-invalid={error ? 'true' : undefined}
+      aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
       class:list={[
-        'input-control',
-        `input-control--shape-${shape}`,
-        { 'input-control--has-prefix': Boolean(prefixIcon) },
-        { 'input-control--has-error': Boolean(error) },
-        { 'input-control--disabled': disabled },
+        'realm-input realm-input--field',
+        { 'pl-10': Boolean(prefixIcon) },
         className,
       ]}
       {...rest}
@@ -89,78 +86,13 @@ const {
   </div>
 
   {error ? (
-    <p class="text-xs text-danger flex items-center gap-1 mt-1 font-sans" id={`${id}-error`}>
+    <p class="text-xs text-danger flex items-center gap-1.5 mt-1" id={`${id}-error`}>
       <Icon name="alert-circle" class="shrink-0" />
       <span>{error}</span>
     </p>
   ) : hint ? (
-    <p class="text-2xs text-fg-faint font-sans leading-tight mt-1" id={`${id}-hint`}>
+    <p class="text-2xs text-fg-muted mt-1" id={`${id}-hint`}>
       {hint}
     </p>
   ) : null}
 </div>
-
-<style>
-  /* Same tokens as .realm-input (TextField) in global.css */
-  .input-control {
-    width: 100%;
-    background-color: var(--realm-bg-sunken);
-    border: 1px solid var(--realm-border-control);
-    color: var(--realm-text-primary);
-    font-size: 0.875rem;
-    line-height: 1.25rem;
-    padding: 0.625rem 0.875rem;
-    box-shadow: var(--input-inset-shadow);
-    transition: all 180ms ease;
-    outline: none;
-  }
-
-  .input-control::placeholder {
-    color: var(--realm-text-faint);
-  }
-
-  .input-control:focus {
-    border-color: var(--input-focus-border);
-    box-shadow: 0 0 0 3px var(--input-focus-ring), var(--input-inset-shadow);
-  }
-
-  .input-control--has-prefix {
-    padding-left: 2.5rem;
-  }
-
-  .input-control--has-error {
-    border-color: var(--realm-status-danger-text);
-  }
-
-  .input-control--has-error:focus {
-    border-color: var(--realm-status-danger-text);
-    box-shadow: 0 0 0 3px var(--realm-status-danger-bg), var(--input-inset-shadow);
-  }
-
-  .input-control--disabled {
-    opacity: 0.6;
-    background-color: var(--realm-bg-card);
-    cursor: not-allowed;
-  }
-
-  /* Shapes */
-  .input-control--shape-default {
-    border-radius: 0.5rem;
-  }
-
-  .input-control--shape-rounded {
-    border-radius: 0.75rem;
-  }
-
-  .input-control--shape-chamfered {
-    border-radius: 0;
-    clip-path: polygon(
-      8px 0,
-      100% 0,
-      100% calc(100% - 8px),
-      calc(100% - 8px) 100%,
-      0 100%,
-      0 8px
-    );
-  }
-</style>

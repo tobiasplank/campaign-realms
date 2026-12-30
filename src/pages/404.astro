@@ -22,15 +22,15 @@ const painted = artFor('page-404') !== null;
   <main class="flex flex-1 items-center justify-center bg-canvas p-4 sm:p-6">
     <div class="w-full max-w-2xl space-y-4 text-center">
       {painted && <Artwork id="page-404" sizes="(min-width: 42rem) 42rem, 100vw" className="realm-event-art" brush eager />}
-      <Card variant="auth" shape="rounded" padding="xl" class="space-y-5 text-center">
+      <Card variant="auth" padding="xl" class="space-y-5 text-center">
         <div class="flex justify-center">
-          <Tag variant="gold" size="sm" shape="pill">{t('notFoundPage.badge')}</Tag>
+          <Tag variant="gold">{t('notFoundPage.badge')}</Tag>
         </div>
         <Heading tagName="h1" tagSize="h2" variant="gold">{t('notFoundPage.heading')}</Heading>
         <p class="mx-auto max-w-md text-sm leading-relaxed text-fg-secondary">{t('notFoundPage.text')}</p>
         <div class="flex flex-wrap items-center justify-center gap-3">
-          <Link href="/" variant="primary" shape="rounded" size="md">{t('notFoundPage.home')}</Link>
-          <Button variant="secondary" shape="rounded" size="md" data-history-back hidden>{t('notFoundPage.back')}</Button>
+          <Link href="/" variant="primary" size="md">{t('notFoundPage.home')}</Link>
+          <Button variant="secondary" size="md" data-history-back hidden>{t('notFoundPage.back')}</Button>
         </div>
       </Card>
     </div>

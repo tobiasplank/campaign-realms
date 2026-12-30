@@ -28,7 +28,6 @@ export default function WhatsNewDialog({ lang, data, onClose: close }: { lang: L
     <Dialog
       open
       size="lg"
-      frame
       title={t.title}
       closeLabel={t.close}
       onClose={close}

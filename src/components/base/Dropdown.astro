@@ -7,7 +7,6 @@ import Icon from './Icon.astro';
 const { t } = Astro.locals;
 export interface Props {
   align?: 'left' | 'right';
-  shape?: 'default' | 'rounded' | 'pill' | 'chamfered';
   width?: 'sm' | 'md' | 'lg' | 'xl' | 'auto';
   closeOnClick?: boolean;
   class?: string;
@@ -16,7 +15,6 @@ export interface Props {
 
 const {
   align = 'right',
-  shape = 'rounded',
   width = 'md',
   closeOnClick = true,
   class: className,
@@ -31,12 +29,6 @@ const widthClasses = {
   auto: 'w-auto min-w-[12rem]',
 }[width];
 
-const shapeClasses = {
-  default: 'rounded-lg',
-  rounded: 'rounded-xl',
-  pill: 'rounded-2xl',
-  chamfered: 'dropdown-menu--chamfered',
-}[shape];
 ---
 
 <div
@@ -67,7 +59,6 @@ const shapeClasses = {
       'realm-dropdown-menu-container hidden absolute mt-2 origin-top z-50 p-1.5 realm-dropdown-menu',
       align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left',
       widthClasses,
-      shapeClasses,
     ]}
     role="menu"
     tabindex="-1"
@@ -75,20 +66,6 @@ const shapeClasses = {
     <slot />
   </div>
 </div>
-
-<style>
-  .dropdown-menu--chamfered {
-    border-radius: 0;
-    clip-path: polygon(
-      8px 0,
-      100% 0,
-      100% calc(100% - 8px),
-      calc(100% - 8px) 100%,
-      0 100%,
-      0 8px
-    );
-  }
-</style>
 
 <script>
   function setupDropdowns() {

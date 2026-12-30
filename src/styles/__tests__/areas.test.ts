@@ -22,6 +22,7 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   'components/maps/MeasureBar.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'], inside: ['components/maps/figures/FigureLayer.tsx'] },
   'components/maps/figures/FigureChosen.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/figures/FigurePanel.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'], inside: ['components/maps/figures/useFigures.ts', 'components/maps/figures/useLineup.ts'] },
+  'components/maps/figures/FiguresNote.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/figures/FigureWindow.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/figures/FightBar.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/figures/FigureLayer.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx', 'components/maps/fog/FogPage.tsx'], inside: ['components/maps/figures/FightBar.tsx', 'components/maps/figures/FigurePanel.tsx', 'components/maps/figures/FigureWindow.tsx', 'components/maps/figures/useFigures.ts'] },
@@ -86,7 +87,8 @@ function named(source: string): (candidate: string) => boolean {
 }
 
 describe('styles by area', () => {
-  const everywhere = classesOf('global');
+  // paint.css comes with global.css
+  const everywhere = new Set([...classesOf('global'), ...classesOf('paint')]);
   const sources = components.map((path) => ({ path, source: readFileSync(join(SRC, path), 'utf8') }));
   const byPath = new Map(sources.map(({ path, source }) => [path, source]));
 

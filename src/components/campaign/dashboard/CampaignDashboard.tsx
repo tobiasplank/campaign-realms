@@ -145,7 +145,7 @@ async function markLogsRead(campaignId: string, change: { logIds: string[] } | {
 
 function Zone({ icon, title, drawing, count, action, children }: { icon: IconName; title: string; /** Version of the small frame's drawing, so neighbours differ */ drawing: 1 | 2 | 3; count?: number; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="realm-frame realm-frame--standard p-5 space-y-4" data-drawing={drawing}>
+    <section className="realm-frame p-5 space-y-4" data-drawing={drawing}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="flex items-center gap-2 font-serif font-bold text-heading">
           <Icon name={icon} className="text-accent" />
@@ -165,7 +165,7 @@ const zoneArea = (campaignPublicId: string, zone: ZoneName) => `campaign:${campa
 /** A zone's frame and heading with grey bars; fills the height the zone had on the last visit */
 function ZonePlaceholder({ icon, title, drawing, children }: { icon: IconName; title: string; drawing: 1 | 2 | 3; children: ReactNode }) {
   return (
-    <section className="realm-frame realm-frame--standard h-full p-5" data-drawing={drawing}>
+    <section className="realm-frame h-full p-5" data-drawing={drawing}>
       <div className="h-full space-y-4 overflow-hidden">
         <h3 className="flex items-center gap-2 font-serif font-bold text-heading">
           <Icon name={icon} className="text-accent" />

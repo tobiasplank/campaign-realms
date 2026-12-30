@@ -518,7 +518,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
       {/* Coins with trades and the load side by side and equally high on wide screens, stacked on narrow ones */}
       <div className="grid gap-6 lg:grid-cols-2">
         {(hasCoins || ledger) && visible(searchId.coins) && (
-          <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card space-y-4 lg:only:col-span-2">
+          <div className="realm-frame realm-surface realm-inventory-card space-y-4 lg:only:col-span-2">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="font-serif text-lg font-bold text-heading mr-1">{t.coins}</h3>
               <CurrencyMenu choice={currency} labels={dictionary.currencies} />
@@ -553,7 +553,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           </div>
         )}
         {equipment && (
-          <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card realm-inventory-supplies space-y-4 lg:only:col-span-2" data-drawing="2">
+          <div className="realm-frame realm-surface realm-inventory-card realm-inventory-supplies space-y-4 lg:only:col-span-2" data-drawing="2">
             <h3 className="font-serif text-lg font-bold text-heading">{dictionary.needs.heading}</h3>
             <NeedsBars
               food={equipment.sustenance?.food ?? 0}
@@ -574,7 +574,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
 
       {/* Equipment and items: beside each other where the tab is wide enough, so items can be dragged onto the slots without scrolling the page; the item list then scrolls inside its card, which is as high as the equipment */}
       <div className="realm-inventory-main">
-      <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card realm-inventory-equipment space-y-4" data-drawing="3">
+      <div className="realm-frame realm-surface realm-inventory-card realm-inventory-equipment space-y-4" data-drawing="3">
         <h3 className="font-serif text-lg font-bold text-heading">{t.equipment}</h3>
         {equipment && (
           <PaperDoll
@@ -641,7 +641,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         {ledger && ledger.unreadable > 0 && <p className="text-2xs text-warning">{formatMessage(t.campaignInventoryUnreadable, { count: ledger.unreadable })}</p>}
       </div>
 
-      <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card realm-inventory-items space-y-4">
+      <div className="realm-frame realm-surface realm-inventory-card realm-inventory-items space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-serif text-lg font-bold text-heading">{e.itemsHeading}</h3>
           <div className="flex flex-wrap gap-2">
@@ -733,7 +733,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
       {papers && <SheetDocuments {...papers} lang={lang} dictionary={dictionary} />}
 
       {equipment && (
-        <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card" data-drawing="2">
+        <div className="realm-frame realm-surface realm-inventory-card" data-drawing="2">
           <PacksPanel
             containers={containers}
             packs={packs}

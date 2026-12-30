@@ -21,11 +21,11 @@ const tagSize = tagName === 'h2' ? 'h3' : tagName === 'h3' ? 'h4' : 'h5';
 <div class:list={['flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4', className]}>
   <div class="space-y-1">
     <div class="flex items-center gap-3">
-      <Heading tagName={tagName} tagSize={tagSize} variant="emerald" class="!mb-0">
+      <Heading tagName={tagName} tagSize={tagSize} class="!mb-0">
         {title}
       </Heading>
       {typeof count === 'number' && count > 0 && (
-        <Tag variant="secondary" size="sm" shape="pill">{count}</Tag>
+        <Tag variant="neutral">{count}</Tag>
       )}
       <slot name="title-extra" />
     </div>

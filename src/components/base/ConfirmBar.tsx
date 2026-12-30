@@ -15,7 +15,7 @@ export interface Confirmation {
 
 export default function ConfirmBar({ confirm, onClose, cancel }: { confirm: Confirmation; onClose: () => void; cancel: string }) {
   return (
-    <div className="flex w-full flex-wrap items-center justify-between gap-3 rounded-lg border border-danger-line bg-danger-surface p-3" role="alertdialog" aria-label={confirm.text}>
+    <div className="realm-alert w-full flex-wrap items-center justify-between" data-tone="danger" role="alertdialog" aria-label={confirm.text}>
       <p className="text-sm text-fg">{confirm.text}</p>
       <div className="flex gap-2">
         <Button variant="ghost" size="sm" onClick={onClose}>

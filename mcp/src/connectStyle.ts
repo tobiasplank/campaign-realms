@@ -1,26 +1,21 @@
 /**
  * Look of the local sign-in page (connectPage.ts): the sign-in page of
  * CampaignRealms in the default theme, dark or light as the device asks.
- * The page may load nothing from outside, so fonts, painting and frame are
+ * The page may load nothing from outside, so fonts and painting are
  * baked into the bundle as data URIs, and the colors of global.css stand here
  * as values (like the mails, src/lib/mail/layout.ts).
  */
-import cinzel from '@fontsource-variable/cinzel/files/cinzel-latin-wght-normal.woff2?inline';
-import alegreya from '@fontsource-variable/alegreya/files/alegreya-latin-wght-normal.woff2?inline';
-import inter from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?inline';
+import garamond from '@fontsource-variable/eb-garamond/files/eb-garamond-latin-wght-normal.woff2?inline';
+import text from '@fontsource/alegreya-sans/files/alegreya-sans-latin-500-normal.woff2?inline';
+import textBold from '@fontsource/alegreya-sans/files/alegreya-sans-latin-700-normal.woff2?inline';
 import scene from '../../public/art/auth-tavern-1400.avif?inline';
-import goldTop from '../../src/styles/frames/vines-1-gold-tl.svg?inline';
-import goldBottom from '../../src/styles/frames/vines-1-gold-br.svg?inline';
-import leavesTop from '../../src/styles/frames/vines-1-accent-tl.svg?inline';
-import leavesBottom from '../../src/styles/frames/vines-1-accent-br.svg?inline';
 
-const face = (family: string, source: string): string => `@font-face{font-family:'${family}';src:url("${source}") format('woff2');font-weight:100 900;font-display:block}`;
-const vines = (top: string, bottom: string): string => `url("${top}") left top/252px 122px no-repeat,url("${bottom}") right bottom/137px 89px no-repeat`;
+const face = (family: string, source: string, weight: string): string => `@font-face{font-family:'${family}';src:url("${source}") format('woff2');font-weight:${weight};font-display:block}`;
 
-export const CONNECT_STYLE = `${face('Realm Brand', cinzel)}${face('Realm Heading', alegreya)}${face('Realm Text', inter)}
+export const CONNECT_STYLE = `${face('Realm Heading', garamond, '400 800')}${face('Realm Text', text, '100 600')}${face('Realm Text', textBold, '700')}
 :root{color-scheme:light dark;
---canvas:light-dark(#f2f1e6,#090d10);--card:light-dark(#fcfcf5,#0f1722);--sunken:light-dark(#e0ddd0,#050a18);
---line:light-dark(#0818111f,#33415559);--control:light-dark(#4b5a50,#6c7a72);--frame:light-dark(#7a6a45,#c5a05973);
+--canvas:light-dark(#f2efdc,#0c140b);--card:light-dark(#f7f4e6,#172016);--sunken:light-dark(#e4dfc8,#222b20);
+--line:light-dark(#0818111f,#f2efdc2e);--control:light-dark(#4b5a50,#8d977f);
 --brand:light-dark(#1b4332,#d8f3dc);--heading:light-dark(#0c1a13,#f8fafc);--text:light-dark(#263029,#d2ddd5);--muted:light-dark(#454f47,#a8b9ad);
 --accent:light-dark(#235540,#74c69d);--gold:light-dark(#77540f,#e2c275);
 --danger:light-dark(#a3261f,#fca5a5);--danger-surface:light-dark(#be302a1a,#7f1d1d4d);--danger-line:light-dark(#b4302a61,#b91c1c80)}
@@ -30,11 +25,9 @@ body{margin:0;background:var(--canvas);color:var(--text);font:1rem/1.5 'Realm Te
 .scene{margin:0;height:9rem;background:url("${scene}") center 40%/cover;-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
 .scene figcaption{display:none}
 .side{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.25rem;padding:1.5rem 1.5rem 3rem}
-.brand{display:flex;align-items:center;gap:.5rem;font:700 1.5rem/1.2 'Realm Brand',serif;letter-spacing:.05em;color:var(--brand)}
+.brand{display:flex;align-items:center;gap:.5rem;font:700 1.5rem/1.2 'Realm Heading',serif;letter-spacing:.05em;color:var(--brand)}
 .brand span{display:grid;place-items:center;width:2.5rem;height:2.5rem;border-radius:.5rem;border:1px solid #74c69d66;background:linear-gradient(135deg,#40916c,#1b4332);color:#06120b}
-main{position:relative;width:100%;max-width:28rem;padding:1.75rem;border:1px solid var(--frame);border-radius:.75rem;background:var(--card)}
-main::before,main::after{content:"";position:absolute;inset:-23px;pointer-events:none;background:var(--gold);-webkit-mask:${vines(goldTop, goldBottom)};mask:${vines(goldTop, goldBottom)}}
-main::after{background:var(--accent);-webkit-mask:${vines(leavesTop, leavesBottom)};mask:${vines(leavesTop, leavesBottom)}}
+main{position:relative;width:100%;max-width:28rem;padding:1.75rem;border-radius:.75rem;background:var(--card)}
 main>*{position:relative;z-index:1}
 .steps{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem 1.1rem;margin:0 0 1rem;padding:0;list-style:none;font-size:.9375rem;color:var(--muted)}
 .steps li{display:flex;align-items:center;gap:.45rem}

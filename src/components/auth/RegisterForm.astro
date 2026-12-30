@@ -34,8 +34,6 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
   subtitle={t('auth.register.subtitle')}
   submitText={t('auth.register.submitButton')}
   loadingText={t('auth.register.loadingButton')}
-  submitVariant="primary"
-  submitShape="octagon"
   errorMessage={urlError}
   footerText={t('auth.register.hasAccountPrompt')}
   footerLinkText={t('auth.register.loginLink')}
@@ -54,7 +52,6 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
     placeholder={t('auth.register.emailPlaceholder')}
     required={true}
     autocomplete="email"
-    shape="default"
   />
 
   <Input
@@ -64,7 +61,6 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
     placeholder={t('auth.register.usernamePlaceholder')}
     required={true}
     autocomplete="username"
-    shape="default"
   />
 
   <Input
@@ -74,7 +70,6 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
     placeholder={t('auth.register.passwordPlaceholder')}
     required={true}
     autocomplete="new-password"
-    shape="default"
   />
 
   <Input
@@ -84,7 +79,6 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
     placeholder={t('auth.register.confirmPasswordPlaceholder')}
     required={true}
     autocomplete="new-password"
-    shape="default"
   />
 
   <p class="text-2xs text-fg-muted leading-snug">

@@ -101,7 +101,7 @@ export default function RequestBoard({ campaignId, identity, ledger, requests, r
 
   if (requests.length === 0) return null;
   return (
-    <section className="realm-frame realm-frame--standard space-y-4 rounded-xl border border-line-gold bg-surface p-4 sm:p-5" aria-labelledby="item-requests">
+    <section className="realm-frame space-y-4 rounded-xl border border-line-gold bg-surface p-4 sm:p-5" aria-labelledby="item-requests">
       <h3 id="item-requests" className="font-serif text-lg font-bold text-heading">
         {t.heading}
       </h3>

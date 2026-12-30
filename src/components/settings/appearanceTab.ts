@@ -8,17 +8,8 @@ import { apiFetch } from '../../lib/api/request';
 import {
   APPEARANCE_COOKIE_MAX_AGE,
   APPEARANCE_FIELDS,
-  frameFor,
-  largeFrameFor,
   normalizeAppearance,
-  smallFrameFor,
-  withFrame,
-  withLargeFrame,
-  withSmallFrame,
   type AppearanceKey,
-  type FrameSet,
-  type LargeFrame,
-  type SmallFrame,
   type AppearanceSettings,
 } from '../../lib/appearance';
 import { forgetMenuUse } from '../../lib/campaign/menuUseStore';
@@ -50,44 +41,6 @@ export function setupAppearanceSettings(early: readonly EarlyChange[] = []) {
     const key = group.dataset.choiceGroup as AppearanceKey;
     if (key in state) setChoice(group, String(state[key]));
   });
-
-  // The frame set belongs to the active theme
-  const frameGroup = tab.querySelector<HTMLElement>('[data-choice-group="frame"]');
-  const showFrame = () => frameGroup && setChoice(frameGroup, frameFor(state.theme, state.frames));
-  showFrame();
-
-  // The drawings made for the active theme stand on top, the others behind "More"
-  const showDrawing = (name: string, active: string) => {
-    const group = tab.querySelector<HTMLElement>(`[data-choice-group="${name}"]`);
-    const fitting = group?.querySelector('[data-drawing-fitting]');
-    const others = group?.querySelector('[data-drawing-others]');
-    if (!group || !fitting || !others) return;
-    const own = group.querySelector(`[data-drawing-group="${state.theme}"]`);
-    if (own && own.parentElement !== fitting) {
-      const previous = fitting.querySelector('[data-drawing-group]');
-      if (previous) others.prepend(previous);
-      fitting.prepend(own);
-    }
-    setChoice(group, active);
-    const more = group.querySelector<HTMLDetailsElement>('[data-drawing-more]');
-    if (more && others.querySelector(`[data-choice-value="${active}"]`)) more.open = true;
-  };
-  // The large frame follows the small one, which follows the ornament set, until the member chooses
-  const showLargeFrame = () => showDrawing('largeFrame', largeFrameFor(state.theme, state.largeFrames, smallFrameFor(state.theme, state.smallFrames, frameFor(state.theme, state.frames))));
-  const showDrawings = () => {
-    showDrawing('smallFrame', smallFrameFor(state.theme, state.smallFrames, frameFor(state.theme, state.frames)));
-    showLargeFrame();
-  };
-  showDrawings();
-
-  // The previews need every drawing; the page itself loads only the chosen ones (BaseDocument.astro)
-  const pickers = tab.querySelectorAll('[data-choice-group="largeFrame"], [data-choice-group="smallFrame"]');
-  const nearPreviews = new IntersectionObserver((entries) => {
-    if (!entries.some((entry) => entry.isIntersecting)) return;
-    nearPreviews.disconnect();
-    document.dispatchEvent(new Event('realm:all-frames'));
-  }, { rootMargin: '600px' });
-  pickers.forEach((picker) => nearPreviews.observe(picker));
 
   const messages = parseMessages(tab.dataset.messages) ?? {};
 
@@ -162,28 +115,12 @@ export function setupAppearanceSettings(early: readonly EarlyChange[] = []) {
       void saveLanguage(value);
       return;
     }
-    if (group === 'frame') {
-      apply('frames', withFrame(state.frames, state.theme, value as FrameSet));
-      showDrawings();
-      return;
-    }
-    if (group === 'smallFrame') {
-      apply('smallFrames', withSmallFrame(state.smallFrames, state.theme, value as SmallFrame));
-      showLargeFrame();
-      return;
-    }
-    if (group === 'largeFrame') {
-      apply('largeFrames', withLargeFrame(state.largeFrames, state.theme, value as LargeFrame));
-      return;
-    }
     if (!(group in APPEARANCE_FIELDS)) return;
     const validated = normalizeAppearance({ ...state, [group]: value });
     const key = group as AppearanceKey;
     apply(key, validated[key]);
 
     if (key === 'theme') {
-      showFrame();
-      showDrawings();
       const message = themeChangedTemplate.replace('{theme}', themeLabels[value] ?? value);
       showToast(message);
     }
