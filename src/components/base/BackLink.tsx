@@ -26,7 +26,7 @@ export default function BackLink({ labels, fallback = '/dashboard', fallbackName
   return (
     <a href={target.href} className={['inline-flex items-center gap-1.5 min-h-6 text-xs text-fg-muted hover:text-fg min-w-0', className].filter(Boolean).join(' ')}>
       <Icon name="arrow-left" />
-      <span className="truncate">{name ? formatMessage(labels.backTo, { page: name }) : labels.back}</span>
+      <span className="truncate">{!name ? labels.back : target.href === '/dashboard' ? labels.backToDashboard : formatMessage(labels.backTo, { page: name })}</span>
     </a>
   );
 }

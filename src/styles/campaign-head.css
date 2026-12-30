@@ -566,8 +566,12 @@
   }
 }
 
-/* The narrowest phones: three, so that every word stands whole */
+/* The narrowest phones: three, so that every word stands whole; the seal alone stands for the name */
 @media (max-width: 21.99rem) {
+  .realm-head__name {
+    display: none;
+  }
+
   .realm-live__long {
     display: none;
   }
