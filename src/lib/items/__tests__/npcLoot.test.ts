@@ -68,16 +68,17 @@ describe('inventories that changed while the loot was shared out', () => {
   const all = line([item('scimitar', 1, 'worn'), item('scimitar', 1, 'good'), item('javelin', 3)], gp(25));
 
   it('change nothing while they hold what they held', () => {
-    expect(stillWithNpcs(before, before, all, all, book)).toEqual({ held: before, offered: all, missing: line() });
+    expect(stillWithNpcs(before, before, all, all, book)).toEqual({ held: before, offered: all, missing: line(), left: line() });
     // What an NPC got meanwhile is no loot
     const richer = [npc('a', [...before[0].items, item('shield')], gp(90)), before[1]];
-    expect(stillWithNpcs(before, richer, all, all, book)).toEqual({ held: before, offered: all, missing: line() });
+    expect(stillWithNpcs(before, richer, all, all, book)).toEqual({ held: before, offered: all, missing: line(), left: line() });
   });
 
   it('never hand out coins another DM took', () => {
     const now = [npc('a', before[0].items), before[1]];
-    const { held, offered, missing } = stillWithNpcs(before, now, all, all, book);
+    const { held, offered, missing, left } = stillWithNpcs(before, now, all, all, book);
     expect(missing).toEqual(line([], gp(20)));
+    expect(left).toEqual(line([], gp(5)));
     // With five less than that it is still too much, with what is left it fits and comes from the other NPC
     expect(stillWithNpcs(before, now, all, line([], gp(10)), book).missing).toEqual(line([], gp(5)));
     expect(stillWithNpcs(before, now, all, line([], gp(5)), book).missing).toEqual(line());
@@ -86,8 +87,10 @@ describe('inventories that changed while the loot was shared out', () => {
 
   it('never hand out items another DM took, and name them', () => {
     const now = [npc('a', [item('javelin')], gp(20)), before[1]];
-    const { offered, missing } = stillWithNpcs(before, now, all, all, book);
+    const { offered, missing, left } = stillWithNpcs(before, now, all, all, book);
     expect(missing).toEqual(line([item('scimitar', 1, 'good'), item('javelin', 2)]));
+    // What is still there of the same things, so the page can say how much fits
+    expect(left).toEqual(line([item('scimitar', 1, 'good'), item('javelin', 1)]));
     expect(offered.items).toEqual([item('scimitar', 1, 'good'), item('javelin', 1)]);
     expect(stillWithNpcs(before, now, all, line([item('scimitar', 1, 'good'), item('javelin')], gp(25)), book).missing).toEqual(line());
   });
@@ -107,6 +110,8 @@ describe('inventories that changed while the loot was shared out', () => {
   });
 
   it('count an NPC that is gone as empty', () => {
-    expect(stillWithNpcs(before, [], all, all, book).missing).toEqual(line([item('scimitar', 2, 'good'), item('javelin', 3)], gp(25)));
+    const { missing, left } = stillWithNpcs(before, [], all, all, book);
+    expect(missing).toEqual(line([item('scimitar', 2, 'good'), item('javelin', 3)], gp(25)));
+    expect(left).toEqual(line());
   });
 });

@@ -738,7 +738,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `before` reads context, of which only the entries change
   }, [data, book, direction, context.entries, characters.join(), npcs.join(), storages.join()]);
 
-  /** What leaves the inventories of the defeated NPCs with this distribution, and what of it they don't have any more */
+  /** What leaves the inventories of the defeated NPCs with this distribution, and what to say when more is handed out than they still have */
   const npcLoot = (entries: readonly OpenedEntry[]) => {
     const { npcLoot: rules } = context;
     if (direction !== 'give' || spoils.length === 0 || !rules) return { taken: [], gone: '' };
@@ -747,8 +747,9 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     const given = { coins: addPurses(...Object.values(plan.coins)), items: Object.values(plan.items).flat() };
     const offered = { coins: positive(start.coins), items: start.items.map((row) => changeOf(row, row.quantity ?? 0)) };
     const left = rules.stillWithNpcs(spoils, spoils.map(({ npcId }) => ({ npcId, ...npcHoldings(npcId, others) })), offered, given, book);
-    const { coins, items } = left.missing;
-    return { taken: rules.takenFromNpcs(left.held, left.offered, given, book), gone: [formatPurse(coins, book, c, lang), items.length > 0 ? itemsText(items, context.labelOf, lang) : ''].filter(Boolean).join(', ') };
+    const textOf = ({ coins, items }: typeof left.missing) => [formatPurse(coins, book, c, lang), items.length > 0 ? itemsText(items, context.labelOf, lang) : ''].filter(Boolean).join(', ');
+    const [what, rest] = [textOf(left.missing), textOf(left.left)];
+    return { taken: rules.takenFromNpcs(left.held, left.offered, given, book), gone: what && formatMessage(rest ? t.npcsShort : t.npcsGone, { what, left: rest }) };
   };
   const { taken: fromNpcs, gone: goneFromNpcs } = npcLoot(context.entries);
 
@@ -1232,7 +1233,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
           : plan.storageShort.length > 0
             ? formatMessage(t.storageShort, { what: plan.storageShort.join(', ') })
             : goneFromNpcs
-              ? formatMessage(t.npcsShort, { what: goneFromNpcs })
+              ? goneFromNpcs
               : null,
     render: () => (
       <div className="space-y-5">
@@ -1353,7 +1354,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     }
     const { taken, gone } = npcLoot(opened.entries);
     if (gone) {
-      setNotice({ tone: 'warning', message: formatMessage(t.npcsShort, { what: gone }) });
+      setNotice({ tone: 'warning', message: gone });
       setSubmitting(false);
       return null;
     }

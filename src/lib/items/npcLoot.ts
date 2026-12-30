@@ -107,6 +107,8 @@ export interface NpcsLeft {
   offered: TransferLine;
   /** What is handed out although it left their inventories meanwhile */
   missing: TransferLine;
+  /** What is still there to hand out of the same things */
+  left: TransferLine;
 }
 
 /**
@@ -153,9 +155,11 @@ export function stillWithNpcs(before: readonly NpcHoldings[], now: readonly NpcH
     const [item, over] = [named.get(kind), (goes.get(kind) ?? 0) - (there.get(kind) ?? 0)];
     return item && over > 0 ? [piecesOf(item, over)] : [];
   });
+  const itemsLeft = items.flatMap((item) => (there.get(kindOf(item)) ? [piecesOf(item, there.get(kindOf(item)) ?? 0)] : []));
 
   let offeredCoins = offered.coins;
   const coins: Purse = {};
+  const coinsLeft: Purse = {};
   for (const [id, gone] of goneCoins) {
     const currency = currencyOf(book, id);
     if (!currency) continue;
@@ -163,9 +167,10 @@ export function stillWithNpcs(before: readonly NpcHoldings[], now: readonly NpcH
     offeredCoins = { ...Object.fromEntries(Object.entries(offeredCoins).filter(([key]) => splitCoinKey(key)?.currencyId !== id)), ...largestCoins(left, currency) };
     const over = (goesValue.get(id) ?? 0) - left;
     if (over <= 0) continue;
+    Object.assign(coinsLeft, left > 0 ? largestCoins(left, currency) : {});
     // In the coins that are handed out, where they fit
     const named = takeFromPurse(given.coins, largestCoins(over, currency), book) ?? {};
     Object.assign(coins, Object.values(named).every((count) => count < 0) ? Object.fromEntries(Object.entries(named).map(([key, count]) => [key, -count])) : largestCoins(over, currency));
   }
-  return { held, offered: { items: offeredItems, coins: offeredCoins }, missing: { items, coins } };
+  return { held, offered: { items: offeredItems, coins: offeredCoins }, missing: { items, coins }, left: { items: itemsLeft, coins: coinsLeft } };
 }

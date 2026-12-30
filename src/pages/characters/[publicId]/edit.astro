@@ -3,7 +3,7 @@
  * Character wizard for an existing own character.
  */
 import WizardLayout from '../../../layouts/WizardLayout.astro';
-import CharacterWizard from '../../../components/character/wizard/CharacterWizard';
+import OwnCharacterWizard from '../../../components/character/wizard/OwnCharacterWizard';
 import { characterPage, loadOwnCharacters, loadWizardCampaign } from '../../../lib/characters/server';
 import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
 import { characterPath, isCharacterPublicId } from '../../../lib/characters/paths';
@@ -36,5 +36,5 @@ const assignedCampaign = assigned?.data ? { id: assigned.data.id, title: assigne
 ---
 
 <WizardLayout wide title={`${t('characterWizard.editTitle')} | ${t('nav.brand')}`}>
-  <CharacterWizard client:only="react" lang={locale} userId={page.userId} rulesFiles={rulesFiles} record={record} campaign={campaign} assignedRules={assignedRules} assignedCampaign={assignedCampaign} cancelHref={characterPath(record.publicId)} />
+  <OwnCharacterWizard client:only="react" lang={locale} userId={page.userId} rulesFiles={rulesFiles} record={record} campaign={campaign} assignedRules={assignedRules} assignedCampaign={assignedCampaign} cancelHref={characterPath(record.publicId)} />
 </WizardLayout>

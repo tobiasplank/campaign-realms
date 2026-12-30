@@ -4,7 +4,7 @@
  * premade template.
  */
 import WizardLayout from '../../layouts/WizardLayout.astro';
-import CharacterWizard from '../../components/character/wizard/CharacterWizard';
+import OwnCharacterWizard from '../../components/character/wizard/OwnCharacterWizard';
 import { characterPage, loadWizardCampaign } from '../../lib/characters/server';
 import { campaignWelcomePath } from '../../lib/campaign/invites';
 import { safeRedirectPath } from '../../lib/http';
@@ -30,5 +30,5 @@ const cancelHref = safeRedirectPath(Astro.url.searchParams.get('back'), fallback
 ---
 
 <WizardLayout wide title={`${t('characterWizard.createTitle')} | ${t('nav.brand')}`}>
-  <CharacterWizard client:only="react" lang={locale} userId={page.userId} rulesFiles={rulesFiles} record={null} campaign={campaign} cancelHref={cancelHref} premade={premade} premadeMissing={Boolean(premadeSlug) && !premade} />
+  <OwnCharacterWizard client:only="react" lang={locale} userId={page.userId} rulesFiles={rulesFiles} record={null} campaign={campaign} cancelHref={cancelHref} premade={premade} premadeMissing={Boolean(premadeSlug) && !premade} />
 </WizardLayout>

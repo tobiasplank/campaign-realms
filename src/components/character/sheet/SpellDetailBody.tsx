@@ -14,7 +14,7 @@ import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { entryImage } from '../../../lib/srd/entryImage';
 import { AiStageTag } from '../../campaign/assistant/AiTag';
 import type { RulesLabels } from '../labels';
-import { SpellDetails } from '../wizard/SpellPicker';
+import SpellDetails from '../wizard/SpellDetails';
 import { HigherLevels, SpellSources } from './SpellCards';
 
 interface SpellDetailBodyProps {
