@@ -44,6 +44,23 @@
   );
 }
 
+/* Phones by night: the painting is dark itself. It stays a picture and only
+   gets quiet where the lists begin; actions upon it bring a ground of their
+   own (`realm-picture-actions`) */
+@media (max-width: 799.98px) {
+  :root:not([data-mode="light"]) .realm-head-picture:not([data-tall])::after {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--realm-head-veil) 68%, transparent) 0,
+      color-mix(in srgb, var(--realm-head-veil) 8%, transparent) 20%,
+      color-mix(in srgb, var(--realm-head-veil) 50%, transparent) 38%,
+      color-mix(in srgb, var(--realm-head-veil) 60%, transparent) 52%,
+      color-mix(in srgb, var(--realm-head-veil) 78%, transparent) 66%,
+      var(--realm-head-veil) 97%
+    );
+  }
+}
+
 @media (min-width: 800px) {
   .realm-head-picture {
     height: clamp(22.5rem, 17vw, 36rem);
