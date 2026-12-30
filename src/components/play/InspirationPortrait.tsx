@@ -9,6 +9,7 @@ import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
 import { usePortraitDrop } from './itemDrag';
 import '../../styles/play.css';
+import '../../styles/sheet.css';
 
 interface InspirationPortraitProps {
   active: boolean;

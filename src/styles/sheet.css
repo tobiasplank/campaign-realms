@@ -661,21 +661,24 @@ button.realm-save-pill:hover {
   opacity: 0.7;
 }
 
-/* While dragging: slots the item fits glow, the rest fade */
+/* While dragging: slots the item fits glow, the rest fade; so do both portraits for consumables */
 .realm-doll-slot[data-fits='yes'],
-.realm-doll__portrait[data-fits='yes'] {
+.realm-doll__portrait[data-fits='yes'],
+.realm-inspiration-toggle[data-fits='yes'] .realm-inspiration {
   border-style: solid;
   border-color: var(--realm-border-gold);
   box-shadow: 0 0 1.25rem var(--realm-border-gold);
 }
 
 .realm-doll-slot[data-fits='no'],
-.realm-doll__portrait[data-fits='no'] {
+.realm-doll__portrait[data-fits='no'],
+.realm-inspiration-toggle[data-fits='no'] {
   opacity: 0.45;
 }
 
 .realm-doll-slot[data-over],
-.realm-doll__portrait[data-over] {
+.realm-doll__portrait[data-over],
+.realm-inspiration-toggle[data-over] .realm-inspiration {
   background: var(--realm-bg-card-hover);
   border-color: var(--realm-text-gold);
 }
