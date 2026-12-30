@@ -7,7 +7,7 @@ export const texts = {
     unknown: "Unknown",
     onMap: "On the map",
     nobody: "No figure stands on this map.",
-    kept: "Kept back, only DM roles see it",
+    kept: "Kept back, only DMs see it",
     inFog: "In the fog, players don't see it",
     who: {
       own: "Your character",
@@ -59,7 +59,7 @@ export const texts = {
     },
     window: {
       keepHint: "Players then don't see the figure",
-      showHint: "Only DM roles see the figure now",
+      showHint: "Only DMs see the figure now",
       size: "Size",
       show: "Show to players",
       keep: "Keep back",

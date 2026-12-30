@@ -35,6 +35,11 @@ describe('nameSpots', () => {
     expect(nameSpots([figure('a', -30, 100)], screen).get('a')?.shift).toBe(0);
   });
 
+  it('leaves out the name of a figure that is mostly out of sight', () => {
+    expect(nameSpots([figure('a', -5, 100)], screen).get('a')?.shown).toBe(false);
+    expect(nameSpots([figure('a', 5, 100)], screen).get('a')?.shown).toBe(true);
+  });
+
   it('leaves small figures without a name until they are asked for', () => {
     expect(nameSpots([figure('a', 100, 100, { width: 20 })], screen).get('a')?.shown).toBe(false);
     expect(nameSpots([figure('a', 100, 100, { width: 20, asked: true })], screen).get('a')?.shown).toBe(true);

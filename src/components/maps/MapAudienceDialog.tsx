@@ -97,7 +97,7 @@ export default function MapAudienceDialog({ lang, access, records, item, onClose
         <WhoSees lang={lang} label={t.choice} value={shownTo} onChange={setShownTo} />
         {shownTo === 'selected' && options && <AudiencePicker value={audience} onChange={setAudience} options={options} t={dictionary.codex.audience} />}
         {shownTo !== 'gm' && <p className="text-sm text-fg-secondary">{t.whole}</p>}
-        {narrower && <Alert tone="warning">{t.takeBack}</Alert>}
+        {narrower ? <Alert tone="warning">{t.takeBack}</Alert> : shownTo !== 'gm' && <p className="text-sm text-fg-secondary">{t.takeBack}</p>}
         {before.shownTo === 'selected' && item.open.map.handle.visibility === 'gm' && <Alert tone="info">{t.noKeys}</Alert>}
         {problem && <Alert tone="danger">{problem}</Alert>}
       </div>

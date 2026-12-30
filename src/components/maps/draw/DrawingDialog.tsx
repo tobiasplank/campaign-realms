@@ -25,6 +25,8 @@ import { MAP_LIMITS } from '../../../lib/maps/map';
 import { formatMessage } from '../../../lib/ui/format';
 import type { WorldGraph } from '../../../lib/world';
 import styles from '../../../styles/map-drawing.late.css?url';
+import type { ListedMap } from '../../../lib/maps/overview';
+import FolderField from '../FolderField';
 import type { MapAccess } from '../OpenMapPage';
 import Swatches from './Swatches';
 import WaysToMap, { type WayToMap } from './WaysToMap';
@@ -40,9 +42,11 @@ interface DrawingDialogProps {
   access: MapAccess;
   graph: WorldGraph | null;
   reloadGraph: () => Promise<void>;
+  /** Their folders can be chosen */
+  items: readonly ListedMap[];
   /** The settings of an open drawing; missing for a new one */
   current?: DrawingSettings;
-  /** The finished map keeps its own title and place */
+  /** The finished map keeps its own title, folder and place */
   finished?: boolean;
   /** Place a new map shows, chosen in its window */
   placeId?: string | null;
@@ -56,7 +60,7 @@ interface DrawingDialogProps {
 const areaOf = ({ width, height, cell }: DrawingSettings): AreaName | 'own' =>
   AREA_NAMES.find((name) => AREAS[name].width === width && AREAS[name].height === height && cell !== null && sameCell(AREAS[name].cell, cell)) ?? 'own';
 
-export default function DrawingDialog({ lang, access, graph, reloadGraph, current, finished = false, placeId = null, onWay, onClose, onDone }: DrawingDialogProps) {
+export default function DrawingDialog({ lang, access, graph, reloadGraph, items, current, finished = false, placeId = null, onWay, onClose, onDone }: DrawingDialogProps) {
   const dictionary = getTranslations(lang);
   const t = dictionary.mapDrawing.setUp;
   const areaLabel = useId();
@@ -127,6 +131,7 @@ export default function DrawingDialog({ lang, access, graph, reloadGraph, curren
             types={dictionary.codex.types}
             create={{ ...access, onCreated: reloadGraph }}
           />
+          <FolderField lang={lang} value={draft.folder ?? ''} onChange={(folder) => set({ folder: folder || undefined })} items={items} />
         </div>}
         <Swatches lang={lang} label={t.ground} choices={GROUNDS} value={draft.ground} onChange={(ground) => set({ ground })} columns="grid-cols-4 sm:grid-cols-9" />
         <div>

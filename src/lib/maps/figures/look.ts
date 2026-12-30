@@ -16,22 +16,26 @@ import type { CopySource } from './store';
 const BARE_CELL = 44;
 export const bareCell = (size: MapSize): number => BARE_CELL * inkScale(size);
 
-/** How far figures on one spot move apart, in parts of the smallest of them */
-const APART = 0.3;
+/** Neighbours of one spot stand this far from each other, in parts of the smallest of them, so that each can be seen and counted */
+const APART = 0.7;
+/** Nearer than this they count as on one spot; those in cells of their own never do */
+const NEAR = 0.5;
 
-/** Where each figure is drawn: several on the very same spot stand around it, in the order given */
+/** Where each figure is drawn: several on one spot stand around it, in the order given */
 export function apart<T extends Point>(figures: readonly T[], widthOf: (figure: T) => number): Map<T, Point> {
-  const spots = new Map<string, T[]>();
+  const spots: T[][] = [];
   for (const figure of figures) {
-    const spot = `${Math.round(figure.x)}|${Math.round(figure.y)}`;
-    spots.set(spot, [...(spots.get(spot) ?? []), figure]);
+    const spot = spots.find(([first]) => Math.hypot(first.x - figure.x, first.y - figure.y) < NEAR * Math.min(widthOf(first), widthOf(figure)));
+    if (spot) spot.push(figure);
+    else spots.push([figure]);
   }
   const drawn = new Map<T, Point>();
-  for (const here of spots.values()) {
-    const far = here.length > 1 ? Math.min(...here.map(widthOf)) * APART : 0;
+  for (const here of spots) {
+    const far = here.length > 1 ? (Math.min(...here.map(widthOf)) * APART) / (2 * Math.sin(Math.PI / here.length)) : 0;
+    const [{ x, y }] = here;
     here.forEach((figure, index) => {
       const turn = (2 * Math.PI * index) / here.length - Math.PI / 2;
-      drawn.set(figure, { x: figure.x + far * Math.cos(turn), y: figure.y + far * Math.sin(turn) });
+      drawn.set(figure, { x: x + far * Math.cos(turn), y: y + far * Math.sin(turn) });
     });
   }
   return drawn;
@@ -79,7 +83,9 @@ export function nameSpots(figures: readonly NamedFigure[], screen: MapSize): Map
       return taken.every((other) => other.key === key || other.right <= box.left || other.left >= box.right || other.bottom <= box.top || other.top >= box.bottom);
     };
     const above = asked && !free(false) && free(true);
-    const shown = asked || (width > NAMELESS_PX && free(false));
+    // Beside a figure that is mostly out of sight its name would stand alone
+    const inSight = x >= 0 && y >= 0 && x <= screen.width && y <= screen.height;
+    const shown = inSight && (asked || (width > NAMELESS_PX && free(false)));
     if (shown) taken.push(place(above));
     spots.set(key, { shown, above, shift });
   }

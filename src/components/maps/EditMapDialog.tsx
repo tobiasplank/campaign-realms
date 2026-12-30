@@ -3,7 +3,7 @@ import { useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
-import ConfirmButton from '../base/ConfirmButton';
+import ConfirmDialog from '../base/ConfirmDialog';
 import Dialog from '../base/Dialog';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/maps';
@@ -35,6 +35,7 @@ export default function EditMapDialog({ lang, access, item, items, graph, reload
   const { form: t, open } = getTranslations(lang).maps;
   const { campaignId, keys, identity } = access;
   const [details, setDetails] = useState<MapDetails>({ title: item.title, folder: item.folder, placeId: item.marks.placeId });
+  const [asking, setAsking] = useState(false);
   const [drawingToo, setDrawingToo] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -71,6 +72,23 @@ export default function EditMapDialog({ lang, access, item, items, graph, reload
     });
 
   const noTitle = !details.title.trim();
+  if (asking) {
+    return (
+      <ConfirmDialog
+        open
+        title={t.removeAsk}
+        keepLabel={t.keep}
+        label={t.removeConfirm}
+        closeLabel={t.keep}
+        busy={busy}
+        onConfirm={() => void remove().then(() => setAsking(false))}
+        onClose={() => !busy && setAsking(false)}
+      >
+        <span className="block">{formatMessage(t.removeText, { title: item.title })}</span>
+        {onDeleteDrawing && <Checkbox className="mt-4" label={t.removeDrawing} description={t.removeDrawingHint} checked={drawingToo} onChange={setDrawingToo} disabled={busy} />}
+      </ConfirmDialog>
+    );
+  }
   return (
     <Dialog
       open
@@ -80,9 +98,9 @@ export default function EditMapDialog({ lang, access, item, items, graph, reload
       onClose={onClose}
       footer={
         <>
-          <ConfirmButton variant="danger" size="md" icon="trash" confirmLabel={t.removeConfirm} disabled={busy} onConfirm={remove} className="mr-auto">
+          <Button variant="danger" icon="trash" disabled={busy} onClick={() => setAsking(true)} className="mr-auto">
             {t.remove}
-          </ConfirmButton>
+          </Button>
           <Button variant="ghost" onClick={onClose}>
             {t.cancel}
           </Button>
@@ -94,7 +112,6 @@ export default function EditMapDialog({ lang, access, item, items, graph, reload
     >
       <div className="space-y-5">
         <MapFields lang={lang} access={access} value={details} onChange={setDetails} titleError={noTitle ? t.titleRequired : null} items={items} graph={graph} reloadGraph={reloadGraph} disabled={busy} />
-        {onDeleteDrawing && <Checkbox label={t.removeDrawing} description={t.removeDrawingHint} checked={drawingToo} onChange={setDrawingToo} disabled={busy} />}
         {problem && <Alert tone="danger">{problem}</Alert>}
       </div>
     </Dialog>

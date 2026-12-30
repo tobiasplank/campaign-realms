@@ -62,6 +62,7 @@ interface DrawPageProps {
   guard: RefObject<(() => void) | null>;
   /** The finished map it made */
   map: MapItem | null;
+  items: readonly MapItem[];
   onClose: () => void;
   onFinished: (mapId: string) => Promise<void>;
 }
@@ -110,7 +111,7 @@ function SavedMark({ lang, saved, begun }: { lang: Locale; saved: SaveState; beg
   );
 }
 
-function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadGraph, guard, onClose, open: opened }: DrawPageProps & { open: Parameters<typeof useDrawing>[1] }) {
+function Editor({ items, lang, access, drawing: source, map, onFinished, graph, reloadGraph, guard, onClose, open: opened }: DrawPageProps & { open: Parameters<typeof useDrawing>[1] }) {
   const t = getTranslations(lang).mapDrawing;
   const wide = useWide();
   const root = useRef<HTMLDivElement>(null);
@@ -344,6 +345,7 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
           access={access}
           graph={graph}
           reloadGraph={reloadGraph}
+          items={items}
           current={settings}
           finished={map !== null}
           onClose={() => setDialog(null)}

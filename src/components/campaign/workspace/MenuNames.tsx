@@ -8,6 +8,7 @@ import { fetchOwnCards, openOwnSection } from '../../../lib/characters/client';
 import { useDmAutomat } from './useDmAutomat';
 
 const TABLES = [] as const;
+const firstName = (name: string) => name.trim().split(/\s+/)[0];
 
 export default function MenuNames({ userId, campaignId }: { userId: string; campaignId: string }) {
   useDmAutomat(
@@ -20,7 +21,10 @@ export default function MenuNames({ userId, campaignId }: { userId: string; camp
         records.map(async (record) => {
           const card = await openOwnSection(record.id, 'card', record.sections.card, identity, false);
           if (!card.ok || !card.value.name) return;
-          for (const place of document.querySelectorAll(`[data-own-name="character-${CSS.escape(record.publicId)}"]`)) place.textContent = card.value.name;
+          for (const place of document.querySelectorAll<HTMLElement>(`[data-own-name="character-${CSS.escape(record.publicId)}"]`)) {
+            // The bar of the phone has room for one word
+            place.textContent = 'short' in place.dataset ? firstName(card.value.name) : card.value.name;
+          }
         }),
       );
     },

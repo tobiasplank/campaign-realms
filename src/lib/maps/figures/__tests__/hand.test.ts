@@ -89,11 +89,17 @@ describe('figures in the hand', () => {
 
 describe('figures on the page', () => {
   it('sets several on one spot beside each other and leaves the others', () => {
-    const [a, b, c] = [figure('a', 10), figure('b', 10), figure('c', 50)];
+    const [a, b, c] = [figure('a', 10), figure('b', 10), figure('c', 150)];
     const drawn = apart([a, b, c], () => 100);
-    expect(drawn.get(c)).toEqual({ x: 50, y: 0 });
+    expect(drawn.get(c)).toEqual({ x: 150, y: 0 });
     const [one, other] = [drawn.get(a), drawn.get(b)];
-    expect(Math.hypot((one?.x ?? 0) - (other?.x ?? 0), (one?.y ?? 0) - (other?.y ?? 0))).toBeCloseTo(60);
+    expect(Math.hypot((one?.x ?? 0) - (other?.x ?? 0), (one?.y ?? 0) - (other?.y ?? 0))).toBeCloseTo(70);
+  });
+
+  it('keeps every one of a crowd in sight', () => {
+    const crowd = Array.from({ length: 6 }, (_, index) => figure(`w${index}`, 10 + index * 4));
+    const drawn = [...apart(crowd, () => 100).values()];
+    for (const [index, one] of drawn.entries()) for (const other of drawn.slice(index + 1)) expect(Math.hypot(one.x - other.x, one.y - other.y)).toBeGreaterThan(69);
   });
 
   it('asks a view whether a place lies in sight', () => {

@@ -9,7 +9,7 @@ export const texts: typeof english = {
     unknown: "Unbekannt",
     onMap: "Auf der Karte",
     nobody: "Auf dieser Karte steht keine Figur.",
-    kept: "Verborgen, nur DM-Rollen sehen die Figur",
+    kept: "Verborgen, nur DMs sehen die Figur",
     inFog: "Im Nebel, Spieler sehen die Figur nicht",
     who: {
       own: "Dein Charakter",
@@ -61,7 +61,7 @@ export const texts: typeof english = {
     },
     window: {
       keepHint: "Spieler sehen die Figur dann nicht",
-      showHint: "Jetzt sehen nur DM-Rollen die Figur",
+      showHint: "Jetzt sehen nur DMs die Figur",
       size: "Größe",
       show: "Spielern zeigen",
       keep: "Verbergen",

@@ -51,7 +51,7 @@ const avatar = toAssetProxyUrl(user?.avatarUrl);
       return (
         <a href={entry.href} class="realm-foot__item" data-menu-area={entry.area} aria-current={here ? 'page' : undefined}>
           <Icon name={AREA_EMBLEMS[entry.area]} size="1.5rem" />
-          <span data-word class:list={[{ 'realm-chosen': here }]} data-own-name={entry.area === 'character' ? entry.key : undefined}>{entryName(t, entry)}</span>
+          <span data-word data-short class:list={[{ 'realm-chosen': here }]} data-own-name={entry.area === 'character' ? entry.key : undefined}>{entryName(t, entry)}</span>
           <MenuCount areas={[entry.area]} counts={counts} />
         </a>
       );

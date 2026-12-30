@@ -681,10 +681,11 @@
 
   .realm-map-side {
     position: absolute;
-    inset: auto 0 0;
+    /* Its torn end lies behind the bar of the phone, or the map would show through */
+    inset: auto 0 -0.75rem;
     z-index: 5;
     max-height: 62%;
-    padding: 1.25rem 1rem 0.5rem;
+    padding: 1.25rem 1rem;
     background: var(--realm-bg-panel);
     clip-path: var(--realm-cut-sheet);
   }

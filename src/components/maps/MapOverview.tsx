@@ -64,7 +64,7 @@ export default function MapOverview({ lang, campaignId, items, graph, isDm, cove
   }, [campaignId, isDm, count]);
 
   const add = (
-    <Button variant="primary" className="max-sm:w-full max-sm:max-w-80" onClick={onAdd}>
+    <Button variant="primary" className="max-sm:w-full" onClick={onAdd}>
       {t.add}
     </Button>
   );
@@ -112,7 +112,7 @@ export default function MapOverview({ lang, campaignId, items, graph, isDm, cove
           <HeaderPart place="line">{storage ? formatMessage(t.room, { maps, used: formatBytes(storage.used, lang), limit: formatBytes(storage.limit, lang) }) : maps}</HeaderPart>
           <HeaderPart place="actions">
             {search}
-            {isDm && wide && add}
+            {isDm && add}
           </HeaderPart>
         </>
       )}
@@ -145,7 +145,6 @@ export default function MapOverview({ lang, campaignId, items, graph, isDm, cove
         })
       )}
       {drafts}
-      {isDm && !wide && <div className="flex justify-center">{add}</div>}
     </div>
   );
 }
