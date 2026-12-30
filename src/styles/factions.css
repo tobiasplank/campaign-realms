@@ -125,11 +125,6 @@
   outline-offset: 5px;
 }
 
-/* A faction's line-up in the lobby */
-.realm-faction-lineup {
-  border-bottom: 2px solid var(--faction-tone);
-}
-
 .realm-faction-news {
   display: flex;
   align-items: center;
