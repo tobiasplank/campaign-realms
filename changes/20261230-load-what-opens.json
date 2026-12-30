@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "codex": "patch",
+    "quests": "patch",
+    "accounts": "patch"
+  },
+  "summary": "Load only what a member can open"
+}

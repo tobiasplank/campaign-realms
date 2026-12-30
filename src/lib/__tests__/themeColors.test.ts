@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { themesCss } from '../../../scripts/generate-themes';
-import { HINT_SHARE, THEME_SEEDS, contrast, distance, ownThemeCss, parseHexColor, themeColors, type ThemeMode } from '../themeColors';
+import { HINT_SHARE, THEME_SEEDS, contrast, distance, ownThemeCss, parseHexColor, seedColors, themeColors, type ThemeColors, type ThemeMode, type ThemeSeed } from '../themeColors';
 
 const MODES: readonly ThemeMode[] = ['dark', 'light'];
 
@@ -21,9 +21,7 @@ function* colors(count: number): Generator<string> {
 const mix = (over: string, under: string, share: number): string =>
   `#${[1, 3, 5].map((i) => Math.round(parseInt(over.slice(i, i + 2), 16) * share + parseInt(under.slice(i, i + 2), 16) * (1 - share)).toString(16).padStart(2, '0')).join('')}`;
 
-function expectReadable(base: string, accent: string, mode: ThemeMode) {
-  const color = themeColors(base, accent, mode);
-  const name = `${base} ${accent} ${mode}`;
+function expectReadable(name: string, color: ThemeColors, mode: ThemeMode) {
   // Every ground text stands on: page, wells, panels, surfaces (also under the pointer), fields and the hints upon them
   const tint = mode === 'dark' ? '#fff8e8' : '#302412';
   const surfaces = [color.ground, color.well, mode === 'dark' ? mix(tint, color.ground, 0.05) : mix('#fffaf0', color.ground, 0.45), ...[0.085, 0.11, 0.13].map((share) => mix(tint, color.ground, share))];
@@ -38,24 +36,38 @@ function expectReadable(base: string, accent: string, mode: ThemeMode) {
 
 describe('themeColors', () => {
   it('keeps the built-in themes readable', () => {
-    for (const seed of Object.values(THEME_SEEDS)) for (const mode of MODES) expectReadable(seed.base, mode === 'light' ? seed.accentLight : seed.accent, mode);
+    for (const [id, seed] of Object.entries(THEME_SEEDS)) for (const mode of MODES) expectReadable(`${id} ${mode}`, seedColors(seed, mode), mode);
   });
 
   it('keeps any two colors readable', () => {
     const list = [...colors(200), '#000000', '#ffffff', '#ffff00', '#0000ff', '#ff0000'];
-    list.forEach((base, i) => MODES.forEach((mode) => expectReadable(base, list[(i * 7 + 3) % list.length], mode)));
+    list.forEach((base, i) => MODES.forEach((mode) => {
+      const accent = list[(i * 7 + 3) % list.length];
+      expectReadable(`${base} ${accent} ${mode}`, themeColors(base, accent, mode), mode);
+    }));
   });
 });
 
 it('keeps what acts apart from what is chosen and from deleting', () => {
-  const seeds = [...Object.values(THEME_SEEDS), { base: '#a02020', accent: '#e2b55c', accentLight: '#8a5a12' }, { base: '#b03a2e', accent: '#b4cbf2', accentLight: '#3f5f96' }];
+  const seeds: ThemeSeed[] = [...Object.values(THEME_SEEDS), { base: '#a02020', accent: '#e2b55c', accentLight: '#8a5a12' }, { base: '#b03a2e', accent: '#b4cbf2', accentLight: '#3f5f96' }];
   for (const seed of seeds) {
     for (const mode of MODES) {
-      const color = themeColors(seed.base, mode === 'light' ? seed.accentLight : seed.accent, mode);
+      const color = seedColors(seed, mode);
       expect(distance(color.action, color.lamp), `${seed.base} ${mode} chosen`).toBeGreaterThanOrEqual(0.06);
       expect(distance(color.action, color.danger), `${seed.base} ${mode} deleting`).toBeGreaterThanOrEqual(0.07);
     }
   }
+});
+
+describe('the default theme', () => {
+  it('stands on warm coal in the dark while buttons stay green', () => {
+    const [coal, green] = [seedColors(THEME_SEEDS['warm-coal'], 'dark'), seedColors(THEME_SEEDS['green-forest'], 'dark')];
+    expect(coal).toMatchObject({ ground: '#15110d', well: '#29231d', ink: '#f2eadb', 'ink-soft': '#cdc2b7', 'ink-dim': '#bcaea1', lamp: '#e2b55c', action: '#b0c99b', button: green.button, 'switch-on': green['switch-on'] });
+  });
+
+  it('is the green one in the light', () => {
+    expect(seedColors(THEME_SEEDS['warm-coal'], 'light')).toEqual(seedColors(THEME_SEEDS['green-forest'], 'light'));
+  });
 });
 
 describe('own colors', () => {

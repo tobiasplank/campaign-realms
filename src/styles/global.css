@@ -87,6 +87,8 @@
     --realm-font-body: var(--realm-font-family-alegreya-sans);
     --realm-font-narrative: var(--realm-font-family-alegreya-sans);
     --realm-font-numeric: var(--realm-font-family-garamond);
+    /* The space of Alegreya Sans is only 0.15em wide, so words ran into one another on screens; the text gets this much more between them */
+    --realm-word-gap: 0.07em;
     /* The wordmark (BrandLogo), whatever the member chooses */
     --realm-font-brand: "Realm Wordmark", var(--realm-font-family-garamond);
 
@@ -373,6 +375,7 @@
     --realm-font-body: var(--realm-font-family-inter);
     --realm-font-narrative: var(--realm-font-family-inter);
     --realm-font-numeric: var(--realm-font-family-inter);
+    --realm-word-gap: 0em;
     font-size: 15px;
   }
 
@@ -448,6 +451,15 @@
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
     }
+  }
+
+  /* Browsers take the word gap back in form controls */
+  body,
+  button,
+  input,
+  select,
+  textarea {
+    word-spacing: var(--realm-word-gap);
   }
 
   body {
@@ -737,9 +749,14 @@
   max-height: 85dvh;
   isolation: isolate;
   /* The page is not dimmed behind it: the shadow lifts it off, along the torn edge */
-  filter: drop-shadow(0 0 0.75px var(--realm-raised-edge)) drop-shadow(0 -4px 16px rgba(6, 10, 4, 0.45));
+  filter: drop-shadow(0 0 0.75px var(--realm-raised-edge)) drop-shadow(0 -4px 16px rgba(0, 0, 0, 0.45));
   outline: none;
   animation: realm-drawer-up 180ms ease-out;
+}
+
+/* Where a dialog starts (openModal, src/lib/ui/modal.ts): nothing to press, so no ring */
+[data-dialog-start]:focus {
+  outline: none;
 }
 
 /* Painted like a dialog, uneven only toward the page: the other sides are the edge of the screen */
@@ -951,7 +968,7 @@
   width: min(26rem, 100%);
   align-items: center;
   pointer-events: auto;
-  filter: drop-shadow(0 10px 14px rgba(6, 10, 4, 0.4));
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.4));
   animation: realm-toast-in 180ms ease-out;
 }
 

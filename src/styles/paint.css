@@ -488,7 +488,8 @@
 /* A filter looks like tabs: no surface */
 .realm-segmented--filter {
   padding: 0;
-  border-image: none;
+  /* Not `border-image: none`: the build writes it as an empty value */
+  border-image-source: none;
 }
 
 /* Several of a list, each on or off */
@@ -945,7 +946,7 @@ textarea.realm-input {
   background: none;
   color: var(--realm-ink);
   /* A fine edge along the cut, then the shadow */
-  filter: drop-shadow(0 0 0.75px var(--realm-raised-edge)) drop-shadow(0 14px 18px rgba(6, 10, 4, 0.45));
+  filter: drop-shadow(0 0 0.75px var(--realm-raised-edge)) drop-shadow(0 14px 18px rgba(0, 0, 0, 0.45));
 }
 
 :is(.realm-dropdown-menu, .realm-action-menu, .realm-listbox, .realm-panel)::before {

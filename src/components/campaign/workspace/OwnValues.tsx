@@ -40,6 +40,12 @@ interface Opened {
 export default function OwnValues({ lang, userId, campaignId, characters, fights }: OwnValuesProps) {
   const [opened, setOpened] = useState<Opened | null>(null);
   const [looks, setLooks] = useState({ count: 0, all: false });
+  const asked = useRef<{ at: number; answer: Promise<string[]> } | null>(null);
+  const waiting = useCallback(() => {
+    const now = Date.now();
+    if (!asked.current || now - asked.current.at >= ONE_ANSWER_MS) asked.current = { at: now, answer: fetchWaitingChanges(campaignId) };
+    return asked.current.answer;
+  }, [campaignId]);
   useDmAutomat(
     userId,
     campaignId,
@@ -51,12 +57,6 @@ export default function OwnValues({ lang, userId, campaignId, characters, fights
     // A change between the page's answer and the stream is announced to nobody
     { catchUp: 'always' },
   );
-  const asked = useRef<{ at: number; answer: Promise<string[]> } | null>(null);
-  const waiting = useCallback(() => {
-    const now = Date.now();
-    if (!asked.current || now - asked.current.at >= ONE_ANSWER_MS) asked.current = { at: now, answer: fetchWaitingChanges(campaignId) };
-    return asked.current.answer;
-  }, [campaignId]);
   if (!opened) return null;
   return characters.filter(({ changes }) => changes || looks.all).map(({ id }) => <OwnValue key={id} characterId={id} campaignId={campaignId} lang={lang} fights={fights} opened={opened} look={looks.count} waiting={waiting} />);
 }

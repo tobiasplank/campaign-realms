@@ -7,6 +7,7 @@
 import { MENU_AREA_EVENT, MENU_COUNT_EVENT, SHOW_PICTURE_EVENT } from './campaignEvents';
 import { isObject } from '../validate';
 import { WIDE_WORKSPACE } from './media';
+import { openModal } from './modal';
 import { whenIdle } from './whenIdle';
 
 const listOf = (value: string | undefined): string[] => (value ? value.split(' ') : []);
@@ -182,8 +183,7 @@ export function startPhoneMenu(): void {
   };
   document.querySelector('[data-menu-open]')?.addEventListener('click', () => {
     show('areas');
-    sheet.showModal();
-    title?.focus();
+    openModal(sheet);
   });
   sheet.querySelector('[data-menu-close]')?.addEventListener('click', () => sheet.close());
   sheet.querySelector('[data-menu-account]')?.addEventListener('click', () => {

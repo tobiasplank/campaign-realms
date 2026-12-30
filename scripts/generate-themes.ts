@@ -5,7 +5,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { THEME_SEEDS, themeColors, themeDeclarations } from '../src/lib/themeColors.ts';
+import { THEME_SEEDS, seedColors, themeDeclarations } from '../src/lib/themeColors.ts';
 
 /** Small wobbles between 0 and `most`, the same for the same seed */
 function wobble(seed: number, most: number): () => number {
@@ -56,8 +56,8 @@ export function themesCss(): string {
   const themes = Object.entries(THEME_SEEDS).flatMap(([id, seed], index) => {
     const root = (mode: string) => `:root${mode}${index ? `[data-theme="${id}"]` : ''}`;
     return [
-      `  ${root('')},\n  [data-theme-preview="${id}"] {${themeDeclarations(themeColors(seed.base, seed.accent, 'dark'))}}`,
-      `  ${root('[data-mode="light"]')},\n  :root[data-mode="light"] [data-theme-preview="${id}"] {${themeDeclarations(themeColors(seed.base, seed.accentLight, 'light'))}}`,
+      `  ${root('')},\n  [data-theme-preview="${id}"] {${themeDeclarations(seedColors(seed, 'dark'))}}`,
+      `  ${root('[data-mode="light"]')},\n  :root[data-mode="light"] [data-theme-preview="${id}"] {${themeDeclarations(seedColors(seed, 'light'))}}`,
     ];
   });
   // Surfaces take the tint of global.css (--realm-tint): 8.5 %, 13 % under the pointer, 11 % for fields

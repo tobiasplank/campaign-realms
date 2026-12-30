@@ -125,8 +125,9 @@ export async function loadCampaignNpcs(supabase: ServerClient, campaignId: strin
       if (!envelope) continue;
       const keys = (grants.get(character.id) ?? []).flatMap((grant): NpcGrantKey[] => {
         const recipientKind = toNpcRecipientKind(grant.recipient_kind);
-        const wrappedKey = byteaToBase64(grant.wrapped_key);
         if (grant.section !== section || grant.key_version !== row.key_version) return [];
+        // Only for the grants of this section: converting every key for every section holds up the server
+        const wrappedKey = byteaToBase64(grant.wrapped_key);
         if (!recipientKind || !wrappedKey) return [];
         // Only grants addressed to this campaign or to the caller
         if (recipientKind === 'controller' ? grant.recipient_id !== userId : grant.recipient_id !== campaignId) return [];

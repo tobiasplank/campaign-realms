@@ -34,10 +34,10 @@ export default function NpcPlaceholder() {
   return (
     <div className="space-y-6" aria-hidden="true">
       <div className="flex flex-wrap items-center gap-5 rounded-xl border border-line realm-surface p-6">
-        <PlaceholderBar className="size-24 shrink-0" />
+        <PlaceholderBar className="h-24 w-24 shrink-0" />
         <div className="min-w-0 flex-1 space-y-3">
           <PlaceholderBar className="h-6 w-1/2" />
-          <PlaceholderBar className="h-3 w-1/3" />
+          <PlaceholderBar className="h-3 w-1/2" />
         </div>
       </div>
       <div className="rounded-xl border border-line realm-surface p-5">
