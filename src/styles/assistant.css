@@ -1,0 +1,96 @@
+/* The assistant's guide (/assistant): steps, commands and help.
+   Loaded only with the components that use these classes: each of them imports
+   this file itself (src/styles/__tests__/areas.test.ts checks it). */
+
+/* On phones the help is a choice of its own; the steps and it never stand together */
+.realm-guide:not([data-part="help"]) .realm-guide__help {
+  display: none;
+}
+
+.realm-guide__step {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  column-gap: 0.75rem;
+}
+
+.realm-guide__number {
+  color: var(--realm-text-gold);
+  font-family: var(--realm-font-heading);
+  font-size: 1.5rem;
+  line-height: 1.75rem;
+}
+
+/* The brush stroke frays at both ends: long labels need a longer one */
+.realm-guide__download {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: 100%;
+  max-width: 24rem;
+  margin-top: 0.75rem;
+}
+
+/* A command breaks between its words; only a word longer than the line breaks inside */
+.realm-guide__command {
+  padding-block: 0.75rem;
+  font-family: ui-monospace, monospace;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.realm-guide__command span {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.realm-guide__fold summary {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 3.25rem;
+  padding-block: 0.5rem;
+  color: var(--realm-ink);
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.realm-guide__fold summary::-webkit-details-marker {
+  display: none;
+}
+
+.realm-guide__fold summary svg {
+  flex: none;
+  color: var(--realm-ink-soft);
+  transition: transform 150ms;
+}
+
+.realm-guide__fold[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.realm-guide__fold > div {
+  display: grid;
+  gap: 0.75rem;
+  padding-bottom: 1rem;
+  color: var(--realm-ink);
+  font-size: var(--text-sm);
+}
+
+@media (min-width: 64rem) {
+  .realm-guide {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 4.5rem;
+    align-items: start;
+  }
+
+  .realm-guide:not([data-part="help"]) .realm-guide__help {
+    display: block;
+  }
+
+  .realm-guide [data-choice-value="help"] {
+    display: none;
+  }
+}
