@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "minor", "dashboard": "minor", "players": "patch", "encounters": "patch", "presentation": "patch", "world": "patch", "quests": "patch", "documents": "patch", "maps": "patch", "streams": "patch", "character-sheet": "patch", "assistant": "patch" },
+  "summary": "Find every area of a campaign in a menu by task, in the header and on phones in a bar with a sheet, upon a painting of the area"
+}

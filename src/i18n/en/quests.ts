@@ -3,7 +3,7 @@ export const texts = {
   quests: {
     pageTitle: "Quests",
     title: "Quests",
-    intro: "Quests with their origin, contractors, objectives, reward and deadline. DM roles write them and set the status; every member sees the quests shared with them.",
+    intro: "What lies ahead, who you do it for and what you get for it.",
     loading: "Opening the quests...",
     loadFailed: "The quests could not be opened.",
     listLabel: "Quest list",

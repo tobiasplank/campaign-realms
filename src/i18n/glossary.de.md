@@ -23,6 +23,7 @@ Zusammensetzungen mit Bindestrich: DM-Schlüssel, DM-Notizen, DM-Teil, DM-Freiga
 | Begriff | Genus, Plural | Statt | Beispiel |
 | --- | --- | --- | --- |
 | Encounter | das Encounter, die Encounters | Begegnung | „Neues Encounter“, „Ein Encounter fasst höchstens 60 Kampfteilnehmende.“, „Zu den Encounters“ |
+| Homebrew | das Homebrew, ohne Plural; mehrere: Homebrew-Regeln | Hausregel | „Verfolgung (Homebrew)“, „Homebrew-Regel: Ausrüsten kann ihn nur, wer passt.“ |
 | Session | die Session, die Sessions | Sitzung, Spielsitzung | „Session starten“, „Session-Cockpit“, „Session-Bericht“ |
 | HP, XP | | | in Spielbegriffen erlaubt; im Regeltext bleiben Trefferpunkte (TP) und Erfahrungspunkte (EP) |
 

@@ -21,7 +21,7 @@ export const texts: typeof english = {
       crowns: "Kronen",
       currencies: "Währungen",
       itemConditions: "Gegenstandszustände",
-      houseRule: "Hausregel",
+      houseRule: "Homebrew",
     },
     deletion: {
       title: "Gefahrenzone: Kampagne löschen",
@@ -162,7 +162,7 @@ export const texts: typeof english = {
       },
       journal: {
         name: "Journal",
-        desc: "Gruppenjournal mit Kommentaren, private Journale pro Spieler, Session-Zeitleiste und DM-Notizen im Cockpit.",
+        desc: "Gruppenjournal mit Kommentaren, private Journale pro Spieler, Session-Zeitleiste und DM-Notizen am Tisch.",
       },
       planning: {
         name: "Planung",

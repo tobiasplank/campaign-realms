@@ -5,7 +5,7 @@
  * no picture there.
  */
 import { parseContentRef } from '../srd/content';
-import { ART, ART_CATALOG, type ArtId, type ArtImage, type ArtKind } from './manifest.generated';
+import { ART, ART_CATALOG, WEBP_MAX, type ArtId, type ArtImage, type ArtKind } from './manifest.generated';
 
 export { ART_CATALOG, type ArtId, type ArtImage, type ArtKind };
 
@@ -41,7 +41,17 @@ export const artUrl = (id: ArtId): string => `/art/${id}.webp`;
 /** srcset for one format, versioned so a new painting replaces a cached one; empty without a picture */
 export function artSrcSet(id: ArtId, format: 'avif' | 'webp'): string {
   const image = artFor(id);
-  return image ? image.widths.map((w) => `/art/${id}-${w}.${format}?v=${image.v} ${w}w`).join(', ') : '';
+  if (!image) return '';
+  // The widest sizes are AVIF only; the few browsers without it take the next smaller one
+  const widths = format === 'avif' ? image.widths : image.widths.filter((width, at) => width <= WEBP_MAX || at === 0);
+  return widths.map((w) => `/art/${id}-${w}.${format}?v=${image.v} ${w}w`).join(', ');
+}
+
+/** srcset of the square cut a phone shows in a page's head (`ART_FRAMING`), empty for pictures without one */
+export function artPhoneSrcSet(id: ArtId): string {
+  const image = artFor(id);
+  // How it was cut belongs to the version: a new cut of the same painting must not be answered from the cache
+  return image?.phone ? image.phone.widths.map((w) => `/art/${id}-phone-${w}.avif?v=${image.v}-${image.phone?.cut} ${w}w`).join(', ') : '';
 }
 
 /** The preset a stored campaign image URL points to, if it is one with a painted picture */

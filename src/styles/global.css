@@ -101,6 +101,9 @@
     --realm-bg-field: color-mix(in srgb, var(--realm-tint) 11%, var(--realm-ground));
     /* Panels that lie over the page: menus, dialogs, drawers */
     --realm-bg-panel: color-mix(in srgb, var(--realm-tint) 5%, var(--realm-ground));
+    /* Menus and lists over the page: lighter than the cards behind them, with a fine edge */
+    --realm-bg-raised: color-mix(in srgb, var(--realm-tint) 13%, var(--realm-ground));
+    --realm-raised-edge: color-mix(in srgb, var(--realm-ink) 45%, transparent);
 
     /* Navbar, Header & Footer (Centralized Theme Tokens) */
     --realm-navbar-bg: color-mix(in srgb, var(--realm-ground) 92%, transparent);
@@ -385,6 +388,7 @@
     --realm-tint: #302412;
     /* Panels lie over the page like a lighter sheet */
     --realm-bg-panel: color-mix(in srgb, #fffaf0 45%, var(--realm-ground));
+    --realm-bg-raised: var(--realm-bg-panel);
     --realm-overlay-backdrop: rgba(40, 32, 18, 0.42);
     --realm-dropdown-shadow: 0 18px 36px -12px rgba(40, 32, 18, 0.34);
 
@@ -1716,6 +1720,11 @@ body {
 
 /* Character wizard: wider than the other wizards, so cards with a class emblem keep their texts on one line */
 .realm-wizard-main--wide {
+  max-width: 100rem;
+}
+
+/* The bar above begins where the page does */
+body:has(.realm-wizard-main--wide) .realm-navbar > div {
   max-width: 100rem;
 }
 

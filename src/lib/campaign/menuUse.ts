@@ -5,11 +5,10 @@
  * "menu order" is switched off. Nothing of it is ever sent.
  *
  * The bar never changes during a visit: opening an area only prepares the
- * order of the next one (`next`). DmRibbon.astro applies it before the first
+ * order of the next one (`next`). CampaignMenu.astro applies it before the first
  * paint with a script that can't import anything and knows the keys of menuUseStore.ts.
  */
-import { AREA_EMBLEMS, type RibbonArea } from './modules';
-import { menuArea } from './navigation';
+import { AREA_EMBLEMS, type CampaignArea } from './modules';
 import { MENU_USE_KEY, menuUseForgotten } from './menuUseStore';
 import { hasOnly, isObject } from '../validate';
 
@@ -18,8 +17,8 @@ const CAMPAIGNS_MAX = 30;
 const OPENINGS_MAX = 300;
 
 export interface CampaignMenuUse {
-  counts: Partial<Record<RibbonArea, number>>;
-  next: RibbonArea[];
+  counts: Partial<Record<CampaignArea, number>>;
+  next: CampaignArea[];
 }
 
 export interface MenuUse {
@@ -28,19 +27,23 @@ export interface MenuUse {
   campaigns: Record<string, CampaignMenuUse>;
 }
 
-const isRibbonArea = (value: unknown): value is RibbonArea => typeof value === 'string' && Object.hasOwn(AREA_EMBLEMS, value);
+/** Names areas had in earlier menus: what was counted for them goes on */
+const FORMER_AREAS: Record<string, CampaignArea | null> = { players: 'characters', materials: null };
+const areaOf = (name: string): CampaignArea | null | undefined => (isArea(name) ? name : Object.hasOwn(FORMER_AREAS, name) ? FORMER_AREAS[name] : undefined);
+
+const isArea = (value: unknown): value is CampaignArea => typeof value === 'string' && Object.hasOwn(AREA_EMBLEMS, value);
 
 function parseCampaign(value: unknown): CampaignMenuUse | null {
   if (!isObject(value) || !hasOnly(value, ['counts', 'next']) || !isObject(value.counts) || !Array.isArray(value.next)) return null;
   const counts: CampaignMenuUse['counts'] = {};
-  for (const [area, count] of Object.entries(value.counts)) {
-    if (!isRibbonArea(area) || typeof count !== 'number' || !Number.isInteger(count) || count < 0 || count > OPENINGS_MAX) return null;
-    // Areas that became tabs count for the entry they stand under now
-    const entry = menuArea(area) ?? area;
-    counts[entry] = Math.min(OPENINGS_MAX, (counts[entry] ?? 0) + count);
+  for (const [name, count] of Object.entries(value.counts)) {
+    const area = areaOf(name);
+    if (area === undefined || typeof count !== 'number' || !Number.isInteger(count) || count < 0 || count > OPENINGS_MAX) return null;
+    if (area) counts[area] = Math.min(OPENINGS_MAX, (counts[area] ?? 0) + count);
   }
-  if (!value.next.every(isRibbonArea) || new Set(value.next).size !== value.next.length) return null;
-  return { counts, next: [...new Set(value.next.map((area) => menuArea(area) ?? area))] };
+  const next = value.next.map((name: unknown) => (typeof name === 'string' ? areaOf(name) : undefined));
+  if (next.includes(undefined) || new Set(value.next).size !== value.next.length) return null;
+  return { counts, next: [...new Set(next.flatMap((area) => area ?? []))] };
 }
 
 /** The stored counts of this account; anything unexpected starts anew */
@@ -66,8 +69,8 @@ export function parseMenuUse(raw: string | null, owner: string): MenuUse {
 const clearlyMore = (count: number, than: number) => count >= than * 1.5 + 3;
 
 /** Moves every area before the first one used clearly less, so none used clearly more stands behind; the overview stays first */
-export function reorder(order: readonly RibbonArea[], counts: CampaignMenuUse['counts']): RibbonArea[] {
-  const result: RibbonArea[] = [];
+export function reorder(order: readonly CampaignArea[], counts: CampaignMenuUse['counts']): CampaignArea[] {
+  const result: CampaignArea[] = [];
   for (const area of order) {
     if (area === 'overview') continue;
     const at = result.findIndex((other) => clearlyMore(counts[area] ?? 0, counts[other] ?? 0));
@@ -77,7 +80,7 @@ export function reorder(order: readonly RibbonArea[], counts: CampaignMenuUse['c
 }
 
 /** One more opening of `area`; `shown` is the order the bar has now */
-export function countOpening(use: MenuUse, key: string, area: RibbonArea, shown: readonly RibbonArea[]): MenuUse {
+export function countOpening(use: MenuUse, key: string, area: CampaignArea, shown: readonly CampaignArea[]): MenuUse {
   const { [key]: before, ...others } = use.campaigns;
   let counts = { ...before?.counts, [area]: (before?.counts[area] ?? 0) + 1 };
   if (Object.values(counts).reduce((sum, count) => sum + count, 0) > OPENINGS_MAX) {
@@ -89,17 +92,17 @@ export function countOpening(use: MenuUse, key: string, area: RibbonArea, shown:
 }
 
 /**
- * Counts the areas opened from the menu. `quick` is the phone's bar: it names
+ * Counts the areas opened from the menu. `bar` is the phone's bar: it names
  * campaign, role and account and holds the areas in the order shown now.
  */
-export function watchMenu(menu: HTMLElement, quick: HTMLElement): void {
-  const { menuKey, menuOwner } = quick.dataset;
+export function watchMenu(bar: HTMLElement): void {
+  const { menuKey, menuOwner } = bar.dataset;
   if (!menuKey || !menuOwner) return;
-  menu.addEventListener('click', (event) => {
-    const link = event.target instanceof Element ? event.target.closest<HTMLElement>('a[data-ribbon-area]') : null;
-    const area = link?.dataset.ribbonArea;
-    if (!isRibbonArea(area) || link?.hasAttribute('aria-current') || document.documentElement.dataset.menuOrder === 'fixed') return;
-    const shown = [...quick.querySelectorAll<HTMLElement>('[data-ribbon-area]')].map((item) => item.dataset.ribbonArea).filter(isRibbonArea);
+  document.addEventListener('click', (event) => {
+    const link = event.target instanceof Element ? event.target.closest<HTMLElement>('a[data-menu-area]') : null;
+    const area = link?.dataset.menuArea;
+    if (!isArea(area) || link?.hasAttribute('aria-current') || document.documentElement.dataset.menuOrder === 'fixed') return;
+    const shown = [...bar.querySelectorAll<HTMLElement>('[data-menu-area]')].map((item) => item.dataset.menuArea).filter(isArea);
     try {
       if (menuUseForgotten()) return;
       const use = countOpening(parseMenuUse(localStorage.getItem(MENU_USE_KEY), menuOwner), menuKey, area, shown);

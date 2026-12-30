@@ -19,7 +19,7 @@ const { campaign, locale, role } = page;
 const modules = page.workspace.modules || DEFAULT_CAMPAIGN_MODULES;
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('world.page.pageTitle')} current="world" width="wide">
+<CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('world.page.pageTitle')} current={Astro.url.searchParams.get('view') === 'calendar' ? 'calendar' : 'world'} width="wide">
   <div class="space-y-6">
     <ModuleHeader area="world" title={t('world.page.title')} intro={t('world.page.intro')} />
     <WorldApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isCampaignDm(role)} codexHref={modules.codex ? `${campaignPath(page.publicId)}/codex` : null} questsHref={modules.quests ? `${campaignPath(page.publicId)}/quests` : null} shopsHref={modules.shops ? `${campaignPath(page.publicId)}/shops` : null} journalHref={modules.journal ? `${campaignPath(page.publicId)}/journal` : null} encountersHref={modules.encounters && isCampaignDm(role) ? `${campaignPath(page.publicId)}/encounters` : null} />

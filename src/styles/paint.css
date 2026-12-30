@@ -165,6 +165,8 @@
   padding: 0 2.25rem 2px;
   font-size: 1.1875rem;
   color: var(--realm-button-ink);
+  /* Upon a painting the script glows, on the paint of the button it stays sharp */
+  text-shadow: none;
 }
 
 .realm-btn--primary::before {
@@ -839,7 +841,8 @@ textarea.realm-input {
   border: 0;
   background: none;
   color: var(--realm-ink);
-  filter: drop-shadow(0 14px 18px rgba(6, 10, 4, 0.45));
+  /* A fine edge along the cut, then the shadow */
+  filter: drop-shadow(0 0 0.75px var(--realm-raised-edge)) drop-shadow(0 14px 18px rgba(6, 10, 4, 0.45));
 }
 
 :is(.realm-dropdown-menu, .realm-action-menu, .realm-listbox, .realm-panel)::before {
@@ -847,7 +850,7 @@ textarea.realm-input {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: var(--realm-bg-panel);
+  background: var(--realm-bg-raised);
   clip-path: var(--realm-cut-panel);
 }
 
