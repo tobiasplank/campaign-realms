@@ -43,11 +43,11 @@ const texts = messagesAttribute({ ...settings.profile.errors, saved: settings.pr
   <ul class="realm-surface realm-list-rule realm-settings-rows">
     <li>
       <span class="realm-settings-rows__words">{user.email}<span class="realm-settings-rows__detail">{t('settings.profile.pending.current')}</span></span>
-      <Icon name="check-circle" size="1.25rem" />
+      <Icon name="mail" size="1.25rem" />
     </li>
     <li>
       <span class="realm-settings-rows__words"><span data-new-address></span><span class="realm-settings-rows__detail">{t('settings.profile.pending.next')}</span></span>
-      <Icon name="clock" size="1.25rem" />
+      <Icon name="mail" size="1.25rem" />
     </li>
   </ul>
   <Alert id="profile-pending-alert" class="mt-4" hidden />

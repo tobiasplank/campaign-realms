@@ -29,7 +29,7 @@ export const texts: typeof english = {
       pending: {
         title: "Fast geschafft",
         text: "Wir haben an beide Adressen einen Link geschickt. Die Änderung gilt, sobald du beide geöffnet hast.",
-        current: "Bisherige Adresse",
+        current: "Bisherige Adresse, gilt noch",
         next: "Neue Adresse, gilt noch nicht",
         again: "Links erneut senden",
         sending: "Wird gesendet …",

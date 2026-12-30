@@ -27,7 +27,7 @@ export const texts = {
       pending: {
         title: "Almost done",
         text: "We sent a link to both addresses. The change counts once you have opened both.",
-        current: "Address until now",
+        current: "Address until now, still counts",
         next: "New address, doesn't count yet",
         again: "Send the links again",
         sending: "Sending…",
