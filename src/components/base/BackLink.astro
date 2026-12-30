@@ -19,12 +19,13 @@ const { t } = Astro.locals;
 const { fallback = '/dashboard', fallbackName = fallback === '/dashboard' ? t('dashboard.title') : undefined } = Astro.props;
 const back = t('ui.back');
 const backTo = t('ui.backTo');
+const toDashboard = t('ui.backToDashboard');
 ---
 
 <div>
-  <a href={fallback} data-back-link data-name={fallbackName} data-back={back} data-back-to={backTo} class="inline-flex max-w-full items-center gap-1.5 min-h-6 text-xs text-fg-muted hover:text-fg">
+  <a href={fallback} data-back-link data-name={fallbackName} data-back={back} data-back-to={backTo} data-dashboard={toDashboard} class="inline-flex max-w-full items-center gap-1.5 min-h-6 text-xs text-fg-muted hover:text-fg">
     <Icon name="arrow-left" />
-    <span class="truncate">{fallbackName ? formatMessage(backTo, { page: fallbackName }) : back}</span>
+    <span class="truncate">{!fallbackName ? back : fallback === '/dashboard' ? toDashboard : formatMessage(backTo, { page: fallbackName })}</span>
   </a>
 </div>
 
@@ -38,6 +39,6 @@ const backTo = t('ui.backTo');
     const name = visited ?? (href === fallback ? link.dataset.name : undefined);
     link.setAttribute('href', href);
     const text = link.querySelector('span');
-    if (text) text.textContent = name ? formatMessage(link.dataset.backTo ?? '', { page: name }) : (link.dataset.back ?? '');
+    if (text) text.textContent = !name ? (link.dataset.back ?? '') : href === '/dashboard' ? (link.dataset.dashboard ?? '') : formatMessage(link.dataset.backTo ?? '', { page: name });
   }
 </script>

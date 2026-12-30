@@ -191,6 +191,34 @@
   mask: var(--realm-picture-edge);
 }
 
+/* A row of actions beside the title of a page, high upon the painting: a soft patch of the
+   ground reaches past it on every side, so the row stands where it belongs and reads everywhere.
+   Rows from 14rem down (phones 8.5rem) lie on the veil of the picture and need none */
+.realm-picture-actions {
+  position: relative;
+  isolation: isolate;
+}
+
+.realm-picture-actions::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -2.25rem -1.25rem;
+  background: var(--realm-ground);
+  opacity: 0.8;
+  /* Eased, or the eye finds the edge */
+  mask:
+    linear-gradient(90deg, transparent, rgb(0 0 0 / 0.2) 0.75rem, rgb(0 0 0 / 0.75) 1.75rem, #000 2.5rem calc(100% - 2.5rem), rgb(0 0 0 / 0.75) calc(100% - 1.75rem), rgb(0 0 0 / 0.2) calc(100% - 0.75rem), transparent),
+    linear-gradient(transparent, rgb(0 0 0 / 0.2) 0.9rem, rgb(0 0 0 / 0.75) 2rem, #000 2.75rem calc(100% - 2.75rem), rgb(0 0 0 / 0.75) calc(100% - 2rem), rgb(0 0 0 / 0.2) calc(100% - 0.9rem), transparent);
+  mask-composite: intersect;
+  pointer-events: none;
+}
+
+/* Nothing in it yet (what the page's own part puts there) */
+.realm-picture-actions:not(:has(a, button, input))::before {
+  display: none;
+}
+
 /* Script upon a painting: a glow in the color of the ground */
 .realm-on-picture {
   text-shadow: 0 0 18px var(--realm-ground), 0 0 7px color-mix(in srgb, var(--realm-ground) 70%, transparent);
@@ -670,7 +698,27 @@ textarea.realm-input {
 /* Native select: the option list takes the colors of the panel */
 .realm-select {
   color-scheme: dark;
+  appearance: none;
+  padding-right: 2.75rem;
+  text-overflow: ellipsis;
   cursor: pointer;
+  /* The two lines of a field, and an arrow of two strokes as far from the rim as the words */
+  background-image:
+    linear-gradient(90deg, transparent 1%, var(--realm-field-line) 4%, var(--realm-field-line) 88%, transparent 99%),
+    linear-gradient(90deg, transparent 5%, var(--realm-field-line) 12%, var(--realm-field-line) 58%, transparent 84%),
+    linear-gradient(45deg, transparent 42%, currentColor 45% 55%, transparent 58%),
+    linear-gradient(-45deg, transparent 42%, currentColor 45% 55%, transparent 58%);
+  background-position: center bottom, center bottom, right 1.375rem center, right 0.9375rem center;
+  background-size: 100% calc(var(--realm-field-weight) + 0.5px), 100% calc(var(--realm-field-weight) * 2.6), 0.5rem 0.5rem, 0.5rem 0.5rem;
+  background-repeat: no-repeat;
+}
+
+@media (forced-colors: active) {
+  .realm-select {
+    appearance: auto;
+    padding-right: 0.5rem;
+    background: none;
+  }
 }
 
 :root[data-mode="light"] .realm-select {
