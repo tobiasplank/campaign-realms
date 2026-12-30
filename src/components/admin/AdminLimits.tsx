@@ -93,21 +93,23 @@ export default function AdminLimits({ limits, lang }: { limits: PlanLimitValues;
                   {isWrong ? `${messages.limitsInvalid} ${rangeOf(key)}` : rangeOf(key)}
                 </span>
               </label>
-              <input
-                id={`${id}-${key}`}
-                data-limit={key}
-                type="text"
-                inputMode="numeric"
-                autoComplete="off"
-                className="realm-input realm-input--field w-28 shrink-0 text-center font-serif text-lg"
-                value={values[key]}
-                aria-invalid={isWrong || undefined}
-                aria-describedby={`${id}-${key}-range`}
-                onChange={(event) => {
-                  setValues((current) => ({ ...current, [key]: event.target.value }));
-                  setWrong((current) => current.filter((entry) => entry !== key));
-                }}
-              />
+              <span className="w-28 shrink-0">
+                <input
+                  id={`${id}-${key}`}
+                  data-limit={key}
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  className="realm-input realm-input--field text-center font-serif text-lg"
+                  value={values[key]}
+                  aria-invalid={isWrong || undefined}
+                  aria-describedby={`${id}-${key}-range`}
+                  onChange={(event) => {
+                    setValues((current) => ({ ...current, [key]: event.target.value }));
+                    setWrong((current) => current.filter((entry) => entry !== key));
+                  }}
+                />
+              </span>
             </div>
           );
         })}

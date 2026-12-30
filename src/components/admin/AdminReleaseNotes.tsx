@@ -20,7 +20,7 @@ import SelectField from '../base/SelectField';
 import Tabs from '../base/Tabs';
 import Tag from '../base/Tag';
 import TextField from '../base/TextField';
-import { NoteCard } from '../releases/NoteCard';
+import NoteCard from '../releases/NoteCard';
 import NoteView from '../releases/NoteView';
 import { getTranslations, translate, type Locale } from '../../i18n';
 import '../../i18n/parts/admin';
@@ -32,7 +32,7 @@ import { arr, bool, int, looseObject, narrowed, nullable, obj, str, type Parser 
 import { ART_CATALOG, artFor, isArtId, type ArtId } from '../../lib/art';
 import { compressCropToWebP } from '../../lib/images/compressor';
 import { defaultCrop, IMAGE_USE_ASPECTS, type ImageCrops } from '../../lib/images/crop';
-import { areaKey, RELEASE_AREAS } from '../../lib/releases/areas';
+import { areaKey, placeLabel, RELEASE_AREAS } from '../../lib/releases/areas';
 import {
   ALT_MAX,
   DETAILS_MAX,
@@ -55,6 +55,7 @@ import { showFailure, showToast } from '../../lib/ui/toast';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import { versionLabel } from '../../lib/versions/display';
 import '../../styles/admin.css';
+import '../../styles/releases.css';
 import AdminPlace from './AdminPlace';
 import { useUnsaved } from './useUnsaved';
 import { useWide } from './useWide';
@@ -362,6 +363,7 @@ function NoteEditor({ t, lang, note, versions, taken, onBack, onStored, onRemove
   const shown = imageFor(content.image, language);
   /** What members would see with the frame as it stands */
   const preview: NoteContent = cut && cutPreview ? { ...content, art: undefined, image: { [language]: cutPreview }, alt: content.alt ?? EMPTY_TEXT } : content;
+  const slide = slideFor({ id: '', area: content.area, version: content.version }, preview, language);
   const versionOptions = [{ value: '', label: t.noVersion }, ...versions.map((version) => ({ value: version, label: nameOfVersion(version, t, lang) }))];
   const artOptions = [
     { value: '', label: t.noPainting },
@@ -545,7 +547,11 @@ function NoteEditor({ t, lang, note, versions, taken, onBack, onStored, onRemove
     'view',
     <div>
       <p className="realm-field-label mb-1.5">{t.previewLarge}</p>
-      <NoteView slide={{ ...slideFor('', preview, language), details: preview.details?.[language] }} area={areaName} labels={getTranslations(lang).versions.view} />
+      <div className="realm-surface p-4 sm:p-5">
+        <h3 className="font-serif text-2xl font-medium text-heading">{slide.title}</h3>
+        <p className="mb-4 text-xs text-fg-secondary">{placeLabel(content.area, content.version, (path, params) => translate(lang, path, params))}</p>
+        <NoteView slide={slide} labels={getTranslations(lang).versions.view} />
+      </div>
     </div>,
   );
   const cardView = part(
@@ -553,7 +559,7 @@ function NoteEditor({ t, lang, note, versions, taken, onBack, onStored, onRemove
     <div>
       <p className="realm-field-label mb-1.5">{t.previewCard}</p>
       <div className="max-w-sm">
-        <NoteCard slides={[preview]} area={areaName} locale={language} />
+        <NoteCard slides={[slide]} area={areaName} />
       </div>
     </div>,
   );

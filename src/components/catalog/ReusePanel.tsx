@@ -8,12 +8,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
+import Dialog from '../base/Dialog';
 import Icon from '../base/Icon';
+import OptionCard from '../base/OptionCard';
+import { LoadingNote } from '../base/Placeholder';
 import SelectField from '../base/SelectField';
-import Tag from '../base/Tag';
 import TextField from '../base/TextField';
 import { fieldLabel } from '../content/fieldLabels';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
 import '../../i18n/parts/library';
 import { formatMessage } from '../../lib/ui/format';
 import type { Identity } from '../../lib/crypto/identity';
@@ -27,15 +30,24 @@ import type { CampaignSource, CatalogCampaign } from '../../lib/catalog/sync';
 import { applyFields, planTransfer, type PlannedField } from '../../lib/catalog/transfer';
 import { copyIntoCampaign, rowsOf, type LibraryRow } from '../../lib/catalog/copy';
 import { showToast } from '../../lib/ui/toast';
+import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
+import '../../styles/catalog.css';
 
-interface ReusePanelProps {
+export type Reuse = 'copy' | 'transfer';
+
+interface ReuseDialogsProps {
+  open: Reuse | null;
+  onClose: () => void;
+  /** The entry, below the title */
+  name: string;
+  own: CatalogEntry[];
   locale: string;
   group: CatalogGroup;
   dictionary: TranslationDictionary;
   identity: Identity;
   campaigns: readonly CatalogCampaign[];
   sources: Map<string, CampaignSource>;
-  campaignTitles: Map<string, string>;
+  title: (campaignId: string) => string;
   valueText: (value: FieldValue | undefined, path: FieldPath) => string;
   /** Called after content was saved, so the catalog syncs again */
   onChanged: () => void;
@@ -51,8 +63,14 @@ function failureText(err: unknown, campaign: string, dictionary: TranslationDict
   return formatMessage(t.resultFailed, { campaign, reason });
 }
 
-export default function ReusePanel({ locale, group, dictionary, identity, campaigns, sources, campaignTitles, valueText, onChanged }: ReusePanelProps) {
-  const own = group.members.filter((member) => !member.readonly && sources.get(member.campaignId)?.campaign && isCampaignDm(sources.get(member.campaignId)?.campaign.role));
+/** The member's own copies in campaigns where they lead: only these are copied and corrected */
+export const ownCopies = (group: CatalogGroup, sources: ReadonlyMap<string, CampaignSource>): CatalogEntry[] =>
+  group.members.filter((member) => {
+    const campaign = sources.get(member.campaignId)?.campaign;
+    return !member.readonly && campaign !== undefined && isCampaignDm(campaign.role);
+  });
+
+export default function ReuseDialogs({ open, onClose, name, own, locale, group, dictionary, identity, campaigns, sources, title, valueText, onChanged }: ReuseDialogsProps) {
   // Libraries are opened once per campaign while the panel is open
   const libraries = useRef(new Map<string, Promise<CampaignLibrary>>());
   // A new sync means new revisions: open the libraries again
@@ -70,16 +88,12 @@ export default function ReusePanel({ locale, group, dictionary, identity, campai
     libraries.current.set(campaignId, loading);
     return loading;
   };
-  const title = (campaignId: string) => campaignTitles.get(campaignId) ?? '';
-  const memberLabel = (member: CatalogEntry) => `${title(member.campaignId)} · ${formatMessage(dictionary.catalog.detail.revision, { revision: member.revision })}`;
+  const memberLabel = (member: CatalogEntry) => [title(member.campaignId), formatMessage(dictionary.catalog.detail.revision, { revision: member.revision })].join(', ');
+  const section = { name, onClose, dictionary, identity, sources, own, library, title, memberLabel, onChanged };
 
-  if (own.length === 0) return null;
-  return (
-    <div className="space-y-5">
-      <CopySection {...{ locale, group, dictionary, identity, campaigns, sources, own, library, title, memberLabel, onChanged }} />
-      {own.length > 1 && <TransferSection {...{ dictionary, identity, sources, own, library, title, memberLabel, valueText, onChanged }} />}
-    </div>
-  );
+  if (open === 'copy' && own.length > 0) return <CopyDialog {...section} {...{ locale, group, campaigns }} />;
+  if (open === 'transfer' && own.length > 1) return <TransferDialog {...section} valueText={valueText} />;
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -87,6 +101,8 @@ export default function ReusePanel({ locale, group, dictionary, identity, campai
 // ---------------------------------------------------------------------------
 
 interface SectionProps {
+  name: string;
+  onClose: () => void;
   dictionary: TranslationDictionary;
   identity: Identity;
   sources: Map<string, CampaignSource>;
@@ -97,7 +113,7 @@ interface SectionProps {
   onChanged: () => void;
 }
 
-function CopySection({ locale, group, dictionary, identity, campaigns, sources, own, library, title, memberLabel, onChanged }: SectionProps & { locale: string; group: CatalogGroup; campaigns: readonly CatalogCampaign[] }) {
+function CopyDialog({ name, onClose, locale, group, dictionary, identity, campaigns, sources, own, library, title, memberLabel, onChanged }: SectionProps & { locale: string; group: CatalogGroup; campaigns: readonly CatalogCampaign[] }) {
   const t = dictionary.catalog.reuse;
   const used = new Set(group.members.map((member) => member.campaignId));
   const targets = campaigns.filter((campaign) => isCampaignDm(campaign.role) && !used.has(campaign.id) && !sources.get(campaign.id)?.failed);
@@ -133,7 +149,7 @@ function CopySection({ locale, group, dictionary, identity, campaigns, sources, 
         return;
       }
       total = result.total;
-      showToast(formatMessage(t.copied, { campaign: title(target), count: total }));
+      showToast(formatMessage(total === 1 ? t.copied.one : t.copied.several, { campaign: title(target), count: total }));
       if (result.unruled.length > 0) {
         const items = new Intl.ListFormat(locale, { type: 'conjunction' }).format(result.unruled.map((name) => formatMessage(t.quoted, { name })));
         setMessage({ tone: 'warning', text: formatMessage(result.unruled.length === 1 ? t.fitsAll.one : t.fitsAll.several, { items, campaign: title(target) }) });
@@ -150,29 +166,41 @@ function CopySection({ locale, group, dictionary, identity, campaigns, sources, 
   };
 
   return (
-    <section className="space-y-3 rounded-lg border border-line-subtle bg-surface p-4">
-      <h3 className="flex items-center gap-2 text-xs font-semibold text-heading">
-        <Icon name="copy" className="text-accent" />
-        {t.copyHeading}
-      </h3>
-      <p className="text-2xs text-fg-muted">{t.copyIntro}</p>
-      {targets.length === 0 ? (
-        <p className="text-xs text-fg-muted">{t.noTargets}</p>
-      ) : (
-        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
-          {own.length > 1 ? (
-            <SelectField label={t.copySource} value={sourceId} onChange={setSourceId} options={own.map((member) => ({ value: member.contentId, label: memberLabel(member) }))} />
-          ) : (
-            <p className="text-xs text-fg-secondary sm:self-center">{memberLabel(own[0])}</p>
-          )}
-          <SelectField label={t.copyTarget} value={target} onChange={setTargetId} options={targets.map((campaign) => ({ value: campaign.id, label: campaign.title }))} />
-          <Button size="sm" icon="copy" busy={busy} disabled={busy || !target} onClick={() => void copy()}>
+    <Dialog
+      open
+      size="sm"
+      title={t.copyHeading}
+      description={name}
+      closeLabel={dictionary.ui.close}
+      onClose={onClose}
+      footer={
+        targets.length > 0 && (
+          <Button variant="primary" className="mx-auto w-full max-w-80" busy={busy} disabled={busy || !target} onClick={() => void copy()}>
             {t.copyButton}
           </Button>
-        </div>
-      )}
-      {message && <Alert tone={message.tone}>{message.text}</Alert>}
-    </section>
+        )
+      }
+    >
+      <div className="space-y-5">
+        <p className="text-sm text-fg-secondary">{t.copyIntro}</p>
+        {message && <Alert tone={message.tone}>{message.text}</Alert>}
+        {targets.length === 0 ? (
+          <p className="text-sm text-fg">{t.noTargets}</p>
+        ) : (
+          <>
+            {own.length > 1 ? (
+              <SelectField label={t.copySource} value={sourceId} onChange={setSourceId} options={own.map((member) => ({ value: member.contentId, label: memberLabel(member) }))} />
+            ) : (
+              <div>
+                <p className="realm-field-label">{t.copySource}</p>
+                <p className="text-sm text-fg">{memberLabel(own[0])}</p>
+              </div>
+            )}
+            <SelectField label={t.copyTarget} value={target} onChange={setTargetId} options={targets.map((campaign) => ({ value: campaign.id, label: campaign.title }))} />
+          </>
+        )}
+      </div>
+    </Dialog>
   );
 }
 
@@ -193,7 +221,7 @@ interface TargetPlan {
 
 type BaseState = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; current: LibraryRow; versions: Version[]; refsFor: Map<string, Map<string, string>>; sourceIds: Set<string>; targets: TargetPlan[] };
 
-function TransferSection({ dictionary, identity, sources, own, library, title, memberLabel, valueText, onChanged }: SectionProps & { valueText: ReusePanelProps['valueText'] }) {
+function TransferDialog({ name, onClose, dictionary, identity, sources, own, library, title, memberLabel, valueText, onChanged }: SectionProps & { valueText: ReuseDialogsProps['valueText'] }) {
   const t = dictionary.catalog.reuse;
   const [sourceId, setSourceId] = useState(own[0].contentId);
   const [state, setState] = useState<BaseState>({ kind: 'loading' });
@@ -204,6 +232,7 @@ function TransferSection({ dictionary, identity, sources, own, library, title, m
   const [manual, setManual] = useState<Map<string, string>>(new Map());
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<{ summary: string; lines: { ok: boolean; text: string }[] } | null>(null);
+  const waiting = useDelayedFlag(state.kind === 'loading');
   const member = own.find((candidate) => candidate.contentId === sourceId) ?? own[0];
 
   useEffect(() => {
@@ -317,23 +346,60 @@ function TransferSection({ dictionary, identity, sources, own, library, title, m
     if (done > 0) onChanged();
   };
 
-  const STATE_TAG = { apply: 'success', same: 'neutral', conflict: 'warning', blocked: 'danger' } as const;
+  const setTakenOver = (key: string, take: boolean) =>
+    setTaken((current) => {
+      const next = new Set(current);
+      if (take) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  const values = (field: PlannedField) => (
+    <dl className="realm-surface realm-list-rule realm-catalog__values">
+      {([[t.before, field.before], [t.after, field.after], [t.there, field.target]] as const).map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{valueText(value, field.path) || dictionary.contentHistory.emptyValue}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+  const stateText = (field: PlannedField) => (field.state === 'blocked' && field.after === undefined ? t.staysClosed : t.states[field.state]);
 
   return (
-    <section className="space-y-3 rounded-lg border border-line-subtle bg-surface p-4">
-      <h3 className="flex items-center gap-2 text-xs font-semibold text-heading">
-        <Icon name="files" className="text-accent" />
-        {t.transferHeading}
-      </h3>
-      <p className="text-2xs text-fg-muted">{t.transferIntro}</p>
-      <div className="grid gap-3 sm:grid-cols-2">
+    <Dialog
+      open
+      title={t.transferHeading}
+      description={name}
+      closeLabel={dictionary.ui.close}
+      onClose={onClose}
+      footer={
+        plans.some((target) => target.fields.some((field) => field.state !== 'same')) && (
+          <Button variant="primary" className="mx-auto w-full max-w-80" busy={busy} disabled={busy || selected.length === 0} onClick={() => void transfer()}>
+            {t.transferButton}
+          </Button>
+        )
+      }
+    >
+      <div className="space-y-5">
+        <p className="text-sm text-fg-secondary">{t.transferIntro}</p>
+        {results && (
+          <Alert tone={results.lines.every((line) => line.ok) ? 'success' : 'warning'} title={t.results}>
+            {[results.summary, ...results.lines.map((line) => line.text)].map((line) => (
+              <span key={line} className="block">
+                {line}
+              </span>
+            ))}
+          </Alert>
+        )}
         <SelectField
           label={t.transferSource}
           value={member.contentId}
           onChange={(value) => {
             setSourceId(value);
             setResults(null);
-          }} options={own.map((candidate) => ({ value: candidate.contentId, label: memberLabel(candidate) }))} />
+          }}
+          options={own.map((candidate) => ({ value: candidate.contentId, label: memberLabel(candidate) }))}
+        />
         {state.kind === 'ready' && state.versions.length > 0 && base !== null && (
           <SelectField
             label={t.transferBase}
@@ -342,132 +408,96 @@ function TransferSection({ dictionary, identity, sources, own, library, title, m
             options={state.versions.map((version) => ({ value: String(version.revision), label: formatMessage(t.transferBaseOption, { revision: version.revision }) }))}
           />
         )}
-      </div>
-      {state.kind === 'loading' && (
-        <p className="flex items-center gap-2 text-xs text-fg-muted">
-          <Icon name="loader" className="animate-spin text-accent" />
-          {t.loadingVersions}
-        </p>
-      )}
-      {state.kind === 'failed' && <Alert tone="danger">{dictionary.catalog.loadFailed}</Alert>}
-      {state.kind === 'ready' && state.versions.length === 0 && <p className="text-xs text-fg-muted">{t.noBase}</p>}
-      {state.kind === 'ready' && base !== null && plans.length > 0 && plans.every((target) => target.row && target.fields.length === 0) && <p className="text-xs text-fg-muted">{t.noChanges}</p>}
+        {waiting && <LoadingNote>{t.loadingVersions}</LoadingNote>}
+        {state.kind === 'failed' && <Alert tone="danger">{dictionary.catalog.loadFailed}</Alert>}
+        {state.kind === 'ready' && state.versions.length === 0 && <p className="text-sm text-fg">{t.noBase}</p>}
+        {state.kind === 'ready' && base !== null && plans.length > 0 && plans.every((target) => target.row && target.fields.length === 0) && <p className="text-sm text-fg">{t.noChanges}</p>}
 
-      {plans.some((target) => target.fields.length > 0 || !target.row) && (
-        <div className="space-y-4">
-          {plans.map((target) => {
+        {plans
+          .filter((target) => target.fields.length > 0 || !target.row)
+          .map((target) => {
             const campaign = title(target.member.campaignId);
-            if (!target.row) {
+            const id = target.member.contentId;
+            const changed = target.fields.filter((field) => field.state !== 'same');
+            if (!target.row || changed.length === 0) {
               return (
-                <p key={target.member.contentId} className="text-xs text-fg-muted">
-                  {campaign}: {t.targetUnavailable}
+                <p key={id} className="text-sm text-fg">
+                  <span className="font-bold">{campaign}</span>: {target.row ? t.nothingToDo : t.targetUnavailable}
                 </p>
               );
             }
-            const open = target.fields.filter((field) => field.state !== 'same');
+            const others = target.fields.filter((field) => field.state !== 'conflict');
             return (
-              <div key={target.member.contentId} className="space-y-2">
-                {open.length === 0 ? (
-                  <p className="text-xs text-fg-muted">
-                    <span className="font-medium text-fg">{campaign}</span>: {t.nothingToDo}
-                  </p>
-                ) : (
-                  <>
-                    <Checkbox
-                      label={formatMessage(t.includeTarget, { campaign })}
-                      checked={!excluded.has(target.member.contentId)}
-                      onChange={(checked) =>
-                        setExcluded((current) => {
-                          const next = new Set(current);
-                          if (checked) next.delete(target.member.contentId);
-                          else next.add(target.member.contentId);
-                          return next;
-                        })
-                      }
-                    />
-                    <div className="overflow-x-auto rounded-lg border border-line-subtle">
-                      <table className="w-full text-left text-xs">
-                        <thead className="bg-surface-sunken text-fg-muted">
-                          <tr>
-                            <th scope="col" className="px-3 py-2 font-semibold">{t.field}</th>
-                            <th scope="col" className="px-3 py-2 font-semibold">{t.before}</th>
-                            <th scope="col" className="px-3 py-2 font-semibold">{t.after}</th>
-                            <th scope="col" className="px-3 py-2 font-semibold">{t.there}</th>
-                            <th scope="col" className="px-3 py-2 font-semibold"><span className="sr-only">{t.states.apply}</span></th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-line-subtle">
-                          {open.map((field) => {
-                            const key = fieldKey(target, field);
-                            return (
-                              <tr key={key} className="align-top">
-                                <th scope="row" className="px-3 py-2 font-medium text-fg-secondary">{fieldLabel(field.path, dictionary)}</th>
-                                <td className="whitespace-pre-line px-3 py-2 text-fg-muted">{valueText(field.before, field.path) || dictionary.contentHistory.emptyValue}</td>
-                                <td className="whitespace-pre-line px-3 py-2 text-fg">{valueText(field.after, field.path) || dictionary.contentHistory.emptyValue}</td>
-                                <td className="whitespace-pre-line px-3 py-2 text-fg-secondary">{valueText(field.target, field.path) || dictionary.contentHistory.emptyValue}</td>
-                                <td className="space-y-1.5 px-3 py-2">
-                                  <Tag variant={STATE_TAG[field.state]}>{field.state === 'blocked' && field.after === undefined ? t.staysClosed : t.states[field.state]}</Tag>
-                                  {field.state === 'conflict' && !manual.has(key) && (
-                                    <Checkbox
-                                      label={t.takeConflict}
-                                      checked={taken.has(key)}
-                                      onChange={(checked) =>
-                                        setTaken((current) => {
-                                          const next = new Set(current);
-                                          if (checked) next.add(key);
-                                          else next.delete(key);
-                                          return next;
-                                        })
-                                      }
-                                    />
-                                  )}
-                                  {field.state === 'conflict' && editable(field) && !manual.has(key) && (
-                                    <Button size="sm" variant="ghost" icon="pencil" onClick={() => setManualValue(key, String(field.target ?? field.after ?? ''))}>
-                                      {t.adjustConflict}
-                                    </Button>
-                                  )}
-                                  {manual.has(key) && (
-                                    <div className="min-w-56 space-y-1.5">
-                                      <TextField
-                                        label={t.adjustedValue}
-                                        value={manual.get(key) as string}
-                                        rows={String(field.target ?? field.after ?? '').length > 30 ? 3 : undefined}
-                                        onChange={(value) => setManualValue(key, value)}
-                                      />
-                                      <Button size="sm" variant="ghost" icon="close" onClick={() => setManualValue(key, null)}>
-                                        {t.adjustUndo}
-                                      </Button>
-                                    </div>
-                                  )}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
+              <section key={id} className="space-y-5" aria-label={campaign}>
+                <div className="realm-surface px-4 py-3">
+                  <Checkbox
+                    label={formatMessage(t.includeTarget, { campaign })}
+                    checked={!excluded.has(id)}
+                    onChange={(checked) =>
+                      setExcluded((current) => {
+                        const next = new Set(current);
+                        if (checked) next.delete(id);
+                        else next.add(id);
+                        return next;
+                      })
+                    }
+                  />
+                </div>
+                {changed
+                  .filter((field) => field.state === 'conflict')
+                  .map((field) => {
+                    const key = fieldKey(target, field);
+                    const label = fieldLabel(field.path, dictionary);
+                    const start = String(field.target ?? field.after ?? '');
+                    return (
+                      <div key={key} className="space-y-2">
+                        <h3 className="realm-field-label">{label}</h3>
+                        {values(field)}
+                        <p className="text-sm font-bold text-gold">{t.states.conflict}</p>
+                        <div role="radiogroup" aria-label={`${label}: ${t.decide}`} className="space-y-2">
+                          <OptionCard
+                            title={t.keepConflict}
+                            checked={!manual.has(key) && !taken.has(key)}
+                            onSelect={() => {
+                              setManualValue(key, null);
+                              setTakenOver(key, false);
+                            }}
+                          />
+                          <OptionCard
+                            title={t.takeConflict}
+                            checked={!manual.has(key) && taken.has(key)}
+                            onSelect={() => {
+                              setManualValue(key, null);
+                              setTakenOver(key, true);
+                            }}
+                          />
+                          {editable(field) && <OptionCard title={t.adjustConflict} checked={manual.has(key)} onSelect={() => !manual.has(key) && setManualValue(key, start)} />}
+                        </div>
+                        {manual.has(key) && <TextField label={t.adjustedValue} value={manual.get(key) as string} rows={start.length > 30 ? 3 : undefined} onChange={(value) => setManualValue(key, value)} />}
+                      </div>
+                    );
+                  })}
+                {others.length > 0 && (
+                  <div className="space-y-2">
+                    <h3 className="realm-field-label">{changed.some((field) => field.state === 'conflict') ? t.otherFields : campaign}</h3>
+                    <div className="realm-surface realm-list-rule px-4">
+                      {others.map((field) => (
+                        <details key={fieldKey(target, field)} className="realm-catalog__field">
+                          <summary>
+                            <span className="min-w-0 flex-1 text-fg-secondary">{fieldLabel(field.path, dictionary)}</span>
+                            <span className="min-w-0 flex-1 text-fg">{stateText(field)}</span>
+                            <Icon name="chevron-down" className="shrink-0 text-fg-secondary" />
+                          </summary>
+                          {values(field)}
+                        </details>
+                      ))}
                     </div>
-                  </>
+                  </div>
                 )}
-              </div>
+              </section>
             );
           })}
-          {plans.some((target) => target.fields.some((field) => field.state !== 'same')) && (
-            <Button size="sm" icon="files" busy={busy} disabled={busy || selected.length === 0} onClick={() => void transfer()}>
-              {t.transferButton}
-            </Button>
-          )}
-        </div>
-      )}
-      {results && (
-        <Alert tone={results.lines.every((line) => line.ok) ? 'success' : 'warning'}>
-          <p>{results.summary}</p>
-          <ul className="mt-1 list-disc pl-5">
-            {results.lines.map((line) => (
-              <li key={line.text}>{line.text}</li>
-            ))}
-          </ul>
-        </Alert>
-      )}
-    </section>
+      </div>
+    </Dialog>
   );
 }

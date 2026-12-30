@@ -543,7 +543,7 @@ export const texts: typeof english = {
       },
       repair: {
         title: "Repariert Gegenstände",
-        hint: "Hausregel Gegenstandszustand: Ein Wirken hebt einen Gegenstand eines Charakters um Zustandsstufen an, wie Ausbessern (eine Stufe, bis zur Standardstufe, nie kaputte Gegenstände).",
+        hint: "Homebrew-Regel Gegenstandszustand: Ein Wirken hebt einen Gegenstand eines Charakters um Zustandsstufen an, wie Ausbessern (eine Stufe, bis zur Standardstufe, nie kaputte Gegenstände).",
         stages: "Stufen pro Wirken",
         aboveDefault: "Über die Standardstufe hinaus (der DM entscheidet)",
         broken: "Repariert kaputte Gegenstände",

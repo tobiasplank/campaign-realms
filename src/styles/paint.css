@@ -165,6 +165,8 @@
   padding: 0 2.25rem 2px;
   font-size: 1.1875rem;
   color: var(--realm-button-ink);
+  /* Upon a painting the script glows, on the paint of the button it stays sharp */
+  text-shadow: none;
 }
 
 .realm-btn--primary::before {
@@ -585,6 +587,58 @@ textarea.realm-input {
   color: var(--realm-ink-soft);
 }
 
+/* What is wrong, right below its field */
+.realm-field-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--realm-danger);
+}
+
+.realm-field-error[hidden] {
+  display: none;
+}
+
+.realm-field-error > :first-child {
+  flex-shrink: 0;
+  font-size: 1.25rem;
+}
+
+/* The eye of a password */
+.realm-input--reveal {
+  padding-right: 3rem;
+}
+
+.realm-reveal {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.875rem;
+  font-size: 1.25rem;
+  color: var(--realm-ink-soft);
+  cursor: pointer;
+}
+
+.realm-reveal:hover:not(:disabled) {
+  color: var(--realm-ink);
+}
+
+.realm-reveal:focus-visible {
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: -4px;
+}
+
+.realm-reveal[aria-pressed="true"] > .realm-reveal__hidden,
+.realm-reveal[aria-pressed="false"] > .realm-reveal__shown {
+  display: none;
+}
+
 .realm-search {
   position: relative;
 }
@@ -787,7 +841,8 @@ textarea.realm-input {
   border: 0;
   background: none;
   color: var(--realm-ink);
-  filter: drop-shadow(0 14px 18px rgba(6, 10, 4, 0.45));
+  /* A fine edge along the cut, then the shadow */
+  filter: drop-shadow(0 0 0.75px var(--realm-raised-edge)) drop-shadow(0 14px 18px rgba(6, 10, 4, 0.45));
 }
 
 :is(.realm-dropdown-menu, .realm-action-menu, .realm-listbox, .realm-panel)::before {
@@ -795,7 +850,7 @@ textarea.realm-input {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: var(--realm-bg-panel);
+  background: var(--realm-bg-raised);
   clip-path: var(--realm-cut-panel);
 }
 

@@ -4,7 +4,9 @@
  * dialog.
  */
 import { isArtId, type ArtId } from '../art';
-import { arr, looseObject, narrowed, obj, str } from '../api/wire';
+import { arr, looseObject, narrowed, nullable, obj, str } from '../api/wire';
+import { parseVersion } from '../versions/version';
+import { RELEASE_AREAS, type ReleaseArea } from './areas';
 
 /** The profile menu asks the dialog to show the newest notes */
 export const WHATS_NEW_OPEN_EVENT = 'realm:whats-new';
@@ -16,8 +18,13 @@ export const NOTE_OPEN_ATTRIBUTE = 'data-note-open';
 
 const artId = narrowed((value): ArtId | null => (isArtId(value) ? value : null));
 
+const area = narrowed((value): ReleaseArea | null => RELEASE_AREAS.find((entry) => entry === value) ?? null);
+const version = narrowed((value): string | null => (typeof value === 'string' && parseVersion(value) ? value : null));
+
+const slide = obj({ noteId: str, area, version: nullable(version), title: str, points: arr(str) }, { body: str, details: str, art: artId, image: str, alt: str });
+
 export const releaseDialogWire = looseObject({
-  slides: arr(obj({ noteId: str, title: str, points: arr(str) }, { body: str, art: artId, image: str, alt: str })),
-  more: arr(str),
+  slides: arr(slide),
+  more: arr(slide),
   unseen: arr(str),
 });

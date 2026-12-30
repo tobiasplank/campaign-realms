@@ -65,11 +65,46 @@ function followPage(): void {
   });
 }
 
+/** What the header gives up when its contents no longer fit, in this order */
+const TIGHT_STEPS = ['clock', 'name', 'live', 'account', 'dense', 'time'] as const;
+
+/** Clock, fight, picture and counts come and go: the header gives up words before it lets anything overlap */
+function fitHeader(head: HTMLElement): void {
+  const now = head.querySelector<HTMLElement>('[data-head-now]');
+  if (!now) return;
+  const wide = window.matchMedia(WIDE_WORKSPACE);
+  /** How many pixels are missing; 0 or less when everything stands in one line */
+  const missing = () => {
+    const gap = parseFloat(getComputedStyle(now).columnGap) || 0;
+    return [...now.children].reduce((sum, item) => sum + item.getBoundingClientRect().width + gap, -gap) - now.clientWidth;
+  };
+  /** Grows evenly to both sides, or as far as there is room when that is not enough */
+  const grows = () => {
+    head.style.setProperty('--realm-head-grow', '0px');
+    const short = missing();
+    if (short <= 0) return true;
+    return [short / 2 + 1, short + 1, window.innerWidth].some((grow) => {
+      head.style.setProperty('--realm-head-grow', `${Math.ceil(grow)}px`);
+      return missing() <= 0;
+    });
+  };
+  const fit = () => {
+    head.removeAttribute('data-tight');
+    head.style.removeProperty('--realm-head-grow');
+    if (!wide.matches) return;
+    for (let step = 1; !grows() && step <= TIGHT_STEPS.length; step++) head.setAttribute('data-tight', TIGHT_STEPS.slice(0, step).join(' '));
+  };
+  // The same contents always give the same steps, so its own changes settle at once
+  const watch = new ResizeObserver(fit);
+  for (const item of [head, ...head.children, ...now.children]) watch.observe(item);
+}
+
 /** The panels of the header: one open at a time; a click beside, Escape and leaving with the keyboard close them */
 export function startCampaignHeader(): void {
   const head = document.querySelector<HTMLElement>('[data-campaign-head]');
   if (!head) return;
   followPage();
+  fitHeader(head);
   const toggles = [...head.querySelectorAll<HTMLButtonElement>('[data-menu-toggle]')];
   const panelOf = (toggle: HTMLButtonElement) => document.getElementById(toggle.getAttribute('aria-controls') ?? '');
   const opened = () => toggles.find((toggle) => toggle.getAttribute('aria-expanded') === 'true');
@@ -104,7 +139,11 @@ export function startCampaignHeader(): void {
       if (toggle === opened() && relatedTarget instanceof Node && !toggle.parentElement?.contains(relatedTarget)) close();
     });
     panelOf(toggle)?.addEventListener('click', (event) => {
-      if (event.target instanceof Element && event.target.closest('a, button')) close();
+      const entry = event.target instanceof Element && event.target.closest('a, button');
+      if (!entry) return;
+      const closed = close();
+      // A dialog gives the focus back to what had it, and the entry is hidden by then
+      if (entry instanceof HTMLButtonElement && entry.type === 'button') closed?.focus();
     });
   }
   document.addEventListener('pointerdown', (event) => {

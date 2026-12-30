@@ -29,8 +29,13 @@
     padding-top: 1.25rem;
   }
 
+  /* The painting stays free between the title and what is written on the page */
   main:has(> .realm-admin) > header {
-    min-height: 7.5rem;
+    min-height: 10.75rem;
+  }
+
+  main:has(> .realm-admin[data-list]) > header {
+    min-height: 13rem;
   }
 
   /* Phones name the section large and the admin area below it */
@@ -50,10 +55,16 @@
   main:has(> .realm-admin:not([data-list])) > header p {
     margin: 0;
     font-family: var(--font-serif);
-    font-size: 2.1875rem;
+    font-size: clamp(1.75rem, 8vw, 2.1875rem);
     font-weight: 500;
     line-height: 1.08;
   }
+}
+
+/* Tabs here are links (paint.css marks chosen buttons) */
+.realm-admin__tabs .realm-tab[aria-current] {
+  font-weight: 700;
+  color: var(--realm-ink);
 }
 
 /* The one painted button of a view: at the end on phones, at the title's height on wide screens */
@@ -165,6 +176,11 @@
     bottom: calc(100% + 1.75rem);
     width: 17rem;
     margin: 0;
+  }
+
+  .realm-admin__search .realm-input {
+    border-radius: 0.75rem;
+    background-color: color-mix(in srgb, var(--realm-ground) 78%, transparent);
   }
 
   .realm-admin-table [role="row"] {

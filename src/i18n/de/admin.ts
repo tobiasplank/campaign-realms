@@ -143,13 +143,10 @@ export const texts: typeof english = {
     },
     maintenance: {
       pageTitle: "Wartung der Welten",
-      badge: "Magisches Siegel",
       heading: "Die Welten werden gerade gewartet",
       defaultMessage: "Erzmagier und Weltenbauer führen aktuell planmäßige Wartungsarbeiten durch. Der Zugang wird in Kürze wieder freigegeben.",
-      subtext: "Administratoren können sich weiterhin über das administrative Kontrollzentrum anmelden.",
       retryButton: "Status prüfen (Neu laden)",
       adminLoginLink: "Admin-Anmeldung",
-      statusLine: "Status: Wartungsmodus aktiv",
     },
     limitsSection: {
       intro: "Gilt für alle Konten, auch für Kampagnen und Charaktere, die ihnen übertragen werden.",

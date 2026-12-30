@@ -19,6 +19,7 @@ const FORBIDDEN: { term: RegExp; use: string }[] = [
   { term: /besitzerin|mitbesitz|co-besitz/i, use: 'Owner / Co-Owner' },
   { term: /begegnung/i, use: 'Encounter' },
   { term: /sitzung/i, use: 'Session' },
+  { term: /hausrege/i, use: 'Homebrew' },
 ];
 
 /** Login sessions are not game sessions */
