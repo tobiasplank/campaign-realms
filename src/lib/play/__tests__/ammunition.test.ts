@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { uuidV7 } from '../../crypto/campaignContent';
-import { ammoCount, ammoLevel, shotLine, spentAmmo } from '../ammunition';
+import { defaultCurrencyBook } from '../../campaign/currency';
+import { INVENTORY_VERSION, parseInventoryChange } from '../../campaign/inventory';
+import { defaultConditionSettings } from '../../items/conditions';
+import { ammoCount, ammoLevel, changesInForce, shotLine, spentAmmo } from '../ammunition';
 
 const bow = { item: 'srd:item:shortbow', quantity: 1 };
 const good = { item: 'srd:item:arrows', quantity: 2, condition: 'good' };
@@ -44,5 +47,13 @@ describe('what a search finds', () => {
     const before = shots(8);
     expect(spentAmmo(before, ref, NOW, [before[7].id])).toBeNull();
     expect(spentAmmo([...before, ...shots(2)], ref, NOW, [before[7].id])).toMatchObject({ shots: 2, found: 1 });
+  });
+
+  it('offers no shot that was fired with nothing left', () => {
+    const booked = shots(4).map((shot) => ({ ...parseInventoryChange({ v: INVENTORY_VERSION, coins: {}, reason: '', characterId: uuidV7(NOW), ...shot })!, strict: true as const }));
+    const equipment = { items: [{ item: ref, quantity: 3 }], coins: 0 };
+    const counted = changesInForce(equipment, { changes: booked, book: defaultCurrencyBook(), conditions: defaultConditionSettings() });
+    expect(counted).toHaveLength(3);
+    expect(spentAmmo(counted, ref, NOW)).toMatchObject({ shots: 3, found: 1 });
   });
 });

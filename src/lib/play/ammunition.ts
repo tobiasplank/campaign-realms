@@ -3,7 +3,8 @@
  * takes from the inventory and how the count reads. Shooting without any left
  * stays possible, then nothing is taken.
  */
-import type { InventoryChange } from '../campaign/inventory';
+import { applyInventoryChanges, countingId, type CountedChange, type InventoryChange } from '../campaign/inventory';
+import { defaultConditionOf, type CarriedSource } from '../items/carried';
 import type { InventoryEntry } from '../rules/srd521/types';
 
 /** From here on the count says that it runs out */
@@ -28,6 +29,13 @@ export function shotLine(carried: readonly InventoryEntry[], ref: string, shots 
     before -= line.quantity;
   }
   return null;
+}
+
+/** Without changes that did not count: a shot with nothing left took nothing, so there is nothing to look for */
+export function changesInForce(equipment: Parameters<typeof applyInventoryChanges>[0], { changes, book, conditions }: CarriedSource): CountedChange[] {
+  const skipped = new Set<string>();
+  applyInventoryChanges(equipment, changes, book, defaultConditionOf(conditions), skipped);
+  return changes.filter((change) => !skipped.has(countingId(change)));
 }
 
 /** Shots older than this are of another day at the table: nobody goes back for them */
