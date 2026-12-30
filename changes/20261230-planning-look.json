@@ -1,6 +1,6 @@
 {
   "parts": { "planning": "major", "codex": "patch", "journal": "patch", "design-system": "minor" },
-  "summary": "Give the planning its new look with folders, their entries and the open entry side by side, a picture for folders and a way back after moving open entries, show journal entries on tablets again, and lead from the overview straight to an entry",
+  "summary": "Give the planning its new look with folders, entries and the open entry side by side, pictures for folders, and journal entries on tablets again",
   "minClient": true,
   "rollback": false,
   "rollbackReason": "Older releases can't read planning folders that carry a picture"
