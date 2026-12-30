@@ -275,7 +275,30 @@
   background: var(--realm-status-success-text);
 }
 
+/* The name's link covers the whole member */
+.realm-group__open {
+  color: inherit;
+}
+
+.realm-group__open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.realm-group__member:hover .realm-group__open {
+  color: var(--realm-action);
+}
+
 /* Above the link that covers the member */
+.realm-group__party {
+  position: relative;
+  z-index: 1;
+  display: block;
+  font-size: var(--text-2xs);
+  color: var(--realm-action);
+}
+
 .realm-group__why {
   position: relative;
   z-index: 1;
@@ -394,6 +417,19 @@
   align-items: center;
   gap: 0.875rem;
   padding: 0.625rem 0;
+}
+
+.realm-overview-rows__link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.875rem;
+  min-width: 0;
+  color: inherit;
+}
+
+.realm-overview-rows > :hover .realm-overview-rows__link {
+  color: var(--realm-action);
 }
 
 .realm-surface > .realm-overview-rows > * {

@@ -2,10 +2,9 @@
 export const texts = {
   npcs: {
     withoutParty: "NPCs without a party",
-    dashboardHeading: "Non-player characters",
-    dashboardText: "Changed or added most recently.",
-    dashboardCreate: "Create NPC",
-    showAll: "Show all",
+    dashboardHeading: "NPCs",
+    dashboardCreate: "Create",
+    showAll: "See all",
     stranger: "Unknown",
     strangerPortrait: "A figure in shadow",
     intro: "Unique non-player characters of this campaign: merchants, rulers, companions and rivals. Reusable templates such as a gate guard are commoners in the campaign content.",
