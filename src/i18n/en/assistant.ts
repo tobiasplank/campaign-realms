@@ -114,11 +114,11 @@ export const texts = {
       privacy: "Privacy policy",
     },
     settings: {
-      heading: "Assistant (own AI agents)",
       intro: "Members connect an AI agent of their own on their own device. It helps with writing and never plays. The agreement says what it sends where.",
       toggle: "Switch on the assistant",
       toggleHint: "Members can connect their own AI agent to this campaign once everyone has agreed. Switching it off removes all agreements.",
       agreements: "Agreements",
+      agreedCount: "{agreed} of {total}",
       agreedState: "Agreed",
       openState: "Not yet",
       saved: "Assistant setting saved.",

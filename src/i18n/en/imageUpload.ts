@@ -1,10 +1,6 @@
 /** English texts of choosing and cutting a picture (`imageUpload`; the typed source, see ../en.ts). */
 export const texts = {
   imageUpload: {
-    prompt: "Drop an image here or click to browse",
-    formats: "PNG, JPEG, WebP, max. {width}x{height}",
-    compressing: "Optimizing WebP...",
-    optimized: "Optimized WebP ready",
     remove: "Remove image",
     previewAlt: "Image preview",
     invalidImage: "Only image files (JPEG, PNG, WebP) are supported.",

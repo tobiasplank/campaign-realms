@@ -1,12 +1,11 @@
 /**
- * Campaign wizard step (settings mode) "Crowns" (plan
+ * Campaign settings, the crowns (plan
  * 20261221_plan_next_stage/03_roles.md, section 3): who the owner is and who
  * takes over. Only the owner changes something here, other DMs read it.
  */
 import { useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
-import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/crowns';
 import { CROWN_TERMS, setDeputy } from '../../../lib/campaign/crowns';
@@ -14,6 +13,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import { queueToast, showFailure, showToast } from '../../../lib/ui/toast';
 import { PassCrownDialog, SilverCrownDialog, type CrownPerson } from '../crowns/CrownDialogs';
 import { CrownMark } from '../crowns/CrownTag';
+import '../../../styles/campaign-setup.css';
 
 /** The crowns and the DMs who can carry them, as the settings page loads them */
 export interface CrownsData {
@@ -24,7 +24,7 @@ export interface CrownsData {
   unread?: string;
 }
 
-interface StepCrownsProps {
+interface CrownsSectionProps {
   campaignId: string;
   userId: string;
   crowns: CrownsData;
@@ -35,7 +35,7 @@ interface StepCrownsProps {
   redirectHref: string;
 }
 
-export default function StepCrowns({ campaignId, userId, crowns, dictionary, onPassed, redirectHref }: StepCrownsProps) {
+export default function CrownsSection({ campaignId, userId, crowns, dictionary, onPassed, redirectHref }: CrownsSectionProps) {
   const c = dictionary.crowns;
   const t = c.step;
   const [deputyId, setDeputyId] = useState(crowns.deputyId);
@@ -60,61 +60,58 @@ export default function StepCrowns({ campaignId, userId, crowns, dictionary, onP
     }
   };
 
-  const row = 'flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5';
-  if (crowns.unread) {
-    return (
-      <div className="space-y-6">
-        <WizardStepHeader title={t.title} description={t.description} />
-        <Alert tone="warning">{crowns.unread}</Alert>
-      </div>
-    );
-  }
+  const you = <span className="text-2xs font-normal text-fg-muted"> ({c.you})</span>;
   return (
-    <div className="space-y-6">
-      <WizardStepHeader title={t.title} description={t.description} />
-      {!isOwner && <p className="text-xs text-fg-muted">{t.readOnly}</p>}
-      <ul className="divide-y divide-line-subtle rounded-xl border border-line bg-surface">
-        <li className={row}>
-          <CrownMark kind="gold" className="text-xl" />
-          <div className="min-w-0 flex-1 basis-48">
-            <p className="font-semibold text-fg">
-              {formatMessage(t.owner, { name: nameOf(crowns.ownerId) })}
-              {isOwner && <span className="ml-2 text-2xs font-normal text-fg-muted">({c.you})</span>}
-            </p>
-            <p className="text-xs text-fg-muted">{t.ownerHint}</p>
-          </div>
-          {isOwner && others.length > 0 && (
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => setOpen('gold')}>
-              {t.pass}
-            </Button>
-          )}
-        </li>
-        <li className={row}>
-          <CrownMark kind="silver" className="text-xl" />
-          <div className="min-w-0 flex-1 basis-48">
-            <p className="font-semibold text-fg">
-              {deputyId ? formatMessage(t.deputy, { name: nameOf(deputyId) }) : t.none}
-              {deputyId === userId && <span className="ml-2 text-2xs font-normal text-fg-muted">({c.you})</span>}
-            </p>
-            <p className="text-xs text-fg-muted">{deputyId ? formatMessage(t.deputyHint, { days: CROWN_TERMS.deputy.absent }) : formatMessage(t.noneHint, { days: CROWN_TERMS.dm.absent })}</p>
-          </div>
-          {isOwner && others.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {deputyId && (
-                <Button size="sm" variant="ghost" busy={busy} onClick={() => void takeBack()}>
-                  {t.takeBack}
+    <section className="space-y-3" aria-labelledby="settings-crowns">
+      <h2 id="settings-crowns" className="realm-setup-heading">{t.title}</h2>
+      <p className="realm-setup-note">{t.description}</p>
+      {crowns.unread ? (
+        <Alert tone="warning">{crowns.unread}</Alert>
+      ) : (
+        <>
+          <ul className="realm-surface realm-setup-rows">
+            <li className="realm-setup-row">
+              <CrownMark kind="gold" className="text-xl" />
+              <div className="realm-setup-row__words">
+                <p className="realm-setup-label">
+                  {formatMessage(t.owner, { name: nameOf(crowns.ownerId) })}
+                  {isOwner && you}
+                </p>
+                <p className="realm-setup-hint">{t.ownerHint}</p>
+              </div>
+              {isOwner && others.length > 0 && (
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => setOpen('gold')}>
+                  {t.pass}
                 </Button>
               )}
-              {others.some((dm) => dm.id !== deputyId) && (
-                <Button size="sm" variant="secondary" disabled={busy} onClick={() => setOpen('silver')}>
+            </li>
+            <li className="realm-setup-row">
+              <CrownMark kind="silver" className="text-xl" />
+              <div className="realm-setup-row__words">
+                <p className="realm-setup-label">
+                  {deputyId ? formatMessage(t.deputy, { name: nameOf(deputyId) }) : t.none}
+                  {deputyId === userId && you}
+                </p>
+                <p className="realm-setup-hint">{deputyId ? formatMessage(t.deputyHint, { days: CROWN_TERMS.deputy.absent }) : formatMessage(t.noneHint, { days: CROWN_TERMS.dm.absent })}</p>
+              </div>
+              {isOwner && others.some((dm) => dm.id !== deputyId) && (
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => setOpen('silver')}>
                   {deputyId ? t.change : t.give}
                 </Button>
               )}
+            </li>
+          </ul>
+          {isOwner && deputyId && others.length > 0 && (
+            <div className="flex justify-end">
+              <Button size="sm" variant="ghost" busy={busy} onClick={() => void takeBack()}>
+                {t.takeBack}
+              </Button>
             </div>
           )}
-        </li>
-      </ul>
-      {isOwner && others.length === 0 && <Alert tone="info">{t.noDms}</Alert>}
+          {!isOwner && <p className="realm-setup-note">{t.readOnly}</p>}
+          {isOwner && others.length === 0 && <p className="realm-setup-note">{t.noDms}</p>}
+        </>
+      )}
 
       {open === 'gold' && (
         <PassCrownDialog
@@ -146,6 +143,6 @@ export default function StepCrowns({ campaignId, userId, crowns, dictionary, onP
           }}
         />
       )}
-    </div>
+    </section>
   );
 }

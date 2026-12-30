@@ -28,7 +28,7 @@ const { campaign, userRole, locale, title, current, countsItself, width = 'defau
 
 <CampaignWorkspaceLayout campaign={campaign} userRole={userRole} locale={locale} current={current} pageTitle={title} countsItself={countsItself} sidebarCollapsed>
   <!-- relative: absolutely positioned content (hidden inputs, popovers) stays in this scroll area -->
-  <div class="relative isolate h-full w-full overflow-y-auto select-text">
+  <div data-area-scroll class="relative isolate h-full w-full overflow-y-auto select-text">
     <div data-area-width={width} class:list={['mx-auto w-full', width === 'stage' ? 'px-3 py-3 sm:px-4 sm:py-4' : 'px-5 sm:px-6 lg:px-12 py-6 sm:py-8', width === 'wide' ? 'max-w-360' : width === 'stage' ? 'max-w-none' : 'max-w-5xl']}>
       <slot />
     </div>

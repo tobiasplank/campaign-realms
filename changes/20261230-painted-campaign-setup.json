@@ -1,0 +1,11 @@
+{
+  "parts": {
+    "dashboard": "minor",
+    "players": "patch",
+    "inventory": "patch",
+    "content": "patch",
+    "assistant": "patch",
+    "design-system": "patch"
+  },
+  "summary": "Create, join and set up a campaign on painted pages, with all settings on one page and their own places for coins and wear"
+}

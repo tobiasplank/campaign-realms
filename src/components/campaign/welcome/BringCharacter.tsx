@@ -7,9 +7,10 @@
 import { useEffect, useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
-import Icon from '../../base/Icon';
+import PictureRow from '../../base/PictureRow';
 import IdentityGate from '../../identity/IdentityGate';
 import PortraitImage from '../../character/PortraitImage';
+import '../../../styles/campaign-setup.css';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/dashboards';
@@ -36,6 +37,11 @@ interface BringCharacterProps {
 }
 
 type Action = 'add' | 'finish' | 'rekey';
+
+interface Failure {
+  message: string;
+  retry: () => void;
+}
 
 /** Only characters without a campaign are offered (see BringCharacter) */
 function actionFor(record: CharacterRecord): Action {
@@ -70,7 +76,7 @@ function Row({
   dictionary: TranslationDictionary;
   busy: string | null;
   setBusy: (id: string | null) => void;
-  onError: (message: string) => void;
+  onError: (failure: Failure | null) => void;
 }) {
   const t = dictionary.campaignWelcome.bring;
   const [card, setCard] = useState<CharacterCardSection | null>(null);
@@ -88,6 +94,7 @@ function Row({
 
   const bring = async () => {
     setBusy(record.id);
+    onError(null);
     try {
       const keys = await keysFor(campaign, identity, dictionary);
       const conformRules = toConformRules(rules, true);
@@ -105,57 +112,53 @@ function Row({
       window.location.assign(campaignPath(campaign.publicId));
     } catch (err) {
       console.error('[characters] Bringing a character failed:', err);
-      onError(err instanceof CharacterApiError && err.status !== 500 && err.status !== 422 ? err.message : t.failed);
+      onError({ message: err instanceof CharacterApiError && err.status !== 500 && err.status !== 422 ? err.message : t.failed, retry: () => void bring() });
       setBusy(null);
     }
   };
 
   const name = card?.name ?? dictionary.characters.card.unnamed;
+  const known = [card?.classLabel, card ? formatMessage(dictionary.characters.card.level, { level: card.level }) : null].filter(Boolean).join(' · ');
+  const detail = action === 'rekey' ? t.rekey : action === 'finish' ? t.draft : known;
+  const link = (href: string, label: string) => (
+    <a className="realm-btn realm-btn--ghost realm-btn--sm shrink-0" href={href} aria-label={`${label}: ${name}`}>
+      {label}
+    </a>
+  );
+  let end = link(characterPath(record.publicId), t.open);
+  if (action === 'finish') end = link(withCampaign(characterEditPath(record.publicId), campaign), t.finish);
+  if (action === 'add') {
+    end = (
+      <Button variant="ghost" size="sm" className="shrink-0" busy={busy === record.id} disabled={busy !== null} onClick={() => void bring()} aria-label={`${busy === record.id ? t.adding : t.add}: ${name}`}>
+        {busy === record.id ? t.adding : t.add}
+      </Button>
+    );
+  }
   return (
-    <li className="flex flex-wrap items-center gap-3 py-3">
-      <PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="w-10 h-10 shrink-0" />
-      <div className="min-w-0 flex-1">
-        <p className="font-semibold text-sm text-fg truncate">{name}</p>
-        <p className="text-xs text-fg-muted truncate">
-          {[card?.classLabel, card ? formatMessage(dictionary.characters.card.level, { level: card.level }) : null, record.status !== 'complete' ? t.draft : null]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
-      </div>
-      {action === 'rekey' && (
-        <a className="realm-btn realm-btn--ghost realm-btn--sm" href={characterPath(record.publicId)}>
-          {t.rekey}
-        </a>
-      )}
-      {action === 'finish' && (
-        <a className="realm-btn realm-btn--secondary realm-btn--sm" href={withCampaign(characterEditPath(record.publicId), campaign)}>
-          <Icon name="pencil" />
-          {t.finish}
-        </a>
-      )}
-      {action === 'add' && (
-        <Button variant="primary" size="sm" icon="plus" busy={busy === record.id} disabled={busy !== null} onClick={() => void bring()}>
-          {busy === record.id ? t.adding : t.add}
-        </Button>
-      )}
-    </li>
+    <PictureRow
+      picture={<PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt="" className="realm-picture-rows__picture" />}
+      name={name}
+      detail={detail}
+      end={end}
+    />
   );
 }
 
 export default function BringCharacter({ lang, userId, campaign, rules, records }: BringCharacterProps) {
   const dictionary = getTranslations(lang);
+  const t = dictionary.campaignWelcome.bring;
   const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<Failure | null>(null);
 
   // A character belongs to at most one campaign; characters of a campaign stay there
   const free = records.filter((record) => !record.campaignId);
-  if (free.length === 0) return <p className="text-xs text-fg-muted">{dictionary.campaignWelcome.bring.empty}</p>;
+  if (free.length === 0) return <p className="realm-setup-note">{t.empty}</p>;
 
   return (
     <IdentityGate userId={userId} labels={dictionary.identity} compact>
       {(identity) => (
         <div className="space-y-3">
-          <ul className="divide-y divide-line-subtle">
+          <ul className="realm-surface realm-list-rule realm-picture-rows">
             {free.map((record) => (
               <Row
                 key={record.id}
@@ -166,11 +169,24 @@ export default function BringCharacter({ lang, userId, campaign, rules, records 
                 dictionary={dictionary}
                 busy={busy}
                 setBusy={setBusy}
-                onError={setError}
+                onError={setFailure}
               />
             ))}
           </ul>
-          {error && <Alert tone="danger">{error}</Alert>}
+          <p className="realm-setup-hint">{t.text}</p>
+          {failure && (
+            <Alert
+              tone="danger"
+              title={t.failedTitle}
+              action={
+                <Button variant="ghost" size="sm" disabled={busy !== null} onClick={failure.retry}>
+                  {t.retry}
+                </Button>
+              }
+            >
+              {failure.message}
+            </Alert>
+          )}
         </div>
       )}
     </IdentityGate>
