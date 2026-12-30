@@ -36,37 +36,23 @@
   overflow-wrap: anywhere;
 }
 
-/* Right in the head of the page, upon its painting */
+/* Right in the head of the page: its row takes the room that search and buttons need */
+.realm-picture-actions:has(> .realm-table-head) {
+  flex: 1 1 20rem;
+}
+
 .realm-table-head {
   display: flex;
-  flex: 1 1 20rem;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 0.25rem 1rem;
-  max-width: 42rem;
 }
 
-.realm-table-head:empty {
-  display: none;
-}
-
-/* Beside the title the painting is at its brightest: one torn piece carries search and buttons, legible */
 @media (min-width: 40rem) {
-  .realm-table-head {
-    position: relative;
+  .realm-picture-actions:has(> .realm-table-head) {
     flex: 0 1 auto;
-    padding: 0.25rem 0.75rem;
-    isolation: isolate;
-  }
-
-  .realm-table-head::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: color-mix(in srgb, var(--realm-bg-panel) 90%, transparent);
-    clip-path: var(--realm-cut-panel);
+    max-width: 42rem;
   }
 }
 

@@ -60,6 +60,14 @@ it('keeps what acts apart from what is chosen and from deleting', () => {
 });
 
 describe('the built-in themes', () => {
+  it('keep what acts apart from what is chosen and from deleting', () => {
+    for (const [id, seed] of Object.entries(THEME_SEEDS)) for (const mode of MODES) {
+      const color = seedColors(seed, mode);
+      expect(distance(color.action, color.lamp), `${id} ${mode} chosen`).toBeGreaterThanOrEqual(0.07);
+      expect(distance(color.action, color.danger), `${id} ${mode} deleting`).toBeGreaterThanOrEqual(0.07);
+    }
+  });
+
   it('keep the colors chosen for them', () => {
     expect(seedColors(THEME_SEEDS['warm-coal'], 'dark')).toMatchObject({ ground: '#15110d', ink: '#f2eadb', lamp: '#e2b55c', action: '#eacba0', button: '#7c401c', 'switch-on': '#a65c2d', seal: '#a65c2d' });
     expect(seedColors(THEME_SEEDS['dark-wood'], 'light')).toMatchObject({ ground: '#f9edda', button: '#6b4816', seal: '#7d5617' });

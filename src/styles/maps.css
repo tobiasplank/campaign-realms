@@ -2,26 +2,18 @@
  * Overview of the maps: head, cards, folders and drafts (plan 20261221_plan_next_stage/09_maps_core.md).
  * An open map brings its own styles: maps.late.css.
  */
+/* In the head of the page: its row takes the room that search and button need */
+.realm-picture-actions:has(> .realm-maps-head) {
+  flex: 1 1 20rem;
+  max-width: 34rem;
+}
+
 .realm-maps-head {
   display: flex;
-  flex: 1 1 20rem;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 0.75rem 1.25rem;
-  max-width: 34rem;
-}
-
-/* The leaf of a field lets the painting of the page through: here one torn piece carries it, legible */
-.realm-maps-head .realm-search {
-  /* The torn edge would cut into the stroke below the words */
-  padding-bottom: 0.25rem;
-  background: color-mix(in srgb, var(--realm-bg-panel) 92%, transparent);
-  clip-path: var(--realm-cut-panel);
-}
-
-.realm-maps-head .realm-input {
-  border-image: none;
 }
 
 .realm-map-cards {

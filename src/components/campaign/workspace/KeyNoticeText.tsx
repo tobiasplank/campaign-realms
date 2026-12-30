@@ -73,7 +73,7 @@ function RestartKeys({ lang, userId, campaignId, broken }: Pick<KeyNoticeTextPro
 
 export default function KeyNoticeText({ lang, userId, campaignId, isDm, missing }: KeyNoticeTextProps) {
   return (
-    <div className="px-4 pt-4 sm:px-6">
+    <div data-workspace-notice className="shrink-0 px-4 pt-4 sm:px-6">
       <Alert tone={missing === 'waiting' ? 'info' : 'warning'}>
         {getTranslations(lang).keyNotice[missing]}
         {(missing === 'lost' || missing === 'broken') && isDm && <RestartKeys lang={lang} userId={userId} campaignId={campaignId} broken={missing === 'broken'} />}

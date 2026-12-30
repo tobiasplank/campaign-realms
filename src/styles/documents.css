@@ -241,8 +241,7 @@
 .realm-qp--wanted .realm-qp__cloth { height: 6em; width: 5.25em; margin: 0.6em auto; border: 2px solid #5d4426; background: #b89f6c; }
 
 /* ---------- The page in the new design ---------- */
-.realm-docs-head { display: flex; flex: 1 1 14rem; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.25rem 1rem; }
-.realm-docs-head:empty { display: none; }
+.realm-docs-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.25rem 1rem; }
 .realm-docs-heading { font-family: var(--font-serif); font-size: 1.5rem; font-weight: 500; line-height: 1.25; color: var(--realm-ink); }
 .realm-docs-desk { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 1.5rem 2rem; }
 /* What sticks to the bottom measures from the end of what scrolls, which is above the phone's bar */
@@ -254,6 +253,7 @@
 .realm-docs-thumb { display: grid; flex: none; place-items: center; width: 4.1rem; min-height: 3.4rem; zoom: 0.8; }
 .realm-docs-beside { display: grid; justify-items: center; gap: 1rem; min-width: 0; }
 .realm-docs-line-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; }
+.realm-docs-line-acts .realm-btn { padding-inline: 0.375rem; }
 /* The newest papers of a player, on phones */
 .realm-docs-lying { display: flex; justify-content: center; align-items: flex-start; gap: 0.8em; padding: 0.75rem 0 1rem; font-size: clamp(0.5rem, 2.5vw, 0.75rem); }
 .realm-docs-lying .realm-qp { flex: 0 1 auto; min-width: 0; }
@@ -305,6 +305,7 @@
   .realm-docs-save { column-gap: 0.25rem; padding-inline: 0.75rem; }
   .realm-docs-save .realm-btn--ghost { padding-inline: 0.375rem; }
   .realm-docs-save .realm-btn--primary { padding-inline: 1.125rem; }
+  .realm-picture-actions:has(> .realm-docs-head) { flex: 1 1 100%; }
   .realm-docs-head > *, .realm-docs-head .realm-btn--primary { width: 100%; }
 }
 @media (max-width: 68.74rem) {

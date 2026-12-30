@@ -27,5 +27,9 @@ const picture = AREA_PICTURES[area];
     {intro && <p class="text-fg">{intro}</p>}
     <slot />
   </div>
-  <slot name="actions" />
+  {Astro.slots.has('actions') && (
+    <div class="realm-picture-actions">
+      <slot name="actions" />
+    </div>
+  )}
 </header>

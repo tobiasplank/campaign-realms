@@ -1,4 +1,5 @@
 {
   "parts": { "encounters": "minor" },
-  "summary": "Choose who is surprised for a whole side or for single combatants when an encounter starts"
+  "summary": "Choose who is surprised for a whole side or for single combatants when an encounter starts",
+  "note": "20261230-who-is-surprised"
 }

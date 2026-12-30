@@ -400,7 +400,7 @@ svg.realm-crown * {
 /* A page with a painting begins under the header, the column does not */
 @media (min-width: 68.75rem) {
   .realm-workspace:has([data-head-picture]) .realm-sidebar {
-    padding-top: var(--realm-head-height);
+    padding-top: var(--realm-head-over);
   }
 
   /* Folded it lies upon the page, so the painting reaches the window's edge */
@@ -417,7 +417,7 @@ svg.realm-crown * {
   /* A soft veil behind its name, which would get lost in the trees */
   .realm-workspace:has([data-head-picture]) .realm-sidebar[data-collapsed="true"]::before {
     display: block;
-    background: radial-gradient(3rem 9rem at 100% calc(var(--realm-head-height) + 4rem), color-mix(in srgb, var(--realm-ground) 90%, transparent) 40%, transparent) no-repeat;
+    background: radial-gradient(3rem 9rem at 100% calc(var(--realm-head-over) + 4rem), color-mix(in srgb, var(--realm-ground) 90%, transparent) 40%, transparent) no-repeat;
   }
 
   .realm-workspace:has([data-head-picture]) .realm-sidebar[data-collapsed="true"] .realm-sidebar__rail {
