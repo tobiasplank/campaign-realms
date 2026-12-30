@@ -29,7 +29,7 @@ export default function PortraitChoice({ data, update, content, labels, t: tw, d
   // A painted portrait of another species, chosen in the gallery, shows as its own choice
   const foreign = !data.portrait && data.art && !painted.some((id) => id === data.art) ? portraitArt(data.art) : null;
   const option = (id: ArtId, label: string, checked: boolean) => (
-    <button key={id} type="button" role="radio" aria-checked={checked} aria-label={label} className="realm-portrait-choice" onClick={() => choose(id)}>
+    <button key={id} type="button" role="radio" aria-checked={checked} aria-label={label} className={`realm-portrait-choice ${checked ? 'realm-chosen' : ''}`} onClick={() => choose(id)}>
       <ArtPicture id={id} />
     </button>
   );
@@ -43,7 +43,7 @@ export default function PortraitChoice({ data, update, content, labels, t: tw, d
       {(painted.length > 0 || foreign || data.portrait) && (
         <div role="radiogroup" aria-label={t.portraitTitle} className="realm-portrait-choices">
           {data.portrait && (
-            <button type="button" role="radio" aria-checked aria-label={t.portraitOwn} className="realm-portrait-choice" onClick={upload.open}>
+            <button type="button" role="radio" aria-checked aria-label={t.portraitOwn} className="realm-portrait-choice realm-chosen" onClick={upload.open}>
               <PortraitImage portrait={data.portrait} alt={formatMessage(dictionary.characters.card.portraitAlt, { name: data.name })} className="realm-art" />
             </button>
           )}

@@ -201,6 +201,7 @@ export function BuildIssues({
   issueTarget,
   stepLabels,
   goTo,
+  missingName,
 }: {
   issues: Issue[];
   labels: RulesLabels;
@@ -208,6 +209,8 @@ export function BuildIssues({
   issueTarget: BuildSteps['issueTarget'];
   stepLabels: ReadonlyMap<string, string>;
   goTo: (key: string) => void;
+  /** Says that the name is missing, which the rules don't ask for */
+  missingName?: string;
 }) {
   const open = issues.filter((issue) => issue.severity !== 'warning');
   const warnings = issues.filter((issue) => issue.severity === 'warning');
@@ -220,6 +223,7 @@ export function BuildIssues({
         return [`${message}|${target.selector ?? target.step}`, { message, target }] as const;
       }),
     ).values(),
+    ...(missingName ? [{ message: missingName, target: { step: 'details', selector: null } }] : []),
   ];
   const hints = [...new Set(warnings.map(labels.issue))];
   return (

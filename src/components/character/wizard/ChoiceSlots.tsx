@@ -17,6 +17,7 @@ import DetailDrawer from '../../base/DetailDrawer';
 import NumberStepper from '../../base/NumberStepper';
 import { useWizardFilter, WizardSearchAll } from '../../base/wizard/WizardSearch';
 import RulesText from '../../base/RulesText';
+import { compareLabels } from '../../../lib/ui/collate';
 import { formatMessage } from '../../../lib/ui/format';
 import { maxPicksOf, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import { abilityScoresBefore, SCORE_MAX } from '../../../lib/rules/srd521/abilities';
@@ -53,6 +54,9 @@ const equipmentOf = (resolved: ResolvedBuild, slot: ChoiceSlot, value: string): 
   (slot.source === 'class' ? resolved.classEntry : resolved.background)?.data.startingEquipment.find(({ key }) => key === value) ?? null;
 
 const count = (picks: string[], value: string) => picks.filter((pick) => pick === value).length;
+
+/** Kinds whose options stand in the order of their names; the others keep the order of the rules */
+const BY_NAME: ReadonlySet<ChoiceSlot['kind']> = new Set(['skill', 'tool', 'language', 'item', 'weapon-mastery', 'feat']);
 
 export default function ChoiceSlots(props: ChoiceSlotsProps) {
   const { slots, data, update, resolved, content, labels, t, dictionary, kept } = props;
@@ -107,7 +111,8 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
         const picks = resolved.picks.get(slot.id) ?? [];
         const title = labels.slotTitle(slot);
         const titleHit = !filter.active || filter.matches([title]);
-        const shownOptions = titleHit ? (slot.options ?? []) : (slot.options ?? []).filter((value) => filter.matches(optionTexts(slot, value)));
+        const matching = titleHit ? (slot.options ?? []) : (slot.options ?? []).filter((value) => filter.matches(optionTexts(slot, value)));
+        const shownOptions = BY_NAME.has(slot.kind) ? [...matching].sort((a, b) => compareLabels(labels.pick(slot, a, resolved), labels.pick(slot, b, resolved))) : matching;
         if (!titleHit && shownOptions.length === 0) return null;
         if (slot.options === null) {
           return (

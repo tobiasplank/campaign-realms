@@ -38,12 +38,10 @@ interface SoFarProps {
   npc?: boolean;
   /** The step names the values itself: facts stand here instead */
   facts?: boolean;
-  /** What to do next */
-  next?: string | null;
   children?: ReactNode;
 }
 
-export default function SoFar({ data, resolved, sheet, labels, dictionary, npc, facts = false, next, children }: SoFarProps) {
+export default function SoFar({ data, resolved, sheet, labels, dictionary, npc, facts = false, children }: SoFarProps) {
   const t = dictionary.characterWizard;
   const { alignment, abilities, level } = data.build;
   const line = [labels.text(resolved.species?.name), labels.classes(resolved.classes.map((cls) => ({ ref: cls.entry.ref, level: cls.level }))), resolved.classEntry && formatMessage(t.preview.level, { level })].filter(Boolean).join(', ');
@@ -60,7 +58,6 @@ export default function SoFar({ data, resolved, sheet, labels, dictionary, npc, 
         </div>
         <p className={`mt-3 font-serif text-2xl leading-tight font-medium break-words ${name ? 'text-heading' : 'text-fg-secondary'}`}>{name || t.preview.unnamed}</p>
         <p className="text-sm text-fg-secondary">{line || t.preview.empty}</p>
-        {next && line && <p className="mt-1 text-sm text-fg">{formatMessage(t.preview.next, { task: next })}</p>}
       </div>
       {children}
       {facts ? (

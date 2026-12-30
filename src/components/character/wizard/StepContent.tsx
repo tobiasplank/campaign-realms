@@ -14,6 +14,7 @@ import { entryArt, speciesPortraits } from '../../../lib/art';
 import { WizardSearchHit } from '../../base/wizard/WizardSearch';
 import SegmentedControl from '../../base/SegmentedControl';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
+import { compareLabels } from '../../../lib/ui/collate';
 import { formatMessage } from '../../../lib/ui/format';
 import Alert from '../../base/Alert';
 import SelectField from '../../base/SelectField';
@@ -32,10 +33,11 @@ import type { CharacterBuild, ChoiceSlot, HitPointMethod, Issue, MulticlassLevel
 import ChoiceSlots from './ChoiceSlots';
 import { ChoiceFacts, ChoiceHead, ChoiceList, ChoiceRow, ChoiceTile, ChoiceTiles, Dots } from './choice';
 import { optionPictures, thingPicture, useOptionPictures } from './optionPictures';
-import { trainingLabel } from '../labels';
+import { trainingLabel, type RulesLabels } from '../labels';
 import { SCHOOL_ICONS } from '../schoolIcons';
 import { teaser } from '../../../lib/srd/teaser';
 import type { StepProps } from './types';
+import type { LocalizedText } from '../../../lib/srd/content';
 import { useRollStream } from '../../play/RollStream';
 import { diceFormula } from '../../../lib/campaign/rollAnnounce';
 import { formatMeasure } from '../../../lib/ui/units';
@@ -54,6 +56,10 @@ export const rollDie = (sides: number) => {
 function withoutChoices(build: CharacterBuild, prefix: string): CharacterBuild['choices'] {
   return Object.fromEntries(Object.entries(build.choices).filter(([id]) => !id.startsWith(prefix)));
 }
+
+/** In the order of the names a reader sees, not of the English ones */
+const byName = <T extends { name: LocalizedText }>(entries: readonly T[], labels: RulesLabels): T[] =>
+  [...entries].sort((a, b) => compareLabels(labels.text(a.name), labels.text(b.name)));
 
 interface StepClassProps extends StepProps {
   /** Highest starting level (the campaign's limit, or the rules maximum) */
@@ -134,7 +140,7 @@ export function StepClass(props: StepClassProps) {
   const firstLevels = initialClassLevel(build);
   const showMulticlass = Boolean(build.class) && (further.length > 0 || (!levelLocked && allowMulticlass && build.level > 1));
   const takenRefs = new Set([build.class, ...further.map((entry) => entry.class)]);
-  const available = content.list('class').filter((entry) => !takenRefs.has(entry.ref));
+  const available = byName(content.list('class'), labels).filter((entry) => !takenRefs.has(entry.ref));
   const primaryOf = (ref: string) => content.get('class', ref)?.data.primaryAbilities;
   const primaryText = (ref: string) => {
     const primary = primaryOf(ref);
@@ -153,7 +159,7 @@ export function StepClass(props: StepClassProps) {
     <div className="space-y-8">
       <WizardStepHeader title={t.classStep.title} description={t.classStep.text} />
       <ChoiceTiles label={t.classStep.title} role="radio">
-        {content.list('class').map((entry) => {
+        {byName(content.list('class'), labels).map((entry) => {
           const { hitDie: die, primaryAbilities: primary, savingThrows } = entry.data;
           return (
             <WizardSearchHit key={entry.ref} texts={[...Object.values(entry.name), ...primary.abilities.map(labels.ability), ...savingThrows.map(labels.ability)]}>
@@ -504,7 +510,7 @@ export function StepBackground(props: StepProps) {
     update({ build: { ...data.build, background: ref, backgroundBonus: {}, choices: withoutChoices(data.build, 'background.') } });
   };
   const slots = resolved.slots.filter((slot) => slot.source === 'background');
-  const backgrounds = content.list('background');
+  const backgrounds = byName(content.list('background'), labels);
   const picture = optionPictures(useOptionPictures(), content, 'background', backgrounds.map(({ ref }) => ref));
   return (
     <div className="space-y-6">
@@ -554,7 +560,7 @@ export function StepSpecies(props: StepProps) {
     <div className="space-y-8">
       <WizardStepHeader title={t.speciesStep.title} description={t.speciesStep.text} />
       <ChoiceTiles label={t.speciesStep.title} role="radio">
-        {content.list('species').map((entry) => {
+        {byName(content.list('species'), labels).map((entry) => {
           const art = entryArt('species', entry.ref);
           return (
             <WizardSearchHit key={entry.ref} texts={Object.values(entry.name)}>
