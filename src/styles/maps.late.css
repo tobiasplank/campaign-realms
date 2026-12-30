@@ -32,6 +32,33 @@
   outline-offset: -3px;
 }
 
+/*
+ * Where the map stands beside others it lies in a frame of parchment with a
+ * torn edge; its own sheet goes over into it when it is smaller than that.
+ */
+@media (min-width: 40rem) {
+  .realm-map-head .realm-map-head__line--phone {
+    display: none;
+  }
+
+  .realm-map {
+    background: url('/maps/parchment.webp') center / 30rem;
+    clip-path: var(--realm-cut-panel);
+  }
+
+  .realm-map__screen {
+    inset: 12px;
+  }
+
+  .realm-map__screen::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    box-shadow: inset 0 0 14px 2px color-mix(in srgb, var(--realm-map-name-rim) 85%, transparent);
+    pointer-events: none;
+  }
+}
+
 .realm-map__canvas {
   position: absolute;
   inset: 0;
@@ -141,11 +168,11 @@
   z-index: 10;
   display: flex;
   flex-direction: column;
-  padding: var(--realm-head-height) 1.5rem calc(1.25rem + var(--realm-bottom-inset));
+  padding: var(--realm-head-height) 1.5rem 1.25rem;
   background: var(--realm-ground);
 }
 
-/* The bar of the phone lies below the page already */
+/* The workspace keeps the bar of the phone clear (campaign.css), so nothing in here does it again */
 .realm-map-page > * {
   --realm-bottom-inset: 0px;
 }
@@ -547,7 +574,7 @@
   }
 
   .realm-map-page {
-    padding: 0 0 var(--realm-bottom-inset);
+    padding: 0;
   }
 
   .realm-map-top {
@@ -594,7 +621,7 @@
   .realm-map-tools {
     position: absolute;
     right: 0.5rem;
-    bottom: calc(0.375rem + 4.5rem + env(safe-area-inset-bottom));
+    bottom: 0.375rem;
     left: 0.5rem;
     z-index: 3;
     flex-wrap: nowrap;
@@ -697,7 +724,7 @@
 
 .realm-map__notes {
   position: absolute;
-  top: 5rem;
+  top: 1.25rem;
   left: 50%;
   z-index: 4;
   display: grid;
@@ -1055,6 +1082,8 @@
   top: 0.75rem;
   left: 50%;
   gap: 0.75rem;
+  /* Standing in the middle would leave it half the map */
+  width: max-content;
   max-width: calc(100% - 1.5rem);
   padding: 0.375rem 1rem;
   transform: translateX(-50%);

@@ -108,7 +108,7 @@ export default function FigurePanel({ lang, access, isDm, faces, tokens, placing
             />
           </div>
           {tokens.length > 1 && (
-            <Button variant="ghost" icon="check-check" onClick={onChoosing}>
+            <Button variant="ghost" icon="check-check" className="self-start justify-self-start" onClick={onChoosing}>
               {t.panel.several}
             </Button>
           )}

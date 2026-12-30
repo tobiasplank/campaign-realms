@@ -133,9 +133,11 @@ export default function GridPanel({ lang, drawn, fogged, zoom, settings, busy, o
                 <SegmentedControl label={t.lines} value={grid.color} onChange={(color) => settings.change({ color })} options={GRID_COLORS.map((color) => ({ value: color, label: t[color] }))} />
               </div>
               <Slider label={t.strength} steps={STRENGTHS} value={grid.opacity} text={(percent) => formatMessage(t.percent, { percent })} onChange={(opacity) => settings.change({ opacity })} />
-              <Checkbox label={t.dashed} checked={grid.dashed === true} onChange={(on) => settings.change({ dashed: on || undefined })} />
-              {squares && <Toggle label={t.exact} description={t.exactHint} checked={grid.exact === true} onChange={(on) => settings.change({ exact: on || undefined })} />}
-              <Toggle label={t.shown} description={fogged ? t.shownHintFog : t.shownHint} checked={grid.shown} onChange={(shown) => settings.change({ shown })} />
+              <div className="realm-surface space-y-3 px-4 py-3">
+                <Checkbox label={t.dashed} checked={grid.dashed === true} onChange={(on) => settings.change({ dashed: on || undefined })} />
+                {squares && <Toggle label={t.exact} description={t.exactHint} checked={grid.exact === true} onChange={(on) => settings.change({ exact: on || undefined })} />}
+                <Toggle label={t.shown} description={fogged ? t.shownHintFog : t.shownHint} checked={grid.shown} onChange={(shown) => settings.change({ shown })} />
+              </div>
             </>
           )}
           <div className="flex justify-end gap-2">

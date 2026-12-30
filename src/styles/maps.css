@@ -12,6 +12,11 @@
   max-width: 34rem;
 }
 
+/* Legible upon the painting of the page */
+.realm-maps-head .realm-input {
+  background-color: color-mix(in srgb, var(--realm-bg-panel) 90%, transparent);
+}
+
 .realm-map-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));

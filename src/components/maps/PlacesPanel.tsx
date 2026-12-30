@@ -42,7 +42,7 @@ export default function PlacesPanel({ lang, places, onShow, onAdd, names, onName
         </ul>
       )}
       {onAdd && (
-        <Button variant="ghost" icon="plus" onClick={onAdd}>
+        <Button variant="ghost" icon="plus" className="self-start justify-self-start" onClick={onAdd}>
           {t.placeAdd}
         </Button>
       )}

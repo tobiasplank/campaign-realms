@@ -42,7 +42,7 @@ export default function MapPage({ ref, back, trail, title, line, phoneLine, tool
             {trail}
             {title !== undefined && <h2 className="realm-map-head__title">{title}</h2>}
             {line && <div className="realm-map-head__line">{line}</div>}
-            {phoneLine && <p className="realm-map-head__line sm:hidden">{phoneLine}</p>}
+            {phoneLine && <p className="realm-map-head__line realm-map-head__line--phone">{phoneLine}</p>}
           </div>
         </header>
         {tools && <div className="realm-map-tools">{tools}</div>}
