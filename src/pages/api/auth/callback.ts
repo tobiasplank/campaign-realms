@@ -12,6 +12,8 @@ import { createSupabaseExchangeClient, createSupabaseServiceClient } from '../..
 import { readProfileFlags } from '../../../lib/auth/profileFlags';
 import { getSystemSettings } from '../../../lib/settings';
 import { MFA_CHALLENGE_PATH } from '../../../lib/auth/mfaGate';
+import { noteEvent } from '../../../lib/auth/accountEvents';
+import { connectedProvider } from '../../../lib/auth/newProvider';
 import { continueSignIn } from '../../../lib/auth/signInAttempt';
 import { noteSignIn } from '../../../lib/auth/devices';
 import { errorCode } from '../../../lib/api/errors';
@@ -45,6 +47,7 @@ export const GET: APIRoute = async (context) => {
           await exchange.auth.signOut({ scope: 'local' });
           return fail('authDisabled');
         }
+        if (connectedProvider(data.user, Date.now())) await noteEvent(context, data.user.id, 'providerConnected');
         const signIn = await continueSignIn(context, data.user, data.session);
         if (signIn.step === 'refused') return fail(signIn.problem);
         if (signIn.step === 'code') return redirect(`${MFA_CHALLENGE_PATH}?redirect=${encodeURIComponent(afterLoginPath(next))}`, 302);

@@ -2,7 +2,8 @@
 /**
  * Name, username and mail address (api/user/profile.ts). A new address asks
  * for the password and counts once both links are opened: until then the page
- * says so in place of the form.
+ * says so in place of the form, after a reload below it. Another address
+ * replaces the waiting one, whose links then no longer count.
  */
 import Alert from '../base/Alert.astro';
 import Button from '../base/Button.astro';
@@ -14,9 +15,11 @@ import '../../styles/settings.css';
 
 interface Props {
   user: { username?: string; displayName?: string; email?: string };
+  /** A new address whose links still wait */
+  pendingEmail?: string | null;
 }
 
-const { user } = Astro.props;
+const { user, pendingEmail } = Astro.props;
 const { t, locale } = Astro.locals;
 const { settings } = getTranslations(locale);
 const texts = messagesAttribute({ ...settings.profile.errors, saved: settings.profile.saved, sent: settings.profile.pending.sent, networkError: settings.networkError });
@@ -37,7 +40,7 @@ const texts = messagesAttribute({ ...settings.profile.errors, saved: settings.pr
   </div>
 </form>
 
-<section id="profile-pending" hidden>
+<section id="profile-pending" hidden={!pendingEmail}>
   <h3 class="font-serif text-2xl font-semibold" tabindex="-1">{t('settings.profile.pending.title')}</h3>
   <p class="mt-1 mb-4">{t('settings.profile.pending.text')}</p>
   <ul class="realm-surface realm-list-rule realm-settings-rows">
@@ -46,14 +49,18 @@ const texts = messagesAttribute({ ...settings.profile.errors, saved: settings.pr
       <Icon name="mail" size="1.25rem" />
     </li>
     <li>
-      <span class="realm-settings-rows__words"><span data-new-address></span><span class="realm-settings-rows__detail">{t('settings.profile.pending.next')}</span></span>
+      <span class="realm-settings-rows__words"><span data-new-address>{pendingEmail}</span><span class="realm-settings-rows__detail">{t('settings.profile.pending.next')}</span></span>
       <Icon name="mail" size="1.25rem" />
     </li>
   </ul>
+  <div id="profile-again-field" class="mt-4" hidden={!pendingEmail}>
+    <Input id="profile-again-password" name="againPassword" type="password" label={t('settings.profile.password')} hint={t('settings.profile.pending.passwordHint')} autocomplete="current-password" />
+  </div>
   <Alert id="profile-pending-alert" class="mt-4" hidden />
   <div class="realm-settings__ways">
-    <Button id="profile-again" loadingLabel={t('settings.profile.pending.sending')}>{t('settings.profile.pending.again')}</Button>
-    <a href="/settings/profile" class="realm-btn realm-btn--ghost">{t('settings.profile.pending.back')}</a>
+    <Button id="profile-again" variant={pendingEmail ? 'ghost' : 'primary'} loadingLabel={t('settings.profile.pending.sending')}>{t('settings.profile.pending.again')}</Button>
+    <Button id="profile-other" variant="ghost">{t('settings.profile.pending.other')}</Button>
+    <a id="profile-back" href="/settings/profile" class="realm-btn realm-btn--ghost" hidden={!!pendingEmail}>{t('settings.profile.pending.back')}</a>
   </div>
 </section>
 

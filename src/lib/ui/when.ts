@@ -33,5 +33,9 @@ export function dayWords(at: Date, now: Date, locale: string, timeZone?: string)
   return new Intl.DateTimeFormat(locale, { timeZone, day: 'numeric', month: 'short', ...(year(at) === year(now) ? {} : { year: 'numeric' }) }).format(at);
 }
 
+/** "Today, 21:06": the day as above with the time */
+export const dayTimeWords = (at: Date, now: Date, locale: string, timeZone?: string): string =>
+  `${dayWords(at, now, locale, timeZone)}, ${new Intl.DateTimeFormat(locale, { timeZone, timeStyle: 'short' }).format(at)}`;
+
 /** Day and time */
 export const momentWords = (at: Date, locale: string, timeZone?: string): string => new Intl.DateTimeFormat(locale, { timeZone, dateStyle: 'medium', timeStyle: 'short' }).format(at);

@@ -7,6 +7,7 @@
 import type { AstroCookies } from 'astro';
 import { defineMiddleware, sequence } from 'astro:middleware';
 import { createSupabaseServerClient, createSupabaseServiceClient, dropSessionCookies, extendSessionCookies, keepSessionCookies, refusedByService, sentAccessToken } from './lib/supabase';
+import { pendingAddressOf } from './lib/auth/pendingAddress';
 import { describeSession, hasRunOut, noteRanOut } from './lib/auth/confirmedSessions';
 import { readProfileFlags } from './lib/auth/profileFlags';
 import { ACCOUNT_CHANGED_CODE, ACCOUNT_CHANGED_HEADER, ACCOUNT_HEADER, refusesAccount } from './lib/auth/accountGuard';
@@ -69,6 +70,7 @@ const guard = defineMiddleware(async (context, next) => {
   let user: {
     id: string;
     email?: string;
+    pendingEmail?: string | null;
     username?: string;
     displayName?: string;
     avatarUrl?: string;
@@ -169,6 +171,7 @@ const guard = defineMiddleware(async (context, next) => {
       user = {
         id: authUser.id,
         email: authUser.email,
+        pendingEmail: pendingAddressOf(authUser, Date.now()),
         username: username || authUser.email?.split('@')[0],
         displayName: displayName || username || authUser.email?.split('@')[0] || 'Adventurer',
         avatarUrl,

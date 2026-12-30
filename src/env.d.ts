@@ -28,6 +28,8 @@ declare namespace App {
     user: {
       id: string;
       email?: string;
+      /** The new address while its links wait to be opened (src/lib/auth/pendingAddress.ts) */
+      pendingEmail?: string | null;
       username?: string;
       displayName?: string;
       avatarUrl?: string;
