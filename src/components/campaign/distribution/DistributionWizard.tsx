@@ -1505,7 +1505,6 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     <Wizard
       title={leaderParty ? formatMessage(t.leaderTitle, { party: parties.nameOf(leaderParty.name) }) : t.wizardTitle}
       subtitle={leaderPartyId ? t.leaderSubtitle : t.wizardSubtitle}
-      icon="package"
       steps={steps}
       data={data}
       onUpdate={update}

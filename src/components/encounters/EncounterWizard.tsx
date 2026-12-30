@@ -403,7 +403,6 @@ export default function EncounterWizard(props: EncounterWizardProps) {
     <Wizard<WizardData>
       title={mode === 'quick' ? t.quickTitle : props.editing ? t.editTitle : t.newTitle}
       subtitle={mode === 'quick' ? w.quickSubtitle : w.subtitle}
-      icon="swords"
       steps={steps}
       data={data}
       onUpdate={update}
