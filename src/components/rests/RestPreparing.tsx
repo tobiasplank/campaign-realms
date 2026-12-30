@@ -32,6 +32,7 @@ import { crossesMidnight, dateText, spanText, type RestDates } from './restTime'
 import type { RestWindowProps } from './RestWindow';
 import TimeQuestion from './TimeQuestion';
 import { useRestLead } from './useRestLead';
+import { useStartFocus } from './useStartFocus';
 import type { RestPerson } from './useRestPeople';
 
 interface RestPreparingProps extends Pick<RestWindowProps, 'lang' | 'campaignId' | 'keys' | 'identity' | 'isDm' | 'own' | 'fights' | 'onReload'> {
@@ -51,6 +52,7 @@ export default function RestPreparing({ lang, campaignId, keys, identity, isDm, 
   const lead = useRestLead({ campaignId, keys, rest, onFailed: (changed) => onFailed(changed ? new RestChanged() : new Error('revise')), onSilence: () => showToast(t.startSilent, 'warning') });
   const { plan } = lead;
   const fighting = useRunningFight(isDm && fights ? campaignId : null, identity).loaded?.encounter != null;
+  const begin = useStartFocus<HTMLDivElement>();
   const [asking, setAsking] = useState(false);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -147,7 +149,7 @@ export default function RestPreparing({ lang, campaignId, keys, identity, isDm, 
 
   return (
     <Dialog open={open} size="lg" title={title} description={next ? t.intoNextDay : t.dayParts[dayPartOf(plan.from.time)]} onClose={onClose} closeLabel={t.close}>
-      <div className="space-y-5">
+      <div ref={begin} tabIndex={-1} className="space-y-5 outline-none">
         <DayBar now={plan.from.time} minutes={asking || !kind ? 0 : plan.minutes} next={next} onDay={setNext} onChangeNow={isDm && !asking ? () => setAsking(true) : undefined} rest={kind ? `${t.kinds[kind]}: ${span}` : span} t={t} />
         {asking ? (
           <TimeQuestion time={plan.from.time} busy={busy} onAnswer={(time) => void answer(time)} onBack={() => setAsking(false)} t={t} />

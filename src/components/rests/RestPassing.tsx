@@ -128,7 +128,7 @@ export default function RestPassing({ rest, people, dates, onNextDay, onDone, t 
           })}
         </ul>
       </div>
-      <p className="text-center">
+      <p className="realm-passing__go">
         <Button variant={over ? 'primary' : 'ghost'} className={over ? 'w-full max-w-80' : undefined} onClick={() => (over ? onDone() : setOver(true))}>
           {over ? t.onward : t.skip}
         </Button>

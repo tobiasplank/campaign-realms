@@ -31,6 +31,7 @@ import RestRoster from './RestRoster';
 import { dateText, restEnd, spanText } from './restTime';
 import TimeQuestion from './TimeQuestion';
 import { useRestPeople } from './useRestPeople';
+import { useStartFocus } from './useStartFocus';
 import styles from '../../styles/rest.late.css?url';
 
 export { styles };
@@ -80,6 +81,7 @@ export default function RestWindow(props: RestWindowProps) {
   const [recovered, setRecovered] = useState(0);
   const [recoveries, setRecoveries] = useState<Readonly<Record<string, Recovery>>>({});
   const started = rest?.startedAt != null;
+  const begin = useStartFocus<HTMLDivElement>(!rest || started);
   const dates = useMemo(() => ({ calendar: calendar?.payload ?? null, formats: dictionary.calendar.formats }), [calendar, dictionary]);
 
   const failed = useCallback(
@@ -156,6 +158,7 @@ export default function RestWindow(props: RestWindowProps) {
     <>
       {links}
       <Dialog open={!closed} size="lg" title={(started && (passed || turned) ? after : day) ?? t.title} description={started && rest ? spanText(rest.plan, dates, lang, t) : known === undefined ? t.noTimeYet : t.dayParts[dayPartOf(known)]} onClose={close} closeLabel={t.close}>
+        <div ref={begin} tabIndex={-1} className="outline-none">
         {!rest ? (
           clock !== undefined && known === undefined && isDm && <TimeQuestion time={null} busy={busy} onAnswer={(time) => void answerFirst(time)} t={t} />
         ) : !passed ? (
@@ -198,6 +201,7 @@ export default function RestWindow(props: RestWindowProps) {
             </p>
           </>
         )}
+        </div>
       </Dialog>
     </>
   );

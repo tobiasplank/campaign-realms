@@ -23,6 +23,8 @@ import { localDice } from '../../lib/play/dice';
 import { currentHp, spendHitDice, spentHitDice } from '../../lib/play/state';
 import type { RestGains } from '../../lib/rests/gains';
 import type { OpenRest } from '../../lib/rests/openRest';
+import { resolveBuild } from '../../lib/rules/srd521/choices';
+import { restSwapSlots } from '../../lib/rules/srd521/restChoices';
 import { endRestDice } from '../../lib/rests/take';
 import { restFor } from '../../lib/rests/texts';
 import { localize } from '../../lib/srd/content';
@@ -59,7 +61,8 @@ export default function RestRecovery(props: RestRecoveryProps) {
   const { linked = null, play = null } = recovery ?? {};
   const holds = play !== null && play.state.groupRest?.id === rest.id;
   const dice = holds && play.state.groupRest?.dice === true;
-  const chooses = holds && play.state.restWindow?.rest === length;
+  const slots = useMemo(() => (linked && length ? restSwapSlots(resolveBuild(linked.derived.build, linked.derived.content), linked.derived.content, length) : []), [linked, length]);
+  const chooses = holds && play.state.restWindow?.rest === length && slots.length > 0;
   return (
     <div className="mx-auto max-w-xl space-y-5">
       <div className="flex items-center gap-4">
@@ -82,7 +85,7 @@ export default function RestRecovery(props: RestRecoveryProps) {
       {chooses && (
         <p className="flex items-start gap-2 text-sm text-fg-secondary">
           <Icon name="info" className="mt-0.5 shrink-0 text-gold" />
-          {t.after.choose}
+          {slots.some(({ slot }) => slot.kind === 'spell') ? t.after.choose : t.after.chooseOther}
         </p>
       )}
       {!dice && (

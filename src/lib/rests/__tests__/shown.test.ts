@@ -47,7 +47,7 @@ describe('words of a rest', () => {
     expect(german(wounded, 60)).toContain(`3`);
     expect(german(wounded, 60)).toContain('W8 + 2');
     const long = german(wounded, 480);
-    for (const part of ['13', '3 Zauberplätze', 'Stab']) expect(long).toContain(part);
+    for (const part of ['13', '3\u00a0Zauberplätze', 'Stab']) expect(long).toContain(part);
     expect(long).not.toMatch(/[{}]/);
     expect(gainText(wounded, 480, 'en', en.rests, en.characters.rolls)).toContain('Wand');
   });
