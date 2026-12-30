@@ -1,4 +1,4 @@
 {
-  "parts": { "character-sheet": "minor", "inventory": "minor", "design-system": "patch" },
+  "parts": { "character-sheet": "minor", "inventory": "minor", "design-system": "patch", "rules-engine": "patch" },
   "summary": "Open values, weapons, rests, repairs and conditions in windows that say what to do next, and read every roll in a card with its dice"
 }
