@@ -15,7 +15,6 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type R
 import ActionMenu from '../../base/ActionMenu';
 import { later } from '../../base/Later';
 import { KeptArea, PlaceholderBar } from '../../base/Placeholder';
-import UserAvatar from '../../base/UserAvatar';
 import UnlockNotice from '../../identity/UnlockNotice';
 import PortraitImage from '../../character/PortraitImage';
 import { getTranslations, type Locale } from '../../../i18n';
@@ -23,6 +22,7 @@ import '../../../i18n/parts/campaign';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/dashboards';
 import '../../../i18n/parts/identity';
+import '../../../i18n/parts/logs';
 import '../../../i18n/parts/npcs';
 import '../../../i18n/parts/players';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -152,13 +152,15 @@ function GroupZone({ props, note, running = false, dictionary, children }: { pro
       {label}
     </a>
   );
+  const bring = props.canBring && (props.isDm || props.own.length > 0);
   return (
     <OverviewZone
       title={hasOwnZone(props) ? t.withYou : t.heading}
       note={note}
+      acts={bring ? 'below' : undefined}
       actions={
         <>
-          {props.canBring && (props.isDm || props.own.length > 0) && link(campaignWelcomePath(props.campaignPublicId), t.bring)}
+          {bring && link(campaignWelcomePath(props.campaignPublicId), t.bring)}
           {running && props.isDm ? link(`${players}/distribute`, t.distribute) : link(`${players}?tab=characters`, props.isDm ? t.manage : t.showAll)}
         </>
       }
@@ -336,7 +338,7 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
     );
   };
   /** DM roles know who is there: "Ylva, online", "Ylva, 2 hours ago" */
-  const presence = (line: PlayerReadiness, name: string) => `${name}, ${line.online ? t.readiness.online : line.lastSeen ? ago(props.lang, line.lastSeen) : t.readiness.neverSeen}`;
+  const seen = (line: PlayerReadiness) => (line.online ? t.readiness.online : line.lastSeen ? ago(props.lang, line.lastSeen) : t.readiness.neverSeen);
   const why = (line: PlayerReadiness, name: string) => (!line.ready && showReasons ? { onWhy: () => showReasons(line.userId), whyLabel: formatMessage(t.readiness.showReasons, { name }) } : {});
 
   const member = (row: Row) => {
@@ -351,7 +353,7 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
         hrefLabel={`${nameOf(row)}: ${dictionary.characters.card.open}`}
         line={describe(row)}
         vital={running ? vitals.get(row.id) : undefined}
-        owner={line && row.ownerName && !row.reserve ? presence(line, row.ownerName) : owner}
+        owner={line && row.ownerName && !row.reserve ? `${row.ownerName}, ${seen(line)}` : owner}
         online={line && !row.reserve ? line.online === true : undefined}
         {...(line?.character?.id === row.id ? why(line, row.ownerName ?? nameOf(row)) : {})}
         extra={extra(row)}
@@ -395,10 +397,10 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
                   return (
                     <GroupMember
                       key={line.userId}
-                      picture={<UserAvatar src={player?.avatarUrl} name={name} size="md" />}
+                      picture={player?.avatarUrl ? <img src={player.avatarUrl} alt="" className={`${PICTURE} object-cover`} /> : <PortraitImage portrait={null} alt="" className={PICTURE} />}
                       name={name}
                       line={line.character ? dictionary.characters.card.draft : t.readiness.noCharacter}
-                      owner={presence(line, name)}
+                      owner={seen(line)}
                       online={line.online === true}
                       {...why(line, name)}
                       dictionary={dictionary}

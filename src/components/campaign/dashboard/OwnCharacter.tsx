@@ -32,7 +32,7 @@ export default function OwnCharacter({ picture, name, href, line, vital, readine
   const t = dictionary.campaignDashboard;
   const issue = readiness?.character?.issues[0];
   return (
-    <OverviewZone title={t.own.heading} note={readiness?.ready ? t.readiness.own.ready : undefined} actions={menu}>
+    <OverviewZone title={t.own.heading} note={readiness?.ready ? t.readiness.own.ready : undefined}>
       <div className="realm-own">
         {picture}
         <div className="min-w-0">
@@ -72,6 +72,7 @@ export default function OwnCharacter({ picture, name, href, line, vital, readine
               </a>
             )}
           </p>
+          {menu && <div className="realm-own__menu">{menu}</div>}
         </div>
       </div>
     </OverviewZone>

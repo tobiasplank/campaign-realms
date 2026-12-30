@@ -25,7 +25,6 @@
   /* In a layer, so `absolute`, `sticky` and `fixed` of a caller win */
   .realm-surface,
   .realm-frame,
-  .realm-character-card,
   .realm-btn,
   .realm-tab,
   .realm-chosen,
@@ -43,7 +42,6 @@
    repeats, so it looks the same on every size. */
 .realm-surface,
 .realm-frame,
-.realm-character-card,
 .realm-option-card,
 .realm-segmented {
   border: 1px solid transparent;
@@ -52,8 +50,8 @@
   box-shadow: none;
 }
 
-.realm-surface :is(.realm-surface, .realm-frame, .realm-character-card, .realm-segmented),
-.realm-frame :is(.realm-surface, .realm-frame, .realm-character-card, .realm-segmented) {
+.realm-surface :is(.realm-surface, .realm-frame, .realm-segmented),
+.realm-frame :is(.realm-surface, .realm-frame, .realm-segmented) {
   border-image-source: none;
 }
 

@@ -14,6 +14,8 @@ const COMPONENTS = join(import.meta.dirname, '../../../components');
 const EVERY_LOAD = [
   'campaign/cockpit/CockpitPlan.tsx',
   'campaign/dashboard/CampaignDashboard.tsx',
+  'campaign/dashboard/Vitals.tsx',
+  'campaign/dashboard/WorldLine.tsx',
   'campaign/distribution/PartyStorage.tsx',
   'campaign/distribution/useDistributionLedger.ts',
   'campaign/players/NpcOverview.tsx',

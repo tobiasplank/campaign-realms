@@ -1149,27 +1149,6 @@
   background: linear-gradient(to top, color-mix(in srgb, var(--realm-bg-canvas) 85%, transparent) 0%, transparent 60%);
 }
 
-/* Character cards on the campaign dashboard: as many per row as fit, then
-   the next row. The name link stretches over the whole card; party links and
-   the DM menu sit above it. The member's own characters are tinted. */
-.realm-character-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
-  gap: 0.5rem;
-}
-
-.realm-character-card {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.625rem 0.5rem 0.625rem 0.75rem;
-}
-
-.realm-character-card:is([data-mine], :hover, :focus-within) {
-  border-image-source: var(--realm-leaf-strong);
-}
-
 /* Brand wordmark (BrandLogo). The font holds only its letters: Alegreya Bold (OFL-1.1), cut down with
    pyftsubset --text="Campaign Realms" --layout-features=kern,liga --flavor=woff2 */
 @font-face {

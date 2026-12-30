@@ -40,23 +40,6 @@ export function LoadingNote({ children }: { children: ReactNode }) {
   );
 }
 
-/** Character cards in the grid of the dashboard panels */
-export function PlaceholderCards({ count }: { count: number }) {
-  return (
-    <div className="realm-character-grid" aria-hidden="true">
-      {Array.from({ length: count }, (_, index) => (
-        <div key={index} className="realm-character-card">
-          <PlaceholderBar className="size-12 shrink-0" />
-          <div className="min-w-0 flex-1 space-y-2">
-            <PlaceholderBar className="h-3 w-1/2" />
-            <PlaceholderBar className="h-2.5 w-3/4" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 interface KeptAreaProps {
   /** Unique on this device: page, id of the campaign, area */
   area: string;

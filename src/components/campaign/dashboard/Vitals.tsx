@@ -29,7 +29,11 @@ export default function Vitals({ campaignId, identity, own, shared, onRead }: Pr
   const known = useRef(new Map<string, { stored: string; vital: Vital | null }>());
 
   useEffect(() => {
-    const changed = <T extends CharacterRecord | CampaignCharacterRecord>(records: readonly T[]) => records.filter((record) => known.current.get(record.id)?.stored !== stored(record));
+    const changed = <T extends CharacterRecord | CampaignCharacterRecord>(records: readonly T[]) => records.filter((record) => {
+      const before = known.current.get(record.id);
+      // What stayed closed is tried again: the key may have come since
+      return !before?.vital || before.stored !== stored(record);
+    });
     const [ownNew, sharedNew] = [changed(own), changed(shared)];
     if (ownNew.length + sharedNew.length === 0) return;
     let active = true;
