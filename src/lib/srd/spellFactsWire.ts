@@ -51,6 +51,7 @@ export const spellFactsWire: Parser<SpellFacts> = obj(
     save: oneOf(ABILITIES),
     heal: obj({ dice, modifier: bool }),
     area: obj({ shape: oneOf(AREA_SHAPES), size: int }, { width: int }),
+    shots: int,
     upcast,
     cantrip,
     half: bool,

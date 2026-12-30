@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "minor", "players": "patch", "inventory": "patch" },
+  "summary": "Features, feats and story of a character read as rows on one page, coins are exchanged in a window of their own"
+}

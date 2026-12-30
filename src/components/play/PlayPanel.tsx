@@ -1,56 +1,44 @@
 /**
- * Play controls in the header of the character page: hit points, death
- * saves and rests (hit dice are spent in the short rest), next to the core
- * values passed as `stats`. Class uses (`ClassResources`) live in the
- * Actions tab of the sheet. Heroic Inspiration is
- * the frame around the portrait (InspirationPortrait.tsx). Works on a
+ * Play controls in the head of the character page: hit points as a brush
+ * stroke beside the Armor Class (`armor`), damage, healing and both rests
+ * (hit dice are spent in the short rest), death saves. Class uses
+ * (`ClassResources`) live in the Actions tab of the sheet. Works on a
  * `CharacterPlayState` (src/lib/play/state.ts); the page stores every change
  * encrypted in the `state` section.
  */
-import InfoDot from '../character/sheet/InfoDot';
-import DetailDrawer from '../base/DetailDrawer';
-import { StatFacts } from '../character/sheet/CoreStats';
-import SegmentRing from './SegmentRing';
-import { HitPointPotion, InlineNumber } from './Vitals';
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { InlineNumber } from './Vitals';
+import HitPointBar from './HitPointBar';
+import { characterPool, type HitPointChange } from '../../lib/play/hitPointPool';
+import { useEffect, useState, type ReactNode } from 'react';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
-import { later } from '../base/Later';
 import Icon from '../base/Icon';
-import NumberStepper from '../base/NumberStepper';
-import SegmentedControl from '../base/SegmentedControl';
-import SplitButton from '../base/SplitButton';
+import { later } from '../base/Later';
+import Dialog from '../base/Dialog';
 import StepSlider from '../base/StepSlider';
-import Toggle from '../base/Toggle';
 import type { RestKind } from '../../lib/srd/schema';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/supplies';
 import {
-  applyDamage,
   applyDeathSave,
   currentHp,
-  heal,
   isDead,
   isDying,
   isStable,
   longRestEndingDay,
   PLAY_LIMITS,
   setDeathSaves,
-  setSpentUses,
   setTempHp,
   shortRest,
   spendHitDice,
   spentHitDice,
   spentUses,
-  spendUseForTempHp,
   type CharacterPlayState,
   type PlayLimits,
-  type PlayResource,
   setCurrentHp,
 } from '../../lib/play/state';
-import type { CounterRecharge } from '../../lib/srd/schema';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import type { RulesLabels } from '../character/labels';
@@ -59,11 +47,12 @@ import { localDice } from '../../lib/play/dice';
 import { endDay } from '../../lib/play/sustenance';
 import { useSrdPictures } from '../../lib/srd/useSrdPicture';
 import { whenIdle } from '../../lib/ui/whenIdle';
+import type { PlayLabels } from './playParts';
 import '../../styles/play.css';
+import '../../styles/sheet.css';
 
 const CorrectDeath = later(() => import('./CorrectDeath'));
-
-export type PlayLabels = TranslationDictionary['characters']['play'];
+const HitPointDialog = later(() => import('./HitPointDialog'));
 
 interface PlayPanelProps {
   state: CharacterPlayState;
@@ -73,14 +62,8 @@ interface PlayPanelProps {
   dictionary: TranslationDictionary;
   /** Names of item charges rolled back at the Long Rest */
   labels: RulesLabels;
-  /**
-   * Core values around the hit points (CoreStats): gets the potion column and
-   * the rest buttons to place between the shield and the capsules
-   */
-  stats?: (potion: ReactNode, rests: ReactNode) => ReactNode;
-  /** `hero`: no own surface and heading, for the sheet head */
-  variant?: 'panel' | 'hero';
-  className?: string;
+  /** The Armor Class, beside the hit points */
+  armor?: ReactNode;
   /** What a finished rest leaves in the state besides its own effects (choices that stay open) */
   afterRest?: (rest: RestKind, state: CharacterPlayState) => CharacterPlayState;
   /** Called after a long rest (choices the rules let change then) */
@@ -95,289 +78,7 @@ interface PlayPanelProps {
   creature?: { shortRest: () => void; longRest: () => void };
 }
 
-const PIP_LIMIT = 10;
-
-/**
- * Available uses as octagon pips (filled = available). Clicking a filled pip
- * uses one, clicking an empty pip regains one. More than ten uses become a
- * stepper.
- */
-export function Uses({
-  name,
-  count,
-  spent,
-  onSpent,
-  t,
-}: {
-  name: string;
-  count: number;
-  spent: number;
-  onSpent: (spent: number) => void;
-  t: PlayLabels;
-}) {
-  const available = count - spent;
-  if (count > PIP_LIMIT) {
-    return (
-      <NumberStepper
-        value={available}
-        min={0}
-        max={count}
-        onChange={(value) => onSpent(count - value)}
-        label={name}
-        decreaseLabel={formatMessage(t.useOne, { name })}
-        increaseLabel={formatMessage(t.regainOne, { name })}
-        format={(value) => `${value} / ${count}`}
-      />
-    );
-  }
-  return (
-    <div className="flex flex-wrap gap-1.5" role="group" aria-label={name}>
-      {Array.from({ length: count }, (_, index) => {
-        const filled = index < available;
-        return (
-          <button
-            key={index}
-            type="button"
-            className="realm-pip"
-            aria-pressed={filled}
-            aria-label={formatMessage(t.slotPip, { name, index: index + 1, count })}
-            onClick={() => onSpent(filled ? spent + 1 : spent - 1)}
-          />
-        );
-      })}
-    </div>
-  );
-}
-
-/** Editing of a hit point pill: the value turns into a number field with steppers */
-export interface PillEdit {
-  /** `base` is the value when editing started (temporary hit points compare with it) */
-  onChange: (value: number, base: { value: number; max: number }) => void;
-  disabled: boolean;
-  /** Highest value the field accepts */
-  limit: number;
-  upLabel: string;
-  downLabel: string;
-}
-
-/**
- * Hit points as a compact pill with a ring that shrinks clockwise and
- * blends from the accent to the danger color as `ratio` drops (CSS
- * `.realm-hp-ring`). With `edit` a click on the pill edits the value, which
- * applies while typing.
- */
-export function HitPointPill({
-  label,
-  loss,
-  shade,
-  value,
-  max,
-  empty = false,
-  edit,
-  temp = false,
-  ringMax,
-}: {
-  label: string;
-  loss: number;
-  shade: number;
-  value: number;
-  /** Shown as " / max"; null hides it (temporary hit points) */
-  max: number | null;
-  empty?: boolean;
-  edit?: PillEdit;
-  /** Temporary hit points: fades to grey instead of the danger color */
-  temp?: boolean;
-  /** 100% of the ring when it isn't `max` (temporary hit points); handed to `edit` as `base.max` */
-  ringMax?: number;
-}) {
-  const baseMax = ringMax ?? max ?? 0;
-  const [text, setText] = useState<string | null>(null);
-  const [base, setBase] = useState({ value, max: baseMax });
-  const editing = text !== null;
-  const ring = ['realm-hp-ring', temp && 'realm-hp-ring--temp', empty && 'realm-hp-ring--empty', edit && 'realm-hp-ring--input', editing && 'realm-hp-ring--editing'].filter(Boolean).join(' ');
-  const total = max !== null && <span className="text-sm text-fg-muted font-normal"> / {max}</span>;
-
-  if (!edit) {
-    return (
-      <div className={ring} style={ringStyle(loss, shade)}>
-        <span className="realm-hp-ring__face flex flex-col justify-center px-4 min-w-28">
-          <span className="block text-2xs text-fg-muted">{label}</span>
-          <span className="block font-mono text-2xl font-bold leading-tight" aria-live="polite">
-            <span className="realm-hp-ring__value">{value}</span>
-            {total}
-          </span>
-        </span>
-      </div>
-    );
-  }
-
-  const step = (delta: number) => {
-    const next = Math.min(edit.limit, Math.max(0, value + delta));
-    setText(String(next));
-    edit.onChange(next, base);
-  };
-  return (
-    // eslint-disable-next-line jsx-a11y-x/label-has-associated-control -- the label wraps the input and names it with the text span
-    <label className={ring} style={ringStyle(loss, shade)}>
-      <span className="realm-hp-ring__face flex flex-col justify-center px-4 min-w-28">
-        <span className="block text-2xs text-fg-muted">{label}</span>
-        <span className="realm-hp-ring__field font-mono text-2xl font-bold leading-tight">
-          <input
-            type="text"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            maxLength={4}
-            disabled={edit.disabled}
-            className="realm-hp-ring__input realm-hp-ring__value"
-            // At rest as wide as its digits, so " / max" follows directly
-            style={editing ? undefined : { width: `${Math.max(String(value).length, 1)}ch` }}
-            value={text ?? String(value)}
-            onFocus={(event) => {
-              setBase({ value, max: baseMax });
-              setText(String(value));
-              event.target.select();
-            }}
-            onChange={(event) => {
-              const next = event.target.value.replace(/[^0-9]/g, '');
-              setText(next);
-              if (next !== '') edit.onChange(Math.min(edit.limit, Number(next)), base);
-            }}
-            onBlur={() => setText(null)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur();
-              else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-                event.preventDefault();
-                step(event.key === 'ArrowUp' ? 1 : -1);
-              }
-            }}
-          />
-          {editing ? (
-            <span className="realm-hp-ring__steps">
-              {/* mousedown keeps the focus in the field */}
-              <button type="button" tabIndex={-1} aria-label={edit.upLabel} onMouseDown={(event) => event.preventDefault()} onClick={() => step(1)}>
-                <Icon name="chevron-up" />
-              </button>
-              <button type="button" tabIndex={-1} aria-label={edit.downLabel} onMouseDown={(event) => event.preventDefault()} onClick={() => step(-1)}>
-                <Icon name="chevron-down" />
-              </button>
-            </span>
-          ) : (
-            total
-          )}
-        </span>
-      </span>
-    </label>
-  );
-}
-
-/** Ring variables: lost share of the ring and color blend, as 0..1 */
-export function ringStyle(loss: number, shade: number): CSSProperties {
-  const percent = (value: number) => `${Math.round(Math.min(1, Math.max(0, value)) * 1000) / 10}%`;
-  return { '--realm-hp-loss': percent(loss), '--realm-hp-shade': percent(shade) } as CSSProperties;
-}
-
-/**
- * Temporary hit points: the editable pill. The ring is the share of the
- * highest value since they last ran out. The color only fades from the
- * accent to grey, never to the danger color: temporary hit points often
- * stay low for a long time.
- */
-export function TempHitPointPill({
-  label,
-  value,
-  max,
-  onChange,
-  disabled,
-  t,
-}: {
-  label: string;
-  value: number;
-  max: number;
-  /** `base` is the value when editing started */
-  onChange: (value: number, base: { tempHp: number; tempMax: number }) => void;
-  disabled: boolean;
-  t: PlayLabels;
-}) {
-  const loss = max > 0 ? 1 - value / max : 1;
-  return (
-    <HitPointPill
-      temp
-      label={label}
-      loss={loss}
-      shade={loss}
-      value={value}
-      max={null}
-      ringMax={max}
-      empty={value === 0}
-      edit={{
-        onChange: (next, base) => onChange(next, { tempHp: base.value, tempMax: base.max }),
-        disabled,
-        limit: PLAY_LIMITS.hitPoints,
-        upLabel: t.tempUp,
-        downLabel: t.tempDown,
-      }}
-    />
-  );
-}
-
-/** Whole positive numbers with themed up and down buttons inside the field */
-export function AmountField({
-  value,
-  onChange,
-  onEnter,
-  inputRef,
-  t,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  onEnter: () => void;
-  inputRef: RefObject<HTMLInputElement | null>;
-  t: PlayLabels;
-}) {
-  const current = Number.parseInt(value, 10);
-  const step = (delta: number) => {
-    const base = Number.isInteger(current) ? current : 0;
-    const next = Math.min(PLAY_LIMITS.hitPoints, Math.max(1, base + delta));
-    onChange(String(next));
-    inputRef.current?.focus();
-  };
-  return (
-    <div className="realm-amount col-span-2">
-      <input
-        ref={inputRef}
-        type="text"
-        inputMode="numeric"
-        pattern="[0-9]*"
-        maxLength={4}
-        className="realm-input"
-        placeholder={t.amount}
-        aria-label={t.amount}
-        value={value}
-        onChange={(event) => onChange(event.target.value.replace(/[^0-9]/g, ''))}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') onEnter();
-          else if (event.key === 'ArrowUp') {
-            event.preventDefault();
-            step(1);
-          } else if (event.key === 'ArrowDown') {
-            event.preventDefault();
-            step(-1);
-          }
-        }}
-      />
-      <span className="realm-amount__steps">
-        <button type="button" tabIndex={-1} className="realm-amount__step" aria-label={t.amountUp} onClick={() => step(1)}>
-          <Icon name="chevron-up" />
-        </button>
-        <button type="button" tabIndex={-1} className="realm-amount__step" aria-label={t.amountDown} onClick={() => step(-1)}>
-          <Icon name="chevron-down" />
-        </button>
-      </span>
-    </div>
-  );
-}
-
-/** Three death save marks as diamonds: green for successes, red for failures */
+/** Three death save marks as circles: a check for successes, a cross for failures */
 function DeathMarks({
   kind,
   name,
@@ -392,7 +93,7 @@ function DeathMarks({
   t: PlayLabels;
 }) {
   return (
-    <div className="flex gap-1" role="group" aria-label={name}>
+    <div className="flex gap-1.5" role="group" aria-label={name}>
       {[0, 1, 2].map((index) => {
         const on = index < marked;
         return (
@@ -403,18 +104,13 @@ function DeathMarks({
             aria-pressed={on}
             aria-label={formatMessage(t.slotPip, { name, index: index + 1, count: 3 })}
             onClick={() => onMarked(on ? marked - 1 : marked + 1)}
-          />
+          >
+            {on && <Icon name={kind === 'success' ? 'check' : 'close'} />}
+          </button>
         );
       })}
     </div>
   );
-}
-
-export function rechargeLabel(recharge: CounterRecharge, t: PlayLabels): string {
-  if (recharge === 'short') return t.rechargeShort;
-  if (recharge === 'short-one') return t.rechargeShortOne;
-  if (recharge === 'long') return t.rechargeLong;
-  return t.rechargeNone;
 }
 
 /**
@@ -461,7 +157,7 @@ function ShortRestPanel({
   };
 
   return (
-    <div className="space-y-4 rounded-lg border border-line-accent bg-surface-sunken p-4">
+    <div className="space-y-4">
       <p className="text-xs text-fg-muted">{roller.asks ? t.shortRestAskedHint : t.shortRestHint}</p>
       <ul className="space-y-4">
         {(roller.asks ? [] : limits.hitDice).map((group) => {
@@ -498,7 +194,7 @@ function ShortRestPanel({
         <Button variant="ghost" size="sm" onClick={onCancel}>
           {t.shortRestCancel}
         </Button>
-        <Button variant="primary" size="sm" icon="hourglass" onClick={finish}>
+        <Button variant="primary" size="sm" onClick={finish}>
           {t.shortRestFinish}
         </Button>
       </div>
@@ -506,36 +202,24 @@ function ShortRestPanel({
   );
 }
 
-export default function PlayPanel({ state, limits, onChange, roller, dictionary, labels, stats, className, afterRest = (_rest, rested) => rested, onLongRest, onShortRest, correctsDeath = false, variant = 'panel', dayNeeds, creature }: PlayPanelProps) {
+export default function PlayPanel({ state, limits, onChange, roller, dictionary, labels, armor, afterRest = (_rest, rested) => rested, onLongRest, onShortRest, correctsDeath = false, dayNeeds, creature }: PlayPanelProps) {
   const t = dictionary.characters.play;
-  const [amount, setAmount] = useState('');
-  const [critical, setCritical] = useState(false);
+  const [change, setChange] = useState<HitPointChange | null>(null);
   const [resting, setResting] = useState(false);
-  const amountRef = useRef<HTMLInputElement>(null);
   const hp = currentHp(state, limits);
   const dying = isDying(state, limits);
   const dead = isDead(state);
   const stable = isStable(state);
-  const value = Number.parseInt(amount, 10);
-  const validAmount = Number.isInteger(value) && value > 0;
-  const heading = 'font-serif font-bold text-heading';
-  const info = dictionary.characters.info;
-  const [detail, setDetail] = useState<'hp' | null>(null);
-  const closeDetail = useCallback(() => setDetail(null), []);
   // What a death shows is there on every sheet: asking for it only then would tell the server ([SEC-1])
   useSrdPictures('death');
-  useEffect(() => whenIdle(CorrectDeath.preload), []);
-
-  const applyAmount = (kind: 'damage' | 'heal' | 'temp') => {
-    if (!validAmount) return;
-    if (kind === 'damage') onChange(applyDamage(state, limits, value, dying && critical));
-    else if (kind === 'heal') onChange(heal(state, limits, value));
-    // Temporary hit points don't stack: the higher value stays
-    else if (value > state.tempHp) onChange(setTempHp(state, value));
-    else showToast(formatMessage(t.tempKept, { amount: state.tempHp }));
-    setAmount('');
-    setCritical(false);
-  };
+  useEffect(
+    () =>
+      whenIdle(() => {
+        CorrectDeath.preload();
+        HitPointDialog.preload();
+      }),
+    [],
+  );
 
   const rollDeathSave = () => {
     const entry = roller.d20('death-save', t.deathSaveLabel, 0);
@@ -546,7 +230,7 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
   };
 
   const longRestButton = (
-    <ConfirmButton variant="secondary" size="sm" icon="bed" confirmLabel={t.longRestConfirm} disabled={dead} onConfirm={async () => {
+    <ConfirmButton variant="secondary" icon="moon-star" className="realm-sheet-deed" confirmLabel={t.longRestConfirm} disabled={dead} onConfirm={async () => {
       if (creature) {
         creature.longRest();
         showToast(t.longRestDone);
@@ -578,91 +262,101 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
       {t.longRest}
     </ConfirmButton>
   );
-  const rests = (
-    <div className="realm-vitals__rests">
-      <Button variant="secondary" size="sm" icon="hourglass" disabled={dead} aria-expanded={creature ? undefined : resting} onClick={() => {
-        if (!creature) return setResting((value) => !value);
-        creature.shortRest();
-        showToast(t.shortRestDone);
-      }}>
-        {t.shortRest}
-      </Button>
-      {longRestButton}
-    </div>
-  );
-
-  // The potion, and next to it a stack as high as the flask: amount, damage, healing
-  const potion = (
+  // The stroke says "31 of 44", the first number takes typing
+  const [lead, rest] = formatMessage(t.hpOf, { value: '\n', max: limits.maxHp }).split('\n');
+  return (
     <>
-      <div className="realm-vitals__col">
-        <div className="realm-info-host realm-info-host--corner flex">
-          <InfoDot label={formatMessage(info.details, { name: t.hitPoints })} onClick={() => setDetail('hp')} />
-          <HitPointPotion
-            hp={hp}
-            max={limits.maxHp}
-            temp={state.tempHp}
-            label={t.hitPoints}
-            value={
-              <InlineNumber
-                value={hp}
-                limit={limits.maxHp}
-                onChange={(next) => onChange(setCurrentHp(state, limits, next))}
-                disabled={dead}
-                label={`${t.hitPoints}: ${t.current}`}
-                className="realm-potion__input"
-              />
-            }
-            tempValue={
-              <>
-                <span aria-hidden="true">+</span>
-                <InlineNumber
-                  value={state.tempHp}
-                  limit={PLAY_LIMITS.hitPoints}
-                  onChange={(next) => onChange(setTempHp(state, next))}
-                  disabled={dead}
-                  label={t.tempHp}
-                  className="realm-potion__input"
-                />
-              </>
-            }
-          />
+    <div className="space-y-4">
+      <div className="space-y-1">
+        <div className="flex items-center gap-4">
+          <div className="min-w-0 flex-1">
+            <HitPointBar
+              hp={hp}
+              max={limits.maxHp}
+              temp={state.tempHp}
+              tempValue={
+                <>
+                  <span aria-hidden="true">+</span>
+                  <InlineNumber value={state.tempHp} limit={PLAY_LIMITS.hitPoints} onChange={(next) => onChange(setTempHp(state, next))} disabled={dead} label={t.tempHp} className="realm-hp-bar__input" />
+                </>
+              }
+            >
+              {lead}
+              <InlineNumber value={hp} limit={limits.maxHp} onChange={(next) => onChange(setCurrentHp(state, limits, next))} disabled={dead} label={`${t.hitPoints}: ${t.current}`} className="realm-hp-bar__input" />
+              {rest}
+            </HitPointBar>
+          </div>
+          {armor}
         </div>
-        <span className="realm-vitals__caption">{t.hitPoints}</span>
+        {dying && !creature && !dead && <p className="text-xs text-fg-secondary">{t.downLine}</p>}
+        {state.tempHp > 0 && (
+          <p className="text-2xs text-fg-muted" aria-live="polite">
+            {formatMessage(t.tempLine, { amount: state.tempHp })}
+          </p>
+        )}
       </div>
-      <div className="realm-vitals__stack">
-        <AmountField value={amount} onChange={setAmount} onEnter={() => applyAmount('damage')} inputRef={amountRef} t={t} />
-        <Button variant="danger" size="sm" icon="swords" className="justify-center" disabled={!validAmount || dead} onClick={() => applyAmount('damage')}>
+
+      {dead && <CorrectDeath state={state} limits={limits} onChange={onChange} corrects={correctsDeath} dictionary={dictionary} />}
+
+      {dying && !creature && (
+        <section className="realm-surface space-y-2 px-4 py-3" aria-label={t.deathSaves}>
+          <h3 className="font-serif text-lg font-medium text-heading">{t.deathSaves}</h3>
+          <div className="realm-list-rule">
+          {(['successes', 'failures'] as const).map((kind) => (
+            <div key={kind} className="flex min-h-13 items-center justify-between gap-3 text-sm">
+              <span>
+                {t[kind]} <span className="whitespace-nowrap text-2xs text-fg-secondary">{formatMessage(t.deathCount, { count: state.deathSaves[kind] })}</span>
+              </span>
+              <DeathMarks
+                kind={kind === 'successes' ? 'success' : 'failure'}
+                name={t[kind]}
+                marked={state.deathSaves[kind]}
+                onMarked={(marked) => onChange(kind === 'successes' ? setDeathSaves(state, marked, state.deathSaves.failures) : setDeathSaves(state, state.deathSaves.successes, marked))}
+                t={t}
+              />
+            </div>
+          ))}
+          </div>
+          {!roller.asks && !dead && !stable && (
+            <Button variant="primary" className="mt-4 w-full" onClick={rollDeathSave}>
+              {t.rollDeathSave}
+            </Button>
+          )}
+          {!dead && !stable && <p className="text-center text-xs text-fg-secondary">{t.deathHint}</p>}
+          {!dead && (
+            <Button className="w-full" aria-haspopup="dialog" onClick={() => setChange('heal')}>
+              {t.getHealed}
+            </Button>
+          )}
+        </section>
+      )}
+
+      <div className="realm-surface realm-sheet-deeds">
+        <Button icon="minus" className="realm-sheet-deed" disabled={dead} aria-haspopup="dialog" onClick={() => setChange('damage')}>
           {t.damage}
         </Button>
-        {/* Heal, with the amount as temporary hit points in the arrow menu */}
-        <SplitButton
-          icon="heart"
-          disabled={!validAmount || dead}
-          onClick={() => applyAmount('heal')}
-          menuLabel={t.healOptions}
-          items={[{ id: 'temp', label: t.asTempHp, icon: 'shield', onSelect: () => applyAmount('temp') }]}
-        >
+        <Button icon="plus" className="realm-sheet-deed" disabled={dead} aria-haspopup="dialog" onClick={() => setChange('heal')}>
           {t.heal}
-        </SplitButton>
+        </Button>
+        <Button icon="flame" className="realm-sheet-deed" disabled={dead} aria-haspopup={creature ? undefined : 'dialog'} onClick={() => {
+          if (!creature) return setResting(true);
+          creature.shortRest();
+          showToast(t.shortRestDone);
+        }}>
+          {t.shortRest}
+        </Button>
+        {longRestButton}
       </div>
-    </>
-  );
+    </div>
 
-  const body = (
-    <>
-      {stats ? stats(potion, rests) : (
-        <div className="realm-vitals">
-          {potion}
-          <div className="realm-vitals__col realm-vitals__col--capsules">{rests}</div>
-        </div>
-      )}
-      {state.tempHp > 0 && (
-        <p className="sr-only" aria-live="polite">
-          {t.tempHp}: {state.tempHp}
-        </p>
-      )}
-
-      {resting && !dead && (
+      {change && !dead && <HitPointDialog
+          kind={change}
+          pool={characterPool(state, limits, onChange, creature !== undefined)}
+          hitDice={limits.hitDice.map(({ die, count }) => ({ die, count, left: count - spentHitDice(state, die) }))}
+          onClose={() => setChange(null)}
+          dictionary={dictionary}
+        />}
+      <Dialog open={resting && !dead} title={t.shortRest} onClose={() => setResting(false)} closeLabel={dictionary.ui.close} size="sm">
         <ShortRestPanel
           state={state}
           limits={limits}
@@ -676,155 +370,7 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
             onShortRest?.();
           }}
         />
-      )}
-
-      {dying && !dead && !creature && <Toggle checked={critical} onChange={setCritical} label={t.critical} size="sm" />}
-      {dead && <CorrectDeath state={state} limits={limits} onChange={onChange} corrects={correctsDeath} dictionary={dictionary} />}
-
-      {dying && !creature && (
-        <div className="space-y-2">
-          <h3 className={heading}>{t.deathSaves}</h3>
-          <div className="flex flex-wrap items-center gap-6">
-            <div className="space-y-1">
-              <p className="text-2xs text-fg-muted">{t.successes}</p>
-              <DeathMarks
-                kind="success"
-                name={t.successes}
-                marked={state.deathSaves.successes}
-                onMarked={(marked) => onChange(setDeathSaves(state, marked, state.deathSaves.failures))}
-                t={t}
-              />
-            </div>
-            <div className="space-y-1">
-              <p className="text-2xs text-fg-muted">{t.failures}</p>
-              <DeathMarks
-                kind="failure"
-                name={t.failures}
-                marked={state.deathSaves.failures}
-                onMarked={(marked) => onChange(setDeathSaves(state, state.deathSaves.successes, marked))}
-                t={t}
-              />
-            </div>
-            {!roller.asks && (
-              <Button variant="secondary" size="sm" icon="dices" disabled={dead || stable} onClick={rollDeathSave}>
-                {t.rollDeathSave}
-              </Button>
-            )}
-          </div>
-        </div>
-      )}
-      <DetailDrawer open={detail !== null} title={t.hitPoints} onClose={closeDetail} closeLabel={dictionary.ui.close}>
-        {detail === 'hp' && (
-          <div className="space-y-3">
-            <StatFacts
-              rows={[
-                [info.stats.current, String(hp)],
-                [info.stats.maximum, String(limits.maxHp)],
-                [t.tempHp, String(state.tempHp)],
-                ...limits.hitDice.map((group): [string, string] => [`${info.stats.hitDice} (d${group.die})`, `${group.count - spentHitDice(state, group.die)} / ${group.count}`]),
-              ]}
-            />
-            <p className="text-sm text-fg-secondary">{info.stats.hp}</p>
-            <p className="text-sm text-fg-secondary">{info.stats.temp}</p>
-          </div>
-        )}
-      </DetailDrawer>
+      </Dialog>
     </>
-  );
-  if (variant === 'hero') return <div className={`space-y-4${className ? ` ${className}` : ''}`}>{body}</div>;
-  return (
-    <section className={`p-4 rounded-xl realm-surface border border-line space-y-4${className ? ` ${className}` : ''}`} aria-labelledby="play-heading">
-      <h2 id="play-heading" className={`${heading} text-lg`}>
-        {t.hitPoints}
-      </h2>
-      {body}
-    </section>
-  );
-}
-
-/** Class uses with their recharge, as pips (Actions tab of the sheet) */
-export function ClassResources({
-  state,
-  limits,
-  onChange,
-  dictionary,
-  labels,
-  visible,
-  note,
-  onDetails,
-}: {
-  state: CharacterPlayState;
-  limits: PlayLimits;
-  onChange: (next: CharacterPlayState) => void;
-  dictionary: TranslationDictionary;
-  labels: RulesLabels;
-  /** Which uses show (sheet search); all by default */
-  visible?: (key: string) => boolean;
-  /** Extra line under a use's name (matched search word) */
-  note?: (key: string) => ReactNode;
-  /** Opens a use's rules through a small "i" before the name */
-  onDetails?: (use: PlayResource) => void;
-}) {
-  const t = dictionary.characters.play;
-  const uses = visible ? limits.uses.filter((use) => visible(use.key)) : limits.uses;
-  // Homebrew traits that give temporary hit points for a use (plan 20261215_plan_homebrew_mechanics_and_reserve.md, M3)
-  const tempHpFor = (key: string) => limits.useTempHp?.find((entry) => entry.use === key)?.amount ?? 0;
-  if (uses.length === 0) return null;
-  return (
-    <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {uses.map((use) => {
-        const name = labels.text(use.name) || use.key;
-        return (
-          <li key={use.key} className="realm-tile realm-info-scope flex flex-wrap items-center gap-3 p-3">
-            <span className="min-w-0 flex-1 text-xs">
-              <span className="inline-flex items-center text-fg font-semibold">
-                {onDetails && <InfoDot label={formatMessage(dictionary.characters.info.details, { name })} onClick={() => onDetails(use)} className="realm-info-dot--inline" />}
-                {name}
-              </span>
-              {note?.(use.key)}
-              <span className="block text-2xs text-fg-muted">{rechargeLabel(use.recharge, t)}</span>
-            </span>
-            {tempHpFor(use.key) > 0 && (
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                icon="heart"
-                disabled={spendUseForTempHp(state, limits, use.key) === null}
-                onClick={() => {
-                  const next = spendUseForTempHp(state, limits, use.key);
-                  if (next) onChange(next);
-                }}
-              >
-                {formatMessage(t.spendUseForTempHp, { amount: tempHpFor(use.key) })}
-              </Button>
-            )}
-            <SegmentRing name={name} count={use.max} spent={spentUses(state, use.key)} onSpent={(spent) => onChange(setSpentUses(state, limits, use.key, spent))} t={t} />
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-/** Advantage switch for the next d20 roll, shown above the sheet */
-/** `plain`: without the hint that values can be clicked, where there are none */
-export function RollModeSwitch({ roller, dictionary, plain = false }: { roller: Roller; dictionary: TranslationDictionary; plain?: boolean }) {
-  const t = dictionary.characters.play;
-  return (
-    <div className="flex flex-wrap items-center gap-3 text-xs text-fg-muted">
-      <span>{t.rollMode}</span>
-      <SegmentedControl
-        label={t.rollMode}
-        value={roller.mode}
-        onChange={roller.setMode}
-        options={[
-          { value: 'normal', label: t.normal },
-          { value: 'advantage', label: t.advantage },
-          { value: 'disadvantage', label: t.disadvantage },
-        ]}
-      />
-      {!plain && <span className="text-fg-faint">{t.rollHint}</span>}
-    </div>
   );
 }

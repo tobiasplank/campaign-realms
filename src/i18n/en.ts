@@ -7,6 +7,8 @@ import { texts as base } from './en/base';
 import { texts as settings } from './en/settings';
 import { texts as identity } from './en/identity';
 import { texts as campaign } from './en/campaign';
+import { texts as sheetInfo } from './en/sheetInfo';
+import { texts as spellbook } from './en/spellbook';
 import { texts as ammunition } from './en/ammunition';
 import { texts as askRolls } from './en/askRolls';
 import { texts as asks } from './en/asks';
@@ -75,6 +77,8 @@ export const en = {
   ...identity,
   ...campaign,
   ...ammunition,
+  ...spellbook,
+  ...sheetInfo,
   ...askRolls,
   ...asks,
   ...aiMark,

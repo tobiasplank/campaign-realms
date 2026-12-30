@@ -13,7 +13,7 @@ import '../../i18n/parts/characters';
 import { localDice } from '../../lib/play/dice';
 import type { RollAsk } from '../../lib/play/requests';
 import { formatMessage } from '../../lib/ui/format';
-import { RollModeSwitch } from './PlayPanel';
+import { RollModeSwitch } from './playParts';
 import type { Roller } from './useRoller';
 import '../../styles/play.css';
 

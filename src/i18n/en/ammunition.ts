@@ -4,6 +4,7 @@ export const texts = {
     noAmmo: "If you shoot anyway, nothing is taken.",
     shootAnyway: "Shoot anyway {bonus}",
     ammoFailed: "The ammunition was not taken from your inventory. Correct it there.",
+    countsDown: "Count down by themselves when you shoot",
     ammoHalf: "If you search for a minute, you find half of them again.",
     ammoLeave: "Leave them",
     ammoCollectFailed: "The ammunition could not be picked up. Try again.",

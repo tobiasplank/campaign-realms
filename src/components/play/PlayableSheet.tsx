@@ -9,11 +9,16 @@ import { WearerContext } from '../character/wearer';
 import { wearerOf } from '../../lib/items/wearers';
 import { ItemCareContext, useItemCare } from '../character/useItemCare';
 import { RepairOffersContext, useRepairLink, useRepairOffers } from '../character/useRepairOffers';
+import { PortraitDropProvider } from './itemDrag';
 import { castOptions, castWith, itemSpellGrants, optionFor, spellbookEntries, type CastWay } from '../../lib/play/spellbook';
 import Alert from '../base/Alert';
+import Icon from '../base/Icon';
+import Toggle from '../base/Toggle';
 import CharacterSheetTabs from '../character/sheet/CharacterSheetTabs';
-import type { SheetPersona } from '../character/sheet/PersonaTab';
-import CoreStats from '../character/sheet/CoreStats';
+import type { SheetPersona } from '../character/sheet/PersonaStory';
+import CoreStats, { ArmorValue } from '../character/sheet/CoreStats';
+import type { HeadParts } from '../character/CharacterHeader';
+import SheetLayout from '../character/SheetLayout';
 import type { InventoryLedgerView } from '../character/useInventoryLedger';
 import type { RulesLabels } from '../character/labels';
 import type { CompanionEdit } from '../character/sheet/CompanionsTab';
@@ -33,9 +38,10 @@ import RestQuestion from './RestQuestion';
 import { restSwapSlots, withRestChoices } from '../../lib/rules/srd521/restChoices';
 import type { RestKind } from '../../lib/srd/schema';
 import { dailyNeeds } from '../../lib/items/load';
-import { closeRestWindow, emptyPlayState, heal, isDead, keepCompanions, openRestWindow, openedPlayState, parsePlayState, playLimits, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
+import { closeRestWindow, currentHp, emptyPlayState, heal, isDead, keepCompanions, openRestWindow, openedPlayState, parsePlayState, playLimits, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 import { speedWithConditions } from '../../lib/play/conditions';
-import PlayPanel, { RollModeSwitch } from './PlayPanel';
+import PlayPanel from './PlayPanel';
+import { RollModeSwitch } from './playParts';
 import ConditionsBar from './ConditionsBar';
 import { showSheetConflict } from './ownPlayState';
 import { useFittedPlay } from './useFittedPlay';
@@ -88,8 +94,7 @@ export interface PlaySessionValue {
 }
 
 /**
- * Holds the play state once the sections are open, for the header (Heroic
- * Inspiration on the portrait) and the play panel below it.
+ * Holds the play state once the sections are open, for the head and the tabs.
  */
 export function PlaySession({
   keyVersion,
@@ -276,7 +281,7 @@ export function PlaySession({
   );
 }
 
-/** Hit points with the core values above the clickable sheet tabs */
+/** The head with hit points and core values beside the clickable tabs */
 export function PlayableSheet({
   session,
   opened,
@@ -286,6 +291,7 @@ export function PlayableSheet({
   lang,
   userId,
   companionEdit,
+  profileHref,
   spellbookEdit,
   spellsAfterRest = false,
   restsForPlayer = false,
@@ -294,16 +300,14 @@ export function PlayableSheet({
   companionAction,
   countsWear = true,
   persona,
+  name,
   head,
   afterHead,
 }: {
-  /**
-   * Renders the sheet head with the vital values (shield, potion, capsules)
-   * and the conditions row in it (character page); without it they form an
-   * own row above the tabs
-   */
-  head?: (parts: { vitals: ReactNode; conditions: ReactNode }) => ReactNode;
-  /** Below the head (notices of the page) */
+  name: string;
+  /** Renders the sheet's head with what belongs to playing in it */
+  head: (parts: HeadParts) => ReactNode;
+  /** Between the tabs and their content (notices of the page) */
   afterHead?: ReactNode;
   /**
    * Whether this browser counts automatic wear. Only the owner's: in the DM
@@ -318,6 +322,7 @@ export function PlayableSheet({
   /** The portrait in the middle of the paper doll (inventory tab) */
   portrait?: ReactNode;
   companionEdit?: CompanionEdit;
+  profileHref?: string;
   spellbookEdit?: SpellbookEdit;
   /** The campaign lets this reader change prepared spells only after a rest (src/lib/campaign/spellRule.ts); never set for DM roles */
   spellsAfterRest?: boolean;
@@ -387,52 +392,51 @@ export function PlayableSheet({
     [sheet, content, limits],
   );
   const repairOffers = useRepairOffers({ link: useRepairLink(), enabled: countsWear, content, care, labels, dictionary, spend: spendSpell });
+  const parts: HeadParts = {
+    vitals: (
+      <PlayPanel
+        state={play.state}
+        limits={limits}
+        onChange={play.update}
+        roller={roller}
+        dictionary={dictionary}
+        labels={labels}
+        armor={<ArmorValue sheet={sheet} labels={labels} dictionary={dictionary} />}
+        afterRest={afterRest}
+        onLongRest={restSwaps.long ? () => askRest('long') : undefined}
+        onShortRest={restSwaps.short ? () => askRest('short') : undefined}
+        correctsDeath={session.correctsDeath}
+        dayNeeds={{ ...dailyNeeds(sheet.size), conSave: sheet.abilities.con.save }}
+      />
+    ),
+    status: (
+      <>
+        <ConditionsBar
+          row
+          lang={lang}
+          set={play.state.conditions ?? []}
+          onSet={(condition, on) => play.update(setCondition(play.state, condition, on))}
+          exhaustion={{ level: play.state.exhaustion ?? 0, onChange: (level) => play.update(setExhaustion(play.state, level)) }}
+          active={conditions.active}
+          dictionary={dictionary}
+          disabled={isDead(play.state)}
+        />
+        <div className="flex items-center gap-3">
+          <Icon name="star" className="text-fg-secondary" />
+          <Toggle className="flex-1" checked={play.state.inspiration} onChange={(inspiration) => play.update((now) => ({ ...now, inspiration }))} label={t.inspiration} size="sm" />
+        </div>
+      </>
+    ),
+    values: <CoreStats sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} speed={speed} />,
+    brief: { hp: currentHp(play.state, limits), max: limits.maxHp, temp: play.state.tempHp, armor: sheet.armorClass.value },
+  };
   return (
     <WearerContext.Provider value={itemWearer}>
     <ItemCareContext.Provider value={care}>
     <RepairOffersContext.Provider value={repairOffers}>
+    <PortraitDropProvider>
       {care && repairOffers && repairOffers.incoming.length > 0 && <RepairOfferDialog offers={repairOffers} care={care} labels={labels} dictionary={dictionary} />}
-      {(() => {
-        const panel = (variant: 'panel' | 'hero', className?: string) => (
-          <PlayPanel
-            state={play.state}
-            limits={limits}
-            onChange={play.update}
-            roller={roller}
-            dictionary={dictionary}
-            labels={labels}
-            variant={variant}
-            className={className}
-            afterRest={afterRest}
-            onLongRest={restSwaps.long ? () => askRest('long') : undefined}
-            onShortRest={restSwaps.short ? () => askRest('short') : undefined}
-            correctsDeath={session.correctsDeath}
-            dayNeeds={{ ...dailyNeeds(sheet.size), conSave: sheet.abilities.con.save }}
-            stats={(potion, rests) => <CoreStats sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} speed={speed} potion={potion} after={rests} />}
-          />
-        );
-        const conditionsBar = (inline: boolean) => (
-          <ConditionsBar
-            panel={!inline}
-            set={play.state.conditions ?? []}
-            onSet={(condition, on) => play.update(setCondition(play.state, condition, on))}
-            exhaustion={{ level: play.state.exhaustion ?? 0, onChange: (level) => play.update(setExhaustion(play.state, level)) }}
-            active={conditions.active}
-            dictionary={dictionary}
-            disabled={isDead(play.state)}
-          />
-        );
-        return head ? (
-          head({ vitals: panel('hero'), conditions: conditionsBar(true) })
-        ) : (
-          // Hit points with the core values; the conditions take the rest of the row
-          <div className="flex flex-wrap items-stretch gap-3">
-            {panel('panel', 'max-w-full')}
-            {conditionsBar(false)}
-          </div>
-        );
-      })()}
-      {afterHead}
+      <SheetLayout head={head(parts)} down={currentHp(play.state, limits) <= 0}>
       {opened.stateDamaged && <Alert tone="warning">{t.stateDamaged}</Alert>}
       {play.failed && <Alert tone="danger">{t.saveFailed}</Alert>}
       {asked && build && restSwaps[asked] && (
@@ -455,16 +459,21 @@ export function PlayableSheet({
         userId={userId}
         roller={roller}
         play={playProps}
-        toolbar={<RollModeSwitch roller={roller} dictionary={dictionary} />}
+        toolbar={(tab) => <RollModeSwitch plain={tab === 'spells'} roller={roller} dictionary={dictionary} conditions={conditions} lang={lang} />}
         companions={opened.sheet?.companions ?? []}
         companionEdit={companionEdit}
+        profileHref={profileHref}
         spellbookEdit={spellbookEdit}
         restOnly={restOnly}
         inventory={inventory}
         portrait={portrait}
         companionAction={companionAction}
         persona={persona}
+        notices={afterHead}
+        brief={{ name, values: parts.brief }}
       />
+      </SheetLayout>
+    </PortraitDropProvider>
     </RepairOffersContext.Provider>
     </ItemCareContext.Provider>
     </WearerContext.Provider>

@@ -308,7 +308,7 @@ export const PARTS = {
       'src/styles/increase.late.css',
       'src/styles/sheet.css',
       'src/styles/sheet-phone.css',
-      'src/styles/spellbook.late.css',
+      'src/styles/spellbook.late.css', 'src/styles/inventory.late.css',
       'src/styles/terms.late.css',
       `${CAMPAIGN}/characters/`,
       `${CAMPAIGN_API}/advancement-notify.ts`,

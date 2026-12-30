@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/characterWizard';
 import '../../i18n/parts/characters';
+import '../../i18n/parts/sheetInfo';
 import { hasSpells } from '../../lib/rules/srd521/featureSpells';
 import { ABILITIES, SKILLS, type Ability, type Skill } from '../../lib/srd/schema';
 import type { RulesContent } from '../../lib/rules/srd521/content';
@@ -107,29 +108,27 @@ export function AbilityGrid({
   labels: RulesLabels;
   roller?: Roller;
   dictionary?: TranslationDictionary;
-  /** Opens the details of an ability; adds a small "i" at the top right of each tile */
+  /** Opens the details of an ability; adds a small "i" at the top right of each value */
   onInfo?: (ability: Ability) => void;
 }) {
   const play = dictionary?.characters.play;
   const visible = useSearchFilter();
   return (
-    <div className="@container">
-    <div className="grid grid-cols-3 @lg:grid-cols-6 gap-x-2 gap-y-4">
+    <div className="realm-surface @container">
+    <div className="realm-ability-row grid grid-cols-3 @md:grid-cols-6">
       {ABILITIES.filter((ability) => visible(searchId.check(ability))).map((ability) => {
         const value = sheet.abilities[ability];
-        // Medallion: modifier large in the ring, the score in the ribbon below (phase F2)
         const content = (
           <>
-            <span className="realm-medal__abbr">{labels.abilityShort(ability)}</span>
-            <span className="realm-medal__ring">
-              <span className="realm-medal__mod realm-num">{labels.modifier(value.modifier)}</span>
+            <span className="text-2xs text-fg-secondary">
+              {labels.abilityShort(ability)} <span className="realm-num">{value.score}</span>
             </span>
-            <span className="realm-medal__banner realm-num">{value.score}</span>
+            <span className="realm-num text-3xl leading-tight font-semibold">{labels.modifier(value.modifier)}</span>
             <SearchAlias id={searchId.check(ability)} />
           </>
         );
         const info = onInfo && dictionary && (
-          <InfoDot label={formatMessage(dictionary.characters.info.details, { name: formatMessage(dictionary.characters.info.checkTitle, { ability: labels.ability(ability) }) })} onClick={() => onInfo(ability)} />
+          <InfoDot label={formatMessage(dictionary.sheetInfo.details, { name: formatMessage(dictionary.sheetInfo.checkTitle, { ability: labels.ability(ability) }) })} onClick={() => onInfo(ability)} />
         );
         const host = (tile: ReactNode) =>
           info ? (
@@ -150,14 +149,14 @@ export function AbilityGrid({
               label={formatMessage(play.checkLabel, { ability: labels.ability(ability) })}
               modifier={value.modifier}
               rollLabel={play.roll}
-              className="realm-medal"
+              className="realm-ability"
             >
               {content}
             </Rollable>,
           );
         }
         return host(
-          <div key={ability} className="realm-medal">
+          <div key={ability} className="realm-ability">
             {content}
           </div>,
         );

@@ -1,0 +1,4 @@
+{
+  "parts": { "character-wizard": "minor", "design-system": "patch" },
+  "summary": "Create and edit characters in five groups of steps, of which only the open one lists its steps"
+}

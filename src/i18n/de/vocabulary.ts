@@ -70,6 +70,8 @@ export const texts: typeof english = {
     values: {
       damage: "Schaden",
       healing: "Heilung",
+      /** Darts and rays of a spell, each with the damage */
+      times: "{count} mal {damage}",
       withModifier: "{dice} + Modifikator des Zauberattributs",
       versatile: "Mit zwei Händen",
       range: "Reichweite",

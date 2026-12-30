@@ -37,6 +37,7 @@ import '../../i18n/parts/encounters';
 import '../../i18n/parts/fightField';
 import '../../i18n/parts/terms';
 import '../../i18n/parts/vocabulary';
+import '../../i18n/parts/sheetInfo';
 import { formatMessage } from '../../lib/ui/format';
 import { plainTerm, termText } from '../../lib/terms/terms';
 import { useSrdPictures } from '../../lib/srd/useSrdPicture';
@@ -589,7 +590,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
             pressed={aimed && choice.from === 'spell' && choice.index === index}
             disabled={locked || none || !!queue}
             onClick={() => pick({ from: 'spell', index })}
-            info={{ label: formatMessage(dictionary.characters.info.details, { name: item.name }), onOpen: () => setLookup(item) }}
+            info={{ label: formatMessage(dictionary.sheetInfo.details, { name: item.name }), onOpen: () => setLookup(item) }}
           />
         ),
       });

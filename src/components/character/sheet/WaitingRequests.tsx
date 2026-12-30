@@ -1,13 +1,13 @@
 /**
- * Requests for items that wait for a Dungeon Master, as cards before the
+ * Requests for items that wait for a Dungeon Master, as rows before the
  * items of the inventory (plan 20261221_plan_next_stage/06_text_items.md,
  * phase 6). They count nowhere; the player may withdraw them.
  */
 import { useState } from 'react';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
-import Tag from '../../base/Tag';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/characters';
 import '../../../i18n/parts/itemRequests';
 import type { HeldItem, ItemChange } from '../../../lib/campaign/inventory';
 import type { ItemRequest } from '../../../lib/campaign/itemRequests';
@@ -22,7 +22,7 @@ interface WaitingRequestsProps {
   dictionary: TranslationDictionary;
 }
 
-/** List items for the grid of the item cards */
+/** List items for the rows of the items */
 export default function WaitingRequests({ requests, labelOf, onWithdraw, dictionary }: WaitingRequestsProps) {
   const t = dictionary.itemRequests;
   const [working, setWorking] = useState<string | null>(null);
@@ -39,24 +39,24 @@ export default function WaitingRequests({ requests, labelOf, onWithdraw, diction
     }
   };
   return requests.map((request) => (
-    <li key={request.id} className="realm-item-card" data-rarity="mundane">
-      <div className="flex items-start gap-2">
-        <span className="realm-item-card__icon" aria-hidden="true">
+    <li key={request.id} className="flex flex-wrap items-center gap-x-3.5 py-1.5">
+      <span className="realm-item-picture" data-empty>
+        <span className="realm-item-picture__frame" aria-hidden="true">
           <Icon name="hourglass" />
         </span>
-        <p className="min-w-0 flex-1 break-words text-sm font-semibold text-fg">
-          {request.wish.quantity > 1 && <span className="mr-1.5 font-mono text-fg-muted">{request.wish.quantity}×</span>}
-          {labelOf(request.wish)}
-        </p>
-      </div>
-      <p className="text-2xs text-fg-muted">{t.pending}</p>
-      {request.from && <p className="break-words text-2xs text-fg-muted">{formatMessage(t.pendingFrom, { item: labelOf(request.from) })}</p>}
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
-        <Tag variant="warning">{t.asked}</Tag>
-        <Button variant="ghost" size="sm" icon="close" disabled={working !== null} onClick={() => void withdraw(request.distributionId)}>
-          {t.withdraw}
-        </Button>
-      </div>
+      </span>
+      <span className="min-w-40 flex-1">
+        <span className="block break-words font-serif text-lg leading-tight font-semibold text-heading">{labelOf(request.wish)}</span>
+        <span className="block text-xs text-warning">{t.pending}</span>
+        {(request.wish.quantity > 1 || request.from) && (
+          <span className="block break-words text-2xs text-fg-muted">
+            {[...(request.wish.quantity > 1 ? [formatMessage(dictionary.characters.equipment.pieces, { count: request.wish.quantity })] : []), ...(request.from ? [formatMessage(t.pendingFrom, { item: labelOf(request.from) })] : [])].join(', ')}
+          </span>
+        )}
+      </span>
+      <Button variant="ghost" size="sm" disabled={working !== null} onClick={() => void withdraw(request.distributionId)}>
+        {t.withdraw}
+      </Button>
     </li>
   ));
 }

@@ -59,25 +59,25 @@ function approvalSummary(state: KnownApproval, labels: TranslationDictionary['ch
 }
 
 /** One quiet status line: the short text, the full sentence in the tooltip and for screen readers */
-function ApprovalStatus({ summary, heading }: { summary: ApprovalSummary; heading: string }) {
+function ApprovalStatus({ summary, heading, also }: { summary: ApprovalSummary; heading: string; also?: string }) {
   return (
     <p className="flex items-center gap-1.5 text-2xs text-fg-muted" title={summary.full}>
       <Icon name={summary.icon} className={summary.tone} />
-      <span aria-hidden="true">{summary.short}</span>
+      <span aria-hidden="true">{also ? `${summary.short}, ${also}` : summary.short}</span>
       <span className="sr-only">
-        {heading}: {summary.full}
+        {heading}: {summary.full} {also}
       </span>
     </p>
   );
 }
 
 /** The approval state of a character; one that breaks no rule waits for nobody */
-export function ApprovalLine({ need: { state, settled, excused, renew }, dictionary, lang }: { need: Pick<ApprovalNeed, 'state' | 'settled' | 'excused' | 'renew'>; dictionary: TranslationDictionary; lang: string }) {
+export function ApprovalLine({ need: { state, settled, excused, renew }, also, dictionary, lang }: { need: Pick<ApprovalNeed, 'state' | 'settled' | 'excused' | 'renew'>; /** A second thing that is well, in the same line */ also?: string; dictionary: TranslationDictionary; lang: string }) {
   const labels = dictionary.characters.approval;
-  if (settled && state.kind !== 'approved') return <ApprovalStatus summary={{ icon: 'check-circle', tone: 'text-success', ...(excused ? { short: labels.excusedShort, full: labels.excused } : { short: labels.withinRulesShort, full: labels.withinRules }) }} heading={labels.heading} />;
+  if (settled && state.kind !== 'approved') return <ApprovalStatus summary={{ icon: 'check-circle', tone: 'text-success', ...(excused ? { short: labels.excusedShort, full: labels.excused } : { short: labels.withinRulesShort, full: labels.withinRules }) }} heading={labels.heading} also={also} />;
   if (state.kind === 'unread') return null;
-  if (renew) return <ApprovalStatus summary={{ icon: 'alert-circle', tone: 'text-warning', short: labels.renewShort, full: labels.renew }} heading={labels.heading} />;
-  return <ApprovalStatus summary={approvalSummary(state, labels, lang)} heading={labels.heading} />;
+  if (renew) return <ApprovalStatus summary={{ icon: 'alert-circle', tone: 'text-warning', short: labels.renewShort, full: labels.renew }} heading={labels.heading} also={also} />;
+  return <ApprovalStatus summary={approvalSummary(state, labels, lang)} heading={labels.heading} also={also} />;
 }
 
 /** Characters of DM roles: a quiet line instead of an approval status */

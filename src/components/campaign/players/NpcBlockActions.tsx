@@ -15,7 +15,7 @@ import RollButton from '../../character/sheet/RollButton';
 import SearchAlias from '../../character/sheet/SearchAlias';
 import { searchId, useSearchFilter } from '../../character/sheet/searchContext';
 import type { CreatureEntryTerms } from '../../character/sheet/searchIndex';
-import { Uses } from '../../play/PlayPanel';
+import { Uses } from '../../play/playParts';
 import type { Change } from '../../play/usePlayState';
 import type { Roller } from '../../play/useRoller';
 import type { TranslationDictionary } from '../../../i18n/en';

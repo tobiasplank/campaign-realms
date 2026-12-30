@@ -7,6 +7,8 @@ import { texts as base } from './de/base';
 import { texts as settings } from './de/settings';
 import { texts as identity } from './de/identity';
 import { texts as campaign } from './de/campaign';
+import { texts as sheetInfo } from './de/sheetInfo';
+import { texts as spellbook } from './de/spellbook';
 import { texts as ammunition } from './de/ammunition';
 import { texts as askRolls } from './de/askRolls';
 import { texts as asks } from './de/asks';
@@ -75,6 +77,8 @@ export const de: TranslationDictionary = {
   ...identity,
   ...campaign,
   ...ammunition,
+  ...spellbook,
+  ...sheetInfo,
   ...askRolls,
   ...asks,
   ...aiMark,

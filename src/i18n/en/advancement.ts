@@ -17,9 +17,9 @@ export const texts = {
     unknownCharacter: "Unknown character",
     bar: {
       label: "Experience Points",
-      progress: "{xp} / {next} XP",
+      short: "Experience",
+      progress: "{xp} of {next}",
       total: "{xp} XP",
-      next: "Level {level}",
       reached: "Level {level} reached",
       edit: "Change Experience Points",
       dmReason: "Changed on the character sheet",

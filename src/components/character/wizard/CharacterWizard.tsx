@@ -260,13 +260,7 @@ export function Editor({
   const persist = useCallback(async () => {
     const draft = latest.current;
     const snapshot = JSON.stringify(draft);
-    if (blocked.current) return;
-    if (snapshot === savedSnapshot.current) {
-      // What could not be saved was taken back
-      failure.current = null;
-      setSaveState((state) => (state.kind === 'failed' ? { kind: 'idle' } : state));
-      return;
-    }
+    if (snapshot === savedSnapshot.current || blocked.current) return;
     if (!draft.build.class && !stored.current) return; // nothing worth saving yet
     setSaveState({ kind: 'saving' });
     failure.current = null;
@@ -337,6 +331,14 @@ export function Editor({
     return run;
   }, [persist]);
 
+  // What could not be saved yet was taken back: nothing is left to save
+  const waits = saveState.kind === 'failed' || saveState.kind === 'pending';
+  useEffect(() => {
+    if (dirty || !waits || blocked.current) return;
+    failure.current = null;
+    setSaveState({ kind: 'idle' });
+  }, [dirty, waits]);
+
   // Throttled autosave of drafts: at most one save every AUTOSAVE_INTERVAL_MS
   useEffect(() => {
     if (editing || forPlayer || !dirty || blocked.current) return;
@@ -387,27 +389,30 @@ export function Editor({
     build.classStep,
     build.originStep,
     build.abilitiesStep,
-    build.alignmentStep,
     {
       key: 'details',
       label: t.steps.details,
+      group: t.groups.person,
       validate: (draft) => (draft.name.trim() ? null : t.validation.nameRequired),
       render: () => <StepDetails {...stepProps} />,
+      children: [
+        build.alignmentStep,
+        ...(sharing
+          ? [
+              {
+                key: 'sharing',
+                label: t.steps.sharing,
+                render: () => (
+                  <div className="space-y-6">
+                    <WizardStepHeader title={t.sharingStep.title} description={t.sharingStep.text} />
+                    <CampaignSharing record={sharing.record} identity={identity} campaign={sharing.campaign} beforeChange={saveBeforeShare} dictionary={dictionary} />
+                  </div>
+                ),
+              },
+            ]
+          : []),
+      ],
     },
-    ...(sharing
-      ? [
-          {
-            key: 'sharing',
-            label: t.steps.sharing,
-            render: () => (
-              <div className="space-y-6">
-                <WizardStepHeader title={t.sharingStep.title} description={t.sharingStep.text} />
-                <CampaignSharing record={sharing.record} identity={identity} campaign={sharing.campaign} beforeChange={saveBeforeShare} dictionary={dictionary} />
-              </div>
-            ),
-          },
-        ]
-      : []),
     {
       key: 'summary',
       label: t.steps.summary,

@@ -7,7 +7,7 @@
 export type Rng = (sides: number) => number;
 
 /** A formula in the reader's notation (`2W6+3` in German); `dieSymbol` is the language's die letter */
-export const localDice = (formula: string, labels: { dieSymbol: string }): string => formula.replace(/(\d*)d(\d+)/g, `$1${labels.dieSymbol}$2`);
+export const localDice = (formula: string, labels: { dieSymbol: string }): string => formula.replace(/(\d*)d(\d+)/g, `$1${labels.dieSymbol}$2`).replaceAll('-', '−');
 
 export const DIE_SIZES = [4, 6, 8, 10, 12, 20, 100] as const;
 export type DieSize = (typeof DIE_SIZES)[number];
@@ -78,7 +78,7 @@ export function formatModifier(value: number): string {
 }
 
 /** A value with its sign, also `+0`, where a number stands on its own */
-export const signed = (value: number): string => (value < 0 ? String(value) : `+${value}`);
+export const signed = (value: number): string => (value < 0 ? `−${-value}` : `+${value}`);
 
 export function formatDice(formula: DiceFormula): string {
   return formula.terms.map((term) => `${term.count}d${term.sides}`).join('+') + formatModifier(formula.modifier);

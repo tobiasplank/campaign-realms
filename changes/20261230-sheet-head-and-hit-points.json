@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "minor", "players": "patch", "encounters": "patch", "design-system": "patch" },
+  "summary": "See portrait, hit points, rests and conditions in a column that stays beside the tabs, and enter damage or healing in a window that shows the result"
+}

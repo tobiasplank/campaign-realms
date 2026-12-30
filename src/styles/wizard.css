@@ -406,12 +406,12 @@ body:has([data-head-picture]) .realm-wizard[data-narrow] .realm-wizard__body {
   backdrop-filter: none;
 }
 
-.realm-wizard-page:has([data-head-picture]) .realm-navbar:not([data-scrolled]) {
+.realm-wizard-page[data-upon-picture]:not([data-scrolled]):has(.realm-wizard) .realm-navbar {
   background: none;
 }
 
 /* What the bar says stands on the page's ground, which runs out below it */
-:is(.realm-wizard-page, .realm-workspace:has(.realm-wizard)) [data-head-picture]::before {
+:is(.realm-wizard-page, .realm-workspace):has(.realm-wizard) [data-head-picture]::before {
   content: "";
   position: absolute;
   z-index: 1;
@@ -428,7 +428,7 @@ body:has([data-head-picture]) .realm-wizard[data-narrow] .realm-wizard__body {
   }
 }
 
-/* Every assistant is equally wide, in a campaign (CampaignAreaLayout.astro) and outside, and its bar begins where it does */
+/* Every assistant (and the own sheet) is equally wide, in a campaign (CampaignAreaLayout.astro) and outside, and its bar begins where it does */
 .realm-wizard-page:has([data-head-picture]) :is(main, .realm-navbar > div),
 [data-area-width]:has(.realm-wizard) {
   max-width: 90rem;

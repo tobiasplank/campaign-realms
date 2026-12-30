@@ -7,6 +7,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import '../../i18n/parts/vocabulary';
+import '../../i18n/parts/spellbook';
 import type { SpellAction } from '../../lib/encounters/spellActions';
 import { actionKind, type AttackOption } from '../../lib/encounters/events';
 import { localDice, signed } from '../../lib/play/dice';
@@ -28,7 +29,7 @@ export function actionTexts(dictionary: TranslationDictionary) {
   const t = dictionary.encounters.attack;
   const { economy } = t;
   const abilities = dictionary.rules.abilities;
-  const card = dictionary.characters.spellbook.card;
+  const card = dictionary.spellbook.card;
   const masteryName = (item: AttackOption) => (item.mastery ? dictionary.vocabulary.masteries[item.mastery] : null);
   const values = (item: AttackOption): string => {
     const kindOf = actionKind(item);

@@ -4,7 +4,8 @@
  * player set) and a drawer to set conditions and the Exhaustion level, with
  * a search over the condition names in every language. Conditions that
  * come with another one or with 0 hit points show without a cross.
- * Companions use it without Exhaustion.
+ * Companions use it without Exhaustion; the sheet's head shows one line in
+ * place of the chips (`row`).
  */
 import { useCallback, useMemo, useState } from 'react';
 import Button from '../base/Button';
@@ -23,6 +24,7 @@ import { searchWords, wordMatches } from '../../lib/sheetSearch/search';
 import type { Condition } from '../../lib/srd/schema';
 import { formatMessage } from '../../lib/ui/format';
 import '../../styles/play.css';
+import '../../styles/sheet.css';
 
 const isToggle = (condition: Condition): condition is ToggleCondition => condition !== 'exhaustion';
 
@@ -34,15 +36,17 @@ interface ConditionsBarProps {
   exhaustion?: { level: number; onChange: (level: number) => void };
   active: readonly ActiveCondition[];
   dictionary: TranslationDictionary;
+  /** Language of the page, for `row` */
+  lang?: string;
   disabled?: boolean;
   /** Drawer title and hint, when they are not about the character */
   title?: string;
   hint?: string;
-  /** Own pill with heading (character page, next to the hit points) instead of an inline row */
-  panel?: boolean;
+  /** One line of the sheet's head that names the active ones and opens the window, instead of chips */
+  row?: boolean;
 }
 
-export default function ConditionsBar({ set: setList, onSet, exhaustion: exhaustionControl, active, dictionary, disabled = false, title, hint, panel = false }: ConditionsBarProps) {
+export default function ConditionsBar({ set: setList, onSet, exhaustion: exhaustionControl, active, dictionary, lang, disabled = false, title, hint, row = false }: ConditionsBarProps) {
   const t = dictionary.characters.conditions;
   const names = dictionary.vocabulary.conditions;
   const [open, setOpen] = useState(false);
@@ -82,6 +86,15 @@ export default function ConditionsBar({ set: setList, onSet, exhaustion: exhaust
   );
   const detailEntry = active.find((entry) => entry.condition === detail);
 
+  // The line has room for two; the window names them all
+  const shownNames = active.map((entry) => label(entry.condition));
+  const shortList =
+    shownNames.length === 0
+      ? t.none
+      : shownNames.length > 2
+        ? new Intl.ListFormat(lang, { type: 'conjunction' }).format([shownNames[0], formatMessage(dictionary.ui.andMore, { count: shownNames.length - 1 })])
+        : new Intl.ListFormat(lang, { type: 'unit', style: 'short' }).format(shownNames);
+
   const chips = active.map((entry) => {
         const condition = entry.condition;
         return (
@@ -110,15 +123,14 @@ export default function ConditionsBar({ set: setList, onSet, exhaustion: exhaust
   );
 
   return (
-    <div className={panel ? 'flex-1 min-w-64 p-4 rounded-xl border border-line bg-surface space-y-3' : 'flex flex-wrap items-center gap-2'}>
-      {panel ? (
-        <>
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-serif font-bold text-heading text-lg">{t.heading}</h2>
-            <Button variant="ghost" size="sm" icon="plus" aria-label={t.manageLabel} title={t.manageLabel} disabled={disabled} onClick={() => setOpen(true)} />
-          </div>
-          <div className="flex flex-wrap items-center gap-2">{active.length > 0 ? chips : <span className="text-xs text-fg-muted">{t.noneActive}</span>}</div>
-        </>
+    <div className={row ? undefined : 'flex flex-wrap items-center gap-2'}>
+      {row ? (
+        <button type="button" className="realm-sheet-line" aria-haspopup="dialog" disabled={disabled} onClick={() => setOpen(true)}>
+          <Icon name="heart-pulse" className="text-fg-muted" />
+          <span className="flex-1">{t.heading}</span>
+          <span className="min-w-0 text-right font-bold">{shortList}</span>
+          <Icon name="chevron-right" className="text-fg-muted" />
+        </button>
       ) : (
         <>
           {/* The button already says "Conditions"; the heading only introduces chips */}
@@ -131,6 +143,20 @@ export default function ConditionsBar({ set: setList, onSet, exhaustion: exhaust
       <DetailDrawer open={open} title={title ?? t.drawerTitle} onClose={closeManage} closeLabel={dictionary.ui.close}>
         <div className="space-y-5">
           <p className="text-xs text-fg-muted">{hint ?? t.drawerHint}</p>
+          {/* What comes with another one or with 0 hit points can't be switched off, so it is only named */}
+          {row && active.some((entry) => entry.from) && (
+            <ul className="space-y-3">
+              {active
+                .filter((entry) => entry.from)
+                .map((entry) => (
+                  <li key={entry.condition}>
+                    <p className="text-sm font-semibold text-fg">{label(entry.condition)}</p>
+                    <p className="text-2xs text-fg-muted">{origin(entry)}</p>
+                    <p className="text-xs text-fg-secondary">{t.rules[entry.condition]}</p>
+                  </li>
+                ))}
+            </ul>
+          )}
           {exhaustionStepper && (
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-3">

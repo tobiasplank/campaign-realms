@@ -18,7 +18,7 @@ import { fetchProposal, openProposalAsDm, saveProposal } from '../../lib/charact
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import { newItemId, PROPOSAL_LIMITS, PROPOSAL_VERSION, type DmProposal, type ProposalItem } from '../../lib/rules/srd521/proposals';
 import { showToast } from '../../lib/ui/toast';
-import { CompanionPicker } from './sheet/CompanionsTab';
+import CompanionPicker from './sheet/CompanionPicker';
 
 interface AssignCompanionProps {
   record: CampaignCharacterRecord;

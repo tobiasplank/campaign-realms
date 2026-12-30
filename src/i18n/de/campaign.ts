@@ -113,7 +113,7 @@ export const texts: typeof english = {
       fails: "{label} misslingt automatisch",
       "starting-hit-points": "Trefferpunkte bis Stufe {level}",
       "hit-points": "Trefferpunkte für Stufe {level}",
-      cast: "Wirkt {spell} ({level}. Grad)",
+      cast: "Wirkt {spell} (Grad {level})",
       castCantrip: "Wirkt {spell}",
       repair: "Repariert {item} von {character} mit {spell}",
       repairBy: "{caster} repariert {item} von {character} mit {spell}",
