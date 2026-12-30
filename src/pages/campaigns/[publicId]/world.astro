@@ -3,9 +3,11 @@
  * World register (phase W0): places, organizations and persons of the
  * campaign as their own encrypted entries, optionally linked to codex
  * articles. A fixed area for every member, with or without the codex.
+ * `?view=calendar` is the page of the campaign calendar.
  */
 import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
 import ModuleHeader from '../../../components/campaign/workspace/ModuleHeader.astro';
+import CalendarApp from '../../../components/calendar/CalendarApp';
 import WorldApp from '../../../components/world/WorldApp';
 import { memberPage } from '../../../lib/campaignContent/pages';
 import { campaignPath } from '../../../lib/campaign/invites';
@@ -16,12 +18,20 @@ const { t } = Astro.locals;
 const page = await memberPage(Astro);
 if (page instanceof Response) return page;
 const { campaign, locale, role } = page;
+const isDm = isCampaignDm(role);
+const area = Astro.url.searchParams.get('view') === 'calendar' ? 'calendar' : 'world';
+const title = t(area === 'calendar' ? 'calendar.tab' : 'world.page.title');
+const base = campaignPath(page.publicId);
 const modules = page.workspace.modules || DEFAULT_CAMPAIGN_MODULES;
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('world.page.pageTitle')} current={Astro.url.searchParams.get('view') === 'calendar' ? 'calendar' : 'world'} width="wide">
+<CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={title} current={area} width="wide">
   <div class="space-y-6">
-    <ModuleHeader area="world" title={t('world.page.title')} intro={t('world.page.intro')} />
-    <WorldApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isCampaignDm(role)} codexHref={modules.codex ? `${campaignPath(page.publicId)}/codex` : null} questsHref={modules.quests ? `${campaignPath(page.publicId)}/quests` : null} shopsHref={modules.shops ? `${campaignPath(page.publicId)}/shops` : null} journalHref={modules.journal ? `${campaignPath(page.publicId)}/journal` : null} encountersHref={modules.encounters && isCampaignDm(role) ? `${campaignPath(page.publicId)}/encounters` : null} />
+    <ModuleHeader area={area} title={title} intro={area === 'calendar' ? undefined : t('world.page.intro')} />
+    {area === 'calendar' ? (
+      <CalendarApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isDm} />
+    ) : (
+      <WorldApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isDm} codexHref={modules.codex ? `${base}/codex` : null} questsHref={modules.quests ? `${base}/quests` : null} shopsHref={modules.shops ? `${base}/shops` : null} journalHref={modules.journal ? `${base}/journal` : null} encountersHref={modules.encounters && isDm ? `${base}/encounters` : null} />
+    )}
   </div>
 </CampaignAreaLayout>
