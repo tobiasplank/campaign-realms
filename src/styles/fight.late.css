@@ -1,42 +1,26 @@
 /*
- * How a fight or a flight ended: the end screen and the painting of a caught
- * character (plan 20261221_plan_next_stage/02, phase 3; 05, phase 5).
- * `later` loads it by address with the parts that show it
- * (src/lib/ui/lateStyles.ts), so pages start without it. Never import it any
- * other way. Nothing in here may depend on standing before or after another
- * file: it arrives later than the rest.
+ * How a fight or a flight ended: the end screen, one fight of the history and
+ * the painting of a caught character (plan 20261221_plan_next_stage/02,
+ * phase 3; 05, phase 5; redesign, stage 7). `later` loads it by address with
+ * the parts that show it (src/lib/ui/lateStyles.ts), so pages start without
+ * it. Never import it any other way. Nothing in here may depend on standing
+ * before or after another file: it arrives later than the rest.
  */
-
-/* End screen of an encounter (G7): a seal for the result beside the heading */
 .realm-encounter-summary {
-  position: relative;
-  overflow: hidden;
+  --realm-end-height: clamp(21rem, 27vw, 44rem);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
 }
 
-.realm-encounter-summary__close {
-  position: absolute;
-  z-index: 2;
-  top: 0.9rem;
-  right: 0.9rem;
-}
-
-/* The painting takes the card's whole width and fades out at the bottom,
-   where the result stands (plan 20261221_plan_next_stage/02, phase 3) */
-.realm-encounter-summary__picture {
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(#000 48%, transparent 97%);
-  mask-image: linear-gradient(#000 48%, transparent 97%);
-}
-
-/* No painting: only room above the seal; beside a capture's words nothing */
-.realm-encounter-summary__picture[data-none] {
-  aspect-ratio: auto;
-  height: 3.25rem;
-}
-
-.realm-chase-caught .realm-encounter-summary__picture[data-none] {
+/* The painting of the end stands for the page's own title */
+[data-workspace-main]:has(.realm-encounter-summary) .realm-module-header {
   display: none;
+}
+
+.realm-encounter-summary__picture {
+  overflow: hidden;
 }
 
 .realm-encounter-summary__picture img {
@@ -45,145 +29,230 @@
   height: 100%;
   object-fit: cover;
   object-position: 50% 60%;
-  /* Most paintings have uneven painted edges of their own */
-  transform: scale(1.16);
 }
 
-/* Painted up to the edge */
-.realm-encounter-summary__picture[data-art="event-caught"] img {
-  transform: scale(1.04);
+.realm-encounter-summary__picture[data-none] {
+  display: none;
 }
 
-.realm-encounter-summary__picture[data-art="event-defeat"] img {
+/* Upon the painting behind the head of the page (HeadPicture.tsx), whose place it takes. Not positioned against the
+   end screen: it begins at the top of the page */
+.realm-encounter-summary > .realm-encounter-summary__picture {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: var(--realm-end-height);
+  background: var(--realm-ground);
+  pointer-events: none;
+}
+
+.realm-encounter-summary > .realm-encounter-summary__picture::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--realm-ground) 72%, transparent) 0,
+    color-mix(in srgb, var(--realm-ground) 8%, transparent) 24%,
+    color-mix(in srgb, var(--realm-ground) 8%, transparent) 46%,
+    color-mix(in srgb, var(--realm-ground) 72%, transparent) 74%,
+    var(--realm-ground) 97%
+  );
+}
+
+/* Title, date and the way back stand upon its upper half */
+.realm-encounter-summary[data-past] > .realm-encounter-summary__picture::after {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--realm-ground) 82%, transparent) 0, color-mix(in srgb, var(--realm-ground) 66%, transparent) 42%, color-mix(in srgb, var(--realm-ground) 40%, transparent) 56%, var(--realm-ground) 97%);
+}
+
+@media (min-width: 60rem) {
+  .realm-encounter-summary[data-past] > .realm-encounter-summary__picture::after {
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--realm-ground) 72%, transparent) 0, transparent 26%, transparent 50%, var(--realm-ground) 97%),
+      linear-gradient(90deg, color-mix(in srgb, var(--realm-ground) 86%, transparent) 0, color-mix(in srgb, var(--realm-ground) 74%, transparent) 30%, transparent 60%);
+  }
+}
+
+/* What happened stands in this part of each painting. Most have uneven painted edges of their own */
+.realm-encounter-summary > .realm-encounter-summary__picture img {
+  transform: scale(1.12);
+}
+
+.realm-encounter-summary > [data-art='event-defeat'] img {
   object-position: 50% 45%;
 }
 
-.realm-encounter-summary__picture[data-art="event-escape"] img {
+.realm-encounter-summary > :is([data-art='event-escape'], [data-art='event-ended']) img {
   object-position: 50% 70%;
-  transform: scale(1.2);
 }
 
-.realm-encounter-summary__picture[data-art="event-ended"] img {
-  object-position: 50% 68%;
+.realm-encounter-summary > [data-art='event-caught'] img {
+  object-position: 50% 47%;
+  transform: none;
+}
+
+.realm-encounter-summary__close {
+  position: absolute;
+  z-index: 1;
+  top: 0.75rem;
+  right: -0.5rem;
 }
 
 .realm-encounter-summary__head {
   position: relative;
-  isolation: isolate;
   display: grid;
+  gap: 0.25rem;
+  align-content: end;
   justify-items: center;
-  gap: 0.15rem;
-  margin-top: -2.4rem;
-  padding: 0 1.25rem 1rem;
+  min-height: calc(var(--realm-end-height) - 5.5rem);
   text-align: center;
 }
 
-/* Keeps the text readable on the painting's lower edge */
-.realm-encounter-summary__head::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0.5rem 0 0;
-  background: linear-gradient(transparent, var(--realm-bg-card) 3.4rem, var(--realm-bg-card) calc(100% - 2.5rem), transparent);
+/* No painting: the words stand at the top */
+[data-none] ~ .realm-encounter-summary__head {
+  min-height: 8rem;
 }
 
 .realm-encounter-summary__title {
   font-family: var(--font-serif);
-  font-size: clamp(1.9rem, 6vw, 2.9rem);
-  font-weight: 700;
+  font-size: clamp(2.5rem, 5vw, 4rem);
+  font-weight: 500;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  color: var(--realm-ink);
+}
+
+.realm-encounter-summary__note {
+  max-width: 65ch;
+  margin-top: 0.5rem;
+  font-family: var(--font-serif);
+  font-size: 1.1875rem;
+  font-style: italic;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* In the history: what it was at the top, how it went at the painting's foot */
+.realm-encounter-summary[data-past] {
+  --realm-end-height: clamp(23rem, 24vw, 40rem);
+}
+
+[data-past] > .realm-encounter-summary__head {
+  grid-template-rows: auto auto 1fr;
+  align-content: stretch;
+  justify-items: stretch;
+  min-height: calc(var(--realm-end-height) - 11rem);
+  text-align: start;
+}
+
+.realm-encounter-summary__name {
+  font-family: var(--font-serif);
+  font-size: clamp(2rem, 3vw, 2.75rem);
+  font-weight: 500;
   line-height: 1.15;
-  color: var(--realm-text-heading);
+  overflow-wrap: anywhere;
 }
 
-@media (min-width: 48rem) {
-  /* A third of the window: result, rounds and XP stand below without scrolling */
-  .realm-encounter-summary__picture:not([data-none]) {
-    aspect-ratio: auto;
-    height: clamp(16rem, 33vh, 24rem);
-    -webkit-mask-image: linear-gradient(#000 72%, transparent 99%);
-    mask-image: linear-gradient(#000 72%, transparent 99%);
-  }
-
-  /* The low strip of each painting that shows what happened */
-  .realm-encounter-summary__picture[data-art="event-victory"] img {
-    object-position: 50% 58%;
-  }
-
-  .realm-encounter-summary__picture[data-art="event-defeat"] img {
-    object-position: 50% 30%;
-    transform: scale(1.08);
-  }
-
-  .realm-encounter-summary__picture[data-art="event-escape"] img {
-    object-position: 50% 72%;
-    transform: scale(1.04);
-  }
-
-  .realm-encounter-summary__picture[data-art="event-caught"] img {
-    object-position: 50% 47%;
-  }
-
-  .realm-encounter-summary__picture[data-art="event-ended"] img {
-    object-position: 50% 77%;
-  }
-
-  .realm-encounter-summary__head {
-    margin-top: -1.75rem;
-  }
+.realm-encounter-summary__outcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-self: end;
+  justify-content: space-between;
+  gap: 0 1.5rem;
 }
 
-.realm-encounter-summary__seal {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 3rem;
-  height: 3rem;
+[data-past] .realm-encounter-summary__title {
+  font-size: clamp(2.125rem, 3.5vw, 3rem);
+}
+
+.realm-encounter-summary :is(.realm-encounter-summary__xp, .realm-encounter-summary__share) {
   flex-shrink: 0;
-  font-size: 1.5rem;
-  border-radius: 9999px;
-  border: 2px solid var(--realm-border-gold);
-  background: var(--realm-bg-sunken);
-  color: var(--realm-text-gold);
+  font-family: var(--font-serif);
+  font-weight: 600;
+  color: var(--realm-lamp);
 }
 
-.realm-encounter-summary[data-result='defeat'] .realm-encounter-summary__seal {
-  border-color: var(--realm-status-warning-border);
-  color: var(--realm-status-warning-text);
+.realm-encounter-summary__xp {
+  font-size: 1.625rem;
 }
 
-/* A caught character's painting stands beside the words from tablets on and fades towards them; otherwise it is the end screen's */
+.realm-encounter-summary__share {
+  padding-inline-end: 0.375rem;
+  font-size: 1.3125rem;
+}
+
+.realm-encounter-summary__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.realm-encounter-summary__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  font-size: var(--text-xs);
+  color: var(--realm-ink-soft);
+}
+
+.realm-encounter-summary__foot > p {
+  flex: 1 1 18rem;
+}
+
+.realm-encounter-summary__ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem 1.25rem;
+}
+
+/* Phones: the main button first and as wide as the page */
+@media (max-width: 39.99rem) {
+  .realm-encounter-summary__foot .realm-encounter-summary__ways {
+    flex: 1 0 100%;
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
+
+@media (min-width: 60rem) {
+  .realm-encounter-summary__columns:has(> :nth-child(2):not(:empty)) {
+    grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+  }
+
+  .realm-encounter-summary__narrow {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .realm-encounter-summary__characters:has(> :nth-child(2)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* The second row begins with the third character */
+  .realm-encounter-summary__characters > :nth-child(2)::before {
+    content: none;
+  }
+}
+
+/* A caught character's painting stands beside the words from tablets on and fades towards them */
+.realm-chase-caught .realm-encounter-summary__picture {
+  aspect-ratio: 16 / 9;
+}
+
 @media (min-width: 48rem) {
   .realm-chase-caught .realm-encounter-summary__picture {
-    aspect-ratio: 16 / 9;
-    height: auto;
     /* Only the wall beside the last guard fades */
-    -webkit-mask-image: linear-gradient(90deg, #000 92%, transparent);
     mask-image: linear-gradient(90deg, #000 92%, transparent);
   }
-}
-
-/* Who is surprised at the start: one chip per combatant */
-.realm-surprise-chip {
-  display: inline-flex;
-  max-width: 100%;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.25rem 0.75rem 0.25rem 0.3rem;
-  border: 1px solid var(--realm-border-control);
-  border-radius: 999px;
-  font-size: var(--text-xs);
-  text-align: left;
-  color: var(--realm-text-secondary);
-  background: var(--realm-bg-sunken);
-}
-
-.realm-surprise-chip:hover {
-  border-color: var(--realm-border-accent-strong);
-}
-
-.realm-surprise-chip[aria-pressed='true'] {
-  border-color: var(--realm-status-warning-text);
-  color: var(--realm-status-warning-text);
-  background: var(--realm-status-warning-bg);
-  font-weight: 600;
 }

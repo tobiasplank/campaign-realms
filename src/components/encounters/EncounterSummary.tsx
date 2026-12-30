@@ -14,14 +14,16 @@ import { sayTo, type AddressedText } from '../../lib/ui/address';
 import { formatMessage } from '../../lib/ui/format';
 import { lobbyEntries } from '../../lib/encounters/lobby';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
-import { captorsOf, caughtOf, endedCaught, escapedOf, summarize, summaryPainting } from '../../lib/encounters/summary';
+import { captorsOf, caughtOf, endedCaught, escapedOf, summarize, summaryPainting, type SummaryCharacter } from '../../lib/encounters/summary';
 import Button from '../base/Button';
 import ConfirmBar from '../base/ConfirmBar';
 import Icon from '../base/Icon';
+import PictureRow from '../base/PictureRow';
 import EndPicture from './EndPicture';
 import { later } from '../base/Later';
 import CombatantAvatar from './CombatantAvatar';
 import { useChains } from './useChains';
+import '../../styles/fight.css';
 import styles from '../../styles/fight.late.css?url';
 
 /** By address, so that the pages of a fight start without them */
@@ -48,7 +50,7 @@ interface EncounterSummaryProps {
   busy?: boolean;
   /** DM roles: what else the end asks for, a row of its own above the loot */
   extra?: ReactNode;
-  /** A fight of the history (S1b): players read no loot line */
+  /** A fight of the history (S1b): title and result stand at the left, players read no loot line */
   past?: boolean;
   /** A DM role's note on the fight (plan 20261221_plan_next_stage/02, phase 3) */
   note?: string;
@@ -71,126 +73,156 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
   const caught = summary.result === null && endedCaught(summary) ? caughtOf(summary) : [];
   const away = escaped.length > 0 ? said(escaped, t.escapedOne, t.escapedTwo, escaped.every((item) => item.kind === 'pc') ? t.escapedCharacters : t.escapedMany) : caught.length > 0 ? said(caught, t.caughtOne, t.caughtTwo, t.caughtMany) : null;
   const heading = away ?? (summary.result === 'victory' ? t.victory : summary.result === 'defeat' ? t.defeat : summary.partyEscaped ? t.escaped : summary.chase.length > 0 ? t.pursuit : t.draw);
-  const icon = summary.result === 'victory' ? 'crown' : summary.result === 'defeat' ? 'skull' : caught.length > 0 ? 'lock' : summary.partyEscaped || away || summary.chase.length > 0 ? 'footprints' : 'handshake';
   const chains = useChains(endedCaught(summary) ? captorsOf(summary) : null);
   /** Null while it is open whether the chains fit */
   const painting = chains === null ? null : summaryPainting(summary, chains);
 
-  const opponents = (title: string, list: Combatant[]) => (
-    <section className="min-w-0 space-y-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-muted">{title}</h3>
-      {list.length === 0 ? (
-        <p className="text-xs text-fg-faint">{t.none}</p>
-      ) : (
-        <ul className="space-y-1.5">
-          {lobbyEntries(list, 'foe').map((entry) => (
-            <li key={entry.key} className="flex items-center gap-2">
-              <CombatantAvatar combatant={entry.members[0]!} portraits={portraits} size="sm" />
-              <span className="min-w-0 truncate text-sm text-fg">{entry.name}</span>
-              {entry.members.length > 1 && <span className="text-xs text-fg-muted">{formatMessage(dictionary.encounters.lobby.count, { count: entry.members.length })}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
+  const name = summary.title || dictionary.encounters.run.untitled;
+  const rounds = formatMessage(summary.rounds === 1 ? dictionary.encounters.card.rounds.one : dictionary.encounters.card.rounds.many, { count: number.format(summary.rounds) });
+  const time = times.format(new Date(endedAt));
+  const picture = (combatant: Combatant) => <CombatantAvatar combatant={combatant} portraits={portraits} size="sm" plain className="realm-fight-portrait" />;
+  /** On their feet with how much is left, where that is known and not all */
+  const outcomeText = ({ combatant, outcome }: SummaryCharacter) => {
+    const pc = combatant.pc;
+    const left = pc && outcome !== 'dead' && outcome !== 'dying' && pc.hp < pc.hpMax ? formatMessage(t.hpLeft, { hp: number.format(pc.hp), hpMax: number.format(pc.hpMax) }) : null;
+    return [t.outcome[outcome], left].filter(Boolean).join(', ');
+  };
+  // Whoever reads for one character finds it first
+  const characters = [...summary.characters].sort((a, b) => Number(you.has(b.combatant.pid)) - Number(you.has(a.combatant.pid)));
+  // After a pursuit its groups say who got away
+  const chased = summary.chase.length > 0;
+  const opponents = [
+    { state: t.foe.defeated, list: summary.defeated },
+    ...(chased ? [] : [{ state: t.foe.fled, list: summary.fled }, { state: t.foe.remaining, list: summary.remaining }]),
+  ].flatMap(({ state: fate, list }) => lobbyEntries(list, 'foe').map((entry) => ({ entry, fate })));
 
-  return (
-    <section aria-labelledby="encounter-summary-title" className="realm-encounter-summary rounded-xl border border-line-gold realm-surface" data-result={summary.result ?? 'none'}>
-      <Button variant="secondary" size="sm" icon="close" className="realm-encounter-summary__close" aria-label={t.close} title={t.close} onClick={onClose} />
-      <EndPicture id={painting} />
-      <header className="realm-encounter-summary__head">
-        <span className="realm-encounter-summary__seal" aria-hidden="true">
-          <Icon name={icon} />
-        </span>
-        <h2 id="encounter-summary-title" className="realm-encounter-summary__title">
-          <span className="sr-only">{t.label}: </span>
-          {heading}
-        </h2>
-        <p className="text-sm text-fg-secondary">
-          {summary.title || dictionary.encounters.run.untitled} · {formatMessage(t.endedAt, { time: times.format(new Date(endedAt)) })}
-        </p>
-        {changed && <p className="text-xs text-fg-muted">{dictionary.encounters.card.changed}</p>}
-      </header>
-
-      <div className="space-y-5 px-4 pb-4 sm:px-6 sm:pb-6">
-      {note && <p className="mx-auto max-w-prose whitespace-pre-line break-words text-center text-sm text-fg">{note}</p>}
-      <p className="flex flex-wrap justify-center gap-2 text-sm">
-        <span className="rounded-md border border-line-subtle bg-surface-sunken px-2.5 py-1 text-fg">{formatMessage(t.rounds, { count: number.format(summary.rounds) })}</span>
-        {summary.xp !== null && <span className="rounded-md border border-line-gold bg-surface-sunken px-2.5 py-1 font-semibold text-gold">{formatMessage(t.xpTotal, { xp: number.format(summary.xp) })}</span>}
-      </p>
-
-      {summary.chase.length > 0 && <ChaseGroups dictionary={dictionary} entries={summary.chase} portraits={portraits} />}
-
-      {summary.characters.length > 0 && (
-        <section className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-muted">{t.characters}</h3>
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {summary.characters.map(({ combatant, outcome, xp }) => (
-              <li key={combatant.pid} className="flex items-center gap-3 rounded-lg border border-line-subtle bg-surface-sunken px-3 py-2">
-                <CombatantAvatar combatant={combatant} portraits={portraits} size="md" sheetOf={combatant.name} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-fg">{combatant.name}</p>
-                  <p className={`text-xs ${outcome === 'standing' || outcome === 'escaped' ? 'text-fg-secondary' : 'text-warning'}`}>{t.outcome[outcome]}</p>
-                </div>
-                {xp !== null && <span className="shrink-0 text-sm font-semibold text-gold">{formatMessage(t.xpEach, { xp: number.format(xp) })}</span>}
-              </li>
-            ))}
-          </ul>
-          {summary.xp === null && !skippedAt && <p className="text-xs text-fg-muted">{t.xpOpen}</p>}
-        </section>
-      )}
-
-      <div className="grid gap-4 empty:hidden sm:grid-cols-3">
-        {/* After a pursuit its groups say who got away */}
-        {(summary.chase.length === 0 || summary.defeated.length > 0) && opponents(t.defeated, summary.defeated)}
-        {summary.chase.length === 0 && opponents(t.fled, summary.fled)}
-        {summary.chase.length === 0 && opponents(t.remaining, summary.remaining)}
-      </div>
-
-      {extra}
-      {(!past || onDistribute) && (
-      <footer className="flex flex-wrap items-center gap-3 border-t border-line-subtle pt-4">
-        {onDistribute && distributedAt ? (
-          <p className="flex min-w-0 flex-1 items-center gap-2 text-sm text-fg">
-            <Icon name="check" className="text-success" />
-            {formatMessage(t.distributedAt, { time: times.format(new Date(distributedAt)) })}
-          </p>
-        ) : onDistribute && skippedAt ? (
-          <p className="flex min-w-0 flex-1 items-center gap-2 text-sm text-fg">
-            <Icon name="check" className="text-fg-muted" />
-            {formatMessage(t.skippedAt, { time: times.format(new Date(skippedAt)) })}
-          </p>
-        ) : (
-          <p className="flex min-w-0 grow basis-64 items-center gap-2 text-xs text-fg-muted">
-            <Icon name="package" className="shrink-0" />
-            {onDistribute ? t.lootDm : t.lootPlayer}
-          </p>
-        )}
-        {onSkip && !distributedAt && !skippedAt && (
-          <Button variant="secondary" disabled={busy} onClick={onSkip}>
+  const reward = distributedAt ? 'given' : skippedAt ? 'skipped' : 'open';
+  const when = (at: string | null) => (at ? times.format(new Date(at)) : '');
+  /** Beside the end of a fight the one main button, in the history a quiet one */
+  const buttons = (quiet: boolean) =>
+    onDistribute &&
+    (reward === 'given' && asking ? (
+      <ConfirmBar confirm={{ key: 'loot', text: t.confirmAgain, label: t.distributeAgain, run: async () => onDistribute() }} onClose={() => setAsking(false)} cancel={dictionary.ui.cancel} />
+    ) : (
+      <span className="realm-encounter-summary__ways">
+        {onSkip && reward === 'open' && (
+          <Button disabled={busy} onClick={onSkip}>
             {t.skip}
           </Button>
         )}
-        {onDistribute &&
-          (distributedAt && asking ? (
-            <ConfirmBar confirm={{ key: 'loot', text: t.confirmAgain, label: t.distributeAgain, run: async () => onDistribute() }} onClose={() => setAsking(false)} cancel={dictionary.ui.cancel} />
-          ) : distributedAt ? (
-            <Button variant="secondary" size="sm" icon="package" busy={busy} onClick={() => setAsking(true)}>
-              {t.distributeAgain}
-            </Button>
-          ) : skippedAt ? (
-            <Button variant="secondary" size="sm" icon="package" busy={busy} onClick={onDistribute}>
-              {t.distributeAfterAll}
-            </Button>
-          ) : (
-            <Button variant="primary" icon="package" busy={busy} onClick={onDistribute}>
-              {t.distribute}
-            </Button>
-          ))}
-      </footer>
-      )}
+        {reward === 'given' ? (
+          <Button busy={busy} onClick={() => setAsking(true)}>
+            {t.distributeAgain}
+          </Button>
+        ) : reward === 'skipped' ? (
+          <Button busy={busy} onClick={onDistribute}>
+            {t.distributeAfterAll}
+          </Button>
+        ) : (
+          <Button variant={quiet ? 'secondary' : 'primary'} busy={busy} onClick={onDistribute}>
+            {t.distribute}
+          </Button>
+        )}
+      </span>
+    ));
+
+  return (
+    <section aria-labelledby="encounter-summary-title" className="realm-encounter-summary" data-result={summary.result ?? 'none'} data-past={past || undefined}>
+      <EndPicture id={painting} />
+      <header className="realm-encounter-summary__head realm-on-picture">
+        {past ? (
+          <>
+            <h2 className="realm-encounter-summary__name">{name}</h2>
+            <p>{formatMessage(t.pastLine, { time, rounds })}</p>
+            <p className="realm-encounter-summary__outcome">
+              <b id="encounter-summary-title" className="realm-encounter-summary__title">
+                {heading}
+              </b>
+              {summary.xp !== null && <b className="realm-encounter-summary__xp">{formatMessage(t.xpEach, { xp: number.format(summary.xp) })}</b>}
+            </p>
+          </>
+        ) : (
+          <>
+            <h2 id="encounter-summary-title" className="realm-encounter-summary__title">
+              <span className="sr-only">{t.label}: </span>
+              {heading}
+            </h2>
+            <p>{formatMessage(t.line, { title: name, rounds, time })}</p>
+            <Button icon="close" className="realm-btn--icon realm-encounter-summary__close" aria-label={t.close} title={t.close} onClick={onClose} />
+          </>
+        )}
+        {note && <p className="realm-encounter-summary__note">{note}</p>}
+        {changed && <p className="text-xs text-fg-secondary">{dictionary.encounters.card.changed}</p>}
+      </header>
+
+      <div className="realm-encounter-summary__columns">
+        {characters.length > 0 && (
+          <section aria-label={t.characters}>
+            <ul className="realm-surface realm-list-rule realm-picture-rows realm-encounter-summary__characters">
+              {characters.map((character) => (
+                <PictureRow
+                  key={character.combatant.pid}
+                  picture={picture(character.combatant)}
+                  name={character.combatant.name}
+                  detail={<span className={character.outcome === 'standing' || character.outcome === 'escaped' ? undefined : 'text-warning'}>{outcomeText(character)}</span>}
+                  end={character.xp !== null && <b className="realm-encounter-summary__share">{formatMessage(t.xpEach, { xp: number.format(character.xp) })}</b>}
+                />
+              ))}
+            </ul>
+          </section>
+        )}
+        <div className="space-y-3 empty:hidden">
+          {chased && <ChaseGroups dictionary={dictionary} entries={summary.chase} portraits={portraits} />}
+          {opponents.length > 0 && (
+            <section aria-labelledby="encounter-summary-foes" className="space-y-3">
+              <h3 id="encounter-summary-foes" className={`realm-fight-heading ${characters.length > 0 ? 'realm-encounter-summary__narrow' : ''}`}>
+                {t.opponents}
+              </h3>
+              <ul className="realm-surface realm-list-rule realm-picture-rows">
+                {opponents.map(({ entry, fate }) => (
+                  <PictureRow
+                    key={`${fate}:${entry.key}`}
+                    picture={picture(entry.members[0]!)}
+                    name={entry.members.length > 1 ? formatMessage(t.several, { name: entry.name, count: number.format(entry.members.length) }) : entry.name}
+                    detail={fate}
+                  />
+                ))}
+              </ul>
+            </section>
+          )}
+          {extra}
+        </div>
       </div>
+
+      {past && onDistribute ? (
+        <ul className="realm-surface realm-list-rule realm-picture-rows">
+          <li className="flex-wrap">
+            <span className="realm-fight-symbol">
+              <Icon name="package" />
+            </span>
+            <span className="min-w-0 flex-1 basis-40">
+              <span className="realm-picture-rows__name">{t.reward}</span>
+              <span className="realm-picture-rows__detail">{reward === 'given' ? formatMessage(t.distributedAt, { time: when(distributedAt) }) : reward === 'skipped' ? formatMessage(t.skippedAt, { time: when(skippedAt) }) : t.open}</span>
+            </span>
+            {buttons(true)}
+          </li>
+        </ul>
+      ) : (
+        !past && (
+          <footer className="realm-encounter-summary__foot">
+            <p>
+              {reward === 'given'
+                ? formatMessage(t.distributedAt, { time: when(distributedAt) })
+                : reward === 'skipped'
+                  ? formatMessage(t.skippedAt, { time: when(skippedAt) })
+                  : onDistribute
+                    ? t.lootDm
+                    : t.lootPlayer}
+            </p>
+            {buttons(false)}
+          </footer>
+        )
+      )}
     </section>
   );
 }

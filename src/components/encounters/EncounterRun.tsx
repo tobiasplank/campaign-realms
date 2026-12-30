@@ -147,7 +147,7 @@ export default function EncounterRun(props: EncounterRunProps) {
   const stage = !lobby && !chasing;
   // The log beside the turn (and under a pursuit); "Mine" are DM-run creatures for DM roles
   const fightLog = (
-    <FightLog dictionary={dictionary} lang={lang} state={state} isDm={isDm} busy={busy !== null} portraits={portraits} you={you} mine={(item) => (isDm ? !item.characterId : mine(item))} onResolve={(record, outcome) => void resolve(record, outcome)} />
+    <FightLog dictionary={dictionary} lang={lang} state={state} isDm={isDm} busy={busy !== null} you={you} mine={(item) => (isDm ? !item.characterId : mine(item))} onResolve={(record, outcome) => void resolve(record, outcome)} />
   );
   // "You're next" from the full order: an opponent hidden from players still takes its turn (S7); kept here, because the head moves between lobby and stage
   const upNextText = useUpNext(full, (item) => !isDm && mine(item), dictionary, say);
@@ -182,6 +182,7 @@ export default function EncounterRun(props: EncounterRunProps) {
           busy={busy !== null}
           lang={lang}
           dictionary={dictionary}
+          portraits={portraits}
           onRemove={(pid) => void send(`leave:${pid}`, [{ scope: 'all', event: { t: 'leave', pid, owed: true } }])}
         />
       )}

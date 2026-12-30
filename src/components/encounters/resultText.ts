@@ -5,8 +5,12 @@
  */
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
+import type { LogAction } from '../../lib/encounters/fightLog';
 import type { AttackRecord } from '../../lib/encounters/state';
 import { formatMessage } from '../../lib/ui/format';
+
+/** Whether an action was for its targets, not against them: healing and the Help action */
+export const meant = (action: Pick<LogAction, 'records' | 'act'>): boolean => (action.act ? action.act.action === 'help' : action.records.length > 0 && action.records.every((record) => record.heals));
 
 /** Short result of a record for the target card: "Hit 7", "Miss", "Save failed, 12", "Healed 6" */
 export function resultText(record: AttackRecord, dictionary: TranslationDictionary): string {

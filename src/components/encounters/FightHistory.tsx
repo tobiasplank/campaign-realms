@@ -98,14 +98,12 @@ export default function FightHistory({ history, failed, own, ...manager }: Fight
     const stored = history.reports.get(fight.id);
     const reward = rewardOf(fight, stored, history.loot.get(fight.id));
     const you = state ? readerAmong(state.combatants, (id) => own.has(id)) : NOBODY;
+    const ways = items(fight, stored, history.unconfirmed.has(fight.id));
     return (
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Button size="sm" icon="arrow-left" onClick={() => setOpen(null)}>
-            {t.back}
-          </Button>
-          <ActionMenu label={formatMessage(dictionary.encounters.pause.menu, { title: pastTitle(dictionary, stored) })} items={items(fight, stored, history.unconfirmed.has(fight.id))} />
-        </div>
+      <div className="realm-past-fight">
+        <Button size="sm" icon="arrow-left" className="justify-self-start realm-on-picture" onClick={() => setOpen(null)}>
+          {t.back}
+        </Button>
         {state ? (
           <>
             <EncounterSummary dictionary={dictionary} lang={lang} state={state} endedAt={fight.endedAt} portraits={portraits} onClose={() => setOpen(null)} note={report?.note} changed={report?.edited !== undefined} you={you} past
@@ -118,14 +116,23 @@ export default function FightHistory({ history, failed, own, ...manager }: Fight
                 {dictionary.encounters.run.head.happened}
               </h2>
               {logCount(state) > 0 ? (
-                <FightLog dictionary={dictionary} lang={lang} state={state} isDm={false} busy={false} portraits={portraits} you={you} onResolve={() => undefined} />
+                <FightLog dictionary={dictionary} lang={lang} state={state} isDm={false} busy={false} you={you} onResolve={() => undefined} />
               ) : (
-                <p className="text-xs text-fg-secondary">{dictionary.encounters.stage.noActions}</p>
+                <p className="text-sm text-fg-secondary">{dictionary.encounters.stage.noActions}</p>
               )}
             </section>
           </>
         ) : (
           <p className="text-sm text-fg-secondary">{t.noReport}</p>
+        )}
+        {ways.length > 0 && (
+          <div className="realm-past-fight__ways">
+            {ways.map((way) => (
+              <Button key={way.id} variant={way.tone === 'danger' ? 'danger' : 'secondary'} icon={way.icon} onClick={way.onSelect}>
+                {way.label}
+              </Button>
+            ))}
+          </div>
         )}
         {dialogs}
       </div>

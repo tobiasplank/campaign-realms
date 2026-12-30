@@ -835,6 +835,40 @@
   line-height: 1.35;
 }
 
+/* One fight of the history (FightHistory.tsx) */
+.realm-past-fight {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  padding-top: 2.75rem;
+}
+
+.realm-past-fight > :first-child {
+  margin-bottom: -1rem;
+}
+
+.realm-past-fight__ways {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1.5rem;
+}
+
+.realm-relation {
+  display: flex;
+}
+
+.realm-relation > * {
+  flex: 1;
+  justify-content: center;
+}
+
+.realm-fight-log > li {
+  padding: 0.625rem 0.875rem;
+  line-height: 1.4;
+  overflow-wrap: break-word;
+}
+
 /* "End turn" stays at the bottom of a narrow fight; while a target is chosen, the attack has the place */
 .realm-turn-bar {
   position: sticky;

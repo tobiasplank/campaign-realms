@@ -9,7 +9,7 @@ import '../../i18n/parts/encounters';
 import { fightLog, type LogAction } from '../../lib/encounters/fightLog';
 import type { AttackRecord } from '../../lib/encounters/state';
 import type { Fight } from './fightActions';
-import { resultText } from './resultText';
+import { meant, resultText } from './resultText';
 import { later } from '../base/Later';
 import '../../styles/fight.css';
 
@@ -42,7 +42,7 @@ export default function FightNews({ fight: { dictionary, lang, state, you, nameO
             )}
             <span className="text-2xs text-fg-secondary">
               {action.records.length > 0
-                ? say(texts.line, { targets: action.records.map((record) => record.target) }, { action: action.name })
+                ? say(meant(action) ? texts.lineFor : texts.line, { targets: action.records.map((record) => record.target) }, { action: action.name })
                 : action.act
                   ? dictionary.characters.sheet.actions[action.act.action].name
                   : action.name}

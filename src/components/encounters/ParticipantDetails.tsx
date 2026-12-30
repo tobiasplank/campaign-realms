@@ -26,7 +26,7 @@ function SrdStatBlock({ slug, dictionary, locale }: { slug: string; dictionary: 
   const { block, failed, retry } = useStatBlock(slug);
   if (failed) return <StatBlockFailed dictionary={dictionary} retry={retry} />;
   if (block === undefined) return <Icon name="loader" className="animate-spin text-accent" />;
-  if (block === null) return <p className="text-sm text-fg-muted">{dictionary.encounters.wizard.detailsMissing}</p>;
+  if (block === null) return <p className="text-sm text-fg-secondary">{dictionary.encounters.wizard.detailsMissing}</p>;
   return <StatBlock name={block.name} data={block.data} locale={locale} dictionary={dictionary} srd={{ modified: block.modified }} />;
 }
 
@@ -34,7 +34,7 @@ export default function ParticipantDetails({ option, full, partyMembers, campaig
   const t = dictionary.encounters;
   const w = t.wizard;
   const kind = (
-    <p className="flex items-center gap-2 text-xs text-fg-muted">
+    <p className="flex items-center gap-2 text-xs text-fg-secondary">
       <Icon name={SOURCE_ICONS[option.source]} />
       {t.sourceNames[option.source]}
     </p>
@@ -51,16 +51,16 @@ export default function ParticipantDetails({ option, full, partyMembers, campaig
       return (
         <div className="space-y-3">
           {kind}
-          {full?.statBlock ? <StatBlock name={full.statBlock.name} data={full.statBlock.data} locale={locale} dictionary={dictionary} /> : <p className="text-sm text-fg-muted">{w.detailsMissing}</p>}
+          {full?.statBlock ? <StatBlock name={full.statBlock.name} data={full.statBlock.data} locale={locale} dictionary={dictionary} /> : <p className="text-sm text-fg-secondary">{w.detailsMissing}</p>}
         </div>
       );
     case 'party':
       return (
         <div className="space-y-3">
           {kind}
-          <h3 className="text-xs font-semibold text-fg-secondary">{w.members}</h3>
+          <h3 className="realm-field-label">{w.members}</h3>
           {partyMembers.length === 0 ? (
-            <p className="text-sm text-fg-muted">{w.noMembers}</p>
+            <p className="text-sm text-fg-secondary">{w.noMembers}</p>
           ) : (
             <ul className="space-y-1">
               {partyMembers.map((member) => (
@@ -78,12 +78,12 @@ export default function ParticipantDetails({ option, full, partyMembers, campaig
         <div className="space-y-3">
           {kind}
           {href ? (
-            <a className="realm-btn realm-btn--secondary realm-btn--sm" href={href} target="_blank" rel="noopener">
+            <a className="realm-btn realm-btn--sm" href={href} target="_blank" rel="noopener">
               <Icon name="link" />
               {option.source === 'npc' ? w.openNpc : w.openCharacter}
             </a>
           ) : (
-            <p className="text-sm text-fg-muted">{w.detailsMissing}</p>
+            <p className="text-sm text-fg-secondary">{w.detailsMissing}</p>
           )}
         </div>
       );
