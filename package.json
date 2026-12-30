@@ -39,6 +39,7 @@
     "@fontsource/im-fell-english": "^5.3.1",
     "@fontsource/im-fell-english-sc": "^5.3.1",
     "@fontsource/pirata-one": "^5.3.1",
+    "@jsquash/webp": "1.5.0",
     "@noble/curves": "^2.4.0",
     "@noble/post-quantum": "^0.7.1",
     "@scure/bip39": "^2.4.0",

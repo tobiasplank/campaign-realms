@@ -9,7 +9,7 @@ import type { Identity } from '../crypto/identity';
 import { ContentRequestError, requestContentRow, surelyNotStored } from '../campaignContent/client';
 import { uuidV7 } from '../crypto/campaignContent';
 import type { ImageCrop } from '../images/crop';
-import { deleteWikiImage, uploadWikiImage } from '../wiki/images';
+import { deleteWikiImage } from '../wiki/images';
 import { openParty, saveParty, type OpenParty } from './parties';
 import type { PartyCast, PartyPicture } from './party';
 
@@ -44,6 +44,8 @@ export const partyTry = (party: OpenParty | null): PartyTry => ({ id: party?.id 
 /** The picture to store with the party; uploads a chosen file */
 export async function uploadPartyPicture(campaignId: string, draft: PictureDraft, state: PartyTry): Promise<PartyPicture | null> {
   if (draft.file && state.uploaded?.file !== draft.file) {
+    // Loaded with the first picture: every campaign page can save a party
+    const { uploadWikiImage } = await import('../wiki/imageUpload');
     const { path, key, width, height } = await uploadWikiImage(campaignId, draft.file);
     state.uploaded = { file: draft.file, picture: { path, key, width, height }, unsure: false };
     state.loose.add(path);

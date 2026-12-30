@@ -14,7 +14,8 @@ vi.mock('../../campaignContent/client', async (original) => ({
   requestContentRow: () => row(),
   openCampaignContent: () => opened(),
 }));
-vi.mock('../../wiki/images', () => ({ uploadWikiImage: () => upload(), deleteWikiImage: (path: string) => removed(path) }));
+vi.mock('../../wiki/imageUpload', () => ({ uploadWikiImage: () => upload() }));
+vi.mock('../../wiki/images', () => ({ deleteWikiImage: (path: string) => removed(path) }));
 
 const { partyTry, savePartyTry, uploadPartyPicture } = await import('../partySaving');
 const { ContentRequestError } = await import('../../campaignContent/client');
