@@ -2,11 +2,12 @@
  * Heroic Inspiration as a frame around the character portrait, with an icon
  * at the bottom center and a small caption below. Grey without inspiration;
  * clicking the portrait gains it and the frame lights up, clicking again
- * uses it.
+ * uses it. A consumable dragged from the inventory onto it is used up.
  */
 import type { ReactNode } from 'react';
 import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
+import { usePortraitDrop } from './itemDrag';
 import '../../styles/play.css';
 
 interface InspirationPortraitProps {
@@ -18,6 +19,7 @@ interface InspirationPortraitProps {
 }
 
 export default function InspirationPortrait({ active, onChange, disabled = false, labels, children }: InspirationPortraitProps) {
+  const drop = usePortraitDrop();
   return (
     <button
       type="button"
@@ -27,6 +29,7 @@ export default function InspirationPortrait({ active, onChange, disabled = false
       title={active ? labels.inspirationOn : labels.inspirationOff}
       disabled={disabled}
       onClick={() => onChange(!active)}
+      {...drop}
     >
       <span className="realm-inspiration">
         {children}

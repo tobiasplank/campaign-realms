@@ -26,7 +26,7 @@ import '../../../i18n/parts/vocabulary';
 import { CARD_KINDS, CARD_STATES, DEFAULT_CARD_QUERY, filterCards, type CardFacts, type CardKind, type CardQuery } from '../../../lib/items/cards';
 import type { Handedness, WornItem } from '../../../lib/play/equipment';
 import { formatMessage } from '../../../lib/ui/format';
-import { DRAG_TYPE } from './PaperDoll';
+import { DRAG_TYPE } from '../../play/itemDrag';
 import '../../../styles/play.css';
 import '../../../styles/sheet.css';
 

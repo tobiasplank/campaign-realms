@@ -463,6 +463,21 @@
   border-color: var(--realm-border-accent);
 }
 
+/* While an item is dragged: a consumable can be dropped here, anything else can't */
+.realm-inspiration-toggle[data-fits='yes'] .realm-inspiration {
+  border-color: var(--realm-border-gold);
+  box-shadow: 0 0 1.25rem var(--realm-border-gold);
+}
+
+.realm-inspiration-toggle[data-fits='no'] {
+  opacity: 0.45;
+}
+
+.realm-inspiration-toggle[data-over] .realm-inspiration {
+  background: var(--realm-bg-card-hover);
+  border-color: var(--realm-text-gold);
+}
+
 .realm-inspiration__badge {
   position: absolute;
   left: 50%;

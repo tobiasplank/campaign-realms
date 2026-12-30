@@ -9,6 +9,7 @@ import { WearerContext } from '../character/wearer';
 import { wearerOf } from '../../lib/items/wearers';
 import { ItemCareContext, useItemCare } from '../character/useItemCare';
 import { RepairOffersContext, useRepairLink, useRepairOffers } from '../character/useRepairOffers';
+import { PortraitDropProvider } from './itemDrag';
 import { castOptions, castWith, itemSpellGrants, optionFor, spellbookEntries, type CastWay } from '../../lib/play/spellbook';
 import Alert from '../base/Alert';
 import CharacterSheetTabs from '../character/sheet/CharacterSheetTabs';
@@ -391,6 +392,7 @@ export function PlayableSheet({
     <WearerContext.Provider value={itemWearer}>
     <ItemCareContext.Provider value={care}>
     <RepairOffersContext.Provider value={repairOffers}>
+    <PortraitDropProvider>
       {care && repairOffers && repairOffers.incoming.length > 0 && <RepairOfferDialog offers={repairOffers} care={care} labels={labels} dictionary={dictionary} />}
       {(() => {
         const panel = (variant: 'panel' | 'hero', className?: string) => (
@@ -465,6 +467,7 @@ export function PlayableSheet({
         companionAction={companionAction}
         persona={persona}
       />
+    </PortraitDropProvider>
     </RepairOffersContext.Provider>
     </ItemCareContext.Provider>
     </WearerContext.Provider>

@@ -70,10 +70,11 @@ import { defaultConditionOf } from '../../../lib/items/carried';
 import type { ItemFilter } from '../../../lib/campaign/offerPicker';
 import { cardKind, cardRarity } from '../../../lib/items/cards';
 import { weaponAttacks } from '../../../lib/play/attacks';
-import { equip, unequip, assumedEquipped, consumeOf, curesOf, dosesOf, EQUIPMENT_SLOTS, handednessOf, healingOf, isConsumable, refuel, setFuel, wornFromLines, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
+import { equip, unequip, assumedEquipped, consumeOf, curesOf, dosesOf, EQUIPMENT_SLOTS, handednessOf, healingOf, isConsumable, refuel, setFuel, wornFromLines, type DraggedLine, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
 import { slotFor } from '../../../lib/play/slotFor';
 import { assignPack, containersOf, isContainer, packedCount, packItem, packsNow, packWeight, renamePack, unpackItem, type Packs } from '../../../lib/play/packs';
-import PacksPanel, { readDragged, type DraggedLine } from './PacksPanel';
+import { readDragged, useOfferToPortrait } from '../../play/itemDrag';
+import PacksPanel from './PacksPanel';
 import NeedsBars, { FillSlider } from './NeedsBars';
 import { carriedWeight, carryingCapacity, COINS_PER_POUND, dailyNeeds, itemLength, itemWeight, liquidOf, PINTS_PER_GALLON, POUNDS_PER_PINT, waterIn } from '../../../lib/items/load';
 import { drink, eat, EMPTY_SUSTENANCE, type Sustenance } from '../../../lib/play/sustenance';
@@ -461,6 +462,11 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
       showToast(e.useFailed, 'danger');
     }
   };
+  // The portrait in the sheet's head takes consumables as well
+  useOfferToPortrait(dragging && equipment ? isConsumable(itemOf(dragging.ref)) : null, (line) => {
+    setDragging(null);
+    void consumeItem(line);
+  });
   // Water containers: drink a pint (an eighth of a gallon), or fill them up again
   const waterContainers = items.flatMap((entry) => {
     if (!('ref' in entry)) return [];
@@ -560,64 +566,6 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
       {ledger && (ledger.replacedAt.size > 0 || ledger.requestEntries.length > requests.length) && (
         <ItemNotices ledger={ledger} skipped={skipped} book={book} labelOf={(entry) => ('ref' in entry && !itemOf(entry.ref) ? null : itemLabel(entry))} dictionary={dictionary} lang={lang} />
       )}
-      {/* Coins with trades and the load side by side and equally high on wide screens, stacked on narrow ones */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        {(hasCoins || ledger) && visible(searchId.coins) && (
-          <div className="realm-frame realm-surface realm-inventory-card space-y-4 lg:only:col-span-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-serif text-lg font-bold text-heading mr-1">{t.coins}</h3>
-              <CurrencyMenu choice={currency} labels={dictionary.currencies} />
-              {ledger && ledger.actor === 'owner' && hasCoins && (
-                <Button variant="ghost" size="sm" icon="swap" aria-expanded={exchanging} onClick={() => setExchanging((open) => !open)}>
-                  {dictionary.currencies.exchange}
-                </Button>
-              )}
-            </div>
-            <ChosenCoins choice={currency} book={book} labels={dictionary.currencies} lang={lang} />
-            {ledger && canTrade && (
-              <div className="flex flex-wrap justify-end gap-2 border-t border-line-subtle pt-3">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon="handshake"
-                  disabled={ledger.partners.length === 0 && ledger.parties.length === 0}
-                  onClick={() => setTrading({ startNew: true })}
-                >
-                  {tr.newTradeOrGift}
-                  {ledger.waitingCount > 0 && (
-                    <span className="realm-trade-pill__count">
-                      {ledger.waitingCount}
-                      <span className="sr-only"> {formatMessage(tr.waitingCount, { count: ledger.waitingCount })}</span>
-                    </span>
-                  )}
-                </Button>
-              </div>
-            )}
-            {ledger && canTrade && <TradeList ledger={guardedLedger ?? ledger} lineText={lineText} dictionary={dictionary} inline onNew={() => setTrading({ startNew: true })} onOpen={(tradeId) => setTrading({ tradeId })} />}
-            {exchanging && ledger && <ExchangeForm purse={coins} book={book} t={dictionary.currencies} lang={lang} onExchange={ledger.exchange} onClose={() => setExchanging(false)} />}
-          </div>
-        )}
-        {equipment && (
-          <div className="realm-frame realm-surface realm-inventory-card realm-inventory-supplies space-y-4 lg:only:col-span-2" data-drawing="2">
-            <h3 className="font-serif text-lg font-bold text-heading">{sheet.creature ? dictionary.needs.load : dictionary.needs.heading}</h3>
-            <NeedsBars
-              loadOnly={sheet.creature !== undefined}
-              food={equipment.sustenance?.food ?? 0}
-              foodNeed={needs.food}
-              water={equipment.sustenance?.water ?? 0}
-              waterNeed={needs.water}
-              weight={weight}
-              capacity={capacity}
-              fasting={equipment.sustenance?.fasting ?? 0}
-              dictionary={dictionary}
-              lang={lang}
-              onSetFood={(food) => equipment.onLife({ sustenance: { ...(equipment.sustenance ?? EMPTY_SUSTENANCE), food } })}
-              onSetWater={(water) => equipment.onLife({ sustenance: { ...(equipment.sustenance ?? EMPTY_SUSTENANCE), water } })}
-            />
-          </div>
-        )}
-      </div>
-
       {/* Equipment and items: beside each other where the tab is wide enough, so items can be dragged onto the slots without scrolling the page; the item list then scrolls inside its card, which is as high as the equipment */}
       <div className="realm-inventory-main">
       {equipment && (
@@ -757,8 +705,6 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
 
       </div>
 
-      {papers && <SheetDocuments {...papers} lang={lang} dictionary={dictionary} />}
-
       {equipment && (
         <div className="realm-frame realm-surface realm-inventory-card" data-drawing="2">
           <PacksPanel
@@ -781,6 +727,67 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           />
         </div>
       )}
+
+      {/* Coins with trades and the load side by side and equally high on wide screens, stacked on narrow ones */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        {(hasCoins || ledger) && visible(searchId.coins) && (
+          <div className="realm-frame realm-surface realm-inventory-card space-y-4 lg:only:col-span-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="font-serif text-lg font-bold text-heading mr-1">{t.coins}</h3>
+              <CurrencyMenu choice={currency} labels={dictionary.currencies} />
+              {ledger && ledger.actor === 'owner' && hasCoins && (
+                <Button variant="ghost" size="sm" icon="swap" aria-expanded={exchanging} onClick={() => setExchanging((open) => !open)}>
+                  {dictionary.currencies.exchange}
+                </Button>
+              )}
+            </div>
+            <ChosenCoins choice={currency} book={book} labels={dictionary.currencies} lang={lang} />
+            {ledger && canTrade && (
+              <div className="flex flex-wrap justify-end gap-2 border-t border-line-subtle pt-3">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon="handshake"
+                  disabled={ledger.partners.length === 0 && ledger.parties.length === 0}
+                  onClick={() => setTrading({ startNew: true })}
+                >
+                  {tr.newTradeOrGift}
+                  {ledger.waitingCount > 0 && (
+                    <span className="realm-trade-pill__count">
+                      {ledger.waitingCount}
+                      <span className="sr-only"> {formatMessage(tr.waitingCount, { count: ledger.waitingCount })}</span>
+                    </span>
+                  )}
+                </Button>
+              </div>
+            )}
+            {ledger && canTrade && <TradeList ledger={guardedLedger ?? ledger} lineText={lineText} dictionary={dictionary} inline onNew={() => setTrading({ startNew: true })} onOpen={(tradeId) => setTrading({ tradeId })} />}
+            {exchanging && ledger && <ExchangeForm purse={coins} book={book} t={dictionary.currencies} lang={lang} onExchange={ledger.exchange} onClose={() => setExchanging(false)} />}
+          </div>
+        )}
+        {equipment && (
+          <div className="realm-frame realm-surface realm-inventory-card realm-inventory-supplies space-y-4 lg:only:col-span-2" data-drawing="2">
+            <h3 className="font-serif text-lg font-bold text-heading">{sheet.creature ? dictionary.needs.load : dictionary.needs.heading}</h3>
+            <NeedsBars
+              loadOnly={sheet.creature !== undefined}
+              food={equipment.sustenance?.food ?? 0}
+              foodNeed={needs.food}
+              water={equipment.sustenance?.water ?? 0}
+              waterNeed={needs.water}
+              weight={weight}
+              capacity={capacity}
+              fasting={equipment.sustenance?.fasting ?? 0}
+              dictionary={dictionary}
+              lang={lang}
+              onSetFood={(food) => equipment.onLife({ sustenance: { ...(equipment.sustenance ?? EMPTY_SUSTENANCE), food } })}
+              onSetWater={(water) => equipment.onLife({ sustenance: { ...(equipment.sustenance ?? EMPTY_SUSTENANCE), water } })}
+            />
+          </div>
+        )}
+      </div>
+
+      {papers && <SheetDocuments {...papers} lang={lang} dictionary={dictionary} />}
+
       <div>
         {ledger && ledger.repairRequests.length > 0 && (
           <ul className="mt-3 space-y-2">

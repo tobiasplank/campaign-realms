@@ -5,7 +5,7 @@
  * Item cards dropped on a pack go in; pack lines dragged onto the item list
  * (or taken out) are loose again. Packing changes no holdings.
  */
-import { useState, type DragEvent } from 'react';
+import { useState } from 'react';
 import ActionMenu from '../../base/ActionMenu';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
@@ -16,22 +16,11 @@ import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/supplies';
 import type { Container, Pack, PackLine } from '../../../lib/play/packs';
-import { parseDraggedLine, type DraggedLine } from '../../../lib/play/equipment';
+import type { DraggedLine } from '../../../lib/play/equipment';
 import { formatMessage } from '../../../lib/ui/format';
-import { DRAG_TYPE } from './PaperDoll';
+import { DRAG_TYPE, readDragged } from '../../play/itemDrag';
 import { formatMeasure } from '../../../lib/ui/units';
 import '../../../styles/sheet.css';
-
-export type { DraggedLine };
-
-export const readDragged = (event: DragEvent): DraggedLine | null => {
-  try {
-    const value: unknown = JSON.parse(event.dataTransfer.getData(DRAG_TYPE));
-    return parseDraggedLine(value);
-  } catch {
-    return null;
-  }
-};
 
 interface PacksPanelProps {
   containers: readonly Container[];

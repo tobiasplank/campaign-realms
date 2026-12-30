@@ -33,19 +33,17 @@ import '../../../i18n/parts/characters';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/trades';
 import type { HeldItem } from '../../../lib/campaign/inventory';
-import { bothHands, canRefuel, EQUIPMENT_SLOTS, equip, fitsSlot, handednessOf, isConsumable, parseDraggedLine, setFuel, setGrip, unequip, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
+import { bothHands, canRefuel, EQUIPMENT_SLOTS, equip, fitsSlot, handednessOf, isConsumable, setFuel, setGrip, unequip, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
 import { itemUse } from '../../../lib/items/use';
 import NumberStepper from '../../base/NumberStepper';
 import type { ItemData } from '../../../lib/srd/schema';
 import { formatMessage } from '../../../lib/ui/format';
 import { compareLabels } from '../../../lib/ui/collate';
 import { cardKind, cardRarity } from '../../../lib/items/cards';
+import { DRAG_TYPE, readDragged } from '../../play/itemDrag';
 import { KIND_ICONS } from './itemIcons';
 import '../../../styles/play.css';
 import '../../../styles/sheet.css';
-
-/** Data type of a dragged inventory line */
-export const DRAG_TYPE = 'application/x-realm-item';
 
 const SLOT_ICONS: Record<EquipmentSlot, IconName> = {
   head: 'slot-head',
@@ -126,14 +124,6 @@ export default function PaperDoll({ equipped, onChange, items, itemOf, labelOf, 
   // Both hands on one weapon: the off hand shows it too
   const twoHanded = bothHands(equipped, itemOf) ? equipped.mainHand : null;
 
-  const readDrop = (event: DragEvent): (WornItem & { fromSlot?: EquipmentSlot }) | null => {
-    try {
-      const value: unknown = JSON.parse(event.dataTransfer.getData(DRAG_TYPE));
-      return parseDraggedLine(value);
-    } catch {
-      return null;
-    }
-  };
   const target = (key: EquipmentSlot | 'portrait', fits: boolean, onDrop: (worn: WornItem & { fromSlot?: EquipmentSlot }) => void) => ({
     onDragOver: (event: DragEvent) => {
       if (!fits) return;
@@ -144,7 +134,7 @@ export default function PaperDoll({ equipped, onChange, items, itemOf, labelOf, 
     onDrop: (event: DragEvent) => {
       event.preventDefault();
       setOver(null);
-      const worn = readDrop(event);
+      const worn = readDragged(event);
       onDragEnd();
       if (worn) onDrop(worn);
     },
