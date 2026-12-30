@@ -99,6 +99,8 @@ export type InventoryWrite =
   | { exchange: CharacterEntryWrite }
   /** The owner uses up consumables of their own character */
   | { use: CharacterEntryWrite }
+  /** The owner picks up ammunition their own character shot */
+  | { recover: CharacterEntryWrite }
   | { gift: CharacterEntryWrite }
   /** The owner writes down, renames or recounts text items of their own character */
   | { text: CharacterEntryWrite }
