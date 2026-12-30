@@ -19,6 +19,7 @@ import { formatMessage } from '../../lib/ui/format';
 
 /** One run per character and page, also under React's double effects */
 const running = new Set<string>();
+export const isRekeying = (characterId: string): boolean => running.has(characterId);
 
 export default function RekeyNotice({
   record,

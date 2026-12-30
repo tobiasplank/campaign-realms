@@ -6,7 +6,7 @@
 -- with a trade; and the ids of fights; and requests decided within their campaign; and the number of a
 -- party's chest; and the keys of a full campaign; and the last copy of a
 -- campaign key; and the vaults of an account; and fog and figures on maps; and copies of fight events; and what
--- became of a play request; and edits of DM roles on characters of players. Works on accounts and campaigns of its own and rolls
+-- became of a play request; and edits of DM roles on characters of players; and answers to proposals. Works on accounts and campaigns of its own and rolls
 -- everything back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
@@ -3163,5 +3163,63 @@ begin
   raise notice 'Edits of DM roles wait for the owner, who alone ends them, and never half.';
 end;
 $edits$;
+
+-- Answers to a proposal wait until a DM role has opened them (20261229180000): only DM roles mark, only answers that
+-- are there, with the server's time; a new answer or a new version of the proposal starts over
+do $answers$
+declare
+  v_camp uuid;
+  v_char uuid;
+  v_name text;
+  v_answer text;
+  v_mark text;
+  v_seen text;
+begin
+  insert into t_users (name) values ('anowner'), ('andm'), ('anplayer'), ('another'), ('anguest');
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, last_sign_in_at)
+  select id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-' || name || '@example.test',
+         jsonb_build_object('username', 'rolestest' || name), now() - interval '100 days', now()
+  from t_users where name in ('anowner', 'andm', 'anplayer', 'another', 'anguest');
+  insert into public.campaigns (owner_id, title) values (pg_temp.uid('anowner'), 'Answers test') returning id into v_camp;
+  insert into public.campaign_members (campaign_id, user_id, role) values
+    (v_camp, pg_temp.uid('anowner'), 'owner'), (v_camp, pg_temp.uid('andm'), 'dm'), (v_camp, pg_temp.uid('anplayer'), 'player'),
+    (v_camp, pg_temp.uid('another'), 'player'), (v_camp, pg_temp.uid('anguest'), 'guest');
+  insert into public.characters (owner_id, status) values (pg_temp.uid('anplayer'), 'complete') returning id into v_char;
+  set local session_replication_role = replica;
+  update public.characters set campaign_id = v_camp where id = v_char;
+  set local session_replication_role = origin;
+  perform pg_temp.expect('a DM proposes', pg_temp.try_as('andm', format(
+    'insert into public.character_proposals (campaign_id, character_id, author_id, status, dm_key_version, dm_wrapped_key, owner_wrapped_key, dm_iv, dm_ciphertext, dm_signature) values (%L, %L, %L, ''sent'', 1, %L, %L, %L, %L, %L)',
+    v_camp, v_char, pg_temp.uid('andm'), decode(repeat('00', 64), 'hex'), decode(repeat('00', 64), 'hex'), decode(repeat('00', 12), 'hex'), decode(repeat('00', 64), 'hex'), decode(repeat('00', 64), 'hex'))), 'ok');
+
+  v_mark := format('update public.character_proposals set answers_seen_at = ''2020-01-01'' where character_id = %L', v_char);
+  v_seen := format('select coalesce((answers_seen_at = now())::text, ''open'') from public.character_proposals where character_id = %L', v_char);
+  -- %1$s is the revision, %2$L a byte that tells the answers apart
+  v_answer := format('update public.character_proposals set player_revision = %%1$s, player_iv = %L, player_ciphertext = decode(repeat(%%2$L, 64), ''hex''), player_signature = %L, answers_seen_at = now() where character_id = %L',
+    decode(repeat('00', 12), 'hex'), decode(repeat('00', 64), 'hex'), v_char);
+  perform pg_temp.try_as('andm', v_mark);
+  execute v_seen into v_name;
+  perform pg_temp.expect('nothing to mark before an answer', v_name, 'open');
+  perform pg_temp.expect('the owner answers', pg_temp.try_as('anplayer', format(v_answer, 1, '01')), 'ok');
+  execute v_seen into v_name;
+  perform pg_temp.expect('an answer waits, whatever it claims', v_name, 'open');
+  perform pg_temp.expect('the owner marks nothing', pg_temp.try_as('anplayer', v_mark), '42501');
+  foreach v_name in array array['another', 'anguest', 'stranger'] loop
+    perform pg_temp.expect(v_name || ' marks nothing', pg_temp.try_as(v_name, v_mark), 'nothing');
+  end loop;
+  perform pg_temp.expect('a DM role marks', pg_temp.try_as('anowner', v_mark), 'ok');
+  execute v_seen into v_name;
+  perform pg_temp.expect('with the server''s time', v_name, 'true');
+  perform pg_temp.expect('the revision and its author stay', (select status || revision || (author_id = pg_temp.uid('andm'))::text from public.character_proposals where character_id = v_char), 'answered1true');
+  perform pg_temp.expect('the owner answers anew', pg_temp.try_as('anplayer', format(v_answer, 1, '02')), 'ok');
+  execute v_seen into v_name;
+  perform pg_temp.expect('new answers wait again', v_name, 'open');
+  perform pg_temp.try_as('andm', v_mark);
+  perform pg_temp.expect('a new version', pg_temp.try_as('andm', format('update public.character_proposals set status = ''sent'', dm_ciphertext = %L where character_id = %L', decode(repeat('01', 64), 'hex'), v_char)), 'ok');
+  execute v_seen into v_name;
+  perform pg_temp.expect('starts over', v_name, 'open');
+  raise notice 'Answers to proposals wait until a DM role has opened them.';
+end;
+$answers$;
 
 rollback;

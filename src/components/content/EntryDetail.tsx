@@ -13,6 +13,7 @@ import RulesText from '../base/RulesText';
 import Icon from '../base/Icon';
 import StatBlock from './StatBlock';
 import SrdNotice from './SrdNotice';
+import { spellEffectFacts, weaponFacts } from './valueFacts';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/content';
@@ -38,6 +39,8 @@ interface DetailContent {
   data: Record<string, unknown>;
   /** SRD entries a platform admin changed */
   modified?: boolean;
+  /** SRD spells in other languages: their numbers (`entryTextFacts`) */
+  textFacts?: unknown;
 }
 
 interface EntryDetailProps {
@@ -73,7 +76,7 @@ async function fetchSrdDetail(srdKey: string): Promise<DetailContent | null> {
   const ref = parseContentRef(srdKey);
   if (ref?.source !== 'srd') throw new Error('Not an SRD key');
   const entry = await srdEntry(ref.kind, ref.slug);
-  return entry && { name: entry.name, description: entry.description, data: entry.data, modified: entry.modified === true };
+  return entry && { name: entry.name, description: entry.description, data: entry.data, modified: entry.modified === true, textFacts: entry.textFacts };
 }
 
 export default function EntryDetail({ entry, payload, gmPayload, locale, dictionary, library }: EntryDetailProps) {
@@ -152,7 +155,21 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
 
   const description = text(content.description);
   const named = namedTexts(content.data);
-  const magic = entry.kind === 'item' ? parseContentData('item', content.data)?.magic : undefined;
+  const item = entry.kind === 'item' ? parseContentData('item', content.data) : null;
+  const magic = item?.magic;
+  const spell = entry.kind === 'spell' ? parseContentData('spell', content.data) : null;
+  const fields = dictionary.contentFields;
+  const values: [string, string][] = [
+    ...(item?.weapon ? weaponFacts(item.weapon, dictionary, locale) : []),
+    ...(spell
+      ? ([
+          [fields.castingTime, text(spell.castingTime)],
+          [fields.range, text(spell.range)],
+          [fields.duration, text(spell.duration)],
+          ...spellEffectFacts({ description: content.description, data: spell, textFacts: content.textFacts }, dictionary),
+        ] satisfies [string, string][])
+      : []),
+  ];
   // Campaign and SRD languages: kind, script and dialects (plan M7)
   const language = entry.kind === 'language' ? parseContentData('language', content.data) : null;
   const languageTexts = dictionary.contentWizard.language;
@@ -169,6 +186,16 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
             .filter(Boolean)
             .join(', ')}
         </p>
+      )}
+      {values.length > 0 && (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+          {values.map(([term, value]) => (
+            <div key={term} className="contents">
+              <dt className="text-fg-muted">{term}</dt>
+              <dd className="font-semibold text-fg">{value}</dd>
+            </div>
+          ))}
+        </dl>
       )}
       {language && (
         <dl className="space-y-1 text-xs">

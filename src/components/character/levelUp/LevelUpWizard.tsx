@@ -30,6 +30,7 @@ import type { WizardStep } from '../../base/wizard/types';
 import IdentityGate from '../../identity/IdentityGate';
 import CampaignRulesGate from '../CampaignRulesGate';
 import EditGate from '../EditGate';
+import { LoadFailed } from '../SheetClosed';
 import { AbilityGrid, CombatStats } from '../CharacterSheetView';
 import { sheetDifferences } from '../proposalText';
 import ChoiceSlots from '../wizard/ChoiceSlots';
@@ -745,7 +746,7 @@ function Loader({ record, identity, ...rest }: Omit<Parameters<typeof Editor>[0]
   if (opened === 'failed' || (advancement.failed && !standing)) {
     return (
       <div className="max-w-xl mx-auto my-10">
-        <Alert tone="danger">{rest.dictionary.levelUp.loadFailed}</Alert>
+        {opened === 'failed' ? <Alert tone="danger">{rest.dictionary.levelUp.loadFailed}</Alert> : <LoadFailed text={rest.dictionary.levelUp.standingFailed} onRetry={advancement.again} dictionary={rest.dictionary} />}
       </div>
     );
   }
@@ -766,7 +767,7 @@ function LevelUpWizard({ lang, userId, sources, record, campaign }: LevelUpWizar
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
-        <EditGate record={record} identity={identity} lang={lang}>
+        <EditGate record={record} identity={identity} lang={lang} edits>
           <CampaignRulesGate sources={sources} campaignId={record.campaignId} characterId={record.id} identity={identity} dictionary={dictionary}>
             {(content) => <Loader record={record} identity={identity} content={content} dictionary={dictionary} lang={lang} campaign={campaign} />}
           </CampaignRulesGate>

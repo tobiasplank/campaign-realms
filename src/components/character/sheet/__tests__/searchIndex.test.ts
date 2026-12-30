@@ -14,7 +14,7 @@ const premades = JSON.parse(readFileSync(new URL('../../../../data/premade/chara
 const build = parsePremade(premades.find((row) => row.slug === 'dwarf-cleric')!)!.build;
 const sheet = deriveCharacterSheet(build, srd);
 const locales = LOCALES.map((locale) => ({ locale, dictionary: getTranslations(locale), labels: createRulesLabels(getTranslations(locale), locale, srd) }));
-const index = buildSheetIndex({ sheet, content: srd, build, story: null, notes: 'Owes the innkeeper twelve gold', limits: playLimits(sheet, srd), locales });
+const index = buildSheetIndex({ sheet, content: srd, build, story: null, notes: 'Owes the innkeeper twelve gold', limits: playLimits(sheet, srd, null), locales });
 const hits = (query: string, ui = 'en') => [...searchSheet(index, query, ui).hits.keys()];
 
 describe('character sheet search index', () => {
@@ -70,7 +70,7 @@ describe('companions in the sheet search', () => {
     build,
     story: null,
     notes: '',
-    limits: playLimits(sheet, srd),
+    limits: playLimits(sheet, srd, null),
     locales,
     companions: [{ id: 'abc', names: ['Storm', 'Riding Horse', 'Reitpferd'], notes: 'Afraid of thunder' }],
   });

@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "minor", "encounters": "patch" },
+  "summary": "Let an open character sheet follow what another device of its owner stores, and notice when the character was handed over or left its campaign"
+}

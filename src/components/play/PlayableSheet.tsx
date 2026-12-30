@@ -30,13 +30,14 @@ import RestQuestion from './RestQuestion';
 import { restSwapSlots, withRestChoices } from '../../lib/rules/srd521/restChoices';
 import type { RestKind } from '../../lib/srd/schema';
 import { dailyNeeds } from '../../lib/items/load';
-import { emptyPlayState, heal, isDead, isDying, keepCompanions, normalizePlayState, parsePlayState, playLimits, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
+import { emptyPlayState, heal, isDead, isDying, keepCompanions, openedPlayState, parsePlayState, playLimits, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 import { localize } from '../../lib/srd/content';
 import { rerollChoices, spendReroll } from '../../lib/play/rerolls';
 import { activeConditions, speedWithConditions } from '../../lib/play/conditions';
 import PlayPanel, { RollModeSwitch } from './PlayPanel';
 import ConditionsBar from './ConditionsBar';
 import { showSheetConflict } from './ownPlayState';
+import { useFittedPlay } from './useFittedPlay';
 import { useExternal, type ExternalState } from './useExternal';
 import { usePlayState, type PlayStateRebase, type PlayStateStore, type PlayStateWriter } from './usePlayState';
 import type { EncounterLinkTarget } from '../encounters/useEncounterLink';
@@ -92,6 +93,7 @@ export function PlaySession({
   userId,
   opened,
   sheet,
+  sheetRevision,
   content,
   dictionary,
   name,
@@ -132,18 +134,20 @@ export function PlaySession({
   userId: string;
   opened: PlayOpened;
   sheet: CharacterSheet;
+  /** The revision `sheet` was stored with, which goes up when a DM role changes it live; null for an NPC (`playLimits`) */
+  sheetRevision: number | null;
   content: RulesContent;
   dictionary: TranslationDictionary;
   name: string;
   children: (session: PlaySessionValue) => ReactNode;
 }) {
-  const limits = useMemo(() => playLimits(sheet, content), [sheet, content]);
-  const play = usePlayState({
+  const own = useMemo(() => playLimits(sheet, content, sheetRevision), [sheet, content, sheetRevision]);
+  const stored = usePlayState({
     keyVersion,
     // Play state of companions no longer on the sheet is dropped with the next save
-    initial: keepCompanions(normalizePlayState(opened.state?.value ?? emptyPlayState(), limits), (opened.sheet?.companions ?? []).map((companion) => companion.id)),
+    initial: keepCompanions(openedPlayState(opened.state?.value ?? emptyPlayState(), own), (opened.sheet?.companions ?? []).map((companion) => companion.id)),
     handle: opened.state?.handle ?? null,
-    limits,
+    limits: own,
     // A damaged section can't be replaced (its key grant stays); a pending rekey changes the key version
     enabled: !opened.stateDamaged && writable,
     store,
@@ -151,7 +155,10 @@ export function PlaySession({
     ...(rebase ? { rebase } : {}),
     ...(channel ? { channel, parse: parsePlayState } : {}),
   });
-  const { state, update, leader } = play;
+  const { update, leader } = stored;
+  // DM roles store nothing here: `external` fits what the owner stored
+  const { state, limits } = useFittedPlay(stored, own, opened.state?.value, !opened.stateDamaged && writable && !askRoll);
+  const play = { ...stored, state };
   const [fighting, setFighting] = useState<boolean | null>(encounterLink ? null : false);
   const characterId = encounterLink?.characterId ?? null;
   const fight = useMemo<SheetFight | null>(
@@ -231,10 +238,10 @@ export function PlaySession({
     changedText: dictionary.characters.play.requests.changed,
   });
   // In a campaign the play state is stored right away, so DM roles can see the sheet at the table
-  const stored = useRef(false);
+  const begun = useRef(false);
   useEffect(() => {
-    if (stored.current || !requestLink || opened.state || opened.stateDamaged || !writable || !leader) return;
-    stored.current = true;
+    if (begun.current || !requestLink || opened.state || opened.stateDamaged || !writable || !leader) return;
+    begun.current = true;
     update(state);
   }, [requestLink, opened.state, opened.stateDamaged, writable, leader, update, state]);
   useExternal(external ?? null, limits, update);

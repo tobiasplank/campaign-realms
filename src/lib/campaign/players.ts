@@ -34,7 +34,7 @@ export interface CampaignAttention {
   itemRequests: { characterId: string; createdAt: string }[];
   /** DM roles: completed characters whose current sheet has no approval */
   unapproved: AttentionCharacter[];
-  /** DM roles: proposals the player answered. Players: proposals sent to their characters */
+  /** DM roles: proposals the player answered, until one of them has opened the answers or approved the character. Players: proposals sent to their characters */
   proposals: AttentionCharacter[];
 }
 
@@ -81,16 +81,32 @@ export async function countPlayerAttention(supabase: ServerClient, campaignId: s
   return (requests ?? 0) + (items ?? 0) + unapproved.length;
 }
 
+/** Answers no DM role has dealt with: an approval given after them shows that the character was looked at with them */
+export function withoutApprovedSince<T extends { character_id: string; updated_at: string }>(answered: readonly T[], approvals: readonly { character_id: string; approved_at: string }[]): T[] {
+  return answered.filter((row) => !approvals.some((approval) => approval.character_id === row.character_id && Date.parse(approval.approved_at) >= Date.parse(row.updated_at)));
+}
+
+/** The proposals the player answered and no DM role has opened since; a failed read of the approvals shows all of them */
+async function listUnreadAnswers(supabase: ServerClient, campaignId: string) {
+  const { data } = await supabase
+    .from('character_proposals')
+    .select('character_id, updated_at, characters!inner(public_id, owner_id)')
+    .eq('campaign_id', campaignId)
+    .eq('status', 'answered')
+    .is('answers_seen_at', null);
+  if (!data || data.length === 0) return { data };
+  const { data: approvals } = await supabase.from('character_approvals').select('character_id, approved_at').in('character_id', data.map((row) => row.character_id));
+  return { data: withoutApprovedSince(data, approvals ?? []) };
+}
+
 /**
  * Open items for the caller. RLS decides what the queries see; `isDm`
  * decides which items are the caller's to act on.
  */
 export async function loadCampaignAttention(supabase: ServerClient, campaignId: string, userId: string, isDm: boolean): Promise<CampaignAttention> {
-  const proposalsQuery = supabase
-    .from('character_proposals')
-    .select('character_id, status, updated_at, characters!inner(public_id, owner_id)')
-    .eq('campaign_id', campaignId)
-    .eq('status', isDm ? 'answered' : 'sent');
+  const proposalsQuery = isDm
+    ? listUnreadAnswers(supabase, campaignId)
+    : supabase.from('character_proposals').select('character_id, updated_at, characters!inner(public_id, owner_id)').eq('campaign_id', campaignId).eq('status', 'sent');
   const itemRequestsQuery = supabase
     .from('campaign_inventory_entries')
     .select('created_at, campaign_inventory_parties(character_id)')

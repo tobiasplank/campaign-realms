@@ -2565,6 +2565,7 @@ export type Database = {
       }
       character_proposals: {
         Row: {
+          answers_seen_at: string | null
           author_id: string
           campaign_id: string
           character_id: string
@@ -2586,6 +2587,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          answers_seen_at?: string | null
           author_id: string
           campaign_id: string
           character_id: string
@@ -2606,6 +2608,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          answers_seen_at?: string | null
           author_id?: string
           campaign_id?: string
           character_id?: string

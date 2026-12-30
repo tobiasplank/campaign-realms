@@ -148,12 +148,14 @@ export type EditQuestion = { edit: EditRef; author: string } & (
 );
 
 export type EditOutcome =
-  /** Can't be taken over now: the character left the campaign or changed hands, or the owner put it off in this tab */
+  /** Can't be taken over now: the character left the campaign or changed hands */
   | { kind: 'none' }
+  /** The owner put it off in this tab */
+  | { kind: 'later'; author: string }
   /** Nothing waits any more: another tab took it over, or its author took it back */
   | { kind: 'gone' }
-  /** `kept`: without the parts where the owner's own version stays */
-  | { kind: 'taken'; author: string; kept: boolean }
+  /** `parts`: what reads differently now. `kept`: without the parts where the owner's own version stays */
+  | { kind: 'taken'; author: string; kept: boolean; parts: EditPart[] }
   /** The owner's version stays, nothing else was in it */
   | { kind: 'declined' }
   | ({ kind: 'ask' } & EditQuestion);
@@ -180,8 +182,8 @@ export async function declineEdit(characterId: string, campaignId: string, edit:
 async function takeOver(characterId: string, campaignId: string, identity: Identity, decided: EditDecision | null): Promise<EditOutcome> {
   const { edit: stored } = await fetchEdit(campaignId, characterId);
   if (!stored) return { kind: 'gone' };
-  if (isPutOff(characterId, stored)) return { kind: 'none' };
   const author = stored.author.name;
+  if (isPutOff(characterId, stored)) return { kind: 'later', author };
   const ref = refOf(stored);
   // An answer counts only for the edit that was shown
   const decision = decided && isSame(decided.edit, stored) ? decided : null;
@@ -204,6 +206,7 @@ async function takeOver(characterId: string, campaignId: string, identity: Ident
     return { kind: 'ask', question: proven ? 'conflict' : 'unproven', author, edit: ref, parts, mine: current, theirs: applyEdit(current, edit) };
   }
   const kept = parts.length > 0 && decision?.version === 'mine';
+  const changed = openParts(current, edit).filter((part) => !kept || !parts.includes(part));
   const next = applyEdit(current, edit, kept ? parts : []);
 
   const sections: { section: 'sheet' | 'card' | 'story'; envelope: SectionEnvelope }[] = [];
@@ -232,14 +235,38 @@ async function takeOver(characterId: string, campaignId: string, identity: Ident
     await settle(characterId, ref, { sections, ...(snapshot ? { snapshot } : {}), ...(decision?.unkept ? { unkept: true } : {}) }, arrived);
   } catch (err) {
     if (err instanceof CharacterApiError && err.status === 413 && !decision?.unkept) return { kind: 'ask', question: 'storage', author, edit: ref };
+    // Another device of the owner was faster; the browser's own tabs wait for each other
+    if (err instanceof CharacterApiError && err.status === 409 && !isSame((await fetchEdit(campaignId, characterId)).edit, ref)) return { kind: 'gone' };
     throw err;
   }
   for (const { section, envelope } of sections) recordRevision(characterId, section, envelope.revision);
-  return { kind: 'taken', author, kept };
+  return { kind: 'taken', author, kept, parts: changed };
 }
 
 /** One tab at a time; the other one then finds nothing left to do */
 export function takeOverEdit(characterId: string, campaignId: string, identity: Identity, decision: EditDecision | null = null): Promise<EditOutcome> {
   const run = () => takeOver(characterId, campaignId, identity, decision);
   return 'locks' in navigator ? navigator.locks.request(`realm-character-edit-${characterId}`, run) : run();
+}
+
+const editingLock = (characterId: string) => `realm-character-editing-${characterId}`;
+
+/** The owner edits the character on this page: until the answer is called, changes of DM roles wait in every tab (`takeOverWhenFree`) */
+export function holdEditing(characterId: string): () => void {
+  if (!('locks' in navigator)) return () => undefined;
+  const waiting = new AbortController();
+  let release: (() => void) | null = null;
+  navigator.locks
+    .request(editingLock(characterId), { mode: 'shared', signal: waiting.signal }, () => new Promise<void>((resolve) => (release = resolve)))
+    .catch(() => undefined);
+  return () => {
+    waiting.abort();
+    release?.();
+  };
+}
+
+/** Unasked and in the background: waits while a tab of the browser edits the character, or its sections would change under what is typed there */
+export function takeOverWhenFree(characterId: string, campaignId: string, identity: Identity): Promise<EditOutcome> {
+  const run = () => takeOverEdit(characterId, campaignId, identity);
+  return 'locks' in navigator ? navigator.locks.request(editingLock(characterId), run) : run();
 }

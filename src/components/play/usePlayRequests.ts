@@ -6,6 +6,7 @@
  * then nothing else has it. Nothing is applied twice.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { bookedChanges, forgetBooked, rememberBooked } from '../../lib/play/bookedChanges';
 import { applyPlayPatch, deletePlayRequests, fetchPlayRequests, openPlayRequest, type PlayRequestBody, type RollAsk } from '../../lib/play/requests';
 import type { CharacterPlayState, PlayLimits } from '../../lib/play/state';
 import { useRealtime } from '../../lib/realtime/useRealtime';
@@ -52,12 +53,14 @@ export function useOwnerPlayRequests({
   settled: boolean;
   /** Toast after applying changes */
   changedText: string;
-}): { asks: AskedRoll[]; dismiss: (id: string) => void } {
+}): { asks: AskedRoll[]; dismiss: (id: string) => void; idle: boolean } {
   const active = enabled && link !== null && stateKey !== null;
   const [run, setRun] = useState(0);
   const [asks, setAsks] = useState<AskedRoll[]>([]);
   /** Changes taken over, but not yet stored */
   const [applied, setApplied] = useState<string[]>([]);
+  /** What waited was looked through */
+  const [passed, setPassed] = useState(false);
   const seen = useRef(new Set<string>());
   const latest = useRef(state);
   latest.current = state;
@@ -91,6 +94,7 @@ export function useOwnerPlayRequests({
         if (retry.current.wait <= AGAIN_MAX_MS) retry.current.timer = window.setTimeout(() => void pass.current(), AGAIN_MS);
         return;
       }
+      const booked = bookedChanges(link.characterId);
       let next = latest.current;
       let changed = 0;
       const done: string[] = [];
@@ -98,7 +102,10 @@ export function useOwnerPlayRequests({
       const rolls: AskedRoll[] = [];
       for (const { id, body } of opened) {
         seen.current.add(id);
-        if (body?.kind === 'change') {
+        if (booked.has(id)) {
+          // Stored already, only its removal failed: its old values must not come over what changed since
+          changes.push(id);
+        } else if (body?.kind === 'change') {
           const patched = body.result && body.fight && booking ? booking.takeOver(next, limits, body.fight, body.result) : applyPlayPatch(next, body.patch, body.merge);
           // It leads to no valid state: the DM role has to learn that it doesn't count
           if (!patched) {
@@ -127,6 +134,7 @@ export function useOwnerPlayRequests({
       if (rolls.length > 0) setAsks((current) => [...current, ...rolls]);
       await deletePlayRequests(link.characterId, done, false);
       retry.current.wait = AGAIN_MS;
+      setPassed(true);
     } catch (err) {
       console.error('[play] Loading play requests failed:', err);
       const { wait } = retry.current;
@@ -156,12 +164,14 @@ export function useOwnerPlayRequests({
   useEffect(() => {
     if (!settled || applied.length === 0 || !link) return;
     setApplied([]);
-    // One that stays would set its old values again when the sheet is opened next
+    rememberBooked(link.characterId, applied);
     const remove = (wait: number) =>
-      deletePlayRequests(link.characterId, applied, true).catch((err) => {
-        console.error('[play] Removing changes that are stored failed:', err);
-        if (wait <= AGAIN_MAX_MS) window.setTimeout(() => void remove(wait * 2), wait);
-      });
+      deletePlayRequests(link.characterId, applied, true)
+        .then(() => forgetBooked(link.characterId, applied))
+        .catch((err) => {
+          console.error('[play] Removing changes that are stored failed:', err);
+          if (wait <= AGAIN_MAX_MS) window.setTimeout(() => void remove(wait * 2), wait);
+        });
     void remove(AGAIN_MS);
   }, [settled, applied, link]);
 
@@ -172,5 +182,6 @@ export function useOwnerPlayRequests({
     },
     [link],
   );
-  return { asks, dismiss };
+  // Without the right to store, nothing is left to do here
+  return { asks, dismiss, idle: !active || (passed && applied.length === 0 && settled) };
 }

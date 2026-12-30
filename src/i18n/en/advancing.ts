@@ -46,6 +46,7 @@ export const texts = {
     submit: "Finish level up",
     submitting: "Saving...",
     loadFailed: "This character could not be opened.",
+    standingFailed: "Your standing in the campaign could not be loaded right now. Check your internet connection.",
     unavailable: "There is no level up available for this character right now.",
     saveFailed: "The level up could not be saved. Please try again.",
     saved: "{name} is now level {level}.",

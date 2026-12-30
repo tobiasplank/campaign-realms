@@ -278,6 +278,7 @@ export const PARTS = {
       `${CAMPAIGN}/characters/`,
       `${CAMPAIGN_API}/advancement-notify.ts`,
       `${CAMPAIGN_API}/character-rules.ts`,
+      `${CAMPAIGN_API}/play-requests.ts`,
     ],
   },
   'character-wizard': {

@@ -41,7 +41,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
-import { campaignCharacterPath, characterEditPath, characterPath } from '../../../lib/characters/paths';
+import { campaignCharacterPath, campaignProposalPath, characterEditPath, characterPath } from '../../../lib/characters/paths';
 import { openCharacterCards, type CardSummary } from '../../../lib/campaign/characterCards';
 import { attentionCount, groupLogEntries, logGroupTarget, type LogGroup, type TargetContext } from '../../../lib/campaign/dashboard';
 import { campaignLogsPath } from '../../../lib/campaign/paths';
@@ -130,7 +130,7 @@ function fetchAttention(campaignId: string): Promise<DashboardState> {
 }
 
 /** Online markers move on without a reload */
-const READINESS_TICK_MS = 60 * 1000;
+const READINESS_TICK_MS = 30 * 1000;
 
 /** Records the visit once per page load; the answer is the start of the window and the entries read after it */
 function markVisit(campaignId: string): Promise<{ since: string | null; readIds: string[] }> {
@@ -505,7 +505,6 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   const [attention, setAttention] = useState<CampaignAttention | null>(null);
   const [presence, setPresence] = useState<Map<string, string> | null>(null);
   const [waiting, setWaiting] = useState<AttentionCharacter[]>([]);
-  const [now, setNow] = useState(() => Date.now());
   const [attentionFailed, setAttentionFailed] = useState(false);
   const [since, setSince] = useState<string | null | undefined>(undefined);
   const [entries, setEntries] = useState<LogEntry[] | null>(null);
@@ -527,6 +526,8 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   const [wikiTitles, setWikiTitles] = useState<Map<string, string>>(new Map());
   /** Characters the server lists as unapproved whose approval still holds (null while checking) */
   const [stillApproved, setStillApproved] = useState<Set<string> | null>(null);
+  /** DM roles: characters whose answers say more than yes to everything (null while checking) */
+  const [toRead, setToRead] = useState<Set<string> | null>(null);
   const parties = usePartyData(campaignId, identity, props.lang);
 
   useEffect(() => {
@@ -659,16 +660,41 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
     };
   }, [attention, waiting, campaignId, identity, records]);
 
-  // Heartbeats aren't broadcast: DM roles ask for them again while the dashboard stays open
+  // Only a browser with the keys can tell answers worth reading from a plain yes, which the latest changes name anyway
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      setNow(Date.now());
-      if (!isDm || document.visibilityState !== 'visible') return;
+    if (!attention) return;
+    let active = true;
+    const ids = isDm ? attention.proposals.map((item) => item.characterId) : [];
+    void (async () => {
+      if (ids.length === 0) return new Set<string>();
+      const [keys, { answersToRead }] = await Promise.all([ensureCampaignKeys(campaignId, identity), import('../../../lib/characters/proposals')]);
+      return answersToRead(campaignId, ids, keys);
+    })()
+      .then((left) => active && setToRead(left))
+      .catch((err) => {
+        console.warn('[dashboard] Checking answers to proposals failed:', err);
+        if (active) setToRead(new Set(ids));
+      });
+    return () => {
+      active = false;
+    };
+  }, [attention, campaignId, identity, isDm]);
+
+  // Who is there isn't broadcast: DM roles ask again while the dashboard is in front, and at once when it comes back
+  useEffect(() => {
+    if (!isDm) return;
+    const ask = () => {
+      if (document.visibilityState !== 'visible') return;
       fetchAttention(campaignId)
         .then((result) => setPresence(new Map(result.presence.map((row) => [row.userId, row.seenAt]))))
         .catch((err) => console.warn('[dashboard] Refreshing who is online failed:', err));
-    }, READINESS_TICK_MS);
-    return () => window.clearInterval(timer);
+    };
+    const timer = window.setInterval(ask, READINESS_TICK_MS);
+    document.addEventListener('visibilitychange', ask);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', ask);
+    };
   }, [campaignId, isDm]);
 
   useRealtime(campaignId, ATTENTION_TABLES, () => setAttentionRun((count) => count + 1), { throttleMs: 1000 });
@@ -732,9 +758,12 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
       accepted ? t.accepted : t.declined,
     );
 
-  // Unapproved rows wait for the browser check, so a still valid approval never flashes up
-  const open: CampaignAttention | null =
-    attention && { ...attention, unapproved: stillApproved ? attention.unapproved.filter((item) => !stillApproved.has(item.characterId)) : [] };
+  // Rows the browser checks wait for that, so none flashes up for nothing
+  const open: CampaignAttention | null = attention && {
+    ...attention,
+    unapproved: stillApproved ? attention.unapproved.filter((item) => !stillApproved.has(item.characterId)) : [],
+    proposals: isDm ? attention.proposals.filter((item) => toRead?.has(item.characterId)) : attention.proposals,
+  };
   const total = open ? attentionCount(open, advancement.length) : 0;
 
   const cardNames = new Map([...npcNames, ...[...cards].flatMap(([id, card]) => (card.name ? [[id, card.name] as const] : []))]);
@@ -792,14 +821,13 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
           unapproved: new Set([...attention.unapproved, ...waiting].map((item) => item.characterId).filter((id) => !stillApproved.has(id))),
           presence,
           dmView: isDm,
-          now,
         })
       : [];
   const ownLine = isDm ? null : (readiness.find((line) => line.userId === props.userId) ?? null);
   const showReadiness = isDm ? readiness.length > 0 : ownLine !== null;
 
   const showAttention = attentionFailed || total > 0;
-  const checked = attentionFailed || (attention !== null && stillApproved !== null);
+  const checked = attentionFailed || (attention !== null && stillApproved !== null && toRead !== null);
   const zone = { props, dictionary };
 
   return (
@@ -886,7 +914,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
                   icon="pencil"
                   text={formatMessage(isDm ? t.attention.proposalAnswered : t.attention.proposalSent, { character: characterName(item.characterId) })}
                   meta={when(item.at)}
-                  href={isDm ? campaignCharacterPath(campaignPublicId, item.publicId) : characterPath(item.publicId)}
+                  href={isDm ? campaignProposalPath(campaignPublicId, item.publicId) : characterPath(item.publicId)}
                   linkLabel={t.details}
                 />
               ))}

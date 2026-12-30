@@ -21,9 +21,9 @@ import CombatantAvatar, { fogArtOf } from './CombatantAvatar';
 import type { CharacterPicture } from './useCharacterPortraits';
 import '../../styles/fight.css';
 
-export type FightStatus = 'running' | 'paused' | 'prepared' | FightOutcome;
+export type FightStatus = 'running' | 'paused' | 'prepared' | 'played' | FightOutcome;
 
-export const STATUS_ICONS: Record<FightStatus, IconName> = { running: 'swords', paused: 'circle-pause', prepared: 'list-checks', victory: 'crown', defeat: 'skull', draw: 'handshake', pursuit: 'footprints' };
+export const STATUS_ICONS: Record<FightStatus, IconName> = { running: 'swords', paused: 'circle-pause', prepared: 'list-checks', played: 'check-circle', victory: 'crown', defeat: 'skull', draw: 'handshake', pursuit: 'footprints' };
 
 /** A fight's state or result as a tag */
 export function FightTag({ status, dictionary }: { status: FightStatus; dictionary: TranslationDictionary }) {

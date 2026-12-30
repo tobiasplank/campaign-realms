@@ -1,0 +1,4 @@
+{
+  "parts": { "realtime": "patch", "dashboard": "patch" },
+  "summary": "Open pages notice a dead live connection, connect again and load what they missed; whoever has a sheet or another page of the campaign open counts as online"
+}

@@ -246,5 +246,22 @@
         }
       }
     }
+  },
+  {
+    "name": "what the damage was counted on, under the key of the former counters",
+    "value": {
+      "version": 1,
+      "damage": 15,
+      "tempHp": 0,
+      "tempMax": 0,
+      "deathSaves": {"successes": 0, "failures": 0},
+      "spentSlots": [1, 0, 0, 0, 0, 0, 0, 0, 0],
+      "spentPact": 0,
+      "spentHitDice": {"10": 1},
+      "spentUses": {"second-wind": 1},
+      "inspiration": false,
+      "trackers": {"maxHp": 19, "sheet": 5}
+    },
+    "reads": {"trackers": {"maxHp": 19, "sheet": 5}}
   }
 ]

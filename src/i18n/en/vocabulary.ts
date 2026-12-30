@@ -65,6 +65,16 @@ export const texts = {
     },
     masteries: { cleave: "Cleave", graze: "Graze", nick: "Nick", push: "Push", sap: "Sap", slow: "Slow", topple: "Topple", vex: "Vex" },
     ammunition: { arrows: "Arrows", bolts: "Bolts", "firearm-bullets": "Firearm Bullets", needles: "Needles", "sling-bullets": "Sling Bullets" },
+    /** Damage and range in the details of weapons and spells (components/content/valueFacts.ts) */
+    values: {
+      damage: "Damage",
+      healing: "Healing",
+      withModifier: "{dice} + spellcasting ability modifier",
+      versatile: "With two hands",
+      range: "Range",
+      rangeValue: "{normal} / {long}",
+      melee: "Melee",
+    },
     rarities: { common: "Common", uncommon: "Uncommon", rare: "Rare", "very-rare": "Very rare", legendary: "Legendary", artifact: "Artifact" },
   },
   statBlock: {
