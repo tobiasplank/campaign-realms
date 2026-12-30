@@ -1,0 +1,4 @@
+{
+  "parts": { "quests": "patch", "journal": "patch", "world": "patch", "design-system": "patch" },
+  "summary": "Ask before typed text is given up, let the back button lead from a quest to its list, and offer a quest only by its button"
+}

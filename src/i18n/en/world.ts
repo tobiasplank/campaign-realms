@@ -192,10 +192,10 @@ export const texts = {
     saveFailed: "The calendar could not be saved.",
     namesRequired: "Every month and weekday needs a name.",
     invalid: "The calendar is not valid. Check the days and the date.",
-    useCurrent: "Use the current date",
     formats: {
       withWeekday: "{weekday}, {day} {month} {year}",
       withoutWeekday: "{day} {month} {year}",
+      dayMonth: "{day} {month}",
     },
   },
 };

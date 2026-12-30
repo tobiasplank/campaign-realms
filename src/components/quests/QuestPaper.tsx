@@ -20,12 +20,14 @@ export interface PaperContent {
   kicker: string;
   title: string;
   body: string;
+  /** Until when or for whom: on its tag, unless that says something else */
   footLeft?: string;
   footRight?: string;
   progress?: { done: number; total: number } | null;
   image?: QuestImage | null;
-  badge?: { label: string; tone: 'new' | 'draft' } | null;
-  /** Letters: "Only for …" */
+  /** New, or a draft */
+  badge?: { label: string } | null;
+  /** "Only for …" */
   forLabel?: string | null;
   /** Letters: who wrote it */
   sign?: string | null;
@@ -123,12 +125,16 @@ function Progress({ progress }: { progress: PaperContent['progress'] }) {
   );
 }
 
-function Foot({ content }: { content: PaperContent }) {
-  if (!content.footLeft && !content.footRight) return null;
+/** The one tag of a paper: what the reader should know first */
+export const paperTag = ({ badge, forLabel, footLeft, state }: PaperContent): string | null => badge?.label ?? forLabel ?? (state === 'open' ? footLeft : null) ?? null;
+
+function Foot({ content: { footRight, ...content } }: { content: PaperContent }) {
+  const footLeft = paperTag(content) === content.footLeft ? undefined : content.footLeft;
+  if (!footLeft && !footRight) return null;
   return (
     <div className="realm-qp__foot">
-      <span>{content.footLeft}</span>
-      <b>{content.footRight}</b>
+      <span>{footLeft}</span>
+      <b>{footRight}</b>
     </div>
   );
 }
@@ -228,6 +234,7 @@ interface QuestPaperProps {
 
 export default function QuestPaperView({ id, content, labels, lying = false, label, onOpen, straight = false }: QuestPaperProps) {
   const hash = paperHash(id);
+  const tag = paperTag(content);
   const ending = content.state === 'open' || content.state === 'sealed' ? undefined : content.state;
   const rotation = straight ? 0 : ((hash % 9) - 4) * 0.75;
   const offset = straight ? 0 : (hash >> 4) % 3;
@@ -244,10 +251,9 @@ export default function QuestPaperView({ id, content, labels, lying = false, lab
   const inner = (
     <>
       <span className="realm-qp__nail" aria-hidden="true" />
-      {content.badge && <span className={`realm-qp__badge ${content.badge.tone === 'draft' ? 'realm-qp__badge--draft' : ''}`}>{content.badge.label}</span>}
       <Sheet content={content} labels={labels} />
       {ending === 'failed' && <PaperTear />}
-      {content.forLabel && <span className="realm-qp__for">{content.forLabel}</span>}
+      {tag && <span className="realm-qp__tag">{tag}</span>}
     </>
   );
   if (!onOpen) {

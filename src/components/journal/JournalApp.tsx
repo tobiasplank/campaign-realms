@@ -1,36 +1,41 @@
 /**
- * The campaign journal (alpha A4): party journal with comments, the
+ * The campaign journal (alpha A4; redesign, plan
+ * 20261230_plan_redesign_foundation.md): a list and what is open of it side by
+ * side, on narrow screens one after the other. Party journal with comments, the
  * member's private journal and the play sessions with their reports.
  * Everything is decrypted in the browser; DM roles also delete ended
  * sessions and their reports. Who writes party entries is a campaign setting.
  */
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import EmptyArt from '../base/EmptyArt';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
-import ConfirmButton from '../base/ConfirmButton';
 import { useConfirmation } from '../base/ConfirmBar';
 import { deleteSession } from '../../lib/campaign/sessionsClient';
 import { isDayOnly } from '../../lib/campaign/sessionTimer';
 import Icon from '../base/Icon';
+import { later } from '../base/Later';
+import PictureRow from '../base/PictureRow';
+import { LoadingNote } from '../base/Placeholder';
+import { useBackStep } from '../base/useBackStep';
+import { useUnsaved } from '../base/useUnsaved';
 import SearchField from '../base/SearchField';
+import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import Tabs, { tabPanelProps } from '../base/Tabs';
-import Tag from '../base/Tag';
 import AiTag from '../campaign/assistant/AiTag';
-import TextField from '../base/TextField';
 import { SheetLinkProvider } from '../character/SheetLink';
 import IdentityGate from '../identity/IdentityGate';
-import WorldPicker, { WorldLink } from '../world/WorldPicker';
+import { useWide } from '../maps/useWide';
+import { WorldLink } from '../world/WorldPicker';
 import { useWorldGraph } from '../world/useWorldGraph';
-import MentionField from '../mentions/MentionField';
 import { MentionProvider, MentionText, VeilProvider, useMentionDirectory, type VeilScope } from '../mentions/mentions';
-import { useSecretPassages } from '../mentions/SecretPassages';
-import { playersUnread } from '../../lib/campaign/playersUnread';
-import type { AudienceOptions } from '../codex/AudiencePicker';
-import { deleteFragments, loadFragments, passagesOf, resolveVeils, saveFragments, veilIdsOf, keepPassages, keptHints, type FragmentDraft, type OpenFragment, type VeilHints } from '../../lib/textFragments';
+import JournalComments from './JournalComments';
+import JournalEntryView from './JournalEntryView';
+import { deleteFragments, keepPassages, loadFragments, passagesOf, resolveVeils, saveFragments, veilIdsOf, type OpenFragment } from '../../lib/textFragments';
 import { audienceLabel, DM_ONLY } from '../../lib/wiki/audience';
 import { fetchWikiRecipients } from '../../lib/wiki/store';
 import { loadParties } from '../../lib/campaign/parties';
@@ -40,35 +45,26 @@ import { useCalendar } from '../calendar/useCalendar';
 import { currentDateText } from '../calendar/CalendarPanel';
 import { downloadText, exportFileName, journalMarkdown, type ExportEntry, type ExportSection } from '../../lib/journal/export';
 import { worldPath } from '../../lib/world';
-import type { WorldGraph } from '../../lib/world';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/campaign';
 import '../../i18n/parts/codex';
 import '../../i18n/parts/identity';
+import '../../i18n/parts/base';
 import '../../i18n/parts/journal';
 import '../../i18n/parts/world';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
 import { characterNames } from '../../lib/campaign/characterCards';
-import { ContentRequestError } from '../../lib/campaignContent/client';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
-import { dayBreaks } from '../../lib/ui/dayDividers';
-import OrnamentRule from '../base/OrnamentRule';
+import { dayLabel, shortDay } from '../../lib/ui/dayDividers';
 import { showFailure, showToast } from '../../lib/ui/toast';
+import '../../styles/campaign.css';
 import '../../styles/writing.css';
-import {
-  JOURNAL_LIMITS,
-  authorChoices,
-  authorKey,
-  matchesJournalQuery,
-  type JournalAuthor,
-  type JournalAuthorMode,
-  type JournalEntryPayload,
-  type JournalPrivatePayload,
-} from '../../lib/journal/entry';
+import { matchesJournalQuery } from '../../lib/journal/entry';
+import { rowText } from '../../lib/journal/rowText';
 import {
   deleteJournalContent,
   deletePrivateEntry,
@@ -79,7 +75,6 @@ import {
   savePartyEntry,
   savePrivateEntry,
   type JournalState,
-  type OpenJournalComment,
   type OpenJournalEntry,
   type OpenPrivateEntry,
   type PartyJournal,
@@ -107,18 +102,20 @@ interface JournalAppProps {
 }
 
 type JournalTab = 'party' | 'private' | 'sessions';
-type Labels = TranslationDictionary['journal'];
 
-type Editing =
+export type Editing =
   | { kind: 'party'; entry: OpenJournalEntry | null }
   | { kind: 'report'; entry: OpenJournalEntry | null; sessionId: string }
   | { kind: 'private'; entry: OpenPrivateEntry | null };
 
 const LIVE_TABLES = ['campaign_content', 'campaign_sessions'] as const;
-const NONE = '';
 const FILTER_ALL = 'all';
 const FILTER_MINE = 'mine';
 const FILTER_NO_SESSION = 'none';
+/** How much of a text the list shows on narrow screens, where nothing stands beside it */
+const EXCERPT = 110;
+
+const JournalForm = later(() => import('./JournalForm'));
 
 function Journal({ identity, dictionary, ...props }: JournalAppProps & { identity: Identity; dictionary: TranslationDictionary }) {
   const t = dictionary.journal;
@@ -137,6 +134,9 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
     return wanted === 'private' || wanted === 'sessions' ? wanted : 'party';
   });
   const [editing, setEditing] = useState<Editing | null>(null);
+  /** What the reader chose in the list of the open tab */
+  const [opened, setOpened] = useState<string | null>(null);
+  const wide = useWide();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState(FILTER_ALL);
   const world = useWorldGraph(props.campaignId, keys, identity, props.lang);
@@ -186,13 +186,50 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
   }, [reload]);
   useRealtime(props.campaignId, LIVE_TABLES, () => void reload());
 
-  // Links from mentions (#journal-entry-<id>) scroll to the entry once it is shown
-  const jumped = useRef(false);
+  // Links from mentions (#journal-entry-<id>) open the entry once it is there, a report with its session
+  const [wanted, setWanted] = useState<string | null>(null);
   useEffect(() => {
-    if (!party || jumped.current || !window.location.hash.startsWith('#journal-entry-')) return;
-    jumped.current = true;
-    window.requestAnimationFrame(() => document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: 'start' }));
-  }, [party]);
+    const read = () => window.location.hash.startsWith('#journal-entry-') && setWanted(window.location.hash.slice('#journal-entry-'.length));
+    read();
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
+  }, []);
+  useEffect(() => {
+    if (!party || !wanted) return;
+    setWanted(null);
+    const entry = party.entries.find((item) => item.id === wanted);
+    if (!entry) return;
+    const report = entry.payload.type === 'session';
+    setTab(report ? 'sessions' : 'party');
+    setQuery('');
+    setFilter(FILTER_ALL);
+    setEditing(null);
+    setOpened(report ? entry.payload.sessionId : entry.id);
+  }, [party, wanted]);
+
+  // Narrow: an entry takes the place of the list and gives it back; the back button does the same
+  const list = useRef<HTMLElement>(null);
+  const entryArea = useRef<HTMLElement>(null);
+  const cameFrom = useRef<string | null>(null);
+  useEffect(() => {
+    const before = cameFrom.current;
+    cameFrom.current = opened;
+    if (before === opened || wide) return;
+    if (opened) {
+      entryArea.current?.scrollIntoView({ block: 'start' });
+      entryArea.current?.querySelector<HTMLElement>('.realm-split__back')?.focus({ preventScroll: true });
+    } else {
+      const row = list.current?.querySelector<HTMLElement>(`[data-row="${before}"] button`);
+      row?.focus({ preventScroll: true });
+      row?.scrollIntoView({ block: 'center' });
+    }
+  }, [opened, wide]);
+  const unsaved = useUnsaved(editing, () => setEditing(null), dictionary.ui.close);
+  useBackStep((opened !== null && !wide) || editing !== null, () => {
+    if (editing !== null) return unsaved.leave() || (opened !== null && !wide);
+    setOpened(null);
+    return false;
+  });
 
   useEffect(() => {
     let active = true;
@@ -247,26 +284,20 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
   const ownCharacterIds = useMemo(() => props.records.filter((record) => record.owner.id === props.userId).map((record) => record.id), [props.records, props.userId]);
   const dateFormat = useMemo(() => new Intl.DateTimeFormat(props.lang, { dateStyle: 'medium', timeStyle: 'short' }), [props.lang]);
   const dayFormat = useMemo(() => new Intl.DateTimeFormat(props.lang, { dateStyle: 'medium' }), [props.lang]);
+  const timeFormat = useMemo(() => new Intl.DateTimeFormat(props.lang, { timeStyle: 'short' }), [props.lang]);
   const sessions = useMemo(() => state?.sessions ?? [], [state]);
   const sessionLabel = useCallback(
     (sessionId: string | null) => {
       const session = sessions.find((item) => item.id === sessionId);
-      return session ? formatMessage(t.entry.session, { date: dayFormat.format(new Date(session.startedAt)) }) : null;
+      return session ? formatMessage(t.entry.session, { date: shortDay(session.startedAt, props.lang) }) : null;
     },
-    [sessions, t, dayFormat],
+    [sessions, t, props.lang],
   );
 
   const confirmation = useConfirmation(t.form.cancel);
 
   if (failed && !party) return <Alert tone="danger">{t.loadFailed}</Alert>;
-  if (!party || !state || !keys) {
-    return (
-      <div className="flex items-center gap-3 py-12 text-sm text-fg-muted" role="status">
-        <Icon name="loader" className="animate-spin" />
-        {t.loading}
-      </div>
-    );
-  }
+  if (!party || !state || !keys) return <LoadingNote>{t.loading}</LoadingNote>;
 
   const entries = party.entries.filter((entry) => entry.payload.type === 'entry');
   const reports = party.entries.filter((entry) => entry.payload.type === 'session');
@@ -296,13 +327,10 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
     return true;
   });
   const filteredPrivate = privateEntries.filter((entry) => matchesJournalQuery(entry.payload, query));
-  // A divider with the day opens each day of entries (plan F4)
-  const partyDays = dayBreaks(filteredEntries, (entry) => entry.record.createdAt, props.lang);
-  const privateDays = dayBreaks(filteredPrivate, (entry) => entry.createdAt, props.lang);
-
   const removePrivate = async (id: string) => {
     try {
       await deletePrivateEntry(props.campaignId, id);
+      setOpened(null);
       showToast(t.deleted);
       await reload();
     } catch (err) {
@@ -319,6 +347,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
         await deleteFragments(props.campaignId, fragments.get(report.id) ?? []);
       }
       await deleteSession(props.campaignId, sessionId);
+      setOpened(null);
       if (filter === sessionId) setFilter(FILTER_ALL);
       showToast(t.sessions.sessionDeleted);
       await reload();
@@ -328,23 +357,12 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
     }
   };
 
-  /** Kebab of a play session: its entries, and the report for DM roles */
-  const sessionMenu = (session: { id: string; startedAt: string; endedAt: string | null }, report: OpenJournalEntry | null, count: number) => {
-    const date = dayFormat.format(new Date(session.startedAt));
+  /** Three dots of a play session: what DM roles may delete of it */
+  const sessionMenu = (session: { id: string; startedAt: string; endedAt: string | null }, report: OpenJournalEntry | null) => {
+    if (!props.isDm) return null;
+    const date = shortDay(session.startedAt, props.lang);
     const items: ActionMenuItem[] = [];
-    if (count > 0) {
-      items.push({
-        id: 'entries',
-        label: t.sessions.showEntries,
-        icon: 'list',
-        onSelect: () => {
-          setFilter(session.id);
-          setTab('party');
-        },
-      });
-    }
-    if (props.isDm && report) {
-      items.push({ id: 'edit', label: t.sessions.editReport, icon: 'pencil', onSelect: () => setEditing({ kind: 'report', entry: report, sessionId: session.id }) });
+    if (report) {
       items.push({
         id: 'delete-report',
         label: t.sessions.deleteReport,
@@ -354,7 +372,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
       });
     }
     // A running session is ended first (cockpit); the database refuses it otherwise
-    if (props.isDm && session.endedAt) {
+    if (session.endedAt) {
       items.push({
         id: 'delete-session',
         label: t.sessions.deleteSession,
@@ -366,12 +384,14 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
     return items.length > 0 ? <ActionMenu label={formatMessage(t.sessions.actions, { date })} items={items} /> : null;
   };
 
-  const removeContent = async (id: string) => {
+  /** `leave`: what is open goes, so the reader stands before the list again */
+  const removeContent = async (id: string, leave = false) => {
     try {
       await deleteJournalContent(props.campaignId, id);
       // Its secret passages go too; a player author may not delete them, the
       // DM browsers' reconciler removes them later (deleteFragments only for DM roles)
       if (props.isDm) await deleteFragments(props.campaignId, fragments.get(id) ?? []);
+      if (leave) setOpened(null);
       showToast(t.deleted);
       await reload();
     } catch (err) {
@@ -440,19 +460,6 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
     downloadText(exportFileName(tab === 'private' ? t.export.privateFile : t.export.partyFile, props.campaignTitle, now), markdown);
   };
 
-  const filterOptions = [
-    { value: FILTER_ALL, label: t.filters.all },
-    { value: FILTER_MINE, label: t.filters.assignedToMe },
-    { value: FILTER_NO_SESSION, label: t.filters.noSession },
-    ...sessions.map((session) => ({ value: session.id, label: formatMessage(t.filters.session, { date: dayFormat.format(new Date(session.startedAt)) }) })),
-  ];
-
-  const tabs = [
-    { id: 'party' as const, label: t.tabs.party, icon: 'users' as const, count: entries.length },
-    { id: 'private' as const, label: t.tabs.private, icon: 'lock' as const, count: privateEntries.length },
-    { id: 'sessions' as const, label: t.tabs.sessions, icon: 'clock' as const, count: sessions.length },
-  ];
-
   /** Stores an entry without its AI mark (its author or DM roles; private entries only their author) */
   const removePartyAi = async (entry: OpenJournalEntry) => {
     await savePartyEntry(props.campaignId, { ...entry.payload, ai: false }, entry, keys, identity);
@@ -464,575 +471,414 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
   };
   const mayEdit = (entry: OpenJournalEntry) => entry.record.creatorId === props.userId || props.isDm;
 
-  const form = editing && (
-    <EntryForm
-      key={`${editing.kind}:${editing.entry?.id ?? 'new'}:${editing.kind === 'report' ? editing.sessionId : ''}`}
-      t={t}
-      dictionary={dictionary}
-      editing={editing}
-      isDm={props.isDm}
-      mode={state.settings.authors}
-      ownCharacterIds={ownCharacterIds}
-      names={names}
-      members={props.members}
-      records={props.records}
-      world={world.graph}
-      worldLabels={dictionary.world}
-      typeLabels={dictionary.codex.types}
-      currentDate={currentDateText(calendar.calendar, dictionary.calendar)}
-      useCurrentLabel={dictionary.calendar.useCurrent}
-      worldCreate={props.isDm ? { campaignId: props.campaignId, keys, identity, onCreated: world.reload } : undefined}
-      sessionOptions={sessions.map((session) => ({ value: session.id, label: formatMessage(t.filters.session, { date: dayFormat.format(new Date(session.startedAt)) }) }))}
-      defaultSessionId={sessions.find((session) => !session.endedAt)?.id ?? null}
-      onCancel={() => setEditing(null)}
-      secrets={
-        props.isDm && editing.kind !== 'private'
-          ? {
-              initial: editing.entry ? (fragments.get(editing.entry.id) ?? []) : [],
-              audiences: { parties, characters: [...names].map(([id, name]) => ({ id, name })) },
-              withAuthor: authorOf(editing.entry) !== null,
-              labelOf: passageAudience,
-            }
-          : undefined
-      }
-      onSave={async (result) => {
-        if (result.kind === 'private') await savePrivateEntry(props.campaignId, result.payload, editing.kind === 'private' ? editing.entry : null, identity);
-        else {
-          const previous = editing.kind !== 'private' ? editing.entry : null;
-          const before = previous ? (fragments.get(previous.id) ?? []) : [];
-          let payload = result.payload;
-          if (!props.isDm && previous) payload = keepPassages(payload, previous.payload);
-          const handle = await savePartyEntry(props.campaignId, payload, previous, keys, identity);
-          if (props.isDm && (result.fragments.length > 0 || before.length > 0)) {
-            const recipients = await fetchWikiRecipients(props.campaignId, identity);
-            const author = authorOf(previous);
-            await saveFragments(props.campaignId, handle.id, payload.text, result.fragments, before, recipients, keys, identity, undefined, author ? [author] : []);
+  const comments = (count: number) => (count === 1 ? t.entry.commentsOne : formatMessage(t.entry.comments, { count }));
+  const inside = (count: number) => (count === 1 ? t.sessions.countOne : formatMessage(t.sessions.count, { count }));
+  const excerpt = (text: string) => {
+    const line = text.replace(/\s+/g, ' ').trim();
+    return line.length > EXCERPT ? `${line.slice(0, EXCERPT).replace(/\s+\S*$/, '')} …` : line;
+  };
+  const reportOf = (sessionId: string) => reports.find((entry) => entry.payload.sessionId === sessionId) ?? null;
+  const entriesOf = (sessionId: string) => entries.filter((entry) => entry.payload.sessionId === sessionId);
+  const sessionTime = (session: { startedAt: string; endedAt: string | null }) =>
+    isDayOnly(session)
+      ? t.sessions.dayOnly
+      : session.endedAt
+        ? formatMessage(t.sessions.time, { from: timeFormat.format(new Date(session.startedAt)), to: timeFormat.format(new Date(session.endedAt)) })
+        : formatMessage(t.sessions.runningSince, { day: dayLabel(session.startedAt, props.lang).toLocaleLowerCase(props.lang), time: timeFormat.format(new Date(session.startedAt)) });
+  const privateTitle = (entry: OpenPrivateEntry) => entry.payload.title || formatMessage(t.entry.untitled, { date: shortDay(entry.createdAt, props.lang) });
+  const partyDetail = (entry: OpenJournalEntry) =>
+    [formatMessage(t.entry.by, { name: authorName(entry) }), assignedName(entry) ? formatMessage(t.entry.assignedShort, { name: assignedName(entry) ?? '' }) : shortDay(entry.record.createdAt, props.lang)].join(', ');
+
+  /** What the list of the open tab shows */
+  const rows: { id: string; name: string; detail: string; text: string; more: string | null }[] =
+    tab === 'party'
+      ? filteredEntries.map((entry) => ({
+          id: entry.id,
+          name: entry.payload.title,
+          detail: partyDetail(entry),
+          text: rowText(entry.payload, fragments.get(entry.id), dictionary.secretPassages.veilLabel),
+          more: commentsOf(entry.id).length > 0 ? comments(commentsOf(entry.id).length) : null,
+        }))
+      : tab === 'private'
+        ? filteredPrivate.map((entry) => ({ id: entry.id, name: privateTitle(entry), detail: shortDay(entry.createdAt, props.lang), text: entry.payload.text, more: null }))
+        : sessions.map((session) => {
+            const report = reportOf(session.id);
+            const written = entriesOf(session.id).length;
+            return {
+              id: session.id,
+              name: shortDay(session.startedAt, props.lang),
+              detail: sessionTime(session),
+              text: report ? rowText(report.payload, fragments.get(report.id), dictionary.secretPassages.veilLabel) : '',
+              more: written > 0 ? inside(written) : null,
+            };
+          });
+  // Beside the list always something is open; on narrow screens only what was chosen
+  const shown = opened && (rows.some((row) => row.id === opened) || !wide) ? opened : wide ? (rows[0]?.id ?? null) : null;
+  const pick = (next: JournalTab) => {
+    setTab(next);
+    setOpened(null);
+    setQuery('');
+  };
+  const openEntry = (id: string) => {
+    setTab('party');
+    setFilter(FILTER_ALL);
+    setQuery('');
+    setOpened(id);
+  };
+
+  const subtitle = editing?.kind === 'report' ? (sessionLabel(editing.sessionId) ?? t.tabs.sessions) : editing?.kind === 'private' ? t.tabs.private : t.tabs.party;
+  if (editing)
+    return (
+      <MentionProvider value={mentions}>
+        <div {...unsaved.watch}>
+        <JournalForm
+          key={`${editing.kind}:${editing.entry?.id ?? 'new'}:${editing.kind === 'report' ? editing.sessionId : ''}`}
+          t={t}
+          dictionary={dictionary}
+          editing={editing}
+          isDm={props.isDm}
+          mode={state.settings.authors}
+          ownCharacterIds={ownCharacterIds}
+          names={names}
+          members={props.members}
+          records={props.records}
+          world={world.graph}
+          worldLabels={dictionary.world}
+          typeLabels={dictionary.codex.types}
+          currentDate={currentDateText(calendar.calendar, dictionary.calendar)}
+          subtitle={subtitle}
+          worldCreate={props.isDm ? { campaignId: props.campaignId, keys, identity, onCreated: world.reload } : undefined}
+          sessionOptions={sessions.map((session) => ({ value: session.id, label: shortDay(session.startedAt, props.lang) }))}
+          defaultSessionId={sessions.find((session) => !session.endedAt)?.id ?? null}
+          onCancel={unsaved.leave}
+          secrets={
+            props.isDm && editing.kind !== 'private'
+              ? {
+                  initial: editing.entry ? (fragments.get(editing.entry.id) ?? []) : [],
+                  audiences: { parties, characters: [...names].map(([id, name]) => ({ id, name })) },
+                  withAuthor: authorOf(editing.entry) !== null,
+                  labelOf: passageAudience,
+                }
+              : undefined
           }
-        }
-        showToast(t.saved);
-        setEditing(null);
-        await reload();
-      }}
-    />
+          onSave={async (result) => {
+            let saved = editing.kind === 'report' ? editing.sessionId : '';
+            if (result.kind === 'private') saved = (await savePrivateEntry(props.campaignId, result.payload, editing.kind === 'private' ? editing.entry : null, identity)).id;
+            else {
+              const previous = editing.kind !== 'private' ? editing.entry : null;
+              const before = previous ? (fragments.get(previous.id) ?? []) : [];
+              let payload = result.payload;
+              if (!props.isDm && previous) payload = keepPassages(payload, previous.payload);
+              const handle = await savePartyEntry(props.campaignId, payload, previous, keys, identity);
+              if (editing.kind === 'party') saved = handle.id;
+              if (props.isDm && (result.fragments.length > 0 || before.length > 0)) {
+                const recipients = await fetchWikiRecipients(props.campaignId, identity);
+                const author = authorOf(previous);
+                await saveFragments(props.campaignId, handle.id, payload.text, result.fragments, before, recipients, keys, identity, undefined, author ? [author] : []);
+              }
+            }
+            showToast(t.saved);
+            await reload();
+            setEditing(null);
+            setOpened(saved);
+          }}
+        />
+        </div>
+        {unsaved.question}
+      </MentionProvider>
+    );
+
+  /** What an entry's reader learns about its marked passages: DM roles who reads them, everyone else that not all do */
+  const markedNote = (entry: OpenJournalEntry) => {
+    const inText = new Set(veilIdsOf(entry.payload.text));
+    const passages = (fragments.get(entry.id) ?? []).filter((fragment) => inText.has(fragment.id));
+    if (passages.length === 0) return null;
+    if (!props.isDm) return t.entry.markedSome;
+    const audiences = [...new Set(passages.map((fragment) => passageAudience(fragment.payload.audience, (fragment.payload.also ?? []).length > 0)))];
+    return formatMessage(t.entry.markedFor, { audiences: audiences.join('; ') });
+  };
+  const veiled = (entry: OpenJournalEntry) =>
+    entry.payload.text && (
+      <VeilProvider value={veilScopeOf(entry)}>
+        <MentionText text={entry.payload.text} />
+      </VeilProvider>
+    );
+  const changes = (onEdit: () => void, onDelete: () => void) => (
+    <>
+      <Button variant="ghost" icon="pencil" onClick={onEdit}>
+        {t.entry.edit}
+      </Button>
+      <Button variant="danger" onClick={onDelete}>
+        {t.entry.delete}
+      </Button>
+    </>
   );
+
+  const view = (): ReactNode => {
+    if (tab === 'party') {
+      const entry = entries.find((item) => item.id === shown);
+      if (!entry) return null;
+      const place = entry.payload.placeId;
+      return (
+        <JournalEntryView
+          key={entry.id}
+          id={entry.id}
+          title={entry.payload.title}
+          about={[
+            formatMessage(t.entry.by, { name: authorName(entry) }),
+            sessionLabel(entry.payload.sessionId) ?? shortDay(entry.record.createdAt, props.lang),
+            entry.payload.inGameDate && formatMessage(t.entry.inGameShort, { date: entry.payload.inGameDate }),
+            assignedName(entry) && formatMessage(t.entry.assignedShort, { name: assignedName(entry) ?? '' }),
+          ]}
+          marks={
+            (place || entry.payload.ai) && (
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+                {place && <WorldLink graph={world.graph} id={place} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared short />}
+                <AiTag lang={props.lang} marked={entry.payload.ai} onRemove={mayEdit(entry) ? () => removePartyAi(entry) : undefined} />
+              </div>
+            )
+          }
+          text={veiled(entry)}
+          marked={markedNote(entry)}
+          actions={
+            mayEdit(entry) &&
+            changes(
+              () => setEditing({ kind: 'party', entry }),
+              () => confirmation.ask({ key: entry.id, text: formatMessage(t.entry.deleteQuestion, { entry: entry.payload.title }), label: t.entry.delete, run: () => removeContent(entry.id, true) }),
+            )
+          }
+          bar={confirmation.bar(entry.id)}
+        >
+          <JournalComments
+            t={t}
+            lang={props.lang}
+            comments={commentsOf(entry.id)}
+            userId={props.userId}
+            isDm={props.isDm}
+            memberNames={memberNames}
+            onSubmit={async (text) => {
+              await saveJournalComment(props.campaignId, entry.id, text, null, keys, identity);
+              await reload();
+            }}
+            onDelete={removeContent}
+          />
+        </JournalEntryView>
+      );
+    }
+    if (tab === 'private') {
+      const entry = privateEntries.find((item) => item.id === shown);
+      return (
+        entry && (
+          <JournalEntryView
+            key={entry.id}
+            id={entry.id}
+            title={privateTitle(entry)}
+            about={[shortDay(entry.createdAt, props.lang), sessionLabel(entry.payload.sessionId)]}
+            marks={entry.payload.ai && <AiTag lang={props.lang} marked={entry.payload.ai} onRemove={() => removePrivateAi(entry)} />}
+            text={entry.payload.text && <MentionText text={entry.payload.text} />}
+            actions={changes(
+              () => setEditing({ kind: 'private', entry }),
+              () => confirmation.ask({ key: entry.id, text: t.entry.deletePrivateQuestion, label: t.entry.delete, run: () => removePrivate(entry.id) }),
+            )}
+            bar={confirmation.bar(entry.id)}
+          />
+        )
+      );
+    }
+    const session = sessions.find((item) => item.id === shown);
+    if (!session) return null;
+    const report = reportOf(session.id);
+    const written = entriesOf(session.id);
+    return (
+      <JournalEntryView
+        key={session.id}
+        id={report?.id ?? session.id}
+        title={report?.payload.title || formatMessage(t.entry.session, { date: shortDay(session.startedAt, props.lang) })}
+        about={[report?.payload.title && shortDay(session.startedAt, props.lang), sessionTime(session), report?.payload.inGameDate && formatMessage(t.entry.inGameShort, { date: report.payload.inGameDate })]}
+        marks={report?.payload.ai && <AiTag lang={props.lang} marked={report.payload.ai} onRemove={mayEdit(report) ? () => removePartyAi(report) : undefined} />}
+        text={report ? veiled(report) : <p className="text-fg-secondary">{t.sessions.noReport}</p>}
+        marked={report && markedNote(report)}
+        actions={
+          props.isDm && (
+            <>
+              <Button variant="ghost" icon={report ? 'pencil' : 'plus'} onClick={() => setEditing({ kind: 'report', entry: report, sessionId: session.id })}>
+                {report ? t.sessions.changeReport : t.sessions.writeReport}
+              </Button>
+              {sessionMenu(session, report)}
+            </>
+          )
+        }
+        bar={confirmation.bar(session.id)}
+      >
+        {written.length > 0 && (
+          <section>
+            <h3 className="realm-section-title">
+              {t.sessions.entriesTitle}
+              <span>{written.length}</span>
+            </h3>
+            <ul className="realm-surface realm-list-rule realm-picture-rows">
+              {written.map((entry) => (
+                <PictureRow key={entry.id} name={entry.payload.title} detail={partyDetail(entry)} onOpen={() => openEntry(entry.id)} end={<Icon name="chevron-right" className="shrink-0 text-fg-secondary" />} />
+              ))}
+            </ul>
+          </section>
+        )}
+      </JournalEntryView>
+    );
+  };
+
+  const write = () => setEditing(tab === 'private' ? { kind: 'private', entry: null } : { kind: 'party', entry: null });
+  const writeButton = (className: string) =>
+    tab !== 'sessions' && (
+      <div className={className}>
+        <Button variant="primary" className="w-full" onClick={write}>
+          {tab === 'private' ? t.newPrivate : t.newEntry}
+        </Button>
+      </div>
+    );
+  const empty = tab === 'party' ? entries.length === 0 : tab === 'private' ? privateEntries.length === 0 : sessions.length === 0;
+  const stage =
+    tab === 'party' ? (
+      <KeyEmpty
+        needs="campaign"
+        rows={['journal']}
+        size="stage"
+        art="empty-journal"
+        title={t.party.emptyPage.title}
+        action={(first) => (
+          <Button variant="primary" onClick={write}>
+            {first ? t.party.emptyPage.action : t.newEntry}
+          </Button>
+        )}
+      >
+        {t.party.emptyPage.text}
+      </KeyEmpty>
+    ) : tab === 'private' ? (
+      <EmptyArt
+        size="stage"
+        art="empty-journal"
+        title={t.private.emptyPage.title}
+        action={
+          <Button variant="primary" onClick={write}>
+            {t.private.emptyPage.action}
+          </Button>
+        }
+      >
+        {t.private.emptyPage.text}
+      </EmptyArt>
+    ) : (
+      <EmptyArt size="stage" art="empty-journal" title={t.sessions.emptyPage.title}>
+        {t.sessions.emptyPage.text}
+      </EmptyArt>
+    );
+  const tabs = <Tabs tabs={(['party', 'private', 'sessions'] as const).map((id) => ({ id, label: t.shortTabs[id] }))} value={tab} onChange={pick} label={t.tabsLabel} idPrefix="journal" className="realm-tabs--fill" />;
+  const summary = document.getElementById('journal-summary');
+  const chosenSession = sessions.some((session) => session.id === filter) ? filter : '';
+  const readable = party.unreadable + privateUnreadable;
+  const entryOpen = shown !== null && !wide;
 
   return (
     <MentionProvider value={mentions}>
-    <div className="space-y-6">
-      {party.unreadable + privateUnreadable > 0 && <Alert tone="warning">{formatMessage(t.unreadable, { count: party.unreadable + privateUnreadable })}</Alert>}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <Tabs tabs={tabs} value={tab} onChange={(next) => { setTab(next); setEditing(null); }} label={t.tabsLabel} idPrefix="journal" />
-        <Button size="sm" variant="ghost" icon="download" onClick={exportJournal}>
-          {tab === 'private' ? t.export.private : t.export.party}
-        </Button>
+      {summary && createPortal(tab === 'sessions' && sessions.length > 0 ? (sessions.length === 1 ? t.summary.sessionsOne : formatMessage(t.summary.sessions, { count: sessions.length })) : tab === 'private' ? t.summary.private : t.summary.party, summary)}
+      {wide && !empty && tab !== 'sessions' && (
+        <div className="realm-module-top">
+          <div className="realm-module-search">
+            <SearchField label={t.search.label} value={query} onChange={setQuery} placeholder={t.search.placeholder} clearLabel={t.search.clear} hideLabel />
+          </div>
+          {writeButton('')}
+        </div>
+      )}
+      {readable > 0 && <Alert tone="warning" className="mb-6">{formatMessage(t.unreadable, { count: readable })}</Alert>}
+      <div className="realm-split" data-entry-open={entryOpen} data-own-head={entryOpen || undefined}>
+        <section ref={list} className="realm-split__list scroll-mt-24 space-y-4" aria-label={t.listLabel}>
+          {tabs}
+          {tab === 'private' && (
+            <p className="realm-surface flex items-center gap-3 p-4">
+              <Icon name="lock" className="shrink-0 text-xl" />
+              <span>
+                <b className="block font-semibold">{t.private.noticeTitle}</b>
+                <span className="text-2xs text-fg-secondary">{t.private.noticeText}</span>
+              </span>
+            </p>
+          )}
+          {!empty && (
+            <div {...tabPanelProps('journal', tab, true)} className="space-y-4">
+              {!wide && tab !== 'sessions' && (
+                <SearchField label={t.search.label} value={query} onChange={setQuery} placeholder={t.search.placeholder} clearLabel={t.search.clear} hideLabel />
+              )}
+              {tab === 'party' && (
+                <>
+                  <SegmentedControl
+                    label={t.filters.label}
+                    value={filter}
+                    onChange={setFilter}
+                    options={[
+                      { value: FILTER_ALL, label: t.filters.chips.all },
+                      { value: FILTER_MINE, label: t.filters.chips.mine },
+                      { value: FILTER_NO_SESSION, label: t.filters.chips.none },
+                    ]}
+                    className="realm-segmented--filter"
+                  />
+                  {sessions.length > 0 && (
+                    <SelectField
+                      label={t.filters.bySession}
+                      hideLabel
+                      value={chosenSession}
+                      onChange={(id) => setFilter(id || FILTER_ALL)}
+                      options={[{ value: '', label: t.filters.anySession }, ...sessions.map((session) => ({ value: session.id, label: formatMessage(t.filters.session, { date: shortDay(session.startedAt, props.lang) }) }))]}
+                    />
+                  )}
+                </>
+              )}
+              {rows.length === 0 ? (
+                <p className="text-fg-secondary">{t.party.noMatches}</p>
+              ) : (
+                <div className="realm-split__scroll">
+                  <ul className="realm-surface realm-list-rule realm-picture-rows">
+                    {rows.map((row) => (
+                      <PictureRow
+                        key={row.id}
+                        id={row.id}
+                        name={row.name}
+                        detail={
+                          <>
+                            {row.detail}
+                            {!wide && row.text && <span className="my-1 block font-serif text-lg text-fg">{excerpt(plain(row.text))}</span>}
+                            {!wide && row.more && <span className="block">{row.more}</span>}
+                          </>
+                        }
+                        current={row.id === shown}
+                        onOpen={() => setOpened(row.id)}
+                        end={<Icon name="chevron-right" className="shrink-0 text-fg-secondary" />}
+                      />
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <div className="flex justify-center">
+                <Button variant="ghost" icon="download" onClick={exportJournal}>
+                  {tab === 'private' ? t.export.private : t.export.party}
+                </Button>
+              </div>
+              {tab === 'sessions' && props.isDm && <p className="text-2xs text-fg-secondary">{t.sessions.keepsEntries}</p>}
+              {writeButton('realm-module-new lg:hidden')}
+            </div>
+          )}
+        </section>
+        <section ref={entryArea} className="realm-split__entry scroll-mt-24">
+          {entryOpen && (
+            <Button variant="ghost" size="sm" icon="arrow-left" className="realm-split__back -ml-2 mb-2" onClick={() => setOpened(null)}>
+              {t.back}
+            </Button>
+          )}
+          {!empty && view()}
+          {empty && wide && stage}
+        </section>
       </div>
-
-      <section {...tabPanelProps('journal', 'party', tab === 'party')} className="space-y-4">
-        {tab === 'party' && (
-          <>
-            {entries.length > 0 && (
-              <div className="flex flex-wrap items-end gap-3">
-                <SearchField label={t.search.label} value={query} onChange={setQuery} placeholder={t.search.placeholder} clearLabel={t.search.clear} hideLabel className="min-w-0 flex-1" />
-                <SelectField label={t.filters.label} value={filter} options={filterOptions} onChange={setFilter} className="w-full sm:w-64" />
-                {!editing && (
-                  <Button variant="primary" icon="plus" onClick={() => setEditing({ kind: 'party', entry: null })}>
-                    {t.newEntry}
-                  </Button>
-                )}
-              </div>
-            )}
-            {editing?.kind === 'party' && !editing.entry && form}
-            {filteredEntries.length === 0 ? (
-              entries.length === 0 ? (
-                !editing && (
-                  <KeyEmpty needs="campaign"
-                    rows={['journal']}
-                    size="stage"
-                    art="empty-journal"
-                    title={t.party.emptyPage.title}
-                    action={(first) => (
-                      <Button variant="primary" icon="pencil" onClick={() => setEditing({ kind: 'party', entry: null })}>
-                        {first ? t.party.emptyPage.action : t.newEntry}
-                      </Button>
-                    )}
-                  >
-                    {t.party.emptyPage.text}
-                  </KeyEmpty>
-                )
-              ) : <p className="text-sm text-fg-muted">{t.party.noMatches}</p>
-            ) : (
-              <ul className="space-y-4">
-                {filteredEntries.map((entry, index) => [
-                  partyDays[index] && (
-                    <li key={`day-${entry.id}`}>
-                      <OrnamentRule label={partyDays[index]} />
-                    </li>
-                  ),
-                  <li key={entry.id} id={`journal-entry-${entry.id}`} className="scroll-mt-24">
-                    {editing?.kind === 'party' && editing.entry?.id === entry.id ? null : (
-                      <article className="space-y-3 rounded-xl border border-line realm-surface p-5">
-                        <header className="space-y-1">
-                          <div className="flex items-start justify-between gap-2">
-                            <h3 className="min-w-0 font-serif text-lg font-semibold text-heading">{entry.payload.title}</h3>
-                            {(entry.record.creatorId === props.userId || props.isDm) && (
-                              <ActionMenu
-                                label={formatMessage(t.entry.actions, { entry: entry.payload.title })}
-                                items={[
-                                  { id: 'edit', label: t.entry.edit, icon: 'pencil', onSelect: () => setEditing({ kind: 'party', entry }) },
-                                  {
-                                    id: 'delete',
-                                    label: t.entry.delete,
-                                    icon: 'trash',
-                                    tone: 'danger',
-                                    onSelect: () => confirmation.ask({ key: entry.id, text: formatMessage(t.entry.deleteQuestion, { entry: entry.payload.title }), label: t.entry.delete, run: () => removeContent(entry.id) }),
-                                  },
-                                ]}
-                              />
-                            )}
-                          </div>
-                          <p className="flex flex-wrap gap-x-3 gap-y-1 text-2xs text-fg-muted">
-                            <span>{formatMessage(t.entry.by, { name: authorName(entry) })}</span>
-                            <span>{dateFormat.format(new Date(entry.record.createdAt))}</span>
-                            {sessionLabel(entry.payload.sessionId) && <span>{sessionLabel(entry.payload.sessionId)}</span>}
-                            {entry.payload.inGameDate && <span>{formatMessage(t.entry.inGame, { date: entry.payload.inGameDate })}</span>}
-                            {entry.payload.placeId && <WorldLink graph={world.graph} id={entry.payload.placeId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared />}
-                            <AiTag lang={props.lang} marked={entry.payload.ai} onRemove={mayEdit(entry) ? () => removePartyAi(entry) : undefined} />
-                          </p>
-                          {assignedName(entry) && <Tag variant="gold">{formatMessage(t.entry.assignedTo, { name: assignedName(entry) ?? '' })}</Tag>}
-                        </header>
-                        {entry.payload.text && (
-                          <VeilProvider value={veilScopeOf(entry)}>
-                            <MentionText text={entry.payload.text} className="text-sm text-fg-secondary" />
-                          </VeilProvider>
-                        )}
-                        {confirmation.bar(entry.id)}
-                        <JournalComments
-                          t={t}
-                          comments={commentsOf(entry.id)}
-                          userId={props.userId}
-                          isDm={props.isDm}
-                          memberNames={memberNames}
-                          dateFormat={dateFormat}
-                          onSubmit={async (text) => {
-                            await saveJournalComment(props.campaignId, entry.id, text, null, keys, identity);
-                            await reload();
-                          }}
-                          onDelete={removeContent}
-                        />
-                      </article>
-                    )}
-                    {editing?.kind === 'party' && editing.entry?.id === entry.id && form}
-                  </li>,
-                ])}
-              </ul>
-            )}
-          </>
-        )}
-      </section>
-
-      <section {...tabPanelProps('journal', 'private', tab === 'private')} className="space-y-4">
-        {tab === 'private' && (
-          <>
-            <Alert tone="info">{t.private.notice}</Alert>
-            {privateEntries.length > 0 && (
-              <div className="flex flex-wrap items-end gap-3">
-                <SearchField label={t.search.label} value={query} onChange={setQuery} placeholder={t.search.placeholder} clearLabel={t.search.clear} hideLabel className="min-w-0 flex-1" />
-                {!editing && (
-                  <Button variant="primary" icon="plus" onClick={() => setEditing({ kind: 'private', entry: null })}>
-                    {t.newPrivate}
-                  </Button>
-                )}
-              </div>
-            )}
-            {editing?.kind === 'private' && !editing.entry && form}
-            {filteredPrivate.length === 0 ? (
-              privateEntries.length === 0 ? (
-                !editing && (
-                  <EmptyArt
-                    size="stage"
-                    art="empty-journal"
-                    title={t.private.emptyPage.title}
-                    action={
-                      <Button variant="primary" icon="pencil" onClick={() => setEditing({ kind: 'private', entry: null })}>
-                        {t.private.emptyPage.action}
-                      </Button>
-                    }
-                  >
-                    {t.private.emptyPage.text}
-                  </EmptyArt>
-                )
-              ) : <p className="text-sm text-fg-muted">{t.party.noMatches}</p>
-            ) : (
-              <ul className="space-y-4">
-                {filteredPrivate.map((entry, index) => [
-                  privateDays[index] && (
-                    <li key={`day-${entry.id}`}>
-                      <OrnamentRule label={privateDays[index]} />
-                    </li>
-                  ),
-                  editing?.kind === 'private' && editing.entry?.id === entry.id ? (
-                    <li key={entry.id}>{form}</li>
-                  ) : (
-                    <li key={entry.id}>
-                      <article className="space-y-3 rounded-xl border border-line realm-surface p-5">
-                        <header className="space-y-1">
-                          <div className="flex items-start justify-between gap-2">
-                            {entry.payload.title ? <h3 className="min-w-0 font-serif text-lg font-semibold text-heading">{entry.payload.title}</h3> : <span />}
-                            <ActionMenu
-                              label={formatMessage(t.entry.actions, { entry: entry.payload.title || formatMessage(t.entry.untitled, { date: dateFormat.format(new Date(entry.createdAt)) }) })}
-                              items={[
-                                { id: 'edit', label: t.entry.edit, icon: 'pencil', onSelect: () => setEditing({ kind: 'private', entry }) },
-                                {
-                                  id: 'delete',
-                                  label: t.entry.delete,
-                                  icon: 'trash',
-                                  tone: 'danger',
-                                  onSelect: () => confirmation.ask({ key: entry.id, text: t.entry.deletePrivateQuestion, label: t.entry.delete, run: () => removePrivate(entry.id) }),
-                                },
-                              ]}
-                            />
-                          </div>
-                          <p className="flex flex-wrap gap-x-3 gap-y-1 text-2xs text-fg-muted">
-                            <span>{dateFormat.format(new Date(entry.createdAt))}</span>
-                            {sessionLabel(entry.payload.sessionId) && <span>{sessionLabel(entry.payload.sessionId)}</span>}
-                            <AiTag lang={props.lang} marked={entry.payload.ai} onRemove={() => removePrivateAi(entry)} />
-                          </p>
-                        </header>
-                        {entry.payload.text && <MentionText text={entry.payload.text} className="text-sm text-fg-secondary" />}
-                        {confirmation.bar(entry.id)}
-                      </article>
-                    </li>
-                  ),
-                ])}
-              </ul>
-            )}
-          </>
-        )}
-      </section>
-
-      <section {...tabPanelProps('journal', 'sessions', tab === 'sessions')} className="space-y-4">
-        {tab === 'sessions' &&
-          (sessions.length === 0 ? (
-            <EmptyArt size="stage" art="empty-journal" title={t.sessions.emptyPage.title}>
-              {t.sessions.emptyPage.text}
-            </EmptyArt>
-          ) : (
-            <ol className="space-y-4">
-              {sessions.map((session) => {
-                const report = reports.find((entry) => entry.payload.sessionId === session.id) ?? null;
-                const count = entries.filter((entry) => entry.payload.sessionId === session.id).length;
-                const editingReport = editing?.kind === 'report' && editing.sessionId === session.id;
-                return (
-                  <li key={session.id} className="space-y-3 rounded-xl border border-line realm-surface p-5">
-                    <header className="flex items-start justify-between gap-2">
-                      <div className="flex min-w-0 flex-wrap items-center gap-2">
-                        <h3 className="font-serif text-lg font-semibold text-heading">{formatMessage(t.filters.session, { date: dayFormat.format(new Date(session.startedAt)) })}</h3>
-                        {!session.endedAt && <Tag variant="success">{t.sessions.running}</Tag>}
-                      </div>
-                      {sessionMenu(session, report, count)}
-                    </header>
-                    <p className="flex flex-wrap gap-x-3 gap-y-1 text-2xs text-fg-muted">
-                      <span>{isDayOnly(session) ? t.sessions.dayOnly : formatMessage(t.sessions.started, { time: dateFormat.format(new Date(session.startedAt)) })}</span>
-                      {session.endedAt && !isDayOnly(session) && <span>{formatMessage(t.sessions.ended, { time: dateFormat.format(new Date(session.endedAt)) })}</span>}
-                      <span>{formatMessage(t.sessions.entries, { count })}</span>
-                    </p>
-                    {editingReport ? (
-                      form
-                    ) : report ? (
-                      <div className="space-y-2 border-l-2 border-line-gold pl-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-2xs font-semibold uppercase tracking-wider text-gold">{t.entry.sessionReport}</p>
-                          <AiTag lang={props.lang} marked={report.payload.ai} onRemove={mayEdit(report) ? () => removePartyAi(report) : undefined} />
-                        </div>
-                        {report.payload.title && <p className="font-serif text-base font-semibold text-heading">{report.payload.title}</p>}
-                        {report.payload.inGameDate && <p className="text-2xs text-fg-muted">{formatMessage(t.entry.inGame, { date: report.payload.inGameDate })}</p>}
-                        {report.payload.text && (
-                          <VeilProvider value={veilScopeOf(report)}>
-                            <MentionText text={report.payload.text} className="text-sm text-fg-secondary" />
-                          </VeilProvider>
-                        )}
-                      </div>
-                    ) : (
-                      <p className="text-sm text-fg-muted">{t.sessions.noReport}</p>
-                    )}
-                    {props.isDm && !editingReport && !report && (
-                      <Button size="sm" variant="ghost" icon="plus" onClick={() => setEditing({ kind: 'report', entry: null, sessionId: session.id })}>
-                        {t.sessions.addReport}
-                      </Button>
-                    )}
-                    {confirmation.bar(session.id)}
-                  </li>
-                );
-              })}
-            </ol>
-          ))}
-      </section>
-
-    </div>
+      {empty && !wide && stage}
     </MentionProvider>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Entry form
-// ---------------------------------------------------------------------------
-
-type SaveResult = { kind: 'party'; payload: JournalEntryPayload; fragments: FragmentDraft[] } | { kind: 'private'; payload: JournalPrivatePayload };
-
-/** Secret passages in the editor: DM roles hide parts of party entries and session reports (phase J3) */
-interface EntrySecrets {
-  initial: readonly OpenFragment[];
-  audiences: AudienceOptions;
-  /** The entry's author (not this DM) reads every passage too */
-  withAuthor: boolean;
-  labelOf: (audience: string, withAuthor: boolean) => string;
-}
-
-/** Veil hints of the passages the text still holds */
-function hintsFor(text: string, hints: VeilHints): { veils?: VeilHints } {
-  const veils = keptHints(text, hints);
-  return veils ? { veils } : {};
-}
-
-function EntryForm(props: {
-  t: Labels;
-  editing: Editing;
-  isDm: boolean;
-  mode: JournalAuthorMode;
-  ownCharacterIds: string[];
-  names: ReadonlyMap<string, string>;
-  members: JournalMember[];
-  records: CampaignCharacterRecord[];
-  sessionOptions: { value: string; label: string }[];
-  defaultSessionId: string | null;
-  world: WorldGraph | null;
-  worldLabels: TranslationDictionary['world'];
-  typeLabels: TranslationDictionary['codex']['types'];
-  /** Current in-game date of the campaign calendar, if there is one */
-  currentDate: string | null;
-  useCurrentLabel: string;
-  worldCreate?: Parameters<typeof WorldPicker>[0]['create'];
-  secrets?: EntrySecrets;
-  dictionary: TranslationDictionary;
-  onCancel: () => void;
-  onSave: (result: SaveResult) => Promise<void>;
-}) {
-  const { t, editing } = props;
-  const partyEntry = editing.kind !== 'private' ? editing.entry : null;
-  const privateEntry = editing.kind === 'private' ? editing.entry : null;
-  const choices = authorChoices(props.mode, props.ownCharacterIds);
-  const existingAuthor = partyEntry?.payload.author;
-  const [title, setTitle] = useState(partyEntry?.payload.title ?? privateEntry?.payload.title ?? '');
-  const [text, setText] = useState(partyEntry?.payload.text ?? privateEntry?.payload.text ?? '');
-  const [author, setAuthor] = useState(existingAuthor ? authorKey(existingAuthor) : authorKey(choices[0]));
-  const [sessionId, setSessionId] = useState(
-    editing.kind === 'report' ? editing.sessionId : (partyEntry?.payload.sessionId ?? privateEntry?.payload.sessionId ?? (editing.entry ? null : props.defaultSessionId)) ?? NONE,
-  );
-  // New party entries start on the calendar's current date
-  const [inGameDate, setInGameDate] = useState(partyEntry?.payload.inGameDate ?? (editing.kind !== 'private' && !editing.entry ? (props.currentDate ?? '') : ''));
-  const [assignedUserId, setAssignedUserId] = useState(partyEntry?.payload.assignedUserId ?? NONE);
-  const [assignedCharacterId, setAssignedCharacterId] = useState(partyEntry?.payload.assignedCharacterId ?? NONE);
-  const [placeId, setPlaceId] = useState<string | null>(partyEntry?.payload.placeId ?? null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const secretConfig = props.secrets;
-  const passageLabel = useMemo(() => (key: string) => secretConfig?.labelOf(key, secretConfig.withAuthor) ?? key, [secretConfig]);
-  const passages = useSecretPassages({
-    dictionary: props.dictionary,
-    initial: secretConfig?.initial ?? [],
-    initialHints: partyEntry?.payload.veils,
-    audiences: secretConfig?.audiences ?? { parties: [], characters: [] },
-    labelOf: passageLabel,
-    text,
-    setText,
-    ...(secretConfig?.withAuthor ? { intro: t.secrets.intro, audienceHint: t.secrets.audienceHint } : {}),
-  });
-  // The author sees the DM's hidden passages of their own entry
-  const hasHidden = !props.isDm && !!partyEntry && veilIdsOf(partyEntry.payload.text).length > 0;
-
-  const authorOptions = (existingAuthor && !choices.some((choice) => authorKey(choice) === authorKey(existingAuthor)) ? [existingAuthor, ...choices] : choices).map((choice: JournalAuthor) => ({
-    value: authorKey(choice),
-    label: choice.kind === 'player' ? t.form.asPlayer : (props.names.get(choice.characterId) ?? t.unknownCharacter),
-  }));
-  const sessionOptions = [{ value: NONE, label: t.form.noSession }, ...props.sessionOptions];
-
-  const submit = async () => {
-    setError(null);
-    const cleanTitle = title.trim();
-    const cleanText = text.trim();
-    if (editing.kind !== 'report' && !cleanTitle && !cleanText) return setError(t.form.empty);
-    if (editing.kind === 'party' && !cleanTitle) return setError(t.form.empty);
-    if (cleanText.length > JOURNAL_LIMITS.text || cleanTitle.length > JOURNAL_LIMITS.title) return setError(t.form.tooLong);
-    const chosen = authorOptions.find((option) => option.value === author)?.value ?? 'player';
-    const authorValue: JournalAuthor = chosen.startsWith('character:') ? { kind: 'character', characterId: chosen.slice('character:'.length) } : { kind: 'player' };
-    setBusy(true);
-    try {
-      if (editing.kind === 'private') {
-        await props.onSave({ kind: 'private', payload: { v: 1, title: cleanTitle, text: cleanText, sessionId: sessionId || null } });
-      } else {
-        await props.onSave({
-          kind: 'party',
-          payload: {
-            v: 1,
-            type: editing.kind === 'report' ? 'session' : 'entry',
-            title: cleanTitle,
-            text: cleanText,
-            author: editing.kind === 'report' ? (partyEntry?.payload.author ?? { kind: 'player' }) : authorValue,
-            sessionId: sessionId || null,
-            inGameDate: inGameDate.trim(),
-            assignedUserId: props.isDm ? assignedUserId || null : (partyEntry?.payload.assignedUserId ?? null),
-            assignedCharacterId: props.isDm ? assignedCharacterId || null : (partyEntry?.payload.assignedCharacterId ?? null),
-            ...(placeId ? { placeId } : {}),
-            ...(secretConfig ? hintsFor(cleanText, passages.hints) : {}),
-          },
-          fragments: secretConfig ? passages.drafts : [],
-        });
-      }
-    } catch (err) {
-      setError(err instanceof ContentRequestError && err.status === 429 ? t.comments.rateLimited : t.saveFailed);
-      setBusy(false);
-    }
-  };
-
-  const heading = editing.kind === 'report' ? (editing.entry ? t.sessions.editReport : t.sessions.addReport) : editing.entry ? t.form.editTitle : t.form.createTitle;
-
-  return (
-    <form
-      className="space-y-4 rounded-xl border border-line-accent realm-surface p-5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit();
-      }}
-    >
-      <h3 className="font-serif text-lg font-semibold text-heading">{heading}</h3>
-      {error && <Alert tone="danger">{error}</Alert>}
-      {editing.kind !== 'report' && <TextField label={t.form.title} value={title} onChange={setTitle} maxLength={JOURNAL_LIMITS.title} required={editing.kind === 'party'} />}
-      {editing.kind === 'party' && (
-        <WorldPicker label={t.form.place} graph={props.world} value={placeId} onChange={setPlaceId} kind="place" labels={props.worldLabels} types={props.typeLabels} create={props.worldCreate} />
-      )}
-      {hasHidden && <Alert tone="info">{t.secrets.authorNotice}</Alert>}
-      <MentionField
-        label={editing.kind === 'report' ? t.sessions.reportText : t.form.text}
-        value={text}
-        onChange={setText}
-        maxLength={JOURNAL_LIMITS.text}
-        secrets={secretConfig ? passages.secrets : undefined}
-      />
-      {secretConfig && passages.drawer}
-      <div className="grid gap-4 sm:grid-cols-2">
-        {editing.kind === 'party' && authorOptions.length > 1 && <SelectField label={t.form.author} value={author} options={authorOptions} onChange={setAuthor} />}
-        {editing.kind !== 'report' && <SelectField label={t.form.session} value={sessionId} options={sessionOptions} onChange={setSessionId} />}
-        {editing.kind !== 'private' && (
-          <div className="space-y-1.5">
-            <TextField label={t.form.inGameDate} value={inGameDate} onChange={setInGameDate} maxLength={JOURNAL_LIMITS.inGameDate} hint={t.form.inGameHint} />
-            {props.currentDate && inGameDate !== props.currentDate && (
-              <Button type="button" size="sm" variant="ghost" icon="calendar" onClick={() => setInGameDate(props.currentDate!.slice(0, JOURNAL_LIMITS.inGameDate))}>
-                {props.useCurrentLabel}
-              </Button>
-            )}
-          </div>
-        )}
-        {editing.kind === 'party' && props.isDm && (
-          <>
-            <SelectField
-              label={t.form.assignUser}
-              value={assignedUserId}
-              options={[{ value: NONE, label: t.form.nobody }, ...props.members.map((member) => ({ value: member.id, label: member.name })), ...(assignedUserId !== NONE && !props.members.some((member) => member.id === assignedUserId) ? [{ value: assignedUserId, label: t.unknownAuthor }] : [])]}
-              onChange={setAssignedUserId}
-              hint={playersUnread() ?? undefined}
-            />
-            <SelectField
-              label={t.form.assignCharacter}
-              value={assignedCharacterId}
-              options={[{ value: NONE, label: t.form.nobody }, ...props.records.map((record) => ({ value: record.id, label: props.names.get(record.id) ?? t.unknownCharacter })), ...(assignedCharacterId !== NONE && !props.records.some((record) => record.id === assignedCharacterId) ? [{ value: assignedCharacterId, label: t.unknownCharacter }] : [])]}
-              onChange={setAssignedCharacterId}
-              hint={playersUnread() ?? undefined}
-            />
-          </>
-        )}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" icon="save" busy={busy}>
-          {t.form.save}
-        </Button>
-        <Button variant="ghost" onClick={props.onCancel} disabled={busy}>
-          {t.form.cancel}
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Comments
-// ---------------------------------------------------------------------------
-
-function JournalComments(props: {
-  t: Labels;
-  comments: OpenJournalComment[];
-  userId: string;
-  isDm: boolean;
-  memberNames: ReadonlyMap<string, string>;
-  dateFormat: Intl.DateTimeFormat;
-  onSubmit: (text: string) => Promise<void>;
-  onDelete: (id: string) => Promise<void>;
-}) {
-  const { t } = props;
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const submit = async () => {
-    if (!text.trim()) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await props.onSubmit(text);
-      setText('');
-    } catch (err) {
-      setError(err instanceof ContentRequestError && err.status === 429 ? t.comments.rateLimited : t.comments.failed);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="space-y-3 border-t border-line-subtle pt-3">
-      <h4 className="text-xs font-semibold text-fg-secondary">
-        {t.comments.title} ({props.comments.length})
-      </h4>
-      {props.comments.length > 0 && (
-        <ul className="space-y-2">
-          {props.comments.map((comment) => {
-            const name = (comment.record.creatorId && props.memberNames.get(comment.record.creatorId)) || comment.record.author?.name || t.unknownAuthor;
-            return (
-              <li key={comment.id} className="rounded-md bg-surface-sunken px-3 py-2">
-                <p className="flex flex-wrap items-center gap-x-3 text-2xs text-fg-muted">
-                  <span className="font-semibold text-fg-secondary">{name}</span>
-                  <span>{props.dateFormat.format(new Date(comment.record.createdAt))}</span>
-                  {(comment.record.creatorId === props.userId || props.isDm) && (
-                    <ConfirmButton icon="trash" confirmLabel={t.comments.deleteConfirm} ariaLabel={t.comments.delete} onConfirm={() => props.onDelete(comment.id)}>
-                      <span className="sr-only">{t.comments.delete}</span>
-                    </ConfirmButton>
-                  )}
-                </p>
-                <MentionText text={comment.payload.text} className="text-sm text-fg" />
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {error && <Alert tone="danger">{error}</Alert>}
-      <div className="flex flex-wrap items-end gap-2">
-        <MentionField waits label={t.comments.label} value={text} onChange={setText} maxLength={JOURNAL_LIMITS.comment} compact className="min-w-0 flex-1" />
-        <Button size="sm" icon="send" busy={busy} disabled={!text.trim()} onClick={() => void submit()}>
-          {t.comments.submit}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 
 export default function JournalApp(props: JournalAppProps) {
   const dictionary = getTranslations(props.lang);

@@ -1,8 +1,9 @@
 /**
- * Quest overview (plan 20261219_plan_ui_feedback_round, F3.2): where the
- * party is, the quest bag with the accepted quests and the notice boards in
- * reach as miniatures. One board opens on its own page with a board or list
- * display. Shops have their own page and never stand among the boards.
+ * Quest overview (plan 20261219_plan_ui_feedback_round, F3.2; redesign): the
+ * quest bag with the accepted quests beside the notice board where the reader
+ * is, further boards below. Papers open right there; a board also opens on a
+ * page of its own, as board or as list. Shops have their own page and never
+ * stand among the boards.
  */
 import { useEffect, useMemo, useState } from 'react';
 import ActionMenu from '../base/ActionMenu';
@@ -14,7 +15,7 @@ import { PaperList, QuestBoard, QuestCloth, type BoardLabels, type PaperEntry } 
 import type { PaperLabels } from './QuestPaper';
 import type { ShowRule } from '../../lib/quests/board';
 import { formatMessage } from '../../lib/ui/format';
-import '../../styles/play.css';
+import '../../styles/campaign.css';
 
 export interface HomeBoard {
   id: string;
@@ -26,11 +27,13 @@ export interface HomeBoard {
   papers: PaperEntry[];
   /** Category of each paper (chips) */
   categories: Record<string, string>;
-  fresh: number;
 }
 
 const DISPLAY_KEY = 'realm-quest-display';
 type Display = 'board' | 'list';
+
+/** Papers shown of a board on the overview; the rest hangs on its own page */
+const SHOWN = 6;
 
 function useDisplay(): [Display, (value: Display) => void] {
   const [display, setDisplay] = useState<Display>('board');
@@ -46,46 +49,15 @@ function useDisplay(): [Display, (value: Display) => void] {
   ];
 }
 
-function SectionTitle({ title, hint }: { title: string; hint?: string }) {
-  return (
-    <div className="mb-3 mt-8 first:mt-0">
-      <h2 className="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-serif text-lg font-bold text-heading">
-        {title}
-        {hint && <small className="font-sans text-xs font-normal text-fg-muted">{hint}</small>}
-      </h2>
-      <div className="mt-1 h-px bg-gradient-to-r from-line-gold to-transparent" />
-    </div>
-  );
-}
-
-function Pill({ tone, icon, children }: { tone: 'here' | 'dm' | 'count' | 'hidden'; icon?: 'map-pin' | 'eye' | 'eye-off'; children: React.ReactNode }) {
-  const tones = {
-    here: 'bg-accent/15 text-accent',
-    dm: 'bg-gold/15 text-gold',
-    hidden: 'bg-surface-sunken text-fg-muted border border-line-subtle',
-    count: 'border border-line-subtle text-fg-secondary',
-  } as const;
-  return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-2xs font-semibold ${tones[tone]}`}>
-      {icon && <Icon name={icon} />}
-      {children}
-    </span>
-  );
-}
+const noticesOf = (board: HomeBoard, b: BoardLabels) => (board.papers.length === 1 ? b.noticesOne : formatMessage(b.notices, { count: board.papers.length }));
 
 interface HomeProps {
   b: BoardLabels;
   labels: PaperLabels;
   isDm: boolean;
-  summary: string;
-  bagTitle: string;
   bag: PaperEntry[];
-  finished: number;
-  onChronicle: () => void;
   boards: HomeBoard[];
   onOpenBoard: (id: string) => void;
-  /** DM roles: buttons above the overview */
-  actions?: React.ReactNode;
   /** DM roles: creates a notice board (there is none until a DM makes one) */
   onCreateBoard?: () => void;
   /** DM roles: three-dot menu of each board (edit, delete) */
@@ -93,161 +65,98 @@ interface HomeProps {
 }
 
 export default function QuestHome(props: HomeProps) {
-  const { b, labels } = props;
+  const { b, labels, boardActions, isDm } = props;
   const confirmation = useConfirmation(b.cancel);
-  const boardActions = props.boardActions;
-  const [display] = useDisplay();
-  return (
-    <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-fg-muted">{props.summary}</p>
-        <div className="flex flex-wrap items-center gap-2">
-          {props.actions}
-        </div>
+  const boardPart = (board: HomeBoard) => (
+    <section key={board.id} aria-label={board.name}>
+      <div>
+      <h2 className="realm-section-title !items-center">
+        <span className="min-w-0 flex-1 !font-serif !text-[length:inherit] !text-fg [overflow-wrap:anywhere]">{board.name}</span>
+        {board.here ? (
+          <span className="realm-quest-here">{isDm ? b.partyHere : b.here}</span>
+        ) : board.show === 'hidden' ? (
+          <span className="inline-flex items-center gap-1.5">
+            <Icon name="eye-off" />
+            {b.hiddenBoard}
+          </span>
+        ) : null}
+        {boardActions && (
+          <ActionMenu
+            label={formatMessage(b.boardActions, { name: board.name })}
+            items={[
+              { id: 'edit', label: b.editBoard, icon: 'pencil', onSelect: () => boardActions.onEdit(board.id) },
+              {
+                id: 'delete',
+                label: b.deleteBoard,
+                icon: 'trash',
+                tone: 'danger',
+                onSelect: () => confirmation.ask({ key: board.id, text: formatMessage(b.deleteBoardQuestion, { name: board.name }), label: b.deleteBoard, run: () => boardActions.onDelete(board.id) }),
+              },
+            ]}
+          />
+        )}
+      </h2>
+      {confirmation.bar(board.id)}
       </div>
-
-      <SectionTitle title={b.bag} hint={props.isDm ? b.bagHintDm : b.bagHint} />
-      {display === 'list' ? (
-        <PaperList papers={props.bag} b={b} endings={labels.endings} />
+      <QuestBoard papers={board.papers.slice(0, SHOWN)} labels={labels} empty={b.boardEmpty} />
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4">
+        <span className="text-2xs text-fg-secondary">{board.papers.length > SHOWN ? noticesOf(board, b) : (board.place ?? '')}</span>
+        <Button variant="ghost" size="sm" onClick={() => props.onOpenBoard(board.id)} aria-label={formatMessage(b.openBoard, { name: board.name })}>
+          {b.openBoardShort}
+        </Button>
+      </div>
+    </section>
+  );
+  const [first, ...others] = props.boards;
+  return (
+    <div className="space-y-8">
+      <div className={first ? 'realm-quest-home space-y-8 lg:space-y-0' : undefined}>
+        <section>
+          <h2 className="realm-section-title !items-center">
+            {b.bag}
+            <span>{isDm ? b.bagHintDm : b.bagHint}</span>
+          </h2>
+          <QuestCloth papers={props.bag} labels={labels} empty={b.bagEmpty} />
+        </section>
+        {first && boardPart(first)}
+      </div>
+      {others.length > 0 && <div className="grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-8 lg:grid-cols-2">{others.map(boardPart)}</div>}
+      {props.onCreateBoard && props.boards.length === 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="max-w-2xl text-fg-secondary">{b.noBoardsDm}</p>
+          <Button variant="ghost" icon="plus" onClick={props.onCreateBoard}>
+            {b.createBoard}
+          </Button>
+        </div>
       ) : (
-        <QuestCloth
-          title={props.bagTitle}
-          papers={props.bag}
-          labels={labels}
-          empty={b.bagEmpty}
-          footer={
-            props.finished > 0 ? (
-              <button type="button" className="underline-offset-2 hover:underline" onClick={props.onChronicle}>
-                {formatMessage(b.chronicleLink, { count: props.finished })} →
-              </button>
-            ) : undefined
-          }
-        />
+        props.boards.length > 0 && <p className="text-fg-secondary">{isDm ? b.boardsHintDm : b.boardsHint}</p>
       )}
-      {display === 'list' && props.bag.length === 0 && <p className="text-sm text-fg-muted">{b.bagEmpty}</p>}
-
-      {/* No board exists or none is in reach: players see no board area at all */}
-      {(props.boards.length > 0 || props.onCreateBoard) && <SectionTitle title={b.boardsTitle} hint={props.isDm ? b.boardsHintDm : b.boardsHint} />}
-      {props.boards.length === 0 ? (
-        props.onCreateBoard && (
-          <div className="realm-tile flex flex-wrap items-center justify-between gap-3 p-4">
-            <p className="text-sm text-fg-muted">{b.noBoardsDm}</p>
-            <Button variant="secondary" size="sm" icon="plus" onClick={props.onCreateBoard}>
-              {b.createBoard}
-            </Button>
-          </div>
-        )
-      ) : (
-        <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {props.boards.map((board) => (
-            <li key={board.id} className="relative space-y-2">
-              {boardActions && (
-                <div className="absolute right-2 top-2 z-10 rounded-full bg-surface">
-                  <ActionMenu
-                    label={formatMessage(b.boardActions, { name: board.name })}
-                    items={[
-                      { id: 'open', label: b.openBoardShort, icon: 'eye', onSelect: () => props.onOpenBoard(board.id) },
-                      { id: 'edit', label: b.editBoard, icon: 'pencil', onSelect: () => boardActions.onEdit(board.id) },
-                      {
-                        id: 'delete',
-                        label: b.deleteBoard,
-                        icon: 'trash',
-                        tone: 'danger',
-                        onSelect: () => confirmation.ask({ key: board.id, text: formatMessage(b.deleteBoardQuestion, { name: board.name }), label: b.deleteBoard, run: () => boardActions.onDelete(board.id) }),
-                      },
-                    ]}
-                  />
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={() => props.onOpenBoard(board.id)}
-                aria-label={formatMessage(b.openBoard, { name: board.name })}
-                className={`realm-surface block w-full overflow-hidden rounded-xl border border-line-subtle text-left transition hover:border-line-gold focus-visible:border-line-gold ${board.show === 'hidden' ? 'opacity-70' : ''}`}
-              >
-                <QuestBoard name={board.name} papers={board.papers.slice(0, 6).map((paper) => ({ ...paper, onOpen: undefined }))} labels={labels} empty="" mini />
-                <span className="block p-3">
-                  <b className="block font-serif text-base text-heading">{board.name}</b>
-                  <span className="mt-0.5 flex items-center gap-1 text-xs text-fg-muted">
-                    <Icon name="map-pin" />
-                    {board.place ?? b.noPlace}
-                  </span>
-                  <span className="mt-2 flex flex-wrap gap-1.5">
-                    {board.here && (
-                      <Pill tone="here" icon="map-pin">
-                        {props.isDm ? b.partyHere : b.here}
-                      </Pill>
-                    )}
-                    {!board.here && board.show === 'always' && board.place && (
-                      <Pill tone="dm" icon="eye">
-                        {b.shownByDm}
-                      </Pill>
-                    )}
-                    {board.show === 'hidden' && (
-                      <Pill tone="hidden" icon="eye-off">
-                        {b.hiddenBoard}
-                      </Pill>
-                    )}
-                    <Pill tone="count">
-                      {board.papers.length === 1 ? b.noticesOne : formatMessage(b.notices, { count: board.papers.length })}
-                      {board.fresh > 0 ? ` · ${formatMessage(b.fresh, { count: board.fresh })}` : ''}
-                    </Pill>
-                  </span>
-                </span>
-              </button>
-              {confirmation.bar(board.id)}
-            </li>
-          ))}
-        </ul>
-      )}
-
     </div>
   );
 }
 
-/** One board (or the chronicle) on its own page */
-export function BoardPage({ board, b, labels, onBack, hint, chipOrder }: { /** Chips in this order instead of by name */ chipOrder?: readonly string[]; board: HomeBoard; b: BoardLabels; labels: PaperLabels; onBack: () => void; hint?: string }) {
+/** One board on its own page */
+export function BoardPage({ board, b, labels, onBack }: { board: HomeBoard; b: BoardLabels; labels: PaperLabels; onBack: () => void }) {
   const [display, setDisplay] = useDisplay();
   const [chip, setChip] = useState<string>('all');
-  const chips = useMemo(() => {
-    const used = new Set(Object.values(board.categories));
-    return chipOrder ? chipOrder.filter((value) => used.has(value)) : [...used].sort();
-  }, [board.categories, chipOrder]);
-  // The last quest of a filtered ending may be reopened: then everything shows again
+  const chips = useMemo(() => [...new Set(Object.values(board.categories))].sort(), [board.categories]);
+  // The last quest of a category may be gone: then everything shows again
   const papers = chip === 'all' || !chips.includes(chip) ? board.papers : board.papers.filter((entry) => board.categories[entry.id] === chip);
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="ghost" size="sm" icon="arrow-left" onClick={onBack}>
+    <div className="space-y-5" data-own-head>
+      <header className="realm-on-picture space-y-1">
+        <Button variant="ghost" size="sm" icon="arrow-left" className="-ml-2" onClick={onBack}>
           {b.back}
         </Button>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {chips.length > 1 && (
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label={b.chips.all}>
-              {['all', ...chips].map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={chip === value}
-                  onClick={() => setChip(value)}
-                  className={`rounded-full border px-3 py-1 text-xs transition ${chip === value ? 'border-line-gold bg-gold/10 text-gold' : 'border-line-subtle text-fg-muted hover:text-fg'}`}
-                >
-                  {value === 'all' ? b.chips.all : value}
-                </button>
-              ))}
-            </div>
-          )}
-          <SegmentedControl label={b.display} value={display} onChange={setDisplay} options={(['board', 'list'] as const).map((value) => ({ value, label: b.displays[value] }))} />
-        </div>
+        <h1 className="realm-module-header__title">{board.name}</h1>
+        <p>{[noticesOf(board, b), board.place].filter(Boolean).join(', ')}</p>
+      </header>
+      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2">
+        {chips.length > 1 && <SegmentedControl label={b.chips.label} value={chip} onChange={setChip} options={[{ value: 'all', label: b.chips.all }, ...chips.map((value) => ({ value, label: value }))]} className="realm-segmented--filter" />}
+        <SegmentedControl label={b.display} value={display} onChange={setDisplay} options={(['board', 'list'] as const).map((value) => ({ value, label: b.displays[value] }))} />
       </div>
-      {hint && <p className="text-sm text-fg-muted">{hint}</p>}
-      {display === 'board' ? (
-        <QuestBoard name={board.name} papers={papers} labels={labels} empty={b.boardEmpty} />
-      ) : papers.length === 0 ? (
-        <p className="text-sm text-fg-muted">{b.boardEmpty}</p>
-      ) : (
-        <PaperList papers={papers} b={b} endings={labels.endings} />
-      )}
+      {display === 'board' || papers.length === 0 ? <QuestBoard papers={papers} labels={labels} empty={b.boardEmpty} /> : <PaperList papers={papers} b={b} endings={labels.endings} />}
+      {papers.some((entry) => entry.content.state === 'sealed') && <p className="max-w-2xl text-fg-secondary">{b.sealedMeaning}</p>}
     </div>
   );
 }

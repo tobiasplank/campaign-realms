@@ -362,7 +362,7 @@ body:has([data-own-head] [data-head-picture]) [data-head-picture]:not([data-own-
     position: absolute;
     z-index: -1;
     inset: 1px;
-    background: color-mix(in srgb, var(--realm-ground) 78%, transparent);
+    background: color-mix(in srgb, var(--realm-ground) 94%, transparent);
     mask: var(--realm-picture-edge);
   }
 }
@@ -370,9 +370,10 @@ body:has([data-own-head] [data-head-picture]) [data-head-picture]:not([data-own-
 /* A part of a page: its name, and at the end a number or a word */
 .realm-section-title {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0 1rem;
   margin-bottom: 0.5rem;
   font-family: var(--font-serif);
   font-size: 1.6875rem;
@@ -391,14 +392,67 @@ body:has([data-own-head] [data-head-picture]) [data-head-picture]:not([data-own-
 .realm-module-new {
   position: sticky;
   z-index: 5;
-  bottom: 0;
+  /* Above the strip of what runs right now (campaign-head.css) */
+  bottom: var(--realm-live-inset, 0px);
   padding: 1.75rem 0 0.5rem;
   background: linear-gradient(transparent, var(--realm-ground) 1.5rem);
   pointer-events: none;
 }
 
+.realm-module-new::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: var(--realm-live-inset, 0px);
+  background: var(--realm-ground);
+}
+
 .realm-module-new > * {
   pointer-events: auto;
+}
+
+/* A list and what is open of it side by side (world, journal); narrow: one or the other */
+.realm-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 2rem;
+}
+
+@media (max-width: 63.99rem) {
+  .realm-split[data-entry-open="true"] > .realm-split__list,
+  .realm-split[data-entry-open="false"] > .realm-split__entry {
+    display: none;
+  }
+}
+
+/* A few filters in one row of the narrow column */
+.realm-split__list .realm-segmented--filter .realm-segmented__option {
+  padding-inline: 0.5rem;
+}
+
+@media (min-width: 64rem) {
+  .realm-split {
+    grid-template-columns: 21rem minmax(0, 1fr);
+    gap: 4rem;
+  }
+
+  .realm-split__back {
+    display: none;
+  }
+
+  .realm-split__list {
+    position: sticky;
+    top: calc(var(--realm-head-over) + 1rem);
+  }
+
+  .realm-split__scroll {
+    max-height: calc(100dvh - 15rem);
+    /* Room for the outline of a focused row */
+    margin: -0.25rem;
+    padding: 0.25rem;
+    overflow-y: auto;
+  }
 }
 
 /* ==========================================================================

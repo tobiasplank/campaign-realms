@@ -107,12 +107,12 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   'components/codex/Veil.tsx': {
     area: 'writing',
     by: ['components/codex/GalleryEditor.tsx', 'components/codex/WikiDocView.tsx', 'components/codex/WikiGallery.tsx'],
-    inside: ['components/mentions/mentions.tsx', 'components/quests/VeiledQuest.tsx'],
+    inside: ['components/mentions/mentions.tsx'],
   },
   'components/mentions/mentions.tsx': {
     area: 'writing',
     by: ['components/campaign/cockpit/CockpitNotes.tsx', 'components/documents/DocumentsApp.tsx', 'components/documents/PaperTray.tsx', 'components/journal/JournalApp.tsx', 'components/mentions/MentionField.tsx', 'components/mentions/MentionTextEditor.tsx', 'components/quests/QuestsApp.tsx', 'components/shops/ShopPaperReader.tsx'],
-    inside: ['components/documents/DocumentPaper.tsx', 'components/documents/DocumentPassages.tsx', 'components/documents/HardWriting.tsx', 'components/quests/QuestDetails.tsx'],
+    inside: ['components/documents/DocumentPaper.tsx', 'components/documents/DocumentPassages.tsx', 'components/documents/HardWriting.tsx', 'components/journal/JournalComments.tsx', 'components/quests/QuestDetails.tsx', 'components/quests/QuestPage.tsx'],
   },
 };
 

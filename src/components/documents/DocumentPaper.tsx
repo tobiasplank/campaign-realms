@@ -56,7 +56,7 @@ export function SmallDocument({ id, outside, inside, excerpt, isNew, dictionary,
   if (paper) return <QuestPaperView id={id} content={{ paper, state: 'open', kicker: '', title: inside.title, body: excerpt, sign: inside.sign, image: pictureOf(inside.image), badge, wax: seal ?? null }} labels={labels} lying label={label} onOpen={onOpen} />;
   return (
     <button type="button" className={`realm-qp realm-qp--${kind} realm-qp--lying`} style={{ '--qp-r': `${((paperHash(id) % 9) - 4) * 0.75}deg` } as React.CSSProperties} onClick={onOpen} aria-label={label}>
-      {badge && <span className="realm-qp__badge">{badge.label}</span>}
+      {badge && <span className="realm-qp__tag">{badge.label}</span>}
       <div className="realm-qp__sheet">
         {kind === 'picture' && <SmallPicture image={inside.image} />}
         <div className="realm-qp__title">{inside.title}</div>

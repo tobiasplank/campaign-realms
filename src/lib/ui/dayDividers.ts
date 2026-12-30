@@ -32,6 +32,12 @@ export function dayLabel(at: string | Date, locale: string, now: Date = new Date
   }).format(date);
 }
 
+/** Day and month in words, the year only when it differs: for lists and lines that name a day */
+export function shortDay(at: string | Date, locale: string, now: Date = new Date()): string {
+  const date = typeof at === 'string' ? new Date(at) : at;
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) }).format(date);
+}
+
 /**
  * For each entry, the label of its day if it starts a new day in the list
  * (the first entry always does), otherwise null.

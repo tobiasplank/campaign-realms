@@ -30,7 +30,7 @@
 }
 button.realm-qp { cursor: pointer; }
 button.realm-qp:hover, button.realm-qp:focus-visible { transform: rotate(0deg) translateY(-0.2em) scale(1.02); z-index: 5; }
-button.realm-qp:focus-visible { outline: 2px solid var(--color-focus, var(--color-gold)); outline-offset: 4px; }
+button.realm-qp:focus-visible { outline: 2.5px solid var(--realm-lamp); outline-offset: 4px; }
 .realm-qp__sheet {
   position: relative;
   padding: 1.4em 1.1em 1em;
@@ -50,13 +50,13 @@ button.realm-qp:focus-visible { outline: 2px solid var(--color-focus, var(--colo
 .realm-qp--sealed .realm-qp__nail { left: auto; right: 1em; margin: 0; }
 .realm-qp--lying .realm-qp__nail { display: none; }
 .realm-qp--lying { filter: drop-shadow(0 0.6em 0.5em rgba(0, 0, 0, 0.5)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)); }
-.realm-qp__kicker { font-family: 'IM Fell English SC', Georgia, serif; font-size: 0.72em; letter-spacing: 0.08em; color: #7a5524; text-align: center; }
+.realm-qp__kicker { font-family: 'IM Fell English SC', Georgia, serif; font-size: 0.94em; letter-spacing: 0.04em; color: #70491c; text-align: center; }
 .realm-qp__title { margin: 0.25em 0 0.45em; text-align: center; line-height: 1.05; overflow-wrap: anywhere; }
-.realm-qp__body { font-size: 0.86em; line-height: 1.35; color: #4a3720; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.realm-qp__body { font-size: 0.95em; line-height: 1.32; color: #4a3720; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .realm-qp__foot {
   display: flex; justify-content: space-between; align-items: center; gap: 0.5em;
   margin-top: 0.6em; padding-top: 0.45em; border-top: 1px dashed rgba(90, 60, 25, 0.4);
-  font-size: 0.78em; color: #5d4426;
+  font-size: 0.94em; color: #5d4426;
 }
 .realm-qp__foot b { font-family: 'IM Fell English SC', Georgia, serif; font-weight: 400; color: #3b2a17; }
 .realm-qp__progress { display: flex; justify-content: center; gap: 0.3em; margin-top: 0.35em; }
@@ -69,17 +69,13 @@ button.realm-qp:focus-visible { outline: 2px solid var(--color-focus, var(--colo
 .realm-qp .realm-mark__stamp { font-size: 1.4em; }
 .realm-qp .realm-mark--abandoned .realm-mark__stamp { font-size: 1.8em; }
 .realm-qp .realm-mark--expired .realm-mark__stamp { font-size: 1.2em; }
-.realm-qp__badge {
-  position: absolute; right: -0.5em; top: -0.5em; z-index: 4;
-  padding: 0.12em 0.5em; border-radius: 999px; background: #c0262e; color: #fff;
-  font-family: var(--font-sans); font-size: max(0.65em, 0.9375rem); font-weight: 700; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
-}
-.realm-qp__badge--draft { background: #4b4b4b; }
-.realm-qp-list__badge { background: #c0262e; color: #fff; }
-.realm-qp__for {
-  position: absolute; right: -0.5em; bottom: -0.7em; z-index: 4;
-  padding: 0.1em 0.5em; border-radius: 999px; background: var(--color-accent); color: var(--color-canvas, #111);
-  font-family: var(--font-sans); font-size: 0.62em; font-weight: 700; white-space: nowrap;
+/* What one should know before opening it: new, a draft, for whom, until when */
+.realm-qp__tag {
+  position: absolute; right: -0.4em; bottom: -0.75rem; z-index: 4;
+  max-width: calc(100% + 0.4em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 0.125rem 0.75rem 0.1875rem;
+  background: var(--realm-ground); mask: var(--realm-picture-edge); color: var(--realm-ink);
+  font-family: var(--font-sans); font-size: 0.9375rem; font-weight: 600; line-height: 1.35;
 }
 .realm-qp__img { position: relative; height: 5.2em; margin: 0.35em 0 0.5em; border: 1px solid rgba(90, 60, 25, 0.45); overflow: hidden; }
 .realm-qp__img img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -107,7 +103,7 @@ button.realm-qp:focus-visible { outline: 2px solid var(--color-focus, var(--colo
 .realm-qp--letter { --paper: #f0e6cf; --qp-w: 14em; }
 .realm-qp--letter .realm-qp__title { font-family: 'Homemade Apple', cursive; font-size: 0.95em; text-align: left; margin: 0.1em 0 0.5em; line-height: 1.4; }
 .realm-qp--letter .realm-qp__body { font-style: italic; }
-.realm-qp__sign { font-family: 'Homemade Apple', cursive; font-size: 0.8em; text-align: right; margin-top: 0.4em; }
+.realm-qp__sign { font-family: 'Homemade Apple', cursive; font-size: 0.94em; text-align: right; margin-top: 0.4em; }
 /* Without a sender the text ends above the seal */
 .realm-qp--letter .realm-qp__body:last-child { margin-bottom: 0.8em; }
 .realm-qp--letter .realm-qp__title:last-child { padding-bottom: 0.9em; }
@@ -121,7 +117,7 @@ button.realm-qp:focus-visible { outline: 2px solid var(--color-focus, var(--colo
 .realm-qp__envelope { position: relative; aspect-ratio: 3 / 2; background: #e4d6b4; }
 .realm-qp__envelope b { position: absolute; inset: 0; }
 .realm-qp__envelope .realm-qp__seal, .realm-qp__roll .realm-qp__seal { left: 50%; top: 62%; margin: -1.45em; }
-.realm-qp--sealed .realm-qp__body { padding: 0.5em 0.6em 0.6em; background: #e9dfc6; text-align: center; font-style: italic; font-size: 0.8em; }
+.realm-qp--sealed .realm-qp__body { padding: 0.5em 0.6em 0.6em; background: #e9dfc6; text-align: center; font-style: italic; }
 .realm-qp__roll { position: relative; height: 3.4em; margin-bottom: 0.9em; }
 .realm-qp__roll::before { content: ''; position: absolute; inset: 0.75em 0.5em; background: linear-gradient(#a58a57, #ecdcb1 40% 60%, #a58a57); }
 .realm-qp__roll i { position: absolute; left: 0; right: 0; height: 0.8em; border-radius: 0.4em; background: linear-gradient(180deg, rgba(255, 220, 160, 0.35), transparent 35%, rgba(0, 0, 0, 0.35)), linear-gradient(90deg, #3a210c, #7a4a22 8%, #8d5a2b 50%, #7a4a22 92%, #3a210c); }
@@ -129,72 +125,70 @@ button.realm-qp:focus-visible { outline: 2px solid var(--color-focus, var(--colo
 .realm-qp__roll i:last-of-type { bottom: 0.4em; }
 .realm-qp__roll .realm-qp__seal { top: 50%; }
 
-/* The board */
-.realm-board {
-  position: relative; padding: 1em; border-radius: 0.9em;
-  background: linear-gradient(180deg, #5b3b1f, #3d2611);
-  box-shadow: inset 0 0 0 2px var(--realm-border-gold, #8a6a3a), 0 1.25em 2.5em -1.25em #000;
-}
-.realm-board::before { content: ''; position: absolute; inset: 0.4em; border-radius: 0.6em; border: 1px solid color-mix(in srgb, var(--color-gold) 40%, transparent); pointer-events: none; }
-.realm-board__wood {
-  position: relative; min-height: var(--board-h, 20em); border-radius: 0.4em; overflow: hidden;
-  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22400%22%20height%3D%22400%22%3E%3Cfilter%20id%3D%22w%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%220.004%200.12%22%20numOctaves%3D%224%22%20seed%3D%229%22%20stitchTiles%3D%22stitch%22%2F%3E%3CfeColorMatrix%20values%3D%220%200%200%200%20.1%20%200%200%200%200%20.06%20%200%200%200%200%20.02%20%200%200%200%20.55%200%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%22100%25%22%20height%3D%22100%25%22%20filter%3D%22url%28%23w%29%22%2F%3E%3C%2Fsvg%3E"), repeating-linear-gradient(180deg, #6e4826 0 7.4em, #5a3a1d 7.4em 7.6em, #734c29 7.6em 15em, #5c3c1e 15em 15.2em);
+/* The board: dark planks with a painted edge; its papers reach over it */
+.realm-board, .realm-cloth { position: relative; isolation: isolate; }
+.realm-board::before, .realm-cloth::before { content: ''; position: absolute; inset: 0; z-index: -1; clip-path: var(--realm-cut-sheet); pointer-events: none; }
+.realm-board { min-height: 16em; padding: 2em 1.5em 2.4em; }
+.realm-board::before {
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22400%22%20height%3D%22400%22%3E%3Cfilter%20id%3D%22w%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%220.004%200.12%22%20numOctaves%3D%224%22%20seed%3D%229%22%20stitchTiles%3D%22stitch%22%2F%3E%3CfeColorMatrix%20values%3D%220%200%200%200%20.1%20%200%200%200%200%20.06%20%200%200%200%200%20.02%20%200%200%200%20.55%200%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%22100%25%22%20height%3D%22100%25%22%20filter%3D%22url%28%23w%29%22%2F%3E%3C%2Fsvg%3E"), repeating-linear-gradient(180deg, #38261a 0 5.6em, #1d120a 5.6em 5.75em, #3d2a1c 5.75em 11.3em, #1d120a 11.3em 11.45em);
   background-size: 25em 25em, auto;
-  box-shadow: inset 0 0 3.75em rgba(0, 0, 0, 0.65);
+  box-shadow: inset 0 0 3.75em rgba(0, 0, 0, 0.55);
 }
-.realm-board__plaque {
-  position: absolute; left: 50%; top: 0.9em; z-index: 6; transform: translateX(-50%);
-  max-width: calc(100% - 2em); overflow: hidden; text-overflow: ellipsis;
-  padding: 0.45em 1.6em 0.5em; border-radius: 0.4em;
-  background: linear-gradient(180deg, #3a2410, #26170a); border: 1px solid #8a6a3a; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
-  font-family: 'IM Fell English SC', Georgia, serif; font-size: 1.25em; color: #e7cf96; letter-spacing: 0.06em; white-space: nowrap;
-}
-.realm-board__plaque::before, .realm-board__plaque::after { content: ''; position: absolute; top: 50%; width: 0.4em; height: 0.4em; margin-top: -0.2em; border-radius: 999px; background: radial-gradient(circle at 35% 35%, #d8d2c4, #5a554c); }
-.realm-board__plaque::before { left: 0.5em; }
-.realm-board__plaque::after { right: 0.5em; }
-.realm-board__papers { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 2.4em 2.2em; padding: 5.5em 2em 3em; }
-.realm-board__empty { padding: 6em 2em 4em; text-align: center; font-family: 'IM Fell English', Georgia, serif; font-style: italic; color: #e7cf96; opacity: 0.8; }
-.realm-board--mini { font-size: 0.3rem; padding: 0.6em; pointer-events: none; }
-.realm-board--mini .realm-board__wood { height: 40em; min-height: 0; }
-.realm-board--mini .realm-board__plaque { font-size: 1.6em; }
-.realm-board--mini .realm-board__papers { padding-top: 6em; }
-@media (max-width: 640px) {
-  .realm-board:not(.realm-board--mini) { font-size: 0.62rem; }
-  .realm-board:not(.realm-board--mini) .realm-board__papers { gap: 1.6em 1em; padding: 5em 0.6em 2em; }
-}
+.realm-board__papers, .realm-cloth__papers { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 2.2em 2em; }
+.realm-board__empty, .realm-cloth__empty { padding: 3em 1.5em; text-align: center; font-family: 'IM Fell English', Georgia, serif; font-size: 1.1em; color: #ecdcb1; }
+/* One paper alone on its piece of board (preview) */
+.realm-board--single { display: grid; place-items: center; }
 
 /* The quest bag: a cloth in the colour of the theme */
 .realm-cloth {
-  --c1: #2f6a45; --c2: #143220;
-  /* The cloth stays dark in light mode too, so its gold is fixed (F5 contrast) */
-  --cloth-ink: #ecd68f;
-  position: relative; padding: 3.4em 2.6em 2.6em;
-  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%226%22%20height%3D%226%22%3E%3Cpath%20d%3D%22M0%203h6M3%200v6%22%20stroke%3D%22%23000%22%20stroke-opacity%3D%22.13%22%2F%3E%3C%2Fsvg%3E"), radial-gradient(ellipse at 50% 35%, var(--c1), var(--c2));
-  clip-path: polygon(0 3%, 3% 0, 30% 2%, 60% 0, 97% 1%, 100% 4%, 99% 50%, 100% 96%, 96% 100%, 60% 98%, 30% 100%, 3% 99%, 0 95%, 1% 50%);
-  box-shadow: inset 0 0 3em rgba(0, 0, 0, 0.6);
+  --c1: #1f5a45; --c2: #0f3427;
+  /* The cloth stays dark in light mode too, so its ink is fixed (F5 contrast) */
+  --cloth-ink: #ecdcb1;
+  min-height: 16em; padding: 2em 1.5em 2.4em;
 }
+.realm-cloth::before { background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%226%22%20height%3D%226%22%3E%3Cpath%20d%3D%22M0%203h6M3%200v6%22%20stroke%3D%22%23000%22%20stroke-opacity%3D%22.13%22%2F%3E%3C%2Fsvg%3E"), radial-gradient(ellipse at 50% 35%, var(--c1), var(--c2)); box-shadow: inset 0 0 3em rgba(0, 0, 0, 0.4); }
 :root[data-theme="dark-wood"] .realm-cloth { --c1: #7a2a24; --c2: #3a0f0c; }
 :root[data-theme="night-blue"] .realm-cloth { --c1: #22396e; --c2: #0b1530; }
 :root[data-theme="plum"] .realm-cloth { --c1: #5a3384; --c2: #24113d; }
-.realm-cloth::before {
-  content: ''; position: absolute; inset: 0.9em; z-index: 0; pointer-events: none;
-  border: 2px solid color-mix(in srgb, var(--cloth-ink) 55%, transparent);
-  outline: 1px dashed color-mix(in srgb, var(--cloth-ink) 35%, transparent); outline-offset: 0.3em;
+.realm-cloth__fold { position: absolute; top: 0.5em; bottom: 0.5em; width: 4.4em; pointer-events: none; background: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.2), rgba(255, 255, 255, 0.04), transparent); }
+.realm-cloth__label { margin: -0.6em 0 1.2em; text-align: center; font-family: 'IM Fell English SC', Georgia, serif; letter-spacing: 0.06em; color: var(--cloth-ink); }
+
+/* Phones: two papers beside each other, their words as large as everywhere */
+@media (max-width: 40rem) {
+  .realm-board, .realm-cloth { min-height: 0; padding: 1.4em 0.5em 1.8em; }
+  .realm-board__papers, .realm-cloth__papers { gap: 1.7em 0.8em; }
+  .realm-board__papers .realm-qp, .realm-cloth__papers .realm-qp { --qp-w: 9.4em; }
+  .realm-board__papers .realm-qp--charter, .realm-cloth__papers .realm-qp--charter { --qp-w: 11.2em; }
+  .realm-board__papers .realm-qp--note, .realm-cloth__papers .realm-qp--note { --qp-w: 8em; }
+  .realm-qp__sheet { padding-inline: 0.85em; }
 }
-.realm-cloth__fold { position: absolute; top: 0; bottom: 0; width: 4.4em; pointer-events: none; background: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.2), rgba(255, 255, 255, 0.04), transparent); }
-.realm-cloth__label {
-  position: relative; z-index: 1; margin: -1.6em 0 1.4em; text-align: center;
-  font-family: 'IM Fell English SC', Georgia, serif; font-size: 1em; letter-spacing: 0.1em;
-  color: var(--cloth-ink); text-shadow: 0 1px 2px #000;
+
+/* In a list, where there is no picture */
+.realm-quest-sign { display: grid; place-items: center; background: color-mix(in srgb, var(--realm-ink) 16%, var(--realm-ground)); color: var(--realm-ink-soft); font-size: 1.25rem; }
+.realm-section-title > .realm-quest-here { font-weight: 600; color: var(--realm-lamp); }
+
+/* The overview: the bag beside the board one stands at */
+@media (min-width: 64rem) {
+  .realm-quest-home { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); column-gap: 2.5rem; }
+  /* Names, grounds and what stands below them at the same height on both sides */
+  .realm-quest-home > * { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; }
 }
-.realm-cloth__papers { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 2em 2.4em; }
-.realm-cloth__empty { position: relative; z-index: 1; text-align: center; font-family: 'IM Fell English', Georgia, serif; font-style: italic; color: var(--cloth-ink); padding: 1em 0 1.4em; }
-.realm-cloth__foot { position: relative; z-index: 1; margin-top: 1.4em; text-align: right; font-size: 0.75em; }
-.realm-cloth__foot a, .realm-cloth__foot button { color: var(--cloth-ink); }
-@media (max-width: 640px) {
-  .realm-cloth { font-size: 0.62rem; padding: 3.4em 1.2em 2.4em; }
-  .realm-cloth__papers { gap: 1.6em 1em; }
-}
+
+/* A quest as a page: text and objectives, reward and people, its paper */
+.realm-quest-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; align-items: start; }
+.realm-quest-page__paper { display: grid; justify-content: center; padding: 0.5rem 0 1rem; }
+.realm-quest-page__paper .realm-qp { --qp-w: min(18em, 100%); }
+@media (min-width: 48rem) { .realm-quest-page { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem 3rem; } }
+@media (min-width: 80rem) { .realm-quest-page { grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 3.5fr); } }
+.realm-quest-goals > li { display: flex; align-items: center; gap: 0.75rem; min-height: 3.25rem; padding: 0.375rem 0.75rem; }
+.realm-quest-goals > li > :first-child { display: grid; place-items: center; flex: none; min-width: 2.75rem; min-height: 2.75rem; margin-left: -0.5rem; }
+.realm-quest-goals__box { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border: 2px solid var(--realm-ink-dim); border-radius: 0.25rem; color: var(--realm-lamp); }
+.realm-quest-goals__box[data-state="done"] { border-color: var(--realm-lamp); }
+.realm-quest-goals__box[data-state="failed"] { border-color: var(--realm-danger); color: var(--realm-danger); }
+.realm-quest-goals__box[data-state="hidden"] { border-color: transparent; color: var(--realm-ink-soft); }
+.realm-quest-ending { font-weight: 600; color: var(--realm-ink); }
+.realm-quest-ending[data-end="completed"] { color: var(--realm-lamp); }
+.realm-quest-ending[data-end="failed"] { color: var(--realm-danger); }
 
 @media (prefers-reduced-motion: reduce) {
   .realm-qp { transition: none; }

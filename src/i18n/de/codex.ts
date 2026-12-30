@@ -38,7 +38,7 @@ export const texts: typeof english = {
       noParties: "Die Kampagne hat noch keine Gruppen.",
       noCharacters: "Es sind noch keine Charaktere in der Kampagne.",
       dmOnlyHint: "Nichts gewählt: Nur DMs sehen es.",
-      dmAlwaysHint: "DM-Rollen sehen es immer mit. Spieler erhalten es über ihre Charaktere; tritt ein Charakter einer Gruppe bei oder verlässt sie, folgen die Schlüssel.",
+      dmAlwaysHint: "DMs sehen es immer mit. Spieler erhalten es über ihre Charaktere; tritt ein Charakter einer Gruppe bei oder verlässt sie, folgen die Schlüssel.",
       dmOnly: "Nur DMs",
       unknown: "Unbekannt",
       more: "{count} weitere gewählt",

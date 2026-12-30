@@ -168,13 +168,21 @@ export interface DateFormats {
   withWeekday: string;
   /** "{day} {month} {year}" */
   withoutWeekday: string;
+  /** "{day} {month}" */
+  dayMonth: string;
 }
 
-export function formatGameDate(calendar: CalendarPayload, date: GameDate, formats: DateFormats): string {
+export function formatGameDate(calendar: CalendarPayload, date: GameDate, formats: Omit<DateFormats, 'dayMonth'>): string {
   const weekday = weekdayOf(calendar, date);
   const year = calendar.yearLabel ? `${date.year} ${calendar.yearLabel}` : String(date.year);
   const values: Record<string, string> = { day: String(date.day), month: calendar.months[date.month]?.name ?? '', year, weekday: weekday === null ? '' : calendar.weekdays[weekday] };
   return (weekday === null ? formats.withoutWeekday : formats.withWeekday).replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);
+}
+
+/** Day and month, for narrow places such as a note on a board; the year only where it is another one than today's */
+export function formatGameDay(calendar: CalendarPayload, date: GameDate, formats: DateFormats): string {
+  if (date.year !== calendar.current.year) return formatGameDate({ ...calendar, weekdays: [] }, date, formats);
+  return formats.dayMonth.replace('{day}', String(date.day)).replace('{month}', () => calendar.months[date.month]?.name ?? '');
 }
 
 /**
