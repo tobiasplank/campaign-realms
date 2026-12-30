@@ -18,7 +18,7 @@ import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { setEquipped, spentUses, type CharacterPlayState, type PlayLimits, type PlayResource } from '../../../lib/play/state';
 import { assumedEquipped, wornFromLines } from '../../../lib/play/equipment';
-import { ClassResources, rechargeLabel } from '../../play/PlayPanel';
+import { ClassResources, rechargeLabel } from '../../play/playParts';
 import { localDice } from '../../../lib/play/dice';
 import type { Roller } from '../../play/useRoller';
 import type { InventoryLedgerView } from '../useInventoryLedger';

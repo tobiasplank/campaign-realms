@@ -7,7 +7,7 @@
  * sheet with the rules engine and shows what changed since the last
  * approval. DM roles approve the current revision with their signature.
  */
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { withRules } from '../base/withRules';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
@@ -18,20 +18,21 @@ import IdentityGate from '../identity/IdentityGate';
 import CharacterSheetTabs from './sheet/CharacterSheetTabs';
 import { SheetPapersProvider } from '../documents/SheetPapers';
 import type { CampaignModules } from '../../types/database.types';
-import CoreStats from './sheet/CoreStats';
+import { stillHead } from './sheet/CoreStats';
 import { useInventoryLedger } from './useInventoryLedger';
 import { useCampaignSheet } from './useCampaignSheet';
 import { useDmChanges } from './useDmChanges';
 import { useReviewRecord, type ReviewRecord } from './useReviewRecord';
 import SheetClosed from './SheetClosed';
-import InspirationPortrait from '../play/InspirationPortrait';
 import LevelGrant from '../play/LevelGrant';
 import XpBar from '../play/XpBar';
 import { PlaySession, PlayableSheet, type PlaySessionValue } from '../play/PlayableSheet';
 import { useAdvancement } from '../play/useAdvancement';
 import { envelopeFor, fetchPlayOutcomes, postPlayRequest, sendPlayRequest, type RollAsk } from '../../lib/play/requests';
 import type { ChangeSender } from '../../lib/play/sendChange';
-import { CharacterHeader, OwnerActions } from './CharacterHeader';
+import { CharacterHeader, OwnerActions, type HeadParts } from './CharacterHeader';
+import SheetLayout from './SheetLayout';
+import Tag from '../base/Tag';
 import { ApprovalLine, NoApprovalNeeded } from './CampaignSharing';
 import PortraitImage from './PortraitImage';
 import { createRulesLabels, trainingKindLabel, trainingLabel, type RulesLabels } from './labels';
@@ -468,9 +469,6 @@ function Review({
     }
   };
 
-  const portrait = (
-    <PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="w-24 h-24 shrink-0" />
-  );
   // DM roles get their actions in place of the owner's; other members see the owner's greyed out
   const actions = isDm ? (
     <>
@@ -520,43 +518,23 @@ function Review({
   const standing = advancement.value?.standing;
   const level = sheetValue?.build.level ?? card?.level ?? 1;
 
-  const head = (session: PlaySessionValue | null, parts?: { vitals?: ReactNode; conditions?: ReactNode }) => (
+  const head = (parts?: HeadParts) => (
       <CharacterHeader
-        vitals={parts?.vitals}
-        conditions={parts?.conditions}
-        portrait={
-          session ? (
-            <InspirationPortrait
-              active={session.play.state.inspiration}
-              onChange={(inspiration) => session.play.update({ ...session.play.state, inspiration })}
-              labels={dictionary.characters.play}
-            >
-              {portrait}
-            </InspirationPortrait>
-          ) : (
-            portrait
-          )
-        }
+        parts={parts}
+        dictionary={dictionary}
+        portrait={<PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="realm-sheet-head__image" />}
         name={name}
-        subtitle={card ? [card.speciesLabel, card.classLabel, formatMessage(dictionary.characters.card.level, { level: card.level })].filter(Boolean).join(' · ') : null}
+        subtitle={card ? [card.speciesLabel, card.classLabel, formatMessage(dictionary.characters.card.level, { level: card.level })].filter(Boolean).join(', ') : null}
         actions={actions}
-        aside={
-          isDm && record.status !== 'complete' ? (
-            <span className="text-2xs text-fg-muted">{t.notComplete}</span>
-          ) : undefined
-        }
-      >
-        {record.status !== 'complete' && (
-          <span className="inline-block text-2xs px-2 py-0.5 rounded border border-warning-line text-warning bg-warning-surface">{dictionary.characters.card.draft}</span>
-        )}
-        <p className="text-xs text-fg-muted">{formatMessage(t.playedBy, { name: ownerName })}</p>
+        experience={
+          <>
         {playable && rules.advancement === 'milestone' && (
-          <div className="pt-2 max-w-md">
+          <div>
             <LevelGrant state={advancement} level={level} own={false} labels={dictionary.advancement} />
           </div>
         )}
         {playable && rules.advancement === 'xp' && standing && (
-          <div className="pt-2 max-w-md space-y-2">
+          <div className="space-y-2">
             <XpBar
               xp={standing.xp}
               level={level}
@@ -573,7 +551,7 @@ function Review({
               }
             />
             {(advancement.value?.entered.length ?? 0) > 0 && (
-              <p className="w-0 min-w-full text-2xs text-fg-muted">
+              <p className="text-2xs text-fg-muted">
                 {formatMessage(dictionary.advancement.bar.entered, {
                   items: new Intl.ListFormat(lang, { type: 'conjunction' }).format(
                     (advancement.value?.entered ?? []).map((entry) =>
@@ -589,6 +567,12 @@ function Review({
             )}
           </div>
         )}
+          </>
+        }
+      >
+        {record.status !== 'complete' && <Tag variant="warning">{dictionary.characters.card.draft}</Tag>}
+        {isDm && record.status !== 'complete' && <p className="text-2xs text-fg-muted">{t.notComplete}</p>}
+        <p className="text-xs text-fg-muted">{formatMessage(t.playedBy, { name: ownerName })}</p>
       </CharacterHeader>
   );
   const notices = (
@@ -682,8 +666,6 @@ function Review({
     <div className="space-y-6">
       <BackLink labels={dictionary.ui} fallback={campaignPath(campaignPublicId)} />
 
-      {!(session && derived) && head(session, derived ? { vitals: <CoreStats sheet={derived} labels={labels} dictionary={dictionary} /> } : undefined)}
-      {!(session && derived) && notices}
       {session && derived ? (
         // DM roles: the playable sheet, as the owner sees it
         <div className="space-y-6 min-w-0">
@@ -700,7 +682,8 @@ function Review({
             restsForPlayer={spellsAfterRest}
             companionAction={assign || undefined}
             portrait={<PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="realm-doll__image" tall />}
-            head={(parts) => head(session, parts)}
+            name={name}
+            head={head}
             afterHead={
               <>
                 {notices}
@@ -728,9 +711,15 @@ function Review({
         </div>
       ) : derived ? (
         // Other members (and DM roles before the owner shared the play state): the same sheet, read only
-        <div className="space-y-6 min-w-0">
-          {playable && opened.state.ok === false && <Alert tone="info">{formatMessage(dictionary.characters.play.requests.waiting, { name: ownerName })}</Alert>}
+        <SheetLayout head={head(stillHead(derived, labels, dictionary))}>
           <CharacterSheetTabs
+            brief={{ name }}
+            notices={
+              <>
+                {playable && opened.state.ok === false && <Alert tone="info">{formatMessage(dictionary.characters.play.requests.waiting, { name: ownerName })}</Alert>}
+                {notices}
+              </>
+            }
             sheet={derived}
             build={sheetValue?.build ?? null}
             story={story}
@@ -746,9 +735,12 @@ function Review({
             hiddenParts={isDm ? undefined : OTHER_MEMBER_HIDDEN_PARTS}
             companionAction={assign || undefined}
           />
-        </div>
+        </SheetLayout>
       ) : (
+        <SheetLayout head={head()}>
+        {notices}
         <SheetClosed state={closed === 'unsure' ? (reloadFailed ? 'failed' : 'loading') : (closed ?? 'loading')} denied={closed === 'denied' && !opened.sheet.ok ? deniedText(deniedSheet(opened.sheet.reason, record.sections.sheet?.grants, isDm)) : undefined} onRetry={retry} dictionary={dictionary} />
+        </SheetLayout>
       )}
     </div>
   );

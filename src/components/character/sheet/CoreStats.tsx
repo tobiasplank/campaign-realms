@@ -1,14 +1,14 @@
 /**
- * Core values in the head of the character sheet (phase F2): Armor Class as
- * a coat of arms, the hit point potion next to it (`potion`), and
- * Proficiency Bonus, Initiative (rolls with a roller), Speed and Passive
- * Perception as capsules. A small "i" on each value (shown on hover) opens
- * its rules and how the value is made up.
+ * Core values in the head of the character sheet (redesign, stage 6):
+ * the Armor Class beside the hit points (`ArmorValue`), and Proficiency
+ * Bonus, Initiative (rolls with a roller), Speed and Passive Perception in a
+ * row (`CoreStats`). Every value opens its rules and how it is made up;
+ * Initiative rolls instead and has a small "i" for them.
  */
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useState } from 'react';
+import Icon, { type IconName } from '../../base/Icon';
 import InfoDot from './InfoDot';
 import DetailDrawer from '../../base/DetailDrawer';
-import { ArmorShield, StatCapsule } from '../../play/Vitals';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
@@ -17,6 +17,8 @@ import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Roller } from '../../play/useRoller';
 import type { RulesLabels } from '../labels';
+import type { HeadParts } from '../CharacterHeader';
+import HitPointBar from '../../play/HitPointBar';
 import { formatMeasure } from '../../../lib/ui/units';
 import '../../../styles/play.css';
 import '../../../styles/sheet.css';
@@ -28,13 +30,9 @@ interface CoreStatsProps {
   roller?: Roller;
   /** Speed with conditions (Exhaustion, Grappled, ...), when it differs */
   speed?: number;
-  /** The hit point potion with its controls, between the shield and the capsules (playable sheet) */
-  potion?: ReactNode;
-  /** Below the capsules (rest buttons) */
-  after?: ReactNode;
 }
 
-type Detail = 'ac' | 'initiative' | 'speed' | 'proficiency' | 'passive';
+type Detail = 'initiative' | 'speed' | 'proficiency' | 'passive';
 
 /** Values at the top of a stat's details */
 export function StatFacts({ rows }: { rows: [string, string][] }) {
@@ -50,11 +48,11 @@ export function StatFacts({ rows }: { rows: [string, string][] }) {
   );
 }
 
-export default function CoreStats({ sheet, labels, dictionary, roller, speed, potion, after }: CoreStatsProps) {
+/** The Armor Class as a number; it opens what it is made of */
+export function ArmorValue({ sheet, labels, dictionary }: Pick<CoreStatsProps, 'sheet' | 'labels' | 'dictionary'>) {
   const t = dictionary.characters.sheet;
-  const play = dictionary.characters.play;
-  const [detail, setDetail] = useState<Detail | null>(null);
-  const close = useCallback(() => setDetail(null), []);
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
   const ac = sheet.armorClass;
   const parts = [
     sheet.creature ? t.fromStatBlock : ac.armor ? formatMessage(t.armorClassArmor, { name: labels.entry('item', ac.armor) }) : ac.unarmoredDefense ? t.armorClassUnarmored : t.armorClassBase,
@@ -63,9 +61,50 @@ export default function CoreStats({ sheet, labels, dictionary, roller, speed, po
     ...(ac.conditionLoss ? [formatMessage(dictionary.itemConditions.armorLoss, { loss: ac.conditionLoss })] : []),
     ...(ac.conditionBonus ? [formatMessage(dictionary.itemConditions.armorGain, { bonus: ac.conditionBonus })] : []),
   ];
+  return (
+    <>
+      <button type="button" className="realm-sheet-stat realm-sheet-stat--armor" aria-label={formatMessage(t.armorClassDetails, { value: ac.value })} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <span className="realm-sheet-stat__value realm-num">{ac.value}</span>
+        <span className="realm-sheet-stat__label">{t.armorShort}</span>
+      </button>
+      <DetailDrawer open={open} title={formatMessage(t.armorClassDetails, { value: ac.value })} onClose={close} closeLabel={dictionary.ui.close}>
+        {open && (
+          <div className="space-y-3">
+            <ul className="space-y-1 text-sm text-fg-secondary">
+              {parts.map((part) => (
+                <li key={part}>{part}</li>
+              ))}
+            </ul>
+            <p className="text-sm text-fg-secondary">{dictionary.characters.info.stats.ac}</p>
+            {!sheet.creature && <p className="text-xs text-fg-muted">{t.armorClassHint}</p>}
+          </div>
+        )}
+      </DetailDrawer>
+    </>
+  );
+}
 
+/** The head of a sheet nobody plays here: its values without buttons (drafts, other members' characters, checkpoints) */
+export const stillHead = (sheet: CharacterSheet, labels: RulesLabels, dictionary: TranslationDictionary): HeadParts => ({
+  vitals: (
+    <div className="flex items-center gap-4">
+      <div className="min-w-0 flex-1">
+        <HitPointBar hp={sheet.hitPoints.max} max={sheet.hitPoints.max}>
+          {formatMessage(dictionary.characters.play.hpMax, { max: sheet.hitPoints.max })}
+        </HitPointBar>
+      </div>
+      <ArmorValue sheet={sheet} labels={labels} dictionary={dictionary} />
+    </div>
+  ),
+  values: <CoreStats sheet={sheet} labels={labels} dictionary={dictionary} />,
+});
+
+export default function CoreStats({ sheet, labels, dictionary, roller, speed }: CoreStatsProps) {
+  const t = dictionary.characters.sheet;
+  const play = dictionary.characters.play;
+  const [detail, setDetail] = useState<Detail | null>(null);
+  const close = useCallback(() => setDetail(null), []);
   const titles: Record<Detail, string> = {
-    ac: formatMessage(t.armorClassDetails, { value: ac.value }),
     initiative: t.initiative,
     speed: t.speed,
     proficiency: t.proficiency,
@@ -73,61 +112,38 @@ export default function CoreStats({ sheet, labels, dictionary, roller, speed, po
   };
   const info = dictionary.characters.info;
   const reduced = speed !== undefined && speed !== sheet.speed;
-  // Every value has a small "i" (shown on hover) for its rules; Initiative still rolls on click.
-  // It sits on the shape's own corner: inside the shield's crest, at the right end inside a capsule.
-  const host = (key: Detail, name: string, tile: ReactNode, shape: 'shield' | 'capsule' = 'capsule') => (
-    <div className={`realm-info-host realm-info-host--${shape} flex`}>
-      <InfoDot label={formatMessage(info.details, { name })} onClick={() => setDetail(key)} />
-      {tile}
-    </div>
-  );
+  const stat = (key: Detail, icon: IconName, value: string, short: string, roll?: () => void) => {
+    const shown = (
+      <>
+        <Icon name={icon} className="realm-sheet-stat__icon" />
+        <span className={`realm-sheet-stat__value realm-num${key === 'speed' && reduced ? ' text-warning' : ''}`}>{value}</span>
+        <span className="realm-sheet-stat__label">{short}</span>
+      </>
+    );
+    if (roll) {
+      return (
+        <div className="realm-info-host realm-info-host--corner">
+          <InfoDot label={formatMessage(info.details, { name: titles[key] })} onClick={() => setDetail(key)} />
+          <button type="button" className="realm-sheet-stat realm-sheet-stat--roll" aria-label={formatMessage(play.roll, { label: titles[key] })} onClick={roll}>
+            {shown}
+          </button>
+        </div>
+      );
+    }
+    return (
+      <button type="button" className="realm-sheet-stat" aria-label={`${titles[key]}: ${value}`} title={titles[key]} aria-haspopup="dialog" onClick={() => setDetail(key)}>
+        {shown}
+      </button>
+    );
+  };
 
   return (
-    <div className="realm-vitals">
-      <div className="realm-vitals__col">
-        {host('ac', t.armorClass, <ArmorShield value={ac.value} short={t.armorClassShort} label={t.armorClass} />, 'shield')}
-        <span className="realm-vitals__caption">{t.armorClass}</span>
-      </div>
-      {potion}
-      <div className="realm-vitals__col realm-vitals__col--capsules">
-        <div className="realm-vitals__capsules">
-          {host(
-            'proficiency',
-            t.proficiency,
-            <StatCapsule icon="star" value={labels.modifier(sheet.proficiencyBonus)} label={t.proficiency} />,
-          )}
-          {host(
-            'initiative',
-            t.initiative,
-            <StatCapsule
-              icon="hourglass"
-              value={labels.modifier(sheet.initiative)}
-              label={t.initiative}
-              ariaLabel={roller ? formatMessage(play.roll, { label: play.initiative }) : undefined}
-              onClick={roller ? () => roller.d20('initiative', play.initiative, sheet.initiative, 'dex') : undefined}
-            />,
-          )}
-          {host(
-            'speed',
-            t.speed,
-            <StatCapsule icon="footprints" value={formatMeasure(speed ?? sheet.speed, 'foot')} label={t.speed} tone={reduced ? 'warning' : undefined} />,
-          )}
-          {host('passive', t.passivePerception, <StatCapsule icon="eye" value={String(sheet.passivePerception)} label={t.passivePerception} />)}
-        </div>
-        {after}
-      </div>
+    <div className="realm-sheet-stats">
+      {stat('proficiency', 'star', labels.modifier(sheet.proficiencyBonus), t.proficiencyShort)}
+      {stat('initiative', 'hourglass', labels.modifier(sheet.initiative), t.initiative, roller ? () => roller.d20('initiative', play.initiative, sheet.initiative, 'dex') : undefined)}
+      {stat('speed', 'footprints', formatMeasure(speed ?? sheet.speed, 'foot'), t.speedShort)}
+      {stat('passive', 'eye', String(sheet.passivePerception), t.passiveShort)}
       <DetailDrawer open={detail !== null} title={detail ? titles[detail] : ''} onClose={close} closeLabel={dictionary.ui.close}>
-        {detail === 'ac' && (
-          <div className="space-y-3">
-            <ul className="space-y-1 text-sm text-fg-secondary">
-              {parts.map((part) => (
-                <li key={part}>{part}</li>
-              ))}
-            </ul>
-            <p className="text-sm text-fg-secondary">{info.stats.ac}</p>
-            {!sheet.creature && <p className="text-xs text-fg-muted">{t.armorClassHint}</p>}
-          </div>
-        )}
         {detail === 'initiative' && (
           <div className="space-y-3">
             <StatFacts rows={[[t.initiative, labels.modifier(sheet.initiative)], [info.stats.initiativeBased, labels.modifier(sheet.abilities.dex.modifier)]]} />

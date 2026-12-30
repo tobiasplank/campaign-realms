@@ -9,12 +9,14 @@ import Alert from '../../base/Alert';
 import DetailDrawer from '../../base/DetailDrawer';
 import Icon from '../../base/Icon';
 import CharacterSheetTabs from '../../character/sheet/CharacterSheetTabs';
-import CoreStats from '../../character/sheet/CoreStats';
+import CoreStats, { ArmorValue } from '../../character/sheet/CoreStats';
+import SheetLayout from '../../character/SheetLayout';
 import SrdNotice from '../../content/SrdNotice';
 import StatBlock from '../../content/StatBlock';
 import { formatChallengeRating } from '../../content/statBlockLines';
 import ConditionsBar from '../../play/ConditionsBar';
-import PlayPanel, { RollModeSwitch } from '../../play/PlayPanel';
+import PlayPanel from '../../play/PlayPanel';
+import { RollModeSwitch } from '../../play/playParts';
 import { showSheetConflict } from '../../play/ownPlayState';
 import { usePlayState, type Change, type PlayStateRebase, type PlayStateWriter } from '../../play/usePlayState';
 import { useRoller } from '../../play/useRoller';
@@ -28,7 +30,7 @@ import { blockWeapons } from '../../../lib/npcs/blockUses';
 import { asSheetPlay, blockLimits, blockSheet, fromSheetPlay, shortRestStatBlock } from '../../../lib/npcs/blockSheet';
 import { emptyStatBlockPlay, normalizeStatBlockPlay, restStatBlock, type NpcStatBlockPlay, type NpcStatBlockSheet } from '../../../lib/npcs/statBlock';
 import { activeConditions, speedWithConditions } from '../../../lib/play/conditions';
-import { setCondition } from '../../../lib/play/state';
+import { currentHp, setCondition } from '../../../lib/play/state';
 import { formatMessage } from '../../../lib/ui/format';
 import { attacksWithout, goneItems, blockGear, withoutAssumed } from '../../../lib/npcs/gearFill';
 import { showToast } from '../../../lib/ui/toast';
@@ -164,13 +166,15 @@ export default function NpcBlockSheet({
       roller={roller}
       dictionary={dictionary}
       labels={labels}
-      variant="hero"
       creature={{ shortRest: () => update((now) => shortRestStatBlock(now, data)), longRest: () => update(restStatBlock) }}
-      stats={(potion, rests) => <CoreStats sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} speed={speedWithConditions(sheet.speed, conditions.active, 0)} potion={potion} after={rests} />}
+      armor={<ArmorValue sheet={sheet} labels={labels} dictionary={dictionary} />}
     />
   );
+  const brief = { hp: currentHp(shown, limits), max: limits.maxHp, temp: shown.tempHp, armor: sheet.armorClass.value };
   const conditionsBar = (
     <ConditionsBar
+      row
+      lang={lang}
       set={state.conditions ?? []}
       onSet={(condition, on) => change((now) => setCondition(now, condition, on))}
       active={conditions.active}
@@ -200,11 +204,24 @@ export default function NpcBlockSheet({
   return (
     <>
       {top(play.saving)}
-      {head({ values: [blockTitle, formatMessage(t.statBlock.cr, { cr: formatChallengeRating(data.challengeRating) })].join(' · '), vitals, conditions: conditionsBar })}
-      {down && <p className="text-xs text-warning">{t.statBlock.down}</p>}
-      {stateDamaged && <Alert tone="warning">{p.stateDamaged}</Alert>}
-      {play.failed && <Alert tone="danger">{p.saveFailed}</Alert>}
+      <SheetLayout
+        head={head({
+          about: [blockTitle, formatMessage(t.statBlock.cr, { cr: formatChallengeRating(data.challengeRating) })].join(', '),
+          vitals,
+          status: conditionsBar,
+          values: <CoreStats sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} speed={speedWithConditions(sheet.speed, conditions.active, 0)} />,
+          brief,
+        })}
+      >
       <CharacterSheetTabs
+        brief={{ name, values: brief }}
+        notices={
+          <>
+            {down && <p className="text-xs text-warning">{t.statBlock.down}</p>}
+            {stateDamaged && <Alert tone="warning">{p.stateDamaged}</Alert>}
+            {play.failed && <Alert tone="danger">{p.saveFailed}</Alert>}
+          </>
+        }
         sheet={sheet}
         build={null}
         story={story}
@@ -247,6 +264,7 @@ export default function NpcBlockSheet({
           actions: <NpcBlockActions data={data} weaponless={weaponless} state={state} update={update} enabled={enabled} roller={roller} name={name} weapons={weapons} onUses={blockStore && changeUses} labels={labels} dictionary={dictionary} lang={lang} />,
         }}
       />
+      </SheetLayout>
       <DetailDrawer open={open} title={name} subtitle={blockTitle} onClose={close} closeLabel={dictionary.ui.close}>
         {/* Copied from the SRD and changed in the campaign: adapted SRD text (audit WP-07) */}
         <StatBlock name={blockName} data={statBlock} locale={lang} dictionary={dictionary} />

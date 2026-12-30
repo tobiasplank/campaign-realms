@@ -48,7 +48,7 @@ import { searchWords, wordMatches } from '../../../lib/sheetSearch/search';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import ConditionsBar from '../../play/ConditionsBar';
-import { AmountField, HitPointPill, RollModeSwitch, TempHitPointPill } from '../../play/PlayPanel';
+import { AmountField, HitPointPill, RollModeSwitch, TempHitPointPill } from '../../play/playParts';
 import { useRoller } from '../../play/useRoller';
 import { searchId, useSearchFilter } from './searchContext';
 import SearchAlias from './SearchAlias';

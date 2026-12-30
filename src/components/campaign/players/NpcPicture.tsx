@@ -3,7 +3,7 @@
  * with a picture the button opens its dialog (another one, the visible part,
  * remove).
  */
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState } from 'react';
 import Icon from '../../base/Icon';
 import { later } from '../../base/Later';
 import PortraitImage from '../../character/PortraitImage';
@@ -16,6 +16,7 @@ import type { ImageCrop } from '../../../lib/images/crop';
 import type { CharacterCardSection } from '../../../lib/rules/srd521/parse';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
+import '../../../styles/sheet.css';
 
 const NpcPictureDialog = later(() => import('./NpcPictureDialog'));
 
@@ -29,14 +30,11 @@ export interface PictureActions {
 export default function NpcPicture({
   card,
   actions,
-  frame = (picture) => picture,
   dictionary,
 }: {
   card: Pick<CharacterCardSection, 'name' | 'portrait' | 'art'>;
   /** Null for everyone but DM roles */
   actions: PictureActions | null;
-  /** Around the picture, which then is a button of its own (Heroic Inspiration) */
-  frame?: (picture: ReactNode) => ReactNode;
   dictionary: TranslationDictionary;
 }) {
   const t = dictionary.npcs;
@@ -44,7 +42,7 @@ export default function NpcPicture({
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const alt = formatMessage(dictionary.characters.card.portraitAlt, { name: card.name || t.unnamed });
-  const image = frame(<PortraitImage portrait={card.portrait} art={card.art} alt={alt} className="w-24 h-24 shrink-0" />);
+  const image = <PortraitImage portrait={card.portrait} art={card.art} alt={alt} className="realm-sheet-head__image" />;
   if (!actions) return image;
 
   const run = async (action: () => Promise<void>, message: string) => {
@@ -65,11 +63,11 @@ export default function NpcPicture({
   const choose = () => input.current?.click();
   const label = card.portrait ? dictionary.npcPage.picture : dictionary.npcPage.pictureAdd;
   return (
-    <span className="relative inline-block shrink-0">
+    <>
       {image}
       <button
         type="button"
-        className="absolute top-18 -right-1.5 grid size-8 place-items-center rounded-full border border-line-gold bg-surface text-gold shadow hover:bg-surface-hover"
+        className="realm-sheet-head__change"
         aria-label={label}
         title={label}
         aria-haspopup={card.portrait ? 'dialog' : undefined}
@@ -104,6 +102,6 @@ export default function NpcPicture({
           dictionary={dictionary}
         />
       )}
-    </span>
+    </>
   );
 }

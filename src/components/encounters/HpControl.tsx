@@ -17,7 +17,7 @@ import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import { formatMessage } from '../../lib/ui/format';
 import type { HitPoints, HpChange } from '../../lib/encounters/events';
-import { AmountField } from '../play/PlayPanel';
+import { AmountField } from '../play/playParts';
 
 interface HpControlProps {
   name: string;

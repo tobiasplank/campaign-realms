@@ -29,7 +29,7 @@ import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterBuild, CharacterSheet } from '../../../lib/rules/srd521/types';
 import { setFavoriteSpell, setRestChoice, setSpentPact, setSpentSlots, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
 import { formatMessage } from '../../../lib/ui/format';
-import { type PlayLabels } from '../../play/PlayPanel';
+import { type PlayLabels } from '../../play/playParts';
 import { showToast } from '../../../lib/ui/toast';
 import { summonSpellOf, type SummonSpell } from '../../../lib/play/summons';
 import type { Roller } from '../../play/useRoller';

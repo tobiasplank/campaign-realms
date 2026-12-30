@@ -17,7 +17,9 @@ import IdentityGate from '../identity/IdentityGate';
 import CampaignRulesGate from './CampaignRulesGate';
 import { useAllowances } from './useAllowances';
 import CharacterSheetTabs from './sheet/CharacterSheetTabs';
-import CoreStats from './sheet/CoreStats';
+import { stillHead } from './sheet/CoreStats';
+import { CharacterHeader } from './CharacterHeader';
+import SheetLayout from './SheetLayout';
 import PortraitImage from './PortraitImage';
 import { createRulesLabels } from './labels';
 import { reportSheetSave } from './logReport';
@@ -260,24 +262,22 @@ function Checkpoints({
         ) : (
           <>
             {opened.unreadable && <Alert tone="warning">{t.unreadable}</Alert>}
-            <header className="flex items-center gap-5 p-5 rounded-xl border border-line realm-surface">
-              <PortraitImage portrait={opened.card?.portrait ?? null} art={opened.card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="w-20 h-20 shrink-0" />
-              <div className="min-w-0 space-y-1">
-                <h1 className="font-serif text-2xl font-bold text-heading truncate">{name}</h1>
-                {opened.card && (
-                  <p className="text-sm text-fg-muted">
-                    {[opened.card.speciesLabel, opened.card.classLabel, formatMessage(dictionary.characters.card.level, { level: opened.card.level })].filter(Boolean).join(' · ')}
-                  </p>
-                )}
-                {!checkpoint.matchesCurrent && <p className="text-2xs text-fg-muted">{t.restoreHint}</p>}
-              </div>
-            </header>
-            {sheet && opened.sheet && (
-              <>
-                <div className="flex flex-wrap items-stretch gap-2">
-                  <CoreStats sheet={sheet} labels={labels} dictionary={dictionary} />
-                </div>
+            <SheetLayout
+              head={
+                <CharacterHeader
+                  dictionary={dictionary}
+                  parts={sheet ? stillHead(sheet, labels, dictionary) : undefined}
+                  portrait={<PortraitImage portrait={opened.card?.portrait ?? null} art={opened.card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="realm-sheet-head__image" />}
+                  name={name}
+                  subtitle={opened.card && [opened.card.speciesLabel, opened.card.classLabel, formatMessage(dictionary.characters.card.level, { level: opened.card.level })].filter(Boolean).join(', ')}
+                >
+                  {!checkpoint.matchesCurrent && <p className="text-2xs text-fg-muted">{t.restoreHint}</p>}
+                </CharacterHeader>
+              }
+            >
+              {sheet && opened.sheet && (
                 <CharacterSheetTabs
+                  brief={{ name }}
                   sheet={sheet}
                   build={opened.sheet.build}
                   story={opened.story}
@@ -290,8 +290,8 @@ function Checkpoints({
                   userId={identity.userId}
                   companions={opened.sheet.companions ?? []}
                 />
-              </>
-            )}
+              )}
+            </SheetLayout>
           </>
         )}
       </div>

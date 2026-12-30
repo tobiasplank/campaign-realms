@@ -1,19 +1,33 @@
 /**
- * The head of a character sheet, shared by the owner's character page and
- * the campaign view of other members' characters (CharacterReview): portrait,
- * name, species / class / level, extra lines (XP bar, draft, played by), the
- * vital values (shield, potion, capsules) and a foot row with the conditions
- * and the actions. It sits in the hero frame of the chosen frame set. Owner actions keep their place for everyone:
- * whoever may not use them sees them greyed out (`OwnerActions` with
- * `lockedReason`); DM roles get their own actions instead (approve, remove).
+ * The head of a character sheet, shared by the owner's character page, the
+ * campaign view of other members' characters (CharacterReview) and NPC pages:
+ * portrait, name, species / class / level, the actions, then what is used all
+ * the time (hit points, rests, conditions, experience, core values). It is
+ * the left column of `SheetLayout`; on phones the portrait lies behind the
+ * name. A consumable dragged from the inventory onto the portrait is used up.
  */
 import type { ReactNode } from 'react';
-import Button from '../base/Button';
-import ConfirmButton from '../base/ConfirmButton';
+import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
+import { useConfirmation } from '../base/ConfirmBar';
 import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
+import { formatMessage } from '../../lib/ui/format';
+import { usePortraitDrop } from '../play/itemDrag';
+import { BriefValues, type SheetBrief } from './SheetLayout';
 import '../../styles/sheet.css';
+
+/** What a sheet puts into its head */
+export interface HeadParts {
+  /** Hit points, Armor Class, damage, healing and rests */
+  vitals?: ReactNode;
+  /** Conditions and Heroic Inspiration */
+  status?: ReactNode;
+  /** Proficiency Bonus, Initiative, Speed, Passive Perception */
+  values?: ReactNode;
+  brief?: SheetBrief;
+}
 
 export function CharacterHeader({
   portrait,
@@ -23,9 +37,9 @@ export function CharacterHeader({
   subtitle,
   children,
   actions,
-  aside,
-  vitals,
-  conditions,
+  experience,
+  parts = {},
+  dictionary,
 }: {
   portrait: ReactNode;
   name: string;
@@ -34,58 +48,57 @@ export function CharacterHeader({
   /** The fields for name and role in place of both, while they are changed */
   naming?: ReactNode;
   subtitle?: string | null;
-  /** Lines below the name (draft tag, XP bar, played by) */
+  /** Lines below the name (draft tag, approval, played by) */
   children?: ReactNode;
-  /** Buttons at the bottom right */
   actions?: ReactNode;
-  /** Next to the buttons (approval state) */
-  aside?: ReactNode;
-  /** Shield, potion and capsules on the right of the name (phase F2) */
-  vitals?: ReactNode;
-  /** Conditions row at the bottom left */
-  conditions?: ReactNode;
+  /** The XP bar or the level grant */
+  experience?: ReactNode;
+  parts?: HeadParts;
+  dictionary: TranslationDictionary;
 }) {
+  const drop = usePortraitDrop();
   return (
-    <header className="realm-frame realm-sheet-head">
-      <div className="realm-sheet-head__main">
-        <div className="flex flex-col items-center sm:flex-row gap-5 flex-1">
-          {portrait}
-          <div className="min-w-[8rem] max-w-full flex-1 space-y-1 text-center sm:text-left">
-            {naming ?? (
-              <>
-                <h1 className="font-serif text-3xl font-bold text-heading break-words">
-                  {name}
-                  {nameAction}
-                </h1>
-                {subtitle && <p className="text-fg-secondary">{subtitle}</p>}
-              </>
-            )}
-            {children}
-          </div>
-        </div>
-        {vitals && <div className="realm-sheet-head__vitals">{vitals}</div>}
+    <header className="realm-sheet-head">
+      <div className="realm-sheet-head__picture" {...drop}>
+        {portrait}
       </div>
-      {(conditions || actions || aside) && (
-        <div className="realm-sheet-head__foot">
-          <div className="min-w-0">{conditions}</div>
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {aside}
-            {actions}
-          </div>
-        </div>
-      )}
+      <div className="realm-sheet-head__identity">
+        {naming ?? (
+          <>
+            <h1 className="realm-on-picture font-serif text-3xl font-medium leading-tight text-heading break-words">
+              {name}
+              {nameAction}
+            </h1>
+            {subtitle && <p className="realm-on-picture realm-sheet-head__whole text-sm text-fg-secondary">{subtitle}</p>}
+            {parts.brief && (
+              <p className="realm-on-picture realm-sheet-head__brief">
+                <BriefValues brief={parts.brief} dictionary={dictionary} />
+              </p>
+            )}
+          </>
+        )}
+        <div className="realm-sheet-head__whole space-y-1">{children}</div>
+        {actions && <div className="realm-sheet-head__actions">{actions}</div>}
+      </div>
+      <div className="realm-sheet-head__whole realm-sheet-head__play">
+        {parts.vitals}
+        {parts.status && <div className="realm-surface realm-list-rule px-4">{parts.status}</div>}
+        {experience}
+        {parts.values}
+      </div>
     </header>
   );
 }
 
 /**
- * Edit, checkpoints, duplicate and delete in one look (secondary, small); only
- * Delete turns red on hover and focus. With `lockedReason` every button is
- * greyed out with the reason as its tooltip (another member's character).
+ * Edit and checkpoints as buttons, duplicate and delete in the menu with the
+ * three dots; a level up is the painted button above them. Whoever may not
+ * use them reads why (`lockedReason`, another member's character).
  */
 export function OwnerActions({
   dictionary,
   complete,
+  name = '',
   editHref,
   checkpointsHref,
   levelUpHref,
@@ -98,6 +111,8 @@ export function OwnerActions({
 }: {
   dictionary: TranslationDictionary;
   complete: boolean;
+  /** Names the menu */
+  name?: string;
   editHref?: string;
   checkpointsHref?: string;
   /** A level up is available */
@@ -108,30 +123,23 @@ export function OwnerActions({
   onDelete?: () => Promise<void> | void;
   busy?: 'duplicate' | 'delete' | null;
   damaged?: boolean;
-  /** Why these actions are not available (greyed out) */
+  /** Why these actions are not available */
   lockedReason?: string;
 }) {
   const t = dictionary.characters.card;
-  if (lockedReason) {
-    const locked = (icon: 'pencil' | 'history' | 'files' | 'trash', label: string) => (
-      <Button variant="secondary" size="sm" icon={icon} className="justify-center" disabled title={lockedReason} aria-label={`${label}: ${lockedReason}`}>
-        {label}
-      </Button>
-    );
-    return (
-      <>
-        {locked('pencil', t.edit)}
-        {locked('history', t.checkpoints)}
-        {locked('files', t.duplicate)}
-        {locked('trash', t.delete)}
-      </>
-    );
-  }
+  const confirmation = useConfirmation(dictionary.ui.cancel);
+  if (lockedReason) return <p className="realm-sheet-head__whole text-xs text-fg-muted">{lockedReason}</p>;
+  const menu: ActionMenuItem[] = [
+    ...(onDuplicate ? [{ id: 'duplicate', label: t.duplicate, icon: 'files' as const, disabled: damaged, onSelect: onDuplicate }] : []),
+    ...(onDelete
+      ? [{ id: 'delete', label: t.delete, icon: 'trash' as const, tone: 'danger' as const, separated: onDuplicate !== undefined, onSelect: () => confirmation.ask({ key: 'delete', text: t.deleteConfirm, label: t.delete, run: async () => onDelete() }) }]
+      : []),
+  ];
   return (
     <>
       {levelUpHref && (
         <a
-          className="realm-btn realm-btn--primary realm-btn--sm col-span-2 justify-center"
+          className="realm-btn realm-btn--primary realm-sheet-head__whole w-full"
           href={levelUpHref}
           onClick={(event) => {
             if (!onLevelUp || event.metaKey || event.ctrlKey || event.shiftKey) return;
@@ -139,42 +147,27 @@ export function OwnerActions({
             onLevelUp();
           }}
         >
-          <Icon name="level-up" />
           {t.levelUp}
         </a>
       )}
       {editHref && (
-        <a className={`realm-btn realm-btn--${complete ? 'secondary' : 'primary'} realm-btn--sm justify-center`} href={editHref}>
-          <Icon name="pencil" />
+        <a className={`realm-btn realm-btn--${complete ? 'secondary' : 'primary'} realm-btn--sm realm-sheet-head__whole`} href={editHref}>
+          {complete && <Icon name="pencil" />}
           {complete ? t.edit : t.continueEditing}
         </a>
       )}
       {checkpointsHref && (
-        <a className="realm-btn realm-btn--secondary realm-btn--sm justify-center" href={checkpointsHref}>
+        <a className="realm-btn realm-btn--secondary realm-btn--sm realm-sheet-head__whole" href={checkpointsHref}>
           <Icon name="history" />
           {t.checkpoints}
         </a>
       )}
-      {onDuplicate && (
-        <Button variant="secondary" size="sm" icon="files" className="justify-center" busy={busy === 'duplicate'} disabled={busy !== null || damaged} onClick={onDuplicate}>
-          {busy === 'duplicate' ? t.duplicating : t.duplicate}
-        </Button>
+      {menu.length > 0 && (
+        <div className="realm-sheet-head__menu">
+          <ActionMenu label={formatMessage(t.menu, { name })} items={menu} busy={busy !== null} />
+        </div>
       )}
-      {onDelete && (
-        <ConfirmButton
-          variant="secondary"
-          tone="danger-hover"
-          size="sm"
-          icon="trash"
-          className="justify-center"
-          confirmLabel={t.deleteConfirm}
-          busy={busy === 'delete'}
-          disabled={busy !== null}
-          onConfirm={onDelete}
-        >
-          {t.delete}
-        </ConfirmButton>
-      )}
+      {confirmation.bar('delete')}
     </>
   );
 }

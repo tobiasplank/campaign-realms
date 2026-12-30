@@ -6,7 +6,7 @@
  * the portrait (play state in the `state` section), and the roll log button
  * at the bottom right.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { withRules } from '../base/withRules';
 import Alert from '../base/Alert';
 import BackLink from '../base/BackLink';
@@ -17,10 +17,12 @@ import { RollStreamProvider } from '../play/RollStream';
 import { RepairLinkContext } from './useRepairOffers';
 import { useInventoryLedger } from './useInventoryLedger';
 import CharacterSheetTabs from './sheet/CharacterSheetTabs';
-import { CharacterHeader, OwnerActions } from './CharacterHeader';
+import Tag from '../base/Tag';
+import { CharacterHeader, OwnerActions, type HeadParts } from './CharacterHeader';
+import SheetLayout from './SheetLayout';
 import type { LevelUpNoticeProps } from './levelUp/LevelUpNotice';
 import { LEVEL_UP_EVENT } from '../../lib/characters/levelUpEvent';
-import CoreStats from './sheet/CoreStats';
+import { stillHead } from './sheet/CoreStats';
 import PortraitImage from './PortraitImage';
 import RekeyNotice from './RekeyNotice';
 import { CampaignApproval } from './CampaignSharing';
@@ -80,7 +82,6 @@ import { whenIdle } from '../../lib/ui/whenIdle';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import type { CharacterSheetSection } from '../../lib/rules/srd521/parse';
 import type { CharacterPlayState } from '../../lib/play/state';
-import InspirationPortrait from '../play/InspirationPortrait';
 import RollLogButton from '../play/RollLogButton';
 import { SheetPapersProvider } from '../documents/SheetPapers';
 import type { CampaignModules } from '../../types/database.types';
@@ -393,7 +394,7 @@ function View({
       if (!standing) return null;
       const entry = !campaign?.ownerIsDm && <AdvancementEntry state={advancementState} rules={advancementRules} level={level} labels={dictionary.advancement} closeLabel={dictionary.ui.close} lang={lang} />;
       if (advancementRules.advancement === 'milestone') {
-        return <div className="pt-2 max-w-md">{campaign?.ownerIsDm ? <LevelGrant state={advancementState} level={level} own labels={dictionary.advancement} /> : entry}</div>;
+        return <div>{campaign?.ownerIsDm ? <LevelGrant state={advancementState} level={level} own labels={dictionary.advancement} /> : entry}</div>;
       }
       if (advancementRules.advancement !== 'xp') return null;
       // DM roles keep the XP of their own characters in the ledger, like the players' ones
@@ -408,7 +409,7 @@ function View({
             )
         : undefined;
       return (
-        <div className="pt-2 max-w-md space-y-3">
+        <div className="space-y-3">
           <XpBar xp={standing.xp} level={level} labels={bar} lang={lang} onChange={setDmXp} />
           {entry}
         </div>
@@ -418,7 +419,7 @@ function View({
     const own = session.play.state.xp;
     const setXp = (xp: number) => session.play.update({ ...session.play.state, xp });
     return (
-      <div className="pt-2 max-w-md">
+      <div>
         {/* Without an own count the bar starts at the threshold of the sheet's level */}
         <XpBar xp={own ?? xpForLevel(level)} level={level} onChange={setXp} labels={bar} lang={lang} />
       </div>
@@ -426,32 +427,18 @@ function View({
   };
 
   const body = (session: PlaySessionValue | null) => {
-    const portrait = (
-      <PortraitImage portrait={opened.card?.portrait ?? null} art={opened.card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="w-24 h-24 shrink-0" />
-    );
-    const head = (parts?: { vitals?: ReactNode; conditions?: ReactNode }) => (
+    const head = (parts?: HeadParts) => (
       <CharacterHeader
-        vitals={parts?.vitals}
-        conditions={parts?.conditions}
-        portrait={
-          session ? (
-            <InspirationPortrait
-              active={session.play.state.inspiration}
-              onChange={(inspiration) => session.play.update({ ...session.play.state, inspiration })}
-              labels={dictionary.characters.play}
-            >
-              {portrait}
-            </InspirationPortrait>
-          ) : (
-            portrait
-          )
-        }
+        parts={parts}
+        dictionary={dictionary}
+        portrait={<PortraitImage portrait={opened.card?.portrait ?? null} art={opened.card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="realm-sheet-head__image" />}
         name={name}
-        subtitle={opened.card ? [opened.card.speciesLabel, opened.card.classLabel, formatMessage(t.card.level, { level: opened.card.level })].filter(Boolean).join(' · ') : null}
+        subtitle={opened.card ? [opened.card.speciesLabel, opened.card.classLabel, formatMessage(t.card.level, { level: opened.card.level })].filter(Boolean).join(', ') : null}
         actions={
           <OwnerActions
             dictionary={dictionary}
             complete={record.status === 'complete'}
+            name={name}
             levelUpHref={canLevelUp ? characterLevelUpPath(record.publicId) : null}
             onLevelUp={() => {
               levelUpAsked.current = true;
@@ -465,21 +452,10 @@ function View({
             damaged={opened.damaged}
           />
         }
-        aside={
-          showApproval && campaign ? (
-            <CampaignApproval
-              need={approval}
-              ownerIsDm={ownerIsDm}
-              dictionary={dictionary}
-              lang={lang}
-            />
-          ) : undefined
-        }
+        experience={playable && build ? xpBar(session, build.level) : undefined}
       >
-        {record.status !== 'complete' && (
-          <span className="inline-block text-2xs px-2 py-0.5 rounded border border-warning-line text-warning bg-warning-surface">{t.card.draft}</span>
-        )}
-        {playable && build && xpBar(session, build.level)}
+        {record.status !== 'complete' && <Tag variant="warning">{t.card.draft}</Tag>}
+        {showApproval && campaign && <CampaignApproval need={approval} ownerIsDm={ownerIsDm} dictionary={dictionary} lang={lang} />}
       </CharacterHeader>
     );
     const notices = (
@@ -563,9 +539,6 @@ function View({
         )}
       </div>
 
-      {!(session && sheet) && head(sheet ? { vitals: <CoreStats sheet={sheet} labels={labels} dictionary={dictionary} /> } : undefined)}
-      {!(session && sheet) && notices}
-      <div className="space-y-6 min-w-0">
           {session && sheet ? (
             <PlayableSheet
               session={session}
@@ -580,12 +553,16 @@ function View({
               spellsAfterRest={campaign?.spellsAfterRest}
               inventory={inventory}
               portrait={<PortraitImage portrait={opened.card?.portrait ?? null} art={opened.card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="realm-doll__image" tall />}
+              name={name}
               head={head}
               afterHead={notices}
             />
-          ) : sheet ? (
-            <>
+          ) : (
+            <SheetLayout head={head(sheet ? stillHead(sheet, labels, dictionary) : undefined)}>
+              {sheet ? (
               <CharacterSheetTabs
+                notices={notices}
+                brief={{ name }}
                 sheet={sheet}
                 build={opened.sheet?.build ?? null}
                 story={opened.story}
@@ -600,13 +577,16 @@ function View({
                 companionEdit={companionEdit}
                 inventory={inventory}
               />
-            </>
-          ) : (
-            <section className="p-5 rounded-xl border border-line realm-surface">
-              <p className="text-sm text-fg-muted">{dictionary.characterWizard.preview.empty}</p>
-            </section>
+              ) : (
+                <>
+                  {notices}
+                  <section className="p-5 realm-surface">
+                    <p className="text-sm text-fg-muted">{dictionary.characterWizard.preview.empty}</p>
+                  </section>
+                </>
+              )}
+            </SheetLayout>
           )}
-      </div>
     </div>
     );
   };

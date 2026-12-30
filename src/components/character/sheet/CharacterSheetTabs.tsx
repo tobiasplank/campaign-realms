@@ -8,20 +8,24 @@
  * and going back keep it. Core values and hit points sit above the tabs
  * (PlayPanel with CoreStats).
  *
- * The search above the tabs replaces the browser's Ctrl+F on this page
+ * The search beside the tabs replaces the browser's Ctrl+F on this page
  * (a second Ctrl+F in the field opens the browser search). It looks in all
  * languages of the app (searchIndex.ts), hides entries and modules without
  * a hit, counts hits per tab and switches to the first tab with hits.
- * On phones search and tab bar stay at the top, and swiping sideways moves
- * between the tabs (TabSwipe).
+ * The bar with the tabs stays at the top while the content scrolls, with name
+ * and vital values where the head has scrolled away; on phones swiping
+ * sideways moves between the tabs (TabSwipe).
  */
+import { flushSync } from 'react-dom';
 import { later, reportFailure } from '../../base/Later';
 import { SheetSrdNotice } from '../../content/SrdNotice';
 import { itemSpellGrants } from '../../../lib/play/spellbook';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
+import Icon from '../../base/Icon';
 import SearchField from '../../base/SearchField';
 import { scrollerOf } from '../../../lib/ui/scroller';
 import type TabSwipePart from '../../base/TabSwipe';
+import '../../../styles/sheet.css';
 import '../../../styles/sheet-phone.css';
 import Tabs, { panelId, tabPanelProps, type TabItem } from '../../base/Tabs';
 import { useAllTranslations } from '../../../i18n/useAllTranslations';
@@ -45,6 +49,8 @@ import { createRulesLabels, type RulesLabels } from '../labels';
 import AbilitiesTab from './AbilitiesTab';
 import type { InventoryLedgerView } from '../useInventoryLedger';
 import { SheetSearchContext } from './searchContext';
+import { BriefValues, type SheetBrief } from '../SheetLayout';
+import { useStuck } from './useStuck';
 import type { CompanionEdit } from './CompanionsTab';
 import { companionSearchNames, useMonsterIndex } from './useCreatureNames';
 import type { Companion } from '../../../lib/rules/srd521/companions';
@@ -98,6 +104,10 @@ interface CharacterSheetTabsProps {
   play?: { state: CharacterPlayState; limits: PlayLimits; onChange: (next: Change, repeated?: boolean, back?: boolean) => void };
   /** The portrait in the middle of the paper doll (inventory tab) */
   portrait?: ReactNode;
+  /** Between the tabs and their content, whichever is open (notices of the page) */
+  notices?: ReactNode;
+  /** Name and vital values, above the tabs while the head is scrolled away */
+  brief?: { name: string; values?: SheetBrief };
   /** Shown above the content of tabs with rolls (advantage switch) */
   toolbar?: ReactNode;
   companions?: readonly Companion[];
@@ -130,7 +140,7 @@ const watchTouch = (changed: () => void) => {
 };
 
 export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
-  const { sheet, build, story, notes, references, content, labels, dictionary, lang, userId, roller, play, toolbar, companions = [], companionEdit, spellbookEdit, restOnly, inventory = null, portrait, hiddenParts, companionAction, persona, creature } = props;
+  const { sheet, build, story, notes, references, content, labels, dictionary, lang, userId, roller, play, toolbar, notices, brief, companions = [], companionEdit, spellbookEdit, restOnly, inventory = null, portrait, hiddenParts, companionAction, persona, creature } = props;
   const t = dictionary.characters.sheet;
   const s = dictionary.sheetSearch;
   const touch = useSyncExternalStore(watchTouch, () => window.matchMedia(TOUCH).matches, () => false);
@@ -167,6 +177,8 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
   const searchInput = useRef<HTMLInputElement | null>(null);
   const panels = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
+  const { sentinel, stuck } = useStuck(head);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   // Follow the hash on load and on back and forward
   useEffect(() => {
@@ -187,16 +199,26 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
     // A swipe takes no focus away: fields that store on leaving would lose what was typed
     const typed = document.activeElement;
     if (typed instanceof HTMLElement && panels.current?.contains(typed)) typed.blur();
-    // Search and tabs stay at the top of a phone: the next tab starts below them, not where the last one was left
-    const bar = head.current;
-    const start = panels.current;
-    const hidden = bar && start && getComputedStyle(bar).position === 'sticky' ? start.getBoundingClientRect().top - bar.getBoundingClientRect().bottom : 0;
-    if (bar && hidden < 0) scrollerOf(bar).scrollBy({ top: hidden, behavior: 'instant' });
+    chosen.current = true;
     show(tab);
   };
+  // The bar stays at the top: the next tab starts below it, not where the last one was left. Measured once the tab
+  // stands there: the head above is shorter in the other tabs of a phone, which alone can push their start away
+  const chosen = useRef(false);
+  useLayoutEffect(() => {
+    if (!chosen.current) return;
+    chosen.current = false;
+    const bar = head.current;
+    const mark = sentinel.current;
+    if (!bar || !mark || getComputedStyle(bar).position !== 'sticky') return;
+    const by = mark.getBoundingClientRect().bottom - bar.getBoundingClientRect().top;
+    // A little further than the very edge, so name and vital values show above the bar
+    if (by !== 0) scrollerOf(bar).scrollBy({ top: by + 2, behavior: 'instant' });
+  }, [active, sentinel]);
 
   // Search index: every entry with its name in all languages (the other languages load with the first search)
   const searching = query !== '';
+  const searchShown = searchOpen || searching;
   const languages = useAllTranslations(searching);
   const [buildSheetIndex, setBuildSheetIndex] = useState(searchIndex.ready);
   useEffect(() => {
@@ -254,6 +276,7 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'f') return;
       if (document.activeElement === searchInput.current) return;
       event.preventDefault();
+      flushSync(() => setSearchOpen(true));
       searchInput.current?.focus();
       searchInput.current?.select();
     };
@@ -261,8 +284,9 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Enter jumps to the first hit that can be clicked
+  // Enter jumps to the first hit that can be clicked, Escape closes an empty field
   const onSearchKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Escape' && !searching) setSearchOpen(false);
     if (event.key !== 'Enter' || !result.active) return;
     event.preventDefault();
     panels.current?.querySelector<HTMLElement>(`#${CSS.escape(panelId(ID_PREFIX, active))} button:not([disabled])`)?.focus();
@@ -286,30 +310,62 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
 
   return (
     <SheetSearchContext.Provider value={searchValue}>
-      <section className="rounded-xl border border-line realm-surface">
-        <div ref={head} className="realm-sheet-bar">
-          <div className="px-4 pt-4 max-sm:pt-2">
-            <SearchField
-              label={s.label}
-              hideLabel
-              value={query}
-              onChange={setQuery}
-              placeholder={touch ? s.placeholderTouch : s.placeholder}
-              clearLabel={s.clear}
-              onKeyDown={onSearchKey}
-              onFocus={() => void searchIndex.fetch().catch(() => undefined)}
-              inputRef={searchInput}
-            />
-            <p className="sr-only" role="status" aria-live="polite">
-              {result.active ? formatMessage(s.results, { count: total }) : ''}
-            </p>
+      <section>
+        <div ref={sentinel} aria-hidden="true" />
+        <div ref={head} className="realm-sheet-bar" data-stuck={stuck || undefined}>
+          {brief && (
+            <div className="realm-sheet-bar__brief" aria-hidden="true">
+              <span className="min-w-0 truncate font-serif text-lg font-medium text-heading">{brief.name}</span>
+              {brief.values && (
+                <span className="shrink-0">
+                  <BriefValues brief={brief.values} dictionary={dictionary} />
+                </span>
+              )}
+            </div>
+          )}
+          <div className="flex items-center gap-1">
+            <Tabs tabs={tabs} value={active} onChange={select} label={t.tabsLabel} compact idPrefix={ID_PREFIX} className="min-w-0 flex-1" />
+            <button
+              type="button"
+              className="realm-btn realm-btn--icon shrink-0"
+              aria-label={searchShown ? s.close : s.label}
+              title={searchShown ? s.close : touch ? s.label : s.placeholder}
+              aria-expanded={searchShown}
+              onClick={() => {
+                if (searchShown) {
+                  setQuery('');
+                  setSearchOpen(false);
+                } else {
+                  flushSync(() => setSearchOpen(true));
+                  searchInput.current?.focus();
+                }
+              }}
+            >
+              <Icon name={searchShown ? 'close' : 'search'} />
+            </button>
           </div>
-          <div className="px-3 border-b border-line-subtle">
-            <Tabs tabs={tabs} value={active} onChange={select} label={t.tabsLabel} compact idPrefix={ID_PREFIX} />
-          </div>
+          {searchShown && (
+            <div className="pt-1 pb-2">
+              <SearchField
+                label={s.label}
+                hideLabel
+                value={query}
+                onChange={setQuery}
+                placeholder={touch ? s.placeholderTouch : s.placeholder}
+                clearLabel={s.clear}
+                onKeyDown={onSearchKey}
+                onFocus={() => void searchIndex.fetch().catch(() => undefined)}
+                inputRef={searchInput}
+              />
+            </div>
+          )}
+          <p className="sr-only" role="status" aria-live="polite">
+            {result.active ? formatMessage(s.results, { count: total }) : ''}
+          </p>
         </div>
         <TabSwipe area={panels} tabs={tabs} value={active} onChange={select} />
-        <div ref={panels} className="realm-swipe-area px-5 pb-5">
+        <div ref={panels} className="realm-swipe-area pb-5">
+          {notices && <div className="space-y-4 pt-5 empty:hidden">{notices}</div>}
           {result.active && total === 0 ? (
             <p className="pt-5 text-sm text-fg-muted">{formatMessage(s.none, { query: query.trim() })}</p>
           ) : (
@@ -418,7 +474,7 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
           )}
         </div>
         {/* The sheet shows SRD texts in every tab (features, spells, items, conditions): one notice for all (audit WP-07) */}
-        <SheetSrdNotice dictionary={dictionary} sheet={sheet} content={content} className="border-t border-line-subtle px-4 py-3" />
+        <SheetSrdNotice dictionary={dictionary} sheet={sheet} content={content} className="pt-3" />
       </section>
     </SheetSearchContext.Provider>
   );

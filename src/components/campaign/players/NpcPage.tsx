@@ -379,15 +379,14 @@ function NpcView({
       }
     : null;
 
-  const head = ({ values = '', frame, vitals, conditions }: HeadParts) => (
+  const head = ({ about = '', ...parts }: HeadParts) => (
     <NpcHead
       names={{ name: storedName, role }}
-      values={values}
-      portrait={<NpcPicture card={card.value} actions={pictureActions} frame={frame} dictionary={dictionary} />}
+      about={about}
+      portrait={<NpcPicture card={card.value} actions={pictureActions} dictionary={dictionary} />}
       leading={!isDm && leads(record, identity)}
       actions={actions}
-      vitals={vitals}
-      conditions={conditions}
+      parts={parts}
       dictionary={dictionary}
     />
   );
