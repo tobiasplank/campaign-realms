@@ -1,4 +1,5 @@
 {
   "parts": { "character-sheet": "patch", "design-system": "patch" },
-  "summary": "Make the buttons for a short and a long rest larger and keep the long rest in its place while it asks, so the second tap hits it"
+  "summary": "Make the buttons for a short and a long rest larger and keep the long rest in its place while it asks, so the second tap hits it",
+  "note": "20261230-sheet-on-phones"
 }
