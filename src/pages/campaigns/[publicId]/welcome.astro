@@ -66,13 +66,13 @@ const layoutCampaign = { id: campaign.id, public_id: campaign.public_id, title: 
   <CampaignHeadPicture cover={cover} banner={campaignBanner(campaign.fallback_banner)} />
   <div class="realm-welcome">
     <header class="realm-module-header realm-on-picture">
-      <div class="min-w-0 max-w-3xl space-y-2">
+      <div class="min-w-0 max-w-5xl space-y-2">
         <h1 class="realm-module-header__title">
           <span class="realm-welcome__short">{t('campaignWelcome.pageTitle')}</span>
           <span class="realm-welcome__long">{formatMessage(t('campaignWelcome.title'), { campaign: campaign.title })}</span>
         </h1>
         <p class="realm-welcome__short text-fg">{campaign.title}</p>
-        {campaign.description && <p class="realm-welcome__premise">{campaign.description}</p>}
+        {campaign.description && <p class="realm-welcome__premise max-w-3xl">{campaign.description}</p>}
         {canBring && <p class="text-fg">{t('campaignWelcome.text')}</p>}
       </div>
     </header>

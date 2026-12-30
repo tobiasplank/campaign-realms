@@ -45,6 +45,8 @@ const expiresLabel = invite
   : '';
 const cover = invite ? toAssetProxyUrl(invite.campaign_thumbnail_url) : null;
 const banner = invite ? campaignBanner(invite.campaign_fallback_banner) : null;
+/** The campaign's address, for somebody who is in it already */
+const member = invite?.already_member ? invite.campaign_public_id : null;
 /** Without a picture of the campaign the page shows the road */
 const known = cover !== null || banner !== null;
 
@@ -64,20 +66,17 @@ const errorStrings = Object.fromEntries(
   {invite ? (
     <div class="realm-invite-page">
       <header class="realm-invite-page__head realm-on-picture">
-        <h1 class="realm-module-header__title">{t('invites.join.invitedTitle')}</h1>
-        <p class="text-fg">{t('invites.join.invitedSubtitle')}</p>
+        <h1 class="realm-module-header__title">{t(member ? 'invites.join.memberTitle' : 'invites.join.invitedTitle')}</h1>
+        {!member && <p class="text-fg">{t('invites.join.invitedSubtitle')}</p>}
       </header>
 
       <h2 class="realm-invite-page__campaign">{invite.campaign_title}</h2>
 
-      {invite.already_member && invite.campaign_public_id ? (
+      {member ? (
         <div class="space-y-5">
-          <div class="space-y-1">
-            <p class="realm-setup-heading">{t('invites.join.memberTitle')}</p>
-            <p class="text-fg-secondary">{t('invites.join.alreadyMember')}</p>
-          </div>
+          <p class="text-fg-secondary">{t('invites.join.alreadyMember')}</p>
           <div class="realm-invite-page__ways">
-            <Link href={campaignPath(invite.campaign_public_id)} variant="primary" class="w-full justify-center">{t('invites.join.openCampaign')}</Link>
+            <Link href={campaignPath(member)} variant="primary" class="w-full justify-center">{t('invites.join.openCampaign')}</Link>
           </div>
         </div>
       ) : (
