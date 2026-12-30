@@ -136,7 +136,6 @@ export const texts: typeof english = {
       window: "Änderungen nach {time}",
       titlesMore: "{titles} (+{count} weitere)",
       openLog: "Protokoll",
-      showAll: "Alles im Protokoll zeigen",
       wikiOne: "Ein Wiki-Eintrag ist neu für dich",
       wikiMany: "{count} Wiki-Einträge sind neu für dich",
       wikiCategory: "Wiki",

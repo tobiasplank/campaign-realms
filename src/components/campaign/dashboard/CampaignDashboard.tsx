@@ -216,7 +216,6 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   const [since, setSince] = useState<string | null | undefined>(undefined);
   const [entries, setEntries] = useState<LogEntry[] | null>(null);
   const [people, setPeople] = useState<Record<string, string>>({});
-  const [hasMore, setHasMore] = useState(false);
   const [logFailed, setLogFailed] = useState(false);
   const [ledger, setLedger] = useState<OpenLedger | null>(null);
   const [requests, setRequests] = useState<OpenRequest[]>([]);
@@ -304,7 +303,6 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
         if (!active) return;
         setEntries(page.entries);
         setPeople(page.people);
-        setHasMore(page.hasMore);
         setLogFailed(false);
       })
       .catch((err) => {
@@ -689,11 +687,6 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
                   })}
                 </ul>
               </div>
-            )}
-            {(groups.length > GROUPS_SHOWN || hasMore) && (
-              <a href={logsHref} className="realm-btn realm-btn--ghost realm-btn--sm">
-                {t.since.showAll}
-              </a>
             )}
           </OverviewZone>
         )}

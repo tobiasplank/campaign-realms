@@ -134,7 +134,6 @@ export const texts = {
       window: "Changes after {time}",
       titlesMore: "{titles} (+{count} more)",
       openLog: "Log",
-      showAll: "Show everything in the log",
       wikiOne: "One wiki entry is new for you",
       wikiMany: "{count} wiki entries are new for you",
       wikiCategory: "Wiki",
