@@ -69,7 +69,7 @@ export default function NpcPicture({
       {image}
       <button
         type="button"
-        className="absolute top-18 -right-1.5 grid size-8 place-items-center rounded-full border border-line-gold bg-surface text-gold shadow hover:bg-surface-hover"
+        className="absolute top-18 -right-1 grid h-8 w-8 place-items-center rounded-full border border-line-gold bg-surface text-gold shadow hover:bg-surface-hover"
         aria-label={label}
         title={label}
         aria-haspopup={card.portrait ? 'dialog' : undefined}
