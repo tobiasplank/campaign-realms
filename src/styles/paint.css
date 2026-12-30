@@ -488,7 +488,8 @@
 /* A filter looks like tabs: no surface */
 .realm-segmented--filter {
   padding: 0;
-  border-image: none;
+  /* Not `border-image: none`: the build writes it as an empty value */
+  border-image-source: none;
 }
 
 /* Several of a list, each on or off */
