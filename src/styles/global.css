@@ -742,6 +742,11 @@
   animation: realm-drawer-up 180ms ease-out;
 }
 
+/* Where a dialog starts (openModal, src/lib/ui/modal.ts): nothing to press, so no ring */
+[data-dialog-start]:focus {
+  outline: none;
+}
+
 /* Painted like a dialog, uneven only toward the page: the other sides are the edge of the screen */
 .realm-drawer__panel::before {
   content: "";

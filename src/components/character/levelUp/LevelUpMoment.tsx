@@ -20,6 +20,7 @@ import Button from '../../base/Button';
 import Icon from '../../base/Icon';
 import { featureName, type RulesLabels } from '../labels';
 import styles from '../../../styles/level-up.late.css?url';
+import { openModal, ownCancel } from '../../../lib/ui/modal';
 
 export { styles };
 
@@ -58,7 +59,7 @@ export default function LevelUpMoment({ name, build, level, earned, href, conten
 
   useLayoutEffect(() => {
     const element = dialog.current;
-    element?.showModal();
+    if (element) openModal(element);
     // Closed before it leaves the page, so the focus goes back
     return () => element?.close();
   }, []);
@@ -86,10 +87,7 @@ export default function LevelUpMoment({ name, build, level, earned, href, conten
       className="realm-level-up"
       aria-labelledby="realm-level-up-title"
       onClose={onClose}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
+      onCancel={ownCancel(onClose)}
       onClick={(event) => {
         if (event.target === dialog.current) onClose();
       }}
