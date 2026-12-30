@@ -9,17 +9,12 @@ import type { CampaignKeys } from '../campaign/keys';
 import { commonerContentSources } from '../campaignContent/characterContent';
 import { loadCampaignLibrary } from '../campaignContent/library';
 import type { Identity } from '../crypto/identity';
-import { UNARMED_STRIKE, weaponAttacks, type WeaponAttack } from '../play/attacks';
+import { sheetWeaponName } from './weaponNames';
+import { secondAttackCost, UNARMED_STRIKE, weaponAttacks, type WeaponAttack } from '../play/attacks';
 import { createRulesContent, type ContentSource, type RulesContent } from '../rules/srd521/content';
 import type { CharacterSheet } from '../rules/srd521/types';
 import { localize } from '../srd/content';
 import { ATTACK_NAME_MAX, ATTACK_OPTIONS_MAX, type AttackOption } from './events';
-
-/** Name of a sheet weapon's attack option (S2: the sheet's cards find their option by it) */
-export function sheetWeaponName(ref: string, content: RulesContent, locale: string, unarmedName: string): string {
-  const item = ref === UNARMED_STRIKE ? null : content.get('item', ref);
-  return clip(item ? localize(item.name, locale) : unarmedName, ATTACK_NAME_MAX);
-}
 
 /** A weapon's attack as an encounter attack option */
 export const weaponOption = (attack: WeaponAttack, name: string): AttackOption => ({
@@ -35,7 +30,7 @@ export const weaponOption = (attack: WeaponAttack, name: string): AttackOption =
 /**
  * Weapon attacks of a derived sheet as encounter attack options; with
  * `offHandName` ("{weapon}, off hand") Light weapons also give the extra
- * attack as a Bonus Action (S2)
+ * attack (S2), as a Bonus Action or, with Nick, as part of the Attack action
  */
 export function sheetAttackOptions(sheet: CharacterSheet, content: RulesContent, locale: string, unarmedName: string, offHandName?: string): AttackOption[] {
   return weaponAttacks(sheet, content)
@@ -45,7 +40,8 @@ export function sheetAttackOptions(sheet: CharacterSheet, content: RulesContent,
       const weapon = item ? localize(item.name, locale) : unarmedName;
       const main = weaponOption(attack, sheetWeaponName(attack.ref, content, locale, unarmedName));
       if (!offHandName || !attack.offHand) return [main];
-      return [main, { ...main, name: clip(formatMessage(offHandName, { weapon }), ATTACK_NAME_MAX), damage: attack.offHand === '0' ? null : attack.offHand, cost: 'bonus' }];
+      const cost = secondAttackCost(attack);
+      return [main, { ...main, name: clip(formatMessage(offHandName, { weapon }), ATTACK_NAME_MAX), damage: attack.offHand === '0' ? null : attack.offHand, ...(cost ? { cost } : {}) }];
     })
     .slice(0, ATTACK_OPTIONS_MAX);
 }

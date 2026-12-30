@@ -15,6 +15,8 @@ import { texts as dashboards } from './de/dashboards';
 import { texts as campaignWizard } from './de/campaignWizard';
 import { texts as characters } from './de/characters';
 import { texts as vocabulary } from './de/vocabulary';
+import { texts as fightField } from './de/fightField';
+import { texts as terms } from './de/terms';
 import { texts as characterEdits } from './de/characterEdits';
 import { texts as characterWizard } from './de/characterWizard';
 import { texts as checkpoints } from './de/checkpoints';
@@ -71,6 +73,8 @@ export const de: TranslationDictionary = {
   ...campaignWizard,
   ...characters,
   ...vocabulary,
+  ...fightField,
+  ...terms,
   ...characterEdits,
   ...characterWizard,
   ...checkpoints,

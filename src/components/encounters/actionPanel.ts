@@ -1,28 +1,32 @@
 /**
  * What the action panel of a running encounter takes and remembers (phases
- * P6c, G2; EncounterAttacks.tsx): its props, the chosen action, its tabs and
- * how a reaction prompt or the sheet opens it.
+ * P6c, G2; EncounterAttacks.tsx): its props, the chosen action, its steps and
+ * categories (plan 20261229_plan_fight_field.md), how a reaction prompt or the
+ * sheet opens it, and what a player keeps for the own turn.
  */
 import type { Say } from '../../lib/ui/address';
 import type { ReactNode } from 'react';
 import type { SpellAction } from '../../lib/encounters/spellActions';
 import type { OutgoingEvent } from '../../lib/encounters/client';
-import type { AttackOption } from '../../lib/encounters/events';
+import type { AttackMode, AttackOption } from '../../lib/encounters/events';
 import type { FeatureAction } from '../../lib/encounters/features';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
 import type { ChaseValues } from '../../lib/encounters/pursuit';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
+import type { CastOption } from '../../lib/play/spellbook';
 import type { ActAction } from '../../lib/play/standardActions';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { OwnPlay, PlayBlock } from './CharacterLink';
 import type { TargetNote } from './TargetPicker';
 import type { CharacterPicture } from './useCharacterPortraits';
 
-/** `reaction`: a melee attack taken as an Opportunity Attack (S2); `act`: a standard action that names a creature (Help) */
-export type Choice = { from: 'option'; index: number; reaction?: true } | { from: 'spell'; index: number } | { from: 'feature'; index: number } | { from: 'custom' } | { from: 'act'; action: ActAction };
+/** `reaction`: a melee attack taken as an Opportunity Attack (S2); `act`: a standard action, `feature`: the place of the feature that gives it */
+export type Choice = { from: 'option'; index: number; reaction?: true } | { from: 'spell'; index: number } | { from: 'feature'; index: number } | { from: 'custom' } | { from: 'act'; action: ActAction; feature?: number };
 
 export interface ActionPanelProps {
   dictionary: TranslationDictionary;
+  /** The reader, whose device keeps the rolls of checks */
+  userId: string;
   state: EncounterState;
   isDm: boolean;
   /** Combatants the reader may act with */
@@ -58,14 +62,31 @@ export interface ActionPanelProps {
   onSend: (events: OutgoingEvent[]) => Promise<boolean>;
   /** A reaction prompt's choice (G5): who reacts, with which spell, against whom; read once when the panel mounts */
   preset?: ReactionPreset;
-  /** The acting character's sheet parts (limited uses, standard actions), shown in the Actions tab (G2) */
-  sheetParts?: ReactNode;
-  /** Players outside their turn: the panel offers their Reactions first (S2) */
-  reactionMode?: boolean;
+  /** A character's sheet parts (limited uses), shown among the actions (G2) */
+  sheetParts?: (actor: Combatant) => ReactNode;
+  /** What the player keeps for the own turn; lives beside the panel, which starts anew with every reaction prompt */
+  noted: NotedAction | null;
+  onNote: (noted: NotedAction | null) => void;
 }
 
-/** The panel's tabs (G2): pick an action or a spell, then the target, then read the rolls */
-export type PanelTab = 'actions' | 'spells' | 'target' | 'rolls';
+/** The panel's steps: choose, aim, read what happened */
+export type PanelStep = 'field' | 'target' | 'rolls';
+
+export const FIELD_CATEGORIES = ['attacks', 'spells', 'actions', 'checks'] as const;
+export type FieldCategory = (typeof FIELD_CATEGORIES)[number];
+
+/** An action chosen before the own turn: in this window only, nobody else sees it */
+export interface NotedAction {
+  actor: string;
+  choice: Choice;
+  /** Its name, to show and to find it again when the lists of the sheet changed */
+  name: string;
+  targets: string[];
+  mode: AttackMode;
+  /** The way the spell is cast */
+  cast: CastOption | null;
+  points: number;
+}
 
 /** What a reaction prompt or the character's sheet (S2) opens the panel with */
 export interface ReactionPreset {

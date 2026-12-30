@@ -75,6 +75,14 @@ export function attacksPerAction(sheet: Pick<CharacterSheet, 'features'>): numbe
 
 export const UNARMED_STRIKE = 'unarmed';
 
+/**
+ * What the extra attack of the Light property uses: a Bonus Action, or
+ * nothing beyond the Attack action (undefined) once the character has learned
+ * the mastery Nick of the weapon it is made with (SRD 5.2.1). The fight's
+ * card, its group and the explanations all ask here.
+ */
+export const secondAttackCost = ({ mastery }: Pick<WeaponAttack, 'mastery'>): 'bonus' | undefined => (mastery === 'nick' ? undefined : 'bonus');
+
 const damageFormula = (dice: string, modifier: number) => (parseDice(dice) ? `${dice}${formatModifier(modifier)}` : String(Math.max(0, Number(dice) + modifier)));
 
 export function weaponAttacks(sheet: CharacterSheet, content: RulesContent): WeaponAttack[] {
