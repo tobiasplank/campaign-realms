@@ -10,7 +10,7 @@
 import { withRules } from '../base/withRules';
 import { later } from '../base/Later';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
 import Alert from '../base/Alert';
@@ -20,6 +20,8 @@ import SearchField from '../base/SearchField';
 import SegmentedControl from '../base/SegmentedControl';
 import { SheetLinkProvider } from '../character/SheetLink';
 import IdentityGate from '../identity/IdentityGate';
+import { useBackStep } from '../base/useBackStep';
+import { useUnsaved } from '../base/useUnsaved';
 import { useWorldGraph } from '../world/useWorldGraph';
 import { useCharacterPortraits } from '../encounters/useCharacterPortraits';
 import { useCalendar } from '../calendar/useCalendar';
@@ -351,7 +353,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     else url.searchParams.delete('board');
     url.searchParams.delete('quest');
     setSelected(null);
-    window.history.replaceState(null, '', url);
+    window.history.replaceState(window.history.state, '', url);
   };
 
   const select = (id: string | null) => {
@@ -366,8 +368,47 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     const url = new URL(window.location.href);
     if (id) url.searchParams.set('quest', id);
     else url.searchParams.delete('quest');
-    window.history.replaceState(null, '', url);
+    window.history.replaceState(window.history.state, '', url);
   };
+
+  // The back button leads from a form, a paper, a quest or a board to where it was opened, not out of the quests
+  const unsaved = useUnsaved(editing, () => setEditing(null), dictionary.ui.close);
+  const deeper = route.view === 'board' || route.view === 'manage';
+  useBackStep(editing !== null || selected !== null || deeper, () => {
+    if (editing !== null) return unsaved.leave() || selected !== null || deeper;
+    if (onPaper) {
+      setOnPaper(false);
+      return true;
+    }
+    if (selected !== null) {
+      select(null);
+      return deeper;
+    }
+    go('home');
+    return false;
+  });
+  // The step before still names what was opened from it: the address says what shows now
+  const showing = useRef({ route, selected });
+  showing.current = { route, selected };
+  useEffect(() => {
+    let wait = 0;
+    const back = () => {
+      wait = window.setTimeout(() => {
+        const { route: at, selected: quest } = showing.current;
+        const url = new URL(window.location.href);
+        for (const [name, value] of [['view', at.view === 'home' ? null : at.view], ['board', at.board], ['quest', quest]] as const) {
+          if (value) url.searchParams.set(name, value);
+          else url.searchParams.delete(name);
+        }
+        window.history.replaceState(window.history.state, '', url);
+      });
+    };
+    window.addEventListener('popstate', back);
+    return () => {
+      window.removeEventListener('popstate', back);
+      window.clearTimeout(wait);
+    };
+  }, []);
 
   const save = async (draft: QuestDraft, previous: OpenQuest | null) => {
     if (!context || !recipients) return;
@@ -668,6 +709,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     const editorBoards = [...(places?.boards ?? []).map((board) => ({ id: board.id, name: board.payload.name })), ...(lostBoard ? [{ id: lostBoard, name: dictionary.quests.boards.unreadableBoard }] : [])];
     return (
       <MentionProvider value={mentions}>
+      <div {...unsaved.watch}>
       <QuestEditor
         lang={props.lang}
         dictionary={dictionary}
@@ -681,11 +723,13 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         settings={book?.settings ?? { v: 1, categories: [{ id: MAIN_CATEGORY, name: '' }] }}
         categoryName={categoryName}
         busy={busy || !recipients}
-        onCancel={() => setEditing(null)}
+        onCancel={unsaved.leave}
         onSave={(draft) => void save(draft, editing.quest)}
         boards={editorBoards}
         newBoard={{ whereabouts: places?.whereabouts ?? EMPTY_WHEREABOUTS, recipients, shops: props.hasShops ? shops : null, onCreated: reload }}
       />
+      </div>
+      {unsaved.question}
       </MentionProvider>
     );
   }

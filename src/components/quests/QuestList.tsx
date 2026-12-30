@@ -112,7 +112,7 @@ export default function QuestList(props: QuestListProps) {
         <p role="status" className="text-fg-secondary">
           {hits.length === 0 ? t.noMatches : formatMessage(hits.length === 1 ? l.foundOne : l.found, { count: hits.length, query })}
         </p>
-        {hits.length > 0 && rows(hits.map(({ quest, hit }) => row(quest, `${t.statuses[quest.payload.status]}, ${formatMessage(l.hits[hit.in], { text: hit.text ?? '' })}`)))}
+        {hits.length > 0 && rows(hits.map(({ quest, hit }) => row(quest, `${t.statuses[shownStatus(quest.payload.status, scope.accepted.has(quest.id))]}, ${formatMessage(l.hits[hit.in], { text: hit.text ?? '' })}`)))}
       </section>
     );
   }

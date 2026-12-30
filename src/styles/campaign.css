@@ -390,10 +390,19 @@ body:has([data-own-head] [data-head-picture]) [data-head-picture]:not([data-own-
 .realm-module-new {
   position: sticky;
   z-index: 5;
-  bottom: 0;
+  /* Above the strip of what runs right now (campaign-head.css) */
+  bottom: var(--realm-live-inset, 0px);
   padding: 1.75rem 0 0.5rem;
   background: linear-gradient(transparent, var(--realm-ground) 1.5rem);
   pointer-events: none;
+}
+
+.realm-module-new::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: var(--realm-live-inset, 0px);
+  background: var(--realm-ground);
 }
 
 .realm-module-new > * {

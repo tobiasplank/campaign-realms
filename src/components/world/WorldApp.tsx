@@ -5,6 +5,7 @@
  * decrypted in the browser.
  */
 import { useBackStep } from '../base/useBackStep';
+import { useUnsaved } from '../base/useUnsaved';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { later } from '../base/Later';
 import Alert from '../base/Alert';
@@ -29,6 +30,7 @@ import '../../i18n/parts/identity';
 import '../../i18n/parts/journal';
 import '../../i18n/parts/quests';
 import '../../i18n/parts/shops';
+import '../../i18n/parts/base';
 import '../../i18n/parts/world';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
@@ -238,12 +240,10 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
 
   // The back button leads from an entry, a form or the whereabouts to where they were opened, not out of the world
   const inside = selected !== null || editing !== null || placing;
+  const unsaved = useUnsaved(editing, () => setEditing(null), dictionary.ui.close);
   useBackStep(inside, () => {
     // A form over an entry closes first
-    if (selected !== null && editing !== null) {
-      setEditing(null);
-      return true;
-    }
+    if (editing !== null) return unsaved.leave() || selected !== null || placing;
     setPlacing(false);
     back();
     return false;
@@ -482,7 +482,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
               wiki={props.isDm ? wiki : null}
               links={links}
               dictionary={dictionary}
-              onCancel={() => setEditing(null)}
+              onCancel={unsaved.leave}
               onSave={async (input, previous, personLinks) => {
                 // The DM automat may have moved hidden links since the form opened: the same entry, only stored anew
                 const now = previous ? graph.byId.get(previous.id) : undefined;

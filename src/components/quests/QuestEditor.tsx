@@ -263,7 +263,7 @@ export default function QuestEditor(props: QuestEditorProps) {
   const index = STEPS.indexOf(step);
   const following = STEPS[index + 1];
   const before = STEPS[index - 1];
-  // Enter in a field never releases a quest that is still being written
+  // Enter in a field or on a choice never releases a quest that is still being written: only the button does
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     if (!drafted) save(status);
@@ -273,7 +273,7 @@ export default function QuestEditor(props: QuestEditorProps) {
         setError(null);
         go(following);
       }
-    } else save('offered');
+    }
   };
 
   /** Chosen, but not among the boxes: they stay chosen, so the form says so */
@@ -482,9 +482,15 @@ export default function QuestEditor(props: QuestEditorProps) {
             {f.saveDraft}
           </Button>
         )}
-        <Button type="submit" variant="primary" className={before ? 'max-sm:flex-1' : 'max-sm:w-full'} busy={props.busy}>
-          {!drafted ? f.save : following === 'goals' || following === 'paper' ? f.next[following] : f.release}
-        </Button>
+        {drafted && !following ? (
+          <Button key="release" type="button" variant="primary" className={before ? 'max-sm:flex-1' : 'max-sm:w-full'} onClick={() => save('offered')} busy={props.busy}>
+            {f.release}
+          </Button>
+        ) : (
+          <Button key="next" type="submit" variant="primary" className={before ? 'max-sm:flex-1' : 'max-sm:w-full'} busy={props.busy}>
+            {drafted && (following === 'goals' || following === 'paper') ? f.next[following] : f.save}
+          </Button>
+        )}
       </div>
     </form>
     {props.newBoard && boardDialog && (

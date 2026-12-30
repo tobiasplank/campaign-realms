@@ -339,6 +339,14 @@
   transition: background-color 150ms;
 }
 
+.realm-btn--primary.realm-btn--wraps {
+  /* Names of any length stay upon the paint */
+  max-width: 100%;
+  padding-block: 0.375rem 0.5rem;
+  white-space: normal;
+  text-wrap: balance;
+}
+
 .realm-btn--primary.realm-btn--sm {
   min-height: 2.75rem;
   padding: 0 1.5rem 1px;

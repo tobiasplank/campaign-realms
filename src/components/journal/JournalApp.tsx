@@ -21,6 +21,7 @@ import { later } from '../base/Later';
 import PictureRow from '../base/PictureRow';
 import { LoadingNote } from '../base/Placeholder';
 import { useBackStep } from '../base/useBackStep';
+import { useUnsaved } from '../base/useUnsaved';
 import SearchField from '../base/SearchField';
 import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
@@ -48,6 +49,7 @@ import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/campaign';
 import '../../i18n/parts/codex';
 import '../../i18n/parts/identity';
+import '../../i18n/parts/base';
 import '../../i18n/parts/journal';
 import '../../i18n/parts/world';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -62,6 +64,7 @@ import { showFailure, showToast } from '../../lib/ui/toast';
 import '../../styles/campaign.css';
 import '../../styles/writing.css';
 import { matchesJournalQuery } from '../../lib/journal/entry';
+import { rowText } from '../../lib/journal/rowText';
 import {
   deleteJournalContent,
   deletePrivateEntry,
@@ -221,11 +224,9 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
       row?.scrollIntoView({ block: 'center' });
     }
   }, [opened, wide]);
+  const unsaved = useUnsaved(editing, () => setEditing(null), dictionary.ui.close);
   useBackStep((opened !== null && !wide) || editing !== null, () => {
-    if (editing !== null) {
-      setEditing(null);
-      return opened !== null && !wide;
-    }
+    if (editing !== null) return unsaved.leave() || (opened !== null && !wide);
     setOpened(null);
     return false;
   });
@@ -495,12 +496,22 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
           id: entry.id,
           name: entry.payload.title,
           detail: partyDetail(entry),
-          text: resolveVeils(entry.payload.text, passagesOf(fragments.get(entry.id)), entry.payload.veils, dictionary.secretPassages.veilLabel),
+          text: rowText(entry.payload, fragments.get(entry.id), dictionary.secretPassages.veilLabel),
           more: commentsOf(entry.id).length > 0 ? comments(commentsOf(entry.id).length) : null,
         }))
       : tab === 'private'
         ? filteredPrivate.map((entry) => ({ id: entry.id, name: privateTitle(entry), detail: shortDay(entry.createdAt, props.lang), text: entry.payload.text, more: null }))
-        : sessions.map((session) => ({ id: session.id, name: shortDay(session.startedAt, props.lang), detail: sessionTime(session), text: reportOf(session.id)?.payload.text ?? '', more: entriesOf(session.id).length > 0 ? inside(entriesOf(session.id).length) : null }));
+        : sessions.map((session) => {
+            const report = reportOf(session.id);
+            const written = entriesOf(session.id).length;
+            return {
+              id: session.id,
+              name: shortDay(session.startedAt, props.lang),
+              detail: sessionTime(session),
+              text: report ? rowText(report.payload, fragments.get(report.id), dictionary.secretPassages.veilLabel) : '',
+              more: written > 0 ? inside(written) : null,
+            };
+          });
   // Beside the list always something is open; on narrow screens only what was chosen
   const shown = opened && (rows.some((row) => row.id === opened) || !wide) ? opened : wide ? (rows[0]?.id ?? null) : null;
   const pick = (next: JournalTab) => {
@@ -519,7 +530,8 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
   if (editing)
     return (
       <MentionProvider value={mentions}>
-    <JournalForm
+        <div {...unsaved.watch}>
+        <JournalForm
           key={`${editing.kind}:${editing.entry?.id ?? 'new'}:${editing.kind === 'report' ? editing.sessionId : ''}`}
           t={t}
           dictionary={dictionary}
@@ -538,7 +550,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
           worldCreate={props.isDm ? { campaignId: props.campaignId, keys, identity, onCreated: world.reload } : undefined}
           sessionOptions={sessions.map((session) => ({ value: session.id, label: shortDay(session.startedAt, props.lang) }))}
           defaultSessionId={sessions.find((session) => !session.endedAt)?.id ?? null}
-          onCancel={() => setEditing(null)}
+          onCancel={unsaved.leave}
           secrets={
             props.isDm && editing.kind !== 'private'
               ? {
@@ -571,6 +583,8 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
             setOpened(saved);
           }}
         />
+        </div>
+        {unsaved.question}
       </MentionProvider>
     );
 
