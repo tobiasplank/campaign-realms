@@ -688,7 +688,7 @@ function Review({
             countsWear={false}
             restsForPlayer={spellsAfterRest}
             companionAction={assign || undefined}
-            portrait={<PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="realm-doll__image" tall />}
+            portrait={<PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} tall />}
             name={name}
             head={head}
             afterHead={

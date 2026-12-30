@@ -13,6 +13,7 @@ import '../../../i18n/parts/spellbook';
 import { SPELL_SCHOOLS } from '../../../lib/srd/schema';
 import { formatMessage } from '../../../lib/ui/format';
 import { SPELL_FLAGS, SPELL_SORTS, emptySpellFilter, filterActive, type SpellFilter, type SpellFlag } from './spellFilters';
+import '../../../styles/sheet.css';
 
 interface SpellFilterBarProps {
   filter: SpellFilter;
@@ -31,7 +32,7 @@ export default function SpellFilterBar({ filter, onChange, dictionary, levels, f
   const toggle = (flag: SpellFlag) => onChange({ ...filter, flags: filter.flags.includes(flag) ? filter.flags.filter((other) => other !== flag) : [...filter.flags, flag] });
   const set = filter.flags.length + (filter.school === 'all' ? 0 : 1);
   const word = (key: string, label: string, pressed: boolean, onClick: () => void) => (
-    <button key={key} type="button" className={`realm-spell-word${pressed ? ' realm-chosen' : ''}`} aria-pressed={pressed} onClick={onClick}>
+    <button key={key} type="button" className={`realm-sheet-word${pressed ? ' realm-chosen' : ''}`} aria-pressed={pressed} onClick={onClick}>
       {label}
     </button>
   );

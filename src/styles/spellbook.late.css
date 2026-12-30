@@ -75,28 +75,6 @@
   }
 }
 
-/* A level or a property to filter by: a word, the chosen one with a stroke */
-.realm-spell-word {
-  position: relative;
-  min-height: 2.75rem;
-  font-size: var(--text-xs);
-  color: var(--realm-ink-soft);
-  cursor: pointer;
-}
-
-.realm-spell-word:hover,
-.realm-spell-word.realm-chosen {
-  color: var(--realm-ink);
-}
-
-.realm-spell-word.realm-chosen {
-  font-weight: 700;
-}
-
-.realm-spell-word:focus-visible {
-  outline: 2.5px solid var(--realm-lamp);
-}
-
 .realm-spell-way {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

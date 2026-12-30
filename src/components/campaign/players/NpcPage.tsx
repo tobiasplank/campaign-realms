@@ -421,7 +421,7 @@ function NpcView({
         />
       ),
     },
-    portrait: <PortraitImage portrait={portrait} art={art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="realm-doll__image" tall />,
+    portrait: <PortraitImage portrait={portrait} art={art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} tall />,
     top: (saving) => (
       <div className="realm-sheet-back flex items-center justify-between gap-3">
         {back}

@@ -1,33 +1,27 @@
 /**
- * Items of the inventory tab (phase F2): as cards (B3) with a kind symbol,
- * the border and label follow the rarity, the card names kind, grip and the
- * item condition; or as a packing list grouped by kind (B2). Search, kind
- * chips (with "magic"), the sort (A–Z or rarity) and the view toggle sit
- * above. Cards with a rules item can be dragged onto the paper doll.
+ * Items of the inventory tab (redesign, stage 6): one painted row each with
+ * picture, name, what it does and where it is (worn, packed). Words filter by
+ * kind, the menu beside them sorts and switches to a short list without
+ * pictures. A row opens the item's window and can be dragged onto a slot, a
+ * container or the portrait. Long lists show their first rows.
  */
-import { InfoMarker } from './InfoDot';
-import ConditionRing from './ConditionRing';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import type { conditionLevel } from '../../../lib/items/conditions';
 import { KIND_ICONS } from './itemIcons';
 import ItemSymbol from './ItemSymbol';
 import type { SrdImage } from '../../../lib/srd/overrides';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import ActionMenu, { type ActionMenuItem } from '../../base/ActionMenu';
-import Icon from '../../base/Icon';
+import ActionMenu from '../../base/ActionMenu';
+import Button from '../../base/Button';
 import SearchField from '../../base/SearchField';
-import SelectField from '../../base/SelectField';
-import SegmentedControl from '../../base/SegmentedControl';
-import Tag from '../../base/Tag';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/vocabulary';
-import { CARD_KINDS, CARD_STATES, DEFAULT_CARD_QUERY, filterCards, type CardFacts, type CardKind, type CardQuery } from '../../../lib/items/cards';
-import type { Handedness, WornItem } from '../../../lib/play/equipment';
+import { CARD_KINDS, CARD_SORTS, DEFAULT_CARD_QUERY, filterCards, type CardFacts, type CardQuery } from '../../../lib/items/cards';
+import type { WornItem } from '../../../lib/play/equipment';
 import { formatMessage } from '../../../lib/ui/format';
 import { DRAG_TYPE } from '../../play/itemDrag';
-import '../../../styles/play.css';
 import '../../../styles/sheet.css';
 
 export interface ItemCard extends CardFacts {
@@ -35,20 +29,18 @@ export interface ItemCard extends CardFacts {
   line: WornItem | null;
   /** Picture of an SRD item (`entryImage`) */
   image?: SrdImage | null;
-  handed: Handedness | null;
+  /** What it does ("2d4+2 hit points"), otherwise its kind and grip */
+  effect: string;
   /** Name of the condition stage; `unusable` when it can't be used */
   condition: string | null;
   unusable: boolean;
-  /** Name of the slot it is worn in */
-  wornIn: string | null;
-  canRepair: boolean;
+  /** Where it is, as far as it isn't loose: worn, in which container */
+  places: readonly string[];
   /** Length, liquid and weight of the line ("100 ft · 10 lb") */
   amount: string | null;
-  /** Counted by length (rope): no "2x" before the name */
+  /** Counted by length (rope): no count */
   measured?: boolean;
-  /** Uses left before the next condition stage (item condition house rule) */
-  durability?: { left: number; total: number } | null;
-  /** Condition ring (item condition house rule); null without conditions or wear */
+  /** Condition as a stroke below the picture (house rule); null without conditions or wear */
   level?: ReturnType<typeof conditionLevel>;
   /** Requires Attunement: whether the character is attuned to it (null: no Attunement needed or not tracked) */
   attuned?: boolean | null;
@@ -56,11 +48,11 @@ export interface ItemCard extends CardFacts {
   alias?: React.ReactNode;
 }
 
-/** Rules items and text items show their details on a click */
-const opens = (card: ItemCard) => card.line !== null || card.kind === 'text';
-
 type ItemView = 'cards' | 'list';
 const VIEW_KEY = 'realm-inventory-view';
+/** Rows shown before "Show all"; a few more than that show at once */
+const FIRST_ROWS = 7;
+const SPARE_ROWS = 2;
 
 interface ItemCardsProps {
   cards: readonly ItemCard[];
@@ -70,21 +62,21 @@ interface ItemCardsProps {
   onDragStart: (line: WornItem) => void;
   onDragEnd: () => void;
   onDetails: (card: ItemCard) => void;
-  onRepair: (card: ItemCard) => void;
-  /** Takes items of a card away (players remove their own); without it the card has no count control */
-  onRemove?: (card: ItemCard, count: number) => void;
-  /** Offer the worn/carried filter; off when worn items live in the paper doll slots instead of the cards */
-  stateFilter?: boolean;
-  /** List items before the cards, e.g. requests that wait for a DM role */
+  /** List items before the rows, e.g. requests that wait for a DM role */
   extra?: React.ReactNode;
 }
 
-export default function ItemCards({ cards, dictionary, lang, draggable, onDragStart, onDragEnd, onDetails, onRepair, onRemove, stateFilter = true, extra }: ItemCardsProps) {
+/** The condition as a stroke, from red over yellow to green */
+export function WearStroke({ level }: { level: NonNullable<ItemCard['level']> }) {
+  const share = Math.round(level.fraction * 100);
+  return <span className="realm-weapon-card__wear" data-kind={level.kind} style={{ '--cond-fill': `${share}%`, '--need-level': level.kind === 'worn' ? share : 100 } as CSSProperties} aria-hidden="true" />;
+}
+
+export default function ItemCards({ cards, dictionary, lang, draggable, onDragStart, onDragEnd, onDetails, extra }: ItemCardsProps) {
   const t = dictionary.characters.equipment;
-  const rarities = dictionary.vocabulary.rarities;
-  const rarityName = (rarity: ItemCard['rarity']) => (rarity === 'mundane' ? t.mundane : rarities[rarity]);
   const [query, setQuery] = useState<CardQuery>(DEFAULT_CARD_QUERY);
   const [magic, setMagic] = useState(false);
+  const [all, setAll] = useState(false);
   const [view, setView] = useState<ItemView>('cards');
   // The chosen view is kept per browser
   useEffect(() => {
@@ -96,67 +88,54 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
     window.localStorage.setItem(VIEW_KEY, next);
   };
   const set = <K extends keyof CardQuery>(key: K, value: CardQuery[K]) => setQuery((current) => ({ ...current, [key]: value }));
-  const shown = useMemo(() => filterCards(cards, query, lang).filter((card) => !magic || card.rarity !== 'mundane'), [cards, query, lang, magic]);
-  // Only kinds the character holds get a chip
+  const matching = useMemo(() => filterCards(cards, query, lang).filter((card) => !magic || card.rarity !== 'mundane'), [cards, query, lang, magic]);
+  const shown = all || matching.length <= FIRST_ROWS + SPARE_ROWS ? matching : matching.slice(0, FIRST_ROWS);
+  // Only kinds the character holds get a word
   const heldKinds = CARD_KINDS.filter((kind) => cards.some((card) => card.kind === kind));
   const hasMagic = cards.some((card) => card.rarity !== 'mundane');
-  const chip = (pressed: boolean, label: string, onClick: () => void, key: string) => (
-    <button key={key} type="button" className="realm-filter-chip" aria-pressed={pressed} onClick={onClick}>
+  const word = (pressed: boolean, label: string, onClick: () => void, key: string) => (
+    <button key={key} type="button" className={`realm-sheet-word${pressed ? ' realm-chosen' : ''}`} aria-pressed={pressed} onClick={onClick}>
       {label}
     </button>
   );
 
   return (
-    <div className="realm-items space-y-3">
-      <div className="flex flex-wrap items-end gap-2">
-        <SearchField label={t.search} hideLabel value={query.text} onChange={(text) => set('text', text)} placeholder={t.search} clearLabel={dictionary.ui.clearSearch} className="flex-1 min-w-52" />
-        {stateFilter && <SelectField label={t.filterState} value={query.state} onChange={(state) => set('state', state)} options={CARD_STATES.map((state) => ({ value: state, label: t.states[state] }))} className="w-36" />}
-        <SegmentedControl<'name' | 'rarity'>
-          label={t.sort}
-          value={query.sort === 'rarity' ? 'rarity' : 'name'}
-          onChange={(sort) => set('sort', sort)}
-          options={[
-            { value: 'name', label: t.sortAz },
-            { value: 'rarity', label: t.sorts.rarity },
-          ]}
-        />
-        <SegmentedControl<ItemView>
-          label={t.view}
-          value={view}
-          onChange={changeView}
-          options={[
-            { value: 'cards', label: t.views.cards },
-            { value: 'list', label: t.views.list },
-          ]}
-        />
-      </div>
-      {(heldKinds.length > 1 || hasMagic) && (
-        <div className="realm-filter-row" role="group" aria-label={t.filterKind}>
-          {chip(query.kind === 'all' && !magic, t.all, () => {
+    <div>
+      <SearchField label={t.search} hideLabel value={query.text} onChange={(text) => set('text', text)} placeholder={t.search} clearLabel={dictionary.ui.clearSearch} />
+      <div className="flex items-center gap-3">
+        <div className="realm-item-words" role="group" aria-label={t.filterKind}>
+          {word(query.kind === 'all' && !magic, t.all, () => {
             set('kind', 'all');
             setMagic(false);
           }, 'all')}
-          {hasMagic && chip(magic, t.chips.magic, () => setMagic((on) => !on), 'magic')}
-          {heldKinds.map((kind) => chip(query.kind === kind, t.chips[kind], () => set('kind', query.kind === kind ? 'all' : kind), kind))}
+          {hasMagic && word(magic, t.chips.magic, () => setMagic((on) => !on), 'magic')}
+          {heldKinds.length > 1 && heldKinds.map((kind) => word(query.kind === kind, t.chips[kind], () => set('kind', query.kind === kind ? 'all' : kind), kind))}
         </div>
-      )}
-      <div className="realm-items__scroll">
-      {extra && <ul className="realm-item-grid mb-3">{extra}</ul>}
-      {shown.length === 0 ? (
+        <ActionMenu
+          label={t.order}
+          trigger={{ icon: 'list', className: 'realm-btn realm-btn--icon' }}
+          heading={t.sort}
+          items={[
+            ...CARD_SORTS.map((sort) => ({ id: sort, label: t.sorts[sort], selected: query.sort === sort, onSelect: () => set('sort', sort) })),
+            ...(['cards', 'list'] as const).map((option, index) => ({ id: option, label: t.views[option], selected: view === option, separated: index === 0, onSelect: () => changeView(option) })),
+            { id: 'worn', label: t.onlyWorn, selected: query.state === 'worn', separated: true, onSelect: () => set('state', query.state === 'worn' ? 'all' : 'worn') },
+          ]}
+        />
+      </div>
+      {matching.length === 0 && !extra ? (
         <p className="py-6 text-center text-xs text-fg-muted">{t.noMatches}</p>
-      ) : view === 'list' ? (
-        <PackingList cards={shown} dictionary={dictionary} rarityName={rarityName} onDetails={onDetails} onRepair={onRepair} />
       ) : (
-        <ul className="realm-item-grid">
+        <ul className="realm-surface realm-list-rule px-3 py-1" data-item-view={view}>
+          {extra}
           {shown.map((card) => {
             const dragOk = draggable && card.line !== null;
+            const kinds = [card.effect, card.condition, card.attuned === true ? t.attunedShort : null].filter(Boolean).join(', ');
+            const count = card.quantity > 1 && !card.measured ? formatMessage(t.pieces, { count: card.quantity }) : null;
             return (
               <li
                 key={card.key}
-                className={`realm-item-card${card.unusable ? ' realm-unusable' : ''}`}
                 data-entry={card.line?.ref}
-                data-rarity={card.rarity}
-                data-worn={card.worn || undefined}
+                className={card.unusable ? 'realm-unusable' : undefined}
                 draggable={dragOk || undefined}
                 onDragStart={
                   dragOk
@@ -169,211 +148,44 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
                 }
                 onDragEnd={dragOk ? onDragEnd : undefined}
               >
-                {/* The rarity takes its own line where the name would have no room beside it */}
-                <div className={`flex items-start justify-between gap-2 ${card.rarity === 'mundane' ? '' : 'flex-wrap'}`}>
-                  {card.level ? (
-                    <ConditionRing level={card.level} image={card.image} icon={KIND_ICONS[card.kind]} label={card.condition ? formatMessage(dictionary.itemConditions.stageHouseRule, { stage: card.condition }) : undefined} />
-                  ) : (
-                    <ItemSymbol image={card.image} icon={KIND_ICONS[card.kind]} className="realm-item-card__icon" />
-                  )}
-                  <p className={`flex-1 break-words text-sm font-semibold text-fg ${card.rarity === 'mundane' ? 'min-w-0' : 'min-w-28'}`}>
-                    {card.quantity > 1 && !card.measured && <span className="mr-1.5 font-mono text-fg-muted">{card.quantity}×</span>}
-                    {opens(card) ? (
-                      // Covers the whole card (::after): one click anywhere shows the details
-                      <button type="button" className="realm-item-card__open" aria-haspopup="dialog" onClick={() => onDetails(card)}>
-                        {card.name}
-                      </button>
-                    ) : (
-                      card.name
-                    )}
-                    {card.alias}
-                  </p>
-                  {card.rarity === 'mundane' ? (
-                    <span className="sr-only">{rarityName(card.rarity)}</span>
-                  ) : (
-                    <span className="realm-item-card__rarity">{rarityName(card.rarity)}</span>
-                  )}
-                  {opens(card) && <InfoMarker className="realm-info-dot--slide -mr-1 -mt-0.5" />}
-                </div>
-                <p className="text-2xs text-fg-muted">
-                  {[t.kinds[card.kind], card.handed ? t.handed[card.handed] : null].filter(Boolean).join(' · ')}
-                  {card.condition && (
-                    <span className={card.unusable ? 'text-danger' : undefined}>
-                      {' · '}
-                      <span className="sr-only">{dictionary.itemConditions.condition}: </span>
-                      {card.condition}
-                    </span>
-                  )}
-                  {card.amount && ` · ${card.amount}`}
-                </p>
-                {card.kind === 'text' && <Tag className="self-start">{t.textItems.tag}</Tag>}
-                {card.attuned === true && (
-                  <p className="flex items-center gap-1 text-2xs text-accent">
-                    <Icon name="sparkles" />
-                    {t.attunement.attuned}
-                  </p>
-                )}
-                {card.attuned === false && <p className="text-2xs text-warning">{t.attunement.notAttuned}</p>}
-                {card.durability && (
-                  <p className={`text-2xs ${card.durability.left <= card.durability.total / 5 ? 'text-warning' : 'text-fg-faint'}`}>
-                    {formatMessage(t.durabilityText, { left: card.durability.left, total: card.durability.total })}
-                  </p>
-                )}
-                {onRemove && opens(card) && <CountControl card={card} onRemove={onRemove} dictionary={dictionary} />}
-                <div className="mt-auto flex flex-wrap items-center gap-3 pt-1">
-                  {card.wornIn && (
-                    <span className="flex items-center gap-1 text-2xs text-accent">
-                      <Icon name="shield-check" />
-                      {formatMessage(t.wornIn, { slot: card.wornIn })}
-                    </span>
-                  )}
-                  <span className="ml-auto flex items-center gap-3">
-                    {card.canRepair && (
-                      <button type="button" className="realm-details-link realm-item-card__action" aria-haspopup="dialog" onClick={() => onRepair(card)}>
-                        <Icon name="wrench" />
-                        {dictionary.itemConditions.repair}
-                      </button>
-                    )}
+                <button type="button" className="realm-sheet-hand" aria-haspopup="dialog" onClick={() => onDetails(card)}>
+                  <span className="realm-item-picture">
+                    <ItemSymbol image={card.image} icon={KIND_ICONS[card.kind]} className="realm-item-picture__frame" />
+                    {card.level && <WearStroke level={card.level} />}
                   </span>
-                </div>
+                  <span className="min-w-0">
+                    <span className="block break-words font-serif text-lg leading-tight font-semibold text-heading">
+                      {card.name}
+                      {card.alias}
+                    </span>
+                    <span className="block text-xs leading-snug text-fg">
+                      {card.rarity !== 'mundane' && (
+                        <>
+                          <span className="realm-rarity-name" data-rarity={card.rarity}>
+                            {dictionary.vocabulary.rarities[card.rarity]}
+                          </span>
+                          {', '}
+                        </>
+                      )}
+                      {kinds}
+                    </span>
+                    <span className="block text-2xs leading-snug text-fg-muted">{[count, ...card.places, card.amount].filter(Boolean).join(', ')}</span>
+                    {card.attuned === false && <span className="block text-2xs leading-snug text-warning">{t.attunement.notAttuned}</span>}
+                  </span>
+                </button>
               </li>
             );
           })}
         </ul>
       )}
-      </div>
-    </div>
-  );
-}
-
-/** Packing list (B2): a table grouped by kind under a gold rule; symbol, name with rarity, kind, count, amount and a three-dot menu per line */
-function PackingList({
-  cards,
-  dictionary,
-  rarityName,
-  onDetails,
-  onRepair,
-}: {
-  cards: readonly ItemCard[];
-  dictionary: TranslationDictionary;
-  rarityName: (rarity: ItemCard['rarity']) => string;
-  onDetails: (card: ItemCard) => void;
-  onRepair: (card: ItemCard) => void;
-}) {
-  const t = dictionary.characters.equipment;
-  const groups = CARD_KINDS.map((kind) => [kind, cards.filter((card) => card.kind === kind)] as [CardKind, ItemCard[]]).filter(([, list]) => list.length > 0);
-  const actions = (card: ItemCard): ActionMenuItem[] => [
-    ...(opens(card) ? [{ id: 'details', label: dictionary.ui.details, icon: 'info' as const, onSelect: () => onDetails(card) }] : []),
-    ...(card.canRepair ? [{ id: 'repair', label: dictionary.itemConditions.repair, icon: 'wrench' as const, onSelect: () => onRepair(card) }] : []),
-  ];
-  return (
-    <div className="realm-pack-list">
-      {groups.map(([kind, list]) => (
-        <section key={kind} className="realm-pack-list__group">
-          <h4 className="realm-pack-list__heading">
-            {t.chips[kind]}
-            <span className="realm-num text-fg-faint">{list.length}</span>
-          </h4>
-          <ul>
-            {list.map((card) => {
-              const menu = actions(card);
-              return (
-                <li key={card.key} className={`realm-pack-list__row${card.unusable ? ' realm-unusable' : ''}`} data-rarity={card.rarity} data-worn={card.worn || undefined}>
-                  <ItemSymbol image={card.image} icon={KIND_ICONS[card.kind]} className="realm-item-card__icon realm-pack-list__icon" />
-                  <span className="realm-pack-list__main">
-                    {opens(card) ? (
-                      <button type="button" className="realm-pack-list__name" aria-haspopup="dialog" onClick={() => onDetails(card)}>
-                        {card.name}
-                      </button>
-                    ) : (
-                      <span className="realm-pack-list__name">{card.name}</span>
-                    )}
-                    {card.alias}
-                    {card.rarity === 'mundane' ? (
-                      <span className="sr-only">{rarityName(card.rarity)}</span>
-                    ) : (
-                      <span className="realm-pack-list__rarity">{rarityName(card.rarity)}</span>
-                    )}
-                    {card.wornIn && (
-                      <span className="realm-pack-list__worn" title={formatMessage(t.wornIn, { slot: card.wornIn })}>
-                        <Icon name="shield-check" />
-                        <span className="sr-only">{formatMessage(t.wornIn, { slot: card.wornIn })}</span>
-                      </span>
-                    )}
-                    {card.attuned === true && <Icon name="sparkles" className="text-accent" label={t.attunement.attuned} />}
-                  </span>
-                  <span className="realm-pack-list__type">
-                    {[t.kinds[card.kind], card.handed ? t.handed[card.handed] : null].filter(Boolean).join(' · ')}
-                    {card.condition && <span className={card.unusable ? 'text-danger' : undefined}>{` · ${card.condition}`}</span>}
-                  </span>
-                  <span className="realm-pack-list__qty realm-num">{card.measured ? '' : `${card.quantity}×`}</span>
-                  <span className="realm-pack-list__amount realm-num">{card.amount ?? ''}</span>
-                  <span className="realm-pack-list__menu">{menu.length > 0 && <ActionMenu label={formatMessage(t.itemActions, { item: card.name })} items={menu} />}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ))}
-    </div>
-  );
-}
-
-/**
- * Count of a card, shown on hover (or focus) at the bottom right: minus,
- * the count and plus. Lowering it takes items away once the pointer or focus
- * leaves the card, or on Enter; plus only goes back up to what is held,
- * since only DM roles add items.
- */
-function CountControl({ card, onRemove, dictionary }: { card: ItemCard; onRemove: (card: ItemCard, count: number) => void; dictionary: TranslationDictionary }) {
-  const t = dictionary.characters.equipment;
-  const [draft, setDraft] = useState<number | null>(null);
-  const shown = draft ?? card.quantity;
-  const set = (next: number) => setDraft(Math.max(0, Math.min(card.quantity, Math.round(next))));
-  const commit = () => {
-    if (draft !== null && draft < card.quantity) onRemove(card, card.quantity - draft);
-    setDraft(null);
-  };
-  const wrap = useRef<HTMLDivElement>(null);
-  // Leaving the card (pointer or focus) applies the new count
-  useEffect(() => {
-    const item = wrap.current?.closest('.realm-item-card');
-    if (!item || draft === null) return;
-    const onLeave = () => commit();
-    const onFocusOut = (event: Event) => {
-      const next = (event as FocusEvent).relatedTarget;
-      if (!(next instanceof Node) || !item.contains(next)) commit();
-    };
-    item.addEventListener('mouseleave', onLeave);
-    item.addEventListener('focusout', onFocusOut);
-    return () => {
-      item.removeEventListener('mouseleave', onLeave);
-      item.removeEventListener('focusout', onFocusOut);
-    };
-  });
-  const label = formatMessage(t.countOf, { item: card.name });
-  return (
-    <div ref={wrap} className="realm-item-count" data-changed={draft !== null && draft !== card.quantity ? true : undefined}>
-      <button type="button" className="realm-item-count__step" onClick={() => set(shown - 1)} disabled={shown <= 0} aria-label={t.countLess} title={t.countLess}>
-        <Icon name="minus" />
-      </button>
-      <input
-        type="number"
-        inputMode="numeric"
-        className="realm-item-count__input"
-        min={0}
-        max={card.quantity}
-        value={shown}
-        aria-label={label}
-        onChange={(event) => set(Number(event.target.value) || 0)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') commit();
-          if (event.key === 'Escape') setDraft(null);
-        }}
-      />
-      <button type="button" className="realm-item-count__step" onClick={() => set(shown + 1)} disabled={shown >= card.quantity} aria-label={t.countMore} title={shown >= card.quantity ? t.countAddHint : t.countMore}>
-        <Icon name="plus" />
-      </button>
+      {shown.length < matching.length && (
+        <div className="mt-1 text-center">
+          {/* "At hand" opens the rest when it leads to an item further down */}
+          <Button variant="ghost" data-more-entries={matching.slice(shown.length).flatMap((card) => card.line?.ref ?? []).join(' ')} onClick={() => setAll(true)}>
+            {formatMessage(t.showAll, { count: matching.length })}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

@@ -563,7 +563,7 @@ function View({
               spellbookEdit={spellbookEdit}
               spellsAfterRest={campaign?.spellsAfterRest}
               inventory={inventory}
-              portrait={<PortraitImage portrait={opened.card?.portrait ?? null} art={opened.card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="realm-doll__image" tall />}
+              portrait={<PortraitImage portrait={opened.card?.portrait ?? null} art={opened.card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} tall />}
               name={name}
               head={head}
               afterHead={notices}

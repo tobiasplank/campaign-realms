@@ -777,76 +777,6 @@ button.realm-pip:hover::before {
   outline-offset: 3px;
 }
 
-/* Small values as capsules with a ringed icon */
-.realm-capsule {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  width: 100%;
-  min-width: 0;
-  height: 100%;
-  padding: 0 1rem 0 0.45rem;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--color-gold) 28%, var(--realm-border-subtle));
-  background: var(--realm-bg-sunken);
-  text-align: left;
-}
-
-.realm-capsule__icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 2.6rem;
-  height: 2.6rem;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--color-gold) 55%, transparent);
-  color: var(--color-gold);
-  font-size: 1.15rem;
-}
-
-.realm-capsule__value {
-  display: block;
-  font-size: 1.25rem;
-  font-weight: 700;
-  line-height: 1.1;
-  color: var(--color-heading);
-}
-
-.realm-capsule__label {
-  display: block;
-  overflow: hidden;
-  font-size: 0.72rem;
-  color: var(--color-fg-muted);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.realm-capsule--action {
-  cursor: pointer;
-  transition: border-color 120ms, background 120ms;
-}
-
-.realm-capsule--action:hover {
-  border-color: var(--realm-border-accent-strong);
-  background: var(--realm-bg-card-hover);
-}
-
-.realm-capsule--action:focus-visible {
-  outline: 2px solid var(--realm-border-accent-strong);
-  outline-offset: 2px;
-}
-
-@media (max-width: 639px) {
-  .realm-capsule {
-    padding-right: 0.6rem;
-  }
-  .realm-capsule__icon {
-    width: 2.1rem;
-    height: 2.1rem;
-  }
-}
-
 /* Coins as stacks in their metal (CoinStacks, phase F2) */
 .realm-coin-stacks {
   display: flex;
@@ -898,4 +828,14 @@ button.realm-pip:hover::before {
   syntax: '<percentage>';
   inherits: true;
   initial-value: 0%;
+}
+
+/* A coin in its metal beside its number (PurseView.tsx) */
+.realm-coin-disc {
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 2px solid color-mix(in srgb, currentColor 60%, black);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, currentColor 60%, white), currentColor 60%, color-mix(in srgb, currentColor 75%, black));
 }

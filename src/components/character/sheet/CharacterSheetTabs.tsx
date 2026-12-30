@@ -224,6 +224,8 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
     const look = () => {
       const card = panels.current?.querySelector<HTMLElement>(`[data-entry="${CSS.escape(entry)}"]`);
       if (!card) {
+        // Further down in a list that shows only its first rows
+        panels.current?.querySelector<HTMLElement>(`[data-more-entries~="${CSS.escape(entry)}"]`)?.click();
         if (--tries > 0) window.setTimeout(look, 100);
         return;
       }

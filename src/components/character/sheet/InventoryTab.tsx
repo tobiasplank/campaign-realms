@@ -1,11 +1,8 @@
 /**
- * "Inventory" tab in two parts.
- *
- * - Coins: one currency at a time (picker) and exchanging coins.
- * - Trades: open offers and negotiations right away, and a button that starts
- *   a trade or gift (TradeDialog).
- * - Equipment: the paper doll (worn items, drag and drop, consumables on the
- *   portrait) above the items as cards with search, filters and sorts.
+ * "Inventory" tab (redesign, stage 6): what the character wears, its coins
+ * with trades, load and supplies on one side, its items, containers and
+ * papers on the other. What can be done with an item stands in its window
+ * (ItemWindow); dragging does the same on a computer, also onto the portrait.
  *
  * In a campaign, gold and items DM roles gave or took (inventory ledger,
  * phase P2c) are added to the starting equipment. DM roles change coins and
@@ -15,16 +12,9 @@ import { durabilityOf } from '../../../lib/rules/srd521/durability';
 import { useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import ActionMenu from '../../base/ActionMenu';
 import Button from '../../base/Button';
-import DetailDrawer from '../../base/DetailDrawer';
-import { AiStageTag } from '../../campaign/assistant/AiTag';
-import Dialog from '../../base/Dialog';
 import { later } from '../../base/Later';
 import { uuidV7 } from '../../../lib/crypto/campaignContent';
-import Icon from '../../base/Icon';
-import RulesText from '../../base/RulesText';
-import SearchField from '../../base/SearchField';
 import type { TranslationDictionary } from '../../../i18n/en';
-import '../../../i18n/parts/aiMark';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/supplies';
@@ -35,7 +25,7 @@ import '../../../i18n/parts/trades';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
-import { ATTUNEMENT_MAX, nextDose } from '../../../lib/play/state';
+import { nextDose } from '../../../lib/play/state';
 import { canTakeBack, type TakeBack } from './takeBack';
 import type { ToggleCondition } from '../../../lib/play/conditions';
 import { localDice } from '../../../lib/play/dice';
@@ -45,7 +35,6 @@ import { isAlreadyDecided } from '../../../lib/campaign/inventoryStore';
 import { useItemCareContext } from '../useItemCare';
 import RepairDrawer from './RepairDrawer';
 import { itemFacts } from './itemFacts';
-import RarityName from './RarityName';
 import ConditionSetPanel from './ConditionSetPanel';
 import { defaultCurrencyBook } from '../../../lib/campaign/currency';
 import { ExchangeForm } from '../../campaign/currency/CoinPurse';
@@ -54,12 +43,9 @@ import { openItemRequests } from '../../../lib/campaign/itemRequests';
 import type { TextItem } from '../../../lib/campaign/textReplace';
 import { formatPurse } from '../../campaign/currency/labels';
 import { ChosenCoins, CurrencyMenu, useCurrencyChoice } from '../../campaign/currency/PurseView';
-import Tag from '../../base/Tag';
 import { showToast, showUndoToast } from '../../../lib/ui/toast';
 import type { InventoryLedgerView } from '../useInventoryLedger';
-import SrdAvatar from '../../base/SrdAvatar';
 import { entryImage } from '../../../lib/srd/entryImage';
-import { KIND_ICONS } from './itemIcons';
 import { useWearerCheck } from '../wearer';
 import type { RulesLabels } from '../labels';
 import type { Roller } from '../../play/useRoller';
@@ -74,8 +60,8 @@ import { equip, unequip, assumedEquipped, consumeOf, curesOf, dosesOf, EQUIPMENT
 import { slotFor } from '../../../lib/play/slotFor';
 import { assignPack, containersOf, isContainer, packedCount, packItem, packsNow, packWeight, renamePack, unpackItem, type Packs } from '../../../lib/play/packs';
 import { readDragged, useOfferToPortrait } from '../../play/itemDrag';
-import PacksPanel from './PacksPanel';
-import NeedsBars, { FillSlider } from './NeedsBars';
+import PacksPanel, { packName } from './PacksPanel';
+import NeedsBars from './NeedsBars';
 import { carriedWeight, carryingCapacity, COINS_PER_POUND, dailyNeeds, itemLength, itemWeight, liquidOf, PINTS_PER_GALLON, POUNDS_PER_PINT, waterIn } from '../../../lib/items/load';
 import { drink, eat, EMPTY_SUSTENANCE, type Sustenance } from '../../../lib/play/sustenance';
 import { itemCategory, itemUse } from '../../../lib/items/use';
@@ -87,16 +73,17 @@ import TradeDialog, { TradeList } from '../trades/TradeDialog';
 import DmInventoryDialog from './DmInventoryDialog';
 import { SheetPapersContext } from '../../documents/SheetPapers';
 import type { TextItemView } from './TextItems';
-import { formatMeasure } from '../../../lib/ui/units';
-import { StatCapsule } from '../../play/Vitals';
-import '../../../styles/play.css';
+import { formatMeasure, formatUnits } from '../../../lib/ui/units';
+import styles from '../../../styles/inventory.late.css?url';
 import '../../../styles/sheet.css';
+
+export { styles };
 
 // Loaded with the first text item someone opens or writes down
 const TextItems = later(() => import('./TextItems'));
 const SheetDocuments = later(() => import('../../documents/SheetDocuments'), { start: 'seen' });
-// Loaded once a text item was replaced
-// Loaded with the first request for an item
+const ItemWindow = later(() => import('./ItemWindow'));
+const ConsumablesDialog = later(() => import('./ConsumablesDialog'));
 const ItemNotices = later(() => import('./ItemNotices'));
 const WaitingRequests = later(() => import('./WaitingRequests'));
 const AskDialog = later(() => import('./AskDialog'));
@@ -243,14 +230,16 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   );
   const packs = useMemo(() => packsNow(equipment?.packs, containers, heldOfLine), [equipment?.packs, containers, heldOfLine]);
   const savePacks = (next: Packs) => equipment?.onPacks(packsNow(next, containers, heldOfLine));
+  const wornCountOf = (line: WornItem) => EQUIPMENT_SLOTS.filter((slot) => worn[slot]?.ref === line.ref && (worn[slot]?.condition ?? null) === (line.condition ?? null)).length;
   const pack = (key: string, line: DraggedLine) => {
     const held = heldOfLine(line);
-    // From another pack: everything of it there; from a slot: that one; loose: every loose one
+    // From another container: everything of it there; from a slot: that one; from the items: every loose one, or what the other containers hold when none is loose
+    const free = held - wornCountOf(line);
     const quantity = line.from
       ? (packs[line.from]?.items.find((entry) => entry.ref === line.ref && (entry.condition ?? null) === (line.condition ?? null))?.quantity ?? 0)
       : line.fromSlot
         ? 1
-        : held - packedCount(packs, line) - EQUIPMENT_SLOTS.filter((slot) => worn[slot]?.ref === line.ref && (worn[slot]?.condition ?? null) === (line.condition ?? null)).length;
+        : free - packedCount(packs, line) || free;
     if (quantity <= 0) return;
     let next = line.from ? unpackItem(packs, line.from, line, quantity) : packs;
     next = packItem(next, key, line, quantity, held);
@@ -259,7 +248,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     else savePacks(next);
   };
   /** How many of a line are not worn (in a pack or loose) */
-  const looseOf = (line: { ref: string; condition?: string }) => heldOfLine(line) - EQUIPMENT_SLOTS.filter((slot) => worn[slot]?.ref === line.ref && (worn[slot]?.condition ?? null) === (line.condition ?? null)).length;
+  const looseOf = (line: { ref: string; condition?: string }) => heldOfLine(line) - wornCountOf(line);
   /** Puts on what `next` says; answers how to take it back */
   const wear = (next: Equipped): TakeBack | undefined => {
     if (!equipment) return undefined;
@@ -322,55 +311,71 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     const length = itemLength(rules);
     if (length) parts.push(formatMeasure(length * quantity, 'foot', lang));
     const liquid = liquidOf(rules);
-    if (liquid?.capacity) parts.push(formatMessage(e.liquidFill, { pints: formatMeasure(waterIn(ref, quantity, liquid.capacity, equipment?.liquids), 'pint', lang), capacity: formatMeasure(liquid.capacity * quantity, 'pint', lang) }));
+    if (liquid?.capacity) parts.push(formatMessage(e.liquidFill, { pints: formatUnits(waterIn(ref, quantity, liquid.capacity, equipment?.liquids), 'pint', lang), capacity: formatMeasure(liquid.capacity * quantity, 'pint', lang) }));
     else if (liquid?.contains) parts.push(formatMeasure(liquid.contains * quantity, 'pint', lang));
     const water = liquid?.capacity ? waterIn(ref, quantity, liquid.capacity, equipment?.liquids) * POUNDS_PER_PINT : 0;
     parts.push(formatMeasure(itemWeight(rules) * quantity + water, 'pound', lang));
-    return parts.join(' · ');
+    return parts.join(', ');
   };
 
   // Attunement is tracked only where the sheet is played; null for items that need none
   const attunedOf = (ref: string): boolean | null => (equipment && content.get('item', ref)?.data.magic?.attunement ? equipment.attuned.includes(ref) : null);
 
+  const packLabel = (line: { ref: string; condition?: string }) => labelWithCondition({ ...line, quantity: 1 });
+  /** Where pieces of a line are that don't lie loose: worn, in which container; with their number where that isn't all of them */
+  const placesOf = (line: WornItem, among: number): string[] => {
+    const wornCount = heldOfLine(line) - looseOf(line);
+    const lying = containers.flatMap((container) => {
+      const count = packs[container.key]?.items.find((entry) => entry.ref === line.ref && (entry.condition ?? null) === (line.condition ?? null))?.quantity ?? 0;
+      return count > 0 ? [{ count, text: formatMessage(e.inPack, { pack: packName(container, packs[container.key], packLabel) }) }] : [];
+    });
+    return [...(wornCount > 0 && among === heldOfLine(line) ? [{ count: wornCount, text: e.states.worn }] : []), ...lying].map(({ count, text }) => (count < among ? formatMessage(e.someOf, { count, place: text }) : text));
+  };
+  /** The packs with every piece of a line taken out */
+  const looseNow = (line: WornItem): Packs => containers.reduce((next, { key }) => unpackItem(next, key, line, heldOfLine(line)), packs);
+  const looseLines = items.flatMap((entry) => {
+    if (!('ref' in entry)) return [];
+    const quantity = looseOf(entry) - packedCount(packs, entry);
+    return quantity > 0 ? [{ ref: entry.ref, ...(entry.condition ? { condition: entry.condition } : {}), quantity }] : [];
+  });
+
   const cards = items.flatMap((entry): ItemCard[] => {
     if (!('ref' in entry)) {
       return [
-        { key: itemKey(entry), name: entry.name, quantity: entry.quantity, amount: null, kind: 'text', rarity: 'mundane', weight: 0, value: 0, worn: false, line: null, handed: null, condition: null, unusable: false, wornIn: null, canRepair: false },
+        { key: itemKey(entry), name: entry.name, quantity: entry.quantity, amount: null, effect: e.textItems.tag, kind: 'text', rarity: 'mundane', weight: 0, value: 0, worn: false, line: null, condition: null, unusable: false, places: [] },
       ];
     }
     const index = baseIndex.get(entry.ref);
     if (index !== undefined && !visible(searchId.item(index))) return [];
     const rules = content.get('item', entry.ref);
     const slot = wornSlotOf(entry.ref, entry.condition);
-    // Containers show as packs (unless worn, like a Pouch on the belt); packed items inside them
-    if (equipment && isContainer(entry.ref, itemOf) && !slot) return [];
-    // Worn items sit in their slot, packed ones in their pack: the card shows only the rest (two Daggers, one worn: one card)
-    const wornCount = equipment ? EQUIPMENT_SLOTS.filter((other) => worn[other]?.ref === entry.ref && (worn[other]?.condition ?? null) === (entry.condition ?? null)).length : 0;
-    const loose = equipment ? entry.quantity - packedCount(packs, entry) - wornCount : entry.quantity;
-    if (loose <= 0) return [];
+    const handed = handednessOf(rules);
+    const kind = cardKind(entry.ref, rules?.data);
+    const healing = healingOf(rules);
+    const light = itemUse(rules).light;
     return [
       {
         key: `ref:${entry.ref}|${entry.condition ?? ''}`,
         name: labels.entry('item', entry.ref),
-        quantity: loose,
-        kind: cardKind(entry.ref, rules?.data),
+        quantity: entry.quantity,
+        kind,
         image: entryImage(rules),
         rarity: cardRarity(rules?.data),
         weight: itemWeight(rules),
         value: rules?.data.cost ?? 0,
-        // With the paper doll, worn ones are in their slot and the card holds only the rest
-        worn: !equipment && slot !== null,
+        worn: slot !== null,
         line: { ref: entry.ref, ...(entry.condition ? { condition: entry.condition } : {}) },
-        handed: handednessOf(rules),
+        effect: healing
+          ? formatMessage(t.atHandHeals, { dice: localDice(healing, dictionary.characters.rolls) })
+          : light && !light.fuel
+            ? formatMessage(e.lightHours, { hours: number.format(light.hours) })
+            : [e.kinds[kind], handed ? e.handed[handed] : null].filter(Boolean).join(', '),
         condition: conditionName(entry.condition),
         unusable: stages.find((stage) => stage.id === entry.condition)?.unusable ?? false,
         level: ringOf(entry.ref, entry.condition),
-        wornIn: slot && !equipment ? e.slots[slot] : null,
-        amount: amountText(entry.ref, loose, rules),
+        places: placesOf({ ref: entry.ref, ...(entry.condition ? { condition: entry.condition } : {}) }, entry.quantity),
+        amount: amountText(entry.ref, entry.quantity, rules),
         measured: itemLength(rules) !== null,
-        // Damaged items (below the default stage) always offer it: the drawer says what is missing
-        canRepair: !!care && !!entry.condition && needsRepair(entry.ref, entry.condition),
-        durability: care?.durability(entry.ref, entry.condition) ?? null,
         attuned: attunedOf(entry.ref),
         alias: index !== undefined ? <SearchAlias id={searchId.item(index)} /> : undefined,
       },
@@ -513,7 +518,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         label: e.fill.water,
         value: water.pints,
         max: water.full,
-        text: (pints) => formatMessage(e.liquidFill, { pints: formatMeasure(pints, 'pint', lang), capacity: formatMeasure(water.full, 'pint', lang) }),
+        text: (pints) => formatMessage(e.liquidFill, { pints: formatUnits(pints, 'pint', lang), capacity: formatMeasure(water.full, 'pint', lang) }),
         onSet: equipment ? (pints) => equipment.onLife({ liquids: { ...(equipment.liquids ?? {}), [ref]: pints } }) : undefined,
       };
     if (use.light?.fuel) {
@@ -546,31 +551,138 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     return itemFacts(rules, { held: held > 0 ? amountText(ref, held, rules) : null, condition: conditionName(condition), durability: care?.durability(ref, condition)?.stageTotal, attack, labels, book, dictionary, lang });
   };
 
-  const detailImage = entryImage(item);
+  // The window of an item: what can be done with it comes from here, its look from ItemWindow
+  const itemWindow = () => {
+    if (!item || !detail) return null;
+    const line: WornItem = { ref: detail.ref, ...(detail.condition ? { condition: detail.condition } : {}) };
+    const held = heldOfLine(line);
+    const slot = detail.slot ?? wornSlotOf(line.ref, line.condition);
+    const free = looseOf(line);
+    const packable = !!equipment && containers.length > 0 && !isContainer(line.ref, itemOf) && free > 0;
+    const water = waters.find((entry) => entry.ref === line.ref);
+    const fuel = slot && worn[slot]?.ref === line.ref ? itemUse(item).light?.fuel : undefined;
+    const oil = fuel ? items.find((entry): entry is HeldItem & { ref: string } => 'ref' in entry && entry.ref === fuel) : undefined;
+    const from = detail.condition ?? defaultCondition;
+    const stageName = conditionName(line.condition);
+    const verb = equipment && ledger && isConsumable(item) ? (consumeOf(item)?.verb ?? 'apply') : null;
+    return (
+      <ItemWindow
+        key={`${line.ref}|${line.condition ?? ''}`}
+        item={item}
+        itemRef={line.ref}
+        name={labels.text(item.name)}
+        text={labels.text(item.description)}
+        // The notice above already says whom the item fits
+        facts={factsOf(line.ref, line.condition, item).filter(([label]) => label !== dictionary.wearers.fact || !equipment || !wearers.lock(item))}
+        level={ringOf(line.ref, line.condition)}
+        worn={
+          equipment
+            ? {
+                slot: slot ? e.slots[slot] : null,
+                canEquip: free > 0 && slotFor(item, worn, itemOf) !== null,
+                blocked: wearers.lock(item) !== null || (stages.find((stage) => stage.id === line.condition)?.unusable ?? false),
+                onEquip: () => {
+                  equipFrom(line);
+                  close();
+                },
+                onTakeOff: () => {
+                  if (slot) equipment.onChange(unequip(worn, slot));
+                  close();
+                },
+                onChange: () => {
+                  setChoosing(slot);
+                  close();
+                },
+              }
+            : null
+        }
+        attunement={equipment && attunedOf(line.ref) !== null ? equipment : null}
+        held={held}
+        onRemove={ledger && !ledger.readOnly && held > 0 ? { ask: ledger.actor !== 'owner', run: (count) => void removeItems({ line, key: itemKey({ ...line, quantity: 1 }), name: labels.entry('item', line.ref) }, count) } : null}
+        place={
+          packable
+            ? {
+                text: placesOf(line, free).join(', ') || e.loose,
+                choices: [
+                  { id: 'loose', label: e.loose, onSelect: () => savePacks(looseNow(line)) },
+                  ...containers.map((container) => ({ id: container.key, label: packName(container, packs[container.key], packLabel), onSelect: () => pack(container.key, line) })),
+                ],
+              }
+            : null
+        }
+        condition={
+          care && stageName
+            ? {
+                name: stageName,
+                durability: care.durability(line.ref, line.condition),
+                onRepair:
+                  line.condition && needsRepair(line.ref, line.condition)
+                    ? () => {
+                        setRepairing({ ref: line.ref, condition: line.condition! });
+                        close();
+                      }
+                    : null,
+              }
+            : null
+        }
+        fill={fillOf(line.ref, slot ?? undefined, item)}
+        fillActions={[
+          ...(water && equipment
+            ? [
+                { id: 'drink', label: e.drinkPint, icon: 'droplet' as const, disabled: water.pints <= 0, onSelect: () => drinkWater(line.ref) },
+                { id: 'fill', label: e.fillWater, icon: 'droplet' as const, disabled: water.pints >= water.full, onSelect: () => fillWater(line.ref) },
+              ]
+            : []),
+          ...(slot && oil && ledger ? [{ id: 'refuel', label: formatMessage(e.refuelWith, { fuel: labels.entry('item', oil.ref) }), icon: 'flame' as const, onSelect: () => void refuelSlot(slot, { ref: oil.ref }) }] : []),
+        ]}
+        onGive={
+          ledger?.actor === 'owner' && ledger.partners.length + ledger.parties.length > 0
+            ? () => {
+                setTrading({ startNew: true, give: { ...line, quantity: 1 } });
+                close();
+              }
+            : null
+        }
+        use={verb ? { label: e.verbs[verb], onUse: () => void consumeItem(line) } : null}
+        notice={equipment && item.data.wearers && <WearerNotice id="item-wearers" itemRef={line.ref} item={item} worn={slot !== null} ledger={ledger} dictionary={dictionary} />}
+        settings={
+          ledger?.dmChange && withStages && from && held > 0 ? (
+            <ConditionSetPanel key={`${line.ref}|${from}`} itemRef={line.ref} itemName={labels.entry('item', line.ref)} from={from} held={held} stages={stages} ledger={ledger} dictionary={dictionary} onDone={close} />
+          ) : null
+        }
+        dictionary={dictionary}
+        onClose={close}
+      />
+    );
+  };
 
   // Below the worn equipment; where nothing is worn (NPCs without values, someone looking only) above the items
-  const ledgerNotes = ledger && (
-    <>
-      {ledger.changes.length > 0 && (
-        <p className="flex items-center gap-1.5 text-2xs text-fg-muted">
-          <Icon name="package" />
-          {formatMessage(t.campaignInventoryChanges, { count: ledger.changes.length })}
-        </p>
-      )}
+  const ledgerNotes = ledger && (ledger.changes.length > 0 || ledger.unreadable > 0) && (
+    <div className="mt-2">
+      {ledger.changes.length > 0 && <p className="text-2xs text-fg-muted">{formatMessage(t.campaignInventoryChanges, { count: ledger.changes.length })}</p>}
       {ledger.unreadable > 0 && <p className="text-2xs text-warning">{formatMessage(t.campaignInventoryUnreadable, { count: ledger.unreadable })}</p>}
-    </>
+    </div>
   );
-
-  return (
-    <section className="realm-inventory space-y-6">
-      {ledger && (ledger.replacedAt.size > 0 || ledger.requestEntries.length > requests.length) && (
-        <ItemNotices ledger={ledger} skipped={skipped} book={book} labelOf={(entry) => ('ref' in entry && !itemOf(entry.ref) ? null : itemLabel(entry))} dictionary={dictionary} lang={lang} />
-      )}
-      {/* Equipment and items: beside each other where the tab is wide enough, so items can be dragged onto the slots without scrolling the page; the item list then scrolls inside its card, which is as high as the equipment */}
-      <div className="realm-inventory-main">
+  const writeDown = () => setTextView({ kind: 'form', line: null, changeId: uuidV7() });
+  const heading = (title: string, actions: ReactNode) => (
+    <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4">
+      <h3 className="realm-sheet-title">{title}</h3>
+      <div className="flex flex-wrap gap-x-1">{actions}</div>
+    </div>
+  );
+  /** Taken off a slot or out of a container when dropped onto the items */
+  const loosens = !!dragging?.from || !!dragging?.fromSlot;
+  const showCoins = (hasCoins || ledger) && visible(searchId.coins);
+  const own = (equipment || showCoins) && (
+    <div className="realm-sheet-column">
       {equipment && (
-        <div className="realm-frame realm-surface realm-inventory-card realm-inventory-equipment space-y-4" data-drawing="3">
-          <h3 className="font-serif text-lg font-bold text-heading">{t.equipment}</h3>
+        <section>
+          {heading(
+            t.equipment,
+            <Button variant="ghost" size="sm" icon="flask" aria-haspopup="dialog" onClick={() => setUsingOpen(true)}>
+              {e.use}
+            </Button>,
+          )}
           <PaperDoll
             blocked={(line) => stages.find((stage) => stage.id === line.condition)?.unusable ?? false}
             equipped={worn}
@@ -579,6 +691,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
             items={items}
             itemOf={itemOf}
             labelOf={wornLabel}
+            levelOf={(line) => ringOf(line.ref, line.condition)}
             portrait={portrait}
             dictionary={dictionary}
             dragging={dragging}
@@ -590,167 +703,22 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
             onChoose={setChoosing}
             onDragStart={setDragging}
             attunedRefs={equipment.attuned}
-            aside={
-              <>
-                <StatCapsule icon="shield" value={String(sheet.armorClass.value)} label={t.armorClass} />
-                <div className="realm-capsule">
-                  <span className="realm-capsule__icon" aria-hidden="true">
-                    <Icon name="sparkles" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="realm-attune-marks" aria-hidden="true">
-                      {[0, 1, 2].map((index) => (
-                        <span key={index} data-on={index < equipment.attuned.length || undefined} />
-                      ))}
-                    </span>
-                    <span className="realm-capsule__label">{formatMessage(e.attunement.short, { count: equipment.attuned.length, max: 3 })}</span>
-                  </span>
-                </div>
-                <StatCapsule icon="weight" value={formatMeasure(weight, 'pound', lang, 1)} label={e.carried} />
-                {items.length > 0 && <p className="text-2xs text-fg-muted">{e.dragHint}</p>}
-              </>
-            }
           />
           {ledgerNotes}
-        </div>
+        </section>
       )}
-
-      <div className="realm-frame realm-surface realm-inventory-card realm-inventory-items space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-serif text-lg font-bold text-heading">{e.itemsHeading}</h3>
-          <div className="flex flex-wrap gap-2">
-            {ledger?.askItem ? (
-              <ActionMenu
-                label={e.textItems.menu}
-                trigger={{ icon: 'chevron-down', leading: 'plus', className: 'realm-btn realm-btn--secondary realm-btn--sm', text: e.textItems.menu }}
-                items={[
-                  ...(ledger.writeText ? [{ id: 'text', label: e.textItems.add, hint: e.textItems.addHint, icon: 'pencil' as const, onSelect: () => setTextView({ kind: 'form', line: null, changeId: uuidV7() }) }] : []),
-                  { id: 'ask', label: e.textItems.ask, hint: e.textItems.askHint, icon: 'heart-handshake' as const, onSelect: () => setAsking({ from: null }) },
-                ]}
-              />
-            ) : (
-              ledger?.writeText && (
-                <Button variant="secondary" size="sm" icon="plus" aria-haspopup="dialog" onClick={() => setTextView({ kind: 'form', line: null, changeId: uuidV7() })}>
-                  {e.textItems.add}
-                </Button>
-              )
-            )}
-            {ledger?.dmChange && (
-              <Button variant="secondary" size="sm" icon="pencil" aria-haspopup="dialog" onClick={() => setDmEditing(true)}>
-                {e.dmEdit.open}
-              </Button>
-            )}
-          </div>
-        </div>
-        {ledger?.dmChange && (
-          <DmInventoryDialog
-            open={dmEditing}
-            onClose={() => setDmEditing(false)}
-            coins={coins}
-            book={book}
-            content={content}
-            labels={labels}
-            dictionary={dictionary}
-            lang={lang}
-            defaultCondition={defaultCondition}
-            onSave={ledger.dmChange}
-          />
-        )}
-        {!equipment && ledgerNotes}
-        {items.length === 0 && requests.length === 0 ? (
-          <p className="text-xs text-fg-muted">{t.noEquipment}</p>
-        ) : (
-          <div
-            className="realm-loose"
-            data-fits={dragging?.from || dragging?.fromSlot ? 'yes' : undefined}
-            data-over={looseOver || undefined}
-            onDragOver={(event) => {
-              if (!dragging?.from && !dragging?.fromSlot) return;
-              event.preventDefault();
-              setLooseOver(true);
-            }}
-            onDragLeave={() => setLooseOver(false)}
-            onDrop={(event) => {
-              event.preventDefault();
-              setLooseOver(false);
-              const line = readDragged(event);
-              setDragging(null);
-              // From a slot: taken off; from a pack: unpacked
-              if (line?.fromSlot && equipment) {
-                equipment.onChange(unequip(worn, line.fromSlot));
-                return;
-              }
-              const from = line?.from;
-              const entry = from ? packs[from]?.items.find((item) => item.ref === line.ref && (item.condition ?? null) === (line.condition ?? null)) : undefined;
-              if (from && entry) savePacks(unpackItem(packs, from, entry, entry.quantity));
-            }}
-          >
-          {(dragging?.from || dragging?.fromSlot) && <p className="realm-loose__hint">{dragging.fromSlot ? e.takeOffHere : dictionary.packs.unpackHere}</p>}
-          <ItemCards
-            cards={cards}
-            dictionary={dictionary}
-            lang={lang}
-            draggable={!!equipment}
-            onDragStart={setDragging}
-            onDragEnd={() => setDragging(null)}
-            onDetails={(card) => (card.line ? setDetailRef(card.line.ref, card.line.condition) : setTextView({ kind: 'details', line: card.key }))}
-            onRepair={(card) => card.line?.condition && setRepairing({ ref: card.line.ref, condition: card.line.condition })}
-            stateFilter={!equipment}
-            onRemove={ledger && !ledger.readOnly ? (card, count) => void removeItems(card, count) : undefined}
-            extra={ledger && requests.length > 0 ? <WaitingRequests requests={requests} labelOf={itemLabel} onWithdraw={ledger.withdrawItem} dictionary={dictionary} /> : undefined}
-          />
-          </div>
-        )}
-      </div>
-
-      </div>
-
-      {equipment && (
-        <div className="realm-frame realm-surface realm-inventory-card" data-drawing="2">
-          <PacksPanel
-            containers={containers}
-            packs={packs}
-            companions={companions}
-            labelOf={(line) => labelWithCondition({ ...line, quantity: 1 })}
-            weightOf={(entry) => packWeight(entry, itemOf, equipment?.liquids)}
-            dictionary={dictionary}
-            lang={lang}
-            dragging={dragging}
-            canPack={(ref) => !isContainer(ref, itemOf)}
-            onDragStart={setDragging}
-            onDragEnd={() => setDragging(null)}
-            onPack={pack}
-            onUnpack={(key, line) => savePacks(unpackItem(packs, key, line, line.quantity))}
-            onRename={(key, name) => savePacks(renamePack(packs, key, name))}
-            onAssign={(key, companion) => savePacks(assignPack(packs, key, companion))}
-            onDetails={(line) => setDetailRef(line.ref, line.condition)}
-          />
-        </div>
-      )}
-
-      {/* Coins with trades and the load side by side and equally high on wide screens, stacked on narrow ones */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        {(hasCoins || ledger) && visible(searchId.coins) && (
-          <div className="realm-frame realm-surface realm-inventory-card space-y-4 lg:only:col-span-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-serif text-lg font-bold text-heading mr-1">{t.coins}</h3>
-              <CurrencyMenu choice={currency} labels={dictionary.currencies} />
+      {showCoins && (
+        <section className="space-y-3">
+          {heading(
+            t.coins,
+            <>
               {ledger && ledger.actor === 'owner' && hasCoins && (
                 <Button variant="ghost" size="sm" icon="swap" aria-expanded={exchanging} onClick={() => setExchanging((open) => !open)}>
-                  {dictionary.currencies.exchange}
+                  {e.exchange}
                 </Button>
               )}
-            </div>
-            <ChosenCoins choice={currency} book={book} labels={dictionary.currencies} lang={lang} />
-            {ledger && canTrade && (
-              <div className="flex flex-wrap justify-end gap-2 border-t border-line-subtle pt-3">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon="handshake"
-                  disabled={ledger.partners.length === 0 && ledger.parties.length === 0}
-                  onClick={() => setTrading({ startNew: true })}
-                >
+              {ledger && canTrade && (
+                <Button variant="ghost" size="sm" icon="handshake" disabled={ledger.partners.length === 0 && ledger.parties.length === 0} onClick={() => setTrading({ startNew: true })}>
                   {tr.newTradeOrGift}
                   {ledger.waitingCount > 0 && (
                     <span className="realm-trade-pill__count">
@@ -759,67 +727,173 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
                     </span>
                   )}
                 </Button>
+              )}
+            </>,
+          )}
+          <CurrencyMenu choice={currency} labels={dictionary.currencies} />
+          <ChosenCoins choice={currency} book={book} labels={dictionary.currencies} lang={lang} />
+          {exchanging && ledger && <ExchangeForm purse={coins} book={book} t={dictionary.currencies} lang={lang} onExchange={ledger.exchange} onClose={() => setExchanging(false)} />}
+          {ledger && canTrade && <TradeList ledger={guardedLedger ?? ledger} lineText={lineText} dictionary={dictionary} inline onNew={() => setTrading({ startNew: true })} onOpen={(tradeId) => setTrading({ tradeId })} />}
+        </section>
+      )}
+      {equipment && (
+        <section>
+          <h3 className="realm-sheet-title">{sheet.creature ? dictionary.needs.load : dictionary.needs.heading}</h3>
+          <NeedsBars
+            loadOnly={sheet.creature !== undefined}
+            food={equipment.sustenance?.food ?? 0}
+            foodNeed={needs.food}
+            water={equipment.sustenance?.water ?? 0}
+            waterNeed={needs.water}
+            weight={weight}
+            capacity={capacity}
+            fasting={equipment.sustenance?.fasting ?? 0}
+            dictionary={dictionary}
+            lang={lang}
+            onSetFood={(food) => equipment.onLife({ sustenance: { ...(equipment.sustenance ?? EMPTY_SUSTENANCE), food } })}
+            onSetWater={(water) => equipment.onLife({ sustenance: { ...(equipment.sustenance ?? EMPTY_SUSTENANCE), water } })}
+          />
+        </section>
+      )}
+    </div>
+  );
+
+  return (
+    <div>
+      {ledger && (ledger.replacedAt.size > 0 || ledger.requestEntries.length > requests.length) && (
+        <ItemNotices ledger={ledger} skipped={skipped} book={book} labelOf={(entry) => ('ref' in entry && !itemOf(entry.ref) ? null : itemLabel(entry))} dictionary={dictionary} lang={lang} />
+      )}
+      {/* What the character wears and owns beside the items, so they can be dragged onto the slots; on phones below each other */}
+      <div className="realm-sheet-columns">
+        {own}
+        <div className="realm-sheet-column">
+          <section>
+            {heading(
+              e.itemsHeading,
+              <>
+                {ledger?.askItem ? (
+                  <ActionMenu
+                    label={e.textItems.menu}
+                    trigger={{ icon: 'chevron-down', leading: 'plus', className: 'realm-btn realm-btn--ghost realm-btn--sm', text: e.textItems.menu }}
+                    items={[
+                      ...(ledger.writeText ? [{ id: 'text', label: e.textItems.add, hint: e.textItems.addHint, icon: 'pencil' as const, onSelect: writeDown }] : []),
+                      { id: 'ask', label: e.textItems.ask, hint: e.textItems.askHint, icon: 'heart-handshake' as const, onSelect: () => setAsking({ from: null }) },
+                    ]}
+                  />
+                ) : (
+                  ledger?.writeText && (
+                    <Button variant="ghost" size="sm" icon="plus" aria-haspopup="dialog" onClick={writeDown}>
+                      {e.textItems.add}
+                    </Button>
+                  )
+                )}
+                {ledger?.dmChange && (
+                  <Button variant="ghost" size="sm" icon="pencil" aria-haspopup="dialog" onClick={() => setDmEditing(true)}>
+                    {e.dmEdit.open}
+                  </Button>
+                )}
+              </>,
+            )}
+            {!equipment && ledgerNotes}
+            {items.length === 0 && requests.length === 0 ? (
+              <p className="text-xs text-fg-muted">{t.noEquipment}</p>
+            ) : (
+              <div
+                className="realm-item-drop"
+                data-fits={loosens ? 'yes' : undefined}
+                data-over={looseOver || undefined}
+                onDragOver={(event) => {
+                  if (!loosens) return;
+                  event.preventDefault();
+                  setLooseOver(true);
+                }}
+                onDragLeave={() => setLooseOver(false)}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  setLooseOver(false);
+                  const line = readDragged(event);
+                  setDragging(null);
+                  // From a slot: taken off; from a container: unpacked
+                  if (line?.fromSlot && equipment) {
+                    equipment.onChange(unequip(worn, line.fromSlot));
+                    return;
+                  }
+                  const from = line?.from;
+                  const entry = from ? packs[from]?.items.find((item) => item.ref === line.ref && (item.condition ?? null) === (line.condition ?? null)) : undefined;
+                  if (from && entry) savePacks(unpackItem(packs, from, entry, entry.quantity));
+                }}
+              >
+                {loosens && <p className="text-center text-2xs text-gold">{dragging?.fromSlot ? e.takeOffHere : dictionary.packs.unpackHere}</p>}
+                <ItemCards
+                  cards={cards}
+                  dictionary={dictionary}
+                  lang={lang}
+                  draggable={!!equipment}
+                  onDragStart={setDragging}
+                  onDragEnd={() => setDragging(null)}
+                  onDetails={(card) => (card.line ? setDetailRef(card.line.ref, card.line.condition) : setTextView({ kind: 'details', line: card.key }))}
+                  extra={ledger && requests.length > 0 ? <WaitingRequests requests={requests} labelOf={itemLabel} onWithdraw={ledger.withdrawItem} dictionary={dictionary} /> : undefined}
+                />
               </div>
             )}
-            {ledger && canTrade && <TradeList ledger={guardedLedger ?? ledger} lineText={lineText} dictionary={dictionary} inline onNew={() => setTrading({ startNew: true })} onOpen={(tradeId) => setTrading({ tradeId })} />}
-            {exchanging && ledger && <ExchangeForm purse={coins} book={book} t={dictionary.currencies} lang={lang} onExchange={ledger.exchange} onClose={() => setExchanging(false)} />}
-          </div>
-        )}
-        {equipment && (
-          <div className="realm-frame realm-surface realm-inventory-card realm-inventory-supplies space-y-4 lg:only:col-span-2" data-drawing="2">
-            <h3 className="font-serif text-lg font-bold text-heading">{sheet.creature ? dictionary.needs.load : dictionary.needs.heading}</h3>
-            <NeedsBars
-              loadOnly={sheet.creature !== undefined}
-              food={equipment.sustenance?.food ?? 0}
-              foodNeed={needs.food}
-              water={equipment.sustenance?.water ?? 0}
-              waterNeed={needs.water}
-              weight={weight}
-              capacity={capacity}
-              fasting={equipment.sustenance?.fasting ?? 0}
+            {ledger && ledger.repairRequests.length > 0 && (
+              <ul className="realm-surface realm-list-rule mt-3 px-3 py-1">
+                {ledger.repairRequests.map((request) => (
+                  <li key={request.distributionId} className="flex flex-wrap items-center justify-between gap-x-2">
+                    <span className="min-w-40 flex-1 text-xs">
+                      <span className="block text-fg">{itemsText(request.items.filter((line) => line.quantity > 0), labelWithCondition, lang)}</span>
+                      <span className="block text-2xs text-warning">{c.repairPending}</span>
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      busy={deciding === `repair:${request.distributionId}`}
+                      disabled={deciding !== null}
+                      onClick={() => {
+                        setDeciding(`repair:${request.distributionId}`);
+                        ledger
+                          .withdrawRepair(request.distributionId)
+                          .then(() => showToast(c.repairWithdrawn))
+                          .catch((err: unknown) => (isAlreadyDecided(err) ? showToast(c.alreadyDecided, 'info') : showToast(tr.failed, 'danger')))
+                          .finally(() => setDeciding(null));
+                      }}
+                    >
+                      {c.repairWithdraw}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          {equipment && containers.length > 0 && (
+            <PacksPanel
+              containers={containers}
+              packs={packs}
+              companions={companions}
+              itemOf={itemOf}
+              labelOf={packLabel}
+              weightOf={(entry) => packWeight(entry, itemOf, equipment.liquids)}
               dictionary={dictionary}
               lang={lang}
-              onSetFood={(food) => equipment.onLife({ sustenance: { ...(equipment.sustenance ?? EMPTY_SUSTENANCE), food } })}
-              onSetWater={(water) => equipment.onLife({ sustenance: { ...(equipment.sustenance ?? EMPTY_SUSTENANCE), water } })}
+              dragging={dragging}
+              loose={looseLines}
+              canPack={(ref) => !isContainer(ref, itemOf)}
+              onDragStart={setDragging}
+              onDragEnd={() => setDragging(null)}
+              onPack={pack}
+              onUnpack={(key, lines) => savePacks(lines.reduce((next, line) => unpackItem(next, key, line, line.quantity), packs))}
+              onRename={(key, name) => savePacks(renamePack(packs, key, name))}
+              onAssign={(key, companion) => savePacks(assignPack(packs, key, companion))}
+              onDetails={(line) => setDetailRef(line.ref, line.condition)}
             />
-          </div>
-        )}
+          )}
+          {papers && <SheetDocuments {...papers} lang={lang} dictionary={dictionary} />}
+        </div>
       </div>
 
-      {papers && <SheetDocuments {...papers} lang={lang} dictionary={dictionary} />}
-
-      <div>
-        {ledger && ledger.repairRequests.length > 0 && (
-          <ul className="mt-3 space-y-2">
-            {ledger.repairRequests.map((request) => (
-              <li key={request.distributionId} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line-subtle bg-surface-sunken p-3 text-xs">
-                <span className="flex flex-wrap items-center gap-2">
-                  <Tag variant="warning">{c.repairPending}</Tag>
-                  <span className="text-fg-secondary">{itemsText(request.items.filter((line) => line.quantity > 0), labelWithCondition, lang)}</span>
-                </span>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon="close"
-                  busy={deciding === `repair:${request.distributionId}`}
-                  disabled={deciding !== null}
-                  onClick={() => {
-                    setDeciding(`repair:${request.distributionId}`);
-                    ledger
-                      .withdrawRepair(request.distributionId)
-                      .then(() => showToast(c.repairWithdrawn))
-                      .catch((err: unknown) => (isAlreadyDecided(err) ? showToast(c.alreadyDecided, 'info') : showToast(tr.failed, 'danger')))
-                      .finally(() => setDeciding(null));
-                  }}
-                >
-                  {c.repairWithdraw}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
+      {ledger?.dmChange && (
+        <DmInventoryDialog open={dmEditing} onClose={() => setDmEditing(false)} coins={coins} book={book} content={content} labels={labels} dictionary={dictionary} lang={lang} defaultCondition={defaultCondition} onSave={ledger.dmChange} />
+      )}
       {usingOpen && (
         <ConsumablesDialog
           waters={waters.map((water) => ({ ...water, label: labels.entry('item', water.ref) }))}
@@ -871,126 +945,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           lang={lang}
         />
       )}
-      <DetailDrawer
-        open={item !== null}
-        title={item ? labels.text(item.name) : ''}
-        picture={item && detailRef && <SrdAvatar kind="item" image={detailImage} size="md" shape="square" fallback={KIND_ICONS[cardKind(detailRef, item.data)]} />}
-        note={item && <RarityName rarity={cardRarity(item.data)} dictionary={dictionary} />}
-        subtitle={detail?.slot ? formatMessage(e.wornIn, { slot: e.slots[detail.slot] }) : undefined}
-        onClose={close}
-        closeLabel={dictionary.ui.close}
-        footer={
-          detail?.slot && equipment ? (
-            <div className="flex flex-wrap justify-end gap-2">
-              {/* Worn items have no card: a damaged one is repaired from its slot */}
-              {care && detailRef && detail?.condition && needsRepair(detailRef, detail.condition) && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  icon="wrench"
-                  onClick={() => {
-                    setRepairing({ ref: detailRef, condition: detail.condition! });
-                    close();
-                  }}
-                >
-                  {dictionary.itemConditions.repair}
-                </Button>
-              )}
-              <Button
-                variant="ghost"
-                size="sm"
-                icon="close"
-                onClick={() => {
-                  equipment.onChange(unequip(worn, detail.slot!));
-                  close();
-                }}
-              >
-                {e.takeOff}
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                icon="swap"
-                onClick={() => {
-                  setChoosing(detail.slot!);
-                  close();
-                }}
-              >
-                {e.change}
-              </Button>
-            </div>
-          ) : equipment && detail && slotFor(item, worn, itemOf) && looseOf(detail) > 0 ? (
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button
-                variant="primary"
-                size="sm"
-                icon="shield-check"
-                disabled={wearers.lock(item) !== null || (stages.find((stage) => stage.id === detail.condition)?.unusable ?? false)}
-                aria-describedby={wearers.lock(item) ? 'item-wearers' : undefined}
-                onClick={() => {
-                  equipFrom({ ref: detail.ref, ...(detail.condition ? { condition: detail.condition } : {}) });
-                  close();
-                }}
-              >
-                {w.equip}
-              </Button>
-            </div>
-          ) : undefined
-        }
-      >
-        {item && detailRef && (
-          <div className="space-y-4">
-            <AiStageTag labels={dictionary.aiMark} marked={item.ai} />
-            {equipment && item.data.wearers && <WearerNotice id="item-wearers" itemRef={detailRef} item={item} worn={detail?.slot !== undefined} ledger={ledger} dictionary={dictionary} />}
-            <dl className="realm-item-facts">
-              {/* The notice above already says whom the item fits */}
-              {factsOf(detailRef, detail?.condition, item).filter(([label]) => label !== dictionary.wearers.fact || !equipment || !wearers.lock(item)).map(([label, value]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
-            {(() => {
-              const durability = care?.durability(detailRef, detail?.condition);
-              if (!durability) return null;
-              return <FillSlider label={e.facts.durability} value={durability.left} max={durability.total} text={(left) => formatMessage(e.durabilityLeft, { left: Math.round(left), total: durability.total })} />;
-            })()}
-            {(() => {
-              const fill = fillOf(detailRef, detail?.slot, item);
-              if (!fill) return null;
-              const water = waters.find((entry) => entry.ref === detailRef);
-              return (
-                <div className="space-y-2">
-                  <FillSlider label={fill.label} value={fill.value} max={fill.max} text={fill.text} onSet={fill.onSet} />
-                  {water && equipment && (
-                    <div className="flex flex-wrap gap-2">
-                      <Button size="sm" variant="secondary" icon="droplet" disabled={water.pints <= 0} onClick={() => drinkWater(detailRef)}>
-                        {e.drinkPint}
-                      </Button>
-                      <Button size="sm" variant="ghost" disabled={water.pints >= water.full} onClick={() => fillWater(detailRef)}>
-                        {e.fillWater}
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-            {ledger?.dmChange &&
-              withStages &&
-              (() => {
-                const from = detail?.condition ?? defaultCondition;
-                const held = items.filter((entry) => 'ref' in entry && entry.ref === detailRef && (entry.condition ?? defaultCondition) === from).reduce((sum, entry) => sum + entry.quantity, 0);
-                return from && held > 0 ? (
-                  <ConditionSetPanel key={`${detailRef}|${from}`} itemRef={detailRef} itemName={labels.entry('item', detailRef)} from={from} held={held} stages={stages} ledger={ledger} dictionary={dictionary} onDone={close} />
-                ) : null;
-              })()}
-            {equipment && attunedOf(detailRef) !== null && <AttunementPanel itemRef={detailRef} attuned={equipment.attuned} onAttune={equipment.onAttune} dictionary={dictionary} />}
-            {labels.text(item.description) && <RulesText text={labels.text(item.description)} />}
-            {detailImage?.credit && <p className="break-words text-2xs text-fg-muted">{detailImage.credit}</p>}
-          </div>
-        )}
-      </DetailDrawer>
+      {itemWindow()}
       {care && (
         <RepairDrawer
           line={repairing}
@@ -1003,125 +958,6 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           costLabel={(copper) => formatPurse(copperToCoins(copper, book), book, dictionary.currencies, lang)}
         />
       )}
-    </section>
-  );
-}
-
-/** Consumables to use, opened by clicking the portrait; searchable */
-function ConsumablesDialog({
-  waters,
-  onDrinkWater,
-  onFillWater,
-  itemOf,
-  items,
-  labelOf,
-  canUse,
-  doses,
-  lang,
-  dictionary,
-  onUse,
-  onClose,
-}: {
-  waters: { ref: string; label: string; pints: number; full: number }[];
-  onDrinkWater: (ref: string) => void;
-  onFillWater: (ref: string) => void;
-  itemOf: (ref: string) => Parameters<typeof consumeOf>[0];
-  items: (HeldItem & { ref: string })[];
-  labelOf: (item: HeldItem) => string;
-  canUse: boolean;
-  doses: Record<string, number> | undefined;
-  lang: string;
-  dictionary: TranslationDictionary;
-  onUse: (line: WornItem) => void;
-  onClose: () => void;
-}) {
-  const e = dictionary.characters.equipment;
-  const [query, setQuery] = useState('');
-  const needle = query.trim().toLocaleLowerCase();
-  const shown = items.filter((entry) => !needle || labelOf(entry).toLocaleLowerCase().includes(needle));
-  return (
-    <Dialog open onClose={onClose} title={e.consumablesTitle} description={canUse ? e.consumablesHint : e.consumablesOutside} closeLabel={dictionary.ui.close}>
-      <div className="space-y-3">
-        {waters.length > 0 && (
-          <ul className="space-y-1.5">
-            {waters.map((water) => (
-              <li key={water.ref} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface px-3 py-2">
-                <span className="min-w-0">
-                  <span className="block truncate text-sm text-fg">{water.label}</span>
-                  <span className="block text-2xs text-fg-muted">{formatMessage(e.liquidFill, { pints: formatMeasure(water.pints, 'pint'), capacity: formatMeasure(water.full, 'pint') })}</span>
-                </span>
-                <span className="flex gap-2">
-                  <Button size="sm" variant="ghost" icon="droplet" disabled={water.pints >= water.full} onClick={() => onFillWater(water.ref)}>
-                    {e.fillWater}
-                  </Button>
-                  <Button size="sm" variant="secondary" icon="droplet" disabled={water.pints <= 0} onClick={() => onDrinkWater(water.ref)}>
-                    {e.drinkPint}
-                  </Button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        <SearchField label={e.search} hideLabel value={query} onChange={setQuery} placeholder={e.search} clearLabel={dictionary.ui.clearSearch} />
-        {shown.length === 0 ? (
-          <p className="py-4 text-center text-xs text-fg-muted">{items.length === 0 ? e.noConsumables : e.noMatches}</p>
-        ) : (
-          <ul className="space-y-1.5">
-            {shown.map((entry) => {
-              const healing = healingOf(itemOf(entry.ref));
-              const verb = consumeOf(itemOf(entry.ref))?.verb ?? 'apply';
-              return (
-                <li key={`${entry.ref}|${entry.condition ?? ''}`} className="flex items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface px-3 py-2">
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm text-fg">
-                      {entry.quantity > 1 && <span className="mr-1.5 font-mono text-fg-muted">{entry.quantity}×</span>}
-                      {labelOf(entry)}
-                    </span>
-                    {healing && <span className="block text-2xs text-fg-muted">{formatMessage(e.heals, { dice: localDice(healing, dictionary.characters.rolls) })}</span>}
-                    {curesOf(itemOf(entry.ref)).length > 0 && (
-                      <span className="block text-2xs text-fg-muted">
-                        {formatMessage(e.cures, { conditions: new Intl.ListFormat(lang, { type: 'conjunction' }).format(curesOf(itemOf(entry.ref)).map((condition) => dictionary.vocabulary.conditions[condition])) })}
-                      </span>
-                    )}
-                    {doses?.[entry.ref] !== undefined && <span className="block text-2xs text-fg-muted">{formatMessage(e.dosesOpen, { count: doses[entry.ref] })}</span>}
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    icon="flask"
-                    disabled={!canUse}
-                    aria-label={`${e.verbs[verb]}: ${labelOf(entry)}`}
-                    onClick={() => {
-                      onUse({ ref: entry.ref, ...(entry.condition ? { condition: entry.condition } : {}) });
-                      onClose();
-                    }}
-                  >
-                    {e.verbs[verb]}
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-    </Dialog>
-  );
-}
-
-/** Attunement of one magic item in its details: count, the switch and the SRD hint */
-function AttunementPanel({ itemRef, attuned, onAttune, dictionary }: { itemRef: string; attuned: readonly string[]; onAttune: (ref: string, attuned: boolean) => void; dictionary: TranslationDictionary }) {
-  const t = dictionary.characters.equipment.attunement;
-  const on = attuned.includes(itemRef);
-  const full = !on && attuned.length >= ATTUNEMENT_MAX;
-  return (
-    <section className="realm-tile space-y-2 p-3" aria-label={t.heading}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-fg-secondary">{formatMessage(t.count, { count: attuned.length, max: ATTUNEMENT_MAX })}</p>
-        <Button size="sm" variant={on ? 'ghost' : 'secondary'} icon="sparkles" disabled={full} aria-pressed={on} onClick={() => onAttune(itemRef, !on)}>
-          {on ? t.end : t.attune}
-        </Button>
-      </div>
-      <p className={`text-2xs ${full ? 'text-warning' : 'text-fg-muted'}`}>{full ? t.full : t.hint}</p>
-    </section>
+    </div>
   );
 }

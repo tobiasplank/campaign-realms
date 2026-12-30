@@ -1,20 +1,18 @@
 /**
- * Load and supplies of the inventory tab (phase F2; three equal bars since
- * plan 20261221_plan_next_stage/04, FB-4): the carried weight against the
+ * Load and supplies of the inventory tab, as three painted strokes (redesign,
+ * stage 6): the carried weight against the
  * carrying capacity, then food and water of the day against what the character
  * needs (SRD "Malnutrition", "Dehydration") with a mark at half, below which
  * the SRD consequences apply. The day ends with the Long Rest
  * (`longRestEndingDay`). Food and water are sliders: a click or drag sets the
  * value, arrow keys move it in steps (5 % of the need). Eating and drinking
- * something carried goes through the portrait of the paper doll.
+ * something carried goes through "Use" and the portrait.
  */
 import { useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
-import Icon, { type IconName } from '../../base/Icon';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/supplies';
 import { formatMessage } from '../../../lib/ui/format';
 import { formatMeasure, formatUnits } from '../../../lib/ui/units';
-import '../../../styles/play.css';
 import '../../../styles/sheet.css';
 
 interface NeedsBarsProps {
@@ -36,65 +34,41 @@ interface NeedsBarsProps {
 export default function NeedsBars({ food, foodNeed, water, waterNeed, weight, capacity, fasting, loadOnly = false, dictionary, lang, onSetFood, onSetWater }: NeedsBarsProps) {
   const t = dictionary.needs;
   const over = weight > capacity;
-  const load = capacity > 0 ? Math.min(100, (weight / capacity) * 100) : 0;
   return (
-    <div className="realm-needs">
-      {/* Carried weight against the carrying capacity, as a labelled bar */}
-      <div className="realm-carry" data-over={over || undefined}>
-        <p className="realm-carry__head">
-          <Icon name="weight" className="text-gold" />
-          <span className="realm-num text-2xl font-bold text-heading">{formatUnits(weight, 'pound', lang)}</span>
-          <span className="text-xs text-fg-muted">{formatMessage(t.ofCapacity, { capacity: formatMeasure(capacity, 'pound', lang) })}</span>
-        </p>
-        <div
-          className="realm-carry__bar"
-          role="meter"
-          aria-label={t.weight}
-          aria-valuemin={0}
-          aria-valuemax={capacity}
-          aria-valuenow={Math.round(weight * 100) / 100}
-          aria-valuetext={formatMessage(t.weightText, { weight: formatMeasure(weight, 'pound', lang), capacity: formatMeasure(capacity, 'pound', lang) })}
-        >
-          <span className="realm-carry__fill" style={{ width: `${load}%` }} />
-        </div>
-        <div className="realm-carry__scale" aria-hidden="true">
-          <span>0</span>
-          <span className={over ? 'text-danger' : undefined}>{over ? t.overloaded : t.unburdened}</span>
-          <span>{formatMeasure(capacity, 'pound', lang)}</span>
-        </div>
-      </div>
+    <div className="space-y-2">
+      <FillSlider label={t.load} tone={over ? 'over' : 'load'} value={weight} max={capacity} text={(carried) => formatMessage(t.ofNeed, { amount: formatUnits(carried, 'pound', lang, 1), need: formatMeasure(capacity, 'pound', lang, 1) })} />
+      {over && <p className="text-2xs text-danger">{t.overloaded}</p>}
       {!loadOnly && (
-      <>
-      <FillSlider
-        label={t.foodToday}
-        icon="utensils"
-        half
-        hint={t.setHint}
-        value={food}
-        max={foodNeed}
-        text={(eaten) => formatMessage(t.ofNeed, { amount: formatUnits(eaten, 'pound', lang), need: formatMeasure(foodNeed, 'pound', lang) })}
-        onSet={onSetFood}
-      />
-      <FillSlider
-        label={t.waterToday}
-        icon="droplet"
-        tone="water"
-        half
-        hint={t.setHint}
-        value={water}
-        max={waterNeed}
-        text={(drunk) => formatMessage(t.ofNeed, { amount: formatUnits(drunk, 'gallon', lang), need: formatMeasure(waterNeed, 'gallon', lang) })}
-        onSet={onSetWater}
-      />
-      {fasting > 0 && <p className="text-2xs text-warning">{formatMessage(t.fasting, { days: fasting })}</p>}
-      {onSetFood && <p className="text-2xs text-fg-muted">{t.dayHint}</p>}
-      </>
+        <>
+          <FillSlider
+            label={t.foodToday}
+            tone="food"
+            half
+            hint={t.setHint}
+            value={food}
+            max={foodNeed}
+            text={(eaten) => formatMessage(t.ofNeed, { amount: formatUnits(eaten, 'pound', lang), need: formatMeasure(foodNeed, 'pound', lang) })}
+            onSet={onSetFood}
+          />
+          <FillSlider
+            label={t.waterToday}
+            tone="water"
+            half
+            hint={t.setHint}
+            value={water}
+            max={waterNeed}
+            text={(drunk) => formatMessage(t.ofNeed, { amount: formatUnits(drunk, 'gallon', lang), need: formatMeasure(waterNeed, 'gallon', lang) })}
+            onSet={onSetWater}
+          />
+          {fasting > 0 && <p className="text-2xs text-warning">{formatMessage(t.fasting, { days: fasting })}</p>}
+          {onSetFood && <p className="text-2xs text-fg-muted">{t.dayHint}</p>}
+        </>
       )}
     </div>
   );
 }
 
-/** Sections a settable bar splits into on hover: 5 % each */
+/** Steps of a settable bar: 5 % each */
 const SECTIONS = 20;
 
 /**
@@ -150,9 +124,8 @@ interface FillSliderProps {
   max: number;
   text: (value: number) => string;
   onSet?: (value: number) => void;
-  icon?: IconName;
-  /** Water stays blue at every level; everything else fades from full to empty */
-  tone?: 'water';
+  /** One color at every level; without it the stroke fades from full to empty */
+  tone?: 'load' | 'over' | 'food' | 'water';
   /** A mark at half */
   half?: boolean;
   /** How to set it, on hover */
@@ -161,19 +134,16 @@ interface FillSliderProps {
 
 /**
  * A horizontal fill level: food and water of the day, and in the item details
- * water in a vessel, fuel in a lamp, load in a pack. With `onSet` it splits
- * into 5 % sections on hover, with a handle to drag.
+ * water in a vessel, fuel in a lamp, load in a pack. With `onSet` it moves
+ * in 5 % steps and shows a handle.
  */
-export function FillSlider({ label, value, max, text, onSet, icon, tone, half = false, hint }: FillSliderProps) {
+export function FillSlider({ label, value, max, text, onSet, tone, half = false, hint }: FillSliderProps) {
   const { shownValue, percent, dragging, sliderProps } = useFillSlider(value, max, onSet);
   return (
-    <div className="realm-fill space-y-1" data-tone={tone}>
+    <div data-tone={tone}>
       <div className="flex items-baseline justify-between gap-2 text-xs">
-        <span className="flex items-center gap-2 font-medium text-fg">
-          {icon && <Icon name={icon} className="realm-fill__icon" />}
-          {label}
-        </span>
-        <span className="text-fg-muted tabular-nums">{text(shownValue)}</span>
+        <span className="text-fg">{label}</span>
+        <span className="font-semibold text-fg tabular-nums">{text(shownValue)}</span>
       </div>
       <div
         className="realm-fill-slider"
@@ -188,11 +158,8 @@ export function FillSlider({ label, value, max, text, onSet, icon, tone, half = 
         aria-valuetext={text(shownValue)}
         {...sliderProps}
       >
-        <span className="realm-fill-slider__track">
-          <span className="realm-fill-slider__fill" style={{ width: `${percent}%` }} />
-          {half && <span className="realm-fill-slider__half" aria-hidden="true" />}
-          {onSet && <span className="realm-fill-slider__sections" aria-hidden="true" />}
-        </span>
+        <span className="realm-fill-slider__track" />
+        {half && <span className="realm-fill-slider__half" aria-hidden="true" />}
         {onSet && <span className="realm-fill-slider__thumb" style={{ left: `${percent}%` }} aria-hidden="true" />}
       </div>
     </div>

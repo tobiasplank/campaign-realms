@@ -1,0 +1,294 @@
+/* The inventory tab of a character sheet (InventoryTab.tsx) and its windows, which load when it is opened */
+
+/* Picture of an item with its brushed edge, and the condition as a stroke below it */
+.realm-item-picture {
+  position: relative;
+  flex: none;
+  display: block;
+  width: 3.75rem;
+}
+
+.realm-item-picture__frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  background: color-mix(in srgb, var(--realm-ink) 9%, transparent);
+  color: var(--realm-ink-soft);
+  font-size: 1.5rem;
+  mask: var(--realm-picture-edge);
+}
+
+.realm-item-picture[data-empty] {
+  opacity: 0.75;
+}
+
+/* Attunements: three dots, one lit per attuned item */
+.realm-attune-dot {
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 2px solid var(--realm-ink-soft);
+  border-radius: 50%;
+}
+
+.realm-attune-dot[data-on] {
+  border-color: var(--realm-lamp);
+  background: var(--realm-lamp);
+}
+
+/* Worn equipment (PaperDoll.tsx): two rows of five, on phones around the portrait */
+.realm-doll-room {
+  container: realm-doll / inline-size;
+}
+
+.realm-doll {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.75rem 0.5rem;
+}
+
+.realm-doll__slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+  font-size: var(--text-2xs);
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.realm-doll__slot:focus-visible,
+.realm-doll__hand:focus-visible,
+.realm-doll__portrait:focus-visible {
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: 2px;
+}
+
+.realm-doll__slot:hover .realm-item-picture__frame,
+.realm-doll__hand:hover .realm-item-picture__frame {
+  background: color-mix(in srgb, var(--realm-ink) 18%, transparent);
+}
+
+.realm-doll__attuned {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  box-shadow: 0 0 0 2px var(--realm-ground);
+}
+
+.realm-doll__portrait {
+  position: relative;
+  display: none;
+  grid-area: 1 / 2 / 4 / 4;
+}
+
+.realm-doll__portrait > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  mask: var(--realm-picture-edge);
+}
+
+.realm-doll__hands {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem 1.25rem;
+  margin-top: 0.75rem;
+}
+
+.realm-doll__hand {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 100%;
+  padding: 0.375rem 1rem 0.375rem 0.625rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.realm-doll__attunement {
+  display: grid;
+  gap: 0.25rem;
+  font-size: var(--text-2xs);
+  color: var(--realm-ink-soft);
+}
+
+@container realm-doll (max-width: 30rem) {
+  .realm-doll {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .realm-doll__portrait {
+    display: block;
+  }
+
+  .realm-doll__hands {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-items: stretch;
+    gap: 0.75rem;
+  }
+
+  .realm-doll__hand {
+    gap: 0.5rem;
+    padding-inline: 0.5rem;
+  }
+
+  .realm-doll__hand .realm-item-picture {
+    width: 3rem;
+  }
+
+  .realm-doll__attunement {
+    grid-column: 1 / -1;
+    justify-items: center;
+  }
+
+  .realm-doll__slot[data-slot="head"] { grid-area: 1 / 1; }
+  .realm-doll__slot[data-slot="cloak"] { grid-area: 2 / 1; }
+  .realm-doll__slot[data-slot="chest"] { grid-area: 3 / 1; }
+  .realm-doll__slot[data-slot="neck"] { grid-area: 1 / 4; }
+  .realm-doll__slot[data-slot="ringLeft"] { grid-area: 2 / 4; }
+  .realm-doll__slot[data-slot="ringRight"] { grid-area: 3 / 4; }
+  .realm-doll__slot[data-slot="hands"] { grid-area: 4 / 1; }
+  .realm-doll__slot[data-slot="wrists"] { grid-area: 4 / 2; }
+  .realm-doll__slot[data-slot="belt"] { grid-area: 4 / 3; }
+  .realm-doll__slot[data-slot="feet"] { grid-area: 4 / 4; }
+}
+
+@container realm-doll (max-width: 20rem) {
+  .realm-doll__hand {
+    gap: 0.375rem;
+    padding-inline: 0.375rem;
+  }
+
+  .realm-doll__hand .realm-item-picture {
+    width: 2.25rem;
+  }
+}
+
+/* While something is dragged: where it fits lights up, the rest fades */
+:is(.realm-doll__slot, .realm-doll__hand, .realm-doll__portrait, .realm-item-drop)[data-fits="yes"] {
+  border-radius: 0.5rem;
+  outline: 2px solid var(--realm-lamp);
+  outline-offset: 2px;
+}
+
+:is(.realm-doll__slot, .realm-doll__hand, .realm-doll__portrait, .realm-item-drop)[data-fits="no"] {
+  opacity: 0.45;
+}
+
+[data-fits][data-over] {
+  background-color: color-mix(in srgb, var(--realm-lamp) 18%, transparent);
+}
+
+/* Kinds to filter by: one line to swipe where they have no room */
+.realm-item-words {
+  display: flex;
+  flex: 1;
+  gap: 1.125rem;
+  min-width: 0;
+  padding-right: 1.5rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  white-space: nowrap;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to right, black calc(100% - 1.5rem), transparent);
+}
+
+.realm-item-words::-webkit-scrollbar {
+  display: none;
+}
+
+.realm-list-rule > [draggable="true"] {
+  cursor: grab;
+}
+
+.realm-pack-row {
+  grid-template-columns: 3.75rem minmax(0, 1fr) auto;
+}
+
+/* The short list: without pictures */
+[data-item-view="list"] > li > .realm-sheet-hand {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 3rem;
+}
+
+[data-item-view="list"] > li .realm-item-picture {
+  display: none;
+}
+
+/* Fill level: load, food and water of the day; water, fuel and wear in the item's window. --need-level is the
+   filled share, 0 to 100; without a tone the color runs from full over half to empty */
+.realm-fill-slider {
+  --need-color: color-mix(
+    in oklab,
+    color-mix(in oklab, var(--realm-need-full) calc(clamp(0, (var(--need-level) - 50) * 2, 100) * 1%), var(--realm-need-half)) calc(clamp(0, var(--need-level) * 2, 100) * 1%),
+    var(--realm-need-empty)
+  );
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 1.5rem;
+  touch-action: none;
+}
+
+[data-tone="load"] > .realm-fill-slider { --need-color: var(--realm-action); }
+[data-tone="over"] > .realm-fill-slider { --need-color: var(--realm-danger); }
+[data-tone="food"] > .realm-fill-slider { --need-color: var(--realm-lamp); }
+[data-tone="water"] > .realm-fill-slider { --need-color: var(--realm-status-info-text); }
+
+/* A painted stroke that is colored as far as it is filled; settable ones show a handle */
+.realm-fill-slider__track {
+  width: 100%;
+  height: 0.625rem;
+  background: linear-gradient(90deg, var(--need-color) calc(var(--need-level) * 1%), color-mix(in srgb, var(--realm-ink) 24%, transparent) 0);
+  mask: var(--realm-stroke-bar);
+}
+
+/* Half the daily need: below it the SRD consequences apply */
+.realm-fill-slider__half {
+  position: absolute;
+  inset: 0.25rem auto 0.25rem 50%;
+  width: 2px;
+  background: color-mix(in srgb, var(--realm-ink) 45%, transparent);
+}
+
+.realm-fill-slider[data-settable] {
+  cursor: ew-resize;
+}
+
+.realm-fill-slider:focus-visible {
+  outline: none;
+}
+
+.realm-fill-slider__thumb {
+  position: absolute;
+  width: 0.625rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  background: var(--realm-ink);
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 150ms;
+  pointer-events: none;
+}
+
+.realm-fill-slider[data-settable]:is(:hover, :focus-visible, [data-dragging]) .realm-fill-slider__thumb {
+  opacity: 1;
+}
+
+.realm-fill-slider:focus-visible .realm-fill-slider__thumb {
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: 2px;
+}
+
+@media (hover: none) {
+  .realm-fill-slider[data-settable] .realm-fill-slider__thumb {
+    opacity: 1;
+  }
+}

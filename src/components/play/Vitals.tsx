@@ -1,10 +1,5 @@
-/**
- * Small parts for the values of a sheet: a number that edits in place, and a
- * value with its symbol as a capsule (`.realm-capsule`, play.css).
- */
+/** Small parts for the values of a sheet: a number that edits in place. */
 import { useState } from 'react';
-import Icon from '../base/Icon';
-import type { IconName } from '../../lib/icons/registry.generated';
 import '../../styles/play.css';
 import '../../styles/sheet.css';
 
@@ -57,41 +52,5 @@ export function InlineNumber({
         }
       }}
     />
-  );
-}
-
-/** A small value with its icon, as a capsule; a button when `onClick` is given */
-export function StatCapsule({
-  icon,
-  value,
-  label,
-  onClick,
-  ariaLabel,
-  tone,
-}: {
-  icon: IconName;
-  value: string;
-  label: string;
-  onClick?: () => void;
-  ariaLabel?: string;
-  tone?: 'warning';
-}) {
-  const body = (
-    <>
-      <span className="realm-capsule__icon" aria-hidden="true">
-        <Icon name={icon} />
-      </span>
-      <span className="min-w-0">
-        <span className={`realm-capsule__value realm-num${tone === 'warning' ? ' text-warning' : ''}`}>{value}</span>
-        <span className="realm-capsule__label">{label}</span>
-      </span>
-    </>
-  );
-  return onClick ? (
-    <button type="button" className="realm-capsule realm-capsule--action" aria-label={ariaLabel} onClick={onClick}>
-      {body}
-    </button>
-  ) : (
-    <div className="realm-capsule">{body}</div>
   );
 }

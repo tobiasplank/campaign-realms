@@ -163,6 +163,18 @@ export function ExchangeForm({
 /** Discs of a stack: grows slowly with the count (1 to 7) */
 const discsFor = (count: number) => Math.min(7, Math.max(1, Math.ceil(Math.log2(Math.abs(count) + 1))));
 
+/** What the coins of each currency are worth together, in its main coin */
+export function purseTotals(lines: ReturnType<typeof purseLines>, t: CoinPurseProps['labels'], lang: string) {
+  const currencies = [...new Map(lines.flatMap((line) => (line.currency ? [[line.currency.id, line.currency] as const] : []))).values()];
+  return currencies.map((currency) => {
+    const held: Purse = Object.fromEntries(lines.filter((line) => line.currency?.id === currency.id).map((line) => [line.key, line.count]));
+    const main = mainCoin(currency);
+    if (!main) return null;
+    const value = purseValue(held, currency) / main.value;
+    return { key: currency.id, name: currencies.length > 1 ? currencyName(currency, t) : null, text: `${totalText(value, lang)} ${coinAbbr(currency, main, t)}` };
+  });
+}
+
 /**
  * Coins as stacks in their metal (inventory, phase F2, C2): one stack per
  * coin held, largest first, the count and name below. Empty kinds are left
@@ -173,14 +185,7 @@ const discsFor = (count: number) => Math.min(7, Math.max(1, Math.ceil(Math.log2(
  */
 export function CoinStacks({ purse, before, book, labels: t, lang, noTotal = false }: Omit<CoinPurseProps, 'onExchange'> & { before?: Purse | null; noTotal?: boolean }) {
   const lines = purseLines({ ...purse, ...before }, book);
-  const currencies = [...new Map(lines.flatMap((line) => (line.currency ? [[line.currency.id, line.currency] as const] : []))).values()];
-  const totals = currencies.map((currency) => {
-    const held: Purse = Object.fromEntries(lines.filter((line) => line.currency?.id === currency.id).map((line) => [line.key, line.count]));
-    const main = mainCoin(currency);
-    if (!main) return null;
-    const value = purseValue(held, currency) / main.value;
-    return { key: currency.id, name: currencies.length > 1 ? currencyName(currency, t) : null, text: `${totalText(value, lang)} ${coinAbbr(currency, main, t)}` };
-  });
+  const totals = purseTotals(lines, t, lang);
   const compared = !!before && lines.some((line) => (purse[line.key] ?? 0) !== (before[line.key] ?? 0));
   return (
     <div className="space-y-4">

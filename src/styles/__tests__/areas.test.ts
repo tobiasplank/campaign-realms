@@ -9,7 +9,7 @@ import { join, posix, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(import.meta.dirname, '../..');
-const AREAS = ['play', 'sheet', 'sheet-phone', 'spellbook.late', 'fight', 'fight.late', 'fight-field.late', 'lobby.late', 'bottom-search', 'chase.late', 'campaign', 'dashboard', 'session-clock.late', 'increase.late', 'writing', 'collab.late', 'releases', 'releases.late', 'factions', 'maps', 'maps.late', 'map-drawing.late', 'map-fog.late', 'banners', 'auth', 'legal', 'admin', 'world', 'world.late', 'world-tree.late', 'campaign-head', 'table', 'table.late'] as const;
+const AREAS = ['play', 'sheet', 'sheet-phone', 'spellbook.late', 'inventory.late', 'fight', 'fight.late', 'fight-field.late', 'lobby.late', 'bottom-search', 'chase.late', 'campaign', 'dashboard', 'session-clock.late', 'increase.late', 'writing', 'collab.late', 'releases', 'releases.late', 'factions', 'maps', 'maps.late', 'map-drawing.late', 'map-fog.late', 'banners', 'auth', 'legal', 'admin', 'world', 'world.late', 'world-tree.late', 'campaign-head', 'table', 'table.late'] as const;
 
 /** Shown only by components that bring the styles, so that a page doesn't carry them for a part that loads later */
 const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | readonly (typeof AREAS)[number][]; by: readonly string[]; /** Parts that stand only inside those of `by` */ inside?: readonly string[] }>> = {
@@ -58,6 +58,15 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   // Parts of the spells tab, which loads its styles with itself
   'components/character/sheet/SpellCasting.tsx': { area: 'spellbook.late', by: ['components/character/sheet/SpellbookTab.tsx'] },
   'components/character/sheet/SpellFilterBar.tsx': { area: 'spellbook.late', by: ['components/character/sheet/SpellbookTab.tsx'], inside: ['components/character/sheet/SpellPreparePanel.tsx'] },
+  'components/character/sheet/ConsumablesDialog.tsx': { area: 'inventory.late', by: ['components/character/sheet/InventoryTab.tsx'] },
+  'components/character/sheet/ItemCards.tsx': { area: 'inventory.late', by: ['components/character/sheet/InventoryTab.tsx'], inside: ['components/character/sheet/ItemWindow.tsx', 'components/character/sheet/PaperDoll.tsx'] },
+  'components/character/sheet/ItemWindow.tsx': { area: 'inventory.late', by: ['components/character/sheet/InventoryTab.tsx'] },
+  'components/character/sheet/NeedsBars.tsx': { area: 'inventory.late', by: ['components/character/sheet/InventoryTab.tsx'], inside: ['components/character/sheet/ItemWindow.tsx'] },
+  'components/character/sheet/PackWindow.tsx': { area: 'inventory.late', by: [], inside: ['components/character/sheet/PacksPanel.tsx'] },
+  'components/character/sheet/PacksPanel.tsx': { area: 'inventory.late', by: ['components/character/sheet/InventoryTab.tsx'], inside: ['components/character/sheet/PackWindow.tsx'] },
+  'components/character/sheet/PaperDoll.tsx': { area: 'inventory.late', by: ['components/character/sheet/InventoryTab.tsx'], inside: ['components/character/sheet/PacksPanel.tsx', 'components/character/sheet/SlotDialog.tsx', 'components/character/sheet/ConsumablesDialog.tsx'] },
+  'components/character/sheet/SlotDialog.tsx': { area: 'inventory.late', by: [], inside: ['components/character/sheet/PaperDoll.tsx'] },
+  'components/character/sheet/WaitingRequests.tsx': { area: 'inventory.late', by: ['components/character/sheet/InventoryTab.tsx'] },
   'components/world/WorldBranch.tsx': { area: 'world-tree.late', by: ['components/world/WorldTree.tsx'] },
   // The character sheet shows documents that load later
   'components/codex/Veil.tsx': {
