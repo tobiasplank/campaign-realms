@@ -8,6 +8,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { AstroCookies } from 'astro';
 import type { Database } from '../types/database.types';
 import { STAY_COOKIE, STAY_SECONDS } from './auth/stayCookie';
+import { isObject } from './validate';
 
 export function getSupabaseConfig() {
   const supabaseUrl =
@@ -210,6 +211,17 @@ export function createSupabaseExchangeClient(context: { cookies: AstroCookies; r
 }
 
 const sessionCookies = (request: Request) => parseCookieHeader(request.headers.get('Cookie') ?? '').filter(({ name, value }) => value && /^sb-.+-auth-token(?:\.\d+)?$/.test(name));
+
+/** The token the browser sent along, checked by nobody */
+export function sentAccessToken(request: Request): string | undefined {
+  const pieces = sessionCookies(request).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+  try {
+    const session: unknown = JSON.parse(Buffer.from(pieces.map(({ value }) => value).join('').replace(/^base64-/, ''), 'base64url').toString());
+    return isObject(session) && typeof session.access_token === 'string' ? session.access_token : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** Whether the browser sent a sign-in along, a good one or not */
 export const hasSessionCookies = (request: Request): boolean => sessionCookies(request).length > 0;

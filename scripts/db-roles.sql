@@ -3583,6 +3583,14 @@ begin
   perform pg_temp.expect('the unused ones end', (select string_agg(right(id::text, 1), '' order by id) from auth.sessions where user_id = v_user), '13579');
   perform private.purge_account_devices();
   perform pg_temp.expect('devices with the use, for one account only', (select string_agg(left(device_hash, 1) || (user_id = v_user) || (last_seen_at = now()), ',' order by user_id = v_user) from public.account_devices where user_id in (v_user, v_other)), 'afalsefalse,atruetrue');
+  -- What ran out is remembered for 30 days, until everything of the account is ended on purpose
+  perform private.purge_sign_ins();
+  perform pg_temp.expect('kept as run out', (select string_agg(right(session_id::text, 1) || (ran_out_at is not null), ',' order by session_id) from public.confirmed_sessions where user_id = v_user), '1false,2true,3false,4true,5false');
+  update public.confirmed_sessions set ran_out_at = now() - interval '31 days' where session_id = '0190a000-0000-7000-8000-000000000002';
+  perform private.purge_sign_ins();
+  perform pg_temp.expect('not for longer', (select string_agg(right(session_id::text, 1), '' order by session_id) from public.confirmed_sessions where user_id = v_user), '1345');
+  perform public.forget_second_factors(v_user);
+  perform pg_temp.expect('nor after an end on purpose', (select string_agg(right(session_id::text, 1), '' order by session_id) from public.confirmed_sessions where user_id = v_user), '135');
   delete from auth.sessions where user_id = v_user;
 
   -- Everything goes with the account

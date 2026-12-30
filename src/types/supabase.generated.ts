@@ -2861,6 +2861,7 @@ export type Database = {
         Row: {
           confirmed_at: string
           method: string
+          ran_out_at: string | null
           session_id: string
           stays: boolean
           used_at: string
@@ -2870,6 +2871,7 @@ export type Database = {
         Insert: {
           confirmed_at?: string
           method: string
+          ran_out_at?: string | null
           session_id: string
           stays?: boolean
           used_at?: string
@@ -2878,6 +2880,7 @@ export type Database = {
         Update: {
           confirmed_at?: string
           method?: string
+          ran_out_at?: string | null
           session_id?: string
           stays?: boolean
           used_at?: string
