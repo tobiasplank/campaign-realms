@@ -98,7 +98,7 @@ export default function EditMapDialog({ lang, access, item, items, graph, reload
       onClose={onClose}
       footer={
         <>
-          <Button variant="danger" icon="trash" disabled={busy} onClick={() => setAsking(true)} className="mr-auto">
+          <Button variant="danger" icon="trash" disabled={busy} onClick={() => setAsking(true)} className="mr-auto max-sm:order-last">
             {t.remove}
           </Button>
           <Button variant="ghost" onClick={onClose}>

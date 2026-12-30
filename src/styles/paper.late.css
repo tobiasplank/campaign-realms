@@ -241,6 +241,7 @@
 .realm-paper-dialog--below { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 4rem 0.625rem 1.5rem; overflow: hidden auto; overscroll-behavior: contain; }
 .realm-paper-dialog--below[open] { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: safe center; gap: 1.5rem; }
 .realm-paper-dialog--below .realm-paper { --paper-max-h: 46rem; max-height: none; }
+.realm-paper-dialog--below .realm-paper__sheet[data-paper='letter'] { min-height: 22rem; }
 .realm-paper-below { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; width: min(100%, 30rem); padding: 1.5rem 1.25rem; isolation: isolate; color: var(--realm-ink); font-size: var(--text-sm); animation: realm-paper-fade 0.3s ease-out backwards; }
 .realm-paper-below::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--realm-bg-panel); clip-path: var(--realm-cut-panel); }
 .realm-paper-below > .realm-btn { justify-self: center; }

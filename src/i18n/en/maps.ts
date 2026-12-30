@@ -22,7 +22,7 @@ export const texts = {
       drawingLocked: "This drawing can't be opened. It may be damaged, or your keys don't fit any more.",
       empty: {
         title: "No map yet",
-        text: "Add a picture of your world, a town or a cellar, and put the places of your world on it. New maps are only for DMs until you show them.",
+        text: "Draw your world, a town or a cellar yourself or upload a picture of it, and put the places of your world on it. New maps are only for DMs until you show them.",
         playerTitle: "No map yet",
         playerText: "As soon as your DM shows you a map, you find it here.",
       },

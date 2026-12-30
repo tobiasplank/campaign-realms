@@ -1379,6 +1379,15 @@ body:has(.realm-fight-bar) .realm-live[data-fight] {
   .realm-map:has(.realm-fight-bar) .realm-map__notes {
     top: 8.5rem;
   }
+
+  /* A shown picture has its strip there first */
+  .realm-workspace:has([data-live] > aside) .realm-fight-bar__order {
+    top: 8.125rem;
+  }
+
+  .realm-workspace:has([data-live] > aside) .realm-map:has(.realm-fight-bar) .realm-map__notes {
+    top: 12.375rem;
+  }
 }
 
 /* Where a figure came from, and the way it goes */

@@ -9,7 +9,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
-import Checkbox from '../base/Checkbox';
 import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import Tabs, { tabPanelProps } from '../base/Tabs';
@@ -319,9 +318,12 @@ function PlainFor({ puzzle, characters, label, onChange }: { puzzle: NonNullable
   return (
     <div className="space-y-2" role="group" aria-label={label}>
       <p className="realm-field-label">{label}</p>
-      {characters.map(({ id, name }) => (
-        <Checkbox key={id} label={name} checked={puzzle.plainFor.includes(id)} onChange={(on) => onChange({ plainFor: on ? [...puzzle.plainFor, id] : puzzle.plainFor.filter((other) => other !== id) })} />
-      ))}
+      <div className="realm-surface realm-list-rule">
+        {characters.map(({ id, name }) => {
+          const on = puzzle.plainFor.includes(id);
+          return <ChoiceRow key={id} several name={name} chosen={on} onChoose={() => onChange({ plainFor: on ? puzzle.plainFor.filter((other) => other !== id) : [...puzzle.plainFor, id] })} />;
+        })}
+      </div>
     </div>
   );
 }

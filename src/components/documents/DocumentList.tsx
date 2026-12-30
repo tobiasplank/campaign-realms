@@ -259,7 +259,7 @@ function Beside({ document, dictionary, names, actionsOf, stepText, busy, onOpen
     <>
       <StillDocument document={document} names={names} dictionary={dictionary} />
       <ActionLine {...actions} name={nameOfPaper(document, dictionary)} dictionary={dictionary} busy={busy}>
-        <Button variant="ghost" icon={document.inside.state === 'sealed' ? 'mail' : 'maximize'} onClick={() => onOpen(document.id)}>
+        <Button variant="ghost" size="sm" icon={document.inside.state === 'sealed' ? 'mail' : 'maximize'} onClick={() => onOpen(document.id)}>
           {document.inside.state === 'sealed' ? t.actions.open : t.enlarge}
         </Button>
       </ActionLine>
@@ -289,7 +289,7 @@ function Row({ document, dictionary, isDm, holdersOf, personName, actionsOf, isN
     t.kinds[payload.kind],
     text && text.pages.length > 1 && formatMessage(t.pages, { count: text.pages.length }),
     inside.state === 'unreadable' && t.unreadable,
-    seal && payload.seal && (isWhole(seal) ? t.seal.whole : isDm && seal.brokenBy ? formatMessage(t.seal.brokenBy, { name: personName(seal.brokenBy) }) : t.seal.broken),
+    seal && payload.seal && (isWhole(seal) ? t.seal.whole : t.seal.broken),
     isDm && inside.state === 'open' && inside.fragments.length > 0 && t.state.passages,
     byPlayer && record.creatorId && formatMessage(t.state.player, { name: personName(record.creatorId) }),
     isDm && !isTemplate && (holders.join(', ') || (burnt ? t.state.burnt : record.visibility === 'gm' ? t.state.dmOnly : t.state.nobody)),

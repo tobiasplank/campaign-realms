@@ -71,12 +71,12 @@ export function ActionLine({ name, dictionary, busy, main, share, menu, ending, 
     <div className="realm-docs-line-acts">
       {children}
       {main && (
-        <Button variant="ghost" icon={main.icon} disabled={busy} onClick={main.onSelect}>
+        <Button variant="ghost" size="sm" icon={main.icon} disabled={busy} onClick={main.onSelect}>
           {main.label}
         </Button>
       )}
       {edit && (
-        <Button variant="ghost" icon={edit.icon} disabled={busy} onClick={edit.onSelect}>
+        <Button variant="ghost" size="sm" icon={edit.icon} disabled={busy} onClick={edit.onSelect}>
           {edit.label}
         </Button>
       )}

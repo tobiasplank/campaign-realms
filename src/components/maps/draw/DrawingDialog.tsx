@@ -103,7 +103,7 @@ export default function DrawingDialog({ lang, access, graph, reloadGraph, items,
       footer={
         <>
           {!current && (
-            <p className="mr-auto flex items-center gap-2 text-sm text-fg-secondary">
+            <p className="mr-auto flex max-sm:w-full items-center gap-2 text-sm text-fg-secondary">
               <Icon name="eye-off" />
               {t.dmOnly}
             </p>

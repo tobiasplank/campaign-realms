@@ -17,6 +17,8 @@
 
 .realm-table-stage {
   display: grid;
+  /* The canvas measures its place, so it must never widen it */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   width: 100%;
   text-align: center;
@@ -181,7 +183,8 @@ button.realm-table-thumb[aria-pressed='true']::after {
 .realm-collection__bar {
   position: sticky;
   z-index: 30;
-  bottom: calc(0.5rem + var(--realm-bottom-inset));
+  /* From the end of what scrolls, which is above the phone's bar */
+  bottom: 0.5rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -473,7 +476,19 @@ button.realm-table-thumb[aria-pressed='true']::after {
 
 /* The strip of a running fight stands above the phone's bar (campaign-head.css): what stays in reach goes above it */
 @media (max-width: 68.74rem) {
-  .realm-workspace:has([data-live] > aside) :is(.realm-collection__bar, .realm-table-next) {
+  .realm-workspace:has([data-live] > aside) .realm-collection__bar {
+    bottom: 4.625rem;
+  }
+
+  .realm-workspace:has([data-live] > aside + aside) .realm-collection__bar {
+    bottom: 8.375rem;
+  }
+
+  .realm-workspace:has([data-live] > aside) .realm-table-next {
     bottom: calc(4.625rem + var(--realm-bottom-inset));
+  }
+
+  .realm-workspace:has([data-live] > aside + aside) .realm-table-next {
+    bottom: calc(8.375rem + var(--realm-bottom-inset));
   }
 }

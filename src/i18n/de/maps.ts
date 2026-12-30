@@ -24,7 +24,7 @@ export const texts: typeof english = {
       drawingLocked: "Diese Zeichnung lässt sich nicht öffnen. Sie ist vielleicht beschädigt, oder deine Schlüssel passen nicht mehr.",
       empty: {
         title: "Noch keine Karte",
-        text: "Lade ein Bild deiner Welt, einer Stadt oder eines Kellers hoch und trage die Orte deiner Welt darauf ein. Neue Karten sehen nur DMs, bis du sie zeigst.",
+        text: "Zeichne deine Welt, eine Stadt oder einen Keller selbst oder lade ein Bild davon hoch und trage die Orte deiner Welt darauf ein. Neue Karten sehen nur DMs, bis du sie zeigst.",
         playerTitle: "Noch keine Karte",
         playerText: "Sobald dir dein DM eine Karte zeigt, findest du sie hier.",
       },

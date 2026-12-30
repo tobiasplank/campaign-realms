@@ -5,11 +5,11 @@
  */
 import { useState } from 'react';
 import Button from '../base/Button';
-import Checkbox from '../base/Checkbox';
 import Dialog from '../base/Dialog';
 import Icon from '../base/Icon';
 import TextField from '../base/TextField';
 import ChoiceRow from './ChoiceRow';
+import { PaperThumb } from './DocumentPaper';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/documents';
@@ -63,14 +63,18 @@ export default function FolderDialog({ chosen, documents, folders, dictionary, b
         {isNew && (
           <div className="space-y-1" role="group" aria-label={f.documents}>
             <p className="realm-field-label">{f.documents}</p>
-            {documents.map((document) => (
-              <Checkbox
-                key={document.id}
-                label={document.inside.state === 'open' ? document.inside.row.payload.title : t.kinds[document.payload.kind]}
-                checked={picked.includes(document.id)}
-                onChange={(on) => setPicked((now) => (on ? [...now, document.id] : now.filter((id) => id !== document.id)))}
-              />
-            ))}
+            <div className="realm-surface realm-list-rule">
+              {documents.map((document) => (
+                <ChoiceRow
+                  key={document.id}
+                  several
+                  lead={<PaperThumb document={document} />}
+                  name={document.inside.state === 'open' ? document.inside.row.payload.title : t.kinds[document.payload.kind]}
+                  chosen={picked.includes(document.id)}
+                  onChoose={() => setPicked((now) => (now.includes(document.id) ? now.filter((id) => id !== document.id) : [...now, document.id]))}
+                />
+              ))}
+            </div>
           </div>
         )}
       </div>

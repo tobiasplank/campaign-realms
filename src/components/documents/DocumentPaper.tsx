@@ -87,7 +87,8 @@ export function LyingDocument({ document, nameOf, ...rest }: LyingProps) {
         id={document.id}
         outside={document.payload}
         inside={inside?.row.payload ?? null}
-        excerpt={inside ? excerptOf(plainPage(inside.row.payload.pages[0], passagesOf(inside.fragments), nameOf)) : ''}
+        // A puzzle stands in clear letters nowhere
+        excerpt={inside && !inside.row.payload.puzzle ? excerptOf(plainPage(inside.row.payload.pages[0], passagesOf(inside.fragments), nameOf)) : ''}
         {...rest}
       />
     </div>
