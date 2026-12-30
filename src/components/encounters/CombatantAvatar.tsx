@@ -18,7 +18,7 @@ import { monsterArt } from '../../lib/art';
 import { artPicturePath } from '../../lib/srd/pictureKinds';
 import type { CharacterPicture } from './useCharacterPortraits';
 import { useUnveiling } from './useUnveiling';
-import '../../styles/fight.css';
+import '../../styles/factions.css';
 
 const FactionBadge = later(() => import('./FactionBadge'));
 

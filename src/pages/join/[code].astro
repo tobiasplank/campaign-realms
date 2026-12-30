@@ -67,7 +67,7 @@ const errorStrings = Object.fromEntries(
   </a>
   {invite ? (
     <div class="realm-invite-page">
-      <header class="realm-invite-page__head realm-on-picture">
+      <header class="realm-invite-page__head realm-on-picture" data-clear-motif>
         <h1 class="realm-module-header__title">{t(member ? 'invites.join.memberTitle' : 'invites.join.invitedTitle')}</h1>
       </header>
 
@@ -105,7 +105,7 @@ const errorStrings = Object.fromEntries(
     </div>
   ) : (
     <div class="realm-invite-page">
-      <header class="realm-invite-page__head realm-on-picture">
+      <header class="realm-invite-page__head realm-on-picture" data-clear-motif>
         <h1 class="realm-module-header__title">{t('invites.join.invalidTitle')}</h1>
       </header>
       <div class="space-y-5">

@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Dialog from '../../base/Dialog';
-import { OpenItems } from '../../encounters/PauseDialog';
+import OpenItems from '../../encounters/OpenItems';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/campaign';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';

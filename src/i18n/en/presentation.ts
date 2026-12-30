@@ -8,7 +8,7 @@ export const texts = {
     line: {
       viewers: { one: "{names} is watching", other: "{names} are watching" },
       nobody: "Nobody is watching right now",
-      shown: "The Dungeon Master is showing a picture",
+      shown: "The DM shows a picture",
       nothing: "Nothing is on the table right now",
     },
     empty: {
@@ -155,8 +155,8 @@ export const texts = {
       keptQueueFull: "The picture is now among your “Albums”. The queue is full with {count} pictures, take one out there first.",
     },
     pill: {
-      label: "Presentation",
-      text: "The Dungeon Master is showing a picture",
+      label: "On the table",
+      text: "The DM shows a picture",
       open: "Look",
       hide: "Hide this hint",
       look: "View picture",

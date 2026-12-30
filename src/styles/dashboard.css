@@ -207,52 +207,6 @@
 }
 
 /* --- A zone: heading, short note, actions, content -------------------------- */
-.realm-zone {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  align-content: start;
-  gap: 0 0.875rem;
-}
-
-.realm-zone__title {
-  color: var(--realm-ink);
-  font-family: var(--font-serif);
-  font-size: 1.75rem;
-  font-weight: 500;
-  line-height: 1.2;
-}
-
-.realm-zone__note {
-  color: var(--realm-ink-soft);
-  font-size: var(--text-2xs);
-}
-
-.realm-zone__actions {
-  display: flex;
-  flex-wrap: wrap;
-  margin-block: -0.5rem;
-  margin-left: auto;
-  margin-right: -0.625rem;
-}
-
-.realm-zone__body {
-  flex: 1 0 100%;
-  min-width: 0;
-  margin-top: 0.5rem;
-}
-
-/* Two actions stand below the list on phones, where both have room */
-@media (max-width: 639.98px) {
-  .realm-zone[data-acts="below"] > .realm-zone__actions {
-    order: 1;
-    flex: 1 0 100%;
-    justify-content: center;
-    gap: 0 1.5rem;
-    margin: 0.25rem 0 0;
-  }
-}
-
 /* --- The group --------------------------------------------------------------- */
 .realm-group {
   display: grid;

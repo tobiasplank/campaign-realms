@@ -23,6 +23,7 @@ import { STORY_FIELDS } from '../../lib/rules/srd521/parse';
 import { premadePortrait, type PremadeCharacter } from '../../lib/premade/premade';
 import { NEW_CHARACTER_PATH } from '../../lib/characters/paths';
 import '../../styles/choice.css';
+import '../../styles/sheet.css';
 
 interface PremadeGalleryProps {
   lang: Locale;

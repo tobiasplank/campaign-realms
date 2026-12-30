@@ -72,6 +72,7 @@ import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choi
 import { isComplete, validateCharacterBuild } from '../../../lib/rules/srd521/validate';
 import { createEmptyBuild } from '../../../lib/rules/srd521/index';
 import { isEmptyProfile, parseCharacterProfile, parseCharacterSheet, SECTION_VERSION, STORY_FIELDS, type StoryField } from '../../../lib/rules/srd521/parse';
+import '../../../styles/sheet.css';
 
 const StepDetails = later(() => import('./StepDetails'), { spinner: true });
 
