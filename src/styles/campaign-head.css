@@ -188,7 +188,7 @@
 }
 
 .realm-head__entry:is(:hover, [aria-current="page"]) {
-  border-image: var(--realm-leaf) 24 fill / 12px / 0 round;
+  border-image: var(--realm-leaf) 24 fill / 12px / 0 stretch;
 }
 
 .realm-head__title {
