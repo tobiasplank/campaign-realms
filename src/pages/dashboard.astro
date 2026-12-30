@@ -21,7 +21,7 @@ import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
 import RollLogButton from '../components/play/RollLogButton';
 import { resolveLocale } from '../i18n';
 import { logApiError } from '../lib/api/errors';
-import { campaignBanner } from '../lib/art';
+import { campaignBanner, landscapeFor } from '../lib/art';
 import { toAssetProxyUrl } from '../lib/assets';
 import { adminRequest } from '../lib/auth/admin';
 import { campaignApprovalMode } from '../lib/campaign/approvalMode';
@@ -79,7 +79,7 @@ async function loadCampaigns(userId: string): Promise<CampaignCardData[] | null>
       description: c.description,
       thumbnailUrl: toAssetProxyUrl(c.thumbnail_url),
       thumbnailCrop: parseImageCrops(c.thumbnail_crops, CAMPAIGN_IMAGE_USES).card ?? null,
-      banner: campaignBanner(c.fallback_banner),
+      banner: campaignBanner(c.fallback_banner) ?? landscapeFor(c.public_id),
       role,
       isGameMaster: isCampaignDm(role),
       approvesAll: campaignApprovalMode(c.module_settings) === 'always',
@@ -118,6 +118,9 @@ const campaignLinks: CampaignLink[] | null = loadedCampaigns && loadedCampaigns.
   title: campaign.name,
   publicId: campaign.publicId,
   canBringCharacters: canBringCharacters(campaign.role),
+  leads: campaign.isGameMaster,
+  approvesAll: campaign.approvesAll,
+  picture: campaign.thumbnailUrl ? { url: campaign.thumbnailUrl, crop: campaign.thumbnailCrop ?? null } : campaign.banner,
 }));
 
 // What waits: DMs who ask for the crown of a campaign the user owns, and what the server can count

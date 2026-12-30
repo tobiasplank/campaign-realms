@@ -23,8 +23,8 @@ export interface CampaignCardData {
   thumbnailUrl?: string | null;
   /** Card crop of the image (phase F8) */
   thumbnailCrop?: ImageCrop | null;
-  /** Painted banner shown without an image (`campaignBanner`) */
-  banner?: BannerPreset | null;
+  /** Painted landscape shown without an image (`campaignBanner`, `landscapeFor`) */
+  banner: BannerPreset;
   role: CampaignRole;
   isGameMaster: boolean;
   /** Every change of a sheet waits for an approval */
@@ -38,7 +38,6 @@ interface Props {
 }
 
 const { campaign, playedBy } = Astro.props;
-const banner = campaign.thumbnailUrl ? null : (campaign.banner ?? null);
 const role = campaign.isGameMaster ? 'youLead' : campaign.role === 'guest' ? 'youWatch' : 'youPlay';
 ---
 
@@ -47,10 +46,8 @@ const role = campaign.isGameMaster ? 'youLead' : campaign.role === 'guest' ? 'yo
     <span class="realm-start-campaign__picture">
       {campaign.thumbnailUrl ? (
         <img src={campaign.thumbnailUrl} alt="" style={cropStyleAttribute(campaign.thumbnailCrop)} />
-      ) : banner ? (
-        <Artwork id={banner} sizes="(min-width: 40rem) 26rem, 6rem" />
       ) : (
-        <Icon name="emblem-castle" />
+        <Artwork id={campaign.banner} sizes="(min-width: 40rem) 26rem, 6rem" />
       )}
     </span>
     <span class="min-w-0 flex-1">

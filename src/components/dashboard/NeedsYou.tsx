@@ -38,6 +38,8 @@ interface Row {
   key: string;
   text: string;
   detail: string;
+  /** When it began to wait; takes turns with `detail` */
+  at?: string;
   label: string;
   href?: string;
   onOpen?: () => void;
@@ -74,10 +76,10 @@ export default function NeedsYou({ lang, items, crowns, drafts, campaigns }: Nee
       const campaign = campaigns.find((entry) => entry.id === item.campaignId);
       if (!campaign) return [];
       if (item.kind === 'proposal') {
-        return [{ key: `proposal:${item.characterId}`, text: formatMessage(t.proposal, { character: names.get(item.characterId) ?? t.yourCharacter }), detail: campaign.title, label: t.open, href: characterPath(item.publicId) }];
+        return [{ key: `proposal:${item.characterId}`, text: formatMessage(t.proposal, { character: names.get(item.characterId) ?? t.yourCharacter }), detail: campaign.title, at: item.at, label: t.open, href: characterPath(item.publicId) }];
       }
       const text = { approval: t.approval, party: t.party, item: t.item, answer: t.answered }[item.kind];
-      return [{ key: `${item.kind}:${item.campaignId}`, text: item.count === 1 ? text.one : formatMessage(text.many, { count: item.count }), detail: campaign.title, label: item.kind === 'answer' ? t.open : t.review, href: campaignPath(campaign.publicId) }];
+      return [{ key: `${item.kind}:${item.campaignId}`, text: item.count === 1 ? text.one : formatMessage(text.many, { count: item.count }), detail: campaign.title, at: item.at, label: item.kind === 'answer' ? t.open : t.review, href: campaignPath(campaign.publicId) }];
     }),
     ...drafts.map((draft) => {
       const name = names.get(draft.id);
@@ -105,7 +107,10 @@ export default function NeedsYou({ lang, items, crowns, drafts, campaigns }: Nee
               <li key={row.key}>
                 <span className="min-w-0 flex-1">
                   <span id={`${row.key}-text`}>{row.text}</span>
-                  <span className="realm-start-needs__detail">{row.detail}</span>
+                  <span className="realm-start-needs__detail">
+                    <span>{row.detail}</span>
+                    {row.at !== undefined && here && <time dateTime={row.at}>{dayTime(lang, row.at)}</time>}
+                  </span>
                 </span>
                 {row.href !== undefined ? (
                   <a href={row.href} className="realm-btn realm-btn--sm" aria-describedby={`${row.key}-text`}>

@@ -23,7 +23,9 @@ import type { TranslationDictionary } from '../../i18n/en';
 import { characterCheckpointsPath, characterEditPath, characterPath } from '../../lib/characters/paths';
 import { CharacterApiError, duplicateCharacter, fetchOwnCharacters, openOwnSection, type SectionValues } from '../../lib/characters/client';
 import { tellOwnName } from '../../lib/characters/ownNames';
+import type { BannerPreset } from '../../lib/art';
 import type { CharacterRecord } from '../../lib/characters/wire';
+import type { ImageCrop } from '../../lib/images/crop';
 import type { Identity } from '../../lib/crypto/identity';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
@@ -37,6 +39,11 @@ export interface CampaignLink {
   publicId: string;
   /** Players and DM roles may bring characters; guests can't */
   canBringCharacters: boolean;
+  /** The member is a DM there */
+  leads: boolean;
+  /** Every sheet of a player waits for an approval */
+  approvesAll: boolean;
+  picture: { url: string; crop: ImageCrop | null } | BannerPreset;
 }
 
 interface CharacterCardsProps {
@@ -153,7 +160,11 @@ function CharacterCard({
       {(record.rekeyRequired || (state.kind === 'damaged' && !record.handoverFrom) || (state.kind === 'ready' && state.rollback)) && (
         <div className="realm-start-character__note">
           {state.kind === 'damaged' && !record.handoverFrom && <p className="text-danger">{t.damaged}</p>}
-          {state.kind === 'ready' && state.rollback && <p className="text-warning">{t.rollback}</p>}
+          {state.kind === 'ready' && state.rollback && (
+            <Alert tone="warning" title={t.rollbackTitle} action={<a className="realm-btn realm-btn--sm" href={characterCheckpointsPath(record.publicId)}>{t.rollbackCheck}</a>}>
+              {t.rollback}
+            </Alert>
+          )}
           <RekeyNotice record={record} identity={identity} labels={dictionary.characters.campaign} handoverLabels={dictionary.characters.handover} />
         </div>
       )}
@@ -233,7 +244,7 @@ export default function CharacterCards({ lang, userId, records: initialRecords, 
           {own.length > 0 && list(own, identity, 'start-characters')}
           {reserveCampaigns.map((campaignId) => (
             <section key={campaignId} className="space-y-2" aria-labelledby={`reserve-${campaignId}`}>
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+              <div className="flex flex-wrap items-baseline gap-x-4">
                 <h3 id={`reserve-${campaignId}`} className="font-serif text-2xl font-medium text-heading">
                   {dictionary.dashboard.reserve}
                 </h3>

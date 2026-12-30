@@ -27,6 +27,33 @@
   display: none;
 }
 
+/* On phones the painting shows bright between the header and the title: it
+   stands higher, so the candle and the whole fire are in that gap, and only
+   what lies behind script is veiled */
+@media (max-width: 799.98px) {
+  .realm-start > [data-head-picture][data-tall] {
+    height: 23.25rem;
+  }
+
+  .realm-start > [data-head-picture][data-tall] img {
+    height: 26.875rem;
+    margin-top: -3.625rem;
+  }
+
+  .realm-start > [data-head-picture][data-tall]::after {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--realm-head-veil) 66%, transparent) 0,
+      color-mix(in srgb, var(--realm-head-veil) 50%, transparent) 2.75rem,
+      transparent 4.75rem,
+      transparent 12.5rem,
+      color-mix(in srgb, var(--realm-head-veil) 72%, transparent) 15.5rem,
+      color-mix(in srgb, var(--realm-head-veil) 86%, transparent) 18.75rem,
+      var(--realm-head-veil) 22.75rem
+    );
+  }
+}
+
 .realm-start__main {
   display: grid;
   gap: 2.25rem;
@@ -102,9 +129,48 @@
 }
 
 .realm-start-needs__detail {
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.75rem;
   font-size: var(--text-2xs);
   color: var(--realm-ink-soft);
+}
+
+/* Campaign and day take turns on one line; both stand there where motion is
+   unwanted, and they hold still under the pointer or the focus */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduced-motion="true"]) .realm-start-needs__detail:has(> time) {
+    display: grid;
+  }
+
+  :root:not([data-reduced-motion="true"]) .realm-start-needs__detail:has(> time) > * {
+    grid-area: 1 / 1;
+    animation: realm-start-turn 10s ease-in-out infinite;
+  }
+
+  :root:not([data-reduced-motion="true"]) .realm-start-needs__detail:has(> time) > time {
+    animation-delay: -5s;
+  }
+
+  :root:not([data-reduced-motion="true"]) .realm-start-needs:is(:hover, :focus-within) .realm-start-needs__detail > * {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes realm-start-turn {
+  0%,
+  44% {
+    opacity: 1;
+  }
+
+  50%,
+  94% {
+    opacity: 0;
+  }
+
+  100% {
+    opacity: 1;
+  }
 }
 
 /* --- Campaigns ------------------------------------------------------------ */
@@ -181,6 +247,7 @@
 
 .realm-start-character__picture {
   flex-shrink: 0;
+  background: color-mix(in srgb, var(--realm-ink) 12%, transparent);
   width: 5.5rem;
   height: 4.75rem;
   border: 0;
@@ -197,6 +264,35 @@
   grid-column: 1 / -1;
   padding: 0.5rem 0.5rem 0 0;
   font-size: var(--text-2xs);
+}
+
+/* Under a narrow card the action stands below the words */
+.realm-start-character__note .realm-alert {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  row-gap: 0;
+  font-size: var(--text-xs);
+}
+
+.realm-start-character__note .realm-alert__message {
+  flex: 1 1 calc(100% - 4rem);
+}
+
+.realm-start-character__note .realm-alert__action {
+  margin-left: 1.5rem;
+}
+
+/* The circle stays beside a long name */
+.realm-start-choice .realm-option-card__body > :first-child {
+  flex-wrap: nowrap;
+}
+
+.realm-start-choice .realm-option-card__body {
+  gap: 0;
+}
+
+.realm-start-choice .realm-option-card__body > :first-child > :last-child {
+  flex-shrink: 0;
 }
 
 /* --- Journals of campaigns left -------------------------------------------- */

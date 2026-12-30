@@ -96,3 +96,6 @@ export function monsterArt(creatureType: string | null | undefined): ArtId | nul
   const id = `monster-${creatureType ?? ''}`;
   return creatureType && isArtId(id) && artFor(id) ? id : null;
 }
+
+/** The landscape of a campaign that chose no picture at all: always the same one for the same campaign */
+export const landscapeFor = (publicId: string): BannerPreset => BANNER_PRESETS[[...publicId].reduce((sum, char) => (sum * 31 + (char.codePointAt(0) ?? 0)) % 9973, 7) % BANNER_PRESETS.length];

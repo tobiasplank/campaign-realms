@@ -59,7 +59,9 @@ export const texts: typeof english = {
     },
     take: {
       text: "{name} kommt in die gewählte Kampagne. Ihre DMs sehen dann den Bogen.",
-      confirm: "Hinzufügen",
+      approval: "Danach wartet {name} auf die Freigabe durch den DM.",
+      confirm: "Mitbringen",
+      cancel: "Abbrechen",
     },
     leave: {
       title: "Aus der Kampagne nehmen?",

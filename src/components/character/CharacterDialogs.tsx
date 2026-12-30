@@ -5,6 +5,7 @@
  */
 import { useState } from 'react';
 import Alert from '../base/Alert';
+import Artwork from '../base/Artwork';
 import Button from '../base/Button';
 import ConfirmDialog from '../base/ConfirmDialog';
 import Dialog from '../base/Dialog';
@@ -20,7 +21,9 @@ import type { CharacterRecord } from '../../lib/characters/wire';
 import type { Identity } from '../../lib/crypto/identity';
 import type { PortraitRef } from '../../lib/rules/srd521/parse';
 import { formatMessage } from '../../lib/ui/format';
+import { cropStyle } from '../../lib/images/crop';
 import { queueToast, showToast } from '../../lib/ui/toast';
+import '../../styles/start.css';
 
 export type CharacterQuestion = 'take' | 'leave' | 'delete';
 
@@ -36,6 +39,15 @@ interface CharacterDialogsProps {
   campaigns: CampaignLink[];
   onClose: () => void;
 }
+
+const CampaignPicture = ({ picture }: { picture: CampaignLink['picture'] }) =>
+  typeof picture === 'string' ? (
+    <Artwork id={picture} sizes="12rem" className="block" />
+  ) : (
+    <span className="realm-art block overflow-hidden">
+      <img src={picture.url} alt="" className="h-full w-full object-cover" style={cropStyle(picture.crop)} />
+    </span>
+  );
 
 export default function CharacterDialogs({ question, dictionary, record, identity, name, portrait, campaign, campaigns, onClose }: CharacterDialogsProps) {
   const d = dictionary.dashboard;
@@ -133,6 +145,7 @@ export default function CharacterDialogs({ question, dictionary, record, identit
     await assignCharacter(record, keys, identity);
     return formatMessage(tc.assigned, { campaign: chosen.title });
   };
+  const waits = campaigns.some((entry) => entry.id === target && entry.approvesAll && !entry.leads);
   return (
     <Dialog
       open
@@ -140,13 +153,6 @@ export default function CharacterDialogs({ question, dictionary, record, identit
       title={d.chooseCampaign}
       onClose={onClose}
       closeLabel={dictionary.ui.close}
-      footer={
-        campaigns.length > 0 && (
-          <Button variant="primary" busy={busy} disabled={target === null || busy} onClick={() => void run(take, tc.assignFailed, (text) => setNote({ tone: 'danger', text }))}>
-            {d.take.confirm}
-          </Button>
-        )
-      }
     >
       <div className="space-y-4 pb-2">
         {campaigns.length === 0 ? (
@@ -154,14 +160,33 @@ export default function CharacterDialogs({ question, dictionary, record, identit
         ) : (
           <>
             <p className="text-sm">{formatMessage(d.take.text, values)}</p>
-            <div role="radiogroup" aria-label={d.chooseCampaign} className="grid gap-2">
+            <div role="radiogroup" aria-label={d.chooseCampaign} className="realm-start-choice grid gap-2">
               {campaigns.map((entry) => (
-                <OptionCard key={entry.id} title={entry.title} checked={target === entry.id} disabled={busy} onSelect={() => setTarget(entry.id)} />
+                <OptionCard
+                  key={entry.id}
+                  title={entry.title}
+                  description={entry.leads ? d.youLead : d.youPlay}
+                  media={<CampaignPicture picture={entry.picture} />}
+                  checked={target === entry.id}
+                  disabled={busy}
+                  onSelect={() => setTarget(entry.id)}
+                />
               ))}
             </div>
           </>
         )}
+        {waits && <p className="text-sm">{formatMessage(d.take.approval, values)}</p>}
         {note && <Alert tone={note.tone}>{note.text}</Alert>}
+        {campaigns.length > 0 && (
+          <div className="flex flex-col items-center gap-1 pt-1">
+            <Button variant="primary" className="w-full max-w-80" busy={busy} disabled={target === null || busy} onClick={() => void run(take, tc.assignFailed, (text) => setNote({ tone: 'danger', text }))}>
+              {d.take.confirm}
+            </Button>
+            <Button variant="ghost" disabled={busy} onClick={onClose}>
+              {d.take.cancel}
+            </Button>
+          </div>
+        )}
       </div>
     </Dialog>
   );

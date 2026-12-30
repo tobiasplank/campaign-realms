@@ -57,7 +57,9 @@ export const texts = {
     },
     take: {
       text: "{name} joins the campaign you choose. Its DMs then see the sheet.",
-      confirm: "Add",
+      approval: "{name} then waits for the DM's approval.",
+      confirm: "Bring along",
+      cancel: "Cancel",
     },
     leave: {
       title: "Take out of the campaign?",
