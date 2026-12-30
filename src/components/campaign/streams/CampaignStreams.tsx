@@ -43,13 +43,13 @@ function Row({ face, name, text, result }: { face: OverviewFace | null | 'fight'
           <Icon name="area-encounters" size="1.5rem" />
         </span>
       ) : (
-        <PortraitImage portrait={face?.portrait ?? null} art={face?.art} alt="" className="realm-overview-rows__picture" />
+        <PortraitImage portrait={face?.portrait ?? null} art={face?.art} alt="" className="realm-picture-rows__picture" />
       )}
       <span className="min-w-0 flex-1">
         {name && <span className="block truncate font-bold text-fg">{name}</span>}
         <span className="line-clamp-2 break-words text-fg">{text}</span>
       </span>
-      {result && <span className="realm-overview-rows__result">{result}</span>}
+      {result && <span className="realm-overview-result">{result}</span>}
     </li>
   );
 }
@@ -114,7 +114,7 @@ export default function CampaignStreams({ lang, userId, campaignId, encounters }
           {text}
         </p>
       ))}
-      {latest.length > 0 && <ol className="realm-list-rule realm-overview-rows">{latest.map(row)}</ol>}
+      {latest.length > 0 && <ol className="realm-list-rule realm-picture-rows">{latest.map(row)}</ol>}
       {latest.length === 0 && loading && <PlaceholderRows count={LINES_SHOWN} className="h-16" />}
       {latest.length === 0 && !loading && failed.length < states.length && <p className="text-fg-secondary">{t.empty}</p>}
     </OverviewZone>

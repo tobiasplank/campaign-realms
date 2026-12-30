@@ -441,55 +441,8 @@
   color: var(--realm-ink);
 }
 
-/* --- Rows: at the table, latest changes, NPCs ---------------------------------- */
-.realm-overview-rows > * {
-  display: flex;
-  align-items: center;
-  gap: 0.875rem;
-  padding: 0.625rem 0;
-}
-
-.realm-overview-rows__link {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 0.875rem;
-  min-width: 0;
-  color: inherit;
-}
-
-.realm-overview-rows > :hover .realm-overview-rows__link {
-  color: var(--realm-action);
-}
-
-.realm-surface > .realm-overview-rows > * {
-  padding-inline: 1rem;
-}
-
-.realm-overview-rows__picture {
-  flex-shrink: 0;
-  width: 2.75rem;
-  height: 2.75rem;
-  border: 0;
-  border-radius: 0;
-  mask: var(--realm-picture-edge);
-}
-
-.realm-overview-rows__picture--large {
-  width: 5.25rem;
-  height: 4.5rem;
-}
-
-.realm-overview-rows__name {
-  font-family: var(--font-serif);
-  font-size: 1.34375rem;
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--realm-ink);
-  overflow-wrap: anywhere;
-}
-
-.realm-overview-rows__result {
+/* --- Rows (PictureRow's look): the result of a roll at the end ------------------ */
+.realm-overview-result {
   flex-shrink: 0;
   font-family: var(--realm-font-numeric);
   font-variant-numeric: lining-nums tabular-nums;
@@ -500,11 +453,6 @@
 }
 
 @container (max-width: 31.99rem) {
-  .realm-overview-rows__picture--large {
-    width: 4rem;
-    height: 3.75rem;
-  }
-
   .realm-own {
     grid-template-columns: 7.5rem minmax(0, 1fr);
     gap: 1rem;

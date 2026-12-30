@@ -190,7 +190,7 @@ function NewsRow({ icon, tone, href, meta, readLabel, onRead, onOpen, children }
         <Icon name={icon} className={`realm-dashboard-item__icon ${tone ?? ''}`} />
         <Icon name="check" className="realm-dashboard-item__check" />
       </button>
-      <a href={href} className="realm-overview-rows__link" onClick={onOpen}>
+      <a href={href} className="realm-picture-rows__link" onClick={onOpen}>
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 break-words">{children}</span>
           <span className="block truncate text-2xs text-fg-muted">{meta}</span>
@@ -653,7 +653,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
             {logFailed && <Alert tone="danger">{t.loadFailed}</Alert>}
             {(wikiNews.length > 0 || groups.length > 0) && (
               <div className="realm-surface">
-                <ul className="realm-list-rule realm-overview-rows">
+                <ul className="realm-list-rule realm-picture-rows">
                   {wikiNews.length > 0 && (
                     <NewsRow
                       icon="area-codex"

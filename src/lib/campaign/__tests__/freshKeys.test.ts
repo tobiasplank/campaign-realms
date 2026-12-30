@@ -14,7 +14,6 @@ const COMPONENTS = join(import.meta.dirname, '../../../components');
 const EVERY_LOAD = [
   'campaign/cockpit/CockpitPlan.tsx',
   'campaign/dashboard/CampaignDashboard.tsx',
-  'campaign/dashboard/Vitals.tsx',
   'campaign/dashboard/WorldLine.tsx',
   'campaign/distribution/PartyStorage.tsx',
   'campaign/distribution/useDistributionLedger.ts',
@@ -47,6 +46,8 @@ const EVERY_LOAD = [
 const ONE_STEP = [
   'campaign/conditions/ConditionEditor.tsx',
   'campaign/currency/CurrencyEditor.tsx',
+  // Runs with every live load of CampaignCharacters, which hands it the characters
+  'campaign/dashboard/Vitals.tsx',
   'campaign/distribution/DistributionHistory.tsx',
   'campaign/distribution/DistributionWizard.tsx',
   // Reads the papers once when the wizard opens; what moves later is read afresh

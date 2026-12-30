@@ -58,7 +58,7 @@ async function loadRows(campaignId: string, identity: Identity): Promise<NpcRow[
 /** A figure in shadow with a question mark */
 function Stranger({ label }: { label: string }) {
   return (
-    <span className="realm-npc-stranger realm-overview-rows__picture realm-overview-rows__picture--large" role="img" aria-label={label}>
+    <span className="realm-npc-stranger realm-picture-rows__picture realm-picture-rows__picture--large" role="img" aria-label={label}>
       <Icon name="emblem-silhouette" size={40} className="realm-npc-stranger__figure" />
       <Icon name="circle-help" className="realm-npc-stranger__mark" />
     </span>
@@ -71,16 +71,16 @@ function NpcLine({ row, href, dictionary }: { row: NpcRow; href: string; diction
     return (
       <li>
         <Stranger label={t.strangerPortrait} />
-        <p className="realm-overview-rows__name text-fg-secondary">{t.stranger}</p>
+        <p className="realm-picture-rows__name text-fg-secondary">{t.stranger}</p>
       </li>
     );
   }
   return (
     <li>
-      <a href={href} className="realm-overview-rows__link">
-        <PortraitImage portrait={row.card.portrait ?? null} art={row.card.art} alt="" className="realm-overview-rows__picture realm-overview-rows__picture--large" />
+      <a href={href} className="realm-picture-rows__link">
+        <PortraitImage portrait={row.card.portrait ?? null} art={row.card.art} alt="" className="realm-picture-rows__picture realm-picture-rows__picture--large" />
         <span className="min-w-0 flex-1">
-          <span className="realm-overview-rows__name block">{row.card.name || t.unnamed}</span>
+          <span className="realm-picture-rows__name">{row.card.name || t.unnamed}</span>
           {row.card.classLabel && <span className="line-clamp-2 text-fg-secondary">{row.card.classLabel}</span>}
         </span>
         <Icon name="chevron-right" className="shrink-0 text-fg-secondary" />
@@ -166,7 +166,7 @@ export default function CampaignNpcs({ lang, userId, campaignId, campaignPublicI
           {rows?.length === 0 && <p className="text-fg-secondary">{isDm ? t.empty : t.emptyPlayer}</p>}
           {rows && rows.length > 0 && (
             <div className="realm-surface">
-              <ul className="realm-list-rule realm-overview-rows">
+              <ul className="realm-list-rule realm-picture-rows">
                 {rows.slice(0, ROWS_SHOWN).map((row) => (
                   <NpcLine key={row.record.id} row={row} href={`${playersHref}/npcs/${row.record.publicId}`} dictionary={dictionary} />
                 ))}
