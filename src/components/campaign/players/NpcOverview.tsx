@@ -14,7 +14,6 @@ import Dialog from '../../base/Dialog';
 import { later } from '../../base/Later';
 import { LoadingNote } from '../../base/Placeholder';
 import SearchField from '../../base/SearchField';
-import HeaderPart from '../../presentation/HeaderPart';
 import '../../../i18n/parts/campaign';
 import '../../../i18n/parts/npcs';
 import '../../../i18n/parts/players';
@@ -24,10 +23,12 @@ import { assignNpc, NpcNotesKept, setNpcRevealed } from '../../../lib/npcs/savin
 import { canBringCharacters } from '../../../lib/rbac';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
+import CountLine from './CountLine';
 import Roster, { counted, type RosterShared } from './Roster';
 import type { NpcSummary, Npcs } from './useNpcs';
 import ViewToggle, { useOverviewView } from './ViewToggle';
 import '../../../styles/campaign.css';
+import '../../../styles/party.css';
 
 // Loaded when they are shown (fix plan S8)
 const NpcCreateDialog = later(() => import('./NpcCreateDialog'));
@@ -104,20 +105,22 @@ export default function NpcOverview({ shared, npcs: { npcs, loaded, failed, relo
 
   return (
     <div className="space-y-6">
-      <HeaderPart place="line">{loaded && (npcs.length > 0 || isDm ? counted(npcs.length, dictionary.players.counts.npcs) : '')}</HeaderPart>
+      <CountLine text={loaded && (npcs.length > 0 || isDm) ? counted(npcs.length, dictionary.players.counts.npcs) : ''} label={dictionary.players.moreActions} items={isDm ? [{ id: 'party', label: dictionary.parties.create, icon: 'flag', onSelect: () => setCreating('party') }] : []} />
       <div className="realm-module-top">
         {npcs.length > 0 && (
           <div className="realm-module-search">
             <SearchField label={t.search} hideLabel placeholder={t.search} clearLabel={t.searchClear} value={query} onChange={setQuery} />
           </div>
         )}
-        <ViewToggle value={view} onChange={setView} labels={dictionary.players.view} />
-        {isDm && (
-          <Button variant="ghost" aria-haspopup="dialog" onClick={() => setCreating('party')}>
-            {dictionary.parties.create}
-          </Button>
-        )}
-        {create('max-lg:hidden')}
+        <div className="realm-picture-actions realm-group-ways max-md:hidden!">
+          <ViewToggle value={view} onChange={setView} labels={dictionary.players.view} />
+          {isDm && (
+            <Button variant="ghost" aria-haspopup="dialog" onClick={() => setCreating('party')}>
+              {dictionary.parties.create}
+            </Button>
+          )}
+          {create('max-lg:hidden')}
+        </div>
       </div>
       {!isDm && <p className="max-w-2xl text-fg-secondary">{t.introPlayer}</p>}
       {failed && <Alert tone="danger">{t.failed}</Alert>}
@@ -137,7 +140,7 @@ export default function NpcOverview({ shared, npcs: { npcs, loaded, failed, relo
               items: itemsOf(npc),
               ...(npc.controllerId ? { role: formatMessage(t.playedBy, { name: leader(npc.controllerId) }) } : {}),
               // Said only where it differs from the normal case
-              ...(isDm && !npc.revealed ? { state: <span className="text-fg-secondary">{t.hidden}</span> } : {}),
+              ...(isDm && !npc.revealed ? { state: <span className="font-semibold text-gold">{t.hidden}</span> } : {}),
             };
           }}
           matches={wanted ? (person) => same(`${person.name} ${person.what ?? ''}`).includes(wanted) : undefined}

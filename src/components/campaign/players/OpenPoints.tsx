@@ -46,7 +46,8 @@ export function SheetState({ sheet: { status, problems }, dictionary }: Omit<Pro
   if (problems === null) return <span className="text-fg-secondary">{t.sheetLocked}</span>;
   if (status === 'pending' || status === 'changed') return <span className="text-gold">{t.sheet[status]}</span>;
   if (status !== 'approved') return <span className="text-fg-secondary">{dictionary.characters.review.status[status]}</span>;
-  return problems.list.length > 0 ? null : <span className="text-fg-secondary">{t.sheet.fine}</span>;
+  // Nothing is open, or its points say so themselves
+  return null;
 }
 
 /** What to do about the sheet: look at it, settle its open points, or see what is allowed */

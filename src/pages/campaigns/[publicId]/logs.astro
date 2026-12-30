@@ -26,7 +26,7 @@ const codex = (page.workspace.modules || DEFAULT_CAMPAIGN_MODULES).codex;
 const encounters = (page.workspace.modules || DEFAULT_CAMPAIGN_MODULES).encounters;
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('campaignLogs.pageTitle')} current="logs">
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('campaignLogs.pageTitle')} current="logs" width="wide">
   <div class="space-y-6">
     <ModuleHeader area="logs" title={t('campaignLogs.pageTitle')} intro={t(isDm ? 'campaignLogs.intro' : 'campaignLogs.introPlayer')} />
     {!loaded && <Unread players title={t('unread.players')} />}

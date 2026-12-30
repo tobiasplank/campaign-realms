@@ -35,7 +35,7 @@ const [players, rulesFiles] = await Promise.all([pageRead(Astro, () => loadCampa
   <div class="space-y-6">
     <ModuleHeader area={area} title={heading}>
       {/* What the page counts, once the browser knows it */}
-      <p class="min-h-6 text-fg" data-head-line />
+      <div class="flex min-h-6 items-center gap-3 text-fg" data-head-line />
     </ModuleHeader>
     {players ? <PlayerManagement
       client:only="react"

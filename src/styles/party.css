@@ -306,7 +306,7 @@
 
   /* --- Table ------------------------------------------------------------------------ */
   .realm-people-area:has(> .realm-people[data-view="table"]) {
-    --realm-people-columns: 2.75rem minmax(8rem, 1.3fr) minmax(5rem, 0.9fr) minmax(8rem, 1.2fr) minmax(6rem, 1fr) minmax(7rem, 1fr) minmax(0, 6.5rem) 2.75rem;
+    --realm-people-columns: 2.75rem minmax(7rem, 1.3fr) minmax(4rem, 0.8fr) minmax(5rem, 1.1fr) minmax(6.5rem, 1fr) minmax(6rem, 1fr) 7.5rem 2.75rem;
   }
 
   .realm-people-area:has(> [data-view="table"][data-shape="wide"]) {
@@ -362,6 +362,11 @@
     overflow-wrap: anywhere;
   }
 
+  .realm-people[data-view="table"] .realm-person__act > * {
+    padding-inline: 0;
+    white-space: nowrap;
+  }
+
   .realm-people[data-view="table"] .realm-person > .realm-person__menu {
     grid-column: -2;
   }
@@ -371,38 +376,23 @@
   }
 }
 
-/* Not squeezed beside the search */
-.realm-module-top > .realm-segmented {
-  flex-shrink: 0;
-}
-
-/* Words upon the painting need a ground of their own, like the search */
-.realm-module-top :is(.realm-segmented, [class*="btn--ghost"], .realm-log__notice) {
-  position: relative;
-  isolation: isolate;
-}
-
-.realm-module-top :is(.realm-segmented, [class*="btn--ghost"], .realm-log__notice)::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 1px;
-  background: color-mix(in srgb, var(--realm-ground) 86%, transparent);
-  mask: var(--realm-picture-edge);
-}
-
-.realm-module-top > .realm-log__notice {
-  padding-inline: 0.875rem;
+/* View and buttons of an area, beside the title upon the painting */
+.realm-group-ways {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
 }
 
 @media (min-width: 64rem) {
-  .realm-module-top:has(> .realm-segmented) {
-    max-width: 72%;
+  .realm-group-ways,
+  .realm-group-ways > * {
+    white-space: nowrap;
   }
 
-  .realm-module-top:has(> .realm-segmented) > .realm-module-search {
-    flex: 1 1 17rem;
-    min-width: 12rem;
+  div:has(> .realm-group-ways) {
+    max-width: 72%;
+    margin-bottom: 3.5rem;
   }
 }
 

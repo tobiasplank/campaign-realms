@@ -46,7 +46,32 @@ export default function VoteDialog({ partyId, partyName, voters, eligible, leade
     return count === 1 ? t.oneVote : formatMessage(t.votes, { count });
   };
   return (
-    <Dialog open size="sm" title={partyName} description={t.voteHeading} onClose={onClose} closeLabel={t.close}>
+    <Dialog
+      open
+      size="sm"
+      title={partyName}
+      description={t.voteHeading}
+      onClose={onClose}
+      closeLabel={t.close}
+      footer={
+        <div className="flex w-full flex-col items-center gap-1">
+          <Button
+            variant="primary"
+            className="w-full max-w-80"
+            busy={busy}
+            disabled={value === null || value === cast}
+            onClick={() => void onVote({ action: 'vote', partyId, voterCharacterId: voter, choiceCharacterId: value === NO_LEADER ? null : value })}
+          >
+            {value === null || value === NO_LEADER ? t.voteForNone : formatMessage(t.voteFor, { character: nameOf(value) })}
+          </Button>
+          {cast !== null && (
+            <Button variant="ghost" disabled={busy} onClick={() => void onVote({ action: 'withdrawVote', partyId, voterCharacterId: voter })}>
+              {t.withdrawVote}
+            </Button>
+          )}
+        </div>
+      }
+    >
       <div className="space-y-4 pb-3">
         {voters.length > 1 && (
           <SelectField
@@ -71,22 +96,6 @@ export default function VoteDialog({ partyId, partyName, voters, eligible, leade
         />
         <p className="text-xs text-fg-secondary">{t.voteHint}</p>
         <p className="text-xs text-fg-secondary">{formatMessage(leader ? t.votesToRemove : t.votesNeeded, { needed: tally.needed, eligible: tally.eligible })}</p>
-        <div className="flex flex-col items-center gap-1 pt-1">
-          <Button
-            variant="primary"
-            className="w-full max-w-80"
-            busy={busy}
-            disabled={value === null || value === cast}
-            onClick={() => void onVote({ action: 'vote', partyId, voterCharacterId: voter, choiceCharacterId: value === NO_LEADER ? null : value })}
-          >
-            {value === null || value === NO_LEADER ? t.voteForNone : formatMessage(t.voteFor, { character: nameOf(value) })}
-          </Button>
-          {cast !== null && (
-            <Button variant="ghost" disabled={busy} onClick={() => void onVote({ action: 'withdrawVote', partyId, voterCharacterId: voter })}>
-              {t.withdrawVote}
-            </Button>
-          )}
-        </div>
       </div>
     </Dialog>
   );

@@ -77,7 +77,6 @@ export const texts: typeof english = {
     sheet: {
       pending: "Wartet auf deine Freigabe",
       changed: "Geändert, wartet auf dich",
-      fine: "In Ordnung",
       review: "Prüfen",
     },
     classLevel: "{class} {level}",
@@ -113,6 +112,7 @@ export const texts: typeof english = {
     allowedPoints: "Erlaubtes ansehen",
     allowedUnknown: "Was erlaubt ist, konnte nicht geladen werden",
     advancement: "Aufstieg",
+    moreActions: "Mehr",
     view: { label: "Ansicht", table: "Tabelle", cards: "Karten" },
     columns: { name: "Name", player: "Spieler", classLevel: "Klasse und Stufe", role: "Rolle", status: "Status" },
     membersWithout: "Ohne Charakter",

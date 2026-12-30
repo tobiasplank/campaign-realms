@@ -14,7 +14,7 @@ export const texts = {
     failed: "The NPCs could not be opened. Check that your keys are unlocked and try again.",
     create: "New NPC",
     createTitle: "New NPC",
-    createIntro: "The rest you write on the NPC's page. Until you reveal the NPC, only DM roles see it.",
+    createIntro: "The rest you write on the NPC's page. Until you reveal the NPC, only DMs see it.",
     name: "Name",
     role: "Role or title",
     roleHint: "For example \"Merchant in Eastbrook\" or \"Duke of the Vale\"",

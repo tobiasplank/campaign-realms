@@ -75,7 +75,6 @@ export const texts = {
     sheet: {
       pending: "Waits for your approval",
       changed: "Changed, waits for you",
-      fine: "All in order",
       review: "Review",
     },
     classLevel: "{class} {level}",
@@ -111,6 +110,7 @@ export const texts = {
     allowedPoints: "See what is allowed",
     allowedUnknown: "What is allowed could not be loaded",
     advancement: "Advancement",
+    moreActions: "More",
     view: { label: "View", table: "Table", cards: "Cards" },
     columns: { name: "Name", player: "Player", classLevel: "Class and level", role: "Role", status: "Status" },
     membersWithout: "Members without a character",

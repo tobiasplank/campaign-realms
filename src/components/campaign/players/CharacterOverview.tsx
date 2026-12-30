@@ -8,7 +8,6 @@ import Button from '../../base/Button';
 import Dialog from '../../base/Dialog';
 import Icon from '../../base/Icon';
 import UserAvatar from '../../base/UserAvatar';
-import HeaderPart from '../../presentation/HeaderPart';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/campaign';
 import '../../../i18n/parts/characters';
@@ -24,6 +23,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import { AcceptButton } from '../workspace/AcceptButton';
 import AdvancementMarker from './AdvancementMarker';
+import CountLine from './CountLine';
 import { SheetActions, SheetState, type CheckedSheet } from './OpenPoints';
 import Roster, { counted, type RosterShared } from './Roster';
 import type { Advancements } from './useAdvancementFlags';
@@ -142,11 +142,13 @@ export default function CharacterOverview({ shared, sheets, cardsRead, without, 
 
   return (
     <div className="space-y-6">
-      <HeaderPart place="line">{new Intl.ListFormat(shared.lang, { type: 'unit' }).format(line)}</HeaderPart>
-      <div className="realm-module-top">
-        <ViewToggle value={view} onChange={setView} labels={t.view} />
-        {isDm && newCharacter('', 'ghost')}
-        {isDm ? newParty('max-lg:hidden') : newCharacter('max-lg:hidden', 'primary')}
+      <CountLine text={new Intl.ListFormat(shared.lang, { type: 'unit' }).format(line)} label={t.moreActions} items={isDm && newCharacterHref ? [{ id: 'character', label: dictionary.characters.review.create, icon: 'user-plus', href: newCharacterHref }] : []} />
+      <div className="realm-module-top max-md:hidden!">
+        <div className="realm-picture-actions realm-group-ways">
+          <ViewToggle value={view} onChange={setView} labels={t.view} />
+          {isDm && newCharacter('', 'ghost')}
+          {isDm ? newParty('max-lg:hidden') : newCharacter('max-lg:hidden', 'primary')}
+        </div>
       </div>
 
       {waitingCount > 0 && (

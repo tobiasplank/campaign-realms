@@ -16,7 +16,7 @@ export const texts: typeof english = {
     failed: "Die NPCs konnten nicht geöffnet werden. Prüfe, ob deine Schlüssel entsperrt sind, und versuche es erneut.",
     create: "Neuer NPC",
     createTitle: "Neuer NPC",
-    createIntro: "Alles Weitere schreibst du auf der Seite des NPC. Bis du ihn aufdeckst, sehen ihn nur DM-Rollen.",
+    createIntro: "Alles Weitere schreibst du auf der Seite des NPC. Bis du ihn aufdeckst, sehen ihn nur DMs.",
     name: "Name",
     role: "Rolle oder Titel",
     roleHint: "Zum Beispiel „Händler in Ostbach“ oder „Herzog des Tals“",

@@ -251,7 +251,11 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
 
   return (
     <div className="realm-log">
-      {props.isDm && <div className="realm-module-top max-lg:hidden!">{notice}</div>}
+      {props.isDm && (
+        <div className="realm-module-top max-lg:hidden!">
+          <div className="realm-picture-actions">{notice}</div>
+        </div>
+      )}
       <nav className="realm-log__side" aria-label={t.filtersLabel}>
         <ul className="realm-surface realm-list-rule">
           {[null, ...LOG_GROUP_IDS].map((id) => (
@@ -356,6 +360,12 @@ const CATEGORY_ICONS: Record<LogCategory, IconName> = {
   shop: 'store',
 };
 
+/** The words of the filter: the group an entry is found in */
+const categoryText = (category: LogCategory, t: TranslationDictionary['campaignLogs']): string => {
+  const group = logGroupOf([category]);
+  return group === null || group === 'mixed' ? t.categories[category] : t.groups[group];
+};
+
 function LogRow({ entry, text, href, lang, t }: { entry: LogEntry; text: string; href: string | undefined; lang: string; t: TranslationDictionary['campaignLogs'] }) {
   const { details, severity } = entry;
   const icon = severity === 'error' ? 'alert-circle' : severity === 'warning' ? 'warning' : CATEGORY_ICONS[entry.category];
@@ -374,7 +384,7 @@ function LogRow({ entry, text, href, lang, t }: { entry: LogEntry; text: string;
         </p>
         <p className="text-2xs text-fg-secondary">
           {severity !== 'info' && <span className={severity === 'error' ? 'font-semibold text-danger' : 'font-semibold text-warning'}>{`${t.severities[severity]} `}</span>}
-          <time dateTime={entry.createdAt}>{formatMessage(t.meta, { time: dayTime(lang, entry.createdAt), category: t.categories[entry.category] })}</time>
+          <time dateTime={entry.createdAt}>{formatMessage(t.meta, { time: dayTime(lang, entry.createdAt), category: categoryText(entry.category, t) })}</time>
         </p>
         {details && (details.level || details.companions || details.changes || details.issues) && (
           <div className="space-y-1 pt-1 text-xs text-fg-secondary">
