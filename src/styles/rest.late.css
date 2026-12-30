@@ -258,27 +258,23 @@
   color: var(--realm-ink-soft);
 }
 
+/* Above the picture, where neither the moon nor the hour lies */
 .realm-day__turn {
   position: absolute;
-  top: 3rem;
-  right: 0.5rem;
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  background: var(--realm-bg-panel);
-  clip-path: polygon(6% 4%, 52% 0, 97% 6%, 100% 50%, 95% 97%, 48% 100%, 3% 95%, 0 46%);
-  color: var(--realm-ink);
-}
-
-.realm-day__turn[data-back] {
-  right: auto;
-  left: 0.5rem;
+  top: -2.5rem;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.75rem;
+  color: var(--realm-action);
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
 
 .realm-day__turn:focus-visible {
   outline: 2.5px solid var(--realm-lamp);
-  outline-offset: -4px;
+  outline-offset: 0;
 }
 
 .realm-day-part {

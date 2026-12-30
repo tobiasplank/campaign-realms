@@ -16,8 +16,8 @@ export const texts: typeof english = {
     now: "Jetzt {time}",
     changeNow: "Uhrzeit im Spiel ändern, jetzt {time} Uhr",
     until: "bis {time}",
-    showNextDay: "Den nächsten Tag zeigen",
-    showFirstDay: "Den Tag zeigen, an dem die Rast beginnt",
+    showNextDay: "Nächster Tag",
+    showFirstDay: "Erster Tag",
     dayBar: "Der Tag im Spiel: {now}. {rest}",
     ask: {
       title: "Wie spät ist es gerade im Spiel?",

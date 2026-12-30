@@ -14,8 +14,8 @@ export const texts = {
     now: "Now {time}",
     changeNow: "Change the time in the game, now {time}",
     until: "until {time}",
-    showNextDay: "Show the next day",
-    showFirstDay: "Show the day the rest begins",
+    showNextDay: "Next day",
+    showFirstDay: "First day",
     dayBar: "The day in the game: {now}. {rest}",
     ask: {
       title: "What time is it in the game?",

@@ -197,11 +197,23 @@ export default function RestPreparing({ lang, campaignId, keys, identity, isDm, 
                       <p className="text-2xs text-fg-muted">{t.addHint}</p>
                     </div>
                   )}
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <Button variant="ghost" icon={adding ? 'check' : 'user-plus'} aria-expanded={adding} onClick={() => setAdding(!adding)}>
-                      {adding ? t.addDone : t.add}
+                  <Button variant="ghost" icon={adding ? 'check' : 'user-plus'} aria-expanded={adding} onClick={() => setAdding(!adding)}>
+                    {adding ? t.addDone : t.add}
+                  </Button>
+                  <div className="flex flex-wrap items-center justify-between gap-3 max-sm:flex-col-reverse">
+                    <Button
+                      variant="danger"
+                      disabled={busy}
+                      onClick={() =>
+                        void step(async () => {
+                          await sendRestAction(campaignId, { action: 'cancel', id: rest.id });
+                          onClose();
+                        })
+                      }
+                    >
+                      {t.cancel}
                     </Button>
-                    <Button variant="primary" className="ml-auto max-sm:w-full" busy={busy} disabled={!kind || characters.length === 0} onClick={() => void start()}>
+                    <Button variant="primary" className="max-sm:w-full" busy={busy} disabled={!kind || characters.length === 0} onClick={() => void start()}>
                       {characters.length === 0 ? t.startNobody : formatMessage(t.start, { ready, count: characters.length })}
                     </Button>
                   </div>
@@ -228,23 +240,6 @@ export default function RestPreparing({ lang, campaignId, keys, identity, isDm, 
               )}
             </div>
           </div>
-        )}
-        {isDm && !asking && (
-          <p className="text-center">
-            <Button
-              variant="danger"
-              size="sm"
-              disabled={busy}
-              onClick={() =>
-                void step(async () => {
-                  await sendRestAction(campaignId, { action: 'cancel', id: rest.id });
-                  onClose();
-                })
-              }
-            >
-              {t.cancel}
-            </Button>
-          </p>
         )}
       </div>
     </Dialog>

@@ -87,8 +87,10 @@ export default function DayBar({ now, minutes, next, onDay, onChangeNow, rest, t
         )}
       </div>
       {crosses && onDay && (
-        <button type="button" className="realm-day__turn" data-back={next || undefined} aria-label={next ? t.showFirstDay : t.showNextDay} title={next ? t.showFirstDay : t.showNextDay} onClick={() => onDay(!next)}>
-          <Icon name={next ? 'chevron-left' : 'chevron-right'} />
+        <button type="button" className="realm-day__turn" onClick={() => onDay(!next)}>
+          {next && <Icon name="chevron-left" />}
+          {next ? t.showFirstDay : t.showNextDay}
+          {!next && <Icon name="chevron-right" />}
         </button>
       )}
     </div>
