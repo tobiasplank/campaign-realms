@@ -21,6 +21,7 @@ import { InfoMarker } from './InfoDot';
 import Button from '../../base/Button';
 import SegmentedControl from '../../base/SegmentedControl';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/ammunition';
 import '../../../i18n/parts/assistant';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
@@ -76,7 +77,7 @@ export default function WeaponCards({ sheet, content, labels, dictionary, roller
   const carried = sheet.carried ?? sheet.equipment.items;
   const heldOf = (ref: string, condition?: string) =>
     carried.filter((line) => line.item === ref && (condition === undefined || (line.condition ?? null) === (condition ?? null))).reduce((sum, line) => sum + line.quantity, 0);
-  const shots = useShots(carried, ledger, play);
+  const shots = useShots(carried, ledger, dictionary.ammunition);
   const ammoOf = (ref: string): Ammo | null => {
     const weapon = ref === UNARMED_STRIKE ? undefined : itemOf(ref)?.data.weapon;
     const slug = weapon?.properties.includes('ammunition') ? weapon.ammunition : undefined;
@@ -155,6 +156,7 @@ function WeaponCard({
   onDetails: () => void;
 }) {
   const play = dictionary.characters.play;
+  const words = dictionary.ammunition;
   // While the character fights, the fight's panel rolls its attacks (S2)
   const fight = useSheetFight();
   const rolls = dictionary.characters.rolls;
@@ -237,7 +239,7 @@ function WeaponCard({
           {ammo && ammoLeft !== null && (
             <Tag variant={ammoState === 'none' ? 'danger' : ammoState === 'low' ? 'gold' : 'neutral'} className="mt-1">
               {ammoState === 'none' && <Icon name="warning" />}
-              {ammoText(play.ammo, ammo, ammoLeft)}
+              {ammoText(words.ammo, ammo, ammoLeft)}
             </Tag>
           )}
         </div>
@@ -263,7 +265,7 @@ function WeaponCard({
       ) : roller && (
         <div className="realm-cover__keep flex flex-wrap items-center gap-2">
           <Button size="sm" variant="secondary" icon="dices" disabled={!!blocked} onClick={rollAttack}>
-            {formatMessage(ammoState === 'none' ? play.shootAnyway : play.rollAttack, { bonus: labels.modifier(attack.attackBonus) })}
+            {formatMessage(ammoState === 'none' ? words.shootAnyway : play.rollAttack, { bonus: labels.modifier(attack.attackBonus) })}
           </Button>
           <Button size="sm" variant={rolled?.critical ? 'primary' : 'secondary'} icon="swords" disabled={!rolled} onClick={rollDamage}>
             {formatMessage(rolled?.critical ? play.rollCritical : play.rollDamage, { dice: localDice(damage, rolls) })}
@@ -272,7 +274,7 @@ function WeaponCard({
           {rolled && <span className="text-2xs text-fg-muted">{formatMessage(play.rolledAttack, { total: rolled.total })}</span>}
         </div>
       )}
-      {blocked ? <p className="text-2xs text-fg-muted">{blocked}</p> : ammoState === 'none' && roller && !fight && <p className="text-2xs text-fg-muted">{play.noAmmo}</p>}
+      {blocked ? <p className="text-2xs text-fg-muted">{blocked}</p> : ammoState === 'none' && roller && !fight && <p className="text-2xs text-fg-muted">{words.noAmmo}</p>}
     </li>
   );
 }
