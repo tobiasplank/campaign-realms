@@ -128,6 +128,7 @@ export const ICON_MANIFEST = {
   swap: 'lucide:arrow-left-right',
   'chevron-left': 'lucide:chevron-left',
   'chevron-right': 'lucide:chevron-right',
+  'chevrons-right': 'lucide:chevrons-right',
   'chevron-down': 'lucide:chevron-down',
   'chevron-up': 'lucide:chevron-up',
   // Collapse and expand of the session cockpit (side panel)

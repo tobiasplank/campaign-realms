@@ -3,10 +3,9 @@
  * 20261230_plan_redesign_foundation.md): a folder with its day and picture,
  * and an entry with its text, each as a page of its own.
  */
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import Alert from '../base/Alert';
+import { useCallback, useRef, useState } from 'react';
 import Artwork from '../base/Artwork';
-import Button from '../base/Button';
+import FormPage from '../base/FormPage';
 import { later } from '../base/Later';
 import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
@@ -42,42 +41,6 @@ const today = () => {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 };
-
-/** The page of a form: the way out, what it is, its fields and the painted button */
-function FormPage({ title, about, cancel, save, busy, error, onCancel, onSubmit, children }: { title: string; about?: string; cancel: string; save: string; busy: boolean; error: string | null; onCancel: () => void; onSubmit: () => void; children: ReactNode }) {
-  const top = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    top.current?.closest('form')?.scrollIntoView({ block: 'start' });
-    top.current?.focus({ preventScroll: true });
-  }, []);
-  return (
-    <form
-      className="scroll-mt-24 space-y-8"
-      data-own-head
-      onSubmit={(event) => {
-        event.preventDefault();
-        onSubmit();
-      }}
-    >
-      <header className="realm-on-picture space-y-1">
-        <Button type="button" variant="ghost" size="sm" icon="arrow-left" className="-ml-2" onClick={onCancel} disabled={busy}>
-          {cancel}
-        </Button>
-        <h1 ref={top} tabIndex={-1} className="realm-module-header__title">
-          {title}
-        </h1>
-        {about && <p>{about}</p>}
-      </header>
-      <div className="max-w-3xl space-y-6">
-        {children}
-        {error && <Alert tone="danger">{error}</Alert>}
-        <Button type="submit" variant="primary" busy={busy} className="max-sm:w-full">
-          {save}
-        </Button>
-      </div>
-    </form>
-  );
-}
 
 interface FolderFormProps {
   kind: 'folder';

@@ -135,6 +135,16 @@ export function formatGameDay(calendar: CalendarPayload, date: GameDate, formats
   return formats.dayMonth.replace('{day}', String(date.day)).replace('{month}', () => calendar.months[date.month]?.name ?? '');
 }
 
+/** The shortest beginnings that keep the weekdays of a calendar apart (two letters and more), for the heads of a month */
+export function shortWeekdays(names: readonly string[]): string[] {
+  const letters = names.map((name) => [...name]);
+  const longest = Math.max(2, ...letters.map((name) => name.length));
+  const cut = (length: number) => letters.map((name) => name.slice(0, length).join('').trim());
+  const all = new Set(cut(longest)).size;
+  for (let length = 2; length < longest; length++) if (new Set(cut(length)).size === all) return cut(length);
+  return cut(longest);
+}
+
 /**
  * Weeks of a month for a grid: each row has one cell per weekday, null
  * outside the month. Calendars without weeks get rows of seven days.

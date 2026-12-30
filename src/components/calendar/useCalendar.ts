@@ -6,6 +6,8 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { useRealtime } from '../../lib/realtime/useRealtime';
+import { formatGameDate } from '../../lib/calendar';
+import type { TranslationDictionary } from '../../i18n/en';
 import { loadCalendar, type OpenCalendar } from '../../lib/calendar/store';
 
 const LIVE_TABLES = ['campaign_content'] as const;
@@ -26,4 +28,10 @@ export function useCalendar(campaignId: string, keys: CampaignKeys | null, ident
   }, [reload]);
   useRealtime(campaignId, LIVE_TABLES, () => void reload(), { enabled: keys !== null, throttleMs: 1000 });
   return { calendar, setCalendar, reload };
+}
+
+/** The current in-game date as text (journal) */
+export function currentDateText(calendar: OpenCalendar | null | undefined, labels: TranslationDictionary['calendar']): string | null {
+  if (!calendar) return null;
+  return formatGameDate(calendar.payload, calendar.payload.current, labels.formats);
 }
