@@ -198,7 +198,7 @@ export function createRulesLabels(dictionary: TranslationDictionary, locale: str
     },
     classes: (classes) =>
       classes.length === 1 ? entry('class', classes[0].ref) : classes.map((cls) => `${entry('class', cls.ref)} ${cls.level}`).join(' / '),
-    modifier: (value) => (value >= 0 ? `+${value}` : `${value}`),
+    modifier: (value) => (value >= 0 ? `+${value}` : `−${-value}`),
     gp,
     backgroundFeat: (data) => {
       const origin = dictionary.characterWizard.originStep;

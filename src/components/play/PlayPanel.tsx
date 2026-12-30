@@ -93,7 +93,7 @@ function DeathMarks({
   t: PlayLabels;
 }) {
   return (
-    <div className="flex gap-1" role="group" aria-label={name}>
+    <div className="flex gap-1.5" role="group" aria-label={name}>
       {[0, 1, 2].map((index) => {
         const on = index < marked;
         return (
@@ -301,8 +301,9 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
       {dying && !creature && (
         <section className="realm-surface space-y-2 px-4 py-3" aria-label={t.deathSaves}>
           <h3 className="font-serif text-lg font-medium text-heading">{t.deathSaves}</h3>
+          <div className="realm-list-rule">
           {(['successes', 'failures'] as const).map((kind) => (
-            <div key={kind} className="flex min-h-11 items-center justify-between gap-3 text-sm">
+            <div key={kind} className="flex min-h-13 items-center justify-between gap-3 text-sm">
               <span>
                 {t[kind]} <span className="whitespace-nowrap text-2xs text-fg-secondary">{formatMessage(t.deathCount, { count: state.deathSaves[kind] })}</span>
               </span>
@@ -315,8 +316,9 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
               />
             </div>
           ))}
+          </div>
           {!roller.asks && !dead && !stable && (
-            <Button variant="primary" className="w-full" onClick={rollDeathSave}>
+            <Button variant="primary" className="mt-2 w-full" onClick={rollDeathSave}>
               {t.rollDeathSave}
             </Button>
           )}

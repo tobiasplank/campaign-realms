@@ -12,13 +12,14 @@ import { atHand } from '../../../lib/play/atHand';
 import { weaponAttacks } from '../../../lib/play/attacks';
 import { localDice } from '../../../lib/play/dice';
 import { assumedEquipped, handednessOf, healingOf, wornFromLines } from '../../../lib/play/equipment';
-import { itemSpellGrants, spellbookEntries } from '../../../lib/play/spellbook';
-import type { CharacterPlayState } from '../../../lib/play/state';
+import { castChoices, castingStats, itemSpellGrants, spellbookEntries, statsFor, type SpellbookEntry } from '../../../lib/play/spellbook';
+import { playLimits, type CharacterPlayState } from '../../../lib/play/state';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
-import type { CharacterSheet } from '../../../lib/rules/srd521/types';
+import type { CharacterSheet, ContentEntry } from '../../../lib/rules/srd521/types';
 import { entryImage } from '../../../lib/srd/entryImage';
 import type { SrdImage } from '../../../lib/srd/overrides';
 import { formatMessage } from '../../../lib/ui/format';
+import { spellEffectFacts } from '../../content/valueFacts';
 import { spellSubtitle } from '../SpellPicture';
 import type { RulesLabels } from '../labels';
 import { SCHOOL_ICONS } from '../schoolIcons';
@@ -54,14 +55,25 @@ export default function AtHand({ sheet, content, state, labels, dictionary, onOp
   const rolls = dictionary.characters.rolls;
   const carried = sheet.carried ?? sheet.equipment.items;
   const itemOf = (ref: string) => content.get('item', ref);
+  const grants = itemSpellGrants(carried, state.equipped, content, state.attuned ?? []);
   const found = atHand({
     equipped: state.equipped ? wornFromLines(state.equipped, carried, (sheet.itemConditions?.stages.length ?? 0) > 0) : assumedEquipped(sheet),
     attacks: weaponAttacks(sheet, content),
     favorites: state.favoriteSpells ?? [],
-    spells: spellbookEntries(sheet, content, itemSpellGrants(carried, state.equipped, content, state.attuned ?? [])),
+    spells: spellbookEntries(sheet, content, grants),
     items: carried.map(({ item, ...line }) => ({ ...line, ref: item })),
     itemOf,
   });
+  const stats = found.spells.length > 0 ? castingStats(sheet, content, grants) : [];
+  const limits = playLimits(sheet, content, null);
+  /** What a spell does and what is left to cast it with, as far as its numbers are known */
+  const spellLines = (entry: SpellbookEntry, spell: ContentEntry<'spell'>): string[] => {
+    const effects = spellEffectFacts(spell, dictionary, { level: sheet.level, modifier: statsFor(entry, stats, sheet)?.modifier ?? null }).map(([term, value]) => (term === dictionary.vocabulary.values.healing ? formatMessage(t.atHandHeals, { dice: value }) : value));
+    const slot = castChoices(entry, state, limits).find(({ option }) => option.kind === 'slot' || option.kind === 'pact')?.option;
+    if (!slot || !('left' in slot)) return [...effects, spellSubtitle(spell, dictionary)];
+    const left = slot.left === 0 ? t.atHandSlots.none : slot.left === 1 ? t.atHandSlots.one : t.atHandSlots.many;
+    return [...effects, formatMessage(left, { level: slot.level, count: slot.left })];
+  };
   const rows: Row[] = [
     ...found.weapons.map((attack): Row => {
       const item = itemOf(attack.ref);
@@ -78,7 +90,7 @@ export default function AtHand({ sheet, content, state, labels, dictionary, onOp
     }),
     ...found.spells.flatMap((entry): Row[] => {
       const spell = content.get('spell', entry.ref);
-      return spell ? [{ entry: searchId.spell(entry.ref), tab: 'spells', kind: 'spell', image: entryImage(spell), icon: SCHOOL_ICONS[spell.data.school], name: labels.entry('spell', entry.ref), lines: [spellSubtitle(spell, dictionary)] }] : [];
+      return spell ? [{ entry: searchId.spell(entry.ref), tab: 'spells', kind: 'spell', image: entryImage(spell), icon: SCHOOL_ICONS[spell.data.school], name: labels.entry('spell', entry.ref), lines: spellLines(entry, spell) }] : [];
     }),
     ...found.potions.map((potion): Row => {
       const item = itemOf(potion.ref);

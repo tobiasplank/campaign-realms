@@ -56,7 +56,7 @@ export default function SpentAmmo({ ammo, ledger, texts, conditionOf }: SpentAmm
       {spent.map((entry) => {
         const words = wordsFor(texts.ammo, entry.slug);
         return (
-          <li key={entry.ref} className="realm-tile flex flex-wrap items-center gap-3 p-3">
+          <li key={entry.ref} className="realm-surface flex flex-wrap items-center gap-3 px-4 py-3">
             <div className="min-w-0 flex-1 basis-56">
               <p className="text-sm font-semibold text-fg">{formatMessage(words.shot, { ammo: entry.name, count: entry.shots })}</p>
               <p className="text-2xs text-fg-muted">{texts.ammoHalf}</p>

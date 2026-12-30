@@ -122,7 +122,7 @@ export function AbilityGrid({
             <span className="text-2xs text-fg-secondary">
               {labels.abilityShort(ability)} <span className="realm-num">{value.score}</span>
             </span>
-            <span className="realm-num text-2xl leading-tight font-semibold">{labels.modifier(value.modifier)}</span>
+            <span className="realm-num text-3xl leading-tight font-semibold">{labels.modifier(value.modifier)}</span>
             <SearchAlias id={searchId.check(ability)} />
           </>
         );

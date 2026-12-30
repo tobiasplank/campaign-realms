@@ -64,7 +64,7 @@ export default function TraitActions({ actions, limits, state, dictionary, label
   return (
     <section>
       <h3 className={heading}>{t.heading}</h3>
-      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <ul className="realm-surface realm-list-rule px-4">
         {actions.map((action) => {
           const name = labels.text(action.name);
           const key = action.use ?? action.counter;
@@ -72,9 +72,9 @@ export default function TraitActions({ actions, limits, state, dictionary, label
           const left = use && state ? Math.max(0, use.max - spentUses(state, use.key)) : null;
           const { attack, formula } = action;
           return (
-            <li key={action.key} className="realm-tile flex flex-col gap-3 p-3">
+            <li key={action.key} className="flex flex-col gap-1 py-2">
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-fg">{name}</p>
+                <p className="text-sm text-fg">{name}</p>
                 <p className="text-xs text-fg-secondary">{values(action)}</p>
                 {left !== null && <p className="text-2xs text-fg-muted">{formatMessage(action.does === 'heal-pool' ? fight.featurePoolLeft : fight.featureUsesLeft, { left })}</p>}
               </div>

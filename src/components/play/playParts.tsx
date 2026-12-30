@@ -4,7 +4,6 @@
  * for advantage. The panel in the head of a sheet is PlayPanel.tsx.
  */
 import InfoDot from '../character/sheet/InfoDot';
-import SegmentRing from './SegmentRing';
 import { useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
@@ -16,6 +15,7 @@ import '../../i18n/parts/characters';
 import {
   PLAY_LIMITS,
   setSpentUses,
+  spentHitDice,
   spentUses,
   spendUseForTempHp,
   type CharacterPlayState,
@@ -23,6 +23,7 @@ import {
   type PlayResource,
 } from '../../lib/play/state';
 import type { CounterRecharge } from '../../lib/srd/schema';
+import { localDice } from '../../lib/play/dice';
 import { formatMessage } from '../../lib/ui/format';
 import type { RulesLabels } from '../character/labels';
 import type { Roller } from './useRoller';
@@ -33,7 +34,7 @@ export type PlayLabels = TranslationDictionary['characters']['play'];
 const PIP_LIMIT = 10;
 
 /**
- * Available uses as octagon pips (filled = available). Clicking a filled pip
+ * Available uses as dots (filled = available). Clicking a filled pip
  * uses one, clicking an empty pip regains one. More than ten uses become a
  * stepper.
  */
@@ -66,7 +67,7 @@ export function Uses({
     );
   }
   return (
-    <div className="flex flex-wrap gap-1.5" role="group" aria-label={name}>
+    <div className="flex flex-wrap" role="group" aria-label={name}>
       {Array.from({ length: count }, (_, index) => {
         const filled = index < available;
         return (
@@ -330,6 +331,7 @@ export function ClassResources({
   visible,
   note,
   onDetails,
+  hitDice = false,
 }: {
   state: CharacterPlayState;
   limits: PlayLimits;
@@ -342,20 +344,23 @@ export function ClassResources({
   note?: (key: string) => ReactNode;
   /** Opens a use's rules through a small "i" before the name */
   onDetails?: (use: PlayResource) => void;
+  /** Hit dice below the uses: they are spent in the short rest, so here they only show */
+  hitDice?: boolean;
 }) {
   const t = dictionary.characters.play;
   const uses = visible ? limits.uses.filter((use) => visible(use.key)) : limits.uses;
   // Homebrew traits that give temporary hit points for a use (plan 20261215_plan_homebrew_mechanics_and_reserve.md, M3)
   const tempHpFor = (key: string) => limits.useTempHp?.find((entry) => entry.use === key)?.amount ?? 0;
-  if (uses.length === 0) return null;
+  const dice = hitDice && uses.length === limits.uses.length ? limits.hitDice : [];
+  if (uses.length + dice.length === 0) return null;
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <ul className="realm-surface realm-list-rule px-4">
       {uses.map((use) => {
         const name = labels.text(use.name) || use.key;
         return (
-          <li key={use.key} className="realm-tile realm-info-scope flex flex-wrap items-center gap-3 p-3">
-            <span className="min-w-0 flex-1 text-xs">
-              <span className="inline-flex items-center text-fg font-semibold">
+          <li key={use.key} className="realm-info-scope flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+            <span className="min-w-0 flex-1 text-sm leading-snug">
+              <span className="inline-flex items-center text-fg">
                 {onDetails && <InfoDot label={formatMessage(dictionary.characters.info.details, { name })} onClick={() => onDetails(use)} className="realm-info-dot--inline" />}
                 {name}
               </span>
@@ -377,7 +382,28 @@ export function ClassResources({
                 {formatMessage(t.spendUseForTempHp, { amount: tempHpFor(use.key) })}
               </Button>
             )}
-            <SegmentRing name={name} count={use.max} spent={spentUses(state, use.key)} onSpent={(spent) => onChange(setSpentUses(state, limits, use.key, spent))} t={t} />
+            <Uses name={name} count={use.max} spent={spentUses(state, use.key)} onSpent={(spent) => onChange(setSpentUses(state, limits, use.key, spent))} t={t} />
+          </li>
+        );
+      })}
+      {dice.map((group) => {
+        const name = formatMessage(t.hitDie, { die: localDice(`d${group.die}`, dictionary.characters.rolls) });
+        const left = group.count - spentHitDice(state, group.die);
+        return (
+          <li key={group.die} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+            <span className="min-w-0 flex-1 text-sm leading-snug">
+              {name}
+              <span className="block text-2xs text-fg-muted">{t.hitDiceFor}</span>
+            </span>
+            {group.count > PIP_LIMIT ? (
+              <span className="realm-num font-semibold">{formatMessage(t.hpOf, { value: left, max: group.count })}</span>
+            ) : (
+              <span className="flex flex-wrap" role="img" aria-label={formatMessage(t.hpOf, { value: left, max: group.count })}>
+                {Array.from({ length: group.count }, (_, index) => (
+                  <span key={index} className="realm-pip" data-filled={index < left || undefined} />
+                ))}
+              </span>
+            )}
           </li>
         );
       })}
@@ -402,7 +428,12 @@ export function RollModeSwitch({ roller, dictionary, plain = false }: { roller: 
           { value: 'disadvantage', label: t.disadvantage },
         ]}
       />
-      {!plain && <span className="text-fg-faint">{t.rollHint}</span>}
+      {!plain && (
+        <>
+          <span className="pointer-coarse:hidden">{t.rollHint}</span>
+          <span className="hidden pointer-coarse:inline">{t.rollHintTouch}</span>
+        </>
+      )}
     </div>
   );
 }
