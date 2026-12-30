@@ -619,7 +619,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
           marks={
             (place || entry.payload.ai) && (
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-                {place && <WorldLink graph={world.graph} id={place} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared />}
+                {place && <WorldLink graph={world.graph} id={place} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared short />}
                 <AiTag lang={props.lang} marked={entry.payload.ai} onRemove={mayEdit(entry) ? () => removePartyAi(entry) : undefined} />
               </div>
             )

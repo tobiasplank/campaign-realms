@@ -177,7 +177,7 @@ export default function QuestPage(props: QuestPageProps) {
   const category = categoryName === t.categories.main ? p.categories.main : categoryName === t.categories.side ? p.categories.side : categoryName;
   const { contractors, origin } = payload;
   const anyone = origin.worldId || origin.text || contractors.parties.length + contractors.characters.length + payload.involved.length > 0;
-  const worldLink = (id: string) => <WorldLink graph={props.graph} id={id} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared={quest.visibility !== 'gm'} unknown={t.unknown} />;
+  const worldLink = (id: string) => <WorldLink graph={props.graph} id={id} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared={quest.visibility !== 'gm'} unknown={t.unknown} short />;
   const placeLink = origin.worldId && worldLink(origin.worldId);
   const involvedLink = (entry: (typeof payload.involved)[number]) => {
     const id = parseWorldRef(entry.ref);

@@ -62,6 +62,14 @@
   --paper: #e6d6ad;
   /* Ink on parchment for everything inside, Tailwind utilities included */
   --realm-text-primary: #2b1d0e;
+  --realm-ink: #2b1d0e;
+  --realm-ink-soft: #4a3519;
+  --realm-action: #6e2a10;
+  --realm-action-hover: #4f1c08;
+  --realm-lamp: #6e4a0c;
+  --realm-status-success-text: #2f5527;
+  --realm-status-warning-text: #74450a;
+  --realm-status-danger-text: #8e1f16;
   --realm-text-secondary: #4a3519;
   --realm-text-muted: #6a5232;
   --realm-text-faint: #85704f;
