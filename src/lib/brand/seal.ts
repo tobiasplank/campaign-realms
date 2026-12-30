@@ -59,6 +59,6 @@ export const SMALL_SEAL: readonly SealPart[] = [
 export const sealBody = (parts: readonly SealPart[], colors: Readonly<Record<SealTone, string>>): string =>
   parts.map(({ d, tone, transform }) => `<path fill="${colors[tone]}" fill-rule="evenodd"${transform ? ` transform="${transform}"` : ''} d="${d}"/>`).join('');
 
-/** Address of the symbol in the browser's tab; one file per theme, as no page style reaches it */
+/** Address of the symbol in the browser's tab; one file per theme, as no page style reaches it. Own colors show the default one */
 export const TAB_ICON_PREFIX = '/tab-icon-';
-export const tabIconPath = (theme: string): string => `${TAB_ICON_PREFIX}${theme}.svg`;
+export const tabIconPath = (theme: string): string => `${TAB_ICON_PREFIX}${theme === 'own' ? 'deep-forest' : theme}.svg`;

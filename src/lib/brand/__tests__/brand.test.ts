@@ -4,28 +4,26 @@ import { describe, expect, it } from 'vitest';
 import sharp from 'sharp';
 import { DEFAULT_APPEARANCE, THEMES } from '../../appearance';
 import { isStaticPath } from '../../staticPaths';
-import { THEME_SEEDS } from '../../themeColors';
-import { DEFAULT_THEME, SEAL_THEMES, themeSeal, type BuiltInTheme } from '../colors';
+import { DEFAULT_THEME, SEAL_THEMES, themeSeal } from '../colors';
 import { sealBody, SMALL_SEAL, tabIconPath } from '../seal';
 
-const themes = Object.keys(THEME_SEEDS) as BuiltInTheme[];
 const luminance = (color: string): number => {
   const [r, g, b] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16) / 255).map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 
 describe('the logo outside the pages', () => {
-  it('has a tab symbol for every theme, green for own colors', () => {
+  it('has a tab symbol for every theme, the default one for own colors', () => {
     expect([...SEAL_THEMES, 'own']).toEqual([...THEMES]);
     expect(DEFAULT_THEME).toBe(DEFAULT_APPEARANCE.theme);
   });
 
-  it.each(themes)('has the tab symbol of %s as `pnpm brand` writes it', (theme) => {
+  it.each(SEAL_THEMES)('has the tab symbol of %s as `pnpm brand` writes it', (theme) => {
     expect(isStaticPath(tabIconPath(theme))).toBe(true);
     expect(readFileSync(`public${tabIconPath(theme)}`, 'utf8')).toContain(sealBody(SMALL_SEAL, themeSeal(theme)));
   });
 
-  it.each(themes)('stands out from the wax in %s', (theme) => {
+  it.each(SEAL_THEMES)('stands out from the wax in %s', (theme) => {
     const { wax, mark } = themeSeal(theme);
     expect((luminance(mark) + 0.05) / (luminance(wax) + 0.05)).toBeGreaterThan(3);
   });

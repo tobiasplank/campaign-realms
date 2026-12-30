@@ -1,6 +1,6 @@
 /**
  * Writes the files of the logo that no page style reaches, from the drawing
- * in src/lib/brand/seal.ts and the theme colors in src/lib/themeColors.ts:
+ * in src/lib/brand/seal.ts and the theme colors (src/lib/brand/colors.ts):
  *
  *   public/tab-icon-<theme>.svg   symbol in the browser's tab, one per theme
  *   public/favicon.ico            the same for browsers that take no SVG
@@ -16,16 +16,15 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
-import { DEFAULT_THEME, themeSeal, type BuiltInTheme } from '../src/lib/brand/colors.ts';
-import { THEME_SEEDS } from '../src/lib/themeColors.ts';
+import { DEFAULT_THEME, SEAL_THEMES, themeSeal, type SealTheme } from '../src/lib/brand/colors.ts';
 import { MAIL_SEAL_EDGE, MAIL_SEAL_PATH } from '../src/lib/mail/seal.ts';
 import { SEAL, SEAL_VIEW_BOX, sealBody, SMALL_SEAL, tabIconPath, type SealPart } from '../src/lib/brand/seal.ts';
 
 const root = join(import.meta.dirname, '..');
 const write = (path: string, data: string | Uint8Array) => writeFileSync(join(root, 'public', path), data);
 
-const small = (theme: BuiltInTheme) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${SEAL_VIEW_BOX}">${sealBody(SMALL_SEAL, themeSeal(theme))}</svg>\n`;
-for (const theme of Object.keys(THEME_SEEDS) as BuiltInTheme[]) write(tabIconPath(theme), small(theme));
+const small = (theme: SealTheme) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${SEAL_VIEW_BOX}">${sealBody(SMALL_SEAL, themeSeal(theme))}</svg>\n`;
+for (const theme of SEAL_THEMES) write(tabIconPath(theme), small(theme));
 
 const png = (svg: string, edge: number) => sharp(Buffer.from(svg), { density: (72 * edge) / 100 }).resize(edge, edge).png({ compressionLevel: 9 }).toBuffer();
 

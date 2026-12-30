@@ -49,6 +49,7 @@ const S = {
   bothText: 'Dein Text kommt unter den von Ylva',
   mine: 'Meine Fassung nehmen',
   mineText: 'Ylvas Fassung wird ersetzt',
+  goals: 'Ziele der Quest',
   goal1: 'Die Wärterin finden',
   goal2: 'Lampenöl besorgen',
   goalHint: 'Gibt es im Laden am Hafen.',
@@ -117,6 +118,7 @@ export default function StyleSamples() {
   const [query, setQuery] = useState('');
   const [count, setCount] = useState(3);
   const [version, setVersion] = useState('both');
+  const [many, setMany] = useState<readonly string[]>([S.goal1]);
   const [found, setFound] = useState(true);
   const [oil, setOil] = useState(false);
   const [shown, setShown] = useState(true);
@@ -152,6 +154,11 @@ export default function StyleSamples() {
             <SearchField label={S.search} value={query} onChange={setQuery} placeholder={S.searchHint} clearLabel={S.clear} />
             <NumberStepper value={count} min={0} max={9} onChange={setCount} label={S.count} decreaseLabel={S.less} increaseLabel={S.more} />
           </div>
+        </div>
+        <div role="group" aria-label={S.goals} className="grid gap-3 md:grid-cols-3">
+          {[S.goal1, S.goal2, S.both, S.mine].map((goal, index) => (
+            <OptionCard key={goal} role="checkbox" title={goal} icon="scroll-text" badge={index % 2 ? S.draft : S.waiting} description={S.goalHint} checked={many.includes(goal)} onSelect={() => setMany(many.includes(goal) ? many.filter((one) => one !== goal) : [...many, goal])} />
+          ))}
         </div>
         <div className="grid gap-5 md:grid-cols-2">
           <div role="radiogroup" aria-label={S.choice} className="space-y-3">

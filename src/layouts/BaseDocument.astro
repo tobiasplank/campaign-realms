@@ -11,9 +11,9 @@
  *   avoids a flash when the cookie is older than the latest local change.
  * - `data-mode` resolves 'system' with the OS color scheme; without one
  *   it stays dark (plan 20261215_plan_system_preferences.md).
+ * - Shows the seal in the tab in the wax of the theme (src/lib/brand/seal.ts).
  * - The theme `own` gets its colors in a style of the page, computed from
  *   the member's two colors (src/lib/themeColors.ts).
- * - Shows the seal in the tab in the wax of the theme (src/lib/brand/seal.ts).
  * - A shared link shows the same picture and words for every page
  *   (public/share-<language>.jpg), so it never names a campaign or a member.
  * - Asks for the heading font and the page's first data
@@ -29,10 +29,9 @@ import '../styles/global.css';
 import textFont from '@fontsource/alegreya-sans/files/alegreya-sans-latin-500-normal.woff2?url';
 import garamondFont from '@fontsource-variable/eb-garamond/files/eb-garamond-latin-wght-normal.woff2?url';
 import interFont from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
-import { APPEARANCE_COOKIE_MAX_AGE, APPEARANCE_FIELDS, appearanceToAttributes, resolveAppearance, type AppearanceKey } from '../lib/appearance';
+import { APPEARANCE_COOKIE_MAX_AGE, APPEARANCE_FIELDS, THEMES, appearanceToAttributes, resolveAppearance, type AppearanceKey } from '../lib/appearance';
 import { ownThemeCss } from '../lib/themeColors';
 import { CLIENT_HEADER } from '../lib/versions/client';
-import { DEFAULT_THEME, SEAL_THEMES } from '../lib/brand/colors';
 import { TAB_ICON_PREFIX, tabIconPath } from '../lib/brand/seal';
 import { ownVersion } from '../lib/versions/current';
 import type { Locale } from '../i18n';
@@ -67,7 +66,7 @@ const firstFonts = appearance.fonts === 'plain' ? [interFont] : [garamondFont, t
 const ownColors = appearance.theme === 'own' ? ownThemeCss(appearance.ownBase, appearance.ownAccent) : null;
 const early = Astro.locals.early ?? [];
 const tabIconPrefix = TAB_ICON_PREFIX;
-const themes = SEAL_THEMES;
+const tabIconThemes = THEMES.filter((theme) => theme !== 'own');
 const pageVersion = ownVersion();
 const clientHeader = CLIENT_HEADER;
 ---
@@ -78,7 +77,7 @@ const clientHeader = CLIENT_HEADER;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
-    <link rel="icon" type="image/svg+xml" href={tabIconPath(SEAL_THEMES.includes(appearance.theme) ? appearance.theme : DEFAULT_THEME)} data-tab-icon />
+    <link rel="icon" type="image/svg+xml" href={tabIconPath(appearance.theme)} data-tab-icon />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/app.webmanifest" />
     <meta name="generator" content={Astro.generator} />
@@ -105,7 +104,7 @@ const clientHeader = CLIENT_HEADER;
         }
       </script>
     )}
-    <script is:inline define:vars={{ appearanceFields, cookieMaxAge, tabIconPrefix, themes }}>
+    <script is:inline define:vars={{ appearanceFields, cookieMaxAge, tabIconPrefix, tabIconThemes }}>
       try {
         for (const field of appearanceFields) {
           if (field.stored !== null) {
@@ -145,7 +144,7 @@ const clientHeader = CLIENT_HEADER;
         const link = document.querySelector('[data-tab-icon]');
         const paintTab = () => {
           const theme = root.getAttribute('data-theme');
-          const href = tabIconPrefix + (themes.includes(theme) ? theme : themes[0]) + '.svg';
+          const href = tabIconPrefix + (tabIconThemes.includes(theme) ? theme : tabIconThemes[0]) + '.svg';
           if (link.getAttribute('href') !== href) link.setAttribute('href', href);
         };
         paintTab();

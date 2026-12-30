@@ -106,14 +106,31 @@ export const THEME_SEEDS = {
   'amethyst-sanctum': { base: '#5f3d8c', accent: '#e6c27a', accentLight: '#8a5a12' },
 } as const;
 
+/** Share of a status color in the ground of its hints (`--realm-status-*-bg` in global.css) */
+export const HINT_SHARE = 0.12;
+
+/** How different two colors look, in OKLab (0.02 is just seen side by side) */
+export function distance(a: string, b: string): number {
+  const [[l1, c1, h1], [l2, c2, h2]] = [toLch(a), toLch(b)];
+  return Math.hypot(l1 - l2, c1 * Math.cos(h1) - c2 * Math.cos(h2), c1 * Math.sin(h1) - c2 * Math.sin(h2));
+}
+
+/** The nearest hue that is `clear`; from gold towards green first. None: the hue itself (greys have no other) */
+function clearHue(hue: number, clear: (hue: number) => boolean): number {
+  for (let turn = 0; turn <= Math.PI; turn += Math.PI / 36) {
+    for (const turned of [hue + turn, hue - turn]) if (clear(turned)) return turned;
+  }
+  return hue;
+}
+
 /** Light script on the painted button, the same in every theme */
 const BUTTON_INK = '#fbf4e2';
 
 export const THEME_COLOR_NAMES = [
   'ground', 'well', 'ink', 'ink-soft', 'ink-dim',
   'lamp', 'action', 'action-hover', 'edge', 'patch',
-  'button', 'button-hover', 'button-pressed', 'button-ink', 'switch-on',
-  'danger', 'danger-line',
+  'button', 'button-hover', 'button-pressed', 'button-ink', 'switch-on', 'switch-off',
+  'danger', 'danger-line', 'warning', 'success', 'info',
   'forest-deep', 'forest-dark', 'forest', 'forest-light', 'forest-leaf', 'forest-sprout', 'forest-mist',
   'gold-deep', 'gold-dark', 'gold', 'gold-light', 'gold-shimmer',
 ] as const;
@@ -132,15 +149,35 @@ export function themeColors(base: string, accent: string, mode: ThemeMode): Them
   const step = dark ? 0.01 : -0.01;
   const ground = dark ? toHex(0.18, Math.min(bC * 0.26, 0.026), bH) : paper(0.95, Math.min(bC, 0.1) * 0.09, bH);
   const well = dark ? toHex(0.26, Math.min(bC * 0.34, 0.034), bH) : paper(0.905, Math.min(bC, 0.1) * 0.14, bH);
-  const grounds = [ground, well];
-  const strongest = mixHex(dark ? '#fff8e8' : '#302412', ground, 0.13);
-  /** Reads on ground and wells with `min`, on a surface under the pointer with at least 4.5 */
+  const tint = dark ? '#fff8e8' : '#302412';
+  /** Where text stands: the page, wells, panels and a surface under the pointer (global.css) */
+  const surfaces = [ground, well, dark ? mixHex(tint, ground, 0.05) : mixHex('#fffaf0', ground, 0.45), mixHex(tint, ground, 0.13)];
+  /** A meaning keeps its hue in every theme and reads on its own tinted hint, too */
+  const status = (from: Lch): string => {
+    let color = '';
+    for (let l = from[0]; l > 0 && l < 1; l += step) {
+      color = toHex(l, from[1], from[2]);
+      const shown = color;
+      if (surfaces.every((surface) => contrast(shown, surface) >= 4.9 && contrast(shown, mixHex(shown, surface, HINT_SHARE)) >= 4.5)) break;
+    }
+    return color;
+  };
+  const danger = status(dark ? [0.803, 0.095, 0.55] : [0.45, 0.145, 0.53]);
+  const warning = status(dark ? [0.84, 0.125, 1.5] : [0.47, 0.11, 1.2]);
+  const success = status(dark ? [0.83, 0.1, 2.78] : [0.44, 0.09, 2.75]);
+  const info = status(dark ? [0.78, 0.085, 4.35] : [0.46, 0.105, 4.45]);
+  const hints = [danger, warning, success, info].flatMap((color) => surfaces.map((surface) => mixHex(color, surface, HINT_SHARE)));
+  /** Reads with `min` on ground and wells, with 4.5 (or `min`) on every other surface and hint */
   const on = (from: Lch, min: number): string => {
-    const color = readable(from, step, grounds, min);
-    return contrast(color, strongest) >= Math.min(min, 4.5) ? color : readable(toLch(color), step, [strongest], Math.min(min, 4.5));
+    const color = readable(from, step, [ground, well], min);
+    return readable(toLch(color), step, min < 4.5 ? surfaces : [...surfaces, ...hints], Math.min(min, 4.5));
   };
   // A strong base must not glow, a grey one stays grey
   const actC = Math.min(bC * 1.09, 0.115);
+  const lamp = on([dark ? Math.max(aL, 0.72) : Math.min(aL, 0.5), aC, aH], 5.2);
+  const act = (hue: number): string => on([dark ? 0.795 : 0.438, actC, hue], 5.5);
+  /** What acts must look neither chosen (gold) nor like deleting (red): its hue gives way until it does not */
+  const actH = clearHue(bH, (hue) => distance(act(hue), lamp) >= 0.06 && distance(act(hue), danger) >= 0.075);
   const paint = (lightness: number): string => readable([lightness, Math.min(bC, 0.11), bH], -0.01, [BUTTON_INK], 6.5);
 
   return {
@@ -149,9 +186,9 @@ export function themeColors(base: string, accent: string, mode: ThemeMode): Them
     ink: dark ? on([0.94, 0.022, aH], 9) : on([0.25, Math.min(bC * 0.4, 0.04), bH], 9),
     'ink-soft': dark ? on([0.82, 0.02, bH], 6.5) : on([0.4, Math.min(bC * 0.5, 0.045), bH], 6.5),
     'ink-dim': dark ? on([0.72, 0.024, bH], 4.9) : on([0.47, Math.min(bC * 0.5, 0.045), bH], 4.9),
-    lamp: on([dark ? Math.max(aL, 0.72) : Math.min(aL, 0.5), aC, aH], 5.2),
-    action: on([dark ? 0.795 : 0.438, actC, bH], 5.5),
-    'action-hover': on([dark ? 0.87 : 0.36, actC, bH], 5.5),
+    lamp,
+    action: act(actH),
+    'action-hover': on([dark ? 0.87 : 0.36, actC, actH], 5.5),
     edge: on([dark ? 0.6 : 0.58, Math.min(bC * 0.95, 0.1), bH], 3.2),
     patch: dark ? toHex(0.345, Math.min(bC * 0.62, 0.075), bH) : paper(0.855, Math.min(bC * 0.38, 0.046), bH),
     button: paint(0.42),
@@ -159,7 +196,12 @@ export function themeColors(base: string, accent: string, mode: ThemeMode): Them
     'button-pressed': paint(0.333),
     'button-ink': BUTTON_INK,
     'switch-on': paint(0.475),
-    danger: on(dark ? [0.803, 0.095, 0.55] : [0.45, 0.145, 0.53], 5.5),
+    // Its light knob must stand out from it as it does from the page
+    'switch-off': on([dark ? 0.5 : 0.62, Math.min(bC * 0.3, 0.03), bH], 3.1),
+    danger,
+    warning,
+    success,
+    info,
     'danger-line': on(dark ? [0.72, 0.13, 0.52] : [0.48, 0.155, 0.6], 3.2),
     'forest-deep': toHex(0.26, Math.min(bC * 0.6, 0.06), bH),
     'forest-dark': toHex(0.35, Math.min(bC * 0.8, 0.08), bH),

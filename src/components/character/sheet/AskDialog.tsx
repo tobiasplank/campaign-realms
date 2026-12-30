@@ -37,6 +37,7 @@ import { shownMessage } from '../../../lib/ui/serverMessage';
 import { showToast } from '../../../lib/ui/toast';
 import { formatMeasure } from '../../../lib/ui/units';
 import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
+import { chooseByArrow } from '../../../lib/ui/choice-group';
 import { clip } from '../../../lib/validate';
 import '../../../styles/campaign.css';
 
@@ -127,7 +128,7 @@ export default function AskDialog({ characterId, from, openCount, content, label
           {(shown.length > 0 || free) && (
             <div role="radiogroup" aria-label={t.which} className="space-y-2">
               {shown.map(({ entry, label }) => (
-                <button key={entry.ref} type="button" role="radio" aria-checked={picked === entry.ref} className="realm-option-card realm-text-item-option" onClick={() => setPicked(entry.ref)}>
+                <button key={entry.ref} type="button" role="radio" aria-checked={picked === entry.ref} className="realm-option-card realm-text-item-option" onKeyDown={chooseByArrow} onClick={() => setPicked(entry.ref)}>
                   <ItemSymbol image={entryImage(entry)} icon={KIND_ICONS[cardKind(entry.ref, entry.data)]} className="realm-text-item-icon" />
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold text-fg">{label}</span>
@@ -140,7 +141,7 @@ export default function AskDialog({ characterId, from, openCount, content, label
               ))}
               {matches.length > MATCHES_MAX && <p className="text-2xs text-fg-muted">{formatMessage(t.moreMatches, { count: matches.length - MATCHES_MAX })}</p>}
               {free && (
-                <button type="button" role="radio" aria-checked={picked === OPEN} className="realm-option-card realm-text-item-option" onClick={() => setPicked(OPEN)}>
+                <button type="button" role="radio" aria-checked={picked === OPEN} className="realm-option-card realm-text-item-option" onKeyDown={chooseByArrow} onClick={() => setPicked(OPEN)}>
                   <span className="realm-text-item-icon" aria-hidden="true">
                     <Icon name="heart-handshake" />
                   </span>
