@@ -382,6 +382,75 @@
   mask: var(--realm-line-gold);
 }
 
+/* --- Homebrew --------------------------------------------------------------- */
+.realm-home-homebrew {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+
+.realm-home-wear {
+  padding: 0.25rem 1rem 1rem;
+}
+
+.realm-home-wear li {
+  padding: 0.5rem 0;
+}
+
+.realm-home-wear li > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1rem;
+}
+
+.realm-home-wear li b {
+  font-weight: 400;
+}
+
+.realm-home-wear li small {
+  font-size: var(--text-2xs);
+  color: var(--realm-ink-soft);
+}
+
+.realm-home-wear li[aria-current] b {
+  font-weight: 700;
+  color: var(--realm-lamp);
+}
+
+/* How much damage is left: a painted stroke that gets shorter */
+.realm-home-wear li > i {
+  display: block;
+  height: 6px;
+  margin-top: 0.25rem;
+  background: linear-gradient(90deg, var(--realm-ink-dim) var(--left), color-mix(in srgb, var(--realm-ink-dim) 22%, transparent) var(--left));
+  mask: var(--realm-line-gold);
+}
+
+.realm-home-wear li[aria-current] > i {
+  background: linear-gradient(90deg, var(--realm-lamp) var(--left), color-mix(in srgb, var(--realm-lamp) 22%, transparent) var(--left));
+}
+
+/* --- From notes into the campaign ------------------------------------------- */
+.realm-home-move {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.realm-home-move > ul {
+  width: 100%;
+}
+
+.realm-home-move__way {
+  font-size: 2rem;
+  color: var(--realm-lamp);
+  rotate: 90deg;
+}
+
 /* --- Papers -------------------------------------------------------------------- */
 .realm-home-paper,
 .realm-road {
@@ -451,6 +520,16 @@
   font-family: var(--font-serif);
   font-size: 1.25rem;
   transform: rotate(2.4deg);
+}
+
+.realm-home-paper[data-kind="notes"] {
+  font-family: var(--font-serif);
+  font-size: 1.1875rem;
+  transform: rotate(-1.8deg);
+}
+
+.realm-home-paper[data-kind="notes"] p {
+  margin-top: 0.625rem;
 }
 
 .realm-home-paper[data-kind="letter"] p + p {
@@ -780,18 +859,31 @@
     align-items: center;
   }
 
-  .realm-home-part[data-look="sheet"] {
+  .realm-home-part:is([data-look="sheet"], [data-look="assistant"]) {
     grid-template-columns: minmax(0, 20fr) minmax(0, 13fr);
   }
 
   /* The sample first, its words beside it */
-  .realm-home-part[data-look="sheet"] > :first-child {
+  .realm-home-part:is([data-look="sheet"], [data-look="assistant"]) > :first-child {
     order: 1;
   }
 
   .realm-home-part[data-look="fight"] {
     grid-template-columns: minmax(0, 1fr) minmax(0, 34rem);
     align-items: start;
+  }
+
+  .realm-home-homebrew {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+  }
+
+  .realm-home-move {
+    grid-template-columns: 15.5rem auto minmax(0, 1fr);
+  }
+
+  .realm-home-move__way {
+    rotate: none;
   }
 
   .realm-home-backdrop[data-shade="fight"]::after {

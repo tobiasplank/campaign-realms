@@ -15,7 +15,9 @@ import Backdrop from '../components/home/Backdrop.astro';
 import Feature from '../components/home/Feature.astro';
 import Roadmap from '../components/home/Roadmap.astro';
 import RoleList from '../components/home/RoleList.astro';
+import SampleAssistant from '../components/home/SampleAssistant.astro';
 import SampleFight from '../components/home/SampleFight.astro';
+import SampleHomebrew from '../components/home/SampleHomebrew.astro';
 import SampleMap from '../components/home/SampleMap.astro';
 import SamplePapers from '../components/home/SamplePapers.astro';
 import SampleSheet from '../components/home/SampleSheet.astro';
@@ -98,6 +100,27 @@ const { t, user } = Astro.locals;
         </section>
       </div>
 
+      <section class="realm-home-part" data-look="homebrew">
+        <Feature
+          heading={t('home.homebrew.heading')}
+          text={t('home.homebrew.text')}
+          points={[t('home.homebrew.points.unlock'), t('home.homebrew.points.wear'), t('home.homebrew.points.repair')]}
+        />
+        <SampleHomebrew />
+      </section>
+
+      <section class="realm-home-part" data-look="assistant">
+        <div>
+          <Feature
+            heading={t('home.assistant.heading')}
+            text={t('home.assistant.text')}
+            points={[t('home.assistant.points.sorted'), t('home.assistant.points.drafts'), t('home.assistant.points.agreed')]}
+          />
+          <p class="mt-4 text-2xs text-fg-secondary">{t('home.assistant.mcp')}</p>
+        </div>
+        <SampleAssistant />
+      </section>
+
       <section class="realm-home-pair">
         <RoleList
           heading={t('home.dms.heading')}
@@ -123,6 +146,7 @@ const { t, user } = Astro.locals;
         <img src={chest} width="150" height="150" alt="" loading="lazy" decoding="async" />
         <div>
           <Heading tagName="h2">{t('home.privacy.heading')}</Heading>
+          <p class="mt-2 flex items-center gap-2 font-semibold text-gold"><Icon name="lock" /> {t('home.privacy.badge')}</p>
           <p class="realm-home-text">{t('home.privacy.text')}</p>
         </div>
       </section>
