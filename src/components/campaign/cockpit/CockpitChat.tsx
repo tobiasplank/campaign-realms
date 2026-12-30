@@ -54,7 +54,7 @@ export default function CockpitChat({ lang, userId, campaignId, encounters, asks
   const [tab, setTab] = useState<CockpitTab>('all');
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
-  const list = useRef<HTMLOListElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const { limit, more, restart } = useLatest();
   /** The lines were in view once: a folded column loads no pictures */
   const [seen, setSeen] = useState(false);
@@ -125,17 +125,16 @@ export default function CockpitChat({ lang, userId, campaignId, encounters, asks
     }
   }, [total, tab, limit, more]);
 
-  // The panel opens after its lines were drawn (collapsed, phones): start at the newest message
+  // The newest message stays in view when the panel opens after its lines were drawn (collapsed, phones), another part takes room beside the list, or lines grow
   useEffect(() => {
     const element = list.current;
     if (!loaded || !element) return;
-    let height = element.clientHeight;
     const observer = new ResizeObserver(() => {
       if (element.clientHeight > 0) setSeen(true);
-      if (height === 0 && element.clientHeight > 0) element.scrollTop = element.scrollHeight;
-      height = element.clientHeight;
+      if (followsEnd.current) element.scrollTop = element.scrollHeight;
     });
     observer.observe(element);
+    if (element.firstElementChild) observer.observe(element.firstElementChild);
     return () => observer.disconnect();
   }, [loaded]);
 
@@ -192,11 +191,10 @@ export default function CockpitChat({ lang, userId, campaignId, encounters, asks
         {!identity && <p className="text-fg-secondary">{t.locked}</p>}
         {identity && loading && <Icon name="loader" className="animate-spin text-accent" />}
         {loaded && (
-          <ol
+          <div
             ref={list}
-            className="h-full overflow-y-auto pr-1"
-            // Older lines added while reading back are no news
-            aria-live={atEnd ? 'polite' : 'off'}
+            className="realm-lines"
+            role="group"
             aria-label={t.streamLabel}
             // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex -- the stream scrolls on its own, so keyboard users must be able to focus it (WCAG 2.1.1)
             tabIndex={0}
@@ -205,35 +203,38 @@ export default function CockpitChat({ lang, userId, campaignId, encounters, asks
               follow(element.scrollHeight - element.scrollTop - element.clientHeight < END_MARGIN);
             }}
           >
-            {total > shown.length && <OlderLines key={tab} label={t.older} onMore={showOlder} />}
-            {shown.length === 0 && missing.length === 0 && <li className="text-fg-secondary">{empty}</li>}
-            {shown.map((item, index) => [
-              days[index] && (
-                <li key={`day-${item.id}`}>
-                  <OrnamentRule label={days[index]} />
-                </li>
-              ),
-              item.kind === 'encounter' ? (
-                <li key={item.id}>
-                  <EncounterLineItem line={item.line} combatants={encounterCombatants} time={time} roundLabel={t.encounter.roundDivider} faces={people.faces} />
-                </li>
-              ) : item.kind === 'chat' ? (
-                <li key={item.id} className="realm-line">
-                  <TableFace people={people} senderId={item.chat.senderId} className="realm-line__face" />
-                  <div className="realm-line__text">
-                    <p>
-                      <strong>{item.chat.senderName || t.someone}</strong> <time dateTime={item.at}>{time.format(new Date(item.at))}</time>
-                    </p>
-                    <p className="whitespace-pre-wrap">{item.chat.text}</p>
-                  </div>
-                </li>
-              ) : (
-                <li key={item.id}>
-                  <RollEntry roll={item.roll} dictionary={dictionary} time={time} someone={t.someone} people={people} />
-                </li>
-              ),
-            ])}
-          </ol>
+            {/* Older lines added while reading back are no news */}
+            <ol aria-live={atEnd ? 'polite' : 'off'}>
+              {total > shown.length && <OlderLines key={tab} label={t.older} onMore={showOlder} />}
+              {shown.length === 0 && missing.length === 0 && <li className="text-fg-secondary">{empty}</li>}
+              {shown.map((item, index) => [
+                days[index] && (
+                  <li key={`day-${item.id}`}>
+                    <OrnamentRule label={days[index]} />
+                  </li>
+                ),
+                item.kind === 'encounter' ? (
+                  <li key={item.id}>
+                    <EncounterLineItem line={item.line} combatants={encounterCombatants} time={time} roundLabel={t.encounter.roundDivider} faces={people.faces} />
+                  </li>
+                ) : item.kind === 'chat' ? (
+                  <li key={item.id} className="realm-line">
+                    <TableFace people={people} senderId={item.chat.senderId} className="realm-line__face" />
+                    <div className="realm-line__text">
+                      <p>
+                        <strong>{item.chat.senderName || t.someone}</strong> <time dateTime={item.at}>{time.format(new Date(item.at))}</time>
+                      </p>
+                      <p className="whitespace-pre-wrap">{item.chat.text}</p>
+                    </div>
+                  </li>
+                ) : (
+                  <li key={item.id}>
+                    <RollEntry roll={item.roll} dictionary={dictionary} time={time} someone={t.someone} people={people} />
+                  </li>
+                ),
+              ])}
+            </ol>
+          </div>
         )}
       </div>
 

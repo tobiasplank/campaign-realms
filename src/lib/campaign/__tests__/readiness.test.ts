@@ -73,8 +73,8 @@ describe('sessionReadiness', () => {
     expect(lines[2]).toEqual({ userId: 'c', character: null, online: false, lastSeen: null, ready: false });
   });
 
-  it('counts a DM role that plays a finished character of its own', () => {
-    const lines = sessionReadiness({ members, records: [record('d1', 'dm'), record('g1', 'g', { status: 'draft' })], unapproved: new Set(), presence: new Map([['dm', new Date(now).toISOString()]]), dmView: true });
+  it('counts a DM role that plays a finished character of its own, but no guest who kept one', () => {
+    const lines = sessionReadiness({ members, records: [record('d1', 'dm'), record('g1', 'g')], unapproved: new Set(), presence: new Map([['dm', new Date(now).toISOString()]]), dmView: true });
     expect(lines.map((line) => line.userId)).toEqual(['dm', 'a', 'b', 'c']);
     expect(lines[0]).toMatchObject({ character: { id: 'd1', issues: [] }, online: true, ready: true });
   });

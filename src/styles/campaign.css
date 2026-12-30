@@ -495,7 +495,8 @@ svg.realm-crown * {
   .realm-sidebar[data-collapsed="true"] {
     position: fixed;
     z-index: 40;
-    inset: 2.5rem 0 0 auto;
+    /* Below the header, so its seal and time stay whole */
+    inset: calc(var(--realm-head-height) - 0.25rem) 0 0 auto;
     display: none;
     width: min(100%, 36rem);
     height: auto;
@@ -639,6 +640,14 @@ svg.realm-crown * {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--color-fg);
+}
+
+/* The lines run out softly below the tabs; the room above the first one keeps it whole */
+.realm-lines {
+  height: 100%;
+  padding: 1rem 0.25rem 0 0;
+  overflow-y: auto;
+  mask-image: linear-gradient(transparent, #000 1.25rem);
 }
 
 /* A line of the column "At the table" (RollEntry.tsx, EncounterLineItem.tsx, CockpitChat.tsx):

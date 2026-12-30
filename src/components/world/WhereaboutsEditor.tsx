@@ -28,6 +28,7 @@ import { loadParties } from '../../lib/campaign/parties';
 import { mayAccept, nameStateOf, type NameState } from '../../lib/campaign/nameState';
 import { characterNames } from '../../lib/campaign/characterCards';
 import { fetchCampaignPlayers } from '../../lib/characters/client';
+import { npcNames } from '../../lib/npcs/client';
 import { reconcilePlaces } from '../../lib/quests/places';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { localize } from '../../lib/srd/content';
@@ -83,7 +84,19 @@ export default function WhereaboutsEditor(props: WhereaboutsEditorProps) {
         loadParties(campaignId, keys, identity, (text) => localize(text, lang, ['en'])),
         fetchCampaignPlayers(campaignId),
       ]);
-      const names = await characterNames(campaignId, players.records, identity).catch(() => null);
+      // Parties hold NPCs too, whose names stand in a list of their own
+      const known = new Set(players.records.map((record) => record.id));
+      const withNpcs = [...recipients.memberships, ...recipients.characters].some((row) => !known.has(row.characterId));
+      const [characters, npcs] = await Promise.all([
+        characterNames(campaignId, players.records, identity).catch(() => null),
+        withNpcs
+          ? npcNames(campaignId, keys, identity).catch((err: unknown) => {
+              console.warn('[world] Reading the names of the NPCs failed:', err);
+              return new Map<string, string>();
+            })
+          : new Map<string, string>(),
+      ]);
+      const names = characters && new Map([...npcs, ...characters]);
       setLoaded({
         stored,
         recipients,

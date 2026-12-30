@@ -44,7 +44,7 @@ import { playersUnread } from '../../../lib/campaign/playersUnread';
 import { openCharacterCards, type CardSummary } from '../../../lib/campaign/characterCards';
 import { attentionCount, groupLogEntries, logGroupTarget, type LogGroup, type TargetContext } from '../../../lib/campaign/dashboard';
 import { campaignLogsPath } from '../../../lib/campaign/paths';
-import { DEFAULT_LOG_FILTER, loadLogPage, logReader, logText, type LogCategory, type LogEntry, type LogSeverity } from '../../../lib/campaign/logs';
+import { DEFAULT_LOG_FILTER, loadLogPage, logReader, logText, type LogCategory, type LogEntry } from '../../../lib/campaign/logs';
 import type { AttentionCharacter, CampaignAttention } from '../../../lib/campaign/players';
 import { sessionReadiness, type PlayerReadiness } from '../../../lib/campaign/readiness';
 import { dashboardError, dashboardUrl, fetchAttention, tellWaiting } from '../../../lib/campaign/attention';
@@ -101,11 +101,8 @@ const WIKI_TITLES_SHOWN = 3;
 /** Groups shown before "Show all in the log" */
 const GROUPS_SHOWN = 5;
 
-/** What went wrong or needs care has a symbol of its own, everything else the one of its area */
-const SEVERITY_ICON: Record<Exclude<LogSeverity, 'info'>, { icon: IconName; tone: string }> = {
-  error: { icon: 'alert-circle', tone: 'text-danger' },
-  warning: { icon: 'warning', tone: 'text-warning' },
-};
+/** What went wrong has a symbol of its own, everything else the one of its area: a "warning" of the log only waits for a look */
+const FAILED_ICON = { icon: 'alert-circle', tone: 'text-danger' } as const;
 const CATEGORY_ICON: Record<LogCategory, IconName> = {
   character: 'user',
   approval: 'shield-check',
@@ -662,7 +659,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
                     </NewsRow>
                   )}
                   {groups.slice(0, GROUPS_SHOWN).map((group) => {
-                    const style = group.severity === 'info' ? null : SEVERITY_ICON[group.severity];
+                    const style = group.severity === 'error' ? FAILED_ICON : null;
                     return (
                       <NewsRow
                         key={group.key}

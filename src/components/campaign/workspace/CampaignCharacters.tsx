@@ -348,7 +348,8 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
   };
   /** DM roles know who is there: "Ylva, online", "Ylva, 2 hours ago" */
   const seen = (line: PlayerReadiness) => (line.online ? t.readiness.online : line.lastSeen ? ago(props.lang, line.lastSeen) : t.readiness.neverSeen);
-  const why = (line: PlayerReadiness, name: string) => (!line.ready && showReasons ? { onWhy: () => showReasons(line.userId), whyLabel: formatMessage(t.readiness.showReasons, { name }) } : {});
+  /** Before the session only: once it runs, everybody who plays is there */
+  const why = (line: PlayerReadiness, name: string) => (!running && !line.ready && showReasons ? { onWhy: () => showReasons(line.userId), whyLabel: formatMessage(t.readiness.showReasons, { name }) } : {});
 
   const member = (row: Row) => {
     const line = props.isDm ? readiness?.find((entry) => entry.userId === row.ownerId) : undefined;
