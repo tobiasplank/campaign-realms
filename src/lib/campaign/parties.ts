@@ -162,6 +162,23 @@ export function partiesOf(characterId: string, memberships: readonly PartyMember
   return memberships.filter((row) => row.characterId === characterId && (!activeOnly || row.status === 'active')).map((row) => row.partyId);
 }
 
+/**
+ * Whom the parties of one cast don't hold: who is in no party at all, and who
+ * is only in parties of the other cast, with these parties. Together with the
+ * members of the cast's own parties that is everyone.
+ */
+export function outsideParties<P extends { id: string; cast: PartyCast }>(ids: readonly string[], parties: readonly P[], memberships: readonly PartyMembership[], cast: PartyCast): { loose: string[]; elsewhere: { id: string; parties: P[] }[] } {
+  const loose: string[] = [];
+  const elsewhere: { id: string; parties: P[] }[] = [];
+  for (const id of ids) {
+    const own = partiesOf(id, memberships, true);
+    const held = parties.filter((party) => own.includes(party.id));
+    if (held.length === 0) loose.push(id);
+    else if (held.every((party) => party.cast !== cast)) elsewhere.push({ id, parties: held });
+  }
+  return { loose, elsewhere };
+}
+
 /** Character ids in a party (accepted memberships) */
 export function membersOf(partyId: string, memberships: readonly PartyMembership[]): Set<string> {
   return new Set(memberships.filter((row) => row.partyId === partyId && row.status === 'active').map((row) => row.characterId));

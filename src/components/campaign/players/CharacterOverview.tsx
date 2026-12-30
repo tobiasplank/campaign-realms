@@ -163,6 +163,7 @@ export default function CharacterOverview({ shared, sheets, cardsRead, without, 
         <Roster
           {...shared}
           cast="pc"
+          elsewhere={dictionary.roster.inNpcParties}
           view={view}
           shape="portrait"
           columns={{ name: t.columns.name, player: t.columns.player, what: t.columns.classLevel, role: t.columns.role, state: t.columns.status }}

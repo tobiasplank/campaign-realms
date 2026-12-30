@@ -4,6 +4,7 @@ import type { texts as english } from '../en/npcs';
 export const texts: typeof english = {
   npcs: {
     withoutParty: "NPCs ohne Gruppe",
+    inCharacterParties: "NPCs in Charaktergruppen",
     dashboardHeading: "NPCs",
     dashboardCreate: "Erstellen",
     showAll: "Alle ansehen",

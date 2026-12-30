@@ -55,7 +55,7 @@ export default function NpcValuesDialog({
         {replaces && <p className="text-sm text-warning">{t.valuesReplace}</p>}
         <p className="text-sm text-fg-secondary">{t.valuesNote}</p>
         <div className="flex flex-col items-center gap-1 pt-1">
-          <Button variant="primary" className="w-full max-w-80" busy={busy} onClick={() => void go()}>
+          <Button variant={choice === 'none' && hasValues ? 'danger' : 'primary'} className="w-full max-w-80" busy={busy} onClick={() => void go()}>
             {choice === 'none' ? (hasValues ? t.valuesRemove : t.valuesWithout) : choice === 'build' ? t.valuesBuildGo : t.valuesBlockGo}
           </Button>
           <Button variant="ghost" disabled={busy} onClick={onClose}>

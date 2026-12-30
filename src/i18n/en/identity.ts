@@ -74,6 +74,7 @@ export const texts = {
     copyYours: "Copy yours",
     compare: "Compare",
     compareLabel: "Compare fingerprints with {name}",
+    lookLabel: "Look at the fingerprints of {name} again",
     verified: "Compared",
     unverified: "Not compared yet",
     changed: "Key changed",

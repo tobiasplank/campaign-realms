@@ -124,6 +124,7 @@ export const texts = {
     },
   },
   roster: {
+    travelsWith: "travels with {parties}",
     noLeader: "No leader yet",
     leaderAppointed: "{character} leads, appointed by the DM",
     leaderElected: "{character} leads, elected by the party",
@@ -136,6 +137,7 @@ export const texts = {
     storage: "Party chest",
     inactiveCount: "Inactive: {list}",
     withoutParty: "Characters without a party",
+    inNpcParties: "Characters in NPC parties",
     characterActions: "Actions for {character}",
     partyActions: "Actions for {party}",
     appointed: "{character} now leads the party.",

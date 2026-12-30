@@ -76,6 +76,7 @@ export const texts: typeof english = {
     copyYours: "Deinen kopieren",
     compare: "Vergleichen",
     compareLabel: "Fingerabdrücke mit {name} vergleichen",
+    lookLabel: "Fingerabdrücke von {name} noch einmal ansehen",
     verified: "Verglichen",
     unverified: "Noch nicht verglichen",
     changed: "Schlüssel geändert",

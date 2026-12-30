@@ -126,6 +126,7 @@ export const texts: typeof english = {
     },
   },
   roster: {
+    travelsWith: "reist mit {parties}",
     noLeader: "Noch keine Anführung",
     leaderAppointed: "{character} führt an, vom DM ernannt",
     leaderElected: "{character} führt an, von der Gruppe gewählt",
@@ -138,6 +139,7 @@ export const texts: typeof english = {
     storage: "Gruppentruhe",
     inactiveCount: "Inaktiv: {list}",
     withoutParty: "Charaktere ohne Gruppe",
+    inNpcParties: "Charaktere in NPC-Gruppen",
     characterActions: "Aktionen für {character}",
     partyActions: "Aktionen für {party}",
     appointed: "{character} führt die Gruppe jetzt an.",
