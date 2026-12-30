@@ -97,7 +97,8 @@ export default function SpellCasting({ entry, content, labels, dictionary, local
   const cast = () => {
     if (entry.level === 0) {
       stream?.(castAnnouncement(name, 0));
-      showRollToast(formatMessage(t.card.castDone, { spell: name }));
+      // A roll names the spell itself
+      if (!facts.attack && !diceAt(0)) showRollToast(formatMessage(t.card.castDone, { spell: name }));
       return follow(0);
     }
     if (!chosen?.usable || !onCast?.(chosen.option)) return;

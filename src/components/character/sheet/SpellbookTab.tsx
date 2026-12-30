@@ -424,7 +424,10 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
         optionText={optionText}
         roller={entry.bookOnly ? undefined : roller}
         onCast={play ? (option) => cast(entry, option) : undefined}
-        onDone={close}
+        // Beside the list the spell stays open
+        onDone={() => {
+          if (!wide) close();
+        }}
         favorite={favorites.has(entry.ref)}
         onFavorite={onFavorite?.(entry.ref)}
         onUnprepare={prepared && !restOnly ? () => putBack(entry, prepared.slot.id) : undefined}
