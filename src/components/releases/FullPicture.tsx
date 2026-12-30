@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import Artwork from '../base/Artwork';
 import Icon from '../base/Icon';
 import { artFor } from '../../lib/art';
+import { ownCancel } from '../../lib/ui/modal';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { DialogSlide } from '../../lib/releases/notes';
 
@@ -43,12 +44,7 @@ export default function FullPicture({ slide: { art, image, alt = '' }, labels }:
         ref={dialog}
         className="realm-dialog realm-note-full"
         aria-label={alt || labels.picture}
-        onCancel={(event) => {
-          // Escape closes the picture, never the dialog below it
-          event.preventDefault();
-          event.stopPropagation();
-          setOpen(false);
-        }}
+        onCancel={ownCancel(() => setOpen(false))}
         onClick={(event) => {
           event.stopPropagation();
           setOpen(false);

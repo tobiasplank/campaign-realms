@@ -5,6 +5,7 @@
  * page behind is inert, Escape closes it and focus returns.
  */
 import { recoveryCodesText, saveRecoveryCodes } from '../../lib/auth/recoveryCodeText';
+import { openModal } from '../../lib/ui/modal';
 import { showToast } from '../../lib/ui/toast';
 
 /** Wires the dialog; what it answers shows it with these codes */
@@ -18,7 +19,7 @@ export function setupRecoveryCodes(modal: HTMLDialogElement): (codes: string[]) 
 
   let currentCodes: string[] = [];
 
-  function openModal(codes: string[]) {
+  function show(codes: string[]) {
     currentCodes = codes;
     if (grid) {
       // Built as nodes with textContent: never HTML from a string ([SEC-6])
@@ -38,7 +39,7 @@ export function setupRecoveryCodes(modal: HTMLDialogElement): (codes: string[]) 
         })
       );
     }
-    if (!modal.open) modal.showModal();
+    openModal(modal);
   }
 
   // Copy action
@@ -63,5 +64,5 @@ export function setupRecoveryCodes(modal: HTMLDialogElement): (codes: string[]) 
   // Close actions: only the confirm button and Escape, so a stray click beside the codes keeps them on screen
   confirmBtn?.addEventListener('click', () => modal.close());
 
-  return openModal;
+  return show;
 }
