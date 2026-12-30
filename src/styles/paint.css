@@ -47,14 +47,14 @@
 /* --- Surfaces -------------------------------------------------------------- */
 /* The picture is drawn under the content without a layer of its own; the
    transparent border keeps the size and shows with forced colors. Its edge
-   repeats, so it looks the same on every size. */
+   is drawn out, not repeated: tiles show seams at 125 % and 150 %. */
 .realm-surface,
 .realm-frame,
 .realm-character-card,
 .realm-option-card,
 .realm-segmented {
   border: 1px solid transparent;
-  border-image: var(--realm-leaf) 24 fill / 24px / 0 round;
+  border-image: var(--realm-leaf) 24 fill / 24px / 0 stretch;
   background: none;
   box-shadow: none;
 }
@@ -519,7 +519,7 @@
 /* Chosen values of a ComboboxField: each on a surface with a cross */
 .realm-chip:has(.realm-chip__remove) {
   padding: 0 0 0 0.75rem;
-  border-image: var(--realm-leaf-strong) 24 fill / 12px / 0 round;
+  border-image: var(--realm-leaf-strong) 24 fill / 12px / 0 stretch;
   color: var(--realm-ink);
   cursor: default;
 }
@@ -616,7 +616,7 @@
   min-height: 2.75rem;
   padding: 0.5rem 0.875rem;
   border: 1px solid transparent;
-  border-image: var(--realm-leaf-field) 24 fill / 24px / 0 round;
+  border-image: var(--realm-leaf-field) 24 fill / 24px / 0 stretch;
   outline: none;
   --realm-field-line: var(--realm-ink-soft);
   --realm-field-weight: 1px;
@@ -1012,7 +1012,7 @@ textarea.realm-input {
 
 .realm-action-menu__item:is(:hover, :focus-visible) {
   outline: none;
-  border-image: var(--realm-leaf-strong) 24 fill / 12px / 0 round;
+  border-image: var(--realm-leaf-strong) 24 fill / 12px / 0 stretch;
 }
 
 .realm-action-menu__item:focus-visible {
