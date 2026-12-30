@@ -178,6 +178,14 @@ export const texts: typeof english = {
       maintenanceMsgPlaceholder: "z. B. Magische Reparaturen in den Welten...",
       saveSettingsBtn: "Einstellungen anwenden",
     },
+    mailCodes: {
+      heading: "Codes per E-Mail aussetzen",
+      description: "Nur für den Notfall, wenn keine E-Mails mehr ankommen. Dann reicht zum Anmelden das Passwort. Konten mit Authenticator-App brauchen ihren Code weiterhin. Es endet nach 24 Stunden von selbst und steht im Audit-Log.",
+      codeLabel: "Code aus deiner Authenticator-App",
+      start: "Für 24 Stunden aussetzen",
+      end: "Wieder einschalten",
+      paused: "Die Codes per E-Mail sind ausgesetzt, bis {time} Uhr.",
+    },
     usersSection: {
       heading: "Konto-Moderation",
       description: "Konten suchen, Sperren verwalten und Administrationsrechte zuweisen.",

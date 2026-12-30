@@ -5,7 +5,7 @@
  * small markers in localStorage. In Node, `installRuntime` gives them the
  * same ground: a fetch that resolves paths against the campaign server,
  * sends and keeps the session cookies (in memory only) and the Origin
- * header, plus storages that live in memory. Nothing is written to disk.
+ * header, plus storages that live in memory. Nothing of it is written to disk.
  * Writes outside the assistant's own (`ASSISTANT_WRITES`, decision D6) never
  * leave the device.
  */
@@ -197,7 +197,7 @@ export function mayRequest(method: string, url: URL, body?: unknown): boolean {
   return true;
 }
 
-export const APP_ONLY = 'This action is only possible in the CampaignRealms app; the assistant does not do it. Ask the user to do it there.';
+export const APP_ONLY = 'This action is only possible in the Campaign Realms app; the assistant does not do it. Ask the user to do it there.';
 
 /** The server refuses writes of an assistant that is too old (plan 20261221_plan_next_stage/01_versioning.md, section 6) */
 export const outdatedMessage = (base: URL): string =>

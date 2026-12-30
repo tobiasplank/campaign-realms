@@ -102,3 +102,34 @@
     padding: 3rem 2rem;
   }
 }
+
+/* ==========================================================================
+   Steps of the registration (src/components/auth/SignUpSteps.astro)
+   ========================================================================== */
+.realm-sign-up-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem clamp(0.5rem, 2.5vw, 1.125rem);
+  margin: 0 0 1.25rem;
+  padding: 0;
+  list-style: none;
+  font-size: clamp(var(--text-2xs), 3vw, var(--text-xs));
+  color: var(--realm-text-muted);
+}
+
+.realm-sign-up-steps__step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-bottom: 2px solid transparent;
+}
+
+.realm-sign-up-steps__step--done {
+  color: var(--realm-text-accent);
+}
+
+.realm-sign-up-steps__step[aria-current] {
+  border-color: var(--realm-text-gold);
+  font-weight: 600;
+  color: var(--realm-text-primary);
+}

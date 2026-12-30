@@ -10,6 +10,8 @@ import AuthLayout from '../layouts/AuthLayout.astro';
 import RegisterForm from '../components/auth/RegisterForm.astro';
 import OAuthButtons from '../components/auth/OAuthButtons.astro';
 import EmptyState from '../components/base/EmptyState.astro';
+import CodeField from '../components/base/CodeField.astro';
+import Button from '../components/base/Button.astro';
 import { getSystemSettings } from '../lib/settings';
 import { createSupabaseServerClient } from '../lib/supabase';
 import { invitePath, isInviteCode, normalizeInviteCode } from '../lib/campaign/invites';
@@ -50,11 +52,18 @@ const loginHref = `/login${redirect ? `?redirect=${encodeURIComponent(redirect)}
       {registrationOpen && <OAuthButtons redirect={redirect} />}
     </>
   ) : (
+    <div class="space-y-6 w-full">
     <EmptyState
       icon="lock"
       title={inviteParam ? t('auth.register.inviteInvalidTitle') : t('auth.register.closedTitle')}
       description={inviteParam ? t('auth.register.inviteInvalidText') : t('auth.register.closedText')}
       primaryAction={{ label: t('auth.register.loginLink'), href: loginHref, icon: 'log-in' }}
     />
+    <form action="/register" method="GET" class="space-y-4">
+      {requestedRedirect && <input type="hidden" name="redirect" value={redirect} />}
+      <CodeField id="register-invite" name="invite" shape="invite" label={t('invites.join.codeLabel')} hint={t('auth.register.inviteCodeHint')} required />
+      <Button type="submit" variant="primary" fullWidth>{t('auth.register.inviteContinue')}</Button>
+    </form>
+    </div>
   )}
 </AuthLayout>

@@ -10,7 +10,7 @@
 do $check$
 declare
   -- [DB-1] tables read and written only with the service role
-  policy_free constant text[] := array['account_devices', 'bug_reports', 'character_play_outcomes', 'feedback_reports', 'media_removals', 'password_seed_challenges', 'registration_invite_uses', 'registration_invites', 'release_notes', 'user_recovery_codes'];
+  policy_free constant text[] := array['account_devices', 'bug_reports', 'character_play_outcomes', 'confirmed_sessions', 'feedback_reports', 'mail_code_pauses', 'media_removals', 'password_seed_challenges', 'registration_invite_uses', 'registration_invites', 'release_notes', 'sign_in_attempts', 'trusted_devices', 'user_recovery_codes'];
   -- [DB-2] ciphertext tables limited otherwise (check constraints and a strict parser)
   -- Fixed size, and a bounded number per member: [DB-2] names them
   quota_free constant text[] := array['user_key_vaults', 'campaign_keys'];

@@ -87,8 +87,6 @@
     --realm-font-body: var(--realm-font-family-alegreya-sans);
     --realm-font-narrative: var(--realm-font-family-alegreya-sans);
     --realm-font-numeric: var(--realm-font-family-garamond);
-    /* The wordmark (BrandLogo), whatever the member chooses */
-    --realm-font-brand: var(--realm-font-family-garamond);
 
     /* Ground and surfaces: a surface is the ground with a breath of `tint`
        over it, light in the dark and dark in the light. Opaque, so nothing
@@ -334,11 +332,12 @@
     --realm-progress-fill-complete: var(--realm-text-accent);
     --realm-progress-glow: 0 0 10px color-mix(in srgb, var(--realm-text-accent) 60%, transparent);
 
-    /* Brand Logo / Icon Badge */
-    --brand-badge-bg: var(--realm-button);
-    --brand-badge-border: transparent;
-    --brand-badge-shadow: none;
-    --brand-badge-text: var(--realm-button-ink);
+    /* The seal (BrandSeal): wax in the color of the theme, the raised picture like parchment in every theme.
+       The files outside the pages mix the same colors (src/lib/brand/colors.ts): `pnpm brand` after a change */
+    --brand-seal-wax: color-mix(in srgb, var(--realm-forest-light) 65%, var(--realm-forest));
+    --brand-seal-shade: color-mix(in srgb, var(--realm-forest) 55%, var(--realm-forest-deep));
+    --brand-seal-shine: color-mix(in srgb, var(--realm-forest-leaf) 85%, var(--realm-forest-light));
+    --brand-seal-mark: #f8ecd0;
 
     /* Legacy CSS Variable Compatibility */
     --color-realm-forest: var(--realm-forest-dark);
@@ -486,14 +485,6 @@
   min-height: 1rem;
 }
 
-.realm-text-brand {
-  color: var(--realm-text-brand);
-}
-
-.realm-text-brand:hover {
-  color: var(--realm-text-brand-hover);
-}
-
 .realm-text-accent {
   color: var(--realm-text-accent);
 }
@@ -502,11 +493,20 @@
   color: var(--realm-text-gold);
 }
 
-.realm-brand-badge {
-  background: var(--brand-badge-bg);
-  border: 1px solid var(--brand-badge-border);
-  box-shadow: var(--brand-badge-shadow);
-  color: var(--brand-badge-text);
+.realm-brand-seal [data-tone="wax"] {
+  fill: var(--brand-seal-wax);
+}
+
+.realm-brand-seal [data-tone="shade"] {
+  fill: var(--brand-seal-shade);
+}
+
+.realm-brand-seal [data-tone="shine"] {
+  fill: var(--brand-seal-shine);
+}
+
+.realm-brand-seal [data-tone="mark"] {
+  fill: var(--brand-seal-mark);
 }
 
 .realm-navbar {
@@ -1165,11 +1165,6 @@
 
 .realm-character-card:is([data-mine], :hover, :focus-within) {
   border-image-source: var(--realm-leaf-strong);
-}
-
-/* Brand wordmark (BrandLogo) */
-.realm-font-brand {
-  font-family: var(--realm-font-brand);
 }
 
 /* Floating action button (FloatingActionButton.tsx): a border ring drawn

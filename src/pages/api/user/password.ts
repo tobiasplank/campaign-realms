@@ -2,7 +2,9 @@
  * POST /api/user/password: changes the password after checking the current one
  * on the anon client, keeping the session and its aal2 ([SEC-3]). When a
  * check gets no answer, nothing is changed and the member is asked to try
- * again later.
+ * again later. A remembered device is not enough: the member shows the app's
+ * code, or one we send by mail unless this session had one in the last ten
+ * minutes. While the mails are paused there is only the way over the recovery seed.
  */
 import type { APIRoute } from 'astro';
 import { sendSecurityMail } from '../../../lib/mail/security';
@@ -13,6 +15,11 @@ import {
 } from '../../../lib/supabase';
 import { claimRecoveryCode, type CodeClaim } from '../../../lib/mfa/recoveryServer';
 import { IN_SETTINGS, takeGuess } from '../../../lib/auth/guessLimit';
+import { readSessionAssurance } from '../../../lib/auth/mfaGate';
+import { confirmSession, hasFreshCode, sessionIdOf } from '../../../lib/auth/confirmedSessions';
+import { askForCode, openAttempt, PROBLEM_STATUS, tryCode, tryMessage } from '../../../lib/auth/signInAttempt';
+import { readCode } from '../../../lib/auth/signInCode';
+import { forgetTrust } from '../../../lib/auth/trustedDevices';
 import { isUnclear } from '../../../lib/auth/sessionEnd';
 import { readProfileFlags, updateProfileAsServer } from '../../../lib/auth/profileFlags';
 import { apiError, errorCode, logApiError } from '../../../lib/api/errors';
@@ -152,6 +159,15 @@ export const POST: APIRoute = async (context) => {
       const codeGuess = takeGuess('code', currentUser.id, IN_SETTINGS);
       if (codeGuess.refused) return json({ success: false, requiresMfa: true, error: context.locals.t('auth.errors.tooManyCodes') }, 429);
 
+      // On a remembered device the session itself has to rise, or the service refuses the new password; only the app does that
+      const assurance = await readSessionAssurance(supabase, currentUser);
+      if (!assurance) return tryLater('Reading the session failed', null);
+      const raises = assurance.current !== 'aal2';
+      if (isRecoveryCode && raises) {
+        codeGuess.unchecked();
+        return json({ success: false, requiresMfa: true, error: context.locals.t('api.password.appCodeNeeded') }, 400);
+      }
+
       if (isRecoveryCode) {
         claim = await claimRecoveryCode(serviceClient, currentUser.id, trimmedCode);
         if (claim.state === 'claimed') codeGuess.right();
@@ -169,7 +185,7 @@ export const POST: APIRoute = async (context) => {
         }
       } else {
         const factor = activeFactors.find((entry) => entry.factor_type === 'totp');
-        const totpError = factor && (await verifyClient.auth.mfa.challengeAndVerify({ factorId: factor.id, code: trimmedCode })).error;
+        const totpError = factor && (await (raises ? supabase : verifyClient).auth.mfa.challengeAndVerify({ factorId: factor.id, code: trimmedCode })).error;
         if (factor && !totpError) codeGuess.right();
         else if (isUnclear(totpError)) codeGuess.unchecked();
         if (isUnclear(totpError)) return tryLater('Checking the code failed', totpError);
@@ -184,6 +200,28 @@ export const POST: APIRoute = async (context) => {
             { status: 400, headers: { 'Content-Type': 'application/json' } }
           );
         }
+      }
+    }
+
+    // Without an app: a mailed code, when this session had none just now
+    if (!isMfaActive) {
+      const { data: stored } = await supabase.auth.getSession();
+      const token = stored.session?.access_token;
+      const fresh = await hasFreshCode(serviceClient, currentUser.id, token, 'mail');
+      if (fresh === undefined || !stored.session) return tryLater('Reading the session failed', null);
+      const askAgain = (error: string, status: number) => json({ success: false, requiresMfa: true, factor: 'mail', error }, status);
+      const code = readCode(trimmedCode);
+      const attempt = !fresh && trimmedCode ? await openAttempt(context) : null;
+      if (attempt === undefined) return tryLater('Reading the open code failed', null);
+      if (attempt?.confirms && attempt.factor === 'mail' && attempt.sessionId === sessionIdOf(token)) {
+        if (!code) return askAgain(context.locals.t('auth.code.noCode'), 400);
+        const tried = await tryCode(context, code);
+        if (!('userId' in tried)) return askAgain(tryMessage(context.locals.locale, tried), 400);
+        if (!(await confirmSession(serviceClient, currentUser.id, token, 'mail'))) return tryLater('Noting the code failed', null);
+      } else if (!fresh) {
+        const problem = await askForCode(context, currentUser, stored.session, 'mail', { confirms: true });
+        if (problem) return apiError(context.locals.locale, `auth.errors.${problem}`, PROBLEM_STATUS[problem]);
+        return askAgain(context.locals.t('api.password.codeSent'), 400);
       }
     }
 
@@ -208,6 +246,7 @@ export const POST: APIRoute = async (context) => {
     }
 
     if (claim) void sendSecurityMail(currentUser, 'recoveryCodeUsed', { origin: context.url.origin });
+    await forgetTrust(currentUser.id);
     closeStreamsOf(currentUser.id);
 
     // 4. Update profiles table with last_password_change timestamp

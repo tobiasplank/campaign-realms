@@ -2857,6 +2857,28 @@ export type Database = {
         }
         Relationships: []
       }
+      confirmed_sessions: {
+        Row: {
+          confirmed_at: string
+          method: string
+          session_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          confirmed_at?: string
+          method: string
+          session_id: string
+          user_id: string
+        }
+        Update: {
+          confirmed_at?: string
+          method?: string
+          session_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       feats: {
         Row: {
           category: string
@@ -2999,6 +3021,31 @@ export type Database = {
           ruleset?: string
           slug?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      mail_code_pauses: {
+        Row: {
+          ended_at: string | null
+          ends_at: string
+          id: string
+          started_at: string
+          started_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          ended_at?: string | null
+          ends_at?: string
+          id?: string
+          started_at?: string
+          started_by: string
+        }
+        Update: {
+          ended_at?: string | null
+          ends_at?: string
+          id?: string
+          started_at?: string
+          started_by?: string
         }
         Relationships: []
       }
@@ -3442,6 +3489,55 @@ export type Database = {
         }
         Relationships: []
       }
+      sign_in_attempts: {
+        Row: {
+          code_hashes: string[]
+          created_at: string
+          finished_at: string | null
+          id: string
+          known_device: boolean
+          mailed_at: string[]
+          needs: string
+          sealed_session: string | null
+          secret_hash: string
+          session_id: string
+          tries: number
+          unsent: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code_hashes?: string[]
+          created_at?: string
+          finished_at?: string | null
+          id?: string
+          known_device: boolean
+          mailed_at?: string[]
+          needs: string
+          sealed_session?: string | null
+          secret_hash: string
+          session_id: string
+          tries?: number
+          unsent?: number
+          user_id: string
+        }
+        Update: {
+          code_hashes?: string[]
+          created_at?: string
+          finished_at?: string | null
+          id?: string
+          known_device?: boolean
+          mailed_at?: string[]
+          needs?: string
+          sealed_session?: string | null
+          secret_hash?: string
+          session_id?: string
+          tries?: number
+          unsent?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       species: {
         Row: {
           created_at: string
@@ -3671,6 +3767,37 @@ export type Database = {
         }
         Relationships: []
       }
+      trusted_devices: {
+        Row: {
+          created_at: string
+          expires_at: string
+          factor: string
+          id: string
+          kind: string
+          secret_hash: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at?: string
+          factor: string
+          id?: string
+          kind: string
+          secret_hash: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          factor?: string
+          id?: string
+          kind?: string
+          secret_hash?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_catalog_index: {
         Row: {
           ciphertext: string
@@ -3864,6 +3991,10 @@ export type Database = {
           p_quest_id: string
         }
         Returns: undefined
+      }
+      add_sign_in_code: {
+        Args: { p_code_hash: string; p_secret_hash: string }
+        Returns: string
       }
       admin_list_users: {
         Args: { p_limit?: number; p_query?: string }
@@ -4178,6 +4309,7 @@ export type Database = {
         Args: { p_campaign_id: string; p_entry_ids: string[] }
         Returns: number
       }
+      forget_second_factors: { Args: { p_user_id: string }; Returns: undefined }
       get_campaign_invite: {
         Args: { p_code: string }
         Returns: {
@@ -4354,6 +4486,17 @@ export type Database = {
         }
         Returns: string
       }
+      open_sign_in_attempt: {
+        Args: {
+          p_code_hash?: string
+          p_known: boolean
+          p_sealed_session?: string
+          p_secret_hash: string
+          p_session_id: string
+          p_user_id: string
+        }
+        Returns: string
+      }
       party_inventory_missing: {
         Args: { p_party_id: string }
         Returns: {
@@ -4385,6 +4528,10 @@ export type Database = {
         Returns: undefined
       }
       pause_encounter: { Args: { p_encounter_id: string }; Returns: undefined }
+      pause_mail_codes: {
+        Args: { p_admin_id: string; p_ip_address?: string; p_on: boolean }
+        Returns: string
+      }
       pending_email_change: {
         Args: { p_token_hash: string }
         Returns: {
@@ -4716,6 +4863,20 @@ export type Database = {
       take_back_view_files: {
         Args: { p_campaign_id: string; p_paths: string[] }
         Returns: undefined
+      }
+      take_back_sign_in_code: {
+        Args: { p_code_hash: string; p_secret_hash: string }
+        Returns: undefined
+      }
+      take_sign_in_try: {
+        Args: { p_code_hash: string; p_secret_hash: string }
+        Returns: {
+          sealed_session: string
+          session_id: string
+          state: string
+          tries_left: number
+          user_id: string
+        }[]
       }
       tidy_map_files: {
         Args: {

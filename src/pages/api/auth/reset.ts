@@ -10,6 +10,7 @@ import type { APIRoute } from 'astro';
 import { json, readJsonOrNull } from '../../../lib/http';
 import { afterLoginPath } from '../../../lib/auth/vaultOnboarding';
 import { hasRecentRecovery, validateNewPassword } from '../../../lib/auth/passwordReset';
+import { forgetTrust } from '../../../lib/auth/trustedDevices';
 import { noteSignIn } from '../../../lib/auth/devices';
 import { errorCode } from '../../../lib/api/errors';
 import { closeStreamsOf } from '../../../lib/realtime/openStreams';
@@ -33,6 +34,7 @@ export const POST: APIRoute = async (context) => {
     return json({ error: 'serverError' }, 500);
   }
   // The other sessions ended with the password; their open streams end here
+  await forgetTrust(data.user.id);
   closeStreamsOf(data.user.id);
   await noteSignIn(context, data.user);
   return json({ success: true, redirect: afterLoginPath('/dashboard') });

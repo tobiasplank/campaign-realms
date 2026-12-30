@@ -16,8 +16,9 @@ export const CONNECT_STYLE = `${face('Realm Heading', garamond, '400 800')}${fac
 :root{color-scheme:light dark;
 --canvas:light-dark(#f2efdc,#0c140b);--card:light-dark(#f7f4e6,#172016);--sunken:light-dark(#e4dfc8,#222b20);
 --line:light-dark(#0818111f,#f2efdc2e);--control:light-dark(#4b5a50,#8d977f);
---brand:light-dark(#1b4332,#d8f3dc);--heading:light-dark(#0c1a13,#f8fafc);--text:light-dark(#263029,#d2ddd5);--muted:light-dark(#454f47,#a8b9ad);
+--heading:light-dark(#0c1a13,#f8fafc);--text:light-dark(#263029,#d2ddd5);--muted:light-dark(#454f47,#a8b9ad);
 --accent:light-dark(#235540,#74c69d);--gold:light-dark(#77540f,#e2c275);
+--wax:light-dark(#427039,#4d7c47);--wax-shade:#284a24;--wax-shine:#76a86f;--wax-mark:#f8ecd0;
 --danger:light-dark(#a3261f,#fca5a5);--danger-surface:light-dark(#be302a1a,#7f1d1d4d);--danger-line:light-dark(#b4302a61,#b91c1c80)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--canvas);color:var(--text);font:1rem/1.5 'Realm Text',system-ui,sans-serif}
@@ -25,8 +26,7 @@ body{margin:0;background:var(--canvas);color:var(--text);font:1rem/1.5 'Realm Te
 .scene{margin:0;height:9rem;background:url("${scene}") center 40%/cover;-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
 .scene figcaption{display:none}
 .side{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.25rem;padding:1.5rem 1.5rem 3rem}
-.brand{display:flex;align-items:center;gap:.5rem;font:700 1.5rem/1.2 'Realm Heading',serif;letter-spacing:.05em;color:var(--brand)}
-.brand span{display:grid;place-items:center;width:2.5rem;height:2.5rem;border-radius:.5rem;border:1px solid #74c69d66;background:linear-gradient(135deg,#40916c,#1b4332);color:#06120b}
+.brand{display:flex;align-items:center;gap:.5rem;font:700 1.5rem/1.2 'Realm Heading',serif;color:var(--accent)}
 main{position:relative;width:100%;max-width:28rem;padding:1.75rem;border-radius:.75rem;background:var(--card)}
 main>*{position:relative;z-index:1}
 .steps{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem 1.1rem;margin:0 0 1rem;padding:0;list-style:none;font-size:.9375rem;color:var(--muted)}
@@ -40,6 +40,11 @@ h1{margin:0 0 .5rem;font:700 2.1rem/1.2 'Realm Heading',serif;text-align:center;
 form{display:grid;gap:1rem;margin-top:1.5rem}
 label{display:grid;gap:.4rem;font-size:.9375rem;font-weight:600;color:var(--text)}
 input{width:100%;padding:.625rem .875rem;border:1px solid var(--control);border-radius:.5rem;background:var(--sunken);color:var(--heading);font:400 1rem/1.5 'Realm Text',system-ui,sans-serif}
+input::placeholder{color:var(--muted);opacity:.75}
+.code{text-align:center;font:400 1.25rem/1.5 ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase}
+.tick{display:flex;align-items:flex-start;gap:.75rem;font-weight:400}
+.tick input{flex:none;width:1.25rem;height:1.25rem;margin:.1rem 0 0;padding:0;accent-color:var(--accent)}
+.tick small{display:block;font-size:.9375rem;color:var(--muted)}
 .hint{margin:-.4rem 0 0;font-size:.9375rem;color:var(--muted)}
 button{margin-top:.5rem;padding:.7rem 1.25rem;border:1px solid #95d5b2d9;border-radius:.5rem;background:linear-gradient(135deg,#2d6a4f,#1e4a37 55%,#133326);color:#fff;font:600 1rem/1.4 'Realm Text',system-ui,sans-serif;cursor:pointer}
 button:hover{background:linear-gradient(135deg,#3d8c68,#29684b 55%,#1b4533)}

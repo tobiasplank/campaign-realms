@@ -3,15 +3,19 @@ import type { APIContext } from 'astro';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { POST } from '../../../pages/api/auth/login';
 
-const server = vi.hoisted(() => ({ lookup: null as object | null, known: true }));
-vi.mock('../../supabase', () => ({ createSupabaseServiceClient: () => ({ rpc: () => ({ maybeSingle: async () => ({ data: server.known && !server.lookup ? { email: 'mira@example.test' } : null, error: server.lookup }) }) }) }));
+const server = vi.hoisted(() => ({ lookup: null as object | null, known: true, error: null as object | null }));
+vi.mock('../../supabase', () => ({
+  // The password is checked on a client that keeps no session
+  createSupabaseAnonClient: () => ({ auth: { signInWithPassword: async () => ({ data: { user: null, session: null }, error: server.error }) } }),
+  createSupabaseServiceClient: () => ({ rpc: () => ({ maybeSingle: async () => ({ data: server.known && !server.lookup ? { email: 'mira@example.test' } : null, error: server.lookup }) }) }),
+}));
 vi.mock('../../settings', () => ({ getSystemSettings: async () => ({ auth_enabled: true, password_auth_allowed: true }) }));
 vi.mock('../devices', () => ({ DEVICE_COOKIE: 'device', noteSignIn: async () => undefined, knownDevice: async () => null }));
 
 async function login(identifier: string, error: object, device = false): Promise<[number, unknown]> {
   const request = new Request('https://realm.example/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier, password: 'the password' }) });
-  const supabase = { auth: { signInWithPassword: async () => ({ data: { user: null }, error }) } };
-  const response = await POST({ request, cookies: { has: () => device }, locals: { supabase } } as unknown as APIContext);
+  server.error = error;
+  const response = await POST({ request, cookies: { has: () => device }, locals: { supabase: {} } } as unknown as APIContext);
   return [response.status, await response.json()];
 }
 const refused = { status: 400, code: 'invalid_credentials' };

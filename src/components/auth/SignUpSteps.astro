@@ -1,0 +1,29 @@
+---
+/**
+ * Where a new account stands on its way: account, mail, code, vault. Every
+ * page of the registration shows it.
+ */
+import '../../styles/auth.css';
+import Icon from '../base/Icon.astro';
+const { t } = Astro.locals;
+
+const STEPS = ['account', 'mail', 'code', 'vault'] as const;
+
+interface Props {
+  current: (typeof STEPS)[number];
+}
+
+const at = STEPS.indexOf(Astro.props.current);
+---
+
+<ol class="realm-sign-up-steps" aria-label={t('auth.signUpSteps.label')}>
+  {STEPS.map((step, index) => (
+    <li class:list={['realm-sign-up-steps__step', index < at && 'realm-sign-up-steps__step--done']} aria-current={index === at ? 'step' : undefined}>
+      {index < at && <Icon name="check" />}
+      <span>
+        {index >= at && `${index + 1}. `}{t(`auth.signUpSteps.${step}`)}
+        {index < at && <span class="sr-only"> ({t('auth.signUpSteps.done')})</span>}
+      </span>
+    </li>
+  ))}
+</ol>
