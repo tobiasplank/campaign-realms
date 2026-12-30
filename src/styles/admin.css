@@ -93,17 +93,25 @@
 
 /* How many campaigns use a module */
 .realm-admin-bar {
+  position: relative;
   display: block;
-  height: 0.5rem;
-  overflow: hidden;
-  border-radius: 0.25rem;
+  height: 0.625rem;
+}
+
+.realm-admin-bar::before,
+.realm-admin-bar > span {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  mask: var(--realm-stroke-bar);
+}
+
+.realm-admin-bar::before {
+  right: 0;
   background: color-mix(in srgb, var(--realm-ink) 16%, transparent);
 }
 
 .realm-admin-bar > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
   background: var(--realm-action);
 }
 
@@ -131,6 +139,35 @@
 .realm-admin-table [role="cell"] {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* All three tabs of a section fit beside each other on the narrowest phones */
+@media (max-width: 24rem) {
+  .realm-admin__tabs {
+    gap: 0.25rem;
+    justify-content: space-between;
+  }
+
+  .realm-admin__tabs .realm-tab {
+    padding-inline: 0.125rem;
+    font-size: var(--text-xs);
+  }
+}
+
+/* Titles and buttons stand over the whole width of the painting here, so it fades on the right as on the left */
+@media (min-width: 50rem) {
+  .realm-page:has(.realm-admin) .realm-head-picture::after {
+    background:
+      linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--realm-head-veil) 78%, transparent) 0,
+        color-mix(in srgb, var(--realm-head-veil) 30%, transparent) 24%,
+        color-mix(in srgb, var(--realm-head-veil) 45%, transparent) 50%,
+        color-mix(in srgb, var(--realm-head-veil) 84%, transparent) 82%,
+        var(--realm-head-veil) 98%
+      ),
+      linear-gradient(90deg, color-mix(in srgb, var(--realm-head-veil) 88%, transparent) 0, color-mix(in srgb, var(--realm-head-veil) 45%, transparent) 40%, color-mix(in srgb, var(--realm-head-veil) 45%, transparent) 60%, color-mix(in srgb, var(--realm-head-veil) 70%, transparent));
+  }
 }
 
 @media (min-width: 64rem) {
@@ -169,10 +206,9 @@
     max-width: none;
   }
 
-  /* Words upon the painting get the ground of the page behind them */
+  /* Words upon the painting glow in the color of the page (.realm-on-picture) */
   .realm-admin__action > .realm-btn:is(:disabled, :not(.realm-btn--primary)) {
-    border-radius: 0.75rem;
-    background-color: color-mix(in srgb, var(--realm-ground) 78%, transparent);
+    text-shadow: 0 0 18px var(--realm-ground), 0 0 7px var(--realm-ground);
   }
 
   /* What narrows a list stands where other views have their button */
@@ -189,19 +225,15 @@
     background-color: color-mix(in srgb, var(--realm-ground) 78%, transparent);
   }
 
-  .realm-admin-table [role="row"] {
+  .realm-admin-table:not(.realm-admin-table--users) [role="row"] {
     grid-template-columns: var(--realm-admin-columns);
     align-items: center;
     gap: 0 1rem;
     padding-block: 0.5rem;
   }
 
-  .realm-admin-table [role="rowgroup"].realm-list-rule > * + *::before {
+  .realm-admin-table:not(.realm-admin-table--users) [role="rowgroup"].realm-list-rule > * + *::before {
     content: none;
-  }
-
-  .realm-admin-table--users {
-    --realm-admin-columns: minmax(0, 1.2fr) minmax(0, 1.35fr) minmax(0, 1.1fr) 15rem;
   }
 
   .realm-admin-table--campaigns {
@@ -210,6 +242,20 @@
 
   .realm-admin-table--log {
     --realm-admin-columns: 9.5rem minmax(0, 0.8fr) minmax(0, 1.1fr) minmax(0, 1.5fr) minmax(0, 1.2fr);
+  }
+}
+
+/* Accounts carry a name, an address and two buttons: columns only where all of them fit */
+@media (min-width: 80rem) {
+  .realm-admin-table--users [role="row"] {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.35fr) minmax(0, 1.1fr) 15rem;
+    align-items: center;
+    gap: 0 1rem;
+    padding-block: 0.5rem;
+  }
+
+  .realm-admin-table--users [role="rowgroup"].realm-list-rule > * + *::before {
+    content: none;
   }
 }
 

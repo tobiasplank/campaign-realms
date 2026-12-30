@@ -76,7 +76,7 @@ export function parseIndex(body: unknown): IndexData | null {
 }
 
 /** Languages admins edit; English is the SRD's reference language */
-export const EDIT_LANGUAGES = ['en', 'de'] as const;
+export const EDIT_LANGUAGES = ['de', 'en'] as const;
 export type EditLanguage = (typeof EDIT_LANGUAGES)[number];
 
 /** Texts per edit language: the original with the override's languages */

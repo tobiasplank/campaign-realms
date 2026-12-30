@@ -63,9 +63,9 @@ export default function AdminUsers({ users, total, currentUserId, lang }: { user
   };
 
   const actionsOf = (user: AdminUserRow): ActionMenuItem[] => [
-    user.isAdmin
-      ? { id: 'demote', icon: 'key', label: text.demoteAdminBtn, onSelect: () => ask('demote', user) }
-      : { id: 'promote', icon: 'key', label: text.promoteAdminBtn, hint: text.promoteHint, onSelect: () => ask('promote', user) },
+    ...(user.isAdmin ? [{ id: 'demote', icon: 'key' as const, label: text.demoteAdminBtn, onSelect: () => ask('demote', user) }] : []),
+    // Someone locked out is let in again before anything else
+    ...(!user.isAdmin && !user.isBanned ? [{ id: 'promote', icon: 'key' as const, label: text.promoteAdminBtn, hint: text.promoteHint, onSelect: () => ask('promote', user) }] : []),
     user.isBanned
       ? { id: 'unban', icon: 'lock-open', label: text.unbanUserBtn, onSelect: () => void unban(user) }
       : { id: 'ban', icon: 'lock', tone: 'danger', label: text.banUserBtn, hint: text.banHint, onSelect: () => ask('ban', user) },
@@ -84,7 +84,7 @@ export default function AdminUsers({ users, total, currentUserId, lang }: { user
       )}
       {list.visible.length > 0 && (
         <div role="table" aria-label={text.table} className="realm-admin-table realm-admin-table--users text-xs">
-          <div role="rowgroup" className="sr-only lg:not-sr-only">
+          <div role="rowgroup" className="sr-only xl:not-sr-only">
             <div role="row" className="px-4 text-2xs text-fg-secondary">
               <span role="columnheader">{text.colName}</span>
               <span role="columnheader">{text.colEmail}</span>
@@ -100,14 +100,14 @@ export default function AdminUsers({ users, total, currentUserId, lang }: { user
                 <div role="cell" className="flex items-center gap-3">
                   <UserAvatar src={user.avatarUrl} name={nameOf(user)} size="md" />
                   <span className="min-w-0">
-                    <strong className="block font-serif text-lg leading-tight font-medium">{nameOf(user)}</strong>
-                    <span className="text-2xs text-fg-secondary">@{user.username}</span>
+                    <strong className="block truncate font-serif text-lg leading-tight font-medium" title={nameOf(user)}>{nameOf(user)}</strong>
+                    <span className="block truncate text-2xs text-fg-secondary" title={`@${user.username}`}>@{user.username}</span>
                   </span>
                 </div>
-                <div role="cell" className="order-1 col-span-2 pl-14 text-fg-secondary empty:hidden lg:order-none lg:col-span-1 lg:pl-0 lg:text-fg lg:empty:block">
+                <div role="cell" className="order-1 col-span-2 pl-14 text-fg-secondary empty:hidden xl:order-none xl:col-span-1 xl:pl-0 xl:text-fg xl:empty:block">
                   {user.email}
                 </div>
-                <div role="cell" className="order-1 col-span-2 pl-14 lg:order-none lg:col-span-1 lg:pl-0">
+                <div role="cell" className="order-1 col-span-2 pl-14 xl:order-none xl:col-span-1 xl:pl-0">
                   {user.isBanned && <strong className="text-danger">{text.statusBanned}</strong>}
                   {user.isBanned && (user.isAdmin || user.mfaEnabled) && ', '}
                   {user.isAdmin && <strong className="text-gold">{text.statusAdmin}</strong>}
@@ -120,10 +120,10 @@ export default function AdminUsers({ users, total, currentUserId, lang }: { user
                     <span className="text-fg-secondary">{text.self}</span>
                   ) : (
                     <>
-                      <span className="lg:hidden">
+                      <span className="xl:hidden">
                         <ActionMenu label={formatMessage(text.actionsFor, { name: nameOf(user) })} items={actionsOf(user)} busy={list.busyId === user.id} />
                       </span>
-                      <span className="hidden flex-wrap justify-end gap-x-4 lg:flex">
+                      <span className="hidden flex-wrap justify-end gap-x-4 xl:flex">
                         {actionsOf(user).map((action) => (
                           <Button
                             key={action.id}

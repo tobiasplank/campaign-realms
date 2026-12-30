@@ -140,6 +140,7 @@ export default function AdminSrdContent({ lang }: { lang: Locale }) {
 
   const list = (
     <div className="min-w-0 space-y-3">
+      {!editor && <p className="realm-on-picture text-sm">{t.intro}</p>}
       <div className="grid gap-3">
         <SelectField
           label={t.kind}
@@ -209,7 +210,6 @@ export default function AdminSrdContent({ lang }: { lang: Locale }) {
 
   return (
     <div className="grid items-start gap-x-10 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-      {!editor && <p className="text-sm lg:order-1 lg:pt-7">{t.intro}</p>}
       {list}
       {editor}
       {question}

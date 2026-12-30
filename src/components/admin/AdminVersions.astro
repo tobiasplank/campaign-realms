@@ -22,7 +22,7 @@ const versions = partVersions();
 const server: Row[] = [
   { label: t('versions.admin.app'), value: versionLabel(ownVersion(), t) },
   { label: t('versions.admin.build'), value: ownBuild(), hint: t('versions.admin.buildHint') },
-  { label: t('versions.admin.migration'), value: buildMigration() ?? t('versions.admin.none'), hint: t('versions.admin.migrationHint') },
+  { label: t('versions.admin.migration'), value: buildMigration()?.split('_')[0] ?? t('versions.admin.none'), hint: t('versions.admin.migrationHint') },
   { label: t('versions.admin.refused'), value: new Intl.NumberFormat(locale).format(refusals.count(Date.now())), hint: t('versions.admin.refusedHint') },
 ];
 const group = (id: PartGroup) => ({

@@ -72,7 +72,7 @@ async function loadPlanLimits() {
 ---
 
 {/* The heading names the area as a whole, the line below it the section; phones show the section large (admin.css) */}
-<PictureLayout title={t('admin.title')} intro={asked ? areaName : t('admin.onlyAdmins')} picture={area.art} current="admin" closeHref={asked ? '/admin' : '/dashboard'}>
+<PictureLayout title={t('admin.title')} tabTitle={`${areaName}, ${t('admin.title')}`} intro={areaName} picture={area.art} current="admin" closeHref={asked ? '/admin' : '/dashboard'}>
   <div class="realm-admin" data-list={asked ? undefined : ''}>
     <nav class="realm-admin__nav" aria-label={t('admin.sections')}>
       <ul>
@@ -131,3 +131,8 @@ async function loadPlanLimits() {
     </div>
   </div>
 </PictureLayout>
+
+<script>
+  // On narrow phones the tabs scroll: the chosen one is always in sight
+  document.querySelector('.realm-admin__tabs [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+</script>

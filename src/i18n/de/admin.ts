@@ -4,7 +4,6 @@ import type { texts as english } from '../en/admin';
 export const texts: typeof english = {
   admin: {
     title: "Admin",
-    onlyAdmins: "Nur für Administratoren",
     sections: "Bereiche der Administration",
     tabsLabel: "Teile von {area}",
     close: "Schließen",
@@ -210,7 +209,7 @@ export const texts: typeof english = {
     },
     mailCodes: {
       heading: "Codes per E-Mail aussetzen",
-      description: "Nur für den Notfall, wenn keine E-Mails mehr ankommen. Dann reicht zum Anmelden das Passwort. Konten mit Authenticator-App brauchen ihren Code weiterhin. Es endet nach 24 Stunden von selbst und steht im Audit-Log.",
+      description: "Nur für den Notfall, wenn keine E-Mails mehr ankommen. Dann reicht zum Anmelden das Passwort. Konten mit Authenticator-App brauchen ihren Code weiterhin. Es endet nach 24 Stunden von selbst und steht im Protokoll.",
       codeLabel: "Code aus deiner Authenticator-App",
       start: "Für 24 Stunden aussetzen",
       end: "Wieder einschalten",
@@ -289,7 +288,7 @@ export const texts: typeof english = {
     auditSection: {
       intro: "Alles, was Admins ändern. Einträge lassen sich nicht ändern oder löschen.",
       filter: "Aktionen filtern",
-      filterAll: "Alle Aktionen",
+      filterAll: "Alle",
       filterUser: "Konten",
       filterCampaign: "Kampagnen",
       filterSystem: "System",

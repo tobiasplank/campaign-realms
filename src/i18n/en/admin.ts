@@ -2,7 +2,6 @@
 export const texts = {
   admin: {
     title: "Admin",
-    onlyAdmins: "For administrators only",
     sections: "Admin sections",
     tabsLabel: "Parts of {area}",
     close: "Close",
@@ -208,7 +207,7 @@ export const texts = {
     },
     mailCodes: {
       heading: "Pause codes by email",
-      description: "Only for an emergency, when no emails arrive any more. Then the password is enough to sign in. Accounts with an authenticator app still need their code. It ends by itself after 24 hours and is written to the audit log.",
+      description: "Only for an emergency, when no emails arrive any more. Then the password is enough to sign in. Accounts with an authenticator app still need their code. It ends by itself after 24 hours and is written to the log.",
       codeLabel: "Code from your authenticator app",
       start: "Pause for 24 hours",
       end: "Turn on again",
@@ -287,7 +286,7 @@ export const texts = {
     auditSection: {
       intro: "Everything admins change. Entries can't be changed or deleted.",
       filter: "Filter actions",
-      filterAll: "All actions",
+      filterAll: "All",
       filterUser: "Accounts",
       filterCampaign: "Campaigns",
       filterSystem: "System",
