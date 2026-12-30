@@ -19,7 +19,7 @@ import WizardBar from './WizardBar';
 import WizardNav from './WizardNav';
 import { WizardHeadContext } from './WizardStepHeader';
 import { useWizard } from './useWizard';
-import type { WizardStep } from './types';
+import type { WizardFailure, WizardStep } from './types';
 import type { wizardSearch } from './WizardSearch';
 import type { AlertTone } from '../../../lib/ui/alert';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -62,6 +62,8 @@ interface WizardProps<TData> {
   subtitle?: string;
   /** How far everything is saved ("Everything saved") */
   status?: ReactNode;
+  /** The last save failed: takes the place of `status` */
+  failure?: WizardFailure | null;
   /** What is still open, on narrow screens beside the list of steps; steps that refuse or are marked open by default */
   openCount?: number;
   steps: WizardStep<TData>[];
@@ -119,6 +121,7 @@ export default function Wizard<TData>({
   subject,
   subtitle,
   status,
+  failure,
   openCount,
   steps,
   data,
@@ -218,6 +221,7 @@ export default function Wizard<TData>({
 
   const [asking, setAsking] = useState(false);
   const [listing, setListing] = useState(false);
+  const [explaining, setExplaining] = useState(false);
   const narrow = useNarrow(rootRef);
 
   // The header of the step shows the search and the messages, where it has one
@@ -274,6 +278,8 @@ export default function Wizard<TData>({
         subject={subject}
         subtitle={subtitle}
         status={status}
+        failure={failure}
+        onFailure={() => setExplaining(true)}
         openSteps={openSteps}
         narrow={narrow}
         labels={labels}
@@ -334,12 +340,13 @@ export default function Wizard<TData>({
       {narrow && listing && (
         <WizardDialogs
           closeLabel={labels.close}
-          steps={<WizardNav wizard={wizard} title={labels.tocTitle} footerNote={status || navFooterNote ? <>{status && <p>{status}</p>}{navFooterNote}</> : undefined} onPick={() => setListing(false)} />}
+          steps={<WizardNav wizard={wizard} title={labels.tocTitle} footerNote={navFooterNote} onPick={() => setListing(false)} />}
           open={openSteps > 0 ? formatMessage(labels.openSteps, { count: openSteps }) : undefined}
           onDiscard={discard}
           onClose={() => setListing(false)}
         />
       )}
+      {failure && explaining && <WizardDialogs closeLabel={labels.close} failure={failure} onDiscard={discard} onClose={() => setExplaining(false)} />}
       {asking && (askDiscard?.({ stay: () => setAsking(false), leave: discard }) ?? <WizardDialogs closeLabel={labels.close} onDiscard={discard} onClose={() => setAsking(false)} />)}
     </section>
   );

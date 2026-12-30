@@ -16,6 +16,7 @@ import { later } from '../Later';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
 import { groupPosition, wizardEntries } from './groups';
+import type { WizardFailure } from './types';
 import type { WizardState } from './useWizard';
 import '../../../styles/wizard.css';
 
@@ -30,6 +31,7 @@ interface WizardBarProps<TData> {
   subtitle?: string;
   /** "Everything saved" */
   status?: ReactNode;
+  failure?: WizardFailure | null;
   /** Steps that still need something */
   openSteps: number;
   narrow: boolean;
@@ -37,6 +39,8 @@ interface WizardBarProps<TData> {
   disabled: boolean;
   onClose: () => void;
   onSteps: () => void;
+  /** Narrow screens: tell why saving failed */
+  onFailure: () => void;
 }
 
 /** A box at the end of the page's header, for as long as the wizard stands on the page */
@@ -68,7 +72,7 @@ function shares<TData>(wizard: WizardState<TData>): number[] {
   });
 }
 
-export default function WizardBar<TData>({ wizard, title, subject, subtitle, status, openSteps, narrow, labels, disabled, onClose, onSteps }: WizardBarProps<TData>) {
+export default function WizardBar<TData>({ wizard, title, subject, subtitle, status, failure, openSteps, narrow, labels, disabled, onClose, onSteps, onFailure }: WizardBarProps<TData>) {
   const place = useHeaderPlace(narrow);
   const { position, currentStep } = wizard;
   const group = groupPosition(wizard.topLevel, wizard.currentKey);
@@ -87,7 +91,15 @@ export default function WizardBar<TData>({ wizard, title, subject, subtitle, sta
           {title}
         </h1>
         {group && <p className="realm-wizard-bar__title">{group.total > 1 ? formatMessage(labels.groupCounter, { group: group.label, current: group.current, total: group.total }) : group.label}</p>}
-        <p className="realm-wizard-bar__line">{status ?? (group ? title : step)}</p>
+        <div className="realm-wizard-bar__line" aria-live="polite">
+          {failure ? (
+            <button type="button" className="realm-wizard-bar__failure" aria-haspopup="dialog" onClick={onFailure}>
+              {labels.notSaved}
+            </button>
+          ) : (
+            (status ?? (group ? title : step))
+          )}
+        </div>
       </div>
       <Button variant="ghost" icon="list-checks" onClick={onSteps} className="shrink-0">
         {openSteps > 0 ? formatMessage(labels.openSteps, { count: openSteps }) : labels.tocTitle}
@@ -108,7 +120,16 @@ export default function WizardBar<TData>({ wizard, title, subject, subtitle, sta
         </h1>
         {subtitle && !subject && <p className="realm-wizard-bar__line">{subtitle}</p>}
       </div>
-      {status && <p className="max-w-80 text-right text-xs text-fg-secondary realm-on-picture">{status}</p>}
+      {(status || failure) && (
+        <p className={`max-w-80 text-right text-xs realm-on-picture ${failure ? 'text-danger' : 'text-fg-secondary'}`} aria-live="polite">
+          {failure?.message ?? status}
+        </p>
+      )}
+      {failure?.action && (
+        <Button variant="ghost" onClick={failure.action.onClick} disabled={disabled} className="shrink-0">
+          {failure.action.label}
+        </Button>
+      )}
       {danger.length > 0 && (
         <ActionMenu
           label={labels.more}

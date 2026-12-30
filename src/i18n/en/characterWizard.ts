@@ -46,6 +46,8 @@ export const texts = {
       saving: "Saving...",
       saved: "All changes saved",
       failed: "Saving failed: {error}",
+      signIn: "Sign in",
+      retry: "Try again",
       editing: "Your changes count once you save.",
       editingChanged: "Not saved yet. Cancel leaves the character as it was.",
     },
@@ -221,7 +223,7 @@ export const texts = {
     },
     search: {
       label: "Search this step",
-      placeholder: "Search this step, e.g. Alert, Stealth",
+      placeholder: "Search here",
       clearLabel: "Clear search",
     },
     alignmentStep: {
