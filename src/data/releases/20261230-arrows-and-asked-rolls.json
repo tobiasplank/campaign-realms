@@ -1,0 +1,28 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "character-sheet",
+  "title": {
+    "en": "Count arrows and roll from everywhere",
+    "de": "Pfeile zählen und Würfe überall"
+  },
+  "points": [
+    {
+      "en": "Next to bows and crossbows, your character sheet now shows how many arrows or bolts you have left.",
+      "de": "Bei Bögen und Armbrüsten steht auf dem Charakterbogen jetzt, wie viele Pfeile oder Bolzen du noch hast."
+    },
+    {
+      "en": "When you shoot from the sheet, the app takes one away. \"Undo\" gives it back.",
+      "de": "Schießt du vom Bogen aus, zieht die App ein Stück ab. Mit „Rückgängig“ bekommst du es zurück."
+    },
+    {
+      "en": "When the DM asks you for a roll, you can make it on every page of the campaign.",
+      "de": "Bittet dich der DM um einen Wurf, kannst du ihn auf jeder Seite der Kampagne machen."
+    },
+    {
+      "en": "When the DM shows a picture, your character sheet now tells you too and takes you to the table.",
+      "de": "Zeigt der DM ein Bild, siehst du das jetzt auch auf deinem Charakterbogen und kommst von dort zum Tisch."
+    }
+  ],
+  "art": "empty-characters"
+}
