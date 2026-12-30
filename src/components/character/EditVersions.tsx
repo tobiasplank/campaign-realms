@@ -67,7 +67,7 @@ function buildRows({ mine, theirs, dictionary, lang }: Versions, content: RulesC
   const rows = sheetDifferences(deriveCharacterSheet(mine.sheet.build, content), deriveCharacterSheet(theirs.sheet.build, content), labels, dictionary);
   const [before, after] = [mine, theirs].map(({ sheet }) => dictionary.rules.alignments[sheet.build.alignment ?? 'none']);
   if (before !== after) rows.unshift({ label: dictionary.characters.review.fields.alignment, before, after });
-  const { changes = [] } = sheetReport({ characterName: null, before: mine.sheet, after: theirs.sheet, content, labels, dictionary, options: {}, conform: null }).details;
+  const { changes = [] } = sheetReport({ characterName: null, before: mine.sheet, after: theirs.sheet, content, labels, dictionary, options: {}, conform: null, allowed: [] }).details;
   return [...changes.map(({ slot, added, removed }) => ({ label: slot, before: removed.join(', '), after: added.join(', ') })), ...rows];
 }
 

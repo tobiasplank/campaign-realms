@@ -10,6 +10,9 @@ import { texts as campaign } from './de/campaign';
 import { texts as ammunition } from './de/ammunition';
 import { texts as askRolls } from './de/askRolls';
 import { texts as asks } from './de/asks';
+import { texts as aiMark } from './de/aiMark';
+import { texts as openChoices } from './de/openChoices';
+import { texts as takeover } from './de/takeover';
 import { texts as assistant } from './de/assistant';
 import { texts as crowns } from './de/crowns';
 import { texts as dashboards } from './de/dashboards';
@@ -25,6 +28,7 @@ import { texts as sheetSearch } from './de/sheetSearch';
 import { texts as sheetSearchWords } from './de/sheetSearchWords';
 import { texts as levelUpMoment } from './de/levelUpMoment';
 import { texts as restChoices } from './de/restChoices';
+import { texts as wearers } from './de/wearers';
 import { texts as handover } from './de/handover';
 import { texts as supplies } from './de/supplies';
 import { texts as toNpc } from './de/toNpc';
@@ -36,6 +40,7 @@ import { texts as keyNotice } from './de/keyNotice';
 import { texts as onlyKey } from './de/onlyKey';
 import { texts as library } from './de/library';
 import { texts as players } from './de/players';
+import { texts as advancement } from './de/advancement';
 import { texts as npcs } from './de/npcs';
 import { texts as npcPage } from './de/npcPage';
 import { texts as encounters } from './de/encounters';
@@ -47,6 +52,7 @@ import { texts as codex } from './de/codex';
 import { texts as world } from './de/world';
 import { texts as maps } from './de/maps';
 import { texts as mapDrawing } from './de/mapDrawing';
+import { texts as unnamed } from './de/unnamed';
 import { texts as mapFog } from './de/mapFog';
 import { texts as mapFigures } from './de/mapFigures';
 import { texts as quests } from './de/quests';
@@ -69,6 +75,9 @@ export const de: TranslationDictionary = {
   ...ammunition,
   ...askRolls,
   ...asks,
+  ...aiMark,
+  ...openChoices,
+  ...takeover,
   ...assistant,
   ...crowns,
   ...dashboards,
@@ -84,6 +93,7 @@ export const de: TranslationDictionary = {
   ...sheetSearchWords,
   ...levelUpMoment,
   ...restChoices,
+  ...wearers,
   ...handover,
   ...supplies,
   ...toNpc,
@@ -95,6 +105,7 @@ export const de: TranslationDictionary = {
   ...onlyKey,
   ...library,
   ...players,
+  ...advancement,
   ...npcs,
   ...npcPage,
   ...encounters,
@@ -108,6 +119,7 @@ export const de: TranslationDictionary = {
   ...mapDrawing,
   ...mapFog,
   ...mapFigures,
+  ...unnamed,
   ...quests,
   ...documents,
   ...presentation,

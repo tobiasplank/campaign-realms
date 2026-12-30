@@ -11,6 +11,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/askRolls';
 import '../../../i18n/parts/sheetSearchWords';
 import '../../../i18n/parts/characters';
+import '../../../i18n/parts/sheetSearchWords';
 import '../../../i18n/parts/vocabulary';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { StreamRoll } from '../../../lib/campaign/rollStream';

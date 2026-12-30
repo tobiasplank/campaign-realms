@@ -1,0 +1,4 @@
+{
+  "parts": { "character-wizard": "patch", "character-sheet": "patch", "players": "patch", "codex": "patch" },
+  "summary": "Remove an old portrait only once the character is stored without it, and keep pictures when the answer to a save gets lost"
+}

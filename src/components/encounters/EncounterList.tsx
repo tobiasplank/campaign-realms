@@ -4,8 +4,8 @@
  * and tags, and sorting by last change, name or last played. A fight that was
  * played stands among the ended ones, so here it shows only when asked for. Each fight is a
  * card (plan 20261221_plan_next_stage/02_interface_polish.md, phase 3) with
- * its strongest opponent, location and difficulty, with Start (surprise
- * first), Edit and Delete.
+ * its strongest opponent, location and difficulty, with Start (asks
+ * who is surprised), Edit and Delete.
  */
 import { useEffect, useMemo, useState } from 'react';
 import Button from '../base/Button';
@@ -28,7 +28,6 @@ import type { PreparedFacts } from './usePreparedFacts';
 import type { CharacterPicture } from './useCharacterPortraits';
 import type { OpenEncounter } from '../../lib/encounters/sources';
 import { formatMessage } from '../../lib/ui/format';
-import type { Surprise } from './EncounterWizard';
 import { compareLabels } from '../../lib/ui/collate';
 import '../../styles/play.css';
 import '../../styles/fight.css';
@@ -50,12 +49,11 @@ interface EncounterListProps {
   /** Picture of the strongest opponent and difficulty by encounter */
   facts: ReadonlyMap<string, PreparedFacts>;
   portraits: ReadonlyMap<string, CharacterPicture>;
-  /** Encounter whose start form is open */
+  /** Encounter whose start dialog is open */
   starting: string | null;
   /** Encounter to bring into view once (a link from the planning module) */
   scrollTo: string | null;
   onScrolled: () => void;
-  busy: boolean;
   /** A fight runs: nothing else starts until it ended (S1) */
   fightRunning: boolean;
   onQuick: () => void;
@@ -66,7 +64,6 @@ interface EncounterListProps {
   /** Stores the encounter without its AI mark */
   onRemoveAi: (id: string) => Promise<void>;
   onStartOpen: (id: string) => void;
-  onStart: (item: OpenEncounter, surprised: Surprise) => void;
 }
 
 export default function EncounterList(props: EncounterListProps) {
@@ -78,7 +75,6 @@ export default function EncounterList(props: EncounterListProps) {
   const [status, setStatus] = useState<Status>(FIRST_STATUS);
   const [tag, setTag] = useState('');
   const [sort, setSort] = useState<Sort>('changed');
-  const [surprise, setSurprise] = useState<Surprise>('none');
   const { ask, bar } = useConfirmation(dictionary.ui.cancel);
   const { scrollTo, onScrolled } = props;
   useEffect(() => {
@@ -123,14 +119,6 @@ export default function EncounterList(props: EncounterListProps) {
     setStatus(FIRST_STATUS);
     setTag('');
   };
-
-  const surpriseOptions: { value: Surprise; label: string }[] = [
-    { value: 'none', label: t.surpriseNone },
-    { value: 'players', label: t.sides.players },
-    { value: 'enemies', label: t.sides.enemies },
-    { value: 'allies', label: t.sides.allies },
-    { value: 'neutral', label: t.sides.neutral },
-  ];
 
   return (
     <div className="space-y-5">
@@ -208,7 +196,6 @@ export default function EncounterList(props: EncounterListProps) {
             const counts = campCounts(payload.participants, (id) => props.partyMembers(id).length);
             const facts = props.facts.get(item.id);
             const party = props.charactersOf(payload.participants).map(({ id, name }) => ({ pid: id, name, kind: 'pc' as const, side: 'players' as const, characterId: id, health: 'unhurt' as const }));
-            const starting = props.starting === item.id;
             const question = bar(item.id);
             return (
               <li key={item.id}>
@@ -231,11 +218,8 @@ export default function EncounterList(props: EncounterListProps) {
                         size="sm"
                         variant="primary"
                         icon="swords"
-                        aria-expanded={starting}
-                        onClick={() => {
-                          setSurprise('none');
-                          props.onStartOpen(item.id);
-                        }}
+                        aria-haspopup="dialog"
+                        onClick={() => props.onStartOpen(item.id)}
                       >
                         {t.start}
                       </Button>
@@ -249,19 +233,7 @@ export default function EncounterList(props: EncounterListProps) {
                     </>
                   }
                 >
-                  {(starting || question) && (
-                    <div className="space-y-3">
-                      {starting && (
-                        <div className="flex flex-wrap items-end gap-3 border-t border-line-subtle pt-3">
-                          <SelectField<Surprise> label={t.surprise} value={surprise} options={surpriseOptions} onChange={setSurprise} hint={t.surpriseHint} className="max-w-xs" />
-                          <Button variant="primary" icon="swords" busy={props.busy} disabled={props.fightRunning} onClick={() => props.onStart(item, surprise)}>
-                            {t.startNow}
-                          </Button>
-                        </div>
-                      )}
-                      {question}
-                    </div>
-                  )}
+                  {question}
                 </FightCard>
               </li>
             );

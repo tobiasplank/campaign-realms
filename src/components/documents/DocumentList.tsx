@@ -34,7 +34,8 @@ interface DocumentListProps {
   documents: readonly OpenDocument[];
   dictionary: TranslationDictionary;
   lang: string;
-  dmIds: readonly string[];
+  /** Null when the members could not be loaded: then nobody's papers are sorted by who wrote them */
+  dmIds: readonly string[] | null;
   folders: readonly string[];
   query: string;
   onQuery: (query: string) => void;
@@ -68,13 +69,13 @@ export default function DocumentList(props: DocumentListProps) {
 
   const templates = documents.filter((document) => document.secret?.payload.template);
   const papers = documents.filter((document) => !document.secret?.payload.template);
-  const byPlayer = (document: OpenDocument) => document.record.creatorId !== null && !dmIds.includes(document.record.creatorId);
+  const byPlayer = (document: OpenDocument) => dmIds !== null && document.record.creatorId !== null && !dmIds.includes(document.record.creatorId);
   const inPlace = (where: Place) => (where === 'templates' ? templates : where === 'players' ? papers.filter(byPlayer) : where === 'all' ? papers : papers.filter((document) => document.secret?.payload.folder === where.slice(2)));
 
   const places: { id: Place; label: string; icon: IconName; count: number }[] = [
     { id: 'all', label: t.allDocuments, icon: 'layers', count: papers.length },
     ...folders.map((name) => ({ id: `f:${name}` as const, label: name, icon: 'folder' as const, count: inPlace(`f:${name}`).length })),
-    { id: 'players', label: t.byPlayers, icon: 'user', count: inPlace('players').length },
+    ...(dmIds ? [{ id: 'players' as const, label: t.byPlayers, icon: 'user' as const, count: inPlace('players').length }] : []),
     { id: 'templates', label: t.templates, icon: 'star', count: templates.length + BUILT_IN_IDS.length },
   ];
   const isGiven = (document: OpenDocument) => document.record.visibility === 'selected';

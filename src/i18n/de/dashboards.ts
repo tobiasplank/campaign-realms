@@ -37,6 +37,7 @@ export const texts: typeof english = {
     noDescription: "Noch keine Kampagnenbeschreibung vorhanden.",
     languagesLabel: "Sprachen",
     unassignedCharacter: "Nicht zugewiesen",
+    unreadCampaign: "Kampagne gerade nicht geladen",
   },
   campaignDashboard: {
     banner: {
@@ -114,6 +115,7 @@ export const texts: typeof english = {
     details: "Details",
     accepted: "Angenommen.",
     declined: "Abgelehnt.",
+    levelUnknown: "Noch nicht eingetragen: Die Stufe des Charakters ist gerade nicht lesbar. Versuche es später noch einmal.",
     answerFailed: "Die Antwort konnte nicht gespeichert werden. Bitte versuche es erneut.",
     unknownParty: "eine Abenteurergruppe",
     loadFailed: "Das Dashboard konnte nicht geladen werden.",
@@ -125,7 +127,7 @@ export const texts: typeof english = {
     guest: "Als Gast verfolgst du die Kampagne ohne Charakter.",
     create: {
       title: "Charakter erstellen",
-      text: "Starte den Charakter-Wizard. Der fertige Charakter tritt dieser Kampagne bei und wartet auf die Freigabe durch den DM.",
+      text: "Starte den Charakter-Wizard. Der fertige Charakter tritt dieser Kampagne bei.",
       action: "Charakter erstellen",
       premade: "Vorgefertigten Charakter wählen",
     },

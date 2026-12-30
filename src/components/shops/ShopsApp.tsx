@@ -23,11 +23,13 @@ import { placeKeys } from '../../lib/quests/placeKeys';
 import { storeLootPrefill } from '../../lib/items/lootPrefill';
 import { useWorldGraph } from '../world/useWorldGraph';
 import { createEntryNames } from '../character/entryNames';
+import { wearersLine } from '../character/wearer';
 import { formatPurse } from '../campaign/currency/labels';
 import type { ShopDraft } from './ShopEditor';
 import AiTag from '../campaign/assistant/AiTag';
 import { keepAiMark } from '../../lib/campaignContent/aiMark';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/base';
 import '../../i18n/parts/codex';
 import '../../i18n/parts/identity';
 import '../../i18n/parts/items';
@@ -38,6 +40,8 @@ import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { useCampaignKeys } from '../campaign/workspace/useCampaignKeys';
 import { characterNames } from '../../lib/campaign/characterCards';
+import { nameStateOf } from '../../lib/campaign/nameState';
+import { playersUnread } from '../../lib/campaign/playersUnread';
 import { fetchMemberships, loadParties, type PartyMembership } from '../../lib/campaign/parties';
 import { loadCurrencyBook } from '../../lib/campaign/currencyStore';
 import { copperToCoins } from '../../lib/campaign/inventory';
@@ -105,6 +109,8 @@ export interface ShopContext {
   keys: CampaignKeys;
   parties: NamedOption[];
   characters: NamedOption[];
+  /** None of their names could be loaded */
+  namesUnread: boolean;
   memberships: PartyMembership[];
   /** Items the DM may stock: reference, label, price info */
   items: { ref: string; label: string; info: ItemInfo }[];
@@ -115,6 +121,8 @@ export interface ShopContext {
   currentRef: (ref: string) => string;
   /** Prices as both sides compute them: SRD as seeded, campaign items by id */
   infoOf: (ref: string) => ItemInfo | null;
+  /** Whom a campaign item fits (house rule "Only for"); null when everyone can equip it */
+  wearersOf: (ref: string) => string | null;
   stages: readonly ConditionStage[];
   conditions: ConditionSettings | null;
   defaultCondition: string | null;
@@ -176,7 +184,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
       const byName = (a: NamedOption, b: NamedOption) => a.name.localeCompare(b.name, props.lang);
       const [parties, names, campaign, conditions, currencies, memberships] = await Promise.all([
         loadParties(props.campaignId, campaignKeys, identity, (text) => localize(text, props.lang, ['en'])).catch(() => []),
-        characterNames(props.campaignId, props.records, identity).catch(() => new Map<string, string>()),
+        characterNames(props.campaignId, props.records, identity).catch(() => null),
         loadCampaignContext(props.campaignId, campaignKeys, identity).catch(() => null),
         loadConditionSettings(props.campaignId, campaignKeys, identity)
           .then((loaded) => loaded.settings)
@@ -192,6 +200,10 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
       // Campaign items by id, so a newer revision still prices the same line
       const campaignInfo = new Map<string, ItemInfo>();
       for (const entry of campaign?.library.entries ?? []) if (entry.kind === 'item') campaignInfo.set(`campaign:${entry.id}`, itemInfoOf(entry.payload.data, `campaign:${entry.id}`));
+      const wearersOf = (ref: string): string | null => {
+        const wearers = content.get('item', ref)?.data.wearers;
+        return wearers ? wearersLine(wearers, dictionary, props.lang) : null;
+      };
       const infoOf = (ref: string): ItemInfo | null => {
         if (ref.startsWith('campaign:')) return campaignInfo.get(contentKey(ref)) ?? null;
         const item = srd.get('item', ref);
@@ -213,13 +225,15 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
       setContext({
         keys: campaignKeys,
         parties: parties.map((party) => ({ id: party.id, name: localize(party.name, props.lang, ['en']) })).sort(byName),
-        characters: [...names].map(([id, name]) => ({ id, name })).sort(byName),
+        characters: [...(names ?? [])].map(([id, name]) => ({ id, name })).sort(byName),
+        namesUnread: names === null,
         memberships,
         items,
         itemLabel,
         campaignName: (ref) => campaignNames.get(contentKey(ref)) || null,
         currentRef,
         infoOf,
+        wearersOf,
         stages: activeStages(conditions),
         conditions,
         defaultCondition: defaultConditionOf(conditions),
@@ -461,6 +475,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
     );
   }
 
+  const isNamed = (id: string) => context.characters.some((character) => character.id === id);
   const characterName = (id: string) => context.characters.find((character) => character.id === id)?.name ?? t.unknown;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
@@ -594,8 +609,8 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
               reading={reading && !reading.paper ? reading.id : null}
             />
 
-            {isDm && <ShopDecisions titleOf={(paperId) => titleOf(current, paperId)} shop={current} t={t} dictionary={dictionary} lang={props.lang} context={context} campaignId={props.campaignId} identity={identity} characterName={characterName} onChanged={reload} />}
-            {isDm && <ShopJournal titles={titles} shop={current} t={t} dictionary={dictionary} lang={props.lang} context={context} campaignId={props.campaignId} identity={identity} characterName={characterName} onChanged={reload} />}
+            {isDm && <ShopDecisions titleOf={(paperId) => titleOf(current, paperId)} shop={current} t={t} dictionary={dictionary} lang={props.lang} context={context} campaignId={props.campaignId} identity={identity} characterName={characterName} nameState={(id) => nameStateOf(id, context.namesUnread ? null : { has: isNamed }, props.records)} onChanged={reload} />}
+            {isDm && <ShopJournal titles={titles} shop={current} t={t} dictionary={dictionary} lang={props.lang} context={context} campaignId={props.campaignId} identity={identity} characterName={characterName} isNamed={isNamed} onChanged={reload} />}
           </article>
         ) : (
           <p className="rounded-lg border border-line-subtle bg-surface p-6 text-sm text-fg-muted">{t.pickHint}</p>
@@ -648,6 +663,7 @@ interface JournalProps {
   campaignId: string;
   identity: Identity;
   characterName: (id: string) => string;
+  isNamed: (id: string) => boolean;
   onChanged: () => Promise<void>;
 }
 
@@ -684,6 +700,8 @@ function ShopJournal(props: JournalProps) {
   const takerName = (to: string) => (to.startsWith('c:') ? props.characterName(to.slice(2)) : (context.parties.find((party) => party.id === to.slice(2))?.name ?? t.unknown));
   // Trades and papers taken along in one list, newest first
   const lines: ({ event: ShopEvent; at: string } | { taken: PlunderRecord; at: string })[] = [...(secret?.journal ?? []).map((event) => ({ event, at: event.at })), ...(secret?.plundered ?? []).map((taken) => ({ taken, at: taken.at }))].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  /** Whoever left the campaign stays unnamed for good, their trades can still be undone */
+  const unnamed = (event: ShopEvent) => !props.isNamed(event.characterId) && playersUnread() !== null;
 
   const startUndo = async (event: ShopEvent) => {
     setUndoing({ event, preview: null, loading: true });
@@ -757,10 +775,11 @@ function ShopJournal(props: JournalProps) {
               <p className="text-xs text-fg">{event.total >= 0 ? formatMessage(t.journalPaid, { amount: price(event.total) }) : formatMessage(t.journalReceived, { amount: price(-event.total) })}</p>
               {event.reason && <p className="text-2xs text-danger">{t.reasons[event.reason]}</p>}
               {event.status === 'booked' && undoing?.event.id !== event.id && (
-                <Button variant="ghost" size="sm" icon="undo" onClick={() => void startUndo(event)} disabled={busy}>
+                <Button variant="ghost" size="sm" icon="undo" onClick={() => void startUndo(event)} disabled={busy || unnamed(event)}>
                   {t.undo}
                 </Button>
               )}
+              {event.status === 'booked' && unnamed(event) && <p className="text-2xs text-warning">{dictionary.ui.nameUnread}</p>}
               {undoing?.event.id === event.id && (
                 <div className="space-y-2 rounded-md border border-warning-line bg-warning-surface p-3">
                   {undoing.loading ? (

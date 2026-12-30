@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { resolveBuild } from '../../rules/srd521/choices';
-import { validateResolved } from '../../rules/srd521/validate';
+import { freePlacesAsHints } from '../../rules/srd521/problems';
+import { isComplete, validateResolved } from '../../rules/srd521/validate';
 import { fighterBuild, makeBuild, ref, srd } from '../../rules/srd521/__tests__/fixtures';
 import type { CharacterBuild } from '../../rules/srd521/types';
-import { firstOpen, issueTarget, slotAnchorId, wizardChecklist } from '../wizardChecklist';
+import { anchorOf, firstOpen, issueHref, issueTarget, slotAnchorId, wizardChecklist } from '../wizardChecklist';
 
 const checklistOf = (build: CharacterBuild, name = 'Bram') => {
   const resolved = resolveBuild(build, srd);
@@ -54,6 +55,16 @@ describe('the character wizard checklist (S5)', () => {
     expect(items.filter((item) => item.task.kind === 'issue' && item.task.issue.path.startsWith('class.skills'))).toEqual([]);
   });
 
+  it('links to the step and the single choice, and reads only such an anchor back', () => {
+    const { resolved } = checklistOf(fighterBuild());
+    const skills = { severity: 'error', code: 'choice.duplicate', path: 'class.skills' } as const;
+    const href = issueHref('/characters/x/edit', skills, resolved);
+    expect(href).toBe('/characters/x/edit?step=class-options#choice-class-skills');
+    expect(anchorOf(new URL(href, 'https://realm.test').hash)).toBe('#choice-class-skills');
+    expect(issueHref('/e', { severity: 'error', code: 'missing', path: 'species' }, resolved)).toBe('/e?step=species');
+    for (const other of ['', '#', '#a b', '#a,body', '#%22', '#1']) expect(anchorOf(other)).toBeNull();
+  });
+
   it('puts species and language slots at their own steps', () => {
     const build = fighterBuild();
     const { languages: _languages, 'species.size': _size, ...choices } = build.choices;
@@ -61,6 +72,25 @@ describe('the character wizard checklist (S5)', () => {
     expect(items.find((item) => item.id === 'slot:languages')).toMatchObject({ step: 'languages', state: 'open' });
     expect(items.find((item) => item.id === 'slot:species.size')).toMatchObject({ step: 'species', state: 'open' });
     expect(firstOpen(items)?.id).toBe('slot:species.size');
+  });
+
+  it('lets free places among prepared spells be a hint, so nothing keeps a character from being saved, but asks a Bard for them', () => {
+    const spells = (slug: string) => {
+      const build = makeBuild({ level: 1, class: ref('class', slug) });
+      const resolved = resolveBuild(build, srd);
+      const issues = freePlacesAsHints(validateResolved(resolved, srd, {}), resolved, srd);
+      const own = issues.filter((issue) => issue.path === 'class.spells');
+      expect(own.length).toBeGreaterThan(0);
+      return { state: stateOf(wizardChecklist(resolved, issues, 'Bram'), 'slot:class.spells'), complete: isComplete(own) };
+    };
+    for (const slug of ['wizard', 'cleric', 'druid']) expect(spells(slug)).toEqual({ state: 'warning', complete: true });
+    expect(spells('bard')).toEqual({ state: 'open', complete: false });
+  });
+
+  it('still asks to replace a prepared spell the class does not have', () => {
+    const resolved = resolveBuild(makeBuild({ level: 1, class: ref('class', 'cleric'), choices: { 'class.spells': [ref('spell', 'fireball')] } }), srd);
+    const issues = freePlacesAsHints(validateResolved(resolved, srd, {}), resolved, srd);
+    expect(stateOf(wizardChecklist(resolved, issues, 'Bram'), 'slot:class.spells')).toBe('open');
   });
 
   it('keeps a missing species as a task even without a class', () => {

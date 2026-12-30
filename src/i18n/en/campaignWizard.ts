@@ -227,8 +227,8 @@ export const texts = {
       methodsHint: {
         "standard-array": "15, 14, 13, 12, 10, 8",
         "point-buy": "27 points, scores from 8 to 15",
-        rolled: "4d6, drop the lowest, visible to everyone in the campaign. Local rolls in the wizard never count.",
-        manual: "Players type in any scores, for example from a character they bring along. You check them in your review.",
+        rolled: "4d6, drop the lowest, visible to everyone in the campaign. Other rolls count as entered by hand.",
+        manual: "Players type in any scores, for example from a character they bring along. The rules check then shows you a hint.",
       },
       levelLabel: "Allow a higher starting level",
       levelHint: "Off: new characters start at level 1. On: players may start up to the level you choose.",
@@ -237,6 +237,12 @@ export const texts = {
       homebrewHint: "Allows classes, species, backgrounds, feats, spells and items of this campaign that you unlock for characters.",
       multiclassLabel: "Multiclassing",
       multiclassHint: "Players may spread their starting levels across several classes. Every class needs a score of 13 in its primary ability.",
+      approvalLabel: "Approval of characters",
+      approval: { violations: "Only for rule violations", always: "After every change" },
+      approvalHint: {
+        violations: "A character waits for you only when it breaks the rules, a choice is open or it uses content you want to approve yourself. You still see every change in the log.",
+        always: "Every change of a sheet waits for your approval.",
+      },
       advancementLabel: "Level advancement",
       advancement: {
         xp: "Experience Points",
@@ -245,7 +251,7 @@ export const texts = {
       },
       advancementHint: {
         xp: "Characters gain levels with Experience Points, following the Character Advancement table. You award XP to characters or parties.",
-        milestone: "You decide when characters gain a level and grant it to single characters or parties.",
+        milestone: "You decide when characters gain a level and grant it on their sheet.",
         free: "Players level up their characters whenever they like.",
       },
       freeTextItemsLabel: "Text items",
@@ -256,6 +262,8 @@ export const texts = {
       freeTextItemsHint: "Who may write down items that are only text, such as \"Silver key\". They have no values and no effect.",
       itemRequestsLabel: "Ask for items",
       itemRequestsHint: "Players can ask for a real item in their inventory. A Dungeon Master decides, nothing counts before that.",
+      spellsAfterRestLabel: "Change spells only after a rest",
+      spellsAfterRestHint: "On: players change their prepared spells only right after a rest. Off: they change them whenever they like. As DM you can always adjust them.",
       unitsLabel: "Units of measure",
       units: { language: "By language", metric: "Metric (m, kg, l)", imperial: "Imperial (ft., lb., gal.)" },
       unitsHint: "How sheets and cards in this campaign show distances, weights and liquids. \"By language\" shows metric units in German and imperial units in English. Rules texts keep their own units.",
@@ -270,6 +278,9 @@ export const texts = {
         propose: "Players may record XP themselves. It counts once a Dungeon Master confirms it.",
         trusted: "Players record XP themselves and it counts at once. You see every entry.",
       },
+      openProposals: "{count} XP proposals still wait for you. They count at once as soon as you save. Answer them on the overview first if you don't want that.",
+      openProposalsOne: "One XP proposal still waits for you. It counts at once as soon as you save. Answer it on the overview first if you don't want that.",
+      openProposalsUnknown: "If XP proposals still wait for you, they count at once as soon as you save.",
       playerAdvancementHintMilestone: {
         none: "Only Dungeon Masters grant levels.",
         propose: "Players may ask for a level. It counts once a Dungeon Master confirms it.",

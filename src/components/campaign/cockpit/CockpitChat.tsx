@@ -20,6 +20,7 @@ import { dayBreaks } from '../../../lib/ui/dayDividers';
 import RollEntry from '../streams/RollEntry';
 import EncounterLineItem from '../streams/EncounterLineItem';
 import OlderLines, { useLatest } from '../streams/OlderLines';
+import { streamView } from '../../../lib/campaign/streamState';
 import { useCampaignStreams } from './useCampaignStreams';
 import { OPEN_COCKPIT_EVENT, cockpitTabOf, type CockpitTab } from '../../../lib/ui/cockpit';
 import '../../../styles/campaign.css';
@@ -47,7 +48,7 @@ type StreamItem =
 export default function CockpitChat({ lang, userId, campaignId, encounters, asks }: CockpitChatProps) {
   const dictionary = getTranslations(lang);
   const t = dictionary.cockpitChat;
-  const { identity, chat, rolls, rollMessages, encounterLines, encounterCombatants, failed, reload } = useCampaignStreams(campaignId, userId, encounters, dictionary);
+  const { identity, chat, rolls, rollMessages, encounter, encounterCombatants, reload } = useCampaignStreams(campaignId, userId, encounters, dictionary);
   const [tab, setTab] = useState<CockpitTab>('all');
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -82,14 +83,23 @@ export default function CockpitChat({ lang, userId, campaignId, encounters, asks
   // Oldest first, like a chat
   const items = useMemo(() => {
     const merged: StreamItem[] = [
-      ...(chat ?? []).map((entry) => ({ kind: 'chat' as const, at: entry.createdAt, id: entry.id, chat: entry })),
-      ...(rolls ?? []).map((roll) => ({ kind: 'roll' as const, at: roll.createdAt, id: roll.id, roll })),
-      ...encounterLines.map((line) => ({ kind: 'encounter' as const, at: line.createdAt, id: `e${String(line.seq).padStart(6, '0')}`, line })),
+      ...(chat.list ?? []).map((entry) => ({ kind: 'chat' as const, at: entry.createdAt, id: entry.id, chat: entry })),
+      ...(rolls.list ?? []).map((roll) => ({ kind: 'roll' as const, at: roll.createdAt, id: roll.id, roll })),
+      ...(encounter.list ?? []).map((line) => ({ kind: 'encounter' as const, at: line.createdAt, id: `e${String(line.seq).padStart(6, '0')}`, line })),
     ];
     return merged.sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
-  }, [chat, rolls, encounterLines]);
+  }, [chat.list, rolls.list, encounter.list]);
   const matching = useMemo(() => items.filter((item) => tab === 'all' || item.kind === tab), [items, tab]);
   const total = matching.length;
+  // The list is drawn once everything answered; what is missing is named above it, never instead of it
+  const streams = [
+    { tab: 'chat', view: streamView(chat), failed: t.loadFailed },
+    { tab: 'roll', view: streamView(rolls), failed: dictionary.rollStream.loadFailed },
+    { tab: 'encounter', view: streamView(encounter), failed: t.encounterFailed },
+  ].filter((stream) => tab === 'all' || stream.tab === tab);
+  const loading = streams.some((stream) => stream.view === 'loading');
+  const missing = streams.filter((stream) => stream.view === 'failed');
+  const loaded = identity !== null && !loading && missing.length < streams.length;
   const shown = matching.slice(-limit);
   const days = dayBreaks(shown, (item) => item.at, lang);
 
@@ -111,7 +121,6 @@ export default function CockpitChat({ lang, userId, campaignId, encounters, asks
   }, [total, tab, limit, more]);
 
   // The panel opens after its lines were drawn (collapsed, phones): start at the newest message
-  const loaded = identity !== null && chat !== null;
   useEffect(() => {
     const element = list.current;
     if (!loaded || !element) return;
@@ -168,11 +177,15 @@ export default function CockpitChat({ lang, userId, campaignId, encounters, asks
       {asks && identity && rollMessages !== null && <AskRolls dictionary={dictionary} lang={lang} campaignId={campaignId} userId={userId} identity={identity} rolls={rollMessages} />}
       <SegmentedControl options={tabs} value={tab} onChange={chooseTab} label={t.tabsLabel} className="realm-segmented--fill" />
 
+      {identity && !loading && missing.map((stream) => (
+        <p key={stream.tab} className="text-2xs text-danger">
+          {stream.failed}
+        </p>
+      ))}
       <div className="min-h-0 flex-1 overflow-hidden">
         {!identity && <p className="text-2xs text-fg-muted">{t.locked}</p>}
-        {identity && failed && <p className="text-2xs text-danger">{t.loadFailed}</p>}
-        {identity && !failed && chat === null && <Icon name="loader" className="animate-spin text-accent" />}
-        {identity && chat !== null && (
+        {identity && loading && <Icon name="loader" className="animate-spin text-accent" />}
+        {loaded && (
           <ol
             ref={list}
             className="h-full space-y-2 overflow-y-auto pr-1"
@@ -187,7 +200,7 @@ export default function CockpitChat({ lang, userId, campaignId, encounters, asks
             }}
           >
             {total > shown.length && <OlderLines key={tab} label={t.older} onMore={showOlder} />}
-            {shown.length === 0 && <li className="text-2xs text-fg-muted">{empty}</li>}
+            {shown.length === 0 && missing.length === 0 && <li className="text-2xs text-fg-muted">{empty}</li>}
             {shown.map((item, index) => [
               days[index] && (
                 <li key={`day-${item.id}`}>

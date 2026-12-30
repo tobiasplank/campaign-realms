@@ -20,6 +20,8 @@ export interface CrownsData {
   ownerId: string;
   deputyId: string | null;
   dms: CrownPerson[];
+  /** The DMs could not be loaded: says so instead of offering a choice without them */
+  unread?: string;
 }
 
 interface StepCrownsProps {
@@ -60,6 +62,14 @@ export default function StepCrowns({ campaignId, userId, crowns, dictionary, onP
   };
 
   const row = 'flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5';
+  if (crowns.unread) {
+    return (
+      <div className="space-y-6">
+        <WizardStepHeader title={t.title} description={t.description} />
+        <Alert tone="warning">{crowns.unread}</Alert>
+      </div>
+    );
+  }
   return (
     <div className="space-y-6">
       <WizardStepHeader title={t.title} description={t.description} />

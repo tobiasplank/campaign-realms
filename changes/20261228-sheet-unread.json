@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "character-wizard": "patch", "players": "patch" },
+  "summary": "Say that a sheet could not be loaded when the server is in trouble, instead of calling it damaged, locked or not shared"
+}

@@ -4,7 +4,7 @@
  * of a fight open the same. Its picture stands beside the title (`SpellPicture`).
  */
 import type { TranslationDictionary } from '../../../i18n/en';
-import '../../../i18n/parts/assistant';
+import '../../../i18n/parts/aiMark';
 import '../../../i18n/parts/characters';
 import { playLimits } from '../../../lib/play/state';
 import { slotLevels, statsFor, type CastingStats, type SpellbookEntry } from '../../../lib/play/spellbook';
@@ -15,7 +15,7 @@ import { entryImage } from '../../../lib/srd/entryImage';
 import { AiStageTag } from '../../campaign/assistant/AiTag';
 import type { RulesLabels } from '../labels';
 import SpellDetails from '../wizard/SpellDetails';
-import { HigherLevels, SpellSources } from './SpellCards';
+import { HigherLevels, SpellSources } from './SpellDetailParts';
 
 interface SpellDetailBodyProps {
   spell: ContentEntry<'spell'>;
@@ -33,7 +33,7 @@ export default function SpellDetailBody({ spell, entry, sheet, stats, content, l
   const image = entryImage(spell);
   return (
     <div className="space-y-5">
-      <AiStageTag labels={dictionary.assistant} marked={spell.ai} />
+      <AiStageTag labels={dictionary.aiMark} marked={spell.ai} />
       <SpellDetails spell={spell} labels={labels} dictionary={dictionary} caster={{ level: sheet.level, modifier: entry ? (statsFor(entry, stats, sheet)?.modifier ?? null) : null }} />
       {entry && <HigherLevels entry={entry} content={content} dictionary={dictionary} locale={locale} characterLevel={sheet.level} levels={slotLevels(playLimits(sheet, content, null))} abilityModifier={statsFor(entry, stats, sheet)?.modifier ?? 0} />}
       {entry && <SpellSources entry={entry} stats={stats} labels={labels} dictionary={dictionary} itemName={(ref) => labels.entry('item', ref)} />}

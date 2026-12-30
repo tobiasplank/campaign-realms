@@ -1,0 +1,4 @@
+{
+  "parts": { "players": "patch" },
+  "summary": "Say that the NPCs could not be loaded instead of showing none or a part of them, also in campaigns with very many"
+}

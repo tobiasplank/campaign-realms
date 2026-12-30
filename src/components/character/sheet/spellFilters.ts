@@ -6,7 +6,7 @@
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { LocalizedText } from '../../../lib/srd/content';
 import type { SpellSchool } from '../../../lib/srd/schema';
-import { factsOf } from './SpellCards';
+import { factsOf } from './spellTexts';
 
 export const SPELL_FLAGS = ['favorite', 'concentration', 'ritual', 'damage', 'healing', 'save', 'attack', 'always', 'castable'] as const;
 export type SpellFlag = (typeof SPELL_FLAGS)[number];

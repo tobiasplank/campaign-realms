@@ -35,12 +35,11 @@ import type { LootFight } from '../../lib/items/lootPrefill';
 import { usePartyData } from '../campaign/workspace/usePartyData';
 import { useWorldGraph } from '../world/useWorldGraph';
 import { ENCOUNTER_PARAM, fightHref, historyHref, type OpenEncountersProps } from './encounterPages';
-import { EncounterList, EncounterRun, EncounterSummary, PausedFights } from './laterViews';
+import { EncounterList, EncounterRun, EncounterSummary, PausedFights, RecentFights } from './laterViews';
 import { addEndMark, readMarks } from './endMarks';
 import LoadFailed from './LoadFailed';
 import NoFight from './NoFight';
 import OwnCharacterLinks, { useOwnPlay } from './OwnCharacterLinks';
-import RecentFights from './RecentFights';
 import RunningFight from './RunningFight';
 import { useCharacterPortraits } from './useCharacterPortraits';
 import { useCharacterSheets } from './useCharacterSheets';
@@ -61,6 +60,7 @@ import { useSheetCombat } from './useSheetCombat';
 
 // Loaded when they are shown (fix plan S8)
 const EncounterWizard = later(() => import('./EncounterWizard'), { spinner: true });
+const StartDialog = later(() => import('./StartDialog'));
 const ParticipantPicker = later(() => import('./ParticipantPicker'), { spinner: true });
 // The seams with the maps (plan 20261227_plan_map_figures.md, 4.1); both ask by themselves whether there is something to do
 const PutOnMap = later(() => import('../maps/figures/PutOnMap'), { start: 'idle' });
@@ -133,10 +133,10 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   const { hiddenRolls, reactionSeconds, pursuitRules, changeHiddenRolls } = useFightSettings(props.campaignId, props, t.settings.failed);
   const { countXp, prepareLoot } = useFightLoot(allProps, keys, loot.load);
   const participants = useParticipants(allProps, sources, parties, sheets);
-  const { options, nameOf, characterNames, partyMembers, details, characterIdsOf, levelsOf } = participants;
+  const { options, nameOf, characterNames, partyMembers, details, characterIdsOf, levelsOf, seatsOf } = participants;
   const { start, addToRunning, adding, imagesFor, creatures } = useEncounterStart(allProps, { keys, prepared, sources, parties, running, graph, sheets, loadSheets, participants, setBusy, onStarted: () => setStarting(null) });
 
-  // `?start=<id>` (from the planning module) opens the start form of a prepared encounter once
+  // `?start=<id>` (from the planning module) opens the start dialog of a prepared encounter once
   const [linked, setLinked] = useState(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('start')));
   /** The list, which loads on its own, brings it into view */
   const [scrollTo, setScrollTo] = useState<string | null>(null);
@@ -429,6 +429,9 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           defaultLootMode={props.lootMode}
           xpUsed={props.xpUsed}
           levelsOf={levelsOf}
+          seatsOf={seatsOf}
+          imagesFor={imagesFor}
+          portraits={portraits}
           busy={busy}
           cancelHref={window.location.pathname}
           onSubmit={(payload, surprised) => void (quick ? startFight(payload, surprised) : save(payload))}
@@ -437,6 +440,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
       );
     }
 
+    const toStart = prepared.find((item) => item.id === starting);
     return (
       <div className="space-y-8">
       {banner}
@@ -455,7 +459,6 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         starting={starting}
         scrollTo={scrollTo}
         onScrolled={scrolled}
-        busy={busy}
         fightRunning={live !== null}
         onQuick={() => setEditing({ quick: true })}
         onQuickPursuit={() => setEditing({ quick: true, pursuit: true })}
@@ -469,9 +472,23 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           setPrepared((list) => withStored(list ?? [], saved));
           reload();
         }}
-        onStartOpen={(id) => setStarting(starting === id ? null : id)}
-        onStart={(item, surprised) => void startFight(item.payload, surprised, item.id)}
+        onStartOpen={setStarting}
       />
+      {toStart && (
+        <StartDialog
+          key={toStart.id}
+          dictionary={dictionary}
+          lang={props.lang}
+          payload={toStart.payload}
+          seats={seatsOf(toStart.payload.participants)}
+          imagesFor={imagesFor}
+          portraits={portraits}
+          busy={busy}
+          fightRunning={live !== null}
+          onClose={() => setStarting(null)}
+          onStart={(surprised) => void startFight(toStart.payload, surprised, toStart.id)}
+        />
+      )}
       <RecentFights dictionary={dictionary} lang={props.lang} campaignId={props.campaignId} campaignBase={props.campaignBase} keys={keys} identity={identity} sources={props.sources} portraits={portraits} isDm={props.isDm} history={past.history} onChanged={past.reload} historyHref={historyHref(props.campaignBase)} />
       </div>
     );

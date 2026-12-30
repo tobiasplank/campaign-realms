@@ -22,10 +22,12 @@ interface NumberFieldProps {
   hideLabel?: boolean;
   /** Decorative symbol before the label (coin icons) */
   labelIcon?: ReactNode;
+  /** Unit inside the field at its end ("XP", "%"); the label names it for screen readers */
+  unit?: string;
   className?: string;
 }
 
-export default function NumberField({ label, value, onChange, min, max, step = 1, optional = false, hint, disabled = false, hideLabel = false, labelIcon, className }: NumberFieldProps) {
+export default function NumberField({ label, value, onChange, min, max, step = 1, optional = false, hint, disabled = false, hideLabel = false, labelIcon, unit, className }: NumberFieldProps) {
   const id = useId();
   const [text, setText] = useState(value === null ? '' : String(value));
   const [invalid, setInvalid] = useState(false);
@@ -58,29 +60,42 @@ export default function NumberField({ label, value, onChange, min, max, step = 1
     if (valid) onChange(number);
   };
 
+  const input = (
+    <input
+      id={id}
+      type="text"
+      inputMode={step >= 1 && (min === undefined || min >= 0) ? 'numeric' : 'decimal'}
+      className={unit ? 'realm-input realm-input--unit' : 'realm-input'}
+      value={text}
+      disabled={disabled}
+      aria-invalid={invalid ? true : undefined}
+      aria-describedby={hint ? `${id}-hint` : undefined}
+      onChange={(event) => handle(event.target.value)}
+      onBlur={() => {
+        if (invalid) {
+          setText(value === null ? '' : String(value));
+          setInvalid(false);
+        }
+      }}
+    />
+  );
+
   return (
     <div className={className ? `space-y-1.5 ${className}` : 'space-y-1.5'}>
       <label htmlFor={id} className={hideLabel ? 'sr-only' : labelIcon ? 'flex items-center gap-1.5 text-sm font-medium text-fg' : 'block text-sm font-medium text-fg'}>
         {labelIcon}
         {label}
       </label>
-      <input
-        id={id}
-        type="text"
-        inputMode={step >= 1 && (min === undefined || min >= 0) ? 'numeric' : 'decimal'}
-        className="realm-input"
-        value={text}
-        disabled={disabled}
-        aria-invalid={invalid ? true : undefined}
-        aria-describedby={hint ? `${id}-hint` : undefined}
-        onChange={(event) => handle(event.target.value)}
-        onBlur={() => {
-          if (invalid) {
-            setText(value === null ? '' : String(value));
-            setInvalid(false);
-          }
-        }}
-      />
+      {unit ? (
+        <span className="relative block">
+          {input}
+          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-2xs text-fg-muted">
+            {unit}
+          </span>
+        </span>
+      ) : (
+        input
+      )}
       {hint && (
         <p id={`${id}-hint`} className="text-2xs text-fg-faint">
           {hint}

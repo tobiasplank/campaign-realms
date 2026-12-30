@@ -58,17 +58,15 @@ const title = badge > 0 && badgeLabel ? `${label} (${badgeLabel})` : label;
 
 <script>
   /**
-   * The dashboard checks some items in the browser that the server can only
-   * count roughly (e.g. approvals that survived a key rotation) and reports
-   * how many of them are not open after all (`settled`). What only the
-   * browser can count (unread documents) comes as `open`.
+   * The dashboard judges in the browser which sheets wait for approval, which
+   * the server can't. Counts like this one and unread documents come from there.
    */
   window.addEventListener('realm:ribbon-badge', (event) => {
-    const { area, settled = 0, open } = (event as CustomEvent<{ area: string; settled?: number; open?: number }>).detail ?? {};
+    const { area, open } = (event as CustomEvent<{ area: string; open?: number }>).detail ?? {};
     // The area stands in the groups, in the phone's bar and perhaps as a tab above the page
     for (const item of document.querySelectorAll<HTMLElement>('[data-badge-area][data-badge-template]')) {
       if (item.dataset.badgeArea !== area) continue;
-      const count = open ?? Math.max(0, Number(item.dataset.badgeCount ?? 0) - settled);
+      const count = open ?? Number(item.dataset.badgeCount ?? 0);
       const label = item.dataset.ribbonLabel ?? '';
       const title = count > 0 ? `${label} (${(item.dataset.badgeTemplate ?? '').replace('{count}', String(count))})` : label;
       item.title = title;

@@ -16,6 +16,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/askRolls';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
+import '../../../i18n/parts/sheetSearchWords';
 import type { Identity } from '../../../lib/crypto/identity';
 import { checkGroups, findChecks, type CheckEntry, type CheckGroup } from '../../../lib/encounters/checks';
 import { DC_MAX, DC_MIN } from '../../../lib/play/askedChecks';

@@ -4,7 +4,7 @@
  */
 import type { APIRoute } from 'astro';
 import { json } from '../../../../../lib/http';
-import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../../lib/characters/server';
+import { answerLoad, characterRequest, characterWriteError, errorResponse, UUID } from '../../../../../lib/characters/server';
 import { loadCampaignNpcs } from '../../../../../lib/npcs/server';
 
 /**
@@ -21,7 +21,7 @@ export const GET: APIRoute = async (context) => {
   if (!UUID.test(campaignId)) return errorResponse('invalidRequest', 400, request.locale);
   const story = context.url.searchParams.get('story');
   if (story !== null && story !== 'unchecked') return errorResponse('invalidRequest', 400, request.locale);
-  return json({ success: true, ...(await loadCampaignNpcs(request.supabase, campaignId, request.userId, { uncheckedOnly: story === 'unchecked' })) });
+  return answerLoad(request.locale, async () => json({ success: true, ...(await loadCampaignNpcs(request.supabase, campaignId, request.userId, { uncheckedOnly: story === 'unchecked' })) }));
 };
 
 export const POST: APIRoute = async (context) => {

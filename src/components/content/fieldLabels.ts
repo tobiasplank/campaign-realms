@@ -22,7 +22,8 @@ export function fieldLabel(path: FieldPath, dictionary: TranslationDictionary): 
     }
     if (segment.startsWith('#')) parts.push(segment.slice(1));
     else if (/^\d+$/.test(segment)) parts.push(String(Number(segment) + 1));
-    else parts.push(fields[segment] ?? segment);
+    // "Only for" names classes where spells name their lists
+    else parts.push(fields[`${segments[index - 1]}.${segment}`] ?? fields[segment] ?? segment);
   });
   return parts.join(' › ');
 }

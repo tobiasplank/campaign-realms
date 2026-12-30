@@ -122,7 +122,7 @@ export interface ProposalWords {
 export function pointLines(items: readonly ProposalItem[], { build, content, labels, dictionary }: ProposalWords): string[] {
   return proposalSteps(build, items).map((step) => {
     const { change, comment, label } = step.item;
-    const what = change.kind === 'story' ? change.text || '(empty)' : describeChange(change, stepBuilds(step, content), { dictionary, labels, creatureName: (creature) => creature });
+    const what = change.kind === 'story' ? change.text || '(empty)' : describeChange(change, stepBuilds(step, content), { dictionary, labels, creatureName: (creature) => creature, lang: 'en' });
     const title = label || changeTitle(step, content, labels, dictionary);
     const field = change.kind === 'story' ? ` (${change.field})` : '';
     return `- ${title}${title ? `${field}: ` : ''}${what}${comment ? ` [comment: ${comment}]` : ''}`;

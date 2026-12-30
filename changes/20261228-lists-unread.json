@@ -1,0 +1,4 @@
+{
+  "parts": { "dashboard": "patch", "encounters": "patch", "content": "patch", "inventory": "patch", "players": "patch" },
+  "summary": "Say that campaigns, characters or players could not be loaded just now instead of showing none or leaving the page"
+}

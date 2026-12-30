@@ -22,6 +22,7 @@ import SegmentedControl from '../base/SegmentedControl';
 import SplitButton from '../base/SplitButton';
 import StepSlider from '../base/StepSlider';
 import Toggle from '../base/Toggle';
+import type { RestKind } from '../../lib/srd/schema';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
@@ -80,6 +81,8 @@ interface PlayPanelProps {
   /** `hero`: no own surface and heading, for the sheet head */
   variant?: 'panel' | 'hero';
   className?: string;
+  /** What a finished rest leaves in the state besides its own effects (choices that stay open) */
+  afterRest?: (rest: RestKind, state: CharacterPlayState) => CharacterPlayState;
   /** Called after a long rest (choices the rules let change then) */
   onLongRest?: () => void;
   /** Called after a short rest (Memorize Spell) */
@@ -503,7 +506,7 @@ function ShortRestPanel({
   );
 }
 
-export default function PlayPanel({ state, limits, onChange, roller, dictionary, labels, stats, className, onLongRest, onShortRest, correctsDeath = false, variant = 'panel', dayNeeds, creature }: PlayPanelProps) {
+export default function PlayPanel({ state, limits, onChange, roller, dictionary, labels, stats, className, afterRest = (_rest, rested) => rested, onLongRest, onShortRest, correctsDeath = false, variant = 'panel', dayNeeds, creature }: PlayPanelProps) {
   const t = dictionary.characters.play;
   const [amount, setAmount] = useState('');
   const [critical, setCritical] = useState(false);
@@ -562,7 +565,7 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
       let foodSave: number | undefined;
       if (dayNeeds && state.sustenance && !roller.asks && endDay(state.sustenance, dayNeeds).foodSave) foodSave = roller.d20('save', n.foodSave, dayNeeds.conSave)?.total;
       const { state: rested, day } = longRestEndingDay(state, limits, dayNeeds ?? null, regained, foodSave);
-      onChange(rested);
+      onChange(afterRest('long', rested));
       setResting(false);
       if (!day) showToast(t.longRestDone);
       else if (day.gained === 0) showToast(n.restNewDay);
@@ -667,7 +670,7 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
           dictionary={dictionary}
           onCancel={() => setResting(false)}
           onFinish={(next, healed) => {
-            onChange(next);
+            onChange(afterRest('short', next));
             setResting(false);
             showToast(healed > 0 ? `${formatMessage(t.healedBy, { amount: healed })} ${t.shortRestDone}` : t.shortRestDone);
             onShortRest?.();

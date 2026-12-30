@@ -62,7 +62,7 @@ export default function NpcAssignPanel({
       </div>
       <div>
         <p className="text-xs font-semibold text-fg-secondary mb-2">{dictionary.parties.assign}</p>
-        <PartyAssign campaignId={campaignId} characterId={record.id} isDm data={parties} labels={dictionary.parties} />
+        <PartyAssign campaignId={campaignId} characterId={record.id} isDm data={parties} dictionary={dictionary} />
       </div>
     </div>
   );

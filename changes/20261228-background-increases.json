@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "minor", "players": "minor", "character-wizard": "patch", "content": "patch", "rules-engine": "patch", "design-system": "patch", "assistant": "patch" },
+  "summary": "Say which ability scores a background can increase and which increase on the sheet doesn't fit, solve it right there, and let DM roles allow it"
+}

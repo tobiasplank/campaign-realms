@@ -33,9 +33,10 @@ import { parsePlayState, type CharacterPlayState } from '../play/state';
 import { reducePlayState } from '../play/detach';
 import { buildRefs, isFormerRef, reduceReferences } from '../rules/srd521/references';
 import type { OwnerCheckpointReason } from './checkpoints';
-import { approvalRecordWire, campaignCharacterRecordWire, characterHeadWire, characterRecordWire, toCharacterStatus, type ApprovalRecord, type CampaignCharacterRecord, type CampaignRecipientKind, type CharacterHead, type CharacterRecord, type CharacterStatus, type StoredSection } from './wire';
+import { approvalRecordWire, campaignCharacterRecordWire, characterHeadWire, characterRecordWire, toCharacterStatus, trueWire, type ApprovalRecord, type CampaignCharacterRecord, type CampaignRecipientKind, type CharacterHead, type CharacterRecord, type CharacterStatus, type StoredSection } from './wire';
 import type { CharacterOutline } from './freshRecords';
 import { fetchWire, type ErrorFactory } from '../api/client';
+import { wasRefused } from '../api/refused';
 import { arr, bool, int, looseObject, narrowed, nullable, obj, raw, record, str, type Parser } from '../api/wire';
 import { toCampaignRole } from '../campaign/roles';
 import type { CampaignCharacterLists, CampaignPlayer } from './server';
@@ -404,23 +405,36 @@ export async function uploadPortrait(webp: Blob, campaignId?: string): Promise<{
   return { path, key: bytesToBase64(key) };
 }
 
+/** Also while the page is left (`keepalive`) */
 export async function deletePortrait(path: string): Promise<void> {
   await apiFetch(`/api/assets/${PORTRAIT_BUCKET}/${path}`, { method: 'DELETE', keepalive: true }).catch(() => undefined);
 }
 
-/** Downloads, decrypts and re-encrypts a portrait under a new key (duplicates); the copy of a shared picture is a file of its own */
-export async function copyPortrait(portrait: PortraitFile, campaignId?: string): Promise<{ path: string; key: string } | null> {
-  try {
-    const response = await apiFetch(portraitSource(portrait).url);
-    if (!response.ok) return null;
-    const bytes = await decryptPortrait(new Uint8Array(await response.arrayBuffer()), base64ToBytes(portrait.key));
-    const picture = pictureBlob(bytes);
-    // Pictures of the campaign may be larger than portraits
-    const webp = portrait.shared ? (await (await import('../wiki/imageUpload')).toWebp(picture, MAX_PORTRAIT_EDGE)).blob : picture;
-    return await uploadPortrait(webp, campaignId);
-  } catch {
-    return null;
-  }
+/** Downloads, decrypts and re-encrypts a portrait under a new key (duplicates; the copy of a shared picture is a file of its own); null when that fails */
+export const copyPortrait = (portrait: PortraitFile, campaignId?: string): Promise<{ path: string; key: string } | null> => copyPortraitNow(portrait, campaignId).catch(() => null);
+
+/**
+ * The copy for a character that changes hands: null when there can't be one
+ * (the file is gone or damaged, the storage is full). Fails when another try
+ * may work, so the caller stops before anything names a file it can't use.
+ */
+export const copyPortraitOrRetry = (portrait: PortraitFile, campaignId?: string): Promise<{ path: string; key: string } | null> =>
+  copyPortraitNow(portrait, campaignId).catch((err: unknown) => {
+    if (wasRefused(err) && err.status !== 429) return null;
+    throw err;
+  });
+
+async function copyPortraitNow(portrait: PortraitFile, campaignId?: string): Promise<{ path: string; key: string }> {
+  const response = await apiFetch(portraitSource(portrait).url);
+  if (!response.ok) throw new CharacterApiError(response.status, 'portrait');
+  const stored = new Uint8Array(await response.arrayBuffer());
+  const bytes = await decryptPortrait(stored, base64ToBytes(portrait.key)).catch(() => {
+    throw new CharacterApiError(422, 'damaged');
+  });
+  const picture = pictureBlob(bytes);
+  // Pictures of the campaign may be larger than portraits
+  const small = portrait.shared ? (await (await import('../wiki/imageUpload')).toWebp(picture, MAX_PORTRAIT_EDGE)).blob : picture;
+  return uploadPortrait(small, campaignId);
 }
 
 /**
@@ -508,6 +522,6 @@ export function fetchCampaignCharacterLists(campaignId: string): Promise<Campaig
   return request(
     `/api/campaigns/${campaignId}/characters`,
     { method: 'GET' },
-    looseObject({ own: arr(characterRecordWire), ownApprovals: record(arr(approvalRecordWire)), others: arr(campaignCharacterRecordWire) }),
+    looseObject({ own: arr(characterRecordWire), ownApprovals: record(arr(approvalRecordWire)), others: arr(campaignCharacterRecordWire) }, { approvalsUnread: trueWire }),
   );
 }

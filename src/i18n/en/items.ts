@@ -198,6 +198,7 @@ export const texts = {
     totalValue: "Total value",
     otherCoins: "Also holds coins of other currencies: {currencies}",
     noCoins: "No coins of this currency.",
+    before: "before: {count}",
     chooseCurrency: "Currency",
     standardName: "Standard coins (SRD)",
     coins: {

@@ -1,13 +1,16 @@
 /**
  * ProgressBar: thin bar with a label above it (left) and an optional value
  * on the right, for React islands. Colors come from the --realm-progress-*
- * tokens in global.css; a full bar glows in the accent color.
+ * tokens in global.css; a full bar glows in the accent color. With `before`
+ * it shows a change: what comes on top in gold, what goes away hatched.
  */
 import type { CSSProperties, ReactNode } from 'react';
 
 interface ProgressBarProps {
   value: number;
   max: number;
+  /** The value before a change that is being entered; `value` is the one after it */
+  before?: number;
   /** Accessible name of the bar */
   label: string;
   /** Text on the left above the bar (e.g. "2,450 / 2,700 XP") */
@@ -19,9 +22,11 @@ interface ProgressBarProps {
   className?: string;
 }
 
-export default function ProgressBar({ value, max, label, caption, aside, valueText, className = '' }: ProgressBarProps) {
+export default function ProgressBar({ value, max, before, label, caption, aside, valueText, className = '' }: ProgressBarProps) {
   const safeMax = max > 0 ? max : 1;
-  const ratio = Math.min(1, Math.max(0, value / safeMax));
+  const share = (amount: number) => Math.min(1, Math.max(0, amount / safeMax));
+  const ratio = share(value);
+  const start = before === undefined ? ratio : share(before);
   const complete = ratio >= 1;
   return (
     <div className={`space-y-1 ${className}`}>
@@ -32,7 +37,7 @@ export default function ProgressBar({ value, max, label, caption, aside, valueTe
         </div>
       )}
       <div
-        className={`realm-progress${complete ? ' realm-progress--complete' : ''}`}
+        className={`realm-progress${before !== undefined ? ' realm-progress--change' : ''}${complete ? ' realm-progress--complete' : ''}`}
         role="progressbar"
         aria-label={label}
         aria-valuemin={0}
@@ -40,7 +45,8 @@ export default function ProgressBar({ value, max, label, caption, aside, valueTe
         aria-valuenow={Math.min(safeMax, Math.max(0, value))}
         {...(valueText ? { 'aria-valuetext': valueText } : {})}
       >
-        <div className="realm-progress__fill" style={{ '--realm-progress-value': `${ratio * 100}%` } as CSSProperties} />
+        {before !== undefined && <div className="realm-progress__change" data-less={start > ratio ? 'true' : undefined} style={{ '--realm-progress-value': `${Math.max(start, ratio) * 100}%` } as CSSProperties} />}
+        <div className="realm-progress__fill" style={{ '--realm-progress-value': `${Math.min(start, ratio) * 100}%` } as CSSProperties} />
       </div>
     </div>
   );
