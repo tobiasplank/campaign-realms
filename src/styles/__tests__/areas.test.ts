@@ -31,7 +31,7 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   },
   'components/maps/MapPage.tsx': {
     area: 'maps.late',
-    by: ['components/maps/OpenMapPage.tsx', 'components/maps/fog/FogPage.tsx'],
+    by: ['components/maps/OpenMapPage.tsx', 'components/maps/draw/DrawPage.tsx', 'components/maps/fog/FogPage.tsx'],
     inside: ['GridPanel', 'PlaceWindow', 'PlacesPanel', 'ThisMapPanel', 'figures/FigurePanel', 'figures/FigureWindow'].map((name) => `components/maps/${name}.tsx`),
   },
   'components/maps/MapView.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx', 'components/maps/fog/FogPage.tsx'], inside: ['components/maps/PlacesPanel.tsx'] },
@@ -58,6 +58,8 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   'components/maps/MapZoom.tsx': { area: 'maps.late', by: [], inside: ['components/maps/MapView.tsx', 'components/maps/draw/DrawCanvas.tsx'] },
   'components/maps/draw/DrawCanvas.tsx': { area: ['maps.late', 'map-drawing.late'], by: ['components/maps/draw/DrawPage.tsx'] },
   'components/maps/draw/Swatches.tsx': { area: 'map-drawing.late', by: ['components/maps/draw/DrawingDialog.tsx'], inside: ['components/maps/draw/DrawPanel.tsx'] },
+  'components/maps/draw/FinishPage.tsx': { area: ['maps.late', 'map-drawing.late'], by: ['components/maps/draw/DrawPage.tsx'] },
+  'components/maps/draw/Switches.tsx': { area: 'map-drawing.late', by: [], inside: ['DrawPanel', 'ObjectFields', 'PlaceFields'].map((name) => `components/maps/draw/${name}.tsx`) },
   'components/maps/draw/ObjectFields.tsx': { area: 'map-drawing.late', by: [], inside: ['components/maps/draw/DrawPanel.tsx'] },
   'components/campaign/workspace/SessionProgress.tsx': { area: 'session-clock.late', by: ['components/campaign/workspace/SessionClock.tsx'] },
   'components/world/WorldBranch.tsx': { area: 'world-tree.late', by: ['components/world/WorldTree.tsx'] },

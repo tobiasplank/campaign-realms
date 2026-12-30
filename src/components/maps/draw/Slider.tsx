@@ -14,8 +14,8 @@ export default function Slider({ label, steps, value, text, onChange }: SliderPr
   return (
     <div>
       <p className="mb-1.5 flex justify-between text-sm">
-        <span className="font-semibold text-fg-secondary">{label}</span>
-        <span className="text-fg-muted tabular-nums">{text(value)}</span>
+        <span className="font-semibold text-fg">{label}</span>
+        <span className="font-semibold text-fg tabular-nums">{text(value)}</span>
       </p>
       <StepSlider label={label} max={steps.length - 1} value={at} valueText={text(value)} onChange={(index) => onChange(steps[index])} />
     </div>

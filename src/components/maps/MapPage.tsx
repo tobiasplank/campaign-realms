@@ -23,14 +23,16 @@ interface MapPageProps {
   side?: ReactNode;
   /** The next click on the map belongs to a tool: on phones its sheet makes room */
   placing?: boolean;
+  /** Another page lies over this one */
+  covered?: boolean;
   onKeyDown?: (event: KeyboardEvent) => void;
   children: ReactNode;
 }
 
-export default function MapPage({ ref, back, trail, title, line, phoneLine, tools, side, placing = false, onKeyDown, children }: MapPageProps) {
+export default function MapPage({ ref, back, trail, title, line, phoneLine, tools, side, placing = false, covered = false, onKeyDown, children }: MapPageProps) {
   return (
     // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions -- Escape closes what is open; everything in here has its own controls
-    <div ref={ref} className="realm-map-page" data-placing={placing || undefined} onKeyDown={onKeyDown}>
+    <div ref={ref} className="realm-map-page" data-placing={placing || undefined} inert={covered} onKeyDown={onKeyDown}>
       <div className="realm-map-top">
         <header className="realm-map-head">
           <Button variant="ghost" size="sm" className="realm-map-head__back" data-map-back="" aria-label={back.label} title={back.label} onClick={back.run}>

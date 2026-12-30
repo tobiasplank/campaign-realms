@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 
 import Alert from '../../base/Alert';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapDrawing';
+import '../../../i18n/parts/maps';
 import { NO_DRAFT, openHand, type Draft, type Hand, type ToolName, type ToolOptions } from '../../../lib/maps/drawing/hand';
 import { outlinePoints, type CellPoint } from '../../../lib/maps/drawing/outline';
 import { paintOverlay } from '../../../lib/maps/drawing/overlay';
@@ -126,7 +127,7 @@ export default function DrawCanvas(props: DrawCanvasProps) {
     const spots = draft ? [...(draft.outline ? outlinePoints(draft.outline) : []), ...draft.way, ...(draft.ring ? [draft.ring] : []), ...(draft.ghost ? [draft.ghost] : [])] : [];
     const [xs, ys] = [spots.map(({ x }) => (x * CELL - view.x) * view.scale), spots.map(({ y }) => (y * CELL - view.y) * view.scale)];
     const [left, right, top, bottom] = [Math.min(...xs) - 12, Math.max(...xs) + 12, Math.min(...ys) - 12, Math.max(...ys) + 12];
-    for (const panel of root.current?.parentElement?.querySelectorAll<HTMLElement>('.realm-map-panel') ?? []) {
+    for (const panel of root.current?.parentElement?.querySelectorAll<HTMLElement>('.realm-map-corner') ?? []) {
       const rect = panel.getBoundingClientRect();
       const over = box !== undefined && spots.length > 0 && rect.left - box.left < right && rect.right - box.left > left && rect.top - box.top < bottom && rect.bottom - box.top > top;
       if (over !== 'aside' in panel.dataset) panel.toggleAttribute('data-aside', over);
@@ -375,7 +376,9 @@ export default function DrawCanvas(props: DrawCanvasProps) {
           <Alert tone="warning">{t.materialMissing}</Alert>
         </div>
       )}
-      <MapZoom lang={lang} controls={camera.controls} />
+      <MapZoom lang={lang} controls={camera.controls}>
+        <img src="/maps/compass.webp" width="88" height="88" className="realm-map__compass" alt={getTranslations(lang).maps.view.compass} />
+      </MapZoom>
     </>
   );
 }

@@ -9,6 +9,7 @@ import Button from '../../base/Button';
 import Dialog from '../../base/Dialog';
 import Icon from '../../base/Icon';
 import NumberStepper from '../../base/NumberStepper';
+import OptionCard from '../../base/OptionCard';
 import SegmentedControl from '../../base/SegmentedControl';
 import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
@@ -84,7 +85,7 @@ export default function DrawingDialog({ lang, access, graph, reloadGraph, curren
   };
   const side = (label: string, name: 'width' | 'height') => (
     <div className="space-y-1.5">
-      <span className="block text-sm font-medium text-fg">{label}</span>
+      <span className="block text-sm font-semibold text-fg">{label}</span>
       <NumberStepper typeable label={label} decreaseLabel={t.less} increaseLabel={t.more} min={SIDE.least} max={SIDE.most} step={5} value={draft[name]} onChange={(value) => set({ [name]: value })} />
     </div>
   );
@@ -129,25 +130,21 @@ export default function DrawingDialog({ lang, access, graph, reloadGraph, curren
         </div>}
         <Swatches lang={lang} label={t.ground} choices={GROUNDS} value={draft.ground} onChange={(ground) => set({ ground })} columns="grid-cols-4 sm:grid-cols-9" />
         <div>
-          <p id={areaLabel} className="mb-2 text-sm font-medium text-fg">
+          <p id={areaLabel} className="mb-2 text-sm font-semibold text-fg">
             {t.area}
           </p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" role="radiogroup" aria-labelledby={areaLabel}>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-labelledby={areaLabel}>
             {[...AREA_NAMES, 'own' as const].map((name) => (
-              <button
+              <OptionCard
                 key={name}
-                type="button"
-                role="radio"
-                aria-checked={area === name}
-                className="realm-draw-area"
-                onClick={() => {
+                title={t.areas[name]}
+                description={name === 'own' ? t.ownText : formatLength(AREAS[name].width, AREAS[name].cell, lang)}
+                checked={area === name}
+                onSelect={() => {
                   setArea(name);
                   if (name !== 'own') set(AREAS[name]);
                 }}
-              >
-                <span className="block font-semibold">{t.areas[name]}</span>
-                <span className="block text-xs text-fg-muted">{name === 'own' ? t.ownText : formatLength(AREAS[name].width, AREAS[name].cell, lang)}</span>
-              </button>
+              />
             ))}
           </div>
         </div>
@@ -175,7 +172,7 @@ export default function DrawingDialog({ lang, access, graph, reloadGraph, curren
             value={draft.grid?.shape ?? null}
             onChange={(shape) => set({ grid: shape === 'square' || shape === 'hex_point' ? { ...(draft.grid ?? NEW_GRID), shape } : null })}
           />
-          <p className="min-w-0 flex-1 basis-60 text-sm text-fg-muted">{formatMessage(t.summary, { across: number.format(draft.width), down: number.format(draft.height), length: formatLength(1, cell, lang) })}</p>
+          <p className="min-w-0 flex-1 basis-60 text-sm text-fg-secondary">{formatMessage(t.summary, { across: number.format(draft.width), down: number.format(draft.height), length: formatLength(1, cell, lang) })}</p>
         </div>
         {current && (draft.width < current.width || draft.height < current.height) && <Alert tone="info">{t.cut}</Alert>}
         {failed && <Alert tone="danger">{t.failed}</Alert>}

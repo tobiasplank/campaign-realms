@@ -29,107 +29,207 @@
   position: absolute;
   top: 0;
   left: 0;
-  padding: 0.25rem 0.75rem;
-  border: 1px solid var(--realm-border-default);
-  border-radius: 0.5rem;
-  background: var(--realm-bg-card);
-  color: var(--realm-text-primary);
+  /* Never below the zoom */
+  z-index: 3;
+  padding: 0.25rem 0.875rem;
+  background: var(--realm-bg-panel);
+  clip-path: var(--realm-cut-panel);
+  color: var(--realm-ink);
   font-size: var(--text-xs);
   font-weight: 600;
   white-space: nowrap;
   pointer-events: none;
-  /* Never below the panels */
-  z-index: 3;
 }
 
 .realm-draw__measure[hidden] {
   display: none;
 }
 
-.realm-draw__tools {
-  top: 5rem;
-  left: 1rem;
+/* What is being drawn shines through (DrawCanvas.tsx) */
+.realm-draw .realm-map-corner {
+  transition: opacity 120ms ease-out;
+}
+
+.realm-draw .realm-map-corner[data-aside] {
+  opacity: 0.12;
+}
+
+/* The tools beside the map, a few groups on one surface */
+.realm-draw-tools {
+  display: flex;
+  flex: 0 0 6.5rem;
   flex-direction: column;
-  align-items: stretch;
-  gap: 0.125rem;
-  max-height: calc(100% - 6rem - var(--realm-bottom-inset));
+  align-self: flex-start;
+  max-height: 100%;
+  padding: 0.25rem;
   overflow-y: auto;
 }
 
 .realm-draw-tool {
+  position: relative;
   display: grid;
-  flex-shrink: 0;
-  gap: 0.125rem;
+  flex: 0 0 auto;
+  gap: 0.25rem;
+  align-content: center;
   justify-items: center;
-  min-width: 5rem;
-  padding: 0.4375rem 0.375rem;
-  border: 1px solid transparent;
-  border-radius: 0.5rem;
-  color: var(--realm-text-secondary);
-  font-size: var(--text-2xs);
+  min-height: 4.5rem;
+  padding: 0.5rem 0.25rem 0.75rem;
+  color: var(--realm-ink);
+  font-size: var(--text-xs);
   cursor: pointer;
 }
 
+.realm-draw-tool + .realm-draw-tool::before {
+  content: '';
+  position: absolute;
+  inset: -1px 0.75rem auto;
+  height: 2px;
+  background: var(--realm-ink);
+  opacity: 0.22;
+  pointer-events: none;
+  mask: var(--realm-line-thin);
+}
+
 .realm-draw-tool > svg {
-  font-size: 1.25rem;
+  font-size: 1.5rem;
 }
 
 .realm-draw-tool:hover {
-  background: var(--realm-bg-card-hover);
-  color: var(--realm-text-primary);
+  color: var(--realm-action-hover);
 }
 
-.realm-draw-tool[aria-pressed='true'] {
-  border-color: var(--realm-border-accent-strong);
-  background: var(--realm-border-accent-glow);
-  color: var(--realm-text-brand);
+.realm-draw-tool.realm-chosen {
+  font-weight: 700;
 }
 
-.realm-draw__panel {
-  top: 1rem;
-  right: 1rem;
-  display: block;
-  width: 19rem;
-  max-height: calc(100% - 6rem - var(--realm-bottom-inset));
-  padding: 0.75rem 1rem;
-  overflow-y: auto;
+.realm-draw-tool.realm-chosen > svg {
+  color: var(--realm-lamp);
 }
 
-/* A tablet needs the room for the map */
-@media (max-width: 80rem) {
-  .realm-draw__panel {
+.realm-draw-tool.realm-chosen::after {
+  inset: auto 0.75rem 0.25rem;
+}
+
+@media (max-height: 48rem) {
+  .realm-draw-tool {
+    min-height: 3.625rem;
+    padding-block: 0.25rem 0.625rem;
+  }
+}
+
+/* On a tablet the tools stand in a row above the map */
+@media (max-width: 63.99rem) {
+  .realm-map-body:has(> .realm-draw-tools) {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+    gap: 0.75rem 1rem;
+  }
+
+  .realm-draw-tools {
+    flex-direction: row;
+    grid-column: 1 / -1;
+    justify-self: start;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .realm-draw-tool {
+    min-width: 5.5rem;
+    min-height: 3.5rem;
+  }
+
+  .realm-draw-tool + .realm-draw-tool::before {
+    display: none;
+  }
+
+  .realm-map-body:has(> .realm-draw-tools) > .realm-map-side {
     width: 17.5rem;
   }
 }
-/* Beside the bar with "Done" there is no room for it any more */
-@media (max-width: 70rem) {
-  .realm-draw__panel {
-    top: 5rem;
-    max-height: calc(100% - 10rem - var(--realm-bottom-inset));
-  }
+
+/* A drag that starts beside a button marks no words */
+.realm-draw-tools,
+.realm-draw-fields {
+  user-select: none;
 }
 
-/* Every tool in sight: closer together on a tablet, side by side where even that is too high */
-@media (max-height: 55rem) {
-  .realm-draw-tool {
-    gap: 0;
-    padding-block: 0.25rem;
-  }
-}
-@media (max-height: 48rem) {
-  .realm-draw__tools {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.realm-draw-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.125rem;
+  outline: none;
 }
 
-/* What is being drawn shines through (DrawCanvas.tsx) */
-.realm-draw .realm-map-panel {
-  transition: opacity 120ms ease-out;
+.realm-draw-switches {
+  padding-inline: 1rem;
 }
 
-.realm-draw .realm-map-panel[data-aside] {
-  opacity: 0.12;
+.realm-draw-switches > * {
+  padding-block: 0.625rem;
+}
+
+.realm-draw-switches:empty {
+  display: none;
+}
+
+.realm-draw-swatch {
+  position: relative;
+  display: grid;
+  /* A long word widens neither the picture nor its row */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+  align-content: start;
+  min-width: 0;
+  padding-bottom: 0.625rem;
+  color: var(--realm-ink);
+  font-size: var(--text-2xs);
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+
+/* The strip of the materials is made of squares; a patch of ground shows the middle of one */
+.realm-draw-swatch__cut {
+  display: flex;
+  align-items: center;
+  aspect-ratio: 8 / 5;
+  overflow: hidden;
+  mask: var(--realm-picture-edge);
+}
+
+.realm-draw-swatch__picture {
+  display: block;
+  flex: 0 0 100%;
+  aspect-ratio: 1;
+  background: url('/maps/materials/swatches.webp') 0 0 / 100% auto;
+}
+
+.realm-draw-swatch__picture--object {
+  background-image: url('/maps/objects/list.webp');
+}
+
+.realm-draw-objects {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.625rem 0.5rem;
+  max-height: 19rem;
+  /* Room for the frame of the keyboard */
+  margin: -0.25rem;
+  padding: 0.25rem;
+  overflow-y: auto;
+}
+
+.realm-draw-swatch:hover {
+  color: var(--realm-action-hover);
+}
+
+.realm-draw-swatch.realm-chosen {
+  font-weight: 700;
+}
+
+:is(.realm-draw-tool, .realm-draw-swatch):focus-visible {
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: -2px;
 }
 
 /* The running fight stays one step away, but doesn't lie across the drawing */
@@ -143,108 +243,40 @@
   }
 }
 
-/* A drag that starts beside a button marks no words */
-.realm-draw :is(.realm-draw__tools, .realm-draw__panel) {
-  user-select: none;
-}
-
-.realm-draw__fields {
-  display: grid;
-  gap: 1rem;
-  margin-top: 0.75rem;
-  padding-bottom: 0.25rem;
-}
-
-.realm-draw-swatch {
-  display: grid;
-  /* A long word widens neither the picture nor its row */
-  grid-template-columns: minmax(0, 1fr);
-  min-width: 0;
-  gap: 0.25rem;
-  align-content: start;
-  border-radius: 0.5rem;
-  color: var(--realm-text-primary);
-  font-size: var(--text-2xs);
-  line-height: 1.2;
-  text-align: center;
-  cursor: pointer;
-}
-
-.realm-draw-swatch__picture {
-  display: block;
-  aspect-ratio: 1;
-  border: 1px solid var(--realm-border-default);
-  border-radius: 0.5rem;
-  background: url('/maps/materials/swatches.webp') 0 0 / 100% auto;
-}
-
-.realm-draw-objects {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.625rem 0.5rem;
-  max-height: 19rem;
-  /* Room for the frame around the chosen one */
-  margin: -0.25rem;
-  padding: 0.25rem;
+/* "Done": what players will see, and what to look at once more (FinishPage.tsx) */
+.realm-draw-finish {
+  gap: 1.75rem;
+  padding-top: calc(var(--realm-head-height) + 1rem);
   overflow-y: auto;
 }
 
-.realm-draw-swatch__picture--object {
-  border-width: 0.3125rem;
-  border-color: var(--realm-bg-sunken);
-  background-image: url('/maps/objects/list.webp');
-  background-color: var(--realm-bg-sunken);
-  background-clip: padding-box;
+.realm-draw-finish__columns {
+  display: grid;
+  gap: 2rem 3rem;
 }
 
-.realm-draw-swatch:hover .realm-draw-swatch__picture {
-  border-color: var(--realm-border-accent-strong);
+@media (min-width: 64rem) {
+  .realm-draw-finish__columns {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  }
 }
 
-.realm-draw-swatch[aria-pressed='true'] {
-  color: var(--realm-text-brand);
-  font-weight: 600;
+.realm-draw-finish__picture {
+  display: block;
+  max-width: 100%;
+  max-height: 34rem;
 }
 
-.realm-draw-swatch[aria-pressed='true'] .realm-draw-swatch__picture {
-  outline: 3px solid var(--realm-border-accent-strong);
-  outline-offset: -1px;
+.realm-draw-finish__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.875rem;
+  padding-block: 0.5rem;
 }
 
-.realm-draw :is(.realm-draw-tool, .realm-draw-swatch):focus-visible {
-  outline: 3px solid var(--realm-border-accent-strong);
-  outline-offset: 1px;
-}
-
-.realm-draw__small {
-  top: 4.75rem;
-  left: 1rem;
-  max-width: calc(100% - 2rem);
-  padding: 0.5rem 0.875rem;
-  font-size: var(--text-xs);
-}
-
-.realm-draw-area {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--realm-border-control);
-  border-radius: 0.5rem;
-  color: var(--realm-text-primary);
-  font-size: var(--text-xs);
-  text-align: left;
-  cursor: pointer;
-}
-
-.realm-draw-area:hover {
-  background: var(--realm-bg-card-hover);
-}
-
-.realm-draw-area[aria-checked='true'] {
-  border-color: var(--realm-border-accent-strong);
-  background: var(--realm-border-accent-glow);
-  color: var(--realm-text-brand);
-}
-
-:is(.realm-draw-area, .realm-dialog .realm-draw-swatch):focus-visible {
-  outline: 3px solid var(--realm-border-accent-strong);
-  outline-offset: 1px;
+.realm-draw-finish__row > svg {
+  flex-shrink: 0;
+  color: var(--realm-ink-soft);
+  font-size: 1.25rem;
 }
