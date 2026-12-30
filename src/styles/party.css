@@ -377,12 +377,12 @@
 }
 
 /* Words upon the painting need a ground of their own, like the search */
-.realm-module-top :is(.realm-segmented, .realm-btn--ghost, .realm-log__notice) {
+.realm-module-top :is(.realm-segmented, [class*="btn--ghost"], .realm-log__notice) {
   position: relative;
   isolation: isolate;
 }
 
-.realm-module-top :is(.realm-segmented, .realm-btn--ghost, .realm-log__notice)::before {
+.realm-module-top :is(.realm-segmented, [class*="btn--ghost"], .realm-log__notice)::before {
   content: "";
   position: absolute;
   z-index: -1;
