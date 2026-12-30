@@ -10,6 +10,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/asks';
 import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
+import { localDice } from '../../lib/play/dice';
 import type { RollAsk } from '../../lib/play/requests';
 import { formatMessage } from '../../lib/ui/format';
 import { RollModeSwitch } from './PlayPanel';
@@ -34,7 +35,7 @@ interface RollAskDialogProps {
 
 export default function RollAskDialog({ roll, more, character, roller, busy, onRoll, onDecline, onClose, dictionary }: RollAskDialogProps) {
   const t = dictionary.characters.play.requests;
-  const value = roll.type === 'd20' ? `d20 ${signed(roll.modifier)}` : roll.formula;
+  const value = localDice(roll.type === 'd20' ? `d20 ${signed(roll.modifier)}` : roll.formula, dictionary.characters.rolls);
   return (
     <Dialog
       open
