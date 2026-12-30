@@ -56,7 +56,7 @@ export interface WizardNotice {
 
 interface WizardProps<TData> {
   title: string;
-  /** What is being made or changed, set apart after the title */
+  /** What is being made or changed: on wide screens set apart after the title and a colon, so neither carries one */
   subject?: string;
   /** One line under the title on wide screens; gives way to `subject` */
   subtitle?: string;
@@ -97,8 +97,9 @@ interface WizardProps<TData> {
    */
   requestedStep?: { key: string; nonce: number } | null;
   /**
-   * Editing something that already exists: Save is the primary action on
-   * every step and "Next step" becomes secondary.
+   * What is there may be finished on every step (editing, or everything is
+   * chosen): the button stands as text beside "Next". The painted stroke stays
+   * with the way ahead and goes to finishing on the last step.
    */
   saveAnytime?: boolean;
   /** Search field above every step that filters the step's options (WizardSearch.tsx) */
@@ -282,7 +283,7 @@ export default function Wizard<TData>({
       />
 
       <div className="realm-wizard__body" data-has-aside={showAside ? 'true' : 'false'}>
-        {!narrow && <WizardNav wizard={wizard} title={labels.tocTitle} footerNote={navFooterNote} />}
+        {!narrow && <WizardNav wizard={wizard} title={labels.tocTitle} footerNote={navFooterNote} dangerElsewhere />}
 
         <div className="realm-wizard__main">
           <div ref={contentRef} tabIndex={-1} className="realm-wizard__content">
@@ -305,14 +306,14 @@ export default function Wizard<TData>({
             )}
             {!step.hideFooterActions && !isFooterStep && (
               <div className="realm-wizard__go">
-                {!wizard.isLast && (
-                  <Button variant={saveAnytime ? 'ghost' : 'primary'} onClick={wizard.next} disabled={isSubmitting || stopped}>
-                    {labels.next}
+                {(wizard.isLast || saveAnytime) && (
+                  <Button variant={wizard.isLast ? 'primary' : 'ghost'} busy={isSubmitting} disabled={stopped} onClick={handleSubmit}>
+                    {isSubmitting ? submittingLabel : submitLabel}
                   </Button>
                 )}
-                {(wizard.isLast || saveAnytime) && (
-                  <Button variant="primary" busy={isSubmitting} disabled={stopped} onClick={handleSubmit}>
-                    {isSubmitting ? submittingLabel : submitLabel}
+                {!wizard.isLast && (
+                  <Button variant="primary" onClick={wizard.next} disabled={isSubmitting || stopped}>
+                    {labels.next}
                   </Button>
                 )}
               </div>
@@ -333,7 +334,7 @@ export default function Wizard<TData>({
       {narrow && listing && (
         <WizardDialogs
           closeLabel={labels.close}
-          steps={<WizardNav wizard={wizard} title={labels.tocTitle} footerNote={navFooterNote} onPick={() => setListing(false)} />}
+          steps={<WizardNav wizard={wizard} title={labels.tocTitle} footerNote={status || navFooterNote ? <>{status && <p>{status}</p>}{navFooterNote}</> : undefined} onPick={() => setListing(false)} />}
           open={openSteps > 0 ? formatMessage(labels.openSteps, { count: openSteps }) : undefined}
           onDiscard={discard}
           onClose={() => setListing(false)}

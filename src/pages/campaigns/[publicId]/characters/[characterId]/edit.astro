@@ -38,7 +38,7 @@ const rulesFiles = await pageRulesFiles({ supabase: page.supabase, locals: Astro
 
 {
   sheet ? (
-    <WizardLayout wide picture="place-hearth" title={`${t('characterWizard.editTitle')} | ${t('nav.brand')}`} units={campaignUnitSystem(sheet.campaign.module_settings)}>
+    <WizardLayout picture="place-hearth" title={`${t('characterWizard.editTitle')} | ${t('nav.brand')}`} units={campaignUnitSystem(sheet.campaign.module_settings)}>
       <PlayerCharacterEditor client:only="react" lang={locale} userId={page.userId} rulesFiles={rulesFiles} record={sheet.record} rules={parseCharacterRules(sheet.campaign.character_rules)} doneHref={doneHref} />
     </WizardLayout>
   ) : (

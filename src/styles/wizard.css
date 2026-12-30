@@ -47,6 +47,22 @@
   display: none;
 }
 
+/* Upon a painting what stands beside the step has the page's ground behind it, soft at its edges */
+.realm-wizard__aside,
+.realm-wizard-head__search {
+  --realm-wizard-ground: color-mix(in srgb, var(--realm-ground) 88%, transparent);
+}
+
+body:has([data-head-picture]) .realm-wizard__aside {
+  background: var(--realm-wizard-ground);
+  box-shadow: 1.75rem 0 1.5rem 1.25rem var(--realm-wizard-ground);
+}
+
+body:has([data-head-picture]) .realm-wizard-head__search {
+  background: var(--realm-wizard-ground);
+  box-shadow: 0 0 0.5rem 0.25rem var(--realm-wizard-ground);
+}
+
 @media (min-width: 1280px) {
   .realm-wizard__aside {
     display: block;
@@ -99,12 +115,16 @@
 }
 
 .realm-wizard[data-narrow] .realm-wizard__go .realm-btn--primary {
-  flex: 1 1 9rem;
+  flex: 1 1 7rem;
   min-width: 0;
 }
 
 .realm-wizard[data-narrow] .realm-wizard__go .realm-btn:not(.realm-btn--primary) {
   margin-left: auto;
+}
+
+.realm-wizard__go .realm-btn:not(.realm-btn--primary) {
+  font-weight: 700;
 }
 
 /* --- The head of a step ---------------------------------------------------- */
@@ -279,14 +299,23 @@ body:has([data-head-picture]) .realm-wizard[data-narrow] .realm-wizard__body {
   font-weight: 700;
 }
 
-.realm-wizard-bar__subject {
-  margin-left: 0.375rem;
-}
-
 .realm-wizard-bar__line {
   color: var(--realm-ink-soft);
   font-size: var(--text-2xs);
   line-height: 1.35;
+}
+
+.realm-wizard-bar[data-narrow] .realm-wizard-bar__title {
+  line-height: 1.2;
+}
+
+/* What went wrong takes two lines; the sheet with the steps says it in full */
+.realm-wizard-bar__line:has(.text-danger) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.15;
+  white-space: normal;
 }
 
 .realm-wizard-bar[data-narrow] {
@@ -304,7 +333,7 @@ body:has([data-head-picture]) .realm-wizard[data-narrow] .realm-wizard__body {
 .realm-wizard-bar__way > span {
   flex: 1;
   height: 8px;
-  background: linear-gradient(90deg, var(--realm-lamp) var(--realm-way-share), color-mix(in srgb, var(--realm-ink) 24%, transparent) var(--realm-way-share));
+  background: linear-gradient(90deg, var(--realm-lamp) var(--realm-way-share), color-mix(in srgb, var(--realm-ink) 52%, transparent) var(--realm-way-share));
   mask: var(--realm-stroke-bar);
 }
 
@@ -347,6 +376,17 @@ body:has([data-head-picture]) .realm-wizard[data-narrow] .realm-wizard__body {
   background: none;
 }
 
+/* What the bar says stands on the page's ground, which runs out below it */
+:is(.realm-wizard-page, .realm-workspace:has(.realm-wizard)) [data-head-picture]::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 9rem;
+  background: linear-gradient(color-mix(in srgb, var(--realm-ground) 90%, transparent) 50%, transparent);
+  pointer-events: none;
+}
+
 /* Beside the title stand the search and the preview: on wide screens the whole painting steps back */
 @media (min-width: 800px) {
   body:has(.realm-wizard) [data-head-picture] img {
@@ -354,14 +394,21 @@ body:has([data-head-picture]) .realm-wizard[data-narrow] .realm-wizard__body {
   }
 }
 
-/* Character wizard: wider than the other wizards, so cards with a class emblem keep their texts on one line */
-.realm-wizard-main--wide {
-  max-width: 100rem;
+/* Every assistant is equally wide, in a campaign (CampaignAreaLayout.astro) and outside, and its bar begins where it does */
+.realm-wizard-page:has([data-head-picture]) :is(main, .realm-navbar > div),
+[data-area-width]:has(.realm-wizard) {
+  max-width: 90rem;
 }
 
-/* The bar above begins where the page does */
-body:has(.realm-wizard-main--wide) .realm-navbar > div {
-  max-width: 100rem;
+@media (min-width: 68.75rem) {
+  .realm-wizard-page:has([data-head-picture]) :is(main, .realm-navbar > div) {
+    padding-inline: 3rem;
+  }
+
+  .realm-workspace:has(.realm-wizard) .realm-head {
+    --realm-head-left: max(3rem, (100vw - 87rem) / 2);
+    --realm-head-right: max(3rem, (100vw - 87rem) / 2 + 3rem);
+  }
 }
 
 @media (forced-colors: active) {

@@ -53,6 +53,7 @@ export const texts = {
     close: "Close",
     openSteps: "{count} open",
     groupCounter: "{group}, {current} of {total}",
+    more: "More actions",
   },
   srdEntry: {
     rulesLoading: "Loading the rules data...",
