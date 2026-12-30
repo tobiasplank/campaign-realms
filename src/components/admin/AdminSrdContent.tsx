@@ -1,14 +1,16 @@
 /**
- * Admin console: SRD content (plan 20261214_plan_content_images_and_srd_editing.md,
- * phase I2). Platform admins search the SRD, give entries a picture and change
+ * Admin area: SRD content (plan 20261214_plan_content_images_and_srd_editing.md,
+ * phase I2; redesign, stage 11). Platform admins search the SRD, give entries a picture and change
  * names, descriptions and rules values. Changes are stored as an overlay
- * (`srd_overrides` through /api/admin/srd) and can be reset per entry.
+ * (`srd_overrides` through /api/admin/srd) and can be reset per entry. Wide
+ * screens keep the list beside the open entry, on phones it is a place of its own.
  */
 import { apiFetch } from '../../lib/api/request';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
-import ConfirmButton from '../base/ConfirmButton';
+import Checkbox from '../base/Checkbox';
+import ConfirmDialog from '../base/ConfirmDialog';
 import EntityAvatar from '../base/EntityAvatar';
 import { later } from '../base/Later';
 import SearchField from '../base/SearchField';
@@ -16,8 +18,8 @@ import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import Tag from '../base/Tag';
 import TextField from '../base/TextField';
-import Toggle from '../base/Toggle';
-import type { IconName } from '../base/Icon';
+import Icon, { type IconName } from '../base/Icon';
+import { LoadingNote, PlaceholderRows } from '../base/Placeholder';
 import SrdMechanicsFields, { srdWizardKind } from '../content/wizard/SrdMechanicsFields';
 import { blankDraft, draftData, withData, type ContentDraft } from '../content/wizard/draft';
 import { statBlockChoices } from '../content/wizard/statBlockRefs';
@@ -36,6 +38,10 @@ import { ServerMessageError, serverMessageOf } from '../../lib/ui/serverMessage'
 import { mergeEditedData, parseSrdImage, parseSrdOverride, SRD_IMAGE_CREDIT_MAX, SRD_IMAGE_USES, type SrdImage, type SrdOverride } from '../../lib/srd/overrides';
 import type { SrdIndexEntry } from '../../lib/campaignContent/resolve';
 import type { SrdName } from '../../lib/srd/load';
+import '../../styles/admin.css';
+import AdminPlace from './AdminPlace';
+import { useUnsaved } from './useUnsaved';
+import { useWide } from './useWide';
 
 const ImageCropEditor = later(() => import('../base/ImageCropEditor'), { spinner: true });
 
@@ -112,6 +118,11 @@ function parseIndex(body: unknown): IndexData | null {
   return { entries: entries as SrdIndexEntry[], languages: languages as SrdName[], overrides: map, painted: versions };
 }
 
+interface Chosen {
+  kind: ContentKind;
+  slug: string;
+}
+
 export default function AdminSrdContent({ lang }: { lang: Locale }) {
   const dictionary = getTranslations(lang);
   const t = dictionary.adminSrd;
@@ -121,7 +132,12 @@ export default function AdminSrdContent({ lang }: { lang: Locale }) {
   const [query, setQuery] = useState('');
   const [onlyChanged, setOnlyChanged] = useState(false);
   const [limit, setLimit] = useState(PAGE);
-  const [selected, setSelected] = useState<{ kind: ContentKind; slug: string } | null>(null);
+  const isWide = useWide();
+  const [selected, setSelected] = useState<Chosen | null>(null);
+  /** The open entry has changes; what was asked for instead waits for an answer */
+  const [isChanged, setIsChanged] = useState(false);
+  const [wanted, setWanted] = useState<{ next: Chosen | null } | null>(null);
+  const isSlow = useDelayedFlag(index === null && !failed);
 
   const load = useCallback(async () => {
     const response = await apiFetch('/api/admin/srd', { headers: { Accept: 'application/json' } }).catch(() => null);
@@ -149,30 +165,66 @@ export default function AdminSrdContent({ lang }: { lang: Locale }) {
       .sort((a, b) => localize(a.name, lang).localeCompare(localize(b.name, lang), lang));
   }, [index, kind, query, onlyChanged, lang]);
 
-  if (failed && !index) return <Alert tone="danger">{t.loadFailed}</Alert>;
-  if (!index) return <p className="text-sm text-fg-muted">{t.loading}</p>;
-
-  if (selected) {
-    const entry = index.entries.find((item) => item.kind === selected.kind && item.slug === selected.slug);
+  if (failed && !index)
     return (
-      <SrdEntryEditor
-        key={keyOf(selected.kind, selected.slug)}
-        kind={selected.kind}
-        slug={selected.slug}
-        category={entry?.facts.category}
-        lang={lang}
-        dictionary={dictionary}
-        index={index}
-        onBack={() => setSelected(null)}
-        onChanged={() => void load()}
-      />
+      <Alert
+        tone="danger"
+        action={
+          <Button size="sm" variant="ghost" onClick={() => void load()}>
+            {dictionary.admin.retry}
+          </Button>
+        }
+      >
+        {t.loadFailed}
+      </Alert>
     );
-  }
+  if (!index) return isSlow ? <LoadingNote>{t.loading}</LoadingNote> : <PlaceholderRows count={6} className="h-16" />;
 
-  return (
-    <div className="space-y-4">
-      <p className="text-sm text-fg-secondary">{t.intro}</p>
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] sm:items-end">
+  const go = (next: Chosen | null) => {
+    setSelected(next);
+    setIsChanged(false);
+    setWanted(null);
+  };
+  const choose = (next: Chosen | null) => (isChanged ? setWanted({ next }) : go(next));
+
+  const editor = selected && (
+    <SrdEntryEditor
+      key={keyOf(selected.kind, selected.slug)}
+      kind={selected.kind}
+      slug={selected.slug}
+      category={index.entries.find((item) => item.kind === selected.kind && item.slug === selected.slug)?.facts.category}
+      lang={lang}
+      dictionary={dictionary}
+      index={index}
+      onBack={() => choose(null)}
+      onChanged={() => void load()}
+      onDirty={setIsChanged}
+    />
+  );
+  const question = (
+    <ConfirmDialog
+      open={wanted !== null}
+      title={dictionary.admin.unsaved.title}
+      keepLabel={dictionary.admin.unsaved.keep}
+      label={dictionary.admin.unsaved.discard}
+      closeLabel={dictionary.admin.close}
+      onConfirm={() => wanted && go(wanted.next)}
+      onClose={() => setWanted(null)}
+    >
+      {dictionary.admin.unsaved.text}
+    </ConfirmDialog>
+  );
+  if (editor && !isWide)
+    return (
+      <>
+        {editor}
+        {question}
+      </>
+    );
+
+  const list = (
+    <div className="min-w-0 space-y-3">
+      <div className="grid gap-3 lg:grid-cols-2 lg:items-end">
         <SelectField
           label={t.kind}
           value={kind}
@@ -184,6 +236,7 @@ export default function AdminSrdContent({ lang }: { lang: Locale }) {
         />
         <SearchField
           label={t.search}
+          hideLabel
           value={query}
           onChange={(value) => {
             setQuery(value);
@@ -193,32 +246,35 @@ export default function AdminSrdContent({ lang }: { lang: Locale }) {
           clearLabel={dictionary.ui.clearSearch}
         />
       </div>
-      <Toggle checked={onlyChanged} onChange={setOnlyChanged} label={t.onlyChanged} size="sm" />
-      <p className="text-2xs text-fg-muted" aria-live="polite">
+      <Checkbox checked={onlyChanged} onChange={setOnlyChanged} label={t.onlyChanged} />
+      <p className="text-xs text-fg-secondary" aria-live="polite">
         {formatMessage(t.count, { shown: Math.min(limit, matches.length), total: matches.length })}
       </p>
       {matches.length === 0 ? (
-        <p className="text-sm text-fg-muted">{t.noResults}</p>
+        <p className="text-sm">{t.noResults}</p>
       ) : (
-        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="realm-surface realm-list-rule px-4">
           {matches.slice(0, limit).map((entry) => {
             const override = index.overrides.get(keyOf(entry.kind, entry.slug));
             const name = localize(entry.name, lang);
-            const changed = override && (override.name || override.description || override.data);
+            const isOpen = selected?.kind === entry.kind && selected.slug === entry.slug;
             return (
               <li key={entry.slug}>
                 <button
                   type="button"
-                  className="flex w-full items-center gap-3 rounded-lg border border-line-subtle bg-surface p-2 text-left transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2"
+                  className="flex w-full cursor-pointer items-center gap-3 py-2 text-left"
                   aria-label={formatMessage(t.edit, { name })}
-                  onClick={() => setSelected({ kind: entry.kind, slug: entry.slug })}
+                  aria-current={isOpen || undefined}
+                  onClick={() => choose({ kind: entry.kind, slug: entry.slug })}
                 >
-                  <EntityAvatar src={override?.image ? srdImageUrl(override.image.path) : paintedUrl(index, entry.kind, entry.slug)} crop={override?.image?.crops?.avatar} size="md" fallback={KIND_ICONS[entry.kind]} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-fg">{name}</span>
-                    <span className="block truncate text-2xs text-fg-faint">{entry.slug}</span>
+                  <span className="realm-painted-picture shrink-0">
+                    <EntityAvatar src={override?.image ? srdImageUrl(override.image.path) : paintedUrl(index, entry.kind, entry.slug)} crop={override?.image?.crops?.avatar} size="md" fallback={KIND_ICONS[entry.kind]} />
                   </span>
-                  {changed && <Tag variant="gold">{t.changed}</Tag>}
+                  <span className="min-w-0 flex-1">
+                    <span className={`font-serif text-lg leading-tight break-words ${isOpen ? 'realm-chosen inline-block pb-1.5' : 'block'}`}>{name}</span>
+                    {override && <Tag variant="gold" className="block">{t.changed}</Tag>}
+                  </span>
+                  <Icon name="chevron-right" className="shrink-0 text-fg-secondary lg:hidden" />
                 </button>
               </li>
             );
@@ -226,10 +282,21 @@ export default function AdminSrdContent({ lang }: { lang: Locale }) {
         </ul>
       )}
       {matches.length > limit && (
-        <Button type="button" variant="secondary" size="sm" onClick={() => setLimit((value) => value + PAGE)}>
-          {t.more}
-        </Button>
+        <div className="text-center lg:text-left">
+          <Button size="sm" variant="ghost" onClick={() => setLimit((value) => value + PAGE)}>
+            {t.more}
+          </Button>
+        </div>
       )}
+    </div>
+  );
+
+  return (
+    <div className="grid items-start gap-x-10 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      {!editor && <p className="text-sm lg:order-1 lg:pt-7">{t.intro}</p>}
+      {list}
+      {editor}
+      {question}
     </div>
   );
 }
@@ -278,9 +345,10 @@ interface EditorProps {
   index: IndexData;
   onBack: () => void;
   onChanged: () => void;
+  onDirty: (dirty: boolean) => void;
 }
 
-function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack, onChanged }: EditorProps) {
+function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack, onChanged, onDirty }: EditorProps) {
   const t = dictionary.adminSrd;
   const wizardKind = srdWizardKind(kind);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -299,7 +367,10 @@ function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack,
   const [uploading, setUploading] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
   const [baseline, setBaseline] = useState('');
+  const [asking, setAsking] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const isSlow = useDelayedFlag(loaded === null && !failed);
   const showSaving = useDelayedFlag(saving);
   const showUploading = useDelayedFlag(uploading);
 
@@ -357,8 +428,18 @@ function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack,
   }, [loaded, baseline, snapshot]);
   const dirty = Boolean(baseline) && (snapshot !== baseline || draftDirty);
 
-  if (failed && !loaded) return <Alert tone="danger">{t.errors.loadFailed}</Alert>;
-  if (!loaded) return <p className="text-sm text-fg-muted">{t.loading}</p>;
+  useUnsaved(dirty);
+  useEffect(() => onDirty(dirty), [dirty, onDirty]);
+
+  const known = index.entries.find((entry) => entry.kind === kind && entry.slug === slug);
+  const title = known ? localize(known.name, lang) : slug;
+  const inPlace = (children: ReactNode) => (
+    <AdminPlace title={title} sub={t.editKinds[kind]} closeLabel={t.back} onClose={onBack}>
+      {children}
+    </AdminPlace>
+  );
+  if (failed && !loaded) return inPlace(<Alert tone="danger">{t.errors.loadFailed}</Alert>);
+  if (!loaded) return inPlace(isSlow ? <LoadingNote>{t.loading}</LoadingNote> : <PlaceholderRows count={6} />);
   const { original } = loaded;
   const displayName = names[language] || localize(original.name, lang);
 
@@ -437,12 +518,15 @@ function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack,
   };
 
   const reset = async () => {
+    setResetting(true);
     const response = await apiFetch(`/api/admin/srd?kind=${kind}&slug=${encodeURIComponent(slug)}`, { method: 'DELETE' }).catch(() => null);
+    setResetting(false);
     if (!response?.ok) {
       console.error('[admin-srd] Resetting failed:', response?.status ?? 'network');
       showToast(t.errors.saveFailed, 'danger');
       return;
     }
+    setAsking(false);
     apply({ original, override: null });
     setBaseline('');
     showToast(t.resetDone);
@@ -451,112 +535,82 @@ function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack,
 
   const imageUrl = image ? srdImageUrl(image.path) : null;
   const painted = paintedUrl(index, kind, slug);
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button type="button" variant="ghost" size="sm" icon="arrow-left" onClick={onBack}>
-          {t.back}
+  const alt = formatMessage(t.image.alt, { name: displayName });
+  /** The SRD's own text under a field that differs from it, with the way back */
+  const originalOf = (text: string | undefined, isDifferent: boolean, use: () => void) =>
+    isDifferent && (
+      <div className="flex items-start justify-between gap-4 text-xs">
+        <p className="line-clamp-3 min-w-0 py-1.5 break-words text-fg-secondary">{formatMessage(t.texts.original, { text: text ?? '' })}</p>
+        <Button size="sm" variant="ghost" className="shrink-0" onClick={use}>
+          {t.texts.useOriginal}
         </Button>
-        <SegmentedControl label={t.language} value={language} onChange={switchLanguage} options={EDIT_LANGUAGES.map((value) => ({ value, label: t.languages[value] }))} />
       </div>
-
-      <div className="flex items-center gap-4">
-        <EntityAvatar src={imageUrl ?? painted} crop={image?.crops?.avatar} size="lg" fallback={KIND_ICONS[kind]} />
-        <div className="min-w-0">
-          <h3 className="truncate font-serif text-xl text-heading">{displayName}</h3>
-          <p className="text-2xs text-fg-faint">
-            {t.kinds[kind]} · {slug}
-          </p>
-        </div>
-      </div>
-
-      <section className="space-y-3" aria-labelledby="srd-image-title">
-        <h4 id="srd-image-title" className="text-base font-semibold text-heading">
-          {t.image.title}
-        </h4>
-        <p className="text-2xs text-fg-muted">{t.image.hint}</p>
+    );
+  const [originalName, originalDescription] = [original.name[language] ?? '', original.description[language] ?? ''];
+  const uploadButton = (
+    <Button size="sm" variant="ghost" icon="image" busy={showUploading} disabled={uploading} onClick={() => fileInput.current?.click()}>
+      {showUploading ? t.image.uploading : imageUrl ? t.image.replace : t.image.choose}
+    </Button>
+  );
+  return inPlace(
+    <div className="space-y-6">
+      <section className="space-y-3" aria-label={t.image.title}>
         <input ref={fileInput} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(event) => event.target.files?.[0] && void upload(event.target.files[0])} />
-        {imageUrl && image ? (
-          <div className="space-y-3">
-            {cropping ? (
-              <ImageCropEditor src={imageUrl} alt={formatMessage(t.image.alt, { name: displayName })} uses={SRD_IMAGE_USES} value={image.crops ?? {}} onChange={(crops) => setImage({ ...image, crops })} labels={dictionary.imageUpload} />
-            ) : (
-              <img src={imageUrl} alt={formatMessage(t.image.alt, { name: displayName })} className="max-h-72 rounded-lg border border-line-subtle" />
-            )}
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="secondary" size="sm" icon={cropping ? 'check' : 'image'} onClick={() => setCropping((value) => !value)}>
-                {cropping ? dictionary.imageUpload.doneCrop : dictionary.imageUpload.adjustCrop}
-              </Button>
-              <Button type="button" variant="secondary" size="sm" icon="upload" busy={showUploading} disabled={uploading} onClick={() => fileInput.current?.click()}>
-                {showUploading ? t.image.uploading : t.image.replace}
-              </Button>
-              <Button type="button" variant="ghost" size="sm" icon="trash" onClick={() => setImage(null)}>
-                {t.image.remove}
-              </Button>
+        <div className="flex items-start gap-4">
+          <span className="realm-painted-picture shrink-0">
+            <EntityAvatar src={imageUrl ?? painted} crop={image?.crops?.avatar} size="lg" fallback={KIND_ICONS[kind]} />
+          </span>
+          <div className="min-w-0 text-xs">
+            <h2 className="hidden font-serif text-2xl leading-tight break-words text-heading lg:block">{title}</h2>
+            <p>{imageUrl ? painted && t.image.paintedBelow : painted ? t.image.painted : t.image.none}</p>
+            <div className="flex flex-wrap gap-x-5">
+              {uploadButton}
+              {imageUrl && (
+                <>
+                  <Button size="sm" variant="ghost" onClick={() => setCropping((value) => !value)}>
+                    {cropping ? dictionary.imageUpload.doneCrop : dictionary.imageUpload.adjustCrop}
+                  </Button>
+                  <Button size="sm" variant="danger" onClick={() => setImage(null)}>
+                    {t.image.remove}
+                  </Button>
+                </>
+              )}
             </div>
-            {painted && <p className="text-2xs text-fg-muted">{t.image.paintedBelow}</p>}
-            <TextField
-              label={t.image.credit}
-              value={image.credit ?? ''}
-              onChange={(credit) => setImage({ ...image, credit: credit || undefined })}
-              hint={t.image.creditHint}
-              maxLength={SRD_IMAGE_CREDIT_MAX}
-            />
+            <p className="hidden lg:block">{t.image.hint}</p>
           </div>
-        ) : (
-          <div className="flex flex-wrap items-center gap-3">
-            {painted && <img src={painted} alt={formatMessage(t.image.alt, { name: displayName })} className="size-36 rounded-lg border border-line-subtle" />}
-            <p className="text-sm text-fg-muted">{painted ? t.image.painted : t.image.none}</p>
-            <Button type="button" variant="secondary" size="sm" icon="upload" busy={showUploading} disabled={uploading} onClick={() => fileInput.current?.click()}>
-              {showUploading ? t.image.uploading : t.image.choose}
-            </Button>
-          </div>
+        </div>
+        <p className="text-xs lg:hidden">{t.image.hint}</p>
+        {imageUrl && image && (
+          <>
+            {cropping && <ImageCropEditor src={imageUrl} alt={alt} uses={SRD_IMAGE_USES} value={image.crops ?? {}} onChange={(crops) => setImage({ ...image, crops })} labels={dictionary.imageUpload} />}
+            {!cropping && <img src={imageUrl} alt={alt} className="realm-painted-picture max-h-72" />}
+            <TextField label={t.image.credit} value={image.credit ?? ''} onChange={(credit) => setImage({ ...image, credit: credit || undefined })} hint={t.image.creditHint} maxLength={SRD_IMAGE_CREDIT_MAX} />
+          </>
         )}
       </section>
 
-      <section className="space-y-3" aria-labelledby="srd-texts-title">
-        <h4 id="srd-texts-title" className="text-base font-semibold text-heading">
-          {t.texts.title}
-        </h4>
-        <TextField
-          label={t.texts.name}
-          value={names[language]}
-          onChange={(value) => setNames({ ...names, [language]: value })}
-          maxLength={200}
-          hint={names[language] !== (original.name[language] ?? '') ? formatMessage(t.texts.original, { text: original.name[language] ?? '' }) : undefined}
-        />
-        <TextField
-          label={t.texts.description}
-          value={descriptions[language]}
-          onChange={(value) => setDescriptions({ ...descriptions, [language]: value })}
-          rows={8}
-          maxLength={40000}
-        />
-        {(names[language] !== (original.name[language] ?? '') || descriptions[language] !== (original.description[language] ?? '')) && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            icon="rotate-ccw"
-            onClick={() => {
-              setNames({ ...names, [language]: original.name[language] ?? '' });
-              setDescriptions({ ...descriptions, [language]: original.description[language] ?? '' });
-            }}
-          >
-            {t.texts.useOriginal}
-          </Button>
-        )}
+      <section className="space-y-3" aria-label={t.texts.title}>
+        <h3 className="font-serif text-2xl text-heading lg:hidden">{t.texts.title}</h3>
+        <SegmentedControl className="realm-segmented--filter" label={t.language} value={language} onChange={switchLanguage} options={EDIT_LANGUAGES.map((value) => ({ value, label: t.languages[value] }))} />
+        <div>
+          <TextField label={t.texts.name} value={names[language]} onChange={(value) => setNames({ ...names, [language]: value })} maxLength={200} />
+          {originalOf(originalName, names[language] !== originalName, () => setNames({ ...names, [language]: originalName }))}
+        </div>
+        <div>
+          <TextField label={t.texts.description} value={descriptions[language]} onChange={(value) => setDescriptions({ ...descriptions, [language]: value })} rows={8} maxLength={40000} />
+          {originalOf(originalDescription, descriptions[language] !== originalDescription, () => setDescriptions({ ...descriptions, [language]: originalDescription }))}
+        </div>
       </section>
 
       <section className="space-y-3" aria-labelledby="srd-mechanics-title">
-        <h4 id="srd-mechanics-title" className="text-base font-semibold text-heading">
+        <h3 id="srd-mechanics-title" className="font-serif text-2xl text-heading">
           {t.mechanics.title}
-        </h4>
+        </h3>
         {!wizardKind ? (
-          <p className="text-sm text-fg-muted">{t.mechanics.noForm}</p>
+          <p className="text-sm">{t.mechanics.noForm}</p>
         ) : draft ? (
           <>
-            <p className="text-2xs text-fg-muted">{t.mechanics.hint}</p>
+            <p className="text-xs">{t.mechanics.hint}</p>
             <SrdMechanicsFields
               kind={wizardKind}
               draft={draft}
@@ -571,16 +625,19 @@ function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack,
             />
           </>
         ) : (
-          <Button type="button" variant="secondary" size="sm" icon="pencil" onClick={() => openForm(data, language)}>
-            {t.mechanics.edit}
-          </Button>
+          <button type="button" className="realm-surface realm-surface--link flex w-full cursor-pointer items-center gap-4 px-4 py-3 text-left" onClick={() => openForm(data, language)}>
+            <Icon name="pencil" className="shrink-0 text-lg text-fg-secondary" />
+            <span className="min-w-0 flex-1 text-xs">
+              <strong className="block text-sm">{t.mechanics.edit}</strong>
+              {t.mechanics.hint}
+            </span>
+            <Icon name="chevron-right" className="shrink-0 text-fg-secondary" />
+          </button>
         )}
         {wizardKind && (draftDirty || JSON.stringify(data) !== JSON.stringify(original.data)) && (
           <Button
-            type="button"
-            variant="ghost"
             size="sm"
-            icon="rotate-ccw"
+            variant="ghost"
             onClick={() => {
               setData(original.data);
               if (draft) openForm(original.data, language);
@@ -592,17 +649,34 @@ function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack,
         {problems.length > 0 && <Alert tone="danger">{formatMessage(t.mechanics.invalid, { problems: problemFields(problems) })}</Alert>}
       </section>
 
-      <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-line-subtle bg-canvas py-3">
-        <Button type="button" icon="save" busy={showSaving} disabled={saving || !dirty} onClick={() => void save()}>
+      {loaded.override && (
+        <div className="text-center lg:text-left">
+          <Button variant="danger" onClick={() => setAsking(true)}>
+            {t.reset}
+          </Button>
+        </div>
+      )}
+      <div className="realm-admin__action">
+        <Button variant="primary" busy={showSaving} disabled={saving || !dirty} onClick={() => void save()}>
           {showSaving ? t.saving : t.save}
         </Button>
-        {loaded.override && (
-          <ConfirmButton variant="danger" size="sm" icon="rotate-ccw" confirmLabel={t.resetConfirm} onConfirm={reset}>
-            {t.reset}
-          </ConfirmButton>
-        )}
-        {dirty && <span className="text-2xs text-fg-muted">{t.unsaved}</span>}
+        {dirty && <span className="text-xs lg:hidden">{t.unsaved}</span>}
+        <Button variant="ghost" className="max-lg:hidden" onClick={onBack}>
+          {t.back}
+        </Button>
       </div>
-    </div>
+      <ConfirmDialog
+        open={asking}
+        title={t.resetTitle}
+        keepLabel={dictionary.admin.cancel}
+        label={t.resetBtn}
+        closeLabel={dictionary.admin.close}
+        busy={resetting}
+        onConfirm={() => void reset()}
+        onClose={() => setAsking(false)}
+      >
+        {t.resetConfirm}
+      </ConfirmDialog>
+    </div>,
   );
 }

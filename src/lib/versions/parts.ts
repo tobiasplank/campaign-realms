@@ -436,6 +436,7 @@ export const PARTS = {
     nameKey: 'versions.parts.accounts',
     paths: [
       'src/components/admin/',
+      'src/lib/admin/',
       'src/components/auth/',
       'src/components/feedback/',
       'src/components/legal/',

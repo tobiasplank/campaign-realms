@@ -1,180 +1,159 @@
 /**
- * Admin console: campaign infrastructure (audit fix WP-02, finding F-A7-10).
- * Search by title or owner, suspend with a reason in a dialog, lift a
- * suspension. Admins see metadata and quotas only, never campaign content.
+ * Admin area: campaigns (audit fix WP-02, redesign stage 11). Search, suspend
+ * with a reason, lift a suspension. Admins see title, owner, seats and
+ * storage, never campaign content ([SEC-1]).
  */
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
+import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
 import Button from '../base/Button';
-import Dialog from '../base/Dialog';
+import EmptyArt from '../base/EmptyArt';
 import SearchField from '../base/SearchField';
-import Tag from '../base/Tag';
 import TextField from '../base/TextField';
-import type { TranslationDictionary } from '../../i18n/en';
+import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/admin';
+import type { AdminCampaignRow } from '../../lib/admin/lists';
+import { arr, bool, int, nullable, obj, str, type Parser } from '../../lib/api/wire';
 import { formatMessage } from '../../lib/ui/format';
-import { ServerMessageError } from '../../lib/ui/serverMessage';
-import { showFailure, showToast } from '../../lib/ui/toast';
-import { postAdmin } from './adminFetch';
-
-export interface AdminCampaignRow {
-  id: string;
-  title: string;
-  ownerUsername: string | null;
-  memberCount: number;
-  storageBytes: number;
-  isSuspended: boolean;
-  isArchived: boolean;
-  suspensionReason: string | null;
-}
-
-interface AdminCampaignsProps {
-  campaigns: AdminCampaignRow[];
-  seatLimit: number;
-  locale: string;
-  labels: TranslationDictionary['admin'];
-}
+import { showToast } from '../../lib/ui/toast';
+import '../../styles/admin.css';
+import AdminQuestion from './AdminQuestion';
+import { useAdminRows } from './useAdminRows';
 
 const REASON_MAX = 500;
 
-export default function AdminCampaigns({ campaigns: initialCampaigns, seatLimit, locale, labels }: AdminCampaignsProps) {
-  const text = labels.campaignsSection;
-  const messages = labels.messages;
-  const [campaigns, setCampaigns] = useState(initialCampaigns);
-  const [query, setQuery] = useState('');
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [suspendTarget, setSuspendTarget] = useState<AdminCampaignRow | null>(null);
+const rowsWire: Parser<AdminCampaignRow[]> = arr(
+  obj({ id: str, title: str, ownerUsername: nullable(str), memberCount: int, storageBytes: int, isSuspended: bool, isArchived: bool, suspensionReason: nullable(str) }),
+);
+const wordsOf = (campaign: AdminCampaignRow) => [campaign.title, campaign.ownerUsername];
+
+export default function AdminCampaigns({ campaigns, total, seatLimit, lang }: { campaigns: AdminCampaignRow[]; total: number | null; seatLimit: number; lang: Locale }) {
+  const labels = getTranslations(lang).admin;
+  const { campaignsSection: text, messages } = labels;
+  const list = useAdminRows({ rows: campaigns, total, url: '/api/admin/campaigns', rowsParser: rowsWire, answerKey: 'campaigns', words: wordsOf, searchFailed: labels.usersSection.searchFailed });
+  const [asked, setAsked] = useState<AdminCampaignRow | null>(null);
   const [reason, setReason] = useState('');
-  const megabytes = useMemo(() => new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }), [locale]);
+  const megabytes = new Intl.NumberFormat(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const whole = new Intl.NumberFormat(lang);
 
-  const visible = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return campaigns;
-    return campaigns.filter((campaign) => [campaign.title, campaign.ownerUsername ?? ''].some((value) => value.toLowerCase().includes(needle)));
-  }, [campaigns, query]);
-
-  const update = (id: string, change: Partial<AdminCampaignRow>) =>
-    setCampaigns((current) => current.map((campaign) => (campaign.id === id ? { ...campaign, ...change } : campaign)));
-
-  async function run(id: string, url: string, payload: Record<string, unknown>, fallback: string): Promise<boolean> {
-    setBusyId(id);
-    try {
-      const result = await postAdmin(url, payload);
-      if (!result.ok) {
-        showFailure(new ServerMessageError(result.message ?? '', result.status), fallback);
-        return false;
-      }
-      return true;
-    } catch (err) {
-      console.error('[admin] Campaign action failed:', err instanceof Error ? err.name : 'unknown');
-      showToast(fallback, 'danger');
-      return false;
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function confirmSuspend() {
-    if (!suspendTarget) return;
-    const target = suspendTarget;
-    const finalReason = reason.trim() || messages.suspendReasonDefault;
-    const ok = await run(target.id, '/api/admin/campaigns/suspend', { campaignId: target.id, reason: finalReason }, messages.suspendError);
-    if (!ok) return;
-    update(target.id, { isSuspended: true, suspensionReason: finalReason });
-    setSuspendTarget(null);
-    showToast(formatMessage(messages.suspendSuccess, { title: target.title }), 'success');
-  }
-
-  async function unsuspend(campaign: AdminCampaignRow) {
-    if (!(await run(campaign.id, '/api/admin/campaigns/unsuspend', { campaignId: campaign.id }, messages.unsuspendError))) return;
-    update(campaign.id, { isSuspended: false, suspensionReason: null });
+  const suspend = async (campaign: AdminCampaignRow) => {
+    const said = reason.trim() || messages.suspendReasonDefault;
+    if (!(await list.act(campaign.id, '/api/admin/campaigns/suspend', { campaignId: campaign.id, reason: said }, messages.suspendError))) return;
+    list.change(campaign.id, { isSuspended: true, suspensionReason: said });
+    setAsked(null);
+    showToast(formatMessage(messages.suspendSuccess, { title: campaign.title }), 'success');
+  };
+  const lift = async (campaign: AdminCampaignRow) => {
+    if (!(await list.act(campaign.id, '/api/admin/campaigns/unsuspend', { campaignId: campaign.id }, messages.unsuspendError))) return;
+    list.change(campaign.id, { isSuspended: false, suspensionReason: null });
     showToast(messages.unsuspendSuccess, 'success');
-  }
+  };
+
+  const actionOf = (campaign: AdminCampaignRow): ActionMenuItem =>
+    campaign.isSuspended
+      ? { id: 'lift', icon: 'lock-open', label: text.unsuspendCampaignBtn, onSelect: () => void lift(campaign) }
+      : {
+          id: 'suspend',
+          icon: 'lock',
+          tone: 'danger',
+          label: text.suspendCampaignBtn,
+          hint: text.suspendHint,
+          onSelect: () => {
+            setReason(messages.suspendReasonDefault);
+            setAsked(campaign);
+          },
+        };
 
   return (
-    <div className="space-y-4">
-      <SearchField
-        label={text.searchLabel}
-        hideLabel
-        value={query}
-        onChange={setQuery}
-        placeholder={text.searchPlaceholder}
-        clearLabel={text.clearSearch}
-        className="w-full sm:w-72"
-      />
+    <div className="space-y-3">
+      <SearchField label={text.searchLabel} hideLabel value={list.query} onChange={list.setQuery} placeholder={text.searchPlaceholder} clearLabel={text.clearSearch} className="realm-admin__search" />
 
-      {visible.length === 0 ? (
-        <div className="rounded-xl border border-line-subtle bg-surface-sunken p-6 text-center">
-          <p className="font-serif font-bold text-fg">{text.emptyCampaignsTitle}</p>
-          <p className="mt-1 text-xs text-fg-muted">{text.emptyCampaignsDesc}</p>
-        </div>
-      ) : (
-        <ul className="space-y-3">
-          {visible.map((campaign) => {
-            const busy = busyId === campaign.id;
-            return (
-              <li
-                key={campaign.id}
-                className="flex flex-col justify-between gap-4 rounded-xl border border-line-subtle bg-canvas p-4 sm:flex-row sm:items-center"
-              >
-                <div className="min-w-0 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate font-serif text-sm font-bold text-fg">{campaign.title}</span>
-                    {campaign.isSuspended && <Tag variant="danger">{text.statusSuspended}</Tag>}
-                    {campaign.isArchived && <Tag variant="neutral">{text.statusArchived}</Tag>}
-                  </div>
-                  <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-muted">
-                    <li>{formatMessage(text.ownerLabel, { owner: campaign.ownerUsername ?? text.unknownOwner })}</li>
-                    <li>{formatMessage(text.seatsQuota, { occupied: campaign.memberCount, max: seatLimit })}</li>
-                    <li>{formatMessage(text.storageUsage, { size: megabytes.format(campaign.storageBytes / (1024 * 1024)) })}</li>
-                  </ul>
-                  {campaign.suspensionReason && (
-                    <p className="text-2xs text-danger">{formatMessage(text.reasonLabel, { reason: campaign.suspensionReason })}</p>
-                  )}
-                </div>
-
-                <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
-                  {campaign.isSuspended ? (
-                    <Button variant="primary" size="sm" busy={busy} disabled={busyId !== null && !busy} onClick={() => unsuspend(campaign)}>
-                      {text.unsuspendCampaignBtn}
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      disabled={busyId !== null}
-                      onClick={() => {
-                        setReason(messages.suspendReasonDefault);
-                        setSuspendTarget(campaign);
-                      }}
-                    >
-                      {text.suspendCampaignBtn}
-                    </Button>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+      {list.visible.length === 0 && !list.searching && (
+        <EmptyArt size="stage" title={text.emptyCampaignsTitle}>
+          {text.emptyCampaignsDesc}
+        </EmptyArt>
       )}
+      {list.visible.length > 0 && (
+        <div role="table" aria-label={text.table} className="realm-admin-table realm-admin-table--campaigns text-xs">
+          <div role="rowgroup" className="sr-only lg:not-sr-only">
+            <div role="row" className="px-4 text-2xs text-fg-secondary">
+              <span role="columnheader">{text.colCampaign}</span>
+              <span role="columnheader">{text.colOwner}</span>
+              <span role="columnheader">{text.colSeats}</span>
+              <span role="columnheader">{text.colStorage}</span>
+              <span role="columnheader">{text.colState}</span>
+              <span role="columnheader" className="sr-only">
+                {text.colActions}
+              </span>
+            </div>
+          </div>
+          <div role="rowgroup" className="realm-surface realm-list-rule px-4">
+            {list.visible.map((campaign) => {
+              const action = actionOf(campaign);
+              const storage = megabytes.format(campaign.storageBytes / (1024 * 1024));
+              const isNormal = !campaign.isSuspended && !campaign.isArchived;
+              return (
+                <div role="row" key={campaign.id}>
+                  <div role="cell">
+                    <strong className="font-serif text-lg leading-tight font-medium">{campaign.title}</strong>
+                  </div>
+                  <div role="cell" className="order-1 col-span-2 text-fg-secondary lg:order-none lg:col-span-1 lg:text-fg">
+                    <span className="lg:hidden">{campaign.ownerUsername ? formatMessage(text.owner, { owner: campaign.ownerUsername }) : text.unknownOwner}</span>
+                    <span className="hidden lg:inline">{campaign.ownerUsername ? `@${campaign.ownerUsername}` : labels.overview.unknown}</span>
+                  </div>
+                  <div role="cell" className="order-1 col-span-2 text-fg-secondary lg:order-none lg:col-span-1 lg:text-fg">
+                    <span className="lg:hidden">{formatMessage(text.seatsQuota, { occupied: campaign.memberCount, max: seatLimit })}</span>
+                    <span className="hidden lg:inline">{`${campaign.memberCount}/${seatLimit}`}</span>
+                  </div>
+                  <div role="cell" className="order-1 col-span-2 text-fg-secondary lg:order-none lg:col-span-1 lg:text-fg">
+                    <span className="lg:hidden">{formatMessage(text.storageUsage, { size: storage })}</span>
+                    <span className="hidden lg:inline">{formatMessage(text.storageShort, { size: storage })}</span>
+                  </div>
+                  <div role="cell" className={`order-1 col-span-2 lg:order-none lg:col-span-1 ${isNormal ? 'hidden lg:block' : ''}`}>
+                    {isNormal && text.statusActive}
+                    {campaign.isSuspended && <strong className="text-danger">{text.statusSuspended}</strong>}
+                    {campaign.isSuspended && campaign.isArchived && ', '}
+                    {campaign.isArchived && <strong className="text-gold">{text.statusArchived}</strong>}
+                    {campaign.isSuspended && campaign.suspensionReason && <span className="block text-2xs text-fg-secondary">{formatMessage(text.reasonLabel, { reason: campaign.suspensionReason })}</span>}
+                  </div>
+                  <div role="cell" className="justify-self-end">
+                    <span className="lg:hidden">
+                      <ActionMenu label={formatMessage(text.actionsFor, { title: campaign.title })} items={[action]} busy={list.busyId === campaign.id} />
+                    </span>
+                    <span className="hidden lg:block">
+                      <Button
+                        size="sm"
+                        variant={action.tone === 'danger' ? 'danger' : 'ghost'}
+                        aria-label={`${action.label}, ${campaign.title}`}
+                        busy={list.busyId === campaign.id && campaign.isSuspended}
+                        disabled={list.busyId !== null}
+                        onClick={action.onSelect}
+                      >
+                        {action.label}
+                      </Button>
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      {list.hidden && <p className="text-xs text-fg-secondary">{formatMessage(text.shown, { shown: whole.format(list.hidden.shown), total: whole.format(list.hidden.total) })}</p>}
+      <p className="text-xs">{text.metadataOnly}</p>
 
-      <Dialog
-        open={suspendTarget !== null}
+      <AdminQuestion
+        open={asked !== null}
         title={text.suspendConfirmTitle}
-        description={suspendTarget ? formatMessage(text.suspendConfirmText, { title: suspendTarget.title }) : undefined}
-        onClose={() => setSuspendTarget(null)}
-        closeLabel={text.cancel}
-        footer={
-          <>
-            <Button variant="ghost" size="sm" onClick={() => setSuspendTarget(null)}>
-              {text.cancel}
-            </Button>
-            <Button variant="danger" size="sm" busy={suspendTarget !== null && busyId === suspendTarget.id} onClick={confirmSuspend}>
-              {text.confirmSuspendBtn}
-            </Button>
-          </>
-        }
+        label={text.confirmSuspendBtn}
+        cancelLabel={labels.cancel}
+        closeLabel={labels.close}
+        busy={asked !== null && list.busyId === asked.id}
+        onConfirm={() => asked && void suspend(asked)}
+        onClose={() => setAsked(null)}
       >
-        <TextField label={text.suspendReasonLabel} value={reason} onChange={setReason} rows={3} maxLength={REASON_MAX} />
-      </Dialog>
+        {asked && <p>{formatMessage(text.suspendConfirmText, { title: asked.title })}</p>}
+        <TextField label={text.suspendReasonLabel} value={reason} onChange={setReason} rows={3} maxLength={REASON_MAX} hint={labels.usersSection.reasonHint} />
+      </AdminQuestion>
     </div>
   );
 }

@@ -1,41 +1,39 @@
 ---
 /**
- * Platform admin page (admin flag, a set-up factor and aal2 through
- * adminRequest, [SEC-3]).
+ * Admin area (admin flag, a set-up factor and aal2 through adminRequest,
+ * [SEC-3]) in six sections (redesign, stage 11; src/lib/admin/areas.ts). The
+ * address names the tab, and only what that tab shows is loaded. Without one,
+ * phones show the list of sections and wide screens the overview.
  */
-import type { ComponentProps } from 'astro/types';
-import Icon from '../components/base/Icon.astro';
-import Alert from '../components/base/Alert.astro';
-import TabButton from '../components/base/TabButton.astro';
-import type { IconName } from '../lib/icons/all';
-import MeterRow from '../components/base/MeterRow.astro';
-import AppNavbar from '../components/base/AppNavbar.astro';
-import MetricCard from '../components/admin/MetricCard.astro';
-import { AVAILABLE_CAMPAIGN_MODULES } from '../lib/campaign/modules';
-import type { Database } from '../types/database.types';
-import { parseCampaignModules } from '../lib/campaign/modules';
-import Layout from '../layouts/Layout.astro';
-import Card from '../components/base/Card.astro';
-import Heading from '../components/base/Heading.astro';
-import Tag from '../components/base/Tag.astro';
-import Button from '../components/base/Button.astro';
-import Input from '../components/base/Input.astro';
-import Toggle from '../components/base/Toggle.astro';
-import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
-import { adminRequest } from '../lib/auth/admin';
-import { MFA_CHALLENGE_PATH, MFA_SETUP_PATH } from '../lib/auth/mfaGate';
-import AdminUsers, { type AdminUserRow } from '../components/admin/AdminUsers';
-import AdminCampaigns, { type AdminCampaignRow } from '../components/admin/AdminCampaigns';
-import { getSystemSettings } from '../lib/settings';
-import { getTranslations } from '../i18n';
-import { PLAN_LIMIT_FIELDS, toFormValue } from '../lib/storage/planLimits';
-import RegistrationInvites from '../components/admin/RegistrationInvites';
-import AdminVersions from '../components/admin/AdminVersions.astro';
+import AdminAudit from '../components/admin/AdminAudit';
+import AdminCampaigns from '../components/admin/AdminCampaigns';
+import AdminLimits from '../components/admin/AdminLimits';
+import AdminOverview from '../components/admin/AdminOverview.astro';
 import AdminReleaseNotes from '../components/admin/AdminReleaseNotes';
 import AdminReports from '../components/admin/AdminReports';
 import AdminSrdContent from '../components/admin/AdminSrdContent';
+import AdminSystem from '../components/admin/AdminSystem';
+import AdminUsers from '../components/admin/AdminUsers';
+import AdminVersions from '../components/admin/AdminVersions.astro';
+import RegistrationInvites from '../components/admin/RegistrationInvites';
+import Alert from '../components/base/Alert.astro';
+import AppNavbar from '../components/base/AppNavbar.astro';
+import HeadPicture from '../components/base/HeadPicture';
+import Icon from '../components/base/Icon.astro';
+import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
+import Layout from '../layouts/Layout.astro';
+import { ADMIN_AREAS, adminAreaOf, adminPath, adminTabOf } from '../lib/admin/areas';
+import { loadAuditPage } from '../lib/admin/auditServer';
+import { loadAdminCampaigns, loadAdminUsers } from '../lib/admin/lists';
+import { countRows, loadAdminOverview } from '../lib/admin/overview';
+import { logApiError } from '../lib/api/errors';
+import { adminRequest } from '../lib/auth/admin';
+import { MFA_CHALLENGE_PATH, MFA_SETUP_PATH } from '../lib/auth/mfaGate';
+import { getSystemSettings } from '../lib/settings';
+import { formLimits } from '../lib/storage/planLimits';
 import '../styles/admin.css';
-const { t } = Astro.locals;
+
+const { t, locale } = Astro.locals;
 
 const user = Astro.locals.user;
 // Admin flag from the service role, a set-up second factor and an aal2 session (WP-02)
@@ -49,901 +47,107 @@ if (!gate.ok || !user) {
   return Astro.redirect('/dashboard');
 }
 const { db } = gate;
-const adminLabels = getTranslations(Astro.locals.locale ?? 'en').admin;
 
-// 1. Preload System Settings
-const settings = await getSystemSettings(db, true);
+const asked = adminTabOf(Astro.url.searchParams.get('tab'));
+const tab = asked ?? 'metrics';
+const area = adminAreaOf(tab);
+const areaName = t(`admin.areas.${area.id}.name`);
 
-type Tables = Database['public']['Tables'];
-type ListedUser = Database['public']['Functions']['admin_list_users']['Returns'][number];
-type ListedCampaign = Pick<Tables['campaigns']['Row'], 'id' | 'owner_id' | 'title' | 'description' | 'modules' | 'is_suspended' | 'suspension_reason' | 'is_archived' | 'created_at'> & {
-  owner_username: string | null;
-  member_count: number;
-  storage_bytes: number;
-};
-type ListedAuditLog = Tables['admin_audit_logs']['Row'] & { admin_name: string };
+const [settings, planLimits, overview, users, userCount, campaigns, campaignCount, audit] = await Promise.all([
+  getSystemSettings(db, true),
+  loadPlanLimits(),
+  tab === 'metrics' ? loadAdminOverview(db) : null,
+  tab === 'users' ? loadAdminUsers(db) : null,
+  tab === 'users' ? countRows(db.from('profiles').select('id', { count: 'exact', head: true })) : null,
+  tab === 'campaigns' ? loadAdminCampaigns(db) : null,
+  tab === 'campaigns' ? countRows(db.from('campaigns').select('id', { count: 'exact', head: true })) : null,
+  tab === 'audit' ? loadAuditPage(db, { filter: 'all', before: null }, t, locale) : null,
+]);
 
-// 2. Preload Users
-let users: ListedUser[] = [];
-try {
-  // Email addresses live only in auth.users; admin_list_users joins them for the service role.
-  const { data: userData } = await db.rpc('admin_list_users', { p_limit: 100 });
-  if (userData) users = userData;
-} catch {
-  // fallback empty
+async function loadPlanLimits() {
+  const { data, error } = await db.from('plan_limits').select('*').eq('plan', 'free').maybeSingle();
+  if (error) logApiError('admin', 'Loading the limits failed', error);
+  return data;
 }
-
-// 3. Preload Campaigns with Quotas (Zero-Knowledge)
-let campaigns: ListedCampaign[] = [];
-try {
-  const { data: campaignData } = await db
-    .from('campaigns')
-    .select('id, owner_id, title, description, modules, is_suspended, suspension_reason, is_archived, created_at')
-    .order('created_at', { ascending: false })
-    .limit(100);
-
-  if (campaignData) {
-    const ownerIds = Array.from(new Set(campaignData.map((c) => c.owner_id)));
-    const ownersMap = new Map<string, string>();
-
-    if (ownerIds.length > 0) {
-      const { data: owners } = await db.from('profiles').select('id, username').in('id', ownerIds);
-      if (owners) {
-        owners.forEach((o) => ownersMap.set(o.id, o.username));
-      }
-    }
-
-    const { data: memberRows } = await db.from('campaign_members').select('campaign_id');
-    const memberCounts = new Map<string, number>();
-    if (memberRows) {
-      memberRows.forEach((m) => {
-        memberCounts.set(m.campaign_id, (memberCounts.get(m.campaign_id) || 0) + 1);
-      });
-    }
-
-    // Text and media bytes from the quota table (plan section 8)
-    const { data: usageRows } = await db
-      .from('storage_usage')
-      .select('subject_id, text_bytes, media_bytes')
-      .eq('subject_type', 'campaign')
-      .in('subject_id', campaignData.map((c) => c.id));
-    const { data: mapRows } = await db.from('campaign_map_usage').select('campaign_id, bytes').in('campaign_id', campaignData.map((c) => c.id));
-    const usage = new Map((usageRows ?? []).map((u) => [u.subject_id, u.text_bytes + u.media_bytes]));
-    for (const row of mapRows ?? []) usage.set(row.campaign_id, (usage.get(row.campaign_id) ?? 0) + row.bytes);
-
-    campaigns = campaignData.map((c) => ({
-      ...c,
-      owner_username: ownersMap.get(c.owner_id) ?? null,
-      member_count: memberCounts.get(c.id) || 1,
-      storage_bytes: usage.get(c.id) ?? 0,
-    }));
-  }
-} catch {
-  // fallback empty
-}
-
-// 4. Preload Audit Logs
-let auditLogs: ListedAuditLog[] = [];
-try {
-  const { data: logData } = await db
-    .from('admin_audit_logs')
-    .select('*')
-    .order('created_at', { ascending: false })
-    .limit(50);
-
-  if (logData) {
-    const adminIds = Array.from(new Set(logData.map((l) => l.admin_id)));
-    const adminsMap = new Map<string, string>();
-
-    if (adminIds.length > 0) {
-      const { data: admins } = await db.from('profiles').select('id, username, display_name').in('id', adminIds);
-      if (admins) {
-        admins.forEach((a) => adminsMap.set(a.id, a.display_name || a.username || t('api.admin.systemAdmin')));
-      }
-    }
-
-    auditLogs = logData.map((l) => ({
-      ...l,
-      admin_name: adminsMap.get(l.admin_id) || t('api.admin.systemAdmin'),
-    }));
-  }
-} catch {
-  // fallback empty
-}
-
-// Calculate Comprehensive Platform Metrics
-const totalUsers = users.length;
-const activeUsers = users.filter((u) => !u.is_banned).length;
-const bannedUsers = users.filter((u) => u.is_banned).length;
-const adminUsers = users.filter((u) => u.is_admin).length;
-const mfaUsers = users.filter((u) => u.mfa_enabled).length;
-const mfaPercentage = totalUsers > 0 ? Math.round((mfaUsers / totalUsers) * 100) : 0;
-
-const totalCampaigns = campaigns.length;
-const activeCampaigns = campaigns.filter((c) => !c.is_suspended && !c.is_archived).length;
-const suspendedCampaigns = campaigns.filter((c) => c.is_suspended).length;
-const archivedCampaigns = campaigns.filter((c) => c.is_archived).length;
-
-const totalSeatsOccupied = campaigns.reduce((acc, c) => acc + (c.member_count || 1), 0);
-// Seats per campaign are a platform limit (plan_limits.max_campaign_seats)
-const { data: seatRow } = await db.from('plan_limits').select('max_campaign_seats').eq('plan', 'free').maybeSingle();
-const seatLimit = seatRow?.max_campaign_seats ?? 0;
-
-const userRows: AdminUserRow[] = users.map((u) => ({
-  id: u.id,
-  username: u.username,
-  displayName: u.display_name || null,
-  email: u.email || null,
-  avatarUrl: u.avatar_url || null,
-  isAdmin: u.is_admin === true,
-  isBanned: u.is_banned === true,
-  mfaEnabled: u.mfa_enabled === true,
-}));
-const campaignRows: AdminCampaignRow[] = campaigns.map((c) => ({
-  id: c.id,
-  title: c.title,
-  ownerUsername: c.owner_username ?? null,
-  memberCount: c.member_count,
-  storageBytes: Number(c.storage_bytes) || 0,
-  isSuspended: c.is_suspended === true,
-  isArchived: c.is_archived === true,
-  suspensionReason: c.suspension_reason || null,
-}));
-const totalSeatsMax = campaigns.length * seatLimit;
-const seatUtilizationPercent = totalSeatsMax > 0 ? Math.round((totalSeatsOccupied / totalSeatsMax) * 100) : 0;
-const totalStorageBytes = campaigns.reduce((acc, c) => acc + (c.storage_bytes || 0), 0);
-const totalStorageMB = new Intl.NumberFormat(Astro.locals.locale, { maximumFractionDigits: 2 }).format(totalStorageBytes / (1024 * 1024));
-
-// Modules as the campaign uses them (stored switches over the defaults)
-const moduleAdoption = AVAILABLE_CAMPAIGN_MODULES.map((module) => ({
-  ...module,
-  count: campaigns.filter((c) => parseCampaignModules(c.modules)[module.id]).length,
-}));
-
-const stats = {
-  totalUsers,
-  activeUsers,
-  bannedUsers,
-  adminUsers,
-  mfaUsers,
-  mfaPercentage,
-  totalCampaigns,
-  activeCampaigns,
-  suspendedCampaigns,
-  archivedCampaigns,
-  totalSeatsOccupied,
-  totalSeatsMax,
-  seatUtilizationPercent,
-  totalStorageMB,
-  totalAudits: auditLogs.length,
-};
-
-const m = (key: string, params?: Record<string, string | number>) => t(`admin.metricsSection.${key}`, params);
-const metricCards: Array<ComponentProps<typeof MetricCard>> = [
-  {
-    title: m('userStatsTitle'),
-    icon: 'users',
-    value: stats.totalUsers,
-    caption: m('totalUsers'),
-    rows: [
-      { label: m('activeUsers'), value: stats.activeUsers, tone: 'success' },
-      { label: m('bannedUsers'), value: stats.bannedUsers, tone: 'danger' },
-      { label: m('adminUsers'), value: stats.adminUsers, tone: 'gold' },
-    ],
-  },
-  {
-    title: m('campaignStatsTitle'),
-    icon: 'castle',
-    value: stats.totalCampaigns,
-    caption: m('totalCampaigns'),
-    rows: [
-      { label: m('activeCampaigns'), value: stats.activeCampaigns, tone: 'success' },
-      { label: m('suspendedCampaigns'), value: stats.suspendedCampaigns, tone: 'danger' },
-      { label: m('seatsOccupied'), value: `${stats.totalSeatsOccupied} / ${stats.totalSeatsMax}` },
-    ],
-  },
-  {
-    title: m('securityStatsTitle'),
-    icon: 'lock',
-    value: `${stats.mfaPercentage}%`,
-    valueTone: 'gold',
-    caption: m('mfaAdoption'),
-    rows: [
-      { label: m('mfaLabel'), value: `${stats.mfaUsers} / ${stats.totalUsers}` },
-      {
-        label: m('mfaPolicyLabel'),
-        value: settings.mfa_enforced_globally ? m('mfaEnforced') : m('mfaOptional'),
-        tone: settings.mfa_enforced_globally ? 'gold' : 'muted',
-      },
-      { label: m('auditsLabel'), value: m('auditEvents', { count: stats.totalAudits }) },
-    ],
-  },
-  {
-    title: m('storageStatsTitle'),
-    icon: 'hard-drive',
-    value: m('storageValue', { value: stats.totalStorageMB }),
-    caption: m('totalStorage'),
-    rows: [
-      {
-        label: m('statusLabel'),
-        value: settings.maintenance_mode ? m('maintenanceActive') : m('maintenanceInactive'),
-        tone: settings.maintenance_mode ? 'danger' : 'success',
-      },
-      {
-        label: m('registrationLabel'),
-        value: settings.registration_open ? m('registrationOpen') : m('registrationClosed'),
-        tone: settings.registration_open ? 'success' : 'danger',
-      },
-      {
-        label: m('authLabel'),
-        value: settings.auth_enabled ? m('authOnline') : m('authDisabled'),
-        tone: settings.auth_enabled ? 'success' : 'danger',
-      },
-    ],
-  },
-];
-
-
-// Platform limits (plan_limits, plan section 8.3)
-const { data: planLimits } = await db.from('plan_limits').select('*').eq('plan', 'free').maybeSingle();
-const limitFields = planLimits
-  ? PLAN_LIMIT_FIELDS.map((field) => ({ ...field, value: toFormValue(field.key, planLimits[field.key]) }))
-  : [];
-
-const adminTabs: { id: string; icon: IconName }[] = [
-  { id: 'metrics', icon: 'layout-dashboard' },
-  { id: 'system', icon: 'settings' },
-  { id: 'limits', icon: 'hard-drive' },
-  { id: 'users', icon: 'users' },
-  { id: 'invites', icon: 'user-plus' },
-  { id: 'reports', icon: 'message-square' },
-  { id: 'srd', icon: 'book-open' },
-  { id: 'campaigns', icon: 'castle' },
-  { id: 'releases', icon: 'sparkles' },
-  { id: 'versions', icon: 'history' },
-  { id: 'audit', icon: 'scroll-text' },
-];
-const adminMessages = Object.fromEntries(
-  Object.keys(getTranslations(Astro.locals.locale).admin.messages).map((key) => [key, t(`admin.messages.${key}`)])
-);
 ---
 
-<Layout title={`${t('admin.title')} | ${t('nav.brand')}`}>
-  <div class="min-h-screen flex flex-col bg-[var(--realm-bg-canvas)]">
-    <AppNavbar brandHref="/dashboard" sticky>
-      <Tag slot="badge" variant="gold">{t('admin.badge')}</Tag>
+<Layout title={`${asked ? t('admin.pageTitle', { area: areaName }) : t('admin.title')} | ${t('nav.brand')}`}>
+  <div class="relative isolate flex min-h-screen flex-col">
+    <HeadPicture id={area.art} />
+    <AppNavbar brandHref="/dashboard">
       <ProfileDropdown user={user} />
     </AppNavbar>
 
-    <!-- Main Content Area -->
-    <main class="flex-1 max-w-screen-2xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8" data-admin-root data-i18n={JSON.stringify(adminMessages)}>
-
-      <!-- Hero Header Banner -->
-      <Card padding="lg">
-        <div class="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
-          <div class="space-y-2 max-w-2xl">
-            <div class="flex items-center gap-2.5">
-              <span class="text-gold font-serif font-bold text-sm tracking-wider uppercase">
-                {t('admin.badge')}
-              </span>
-            </div>
-            <Heading tagName="h1" tagSize="h2" variant="gold" class="tracking-wide">
-              {t('admin.title')}
-            </Heading>
-            <p class="text-sm text-fg-secondary leading-relaxed font-sans">
-              {t('admin.subtitle')}
-            </p>
-          </div>
-
-          <!-- Quick Stats Pills -->
-          <div class="flex flex-wrap items-center gap-2.5 sm:self-center">
-            <div class="px-3 py-2 rounded-lg bg-[var(--realm-bg-card)] border border-[var(--realm-border-subtle)] text-center min-w-[90px]">
-              <span class="block text-2xs text-fg-muted uppercase tracking-wider font-semibold">{m('heroUsers')}</span>
-              <span class="text-sm font-serif font-bold text-fg">{stats.totalUsers}</span>
-            </div>
-            <div class="px-3 py-2 rounded-lg bg-[var(--realm-bg-card)] border border-[var(--realm-border-subtle)] text-center min-w-[90px]">
-              <span class="block text-2xs text-fg-muted uppercase tracking-wider font-semibold">{m('heroBanned')}</span>
-              <span class="text-sm font-serif font-bold text-danger">{stats.bannedUsers}</span>
-            </div>
-            <div class="px-3 py-2 rounded-lg bg-[var(--realm-bg-card)] border border-[var(--realm-border-subtle)] text-center min-w-[90px]">
-              <span class="block text-2xs text-fg-muted uppercase tracking-wider font-semibold">{m('heroCampaigns')}</span>
-              <span class="text-sm font-serif font-bold text-fg">{stats.totalCampaigns}</span>
-            </div>
-          </div>
-        </div>
-      </Card>
-
-      <!-- Sections: a column at the left on wide screens, a row that scrolls sideways below -->
-      <div class="realm-admin">
-      <div class="realm-admin__nav scrollbar-none" role="tablist" aria-label={t('admin.sections')} data-admin-tabs>
-        {adminTabs.map((tab) => (
-          <TabButton tab={tab.id} icon={tab.icon} label={t(`admin.tabs.${tab.id}`)} variant="pill" active={tab.id === 'metrics'} controls={`tab-${tab.id}`} />
-        ))}
-      </div>
-
-      <div class="min-w-0">
-      <!-- Tab 0: Platform Metrics Overview (Default Active Tab) -->
-      <section id="tab-metrics" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="metrics">
-        <div class="space-y-1">
-          <Heading tagName="h2" tagSize="h3" variant="gold">
-            {t('admin.metricsSection.heading')}
-          </Heading>
-          <p class="text-xs text-fg-muted font-sans">
-            {t('admin.metricsSection.description')}
+    <main class="realm-admin flex-1" data-list={asked ? undefined : ''}>
+      <header class="realm-admin__head">
+        <div class="realm-on-picture min-w-0">
+          <h1 class="font-serif text-3xl leading-tight text-heading lg:text-5xl">
+            {asked ? <><span class="lg:hidden">{areaName}</span><span class="hidden lg:inline">{t('admin.title')}</span></> : t('admin.title')}
+          </h1>
+          <p class="text-sm">
+            <span class="lg:hidden">{asked ? t('admin.title') : t('admin.onlyAdmins')}</span>
+            <span class="hidden lg:inline">{areaName}</span>
           </p>
         </div>
+        <a href={asked ? '/admin' : '/dashboard'} class="realm-btn realm-btn--icon -mr-2 shrink-0 lg:hidden" aria-label={t(asked ? 'admin.closeArea' : 'admin.close')}>
+          <Icon name="close" />
+        </a>
+      </header>
 
-        <!-- Metric overview cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-          {metricCards.map((card) => <MetricCard {...card} />)}
-        </div>
+      <nav class="realm-admin__nav" aria-label={t('admin.sections')}>
+        <ul>
+          {ADMIN_AREAS.map((entry) => (
+            <li>
+              <a href={adminPath(entry.tabs[0])} class="flex min-h-11 items-center gap-3 text-xs hover:text-accent" aria-current={entry.id === area.id ? 'page' : undefined}>
+                <Icon name={entry.icon} class="shrink-0 text-lg" />
+                <span class:list={['py-1.5', entry.id === area.id && 'realm-chosen font-bold']}>{t(`admin.areas.${entry.id}.name`)}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
-        <!-- Module Adoption Deep Dive & Platform Status -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <!-- Module Adoption -->
-          <Card padding="lg" class="space-y-4">
-            <div class="flex items-center justify-between">
-              <Heading tagName="h3" tagSize="h4" variant="gold">
-                {t('admin.metricsSection.moduleAdoptionTitle')}
-              </Heading>
-              <Tag variant="primary">
-                {m('campaignsCount', { count: stats.totalCampaigns })}
-              </Tag>
-            </div>
+      {!asked && (
+        <nav class="realm-admin__areas" aria-label={t('admin.sections')}>
+          <ul class="realm-surface realm-list-rule px-4">
+            {ADMIN_AREAS.map((entry) => (
+              <li>
+                <a href={adminPath(entry.tabs[0])} class="flex items-center justify-between gap-3 py-3">
+                  <span class="min-w-0">
+                    <strong class="block text-sm">{t(`admin.areas.${entry.id}.name`)}</strong>
+                    <span class="text-xs text-fg-secondary">{t(`admin.areas.${entry.id}.hint`)}</span>
+                  </span>
+                  <Icon name="chevron-right" class="shrink-0 text-fg-secondary" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
 
-            <div class="space-y-3.5">
-              {moduleAdoption.map((module) => (
-                <MeterRow icon={module.icon} label={t(module.nameKey)} current={module.count} total={stats.totalCampaigns} />
-              ))}
-            </div>
-          </Card>
+      <div class="realm-admin__body min-w-0">
+        {area.tabs.length > 1 && (
+          <nav class="realm-tabs realm-admin__tabs mb-2" aria-label={t('admin.tabsLabel', { area: areaName })}>
+            {area.tabs.map((entry) => (
+              <a href={adminPath(entry)} class:list={['realm-tab', entry === tab && 'realm-chosen font-bold text-fg']} aria-current={entry === tab ? 'page' : undefined}>
+                {t(`admin.tabs.${entry}`)}
+              </a>
+            ))}
+          </nav>
+        )}
 
-          <!-- Platform Policy & Quota Utilization -->
-          <Card padding="lg" class="space-y-4">
-            <div class="flex items-center justify-between">
-              <Heading tagName="h3" tagSize="h4" variant="gold">
-                {t('admin.metricsSection.healthTitle')}
-              </Heading>
-              {settings.maintenance_mode && (
-                <Tag variant="danger">
-                  {m('statusMaintenance')}
-                </Tag>
-              )}
-            </div>
-
-            <div class="space-y-3.5">
-              <MeterRow icon="armchair" label={m('seatsOccupied')} current={stats.totalSeatsOccupied} total={stats.totalSeatsMax} tone="gold" />
-              <MeterRow icon="shield-check" label={m('mfaAdoption')} current={stats.mfaUsers} total={stats.totalUsers} tone="gold" />
-
-              <!-- Quick Control Center Shortcuts -->
-              <div class="pt-2 border-t border-[var(--realm-border-subtle)] grid grid-cols-2 gap-2 text-xs">
-                <button
-                  type="button"
-                  class="admin-tab-shortcut p-2 rounded-lg bg-canvas border border-line-subtle text-left hover:border-line-gold transition-colors cursor-pointer"
-                  data-target-tab="system"
-                >
-                  <span class="font-semibold text-fg-secondary flex items-center gap-1.5"><Icon name="settings" />{t('admin.tabs.system')}</span>
-                  <span class="text-2xs text-fg-muted">{m('shortcutSystemHint')}</span>
-                </button>
-                <button
-                  type="button"
-                  class="admin-tab-shortcut p-2 rounded-lg bg-canvas border border-line-subtle text-left hover:border-line-gold transition-colors cursor-pointer"
-                  data-target-tab="campaigns"
-                >
-                  <span class="font-semibold text-fg-secondary flex items-center gap-1.5"><Icon name="castle" />{t('admin.tabs.campaigns')}</span>
-                  <span class="text-2xs text-fg-muted">{m('shortcutCampaignsHint')}</span>
-                </button>
-              </div>
-            </div>
-          </Card>
-        </div>
-      </section>
-
-      <!-- Registration links (closed alpha) -->
-      <section id="tab-invites" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="invites" hidden>
-        <Card padding="lg">
-          <Heading tagName="h2" tagSize="h4" class="mb-4">{t('admin.registrationInvites.title')}</Heading>
-          <RegistrationInvites
-            client:load
-            labels={getTranslations(Astro.locals.locale).admin.registrationInvites}
-            locale={Astro.locals.locale || 'en'}
-            registrationOpen={settings.registration_open}
-          />
-        </Card>
-      </section>
-
-      <!-- Feedback and bug reports (phase F) -->
-      <section id="tab-reports" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="reports" hidden>
-        <Card padding="lg">
-          <Heading tagName="h2" tagSize="h4" class="mb-4">{t('admin.tabs.reports')}</Heading>
-          <AdminReports client:visible lang={Astro.locals.locale || 'en'} />
-        </Card>
-      </section>
-
-      <!-- SRD content: overlay and pictures (plan 20261214_plan_content_images_and_srd_editing.md) -->
-      <section id="tab-srd" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="srd" hidden>
-        <Card padding="lg">
-          <Heading tagName="h2" tagSize="h4" class="mb-4">{t('admin.tabs.srd')}</Heading>
-          <AdminSrdContent client:visible lang={Astro.locals.locale || 'en'} />
-        </Card>
-      </section>
-
-      <!-- Tab 1: System Settings & Killswitches -->
-      <section id="tab-system" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="system" hidden>
-        <Card padding="lg">
-          <form id="system-settings-form" class="space-y-6">
-            <div class="space-y-1">
-              <Heading tagName="h2" tagSize="h3" variant="gold">
-                {t('admin.systemSection.heading')}
-              </Heading>
-              <p class="text-xs text-fg-muted font-sans">
-                {t('admin.systemSection.description')}
-              </p>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-              <!-- Maintenance Mode -->
-              <div class="p-4 rounded-xl bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] space-y-3">
-                <div class="flex items-start justify-between gap-4">
-                  <div class="space-y-1">
-                    <span class="text-sm font-serif font-bold text-fg flex items-center gap-2">
-                      <span>{t('admin.systemSection.maintenanceModeLabel')}</span>
-                    </span>
-                    <p class="text-xs text-fg-muted leading-relaxed">
-                      {t('admin.systemSection.maintenanceModeDesc')}
-                    </p>
-                  </div>
-                  <Toggle
-                    name="maintenance_mode"
-                    checked={settings.maintenance_mode}
-                    variant="gold"
-                    size="md"
-                  />
-                </div>
-              </div>
-
-              <!-- Open Registration -->
-              <div class="p-4 rounded-xl bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] space-y-3">
-                <div class="flex items-start justify-between gap-4">
-                  <div class="space-y-1">
-                    <span class="text-sm font-serif font-bold text-fg flex items-center gap-2">
-                      <span>{t('admin.systemSection.registrationOpenLabel')}</span>
-                    </span>
-                    <p class="text-xs text-fg-muted leading-relaxed">
-                      {t('admin.systemSection.registrationOpenDesc')}
-                    </p>
-                  </div>
-                  <Toggle
-                    name="registration_open"
-                    checked={settings.registration_open}
-                    variant="default"
-                    size="md"
-                  />
-                </div>
-              </div>
-
-              <!-- Global Auth Enabled -->
-              <div class="p-4 rounded-xl bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] space-y-3">
-                <div class="flex items-start justify-between gap-4">
-                  <div class="space-y-1">
-                    <span class="text-sm font-serif font-bold text-fg flex items-center gap-2">
-                      <span>{t('admin.systemSection.authEnabledLabel')}</span>
-                    </span>
-                    <p class="text-xs text-fg-muted leading-relaxed">
-                      {t('admin.systemSection.authEnabledDesc')}
-                    </p>
-                  </div>
-                  <Toggle
-                    name="auth_enabled"
-                    checked={settings.auth_enabled}
-                    variant="default"
-                    size="md"
-                  />
-                </div>
-              </div>
-
-              <!-- Password Auth Allowed -->
-              <div class="p-4 rounded-xl bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] space-y-3">
-                <div class="flex items-start justify-between gap-4">
-                  <div class="space-y-1">
-                    <span class="text-sm font-serif font-bold text-fg flex items-center gap-2">
-                      <span>{t('admin.systemSection.passwordAuthLabel')}</span>
-                    </span>
-                    <p class="text-xs text-fg-muted leading-relaxed">
-                      {t('admin.systemSection.passwordAuthDesc')}
-                    </p>
-                  </div>
-                  <Toggle
-                    name="password_auth_allowed"
-                    checked={settings.password_auth_allowed}
-                    variant="default"
-                    size="md"
-                  />
-                </div>
-              </div>
-
-              <!-- MFA Enforced Globally -->
-              <div class="p-4 rounded-xl bg-[var(--realm-bg-canvas)] border border-[var(--realm-border-subtle)] space-y-3 md:col-span-2">
-                <div class="flex items-start justify-between gap-4">
-                  <div class="space-y-1">
-                    <span class="text-sm font-serif font-bold text-fg flex items-center gap-2">
-                      <span>{t('admin.systemSection.mfaEnforcedLabel')}</span>
-                    </span>
-                    <p class="text-xs text-fg-muted leading-relaxed">
-                      {t('admin.systemSection.mfaEnforcedDesc')}
-                    </p>
-                  </div>
-                  <Toggle
-                    name="mfa_enforced_globally"
-                    checked={settings.mfa_enforced_globally}
-                    variant="gold"
-                    size="md"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <!-- Maintenance Message -->
-            <div class="space-y-2">
-              <Input
-                name="maintenance_message"
-                label={t('admin.systemSection.maintenanceMsgLabel')}
-                placeholder={t('admin.systemSection.maintenanceMsgPlaceholder')}
-                value={settings.maintenance_message || ''}
-              />
-            </div>
-
-            <div class="pt-2 flex justify-end">
-              <Button
-                type="submit"
-                variant="primary"
-                size="md"
-                id="btn-save-settings"
-              >
-                <span>{t('admin.systemSection.saveSettingsBtn')}</span>
-              </Button>
-            </div>
-          </form>
-        </Card>
-      </section>
-
-      <!-- Tab: Platform Limits (quotas and ownership) -->
-      <section id="tab-limits" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="limits" hidden>
-        <Card padding="lg">
-          <form id="plan-limits-form" class="space-y-6" novalidate>
-            <div class="space-y-1">
-              <Heading tagName="h2" tagSize="h3" variant="gold">
-                {t('admin.limitsSection.heading')}
-              </Heading>
-              <p class="text-xs text-fg-muted font-sans">
-                {t('admin.limitsSection.description')}
-              </p>
-            </div>
-
-            {limitFields.length === 0 ? (
-              <Alert tone="warning">{t('admin.limitsSection.unavailable')}</Alert>
-            ) : (
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {limitFields.map((field) => (
-                  <div class="p-4 rounded-xl bg-canvas border border-line-subtle">
-                    <Input
-                      name={field.key}
-                      type="number"
-                      label={t(`admin.limitsSection.fields.${field.key}`)}
-                      hint={t(field.unit === 'mb' ? 'admin.limitsSection.rangeMb' : 'admin.limitsSection.rangeCount', {
-                        min: field.min,
-                        max: field.max,
-                      })}
-                      value={String(field.value)}
-                      min={field.min}
-                      max={field.max}
-                      step="1"
-                      required
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <Alert tone="info">{t('admin.limitsSection.lowerNote')}</Alert>
-
-            <div class="pt-2 flex justify-end">
-              <Button type="submit" variant="primary" size="md" id="btn-save-limits" disabled={limitFields.length === 0}>
-                <span>{t('admin.limitsSection.saveBtn')}</span>
-              </Button>
-            </div>
-          </form>
-        </Card>
-      </section>
-
-      <!-- Tab 2: User Moderation -->
-      <section id="tab-users" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="users" hidden>
-        <Card padding="lg">
-          <div class="space-y-6">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div class="space-y-1">
-                <Heading tagName="h2" tagSize="h3" variant="gold">
-                  {t('admin.usersSection.heading')}
-                </Heading>
-                <p class="text-xs text-fg-muted font-sans">
-                  {t('admin.usersSection.description')}
-                </p>
-              </div>
-            </div>
-
-            <AdminUsers client:visible users={userRows} currentUserId={user.id} labels={adminLabels} />
-          </div>
-        </Card>
-      </section>
-
-      <!-- Tab 3: Campaigns & Quotas (Zero-Knowledge) -->
-      <section id="tab-campaigns" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="campaigns" hidden>
-        <Card padding="lg">
-          <div class="space-y-6">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div class="space-y-1">
-                <Heading tagName="h2" tagSize="h3" variant="gold">
-                  {t('admin.campaignsSection.heading')}
-                </Heading>
-                <p class="text-xs text-fg-muted font-sans">
-                  {t('admin.campaignsSection.description')}
-                </p>
-              </div>
-            </div>
-
-            <!-- Zero-knowledge privacy notice -->
-            <Alert tone="warning" class="text-xs leading-relaxed">
-              <strong>{t('admin.messages.privacyTitle')}</strong> {t('admin.messages.privacyText')}
-            </Alert>
-
-            <AdminCampaigns client:visible campaigns={campaignRows} seatLimit={seatLimit} locale={Astro.locals.locale ?? 'en'} labels={adminLabels} />
-          </div>
-        </Card>
-      </section>
-
-      <!-- Tab: Release notes -->
-      <section id="tab-releases" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="releases" hidden>
-        <Heading tagName="h2" tagSize="h3" variant="gold">{t('versions.notes.heading')}</Heading>
-        <AdminReleaseNotes client:visible lang={Astro.locals.locale || 'en'} />
-      </section>
-
-      <!-- Tab: Versions of the application and its parts -->
-      <section id="tab-versions" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="versions" hidden>
-        <AdminVersions />
-      </section>
-
-      <!-- Tab 4: Audit Log Chronicle -->
-      <section id="tab-audit" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="audit" hidden>
-        <Card padding="lg">
-          <div class="space-y-6">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div class="space-y-1">
-                <Heading tagName="h2" tagSize="h3" variant="gold">
-                  {t('admin.auditSection.heading')}
-                </Heading>
-                <p class="text-xs text-fg-muted font-sans">
-                  {t('admin.auditSection.description')}
-                </p>
-              </div>
-
-              <!-- Filter Selector -->
-              <div class="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  class="audit-filter-btn px-2.5 py-1 rounded text-2xs font-sans font-semibold bg-warning-surface text-warning border border-warning-line cursor-pointer"
-                  data-filter="all"
-                >
-                  {t('admin.auditSection.filterAll')}
-                </button>
-                <button
-                  type="button"
-                  class="audit-filter-btn px-2.5 py-1 rounded text-2xs font-sans font-semibold text-fg-muted hover:text-fg cursor-pointer"
-                  data-filter="user"
-                >
-                  {t('admin.auditSection.filterUser')}
-                </button>
-                <button
-                  type="button"
-                  class="audit-filter-btn px-2.5 py-1 rounded text-2xs font-sans font-semibold text-fg-muted hover:text-fg cursor-pointer"
-                  data-filter="campaign"
-                >
-                  {t('admin.auditSection.filterCampaign')}
-                </button>
-                <button
-                  type="button"
-                  class="audit-filter-btn px-2.5 py-1 rounded text-2xs font-sans font-semibold text-fg-muted hover:text-fg cursor-pointer"
-                  data-filter="system"
-                >
-                  {t('admin.auditSection.filterSystem')}
-                </button>
-              </div>
-            </div>
-
-            <!-- Audit Log Table -->
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-xs text-fg-secondary font-sans">
-                <thead class="text-2xs uppercase tracking-wider text-fg-muted border-b border-[var(--realm-border-subtle)] font-sans font-bold">
-                  <tr>
-                    <th class="py-2.5 px-3">{t('admin.auditSection.colTimestamp')}</th>
-                    <th class="py-2.5 px-3">{t('admin.auditSection.colAdmin')}</th>
-                    <th class="py-2.5 px-3">{t('admin.auditSection.colAction')}</th>
-                    <th class="py-2.5 px-3">{t('admin.auditSection.colTarget')}</th>
-                    <th class="py-2.5 px-3">{t('admin.auditSection.colDetails')}</th>
-                  </tr>
-                </thead>
-                <tbody id="audit-table-body" class="divide-y divide-[var(--realm-border-subtle)] font-mono text-2xs">
-                  {auditLogs.map((log) => (
-                    <tr class="audit-row hover:bg-[var(--realm-bg-card-hover)] transition-colors" data-target-type={log.target_type}>
-                      <td class="py-2.5 px-3 text-fg-muted whitespace-nowrap">
-                        {new Date(log.created_at).toLocaleString(Astro.locals.locale)}
-                      </td>
-                      <td class="py-2.5 px-3 text-warning font-bold whitespace-nowrap">
-                        {log.admin_name}
-                      </td>
-                      <td class="py-2.5 px-3 whitespace-nowrap">
-                        <Tag variant="gold">
-                          {log.action}
-                        </Tag>
-                      </td>
-                      <td class="py-2.5 px-3 text-fg-secondary whitespace-nowrap">
-                        <span class="capitalize text-fg-muted">{log.target_type}:</span> {log.target_id || '-'}
-                      </td>
-                      <td class="py-2.5 px-3 text-fg-muted max-w-xs truncate">
-                        {JSON.stringify(log.metadata)}
-                      </td>
-                    </tr>
-                  ))}
-                  {auditLogs.length === 0 && (
-                    <tr>
-                      <td colspan="5" class="py-8 text-center text-fg-faint font-sans">
-                        {t('admin.auditSection.emptyLogsDesc')}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </Card>
-      </section>
-      </div>
+        {overview && <AdminOverview overview={overview} settings={settings} seatLimit={planLimits?.max_campaign_seats ?? null} />}
+        {tab === 'users' && (users ? <AdminUsers client:load users={users} total={userCount} currentUserId={user.id} lang={locale} /> : <Alert tone="danger">{t('api.admin.loadFailed')}</Alert>)}
+        {tab === 'invites' && <RegistrationInvites client:load lang={locale} registrationOpen={settings.registration_open} />}
+        {tab === 'campaigns' && (campaigns ? <AdminCampaigns client:load campaigns={campaigns} total={campaignCount} seatLimit={planLimits?.max_campaign_seats ?? 0} lang={locale} /> : <Alert tone="danger">{t('api.admin.loadFailed')}</Alert>)}
+        {tab === 'reports' && <AdminReports client:load lang={locale} />}
+        {tab === 'srd' && <AdminSrdContent client:load lang={locale} />}
+        {tab === 'releases' && <AdminReleaseNotes client:load lang={locale} />}
+        {tab === 'versions' && <AdminVersions />}
+        {tab === 'system' && <AdminSystem client:load settings={settings} message={settings.maintenance_message ?? ''} lang={locale} />}
+        {tab === 'limits' && (planLimits ? <AdminLimits client:load limits={formLimits(planLimits)} lang={locale} /> : <Alert tone="danger">{t('admin.limitsSection.unavailable')}</Alert>)}
+        {tab === 'audit' && <AdminAudit client:load first={audit} lang={locale} />}
       </div>
     </main>
   </div>
 </Layout>
-
-<script>
-    import { apiFetch } from '../lib/api/request';
-  import { formatMessage } from '../lib/ui/format';
-  import { showToast as showRealmToast } from '../lib/ui/toast';
-  import { setupTabs, switchTab } from '../lib/ui/tabs';
-  import { readAnswer } from '../lib/api/client';
-
-  function setupAdminDashboard() {
-    const root = document.querySelector<HTMLElement>('[data-admin-root]');
-    if (!root) return;
-    const strings: Record<string, string> = JSON.parse(root.dataset.i18n || '{}');
-    const msg = (key: string, params?: Record<string, string | number>) => formatMessage(strings[key] ?? key, params);
-
-    // 1. Toast
-    const showToast = (message: string, isError = false) => showRealmToast(message, isError ? 'danger' : 'success');
-
-    // 2. Tabs (tab bar + shortcut buttons on the metrics page)
-    const selectTab = (tabId: string | null) => {
-      if (tabId) switchTab(root, tabId);
-    };
-    setupTabs(root);
-    root.querySelectorAll<HTMLElement>('.admin-tab-shortcut').forEach((button) => {
-      button.addEventListener('click', () => selectTab(button.dataset.targetTab ?? null));
-    });
-
-    // Check URL search parameters for initial tab (e.g. ?tab=campaigns or ?tab=system)
-    const urlParams = new URLSearchParams(window.location.search);
-    const initialTab = urlParams.get('tab');
-    if (initialTab && document.getElementById(`tab-${initialTab}`)) {
-      selectTab(initialTab);
-    }
-
-    // 3. System Settings Form Submit
-    const settingsForm = document.getElementById('system-settings-form') as HTMLFormElement | null;
-    const saveBtn = document.getElementById('btn-save-settings') as HTMLButtonElement | null;
-
-    if (settingsForm) {
-      settingsForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (saveBtn) saveBtn.disabled = true;
-
-        const formData = new FormData(settingsForm);
-        const payload = {
-          maintenance_mode: formData.get('maintenance_mode') === 'on',
-          registration_open: formData.get('registration_open') === 'on',
-          auth_enabled: formData.get('auth_enabled') === 'on',
-          password_auth_allowed: formData.get('password_auth_allowed') === 'on',
-          mfa_enforced_globally: formData.get('mfa_enforced_globally') === 'on',
-          maintenance_message: formData.get('maintenance_message')?.toString() || '',
-        };
-
-        try {
-          const res = await apiFetch('/api/admin/settings', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-          });
-          const data = await readAnswer(res);
-
-          if (!res.ok || data.text('error')) {
-            showToast(data.text('message') ?? msg('settingsError'), true);
-          } else {
-            showToast(msg('settingsSaved'));
-          }
-        } catch {
-          showToast(msg('networkError'), true);
-        } finally {
-          if (saveBtn) saveBtn.disabled = false;
-        }
-      });
-    }
-
-    // 3b. Platform limits form
-    const limitsForm = document.getElementById('plan-limits-form') as HTMLFormElement | null;
-    const limitsBtn = document.getElementById('btn-save-limits') as HTMLButtonElement | null;
-    limitsForm?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (limitsBtn) limitsBtn.disabled = true;
-      const payload = Object.fromEntries(
-        [...new FormData(limitsForm).entries()].map(([key, value]) => [key, Number(value)])
-      );
-      try {
-        const res = await apiFetch('/api/admin/plan-limits', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        const data = await readAnswer(res);
-        if (res.ok && data.flag('success')) {
-          showToast(msg('limitsSaved'));
-        } else if (data.text('error') === 'invalidLimits') {
-          const field = data.text('field');
-          const input = field ? limitsForm.elements.namedItem(field) : null;
-          if (input instanceof HTMLInputElement) input.focus();
-          showToast(msg('limitsInvalid'), true);
-        } else {
-          showToast(msg('limitsError'), true);
-        }
-      } catch {
-        showToast(msg('networkError'), true);
-      } finally {
-        if (limitsBtn) limitsBtn.disabled = false;
-      }
-    });
-
-    // 4. Audit Log Category Filter
-    const auditFilterBtns = document.querySelectorAll<HTMLButtonElement>('.audit-filter-btn');
-    auditFilterBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const filter = btn.getAttribute('data-filter');
-
-        auditFilterBtns.forEach((b) => {
-          b.className = 'audit-filter-btn px-2.5 py-1 rounded text-2xs font-serif font-semibold text-fg-muted hover:text-fg cursor-pointer';
-        });
-        btn.className = 'audit-filter-btn px-2.5 py-1 rounded text-2xs font-serif font-semibold bg-warning-surface text-warning border border-warning-line cursor-pointer';
-
-        const rows = document.querySelectorAll<HTMLElement>('.audit-row');
-        rows.forEach((row) => {
-          const targetType = row.getAttribute('data-target-type');
-          if (filter === 'all' || targetType === filter) {
-            row.classList.remove('hidden');
-          } else {
-            row.classList.add('hidden');
-          }
-        });
-      });
-    });
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', setupAdminDashboard);
-  } else {
-    setupAdminDashboard();
-  }
-</script>
