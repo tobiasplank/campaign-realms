@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALBUM_LIMITS, albumOf, movedTo, NO_ALBUMS, parseAlbums, renamed, searched, sorted, withAlbum, withoutAlbum, withoutPictures } from '../albums';
+import { ALBUM_LIMITS, albumOf, beside, movedTo, NO_ALBUMS, parseAlbums, renamed, searched, sorted, withAlbum, withoutAlbum, withoutPictures } from '../albums';
 import type { ScenePicturePayload } from '../piece';
 import { shares } from '../space';
 
@@ -60,6 +60,13 @@ describe('looking at albums', () => {
     const { albums: placed, loose } = sorted(albums, pictures);
     expect(placed[0]?.pictures.map((entry) => entry.id)).toEqual([id(2), id(1)]);
     expect(loose.map((entry) => entry.id)).toEqual([id(3)]);
+  });
+  it('leafs from the picture shown, and starts with the first', () => {
+    const ids = [id(2), id(1), id(3)];
+    expect(beside(ids, id(1))).toEqual({ previous: id(2), next: id(3) });
+    expect([beside(ids, null), beside(ids, id(9))]).toEqual([{ previous: null, next: id(2) }, { previous: null, next: id(2) }]);
+    expect(beside(ids, id(3)).next).toBeNull();
+    expect(beside([], null)).toEqual({ previous: null, next: null });
   });
   it('finds names, lines, notes and albums', () => {
     const places = sorted(albums, pictures);
