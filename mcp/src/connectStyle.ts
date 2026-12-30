@@ -12,18 +12,24 @@ import scene from '../../public/art/banner-mountains-2000.avif?inline';
 import scenePhone from '../../public/art/banner-mountains-phone-880.avif?inline';
 import stroke from '../../src/styles/paint/stroke0.webp?inline';
 import oil from '../../src/styles/paint/oil.webp?inline';
-import { THEME_SEEDS, themeColors, themeDeclarations } from '../../src/lib/themeColors';
+import { DEFAULT_THEME, sealTones } from '../../src/lib/brand/colors';
+import { seedColors, THEME_SEEDS, themeDeclarations, type ThemeMode } from '../../src/lib/themeColors';
 
 const face = (family: string, source: string, weight: string): string => `@font-face{font-family:'${family}';src:url("${source}") format('woff2');font-weight:${weight};font-display:block}`;
 
-const { base, accent, accentLight } = THEME_SEEDS['deep-forest'];
+const seed = THEME_SEEDS[DEFAULT_THEME];
+/** The theme's colors and its seal */
+const colors = (mode: ThemeMode): string => {
+  const { wax, shade, shine, mark } = sealTones(seed[mode].seal);
+  return `${themeDeclarations(seedColors(seed, mode))};--wax:${wax};--wax-shade:${shade};--wax-shine:${shine};--wax-mark:${mark}`;
+};
 /** `share` percent of the ground, over the painting */
 const veil = (share: number): string => `color-mix(in srgb,var(--realm-ground) ${share}%,transparent)`;
 
 /* `.places` is a cell wider than its six: room for the caret, or the first digit would scroll away */
 export const CONNECT_STYLE = `${face('Realm Heading', garamond, '400 800')}${face('Realm Text', text, '100 600')}${face('Realm Text', textBold, '700')}
-:root{color-scheme:light;${themeDeclarations(themeColors(base, accentLight, 'light'))};--surface:#3024121a;--wax:#4d7c47;--wax-shade:#284a24;--wax-shine:#76a86f;--wax-mark:#f8ecd0}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;${themeDeclarations(themeColors(base, accent, 'dark'))};--surface:#fff8e81a}}
+:root{color-scheme:light;${colors('light')};--surface:#3024121a}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;${colors('dark')};--surface:#fff8e81a}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--realm-ground);color:var(--realm-ink);font:500 1.125rem/1.45 'Realm Text',system-ui,sans-serif}
 .scene{position:absolute;z-index:-1;inset:0 0 auto;height:19rem;background:linear-gradient(180deg,${veil(72)} 0,${veil(14)} 20%,${veil(36)} 38%,${veil(72)} 52%,${veil(86)} 66%,var(--realm-ground) 97%),url("${scenePhone}") 66% 45%/cover}
