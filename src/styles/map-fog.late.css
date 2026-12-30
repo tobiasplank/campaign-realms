@@ -61,7 +61,7 @@
 }
 
 .realm-fog-tool:focus-visible {
-  outline: 3px solid var(--realm-focus-ring);
+  outline: 3px solid var(--realm-border-accent-strong);
   outline-offset: 1px;
 }
 
