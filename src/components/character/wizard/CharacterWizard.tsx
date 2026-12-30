@@ -17,6 +17,7 @@
  *   points; the DM approval follows in phase 8.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { later } from '../../base/Later';
 import Toggle from '../../base/Toggle';
 import { wizardSearch } from '../../base/wizard/WizardSearch';
 import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
@@ -25,7 +26,6 @@ import type { WizardStep } from '../../base/wizard/types';
 import { saveFailure } from './saveFailure';
 import CharacterSheetView from '../CharacterSheetView';
 import { createRulesLabels, type RulesLabels } from '../labels';
-import { StepDetails } from './StepDetails';
 import type { CharacterDraft, PlayerOnly, StepProps } from './types';
 import { type Locale } from '../../../i18n';
 import '../../../i18n/parts/advancing';
@@ -37,6 +37,7 @@ import '../../../i18n/parts/characters';
 import '../../../i18n/parts/identity';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
+import { whenIdle } from '../../../lib/ui/whenIdle';
 import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CharacterRecord, WizardCampaign } from '../../../lib/characters/wire';
@@ -71,6 +72,8 @@ import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choi
 import { isComplete, validateCharacterBuild } from '../../../lib/rules/srd521/validate';
 import { createEmptyBuild } from '../../../lib/rules/srd521/index';
 import { isEmptyProfile, parseCharacterProfile, parseCharacterSheet, SECTION_VERSION, STORY_FIELDS, type StoryField } from '../../../lib/rules/srd521/parse';
+
+const StepDetails = later(() => import('./StepDetails'), { spinner: true });
 
 const AUTOSAVE_INTERVAL_MS = 2000;
 
@@ -176,6 +179,7 @@ export function Editor({
   cancelHref: string;
 }) {
   const t = dictionary.characterWizard;
+  useEffect(() => whenIdle(StepDetails.preload), []);
   const [data, setData] = useState<CharacterDraft>(initial);
   const { points: allowed, unknown: allowedUnknown } = useAllowances();
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content, data.references), [dictionary, lang, content, data.references]);

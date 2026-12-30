@@ -38,7 +38,7 @@ import {
 } from './StepContent';
 import StepAbilities from './StepAbilities';
 import { ChoiceHead } from './choice';
-import { StepAlignment } from './StepDetails';
+import { StepAlignment } from './alignment';
 import type { CharacterDraft, StepProps } from './types';
 
 export interface BuildStepsOptions {

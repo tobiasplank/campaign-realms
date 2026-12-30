@@ -247,7 +247,7 @@ export function StepClass(props: StepClassProps) {
             </div>
           )}
           <p className="text-sm text-fg-secondary">
-            {hitPoints !== undefined
+            {hitPoints !== undefined && (build.hitPoints.method === 'average' || build.hitPoints.rolls.length > 0)
               ? formatMessage(t.classStep.hitPointsTotal, { points: hitPoints })
               : mixedDice
                 ? formatMessage(t.classStep.hitPointsTextMulti, { values: averages })

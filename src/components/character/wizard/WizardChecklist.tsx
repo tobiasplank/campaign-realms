@@ -37,7 +37,8 @@ export function taskText({ task }: WizardTask, labels: RulesLabels, dictionary: 
 
 export default function OpenTasks({ items, stepLabels, labels, dictionary, goTo }: ChecklistProps) {
   const t = dictionary.characterWizard.checklist;
-  const rows = items.filter(({ state }) => state !== 'done');
+  // The same words for the same step stand once
+  const rows = [...new Map(items.filter(({ state }) => state !== 'done').map((item) => [`${item.step}|${item.state}|${taskText(item, labels, dictionary)}`, item])).values()];
   return (
     <section aria-label={t.title} className="space-y-1">
       <h3 className="font-serif text-lg font-medium text-heading">{rows.some(({ state }) => state === 'open') ? t.title : t.allDone}</h3>

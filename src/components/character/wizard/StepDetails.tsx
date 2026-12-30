@@ -6,51 +6,18 @@
  * no such step, choose the alignment in one of its own.
  */
 import { useId, useState } from 'react';
-import Button from '../../base/Button';
 import Icon from '../../base/Icon';
 import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
-import { ALIGNMENTS } from '../../../lib/rules/srd521/types';
 import { LIFESTYLES, LIMITS, PROFILE_FIELDS, STORY_FIELDS, type CharacterProfile, type Lifestyle } from '../../../lib/rules/srd521/parse';
-import { chooseByArrow } from '../../../lib/ui/choice-group';
+import { AlignmentChoice } from './alignment';
 import { ChoiceHead } from './choice';
 import PortraitChoice from './PortraitChoice';
 import type { StepProps } from './types';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../styles/choice.css';
-
-function AlignmentChoice({ data, update, dictionary, t }: Pick<StepProps, 'data' | 'update' | 'dictionary' | 't'>) {
-  const names = dictionary.rules.alignments;
-  const { alignment: chosen } = data.build;
-  return (
-    <div className="space-y-1">
-      <div role="radiogroup" aria-label={t.alignmentStep.title} className="realm-surface realm-choice-nine">
-        {ALIGNMENTS.map((alignment) => (
-          <button key={alignment} type="button" role="radio" aria-checked={chosen === alignment} onClick={() => update({ build: { ...data.build, alignment } })} onKeyDown={chooseByArrow}>
-            <span className={chosen === alignment ? 'realm-chosen' : undefined}>{names[alignment]}</span>
-          </button>
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-x-4">
-        <p className="text-xs text-fg-secondary">{t.alignmentStep.hint}</p>
-        <Button size="sm" aria-pressed={chosen === null} disabled={chosen === null} onClick={() => update({ build: { ...data.build, alignment: null } })}>
-          {names.none}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-export function StepAlignment(props: StepProps) {
-  return (
-    <div className="space-y-6">
-      <WizardStepHeader title={props.t.alignmentStep.title} />
-      <AlignmentChoice {...props} />
-    </div>
-  );
-}
 
 /** A part of the story as a row: its beginning, or a plus while nothing stands there; it opens to write in */
 function StoryRow({ label, value, onChange, maxLength }: { label: string; value: string; onChange: (value: string) => void; maxLength: number }) {
@@ -70,7 +37,7 @@ function StoryRow({ label, value, onChange, maxLength }: { label: string; value:
   );
 }
 
-export function StepDetails(props: StepProps) {
+export default function StepDetails(props: StepProps) {
   const { data, update, dictionary, t: tw, playerOnly } = props;
   const t = tw.detailsStep;
   const storyHidden = playerOnly?.story;
