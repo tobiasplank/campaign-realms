@@ -11,6 +11,7 @@ import Button from '../../base/Button';
 import { useWikiImage } from '../../codex/useWikiImage';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { PictureDraft } from '../../../lib/campaign/partySaving';
+import '../../../i18n/parts/imageUpload';
 
 // Loaded when they are shown (fix plan S8)
 const ImageCropEditor = later(() => import('../../base/ImageCropEditor'), { spinner: true });
