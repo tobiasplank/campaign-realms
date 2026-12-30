@@ -81,8 +81,8 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
     return [labels.pick(slot, value, resolved), ...names, ...lines];
   };
   // Choices that were complete when the step opened, until their others are asked for
-  const [settled, setSettled] = useState<ReadonlySet<string>>(() => new Set(slots.filter((slot) => !isSlotOpen(slot, resolved.picks)).map(({ id }) => id)));
-  const unfold = (id: string) => setSettled((before) => new Set([...before].filter((other) => other !== id)));
+  const [settled, setSettled] = useState<ReadonlyMap<string, readonly string[]>>(() => new Map(slots.filter((slot) => !isSlotOpen(slot, resolved.picks)).map(({ id }) => [id, resolved.picks.get(id) ?? []])));
+  const unfold = (id: string) => setSettled((before) => new Map([...before].filter(([other]) => other !== id)));
   const taken = useMemo(() => takenOptions(resolved, content), [resolved, content]);
   const detailText = detail ? details(detail.slot, detail.value) : undefined;
   const detailKind = detail ? (detail.slot.kind === 'feat' ? 'feat' : detail.slot.kind === 'subclass' ? 'subclass' : detail.slot.kind === 'cantrip' || detail.slot.kind === 'spell' ? 'spell' : null) : null;
@@ -240,9 +240,11 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
         }
 
         const picture = optionPictures(pictured, content, pictureKindOf(slot), slot.options);
-        // What was chosen when the step opened stands alone; the others come on request
-        const folded = settled.has(slot.id) && !filter.active && picks.length > 0 && shownOptions.length > picks.length + (single ? 3 : 14);
-        const listed = folded ? shownOptions.filter((value) => picks.includes(value)) : shownOptions;
+        // What was chosen when the step opened stands alone, also once it is given up; the others come on request
+        const before = settled.get(slot.id) ?? [];
+        const stays = shownOptions.filter((value) => picks.includes(value) || before.includes(value));
+        const folded = before.length > 0 && !filter.active && shownOptions.length > stays.length + (single ? 3 : 14);
+        const listed = folded ? stays : shownOptions;
         const others = folded && (
           <div className="text-center">
             <Button onClick={() => unfold(slot.id)}>{t.choices.others}</Button>

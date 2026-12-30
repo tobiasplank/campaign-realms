@@ -513,3 +513,114 @@
   font-size: 3rem;
   mask: var(--realm-picture-edge);
 }
+
+/* --- Premade characters ----------------------------------------------------- */
+@media (max-width: 63.99rem) {
+  .realm-premade__line.realm-chosen {
+    text-decoration: none;
+  }
+
+  .realm-premade__line.realm-chosen::after {
+    display: none;
+  }
+}
+
+.realm-premade__list {
+  padding-inline: 0.75rem;
+}
+
+.realm-premade__entry {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  padding-block: 0.75rem;
+  color: var(--realm-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.realm-premade__entry:focus-visible {
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: 2px;
+  border-radius: 0.375rem;
+}
+
+.realm-premade__entry:hover {
+  color: var(--realm-action-hover);
+}
+
+.realm-premade__entry .realm-art {
+  flex-shrink: 0;
+  width: 5.25rem;
+  aspect-ratio: 8 / 9;
+  border: 0;
+  mask: var(--realm-picture-edge);
+}
+
+.realm-premade__line,
+.realm-premade__summary {
+  display: block;
+  color: var(--realm-ink);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+}
+
+.realm-premade__summary {
+  margin-top: 0.125rem;
+  color: var(--realm-ink-soft);
+}
+
+.realm-premade__open {
+  flex-shrink: 0;
+  color: var(--realm-ink-soft);
+}
+
+.realm-premade__detail {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .realm-premade {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 21rem);
+    gap: 2.5rem;
+    align-items: start;
+  }
+
+  .realm-premade__list.realm-surface {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.5rem;
+    padding: 0;
+    border-image: none;
+    background: none;
+  }
+
+  .realm-premade__list > li::before,
+  .realm-premade__summary,
+  .realm-premade__open {
+    display: none;
+  }
+
+  .realm-premade__entry {
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0;
+    text-align: center;
+  }
+
+  .realm-premade__entry .realm-art {
+    width: 100%;
+    aspect-ratio: 8 / 7;
+  }
+
+  .realm-premade__line.realm-chosen {
+    padding-bottom: 0.5rem;
+  }
+
+  .realm-premade__detail {
+    display: grid;
+    gap: 1.25rem;
+  }
+}

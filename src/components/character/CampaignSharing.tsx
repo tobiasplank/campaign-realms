@@ -137,25 +137,36 @@ export default function CampaignSharing({ record, identity, campaign, beforeChan
   ];
 
   return (
-    <section className="realm-surface space-y-4 px-5 py-4">
-      <div className="space-y-1">
-        <h2 className="font-serif text-xl font-medium text-heading">{formatMessage(labels.heading, { campaign: campaign.title })}</h2>
-        <p className="text-sm text-fg-secondary">{labels.text}</p>
-      </div>
-      {toggles.map(({ share, ...text }) => {
-        const key = shareKey(share);
-        const missing = !record.sections[share.section];
-        return (
-          <Toggle
-            key={key}
-            checked={isShared(share)}
-            disabled={busy !== null || missing}
-            label={text.label}
-            description={busy === key ? labels.saving : missing ? labels.noStory : text.hint}
-            onChange={(on) => void change(share, on)}
-          />
-        );
-      })}
+    <section className="space-y-3" aria-label={formatMessage(labels.heading, { campaign: campaign.title })}>
+      <ul className="realm-surface realm-list-rule px-4">
+        {toggles.map(({ share, ...text }) => {
+          const key = shareKey(share);
+          const missing = !record.sections[share.section];
+          return (
+            <li key={key} className="py-3">
+              <Toggle
+                checked={isShared(share)}
+                disabled={busy !== null || missing}
+                label={text.label}
+                description={busy === key ? labels.saving : missing ? labels.noStory : text.hint}
+                onChange={(on) => void change(share, on)}
+              />
+            </li>
+          );
+        })}
+        {[
+          { label: labels.sheetForDm, hint: labels.sheetForDmHint },
+          { label: labels.card, hint: labels.cardHint },
+        ].map(({ label, hint }) => (
+          <li key={label} className="flex items-center justify-between gap-4 py-3">
+            <span className="min-w-0 space-y-0.5">
+              <span className="block text-sm font-semibold text-fg">{label}</span>
+              <span className="block text-xs text-fg-secondary">{hint}</span>
+            </span>
+            <Icon name="lock" className="mr-3 shrink-0 text-fg-secondary" />
+          </li>
+        ))}
+      </ul>
       {error && <Alert tone="danger">{error}</Alert>}
     </section>
   );

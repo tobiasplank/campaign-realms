@@ -291,7 +291,7 @@ export const texts: typeof english = {
     },
     sharingStep: {
       title: "Freigaben in der Kampagne",
-      text: "Lege fest, was die Mitglieder der Kampagne sehen dürfen. Eine Änderung speichert zuerst deine Bearbeitung.",
+      text: "Was andere in deiner Kampagne von diesem Charakter sehen. Eine Freigabe gilt sofort, offene Änderungen werden dabei mitgespeichert.",
     },
     summaryStep: {
       title: "Zusammenfassung",

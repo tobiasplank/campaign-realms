@@ -343,7 +343,10 @@ export const texts = {
     },
     sharing: {
       heading: "Sharing in {campaign}",
-      text: "All members see name, portrait, class and level. The DM roles always see the character sheet.",
+      sheetForDm: "Character sheet for DMs",
+      sheetForDmHint: "They can always open it",
+      card: "Name, portrait, class and level",
+      cardHint: "Everyone in the campaign always sees them",
       sheetForPlayers: "Character sheet visible to fellow players",
       sheetForPlayersHint: "Members without a DM role can open your full character sheet.",
       storyForDm: "Story visible to the DM",

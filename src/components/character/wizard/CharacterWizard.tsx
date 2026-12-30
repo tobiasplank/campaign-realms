@@ -550,6 +550,7 @@ export function Editor({
     <RollStreamProvider campaignId={campaignId} identity={identity} characterName={data.name.trim()} labels={dictionary.rollStream}>
     <Wizard
       title={forPlayer?.npc?.title ?? (initialStored ? t.editTitle : t.createTitle)}
+      subject={initialStored && !forPlayer?.npc ? data.name.trim() || undefined : undefined}
       subtitle={forPlayer?.npc?.subtitle ?? (campaign ? formatMessage(t.campaignContext.subtitle, { campaign: campaign.title }) : t.subtitle)}
       status={statusText}
       failure={failed}

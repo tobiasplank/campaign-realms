@@ -345,7 +345,10 @@ export const texts: typeof english = {
     },
     sharing: {
       heading: "Freigaben in {campaign}",
-      text: "Alle Mitglieder sehen Name, Porträt, Klasse und Stufe. Die DM-Rollen sehen immer den Charakterbogen.",
+      sheetForDm: "Charakterbogen für DMs",
+      sheetForDmHint: "Können ihn immer öffnen",
+      card: "Name, Porträt, Klasse und Stufe",
+      cardHint: "Sehen immer alle in der Kampagne",
       sheetForPlayers: "Charakterbogen für Mitspieler sichtbar",
       sheetForPlayersHint: "Mitglieder ohne DM-Rolle können deinen vollständigen Charakterbogen öffnen.",
       storyForDm: "Hintergrund für den DM sichtbar",

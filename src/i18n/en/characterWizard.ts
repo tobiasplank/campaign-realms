@@ -289,7 +289,7 @@ export const texts = {
     },
     sharingStep: {
       title: "Sharing in the campaign",
-      text: "Choose what the members of the campaign may see. Changing a share saves your edits first.",
+      text: "What others in your campaign see of this character. A share applies at once and saves your open changes with it.",
     },
     summaryStep: {
       title: "Summary",
