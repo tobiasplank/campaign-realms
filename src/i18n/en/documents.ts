@@ -140,6 +140,7 @@ export const texts = {
       brokenHint: "Its seal is already broken.",
       unreachable: "Nobody here can receive it right now.",
       moves: "It leaves {holders}.",
+      plainLost: "In the copies \"Plain text\" is not allowed for anyone yet. You can set it in each copy afterwards.",
       sender: "In the name of",
       senderHint: "Optional. The paper then says \"From\" and the name. Only NPCs everyone chosen already knows are offered.",
       senderSearch: "Search for an NPC",

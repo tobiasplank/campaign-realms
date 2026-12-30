@@ -31,6 +31,9 @@ export function seededRandom(seed: string): Random {
   };
 }
 
+/** What a page's losses follow from: a copy names its hidden passages anew and still loses the same words */
+export const scrawlSeed = (text: string): string => text.replace(/@\[veil:[^\]]*\]/gi, '@[veil]');
+
 const strokes = (length: number, random: Random): string => Array.from({ length }, () => STROKES[Math.floor(random() * STROKES.length)]).join('');
 const gap = (letters: number, random: Random): number => Math.min(6, Math.max(2, Math.round(letters * 0.45 + random() * 1.5)));
 

@@ -5,6 +5,7 @@ import Icon from '../../base/Icon';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapDrawing';
 import { deleteDrawing, type DraftDrawing } from '../../../lib/maps/drawing/drawings';
+import { hasWords } from '../../../lib/maps/overview';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import '../../../styles/maps.css';
@@ -13,11 +14,13 @@ interface DraftListProps {
   lang: Locale;
   campaignId: string;
   drafts: readonly DraftDrawing[];
+  /** What the search of the overview looks for */
+  query: string;
   onOpen: (id: string) => void;
   onDeleted: () => void;
 }
 
-export default function DraftList({ lang, campaignId, drafts, onOpen, onDeleted }: DraftListProps) {
+export default function DraftList({ lang, campaignId, drafts, query, onOpen, onDeleted }: DraftListProps) {
   const { drafts: t, setUp } = getTranslations(lang).mapDrawing;
   const { ask, bar } = useConfirmation(setUp.cancel);
   const remove = async (id: string, title: string) => {
@@ -30,6 +33,8 @@ export default function DraftList({ lang, campaignId, drafts, onOpen, onDeleted 
     }
     onDeleted();
   };
+  const found = drafts.filter(({ title }) => hasWords(title ?? t.unread, query, lang));
+  if (found.length === 0) return null;
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-baseline gap-x-3">
@@ -37,7 +42,7 @@ export default function DraftList({ lang, campaignId, drafts, onOpen, onDeleted 
         <p className="text-xs text-fg-secondary">{t.text}</p>
       </div>
       <ul className="realm-surface realm-list-rule max-w-3xl px-4">
-        {drafts.map(({ id, title }) => {
+        {found.map(({ id, title }) => {
           const name = title ?? t.unread;
           return (
             <li key={id} className="space-y-2 py-2">

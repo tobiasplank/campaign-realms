@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scrawl, scrawlSpoken, seededRandom, throughLines } from '../scrawl';
+import { scrawl, scrawlSeed, scrawlSpoken, seededRandom, throughLines } from '../scrawl';
 
 const PAGE = 'Wir treffen uns in der alten Mühle hinter Eichenfurt.\nBring das Kästchen mit, aber öffne es unter keinen Umständen! Der Schlüssel liegt unter dem dritten Mühlstein.';
 const read = (text: string) => scrawl(text, seededRandom(text));
@@ -8,6 +8,13 @@ describe('writing that must be deciphered', () => {
   it('loses the same words every time', () => {
     expect(read(PAGE)).toEqual(read(PAGE));
     expect(read(PAGE)).not.toEqual(read(`${PAGE} `.repeat(2)));
+  });
+
+  it('loses the same words in a copy, whose hidden passages have new ids', () => {
+    const page = (id: string) => `${PAGE} @[veil:${id}] ${PAGE}`;
+    const seed = scrawlSeed(page('01a2aace-154a-766c-9364-f6b83dd4e7d8'));
+    expect(scrawlSeed(page('01a2aace-154a-766c-9364-f6b83dd4e7d9'))).toBe(seed);
+    expect(scrawlSeed(page('x').replace('Mühle', 'Kate'))).not.toBe(seed);
   });
 
   it('never leaves a whole sentence, whatever the luck', () => {
