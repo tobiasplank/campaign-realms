@@ -17,8 +17,8 @@ import { RepairLinkContext } from './useRepairOffers';
 import { useInventoryLedger } from './useInventoryLedger';
 import CharacterSheetTabs from './sheet/CharacterSheetTabs';
 import { CharacterHeader, OwnerActions } from './CharacterHeader';
-import LevelUpNotice from './levelUp/LevelUpNotice';
-import { LEVEL_UP_EVENT } from '../../lib/characters/levelUpMoment';
+import type { LevelUpNoticeProps } from './levelUp/LevelUpNotice';
+import { LEVEL_UP_EVENT } from '../../lib/characters/levelUpEvent';
 import CoreStats from './sheet/CoreStats';
 import PortraitImage from './PortraitImage';
 import RekeyNotice from './RekeyNotice';
@@ -84,6 +84,8 @@ import { PlaySession, PlayableSheet, type PlaySessionValue } from '../play/Playa
 import { ownRebase } from '../play/ownPlayState';
 import type { PlayStateWriter } from '../play/usePlayState';
 import '../../styles/sheet.css';
+
+const LevelUpNotice = later<LevelUpNoticeProps>(() => import('./levelUp/LevelUpNotice'), { start: 'idle', event: LEVEL_UP_EVENT, failed: (props) => props.onMissing?.() });
 
 interface CharacterPageProps {
   lang: Locale;
@@ -153,6 +155,7 @@ function View({
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content, references), [dictionary, lang, content, references]);
   const [message, setMessage] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [busy, setBusy] = useState<'duplicate' | 'delete' | null>(null);
+  const levelUpAsked = useRef(false);
   // The record with the latest play state envelope: rekey and reshare re-encrypt every section
   const [liveRecord, setLiveRecord] = useState(record);
   // The owner grant of the play state comes with its first revision and is kept afterwards
@@ -413,7 +416,10 @@ function View({
             dictionary={dictionary}
             complete={record.status === 'complete'}
             levelUpHref={canLevelUp ? characterLevelUpPath(record.publicId) : null}
-            onLevelUp={() => window.dispatchEvent(new Event(LEVEL_UP_EVENT))}
+            onLevelUp={() => {
+              levelUpAsked.current = true;
+              window.dispatchEvent(new Event(LEVEL_UP_EVENT));
+            }}
             editHref={characterEditPath(record.publicId)}
             checkpointsHref={characterCheckpointsPath(record.publicId)}
             onDuplicate={() => void duplicate()}
@@ -450,6 +456,10 @@ function View({
         <LevelUpNotice
           characterId={record.id}
           waits={session !== null && session.fighting !== false}
+          // Whoever pressed the button gets to the wizard also without the celebration
+          onMissing={() => {
+            if (levelUpAsked.current) window.location.assign(characterLevelUpPath(record.publicId));
+          }}
           name={name}
           build={build}
           level={advancementRules.advancement === 'free' ? build.level + 1 : earned}

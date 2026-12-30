@@ -6,7 +6,8 @@
  * waits for the end. The celebration itself loads when it is shown.
  */
 import { useEffect, useState, type ComponentProps } from 'react';
-import { LEVEL_UP_EVENT, levelUpUnseen, markLevelUpSeen } from '../../../lib/characters/levelUpMoment';
+import { LEVEL_UP_EVENT } from '../../../lib/characters/levelUpEvent';
+import { levelUpUnseen, markLevelUpSeen } from '../../../lib/characters/levelUpMoment';
 import { later } from '../../base/Later';
 import type LevelUpMoment from './LevelUpMoment';
 
@@ -20,13 +21,15 @@ const LOOK_AGAIN_MS = 1500;
 /** Nobody types and no other dialog waits for an answer */
 const pageIsFree = () => !document.querySelector('dialog[open]') && !document.activeElement?.matches('input, textarea, select, [contenteditable="true"]');
 
-interface NoticeProps extends Omit<MomentProps, 'onClose' | 'onFailed'> {
+export interface LevelUpNoticeProps extends Omit<MomentProps, 'onClose' | 'onFailed'> {
   characterId: string;
   /** The character fights, or nobody knows yet whether it does */
   waits: boolean;
+  /** This part itself could not be loaded (CharacterPage.tsx) */
+  onMissing?: () => void;
 }
 
-export default function LevelUpNotice({ characterId, waits, earned, ...moment }: NoticeProps) {
+export default function LevelUpNotice({ characterId, waits, earned, onMissing: _onMissing, ...moment }: LevelUpNoticeProps) {
   const [open, setOpen] = useState<'by-itself' | 'asked' | null>(null);
   const { level, href } = moment;
 

@@ -9,7 +9,7 @@ vi.mock('react', async () => {
 vi.mock('../../../base/Later', () => ({ later: () => 'moment' }));
 
 const { default: LevelUpNotice } = await import('../LevelUpNotice');
-const { LEVEL_UP_EVENT } = await import('../../../../lib/characters/levelUpMoment');
+const { LEVEL_UP_EVENT } = await import('../../../../lib/characters/levelUpEvent');
 
 type Props = Parameters<typeof LevelUpNotice>[0];
 const stored = new Map<string, string>();

@@ -10,9 +10,6 @@ import { multiclassesOf } from '../rules/srd521/multiclass';
 import type { LocalizedText } from '../srd/content';
 import type { CharacterBuild, DerivedFeature } from '../rules/srd521/types';
 
-/** The page's own signal: somebody pressed a level up button */
-export const LEVEL_UP_EVENT = 'realm:level-up';
-
 export interface LevelUpNews {
   features: DerivedFeature[];
   /** Dice that grow with the level, such as Sneak Attack */
