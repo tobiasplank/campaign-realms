@@ -194,6 +194,7 @@ export const texts = {
     formats: {
       withWeekday: "{weekday}, {day} {month} {year}",
       withoutWeekday: "{day} {month} {year}",
+      dayMonth: "{day} {month}",
     },
   },
 };

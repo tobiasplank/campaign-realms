@@ -17,7 +17,7 @@ import '../../i18n/parts/world';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
-import { formatGameDate } from '../../lib/calendar';
+import { formatGameDay } from '../../lib/calendar';
 import type { OpenQuest, VeiledQuest } from '../../lib/quests';
 import { MAIN_CATEGORY, OPEN_QUEST_STATUSES, QUEST_ENDINGS, QUEST_LIMITS, QUEST_STATUSES, SIDE_CATEGORY, isReleased, questCategoryOf, questEnding, type QuestEnding, type QuestSettingsPayload } from '../../lib/quests/quest';
 import { findInQuest, type QuestHit, type QuestNames } from '../../lib/quests/search';
@@ -60,7 +60,7 @@ function standing(quest: OpenQuest, scope: PaperScope): string {
   if (payload.status === 'draft') return `${t.statuses.draft}, ${t.list.dmOnly}`;
   const done = payload.objectives.filter((objective) => objective.state === 'done').length;
   const goals = payload.status === 'active' && payload.objectives.length > 0 && formatMessage(t.list.goals, { done, total: payload.objectives.length });
-  const until = !questEnding(payload.status) && payload.deadline && scope.calendar && formatMessage(t.boards.until, { date: formatGameDate(scope.calendar, payload.deadline, calendar.formats) });
+  const until = !questEnding(payload.status) && payload.deadline && scope.calendar && formatMessage(t.boards.until, { date: formatGameDay(scope.calendar, payload.deadline, calendar.formats) });
   const whose = onlyFor(quest, scope);
   return [t.statuses[payload.status], !isReleased(payload, quest.visibility) && t.list.dmOnly, goals || until, whose && whose.charAt(0).toLocaleLowerCase(scope.lang) + whose.slice(1)].filter(Boolean).join(', ');
 }

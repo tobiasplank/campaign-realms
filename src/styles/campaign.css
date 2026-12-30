@@ -360,7 +360,7 @@ body:has([data-own-head] [data-head-picture]) [data-head-picture]:not([data-own-
     position: absolute;
     z-index: -1;
     inset: 1px;
-    background: color-mix(in srgb, var(--realm-ground) 78%, transparent);
+    background: color-mix(in srgb, var(--realm-ground) 94%, transparent);
     mask: var(--realm-picture-edge);
   }
 }

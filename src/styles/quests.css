@@ -127,7 +127,7 @@ button.realm-qp:focus-visible { outline: 2.5px solid var(--realm-lamp); outline-
 
 /* The board: dark planks with a painted edge; its papers reach over it */
 .realm-board, .realm-cloth { position: relative; isolation: isolate; }
-.realm-board::before, .realm-cloth::before { content: ''; position: absolute; inset: 0; z-index: -1; mask: var(--realm-picture-edge); pointer-events: none; }
+.realm-board::before, .realm-cloth::before { content: ''; position: absolute; inset: 0; z-index: -1; clip-path: var(--realm-cut-sheet); pointer-events: none; }
 .realm-board { min-height: 16em; padding: 2em 1.5em 2.4em; }
 .realm-board::before {
   background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22400%22%20height%3D%22400%22%3E%3Cfilter%20id%3D%22w%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%220.004%200.12%22%20numOctaves%3D%224%22%20seed%3D%229%22%20stitchTiles%3D%22stitch%22%2F%3E%3CfeColorMatrix%20values%3D%220%200%200%200%20.1%20%200%200%200%200%20.06%20%200%200%200%200%20.02%20%200%200%200%20.55%200%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%22100%25%22%20height%3D%22100%25%22%20filter%3D%22url%28%23w%29%22%2F%3E%3C%2Fsvg%3E"), repeating-linear-gradient(180deg, #38261a 0 5.6em, #1d120a 5.6em 5.75em, #3d2a1c 5.75em 11.3em, #1d120a 11.3em 11.45em);
@@ -169,9 +169,9 @@ button.realm-qp:focus-visible { outline: 2.5px solid var(--realm-lamp); outline-
 
 /* The overview: the bag beside the board one stands at */
 @media (min-width: 64rem) {
-  .realm-quest-home { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 2.5rem; }
-  .realm-quest-home > * { display: flex; flex-direction: column; }
-  .realm-quest-home :is(.realm-board, .realm-cloth):not(:has(.realm-cloth__empty)) { flex: 1; }
+  .realm-quest-home { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); column-gap: 2.5rem; }
+  /* Names, grounds and what stands below them at the same height on both sides */
+  .realm-quest-home > * { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; }
 }
 
 /* A quest as a page: text and objectives, reward and people, its paper */
