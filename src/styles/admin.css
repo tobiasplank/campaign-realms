@@ -156,7 +156,7 @@
 
 /* Titles and buttons stand over the whole width of the painting here, so it fades on the right as on the left */
 @media (min-width: 50rem) {
-  .realm-page:has(.realm-admin) .realm-head-picture::after {
+  .realm-page:has(.realm-admin) [data-head-picture]::after {
     background:
       linear-gradient(
         180deg,

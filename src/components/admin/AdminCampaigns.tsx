@@ -5,6 +5,7 @@
  */
 import { useState } from 'react';
 import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
+import Alert from '../base/Alert';
 import Button from '../base/Button';
 import EmptyArt from '../base/EmptyArt';
 import SearchField from '../base/SearchField';
@@ -29,7 +30,7 @@ const wordsOf = (campaign: AdminCampaignRow) => [campaign.title, campaign.ownerU
 export default function AdminCampaigns({ campaigns, total, seatLimit, lang }: { campaigns: AdminCampaignRow[]; total: number | null; seatLimit: number; lang: Locale }) {
   const labels = getTranslations(lang).admin;
   const { campaignsSection: text, messages } = labels;
-  const list = useAdminRows({ rows: campaigns, total, url: '/api/admin/campaigns', rowsParser: rowsWire, answerKey: 'campaigns', words: wordsOf, searchFailed: labels.usersSection.searchFailed });
+  const list = useAdminRows({ rows: campaigns, total, url: '/api/admin/campaigns', rowsParser: rowsWire, answerKey: 'campaigns', words: wordsOf });
   const [asked, setAsked] = useState<AdminCampaignRow | null>(null);
   const [reason, setReason] = useState('');
   const megabytes = new Intl.NumberFormat(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -67,7 +68,19 @@ export default function AdminCampaigns({ campaigns, total, seatLimit, lang }: { 
     <div className="space-y-3">
       <SearchField label={text.searchLabel} hideLabel value={list.query} onChange={list.setQuery} placeholder={text.searchPlaceholder} clearLabel={text.clearSearch} className="realm-admin__search" />
 
-      {list.visible.length === 0 && !list.searching && (
+      {list.hasFailed && (
+        <Alert
+          tone="danger"
+          action={
+            <Button size="sm" variant="ghost" onClick={list.retry}>
+              {labels.retry}
+            </Button>
+          }
+        >
+          {labels.usersSection.searchFailed}
+        </Alert>
+      )}
+      {list.visible.length === 0 && !list.searching && !list.hasFailed && (
         <EmptyArt size="stage" title={text.emptyCampaignsTitle}>
           {text.emptyCampaignsDesc}
         </EmptyArt>

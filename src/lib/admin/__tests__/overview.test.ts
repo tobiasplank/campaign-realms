@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closedBy, type SettingSwitches } from '../settings';
+import { changedSettings, closedBy, type SettingSwitches } from '../settings';
 import { campaignNumbers } from '../overview';
 
 describe('numbers of all campaigns', () => {
@@ -32,5 +32,24 @@ describe('settings that shut members out', () => {
   it('asks nothing for opening again, registration and the second factor', () => {
     expect(closedBy({ ...open, maintenance_mode: true, auth_enabled: false }, open)).toEqual([]);
     expect(closedBy(open, { ...open, registration_open: false, mfa_enforced_globally: true })).toEqual([]);
+  });
+});
+
+describe('what a write of the settings leaves in the log', () => {
+  const before = { maintenance_mode: false, registration_open: true, auth_enabled: true, password_auth_allowed: true, mfa_enforced_globally: false, maintenance_message: null };
+
+  it('names only what changed, with its value of before', () => {
+    expect(changedSettings(before, { ...before, registration_open: false, maintenance_message: 'Back at noon' })).toEqual({
+      changes: { registration_open: false, maintenance_message: 'Back at noon' },
+      previous: { registration_open: true, maintenance_message: null },
+    });
+  });
+
+  it('is nothing when a write changed nothing', () => {
+    expect(changedSettings(before, { ...before })).toBeNull();
+  });
+
+  it('counts every value when the settings of before could not be read', () => {
+    expect(Object.keys(changedSettings(null, before)?.changes ?? {})).toHaveLength(6);
   });
 });

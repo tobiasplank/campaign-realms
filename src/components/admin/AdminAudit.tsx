@@ -40,6 +40,8 @@ export default function AdminAudit({ first, lang }: { first: AuditPage | null; l
     } catch (err) {
       if (turn !== asked.current) return;
       console.error('[admin] Loading the log failed:', err instanceof Error ? err.name : 'unknown');
+      // Entries of the filter before would pass for those of this one
+      if (!before) setPage(null);
       setFailed({ filter: wanted, before });
     } finally {
       if (turn === asked.current) setBusy(false);

@@ -36,9 +36,8 @@ export default function AdminSystem({ settings, message: storedMessage, lang }: 
   const save = async () => {
     setBusy(true);
     try {
-      // Only what changed, so another admin's switch stays as it is; everything when nothing did
-      const all = changed.length === 0 && !newMessage;
-      const payload = { ...Object.fromEntries((all ? SETTING_SWITCHES : changed).map((key) => [key, switches[key]])), ...(all || newMessage ? { maintenance_message: message.trim() } : {}) };
+      // Only what changed, so another admin's switch stays as it is
+      const payload = { ...Object.fromEntries(changed.map((key) => [key, switches[key]])), ...(newMessage ? { maintenance_message: message.trim() } : {}) };
       const result = await postAdmin('/api/admin/settings', payload);
       if (!result.ok) {
         showFailure(new ServerMessageError(result.message ?? '', result.status), labels.messages.settingsError);
@@ -57,7 +56,8 @@ export default function AdminSystem({ settings, message: storedMessage, lang }: 
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
-    if (closed.length > 0) setAsking(true);
+    if (changed.length === 0 && !newMessage) showToast(labels.messages.nothingChanged, 'info');
+    else if (closed.length > 0) setAsking(true);
     else void save();
   };
 

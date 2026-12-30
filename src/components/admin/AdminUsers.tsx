@@ -5,6 +5,7 @@
  */
 import { useState } from 'react';
 import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
+import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ConfirmDialog from '../base/ConfirmDialog';
 import EmptyArt from '../base/EmptyArt';
@@ -34,7 +35,7 @@ type Asked = { what: 'ban' | 'promote' | 'demote'; user: AdminUserRow };
 export default function AdminUsers({ users, total, currentUserId, lang }: { users: AdminUserRow[]; total: number | null; currentUserId: string; lang: Locale }) {
   const labels = getTranslations(lang).admin;
   const { usersSection: text, messages } = labels;
-  const list = useAdminRows({ rows: users, total, url: '/api/admin/users', rowsParser: rowsWire, answerKey: 'users', words: wordsOf, searchFailed: text.searchFailed });
+  const list = useAdminRows({ rows: users, total, url: '/api/admin/users', rowsParser: rowsWire, answerKey: 'users', words: wordsOf });
   const [asked, setAsked] = useState<Asked | null>(null);
   const [reason, setReason] = useState('');
   const whole = new Intl.NumberFormat(lang);
@@ -77,7 +78,19 @@ export default function AdminUsers({ users, total, currentUserId, lang }: { user
     <div className="space-y-3">
       <SearchField label={text.searchLabel} hideLabel value={list.query} onChange={list.setQuery} placeholder={text.searchPlaceholder} clearLabel={text.clearSearch} className="realm-admin__search" />
 
-      {list.visible.length === 0 && !list.searching && (
+      {list.hasFailed && (
+        <Alert
+          tone="danger"
+          action={
+            <Button size="sm" variant="ghost" onClick={list.retry}>
+              {labels.retry}
+            </Button>
+          }
+        >
+          {text.searchFailed}
+        </Alert>
+      )}
+      {list.visible.length === 0 && !list.searching && !list.hasFailed && (
         <EmptyArt size="stage" title={text.emptyUsersTitle}>
           {text.emptyUsersDesc}
         </EmptyArt>

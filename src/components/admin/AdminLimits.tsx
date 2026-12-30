@@ -51,11 +51,14 @@ export default function AdminLimits({ limits, lang }: { limits: PlanLimitValues;
       form.current?.querySelector<HTMLInputElement>(`[data-limit="${first}"]`)?.focus();
       return;
     }
+    if (changed.length === 0) {
+      showToast(messages.nothingChanged, 'info');
+      return;
+    }
     setBusy(true);
     try {
       // Only what changed: megabytes are rounded, and another admin's change stays
-      const sent = changed.length > 0 ? changed : keys;
-      const result = await postAdmin('/api/admin/plan-limits', Object.fromEntries(sent.map((key) => [key, Number(values[key])])));
+      const result = await postAdmin('/api/admin/plan-limits', Object.fromEntries(changed.map((key) => [key, Number(values[key])])));
       if (!result.ok) {
         showToast(result.status === 400 ? messages.limitsInvalid : messages.limitsError, 'danger');
         return;
