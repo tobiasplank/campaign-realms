@@ -338,6 +338,13 @@ export const POST: APIRoute = async (context) => {
     return json({ success: true, ids: data ? [data] : [] });
   }
 
+  if ('recover' in input) {
+    if (Object.keys(input).length !== 1 || !isCharacterEntry(input.recover)) return errorResponse('invalidRequest', 400, locale);
+    const { data, error } = await supabase.rpc('record_own_inventory_recovery', { p_campaign_id: campaignId, p_entry: toJson(input.recover) });
+    if (error) return rpcError(error, locale, 'Picking up ammunition');
+    return json({ success: true, ids: data ? [data] : [] });
+  }
+
   if ('gift' in input) {
     if (Object.keys(input).length !== 1 || !isCharacterEntry(input.gift)) return errorResponse('invalidRequest', 400, locale);
     const { data, error } = await supabase.rpc('record_own_inventory_gift', { p_campaign_id: campaignId, p_entry: toJson(input.gift) });

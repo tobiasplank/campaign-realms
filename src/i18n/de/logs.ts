@@ -260,6 +260,12 @@ export const texts: typeof english = {
         character: "{actor} hat eine Anfrage deines Charakters abgelehnt.",
         actorCharacter: "Du hast eine Anfrage deines Charakters abgelehnt.",
       },
+      "inventory.recovered": {
+        other: "{actor} hat Munition von {character} eingesammelt.",
+        actor: "Du hast Munition von {character} eingesammelt.",
+        character: "{actor} hat Munition deines Charakters eingesammelt.",
+        actorCharacter: "Du hast Munition deines Charakters eingesammelt.",
+      },
       "inventory.text_changed": {
         other: "{actor} hat Textgegenstände von {character} geändert.",
         actor: "Du hast Textgegenstände von {character} geändert.",

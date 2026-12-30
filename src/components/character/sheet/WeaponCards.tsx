@@ -13,7 +13,7 @@
  * Without a play state (read-only sheets) the cards only roll.
  */
 import Icon from '../../base/Icon';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import DetailDrawer from '../../base/DetailDrawer';
 import { later } from '../../base/Later';
 import { AiStageTag } from '../../campaign/assistant/AiTag';
@@ -40,8 +40,9 @@ import type { Roller } from '../../play/useRoller';
 import { localDice } from '../../../lib/play/dice';
 import { weaponFacts } from '../../content/valueFacts';
 import Tag from '../../base/Tag';
-import { ammoLevel } from '../../../lib/play/ammunition';
+import { ammoLevel, changesInForce } from '../../../lib/play/ammunition';
 import type { InventoryLedgerView } from '../useInventoryLedger';
+import SpentAmmo from './SpentAmmo';
 import { ammoText, useShots, type Ammo } from './useShots';
 import type { RulesLabels } from '../labels';
 import { useItemCareContext } from '../useItemCare';
@@ -89,7 +90,14 @@ export default function WeaponCards({ sheet, content, labels, dictionary, roller
     const ammo = slug && content.resolve('item', slug);
     return slug && ammo ? { slug, ref: ammo, name: labels.entry('item', ammo) } : null;
   };
-  const attacks = weaponAttacks(sheet, content).filter((attack) => visible(searchId.attack(attack.ref)));
+  const all = weaponAttacks(sheet, content);
+  const attacks = all.filter((attack) => visible(searchId.attack(attack.ref)));
+  const fight = useSheetFight();
+  const recover = ledger?.recover;
+  /** Without shots fired with nothing left: they took nothing, so there is nothing to look for */
+  const counted = useMemo(() => (ledger ? changesInForce(sheet.equipment, ledger) : []), [ledger, sheet.equipment]);
+  // One bow or three: the arrows are looked for once
+  const spentKinds = [...new Map(all.flatMap(({ ref }) => ammoOf(ref) ?? []).map((ammo) => [ammo.ref, ammo])).values()];
   const [detail, setDetail] = useState<WeaponAttack | null>(null);
   const close = useCallback(() => setDetail(null), []);
   const nameOf = (ref: string) => (ref === UNARMED_STRIKE ? play.unarmedStrike : labels.entry('item', ref));
@@ -97,6 +105,9 @@ export default function WeaponCards({ sheet, content, labels, dictionary, roller
   return (
     <section>
       <h3 className={heading}>{play.attacks}</h3>
+      {ledger && recover && !fight && (
+        <SpentAmmo ammo={spentKinds} ledger={{ changes: counted, undo: ledger.undo, recover }} texts={dictionary.ammunition} conditionOf={(ref) => carried.find((line) => line.item === ref)?.condition} />
+      )}
       <ul className="grid gap-3 md:grid-cols-2">
         {attacks.map((attack) => (
           <WeaponCard
