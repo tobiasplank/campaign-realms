@@ -489,3 +489,18 @@ button.realm-table-thumb[aria-pressed='true']::after {
     scrollbar-width: thin;
   }
 }
+
+/* On very narrow phones the name keeps its line, showing and more stand below it */
+@media (max-width: 22.4rem) {
+  .realm-table-list > li {
+    flex-wrap: wrap;
+  }
+
+  .realm-table-list > li > .flex-1 {
+    flex-basis: 8rem;
+  }
+
+  .realm-table-list > li > :last-child {
+    margin-left: auto;
+  }
+}

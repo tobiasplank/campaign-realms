@@ -221,8 +221,8 @@ function DmTable({ context, table, reload, t, lang, picturesHref, tools, today, 
           <Button variant={next || around ? 'ghost' : 'primary'} icon={next || around ? 'image' : undefined} onClick={onShowPicture}>
             {t.dialog.title}
           </Button>
+          {tools}
         </div>
-        {tools && <div className="realm-table-tools">{tools}</div>}
       </div>
       <section aria-labelledby={albums.length > 0 ? undefined : 'table-queue'} aria-label={albums.length > 0 ? t.album.beside : undefined} className="realm-table-desk__queue">
         {albums.length > 0 ? (

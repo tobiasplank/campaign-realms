@@ -244,7 +244,7 @@
 .realm-qp--wanted .realm-qp__cloth { height: 6em; width: 5.25em; margin: 0.6em auto; border: 2px solid #5d4426; background: #b89f6c; }
 
 /* A template bears its name, in the writing of its kind */
-.realm-qp--outside .realm-qp__title--tiny { display: block; margin: 0 0 0.35em; overflow: hidden; font-size: 2.1em; line-height: 1.15; white-space: nowrap; }
+.realm-qp--outside .realm-qp__title--tiny { display: block; margin: 0 0 0.35em; overflow: hidden; font-size: 1.9em; line-height: 1.1; hyphens: auto; }
 
 /* What is left of a broken seal: a piece of wax at the edge where it tore */
 .realm-docs-fragment { display: block; width: 3.5rem; margin-top: 0.75rem; clip-path: polygon(0 0, 47% 0, 55% 14%, 44% 27%, 58% 41%, 47% 55%, 56% 68%, 42% 82%, 49% 100%, 0 100%); rotate: -9deg; }
@@ -270,6 +270,8 @@
 .realm-docs-act:hover:enabled, .realm-docs-choice:hover:enabled { color: var(--realm-action); }
 .realm-docs-act:disabled, .realm-docs-choice:disabled { color: var(--realm-ink-soft); cursor: not-allowed; }
 :is(.realm-docs-act, .realm-docs-choice) > .realm-icon { flex: none; color: var(--realm-ink-soft); }
+/* As wide as the portraits above it, so that all names stand on one line */
+.realm-docs-choice > .realm-icon { width: 2rem; }
 :is(.realm-docs-act, .realm-docs-choice, .realm-docs-folder, .realm-docs-start):focus-visible { outline: 2.5px solid var(--realm-lamp); outline-offset: -2px; }
 .realm-docs-choice__mark { display: inline-flex; flex: none; width: 1.625rem; height: 1.625rem; border: 2px solid var(--realm-ink-dim); border-radius: 50%; color: var(--realm-lamp); }
 .realm-docs-choice__mark > * { display: none; }
