@@ -9,6 +9,8 @@ import { hasOnly, isObject, isText, isUuid } from '../validate';
 import { parseWikiImage, type WikiImage } from '../wiki/imagePayload';
 
 export const PICTURE_LIMITS = {
+  /** What DM roles call the picture */
+  name: 80,
   line: 200,
   note: 2000,
   /** Long side of the picture and of its preview, in pixels */
@@ -33,8 +35,11 @@ export interface SceneSight {
 /** Content kind `scene_picture`, visibility `gm` */
 export interface ScenePicturePayload extends SceneSight {
   v: 1;
-  /** Only DM roles read it */
+  /** Only DM roles read name and note (plan 20261229_plan_picture_albums.md) */
+  name?: string;
   note?: string;
+  /** It never stands in "Shown today": once it leaves the table, nobody but DM roles can open it again */
+  once?: true;
 }
 
 /** Something on the table; `id` is the row it was shown from */
@@ -56,10 +61,11 @@ function parseSight(value: Record<string, unknown>): SceneSight | null {
 }
 
 export function parseScenePicture(value: Record<string, unknown>): ScenePicturePayload | null {
-  if (!hasOnly(value, ['v', 'image', 'preview', 'line', 'note'])) return null;
+  if (!hasOnly(value, ['v', 'image', 'preview', 'name', 'line', 'note', 'once'])) return null;
+  const { name, note, once } = value;
   const sight = parseSight(value);
-  if (!sight || (value.note !== undefined && !isText(value.note, PICTURE_LIMITS.note))) return null;
-  return { v: 1, ...sight, ...(value.note === undefined ? {} : { note: value.note }) };
+  if (!sight || (name !== undefined && !isText(name, PICTURE_LIMITS.name)) || (note !== undefined && !isText(note, PICTURE_LIMITS.note)) || (once !== undefined && once !== true)) return null;
+  return { v: 1, ...sight, ...(name === undefined ? {} : { name }), ...(note === undefined ? {} : { note }), ...(once ? { once } : {}) };
 }
 
 export function parseStagePiece(value: unknown): StagePiece | null {
@@ -69,7 +75,7 @@ export function parseStagePiece(value: unknown): StagePiece | null {
   return { type: 'picture', id: value.id, at: value.at, ...sight };
 }
 
-/** The picture as it lies on the table: without the note */
+/** The picture as it lies on the table: without what only DM roles read */
 export const pieceOf = (id: string, { image, preview, line }: ScenePicturePayload, now: Date): StagePiece => ({
   type: 'picture',
   id,
