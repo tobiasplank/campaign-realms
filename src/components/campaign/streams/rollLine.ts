@@ -6,14 +6,12 @@
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/campaign';
 import '../../../i18n/parts/characters';
-import '../../../i18n/parts/vocabulary';
 import { rollTotal, type StreamRoll } from '../../../lib/campaign/rollStream';
 import { formatMessage } from '../../../lib/ui/format';
 import { localDice } from '../../../lib/play/dice';
 
 /** What the entry is about: the wizard occasion, the sheet's label or the cast spell */
-export function occasionText(roll: StreamRoll, dictionary: TranslationDictionary): string {
-  const t = dictionary.rollStream;
+export function occasionText(roll: StreamRoll, t: TranslationDictionary['rollStream']): string {
   const { occasion } = roll;
   switch (occasion.kind) {
     case 'ability-scores':
@@ -21,9 +19,8 @@ export function occasionText(roll: StreamRoll, dictionary: TranslationDictionary
     case 'sheet':
       return occasion.label;
     case 'unrolled':
-      return occasion.fails
-        ? formatMessage(dictionary.characters.conditions.autoFail, { label: occasion.label, reasons: occasion.fails.map((condition) => dictionary.vocabulary.conditions[condition]).join(', ') })
-        : occasion.label;
+      // Which conditions stands with who asked (AskRolls.tsx); their names would come with every campaign page
+      return occasion.fails ? formatMessage(t.occasions.fails, { label: occasion.label }) : occasion.label;
     case 'cast':
       if (occasion.repair) {
         const { item, character, caster } = occasion.repair;
@@ -38,7 +35,7 @@ export function occasionText(roll: StreamRoll, dictionary: TranslationDictionary
 /** How a stream entry reads as plain text (MCP tools): title, dice detail and result (none for a cast) */
 export function rollLine(roll: StreamRoll, dictionary: TranslationDictionary): { title: string; detail: string | null; result: string | null } {
   const labels = dictionary.characters.rolls;
-  const title = occasionText(roll, dictionary);
+  const title = occasionText(roll, dictionary.rollStream);
   if (roll.occasion.kind === 'cast' || roll.occasion.kind === 'unrolled') return { title, detail: null, result: null };
   const formula = localDice(roll.formula, labels);
   if (roll.occasion.kind === 'sheet') {
@@ -83,7 +80,7 @@ function droppedIndex(dice: readonly number[], drop: 'lowest' | 'highest'): numb
 
 export function rollView(roll: StreamRoll, dictionary: TranslationDictionary): RollView {
   const labels = dictionary.characters.rolls;
-  const title = occasionText(roll, dictionary);
+  const title = occasionText(roll, dictionary.rollStream);
   const base = { title, marks: [] as string[], formula: null as string | null, dice: [] as ShownDie[], result: null as string | null, natural: null as RollView['natural'], scores: null as RollView['scores'] };
   const { occasion } = roll;
   if (occasion.kind === 'cast') return { ...base, icon: 'wand' };
