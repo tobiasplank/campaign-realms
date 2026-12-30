@@ -209,7 +209,7 @@ export const POST: APIRoute = async (context) => {
       const token = stored.session?.access_token;
       const fresh = await hasFreshCode(serviceClient, currentUser.id, token, 'mail');
       if (fresh === undefined || !stored.session) return tryLater('Reading the session failed', null);
-      const askAgain = (error: string, status: number) => json({ success: false, requiresMfa: true, error }, status);
+      const askAgain = (error: string, status: number) => json({ success: false, requiresMfa: true, factor: 'mail', error }, status);
       const code = readCode(trimmedCode);
       const attempt = !fresh && trimmedCode ? await openAttempt(context) : null;
       if (attempt === undefined) return tryLater('Reading the open code failed', null);

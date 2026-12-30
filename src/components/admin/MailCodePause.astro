@@ -7,7 +7,7 @@ import Alert from '../base/Alert.astro';
 import Button from '../base/Button.astro';
 import Card from '../base/Card.astro';
 import Heading from '../base/Heading.astro';
-import Input from '../base/Input.astro';
+import CodeField from '../base/CodeField.astro';
 import { messagesAttribute } from '../../lib/ui/pageMessages';
 
 interface Props {
@@ -31,7 +31,7 @@ const texts = messagesAttribute({ failed: t('admin.messages.networkError') });
       <Alert tone="warning">{t('admin.mailCodes.paused', { time: at })}</Alert>
     ) : (
       <div class="max-w-xs">
-        <Input id="mail-codes-code" name="code" label={t('admin.mailCodes.codeLabel')} placeholder={t('auth.mfaChallenge.totpPlaceholder')} inputmode="numeric" maxlength={6} autocomplete="one-time-code" required shape="rounded" />
+        <CodeField id="mail-codes-code" shape="app" label={t('admin.mailCodes.codeLabel')} required />
       </div>
     )}
     <div class="flex justify-end">
@@ -46,6 +46,7 @@ const texts = messagesAttribute({ failed: t('admin.messages.networkError') });
   import { apiFetch } from '../../lib/api/request';
   import { readAnswer } from '../../lib/api/client';
   import { hideAlert, showAlert } from '../../lib/ui/alert';
+  import { readCodeField, refuseCode } from '../../lib/ui/codeField';
   import { pageMessages } from '../../lib/ui/pageMessages';
 
   const form = document.getElementById('mail-codes-form') as HTMLFormElement | null;
@@ -57,7 +58,7 @@ const texts = messagesAttribute({ failed: t('admin.messages.networkError') });
     if (button) button.disabled = true;
     const failed = pageMessages('mail-codes-form').failed;
     try {
-      const code = new FormData(form).get('code')?.toString() ?? '';
+      const { code } = readCodeField('mail-codes-code');
       const response = await apiFetch('/api/admin/mail-codes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: form.dataset.action, code }) });
       const data = await readAnswer(response);
       if (response.ok && data.flag('success')) {
@@ -65,6 +66,7 @@ const texts = messagesAttribute({ failed: t('admin.messages.networkError') });
         return;
       }
       showAlert(alertBox, data.text('error') ?? failed, 'danger');
+      if (response.status === 400) refuseCode('mail-codes-code');
     } catch (err) {
       console.error('[admin] Switching the mail codes failed:', err);
       showAlert(alertBox, failed, 'danger');

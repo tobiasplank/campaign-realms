@@ -6,7 +6,7 @@
 import Icon from '../../components/base/Icon.astro';
 import AuthLayout from '../../layouts/AuthLayout.astro';
 import Heading from '../../components/base/Heading.astro';
-import Input from '../../components/base/Input.astro';
+import CodeField from '../../components/base/CodeField.astro';
 import Checkbox from '../../components/base/Checkbox.astro';
 import Button from '../../components/base/Button.astro';
 import { codeStep } from '../../lib/auth/codeStep';
@@ -24,8 +24,6 @@ const byMail = factor === 'mail';
 // The address stands out; the sentence stays one text
 const [beforeAddress, afterAddress = ''] = t('auth.mfaChallenge.mailed', { email: '\0' }).split('\0');
 const pageTexts = messagesAttribute({
-  useTotpPrompt: t('auth.mfaChallenge.useTotpPrompt'),
-  useRecoveryPrompt: t('auth.mfaChallenge.useRecoveryPrompt'),
   fromApp: t('auth.mfaChallenge.fromApp'),
   fromRecovery: t('auth.mfaChallenge.fromRecovery'),
   missingFields: t('auth.errors.missingFields'),
@@ -57,42 +55,14 @@ const backClass = 'inline-flex min-h-6 items-center justify-center gap-1.5 text-
 
     {!problem && (
       <form id="mfa-challenge-form" class="space-y-4 w-full" data-factor={factor}>
-        <div id="challenge-code-field">
-          <Input
-            id="challenge-code"
-            name="code"
-            type="text"
-            label={t('auth.mfaChallenge.codeLabel')}
-            placeholder={t(byMail ? 'auth.mfaChallenge.recoveryPlaceholder' : 'auth.mfaChallenge.totpPlaceholder')}
-            maxlength={byMail ? 16 : 8}
-            required={true}
-            autocomplete="one-time-code"
-            inputmode={byMail ? 'text' : 'numeric'}
-            autocapitalize="characters"
-            spellcheck="false"
-            autofocus
-            shape="default"
-            class:list={['tracking-widest font-mono text-xl text-center', { uppercase: byMail }]}
-          />
-        </div>
-
-        {!byMail && (
-          <div id="challenge-recovery-field" class="hidden">
-            <Input
-              id="challenge-recovery-code"
-              name="recoveryCode"
-              type="text"
-              label={t('auth.mfaChallenge.recoveryLabel')}
-              placeholder={t('auth.mfaChallenge.recoveryPlaceholder')}
-              maxlength={12}
-              autocomplete="off"
-              autocapitalize="characters"
-              spellcheck="false"
-              shape="default"
-              class="tracking-widest font-mono text-xl text-center uppercase"
-            />
-          </div>
-        )}
+        <CodeField
+          id="challenge-code"
+          shape={byMail ? 'mail' : 'app'}
+          label={t(byMail ? 'auth.mfaChallenge.codeLabel' : 'auth.mfaChallenge.appLabel')}
+          recovery={!byMail}
+          required
+          autofocus
+        />
 
         <div id="challenge-remember-field">
           <Checkbox name="remember" label={t('auth.mfaChallenge.remember')} description={t('auth.mfaChallenge.rememberHint')} />
@@ -113,15 +83,13 @@ const backClass = 'inline-flex min-h-6 items-center justify-center gap-1.5 text-
         </div>
 
         <div class="flex flex-col items-center gap-2 text-center text-xs text-fg-muted">
-          {byMail ? (
+          {byMail && (
             <>
               <p>{t('auth.mfaChallenge.notArrived')}</p>
               <button type="button" id="mfa-send-again-btn" class={linkClass}>{t('auth.mfaChallenge.sendAgain')}</button>
               <p id="mfa-sent-again" class="text-success" role="status"></p>
               {!within && <a href={`${PASSWORD_FORGOT_PATH}?way=seed`} class={linkClass}>{t('auth.mfaChallenge.noMailbox')}</a>}
             </>
-          ) : (
-            <button type="button" id="toggle-challenge-mode-btn" class={linkClass}>{t('auth.mfaChallenge.useRecoveryPrompt')}</button>
           )}
         </div>
       </form>
@@ -155,22 +123,20 @@ const backClass = 'inline-flex min-h-6 items-center justify-center gap-1.5 text-
   import { pageMessages } from '../../lib/ui/pageMessages';
   import { readAnswer } from '../../lib/api/client';
   import { watchSignOut } from '../../lib/auth/signOutForms';
+  import { readCodeField, refuseCode } from '../../lib/ui/codeField';
 
   watchSignOut();
 
   const texts = pageMessages('mfa-texts');
   const form = document.getElementById('mfa-challenge-form') as HTMLFormElement | null;
   const codeInput = document.getElementById('challenge-code') as HTMLInputElement | null;
-  const recoveryInput = document.getElementById('challenge-recovery-code') as HTMLInputElement | null;
   const remember = document.getElementById('remember') as HTMLInputElement | null;
   const hint = document.getElementById('mfa-challenge-hint');
-  const toggle = document.getElementById('toggle-challenge-mode-btn');
   const sendAgain = document.getElementById('mfa-send-again-btn') as HTMLButtonElement | null;
   const sentAgain = document.getElementById('mfa-sent-again');
   const alertBox = document.getElementById('mfa-challenge-alert');
   const alertText = document.getElementById('mfa-challenge-alert-text');
   const submitBtn = document.getElementById('mfa-challenge-submit-btn') as HTMLButtonElement | null;
-  let recovery = false;
 
   const showAlert = (message: string) => {
     if (alertText) alertText.textContent = message;
@@ -188,18 +154,12 @@ const backClass = 'inline-flex min-h-6 items-center justify-center gap-1.5 text-
     submitBtn?.querySelector('.btn-loading')?.classList.toggle('flex', loading);
   };
 
-  toggle?.addEventListener('click', () => {
-    recovery = !recovery;
+  form?.addEventListener('realm:code-shape', () => {
+    const recovery = readCodeField('challenge-code').shape === 'recovery';
     clear();
-    document.getElementById('challenge-code-field')?.classList.toggle('hidden', recovery);
-    document.getElementById('challenge-recovery-field')?.classList.toggle('hidden', !recovery);
     // A recovery code turns the app off, so there is nothing to remember
     document.getElementById('challenge-remember-field')?.classList.toggle('hidden', recovery);
-    if (codeInput) codeInput.required = !recovery;
-    if (recoveryInput) recoveryInput.required = recovery;
     if (hint) hint.textContent = recovery ? texts.fromRecovery : texts.fromApp;
-    toggle.textContent = recovery ? texts.useTotpPrompt : texts.useRecoveryPrompt;
-    (recovery ? recoveryInput : codeInput)?.focus();
   });
 
   /** Shows why it didn't work; when no code helps any more, only the way back is left */
@@ -229,7 +189,8 @@ const backClass = 'inline-flex min-h-6 items-center justify-center gap-1.5 text-
   form?.addEventListener('submit', async (event) => {
     event.preventDefault();
     clear();
-    const code = (recovery ? recoveryInput : codeInput)?.value.trim();
+    const { code, shape } = readCodeField('challenge-code');
+    const recovery = shape === 'recovery';
     if (!code) return showAlert(texts.missingFields);
     setLoading(true);
     try {
@@ -249,6 +210,7 @@ const backClass = 'inline-flex min-h-6 items-center justify-center gap-1.5 text-
         return;
       }
       refuse(data.text('error'), data.flag('restart'));
+      if (response.status === 400) refuseCode('challenge-code');
     } catch (err) {
       console.error('[auth] The second factor request failed:', err);
       showAlert(texts.serverError);

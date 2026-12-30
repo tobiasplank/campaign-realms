@@ -95,13 +95,14 @@ export const POST: APIRoute = async (context) => {
     const { error: insertCodesError } = await dbClient.from('user_recovery_codes').insert(hashedCodes);
     if (insertCodesError) return enrollFailed('Storing recovery codes failed', insertCodesError);
 
+    // Devices remembered with mail codes have not shown the app
+    if (!(await forgetTrust(currentUser.id))) return enrollFailed('Forgetting the remembered devices failed', null);
+
     // 3. Mark mfa_enabled = true in profiles and user metadata
     if (!(await updateProfileAsServer(serviceClient, currentUser.id, { mfa_enabled: true }))) {
       return enrollFailed('Marking the profile failed', null);
     }
 
-    // Devices remembered with mail codes have not shown the app
-    await forgetTrust(currentUser.id);
     // Still confirmed when the app is taken off again
     const { data: opened } = await supabase.auth.getSession();
     await confirmSession(serviceClient, currentUser.id, opened.session?.access_token, 'app');

@@ -168,7 +168,6 @@ export const texts: typeof english = {
       title: "Kampagne beitreten",
       subtitle: "Gib den Einladungscode ein oder füge den Einladungslink ein, den dein DM geteilt hat.",
       codeLabel: "Einladungscode oder Link",
-      codePlaceholder: "ABCDE-FGHJK",
       codeHint: "Groß- und Kleinschreibung ist egal, Bindestriche und Leerzeichen werden ignoriert.",
       submit: "Kampagne beitreten",
       submitting: "Trete bei...",

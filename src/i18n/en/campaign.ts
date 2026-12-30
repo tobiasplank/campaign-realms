@@ -166,7 +166,6 @@ export const texts = {
       title: "Join a campaign",
       subtitle: "Enter the invite code or paste the invite link your game master shared with you.",
       codeLabel: "Invite code or link",
-      codePlaceholder: "ABCDE-FGHJK",
       codeHint: "Codes are not case-sensitive. Dashes and spaces are ignored.",
       submit: "Join campaign",
       submitting: "Joining...",

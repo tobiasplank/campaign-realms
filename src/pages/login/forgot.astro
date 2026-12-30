@@ -61,7 +61,7 @@ const pageTexts = messagesAttribute({ ...dictionary.errors, sent: dictionary.for
     </div>
 
     <div data-forgot-method="seed" hidden={way !== 'seed'}>
-      <SeedPasswordReset client:load labels={dictionary.seedReset} errors={dictionary.errors} />
+      <SeedPasswordReset client:load labels={dictionary.seedReset} errors={dictionary.errors} codeLabels={{ codeField: dictionary.codeField, mfaChallenge: dictionary.mfaChallenge }} />
     </div>
 
     <div class="text-center text-xs pt-3 border-t border-line-subtle">

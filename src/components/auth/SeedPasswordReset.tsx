@@ -7,6 +7,7 @@
 import { useState, type SubmitEvent } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
+import CodeField from '../base/CodeField';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
 import { fieldText } from '../../lib/ui/fieldText';
@@ -18,13 +19,13 @@ import { completeSeedReset, prepareSeedReset, SeedResetError, type PreparedSeedR
 
 type Labels = TranslationDictionary['auth']['seedReset'];
 type ErrorLabels = TranslationDictionary['auth']['errors'];
+type CodeLabels = Pick<TranslationDictionary['auth'], 'codeField' | 'mfaChallenge'>;
 
-export default function SeedPasswordReset({ labels, errors }: { labels: Labels; errors: ErrorLabels }) {
+export default function SeedPasswordReset({ labels, errors, codeLabels }: { labels: Labels; errors: ErrorLabels; codeLabels: CodeLabels }) {
   const [identifier, setIdentifier] = useState('');
   const [mnemonic, setMnemonic] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [mfaCode, setMfaCode] = useState('');
   const [needsMfa, setNeedsMfa] = useState(false);
   const [prepared, setPrepared] = useState<PreparedSeedReset | null>(null);
   const [busy, setBusy] = useState(false);
@@ -113,7 +114,7 @@ export default function SeedPasswordReset({ labels, errors }: { labels: Labels; 
       {needsMfa && (
         <>
           <Alert tone="info">{labels.mfaNotice}</Alert>
-          <TextField label={labels.mfaLabel} field="code" value={mfaCode} onChange={setMfaCode} autoComplete="one-time-code" hint={labels.mfaHint} required />
+          <CodeField field="code" labels={codeLabels} hint={labels.mfaHint} />
         </>
       )}
       <p className="text-2xs text-fg-muted leading-relaxed">{labels.vaultHint}</p>

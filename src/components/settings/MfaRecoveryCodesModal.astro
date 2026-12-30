@@ -11,6 +11,7 @@ const { t } = Astro.locals;
 
 const clientStrings = {
   copied: t('settings.account.codesCopied'),
+  copyFailed: t('settings.account.copyFailed'),
   fileHeader: t('settings.account.recoveryCodesFileHeader'),
   fileFooter: t('settings.account.recoveryCodesFileFooter'),
 };
@@ -137,6 +138,7 @@ const clientStrings = {
       } catch (err) {
         // Clipboard unavailable: the codes stay visible and can be downloaded
         console.error('[mfa] Copying the recovery codes failed:', err);
+        showToast(strings.copyFailed, 'warning');
       }
     });
 

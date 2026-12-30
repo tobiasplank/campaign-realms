@@ -2845,6 +2845,102 @@
   cursor: not-allowed;
 }
 
+/* Codes in single places (CodeField): the real input lies over them, with letters nobody sees */
+.realm-code {
+  position: relative;
+  width: 100%;
+}
+
+.realm-code__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font-size: var(--text-sm);
+  outline: none;
+  cursor: text;
+}
+
+.realm-code__input::selection {
+  background: transparent;
+}
+
+.realm-code__input:-webkit-autofill {
+  -webkit-text-fill-color: transparent;
+  transition: background-color 0s 100000s;
+}
+
+.realm-code__places {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+}
+
+.realm-code__place {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  max-width: 3rem;
+  height: 3rem;
+  border: 1px solid var(--realm-border-control);
+  border-radius: 0.5rem;
+  background-color: var(--realm-bg-sunken);
+  color: var(--realm-text-primary);
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--input-inset-shadow);
+}
+
+.realm-code__place[data-active] {
+  border-color: var(--input-focus-border);
+  box-shadow: 0 0 0 3px var(--input-focus-ring), var(--input-inset-shadow);
+}
+
+.realm-code__input[aria-invalid="true"] ~ .realm-code__places .realm-code__place {
+  border-color: var(--realm-status-danger-border);
+}
+
+[data-code-plain] .realm-code {
+  border: 1px solid var(--realm-border-control);
+  border-radius: 0.5rem;
+  background-color: var(--realm-bg-sunken);
+  height: 3rem;
+}
+
+[data-code-plain] .realm-code__input {
+  padding: 0 0.875rem;
+  color: var(--realm-text-primary);
+  caret-color: currentcolor;
+}
+
+[data-code-plain] .realm-code__places {
+  display: none;
+}
+
+.realm-code__dash {
+  flex: none;
+  color: var(--realm-text-muted);
+}
+
+.realm-code-paste,
+.realm-code-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 1.5rem;
+  color: var(--realm-text-accent);
+  font-size: var(--text-xs);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 textarea.realm-input {
   resize: vertical;
   min-height: 6rem;
