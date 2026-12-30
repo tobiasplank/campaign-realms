@@ -41,10 +41,12 @@ function hpAfter(kind: AmountKind, amount: number, { hp, hpMax, temp }: HitPoint
 export default function HpAmount({ dictionary, label, kinds, hp, busy, onApply }: HpAmountProps) {
   const t = dictionary.encounters.run.amount;
   const [chosen, setChosen] = useState<AmountKind>('damage');
-  const [amount, setAmount] = useState(1);
+  const [amount, setAmount] = useState<number | null>(null);
   const kind = kinds.includes(chosen) ? chosen : kinds[0];
-  const least = kind === 'set' ? 0 : 1;
-  const value = Math.max(least, Math.min(amount, kind === 'set' && hp ? hp.hpMax : AMOUNT_MAX));
+  const most = kind === 'set' && hp ? hp.hpMax : AMOUNT_MAX;
+  // Nothing is entered at first and after each change, so a second quick press changes nothing
+  const value = Math.min(amount ?? (hp && kind === 'set' ? hp.hp : 0), most);
+  const nothing = amount === null || (kind !== 'set' && value === 0);
   const after = hp && hpAfter(kind, value, hp);
   return (
     <form
@@ -52,19 +54,19 @@ export default function HpAmount({ dictionary, label, kinds, hp, busy, onApply }
       aria-label={label}
       onSubmit={(event) => {
         event.preventDefault();
-        if (busy) return;
+        if (busy || nothing) return;
         onApply(kind, value);
-        setAmount(1);
+        setAmount(null);
       }}
     >
       {kinds.length > 1 && <SegmentedControl label={t.kind} options={kinds.map((entry) => ({ value: entry, label: t.kinds[entry] }))} value={kind} onChange={setChosen} />}
-      <NumberStepper value={value} min={least} max={kind === 'set' && hp ? hp.hpMax : AMOUNT_MAX} onChange={setAmount} label={t.kinds[kind]} decreaseLabel={t.less} increaseLabel={t.more} typeable />
+      <NumberStepper value={value} min={0} max={most} onChange={setAmount} label={t.kinds[kind]} decreaseLabel={t.less} increaseLabel={t.more} typeable />
       <p className="text-center text-2xs text-fg-secondary">
         <Icon name="pencil" className="mr-1 inline-block align-[-0.15em]" />
         {t.typed}
         {hp && after !== null && <span className="block text-sm text-fg">{formatMessage(t.after, { hp: after, hpMax: hp.hpMax })}</span>}
       </p>
-      <Button type="submit" icon="check" disabled={busy || (after !== null && hp !== null && kind !== 'damage' && after === hp.hp)}>
+      <Button type="submit" icon="check" disabled={busy || nothing || (after !== null && hp !== null && kind !== 'damage' && after === hp.hp)}>
         {formatMessage(t.apply[kind], { amount: value })}
       </Button>
     </form>

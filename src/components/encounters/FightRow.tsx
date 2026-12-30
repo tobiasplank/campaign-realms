@@ -13,11 +13,12 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
 import { artPicturePath, isDefaultPicture } from '../../lib/srd/pictureKinds';
 import { usePicturesEnded, useSrdPicture, useSrdPictures, useStoredPicture } from '../../lib/srd/useSrdPicture';
-import type { FightOutcome } from '../../lib/encounters/card';
+import type { CardSides, FightOutcome } from '../../lib/encounters/card';
 import type { CombatantImage } from '../../lib/encounters/events';
 import type { ImageCrop } from '../../lib/images/crop';
 import { formatMessage } from '../../lib/ui/format';
-import { fogArtOf } from './CombatantAvatar';
+import CombatantAvatar, { fogArtOf } from './CombatantAvatar';
+import type { CharacterPicture } from './useCharacterPortraits';
 import '../../styles/fight.css';
 
 export type FightStatus = 'running' | 'paused' | 'prepared' | 'played' | FightOutcome;
@@ -65,6 +66,23 @@ const Silhouette = () => (
   </span>
 );
 
+/** How many of the party show their face */
+const FACES = 5;
+
+/** The party's faces, where the row has room for them; each opens its sheet */
+function Faces({ party, portraits, dictionary }: { party: CardSides['party']; portraits: ReadonlyMap<string, CharacterPicture>; dictionary: TranslationDictionary }) {
+  if (party.length === 0) return null;
+  return (
+    <span className="realm-fights__party">
+      {party.slice(0, FACES).map((item) => (
+        <CombatantAvatar key={item.pid} combatant={{ ...item, image: null }} portraits={portraits} size="sm" sheetOf={item.name} />
+      ))}
+      {party.length > FACES && <span className="text-xs text-fg-secondary">{`+${party.length - FACES}`}</span>}
+      <span className="sr-only">{formatMessage(dictionary.encounters.card.party, { names: party.map((item) => item.name).join(', ') })}</span>
+    </span>
+  );
+}
+
 interface FightRowProps {
   id?: string;
   dictionary: TranslationDictionary;
@@ -79,6 +97,9 @@ interface FightRowProps {
   marks?: ReactNode;
   /** The opponent on the picture; null shows a silhouette, undefined nothing yet */
   image: CombatantImage | null | undefined;
+  /** The characters who fight in it */
+  party?: CardSides['party'];
+  portraits?: ReadonlyMap<string, CharacterPicture>;
   /** What the words and the picture open */
   href?: string;
   onOpen?: () => void;
@@ -102,7 +123,7 @@ const Line = ({ parts, className }: { parts: readonly ReactNode[]; className: st
     </span>
   );
 
-export default function FightRow({ id, dictionary, status = null, title, facts = [], meta = [], marks, image, href, onOpen, opens = 'dialog', actions, children }: FightRowProps) {
+export default function FightRow({ id, dictionary, status = null, title, facts = [], meta = [], marks, image, party, portraits, href, onOpen, opens = 'dialog', actions, children }: FightRowProps) {
   // Every row asks, whoever stands on it ([SEC-1])
   const pictures = useSrdPictures('wide');
   useSrdPictures('art');
@@ -132,6 +153,7 @@ export default function FightRow({ id, dictionary, status = null, title, facts =
       ) : (
         <div className="realm-picture-rows__link">{words}</div>
       )}
+      {party && portraits && <Faces party={party} portraits={portraits} dictionary={dictionary} />}
       {marks}
       {actions}
       {children && <div className="realm-fights__below">{children}</div>}

@@ -254,6 +254,8 @@ export default function FightHistory({ history, failed, own, ...manager }: Fight
                   ...(reason ? [<span key="reason" className="text-warning">{reason}</span>] : manager.isDm && history.unconfirmed.has(item.id) ? [m.waitingMark] : []),
                 ]}
                 image={report ? (reportSides(report).lead?.image ?? null) : null}
+                party={report && reportSides(report).party}
+                portraits={portraits}
                 {...(choosing ? {} : { onOpen: () => setOpen(item.id), opens: 'page' as const })}
                 actions={
                   choosing ? (

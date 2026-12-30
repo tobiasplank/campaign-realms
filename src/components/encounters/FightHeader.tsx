@@ -66,13 +66,17 @@ export default function FightHeader({ fight, wide, upNextText, decided, correcti
             ? say(words.turnNext, { name: current.pid, next: next.pid }, { round: state.round })
             : say(words.turn, { name: current.pid }, { round: state.round });
 
+  /** Beside the order of a running fight stand these two already */
+  const alone: ActionMenuItem[] = [
+    { id: 'add', label: t.addParticipants, icon: 'plus', onSelect: onAdd },
+    { id: 'corrections', label: corrections ? t.correctionsDone : t.corrections, icon: 'wrench', onSelect: onCorrections },
+  ];
   const pursuit: ActionMenuItem[] = isDm && running && !state.track ? [{ id: 'pursuit', label: dictionary.encounters.pursuit.startButton, icon: 'footprints', disabled: !course, onSelect: onPursuing }] : [];
   const log: ActionMenuItem[] = onLog ? [{ id: 'log', label: words.happened, icon: 'scroll-text', onSelect: onLog }] : [];
   const items: ActionMenuItem[] = isDm
     ? [
         ...log,
-        { id: 'add', label: t.addParticipants, icon: 'plus', onSelect: onAdd },
-        { id: 'corrections', label: corrections ? t.correctionsDone : t.corrections, icon: 'wrench', onSelect: onCorrections },
+        ...alone,
         ...(onFactions ? [{ id: 'factions', label: dictionary.encounters.factions.title, icon: 'flag', onSelect: onFactions } as const] : []),
         ...pursuit,
         { id: 'pause', label: dictionary.encounters.pause.action, icon: 'circle-pause', disabled: busy !== null, onSelect: onPause },
@@ -120,6 +124,12 @@ export default function FightHeader({ fight, wide, upNextText, decided, correcti
         {!chasing && isDm && fight.mapButton}
         {wide && isDm ? (
           <>
+            {!running &&
+              alone.map((way) => (
+                <Button key={way.id} icon={way.icon} aria-pressed={way.id === 'corrections' ? corrections : undefined} onClick={way.onSelect}>
+                  {way.label}
+                </Button>
+              ))}
             <Button icon="circle-pause" disabled={busy !== null} onClick={onPause}>
               {dictionary.encounters.pause.action}
             </Button>

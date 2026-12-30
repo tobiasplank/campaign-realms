@@ -20,7 +20,7 @@ import '../../i18n/parts/fightField';
 import '../../i18n/parts/terms';
 import type { SpellAction } from '../../lib/encounters/spellActions';
 import { actionKind, type AttackMode, type AttackOption } from '../../lib/encounters/events';
-import { opposes, relationBetween, type Combatant, type EncounterState } from '../../lib/encounters/state';
+import { mayBeFoe, opposes, relationBetween, type Combatant, type EncounterState } from '../../lib/encounters/state';
 import type { CastOption } from '../../lib/play/spellbook';
 import type { ActAction } from '../../lib/play/standardActions';
 import type { Say } from '../../lib/ui/address';
@@ -113,9 +113,10 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
   useEffect(() => {
     if (asking) question.current?.focus();
   }, [asking]);
-  // An attack is meant for opponents who still stand: everyone else waits behind a button, unless nobody is left or one of them is chosen
+  // An attack is meant for opponents who still stand and for those players can't place yet, under a heading that says so:
+  // everyone else waits behind a button, unless nobody is left or one of them is chosen
   const harms = !heals && !acting && (kind !== 'effect' || !!option?.damage);
-  const likely = harms ? opponents.filter((item) => item.health !== 'defeated') : pool;
+  const likely = harms ? pool.filter((item) => item.health !== 'defeated' && mayBeFoe(state, actor, item)) : pool;
   const others = likely.length > 0 ? pool.filter((item) => !likely.includes(item)) : [];
   const [everyone, setEveryone] = useState(false);
   useEffect(() => setEveryone(false), [actor.pid, chosenLabel]);

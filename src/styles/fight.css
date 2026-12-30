@@ -55,6 +55,23 @@
   flex-basis: 12rem;
 }
 
+/* The party's faces where the row has the room; a narrow one leaves it to the names */
+.realm-fights__entry {
+  container-type: inline-size;
+}
+
+.realm-fights__party {
+  display: none;
+}
+
+@container (min-width: 32rem) {
+  .realm-fights__party {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+}
+
 .realm-fights__below {
   flex: 1 0 100%;
 }
@@ -479,6 +496,11 @@
 .realm-fight-strip__sign {
   right: -0.375rem;
   bottom: -0.125rem;
+}
+
+/* Its turn is over, or the whole pursuit */
+.realm-fight-strip__entry[data-over] .realm-combatant-avatar {
+  filter: grayscale(0.7) brightness(0.7);
 }
 
 .realm-fight-strip__name {

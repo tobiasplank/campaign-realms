@@ -29,7 +29,7 @@ export const texts: typeof english = {
     breathLeft: "{left} von {max} freien Sprints übrig",
     front: "am nächsten dran",
     hidingHint: "Sind alle Verfolger hinter der Versteck-Grenze, ist ein Fluchtversuch möglich.",
-    status: { gone: "Nicht mehr unterwegs", running: "Unterwegs", held: "Festgehalten", escaped: "Entkommen", caught: "Gefangen", breathless: "Außer Atem", stopped: "Umgekehrt" },
+    status: { acted: "war schon dran", gone: "Nicht mehr unterwegs", running: "Unterwegs", held: "Festgehalten", escaped: "Entkommen", caught: "Gefangen", breathless: "Außer Atem", stopped: "Umgekehrt" },
     turn: {
       of: { other: "{name} ist am Zug", name: "Du bist am Zug" },
       ask: { other: "Was tut {name}?", name: "Was tust du?" },

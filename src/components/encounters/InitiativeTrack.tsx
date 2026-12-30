@@ -19,11 +19,22 @@ import { scrollBehavior } from '../../lib/ui/motion';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
 import '../../styles/fight.css';
 
+/** A pursuit: who still runs in it, who had its turn this round, and what else there is to say */
+export interface TrackRound {
+  /** Who acts; nobody at the end of the round */
+  acting: string | null;
+  shows: (item: Combatant) => boolean;
+  /** What is over for it, e.g. its turn; null while it is still to come */
+  over: (item: Combatant) => string | null;
+}
+
 interface InitiativeTrackProps {
   dictionary: TranslationDictionary;
   lang: string;
   state: EncounterState;
   next: string | null;
+  isDm: boolean;
+  round?: TrackRound;
   portraits: ReadonlyMap<string, CharacterPicture>;
   /** The reader's one character: it is called "you" */
   isYou: (item: Combatant) => boolean;
@@ -31,46 +42,49 @@ interface InitiativeTrackProps {
 }
 
 /** The sign on a picture, and its color */
-function signOf(item: Combatant): { icon: IconName; tone: 'plain' | 'warning' | 'gold' } | null {
+function signOf(item: Combatant, isDm: boolean): { icon: IconName; tone: 'plain' | 'warning' | 'gold' } | null {
   if (item.health === 'defeated' || item.pc?.dead) return { icon: 'skull', tone: 'plain' };
   if (item.pc?.dying) return { icon: 'heart-pulse', tone: 'warning' };
-  if (item.hidden) return { icon: 'eye-off', tone: 'plain' };
+  if (isDm && item.hidden) return { icon: 'eye-off', tone: 'plain' };
   if (item.conditions.length > 0) return { icon: 'warning', tone: 'warning' };
   if (item.concentrating) return { icon: 'sparkles', tone: 'gold' };
   if (item.dodging) return { icon: 'shield', tone: 'gold' };
   return null;
 }
 
-export default function InitiativeTrack({ dictionary, lang, state, next, portraits, isYou, onSelect }: InitiativeTrackProps) {
+export default function InitiativeTrack({ dictionary, lang, state, next, isDm, round, portraits, isYou, onSelect }: InitiativeTrackProps) {
   const t = dictionary.encounters.run;
   const names = dictionary.vocabulary.conditions;
   const list = new Intl.ListFormat(lang, { type: 'conjunction' });
+  const acting = round ? round.acting : state.turn;
   const track = useRef<HTMLOListElement>(null);
   useEffect(() => {
     const root = track.current;
     const entry = root?.querySelector<HTMLElement>('[aria-current="true"]');
     if (!root || !entry) return;
     root.scrollTo({ left: entry.offsetLeft - (root.clientWidth - entry.offsetWidth) / 2, behavior: scrollBehavior() });
-  }, [state.turn]);
+  }, [acting]);
   return (
     <ol ref={track} className="realm-fight-strip realm-on-picture" aria-label={t.track.label}>
       {state.combatants
-        .filter((item) => !item.away)
+        .filter((item) => !item.away && (!round || round.shows(item)))
         .map((item) => {
-          const active = item.pid === state.turn;
-          const sign = signOf(item);
+          const active = item.pid === acting;
+          const sign = signOf(item, isDm);
+          const over = (!active && round?.over(item)) || null;
           const notes = [
             active ? t.actingNow : next === item.pid ? t.upNext : null,
+            over,
             item.health === 'defeated' ? t.health.defeated : null,
             item.pc?.dead ? t.dead : item.pc?.dying ? t.dying : null,
-            item.hidden ? t.hiddenFromPlayers : null,
+            isDm && item.hidden ? t.hiddenFromPlayers : null,
             item.conditions.length > 0 ? formatMessage(t.track.conditions, { list: list.format(item.conditions.map((condition) => names[condition])) }) : null,
             item.concentrating ? t.track.concentrating : null,
             item.dodging ? t.track.dodging : null,
           ].filter((note): note is string => note !== null);
           const name = isYou(item) ? dictionary.encounters.attack.log.you : item.name;
           return (
-            <li key={item.pid} className="realm-fight-strip__entry" aria-current={active ? 'true' : undefined}>
+            <li key={item.pid} className="realm-fight-strip__entry" aria-current={active ? 'true' : undefined} data-over={over ? '' : undefined}>
               <button type="button" title={[name, ...notes].join(', ')} aria-haspopup="dialog" onClick={() => onSelect(item)}>
                 <span className="realm-fight-strip__picture">
                   <CombatantAvatar combatant={item} portraits={portraits} size="md" plain />

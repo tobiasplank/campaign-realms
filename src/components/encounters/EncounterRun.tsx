@@ -283,7 +283,7 @@ export default function EncounterRun(props: EncounterRunProps) {
       economy={wide && stage && headed ? economyOf(headed) : null}
       strip={
         stage && !(wide && isDm) && state.combatants.length > 1 ? (
-          <InitiativeTrack dictionary={dictionary} lang={lang} state={state} next={next?.pid ?? null} portraits={portraits} isYou={(item) => !isDm && mine(item)} onSelect={(item) => setDetail(item.pid)} />
+          <InitiativeTrack dictionary={dictionary} lang={lang} state={state} next={next?.pid ?? null} isDm={isDm} portraits={portraits} isYou={(item) => !isDm && mine(item)} onSelect={(item) => setDetail(item.pid)} />
         ) : null
       }
     />
@@ -482,6 +482,7 @@ export default function EncounterRun(props: EncounterRunProps) {
           ) : (
             <FightCombatants fight={fight} picked={picked} onPicked={setPicked} onDetail={setDetail} />
           )}
+          {hiddenToggle}
         </section>
         {tray}
         {drawer}

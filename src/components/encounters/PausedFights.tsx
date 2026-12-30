@@ -12,6 +12,7 @@ import Button from '../base/Button';
 import { useConfirmation } from '../base/ConfirmBar';
 import { later } from '../base/Later';
 import FightRow, { againstText, FIGHT_LIST } from './FightRow';
+import type { CharacterPicture } from './useCharacterPortraits';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/encounters';
@@ -47,11 +48,12 @@ interface PausedFightsProps {
   running: boolean;
   /** Fight page: says first that the DM paused the fight */
   notice?: boolean;
+  portraits: ReadonlyMap<string, CharacterPicture>;
   onResumed: () => void;
   onChanged: () => void;
 }
 
-export default function PausedFights({ dictionary, lang, campaignId, keys, identity, notes, onNoted, isDm, fights, running, notice = false, onResumed, onChanged }: PausedFightsProps) {
+export default function PausedFights({ dictionary, lang, campaignId, keys, identity, notes, onNoted, isDm, fights, running, notice = false, portraits, onResumed, onChanged }: PausedFightsProps) {
   const t = dictionary.encounters.pause;
   const [busy, setBusy] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ id: string; original: string } | null>(null);
@@ -132,6 +134,8 @@ export default function PausedFights({ dictionary, lang, campaignId, keys, ident
                     ]),
               ]}
               image={sides?.lead?.image ?? null}
+              party={sides?.party}
+              portraits={portraits}
                 actions={
                   isDm ? (
                     <>

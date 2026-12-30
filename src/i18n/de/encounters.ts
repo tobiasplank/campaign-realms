@@ -158,6 +158,7 @@ export const texts: typeof english = {
     card: {
       status: { running: "Läuft", paused: "Pausiert", prepared: "Vorbereitet", played: "Gespielt", victory: "Sieg", defeat: "Niederlage", draw: "Unentschieden", pursuit: "Verfolgung" },
       party: "Charaktere: {names}",
+      upNext: "danach {name}",
       against: { none: "Noch keine Gegner", one: "gegen 1 Gegner", many: "gegen {count} Gegner", unknown: "gegen Unbekannt" },
       difficulty: "Schwierigkeit: {difficulty}",
       since: "seit {date}",

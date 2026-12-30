@@ -156,6 +156,7 @@ export const texts = {
     card: {
       status: { running: "Running", paused: "Paused", prepared: "Prepared", played: "Played", victory: "Victory", defeat: "Defeat", draw: "Draw", pursuit: "Pursuit" },
       party: "Characters: {names}",
+      upNext: "then {name}",
       against: { none: "No opponents yet", one: "against 1 opponent", many: "against {count} opponents", unknown: "against the unknown" },
       difficulty: "Difficulty: {difficulty}",
       since: "since {date}",

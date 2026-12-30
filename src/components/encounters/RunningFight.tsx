@@ -12,11 +12,12 @@ import { cardSides } from '../../lib/encounters/card';
 import { encounterErrorText, encounterErrorTone } from '../../lib/encounters/client';
 import { pauseEncounter } from '../../lib/encounters/sending';
 import { fightPill } from '../../lib/encounters/pill';
-import { type Authority, type EncounterState } from '../../lib/encounters/state';
+import { nextTurn, type Authority, type EncounterState } from '../../lib/encounters/state';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import FightRow, { againstText, FIGHT_LIST } from './FightRow';
 import ActionMenu from '../base/ActionMenu';
+import type { CharacterPicture } from './useCharacterPortraits';
 
 /** Closes when it can't load, so the next click asks for it again (browsers that keep the failure offer to load the page again) */
 const PauseDialog = later(() => import('./PauseDialog'));
@@ -29,13 +30,16 @@ interface RunningFightProps {
   state: EncounterState;
   authority: Authority;
   href: string;
+  portraits: ReadonlyMap<string, CharacterPicture>;
   onChanged: () => void;
 }
 
-export default function RunningFight({ dictionary, campaignId, userId, encounterId, state, authority, href, onChanged }: RunningFightProps) {
+export default function RunningFight({ dictionary, campaignId, userId, encounterId, state, authority, href, portraits, onChanged }: RunningFightProps) {
   const t = dictionary.encounters;
   const pill = fightPill(state, authority, userId);
   const sides = cardSides(state.combatants);
+  const following = pill?.closing ? null : nextTurn(state);
+  const next = following && following.pid !== state.turn ? state.combatants.find((item) => item.pid === following.pid) : undefined;
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const pause = async () => {
@@ -60,8 +64,10 @@ export default function RunningFight({ dictionary, campaignId, userId, encounter
           status="running"
           title={pill?.title || t.run.untitled}
           facts={[pill && pill.round > 0 ? formatMessage(t.pill.round, { round: pill.round }) : t.card.start]}
-          meta={[pill?.closing ? t.pill.closing : pill?.turnName ? formatMessage(t.pill.turn, { name: pill.turnName }) : againstText(sides.opponents, false, dictionary), ...(state.brief?.place ? [state.brief.place] : [])]}
+          meta={[pill?.closing ? t.pill.closing : pill?.turnName ? formatMessage(t.pill.turn, { name: pill.turnName }) : againstText(sides.opponents, false, dictionary), ...(pill?.turnName && next ? [formatMessage(t.card.upNext, { name: next.name })] : []), ...(state.brief?.place ? [state.brief.place] : [])]}
           image={sides.lead?.image ?? null}
+          party={sides.party}
+          portraits={portraits}
           actions={
             <>
               <a className="realm-btn realm-btn--sm" href={href}>

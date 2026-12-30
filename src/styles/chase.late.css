@@ -19,6 +19,15 @@
   }
 }
 
+/* A DM role's ways need the room beside the title, so the order stands below them */
+.realm-chase .realm-fight-head[data-wide]:has(> .realm-fight-head__ways > *) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.realm-chase .realm-fight-head[data-wide]:has(> .realm-fight-head__ways > *) > .realm-fight-strip {
+  grid-area: 2 / 1 / auto / -1;
+}
+
 /* No search shares its line here */
 .realm-chase .realm-turn-bar {
   --realm-turn-lead: 0%;

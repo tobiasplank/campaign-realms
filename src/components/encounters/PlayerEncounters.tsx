@@ -69,6 +69,7 @@ export default function PlayerEncounters(allProps: OpenEncountersProps) {
               onNoted={reloadNotes}
               isDm={false}
               fights={paused}
+              portraits={portraits}
               running={false}
               notice={props.view === 'fight'}
               onResumed={running.reload}

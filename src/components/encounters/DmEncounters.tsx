@@ -350,6 +350,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         onNoted={reloadNotes}
         isDm
         fights={paused}
+        portraits={portraits}
         running={live !== null}
         onResumed={() => (props.view === 'fight' ? running.reload() : window.location.assign(fightHref(props.campaignBase)))}
         onChanged={running.reload}
@@ -363,7 +364,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           {running.loaded.paused.length === 0 && <NoFight dictionary={dictionary} isDm campaignBase={props.campaignBase} />}
         </div>
       );
-    const banner = live && props.view === 'list' ? <RunningFight dictionary={dictionary} campaignId={props.campaignId} userId={props.userId} encounterId={live.encounter.id} state={withTitle(stateOf(live), notes?.get(live.encounter.id)?.note)} authority={live.authority} href={fightHref(props.campaignBase)} onChanged={running.reload} /> : null;
+    const banner = live && props.view === 'list' ? <RunningFight dictionary={dictionary} campaignId={props.campaignId} userId={props.userId} encounterId={live.encounter.id} state={withTitle(stateOf(live), notes?.get(live.encounter.id)?.note)} authority={live.authority} href={fightHref(props.campaignBase)} portraits={portraits} onChanged={running.reload} /> : null;
     if (live && props.view === 'fight') {
       const state = stateOf(live);
       // Characters and NPCs are single persons: once in the encounter, they can't be added again

@@ -14,6 +14,7 @@ import '../../i18n/parts/fightStart';
 import { reachOn } from '../../lib/encounters/chaseTurn';
 import { hurdlesOf, passedBy, passingStrikes } from '../../lib/encounters/complications';
 import type { AttackOption } from '../../lib/encounters/events';
+import type { Combatant } from '../../lib/encounters/state';
 import { roleOn } from '../../lib/encounters/trackView';
 import { caughtCharacters, trackDecided, trackEnds } from '../../lib/encounters/pursuitState';
 import { formatMessage } from '../../lib/ui/format';
@@ -30,6 +31,7 @@ import Toggle from '../base/Toggle';
 import ChaseGroups from './ChaseGroups';
 import type { Fight } from './fightActions';
 import FightNews from './FightNews';
+import InitiativeTrack from './InitiativeTrack';
 import PursuitTrack from './PursuitTrack';
 import PursuitTurn from './PursuitTurn';
 import type { TargetNote } from './TargetPicker';
@@ -65,7 +67,7 @@ export interface PursuitViewProps {
 }
 
 export default function PursuitView({ fight, panel, asked, onLog, prompts, adding, onAdd, onPause, onSelect }: PursuitViewProps) {
-  const { dictionary, lang, t: run, state, isDm, busy, current, mine, title, advance, ownInFight, you, say, portraits, hiddenRolls } = fight;
+  const { dictionary, lang, t: run, state, isDm, busy, current, mine, title, advance, ownInFight, you, say, portraits, hiddenRolls, next } = fight;
   const t = dictionary.chase;
   const wide = useWide('64rem');
   const [placing, setPlacing] = useState(false);
@@ -121,6 +123,13 @@ export default function PursuitView({ fight, panel, asked, onLog, prompts, addin
   };
   /** At the end of the round nobody acts */
   const acting = closing ? null : state.turn;
+  const runnerOf = (item: Combatant) => track.runners.find((entry) => entry.pid === item.pid);
+  /** What is over for a combatant: the pursuit, or its turn this round */
+  const over = (item: Combatant): string | null => {
+    const mover = runnerOf(item);
+    if (mover && mover.out !== null) return mover.fate ? t.status[mover.fate] : t.status.gone;
+    return item.acted === state.round || mover?.led === state.round || state.turns.some((turn) => turn.pid === item.pid && turn.round === state.round) ? t.status.acted : null;
+  };
   const line = decided
     ? formatMessage(t.now.decided, { round })
     : closing
@@ -222,6 +231,18 @@ export default function PursuitView({ fight, panel, asked, onLog, prompts, addin
             !wide && items.length > 0 && <ActionMenu label={run.head.menu} items={items} />
           )}
         </div>
+        {/* Who doesn't run is on no track, so only this row opens its values; whoever is out stays for DM roles alone */}
+        <InitiativeTrack
+          dictionary={dictionary}
+          lang={lang}
+          state={state}
+          next={closing || decided ? null : (next?.pid ?? null)}
+          isDm={isDm}
+          round={{ acting: decided ? null : acting, shows: (item) => item.initiative !== null && (isDm || (runnerOf(item)?.out ?? null) === null), over }}
+          portraits={portraits}
+          isYou={(item) => !isDm && mine(item)}
+          onSelect={(item) => onSelect(item.pid)}
+        />
       </header>
 
       <PursuitTrack dictionary={dictionary} lang={lang} state={state} portraits={portraits} you={you} acting={acting} onSelect={onSelect} />
