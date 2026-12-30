@@ -47,7 +47,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import { CoinStacks } from '../currency/CoinPurse';
 import PurseView from '../currency/PurseView';
-import { loadItemTexts, type ItemTexts } from './shared';
+import { loadItemTexts, type ItemTexts } from './itemTexts';
 import TransferForm from './TransferForm';
 import { useChestGap } from './useChestGap';
 import { activeStages, defaultStage } from '../../../lib/items/conditions';

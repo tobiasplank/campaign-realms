@@ -19,6 +19,7 @@ import type { CharacterDraft, StepProps } from './types';
 import { usePortraitUpload } from './usePortraitUpload';
 import '../../../styles/sheet.css';
 import '../../../i18n/parts/base';
+import '../../../i18n/parts/imageUpload';
 import '../../../i18n/parts/characters';
 
 const ImageCropEditor = later(() => import('../../base/ImageCropEditor'), { spinner: true });

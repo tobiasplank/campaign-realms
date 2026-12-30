@@ -149,7 +149,7 @@ export function StepClass(props: StepClassProps) {
     <div className="space-y-6">
       <WizardStepHeader title={t.classStep.title} description={t.classStep.text} />
       {levelLocked ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface px-4 py-3">
+        <div className="realm-surface flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div>
             <span className="block text-sm font-semibold text-fg">{t.classStep.levelCurrent}</span>
             <span className="block text-2xs text-fg-muted">{t.classStep.levelLocked}</span>
@@ -157,7 +157,7 @@ export function StepClass(props: StepClassProps) {
           <span className="text-sm font-semibold text-fg">{build.level}</span>
         </div>
       ) : (maxLevel > 1 || build.level > 1) && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface px-4 py-3">
+        <div className="realm-surface flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div>
             <span className="block text-sm font-semibold text-fg">{t.classStep.level}</span>
             <span className="block text-2xs text-fg-muted">
@@ -214,7 +214,7 @@ export function StepClass(props: StepClassProps) {
               const name = labels.entry('class', entry.class);
               const othersLevels = further.reduce((sum, other, otherIndex) => (otherIndex === index ? sum : sum + other.level), 0);
               return (
-                <li key={entry.class} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface px-4 py-3">
+                <li key={entry.class} className="realm-surface flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                   <div>
                     <span className="block text-sm font-semibold text-fg">{name}</span>
                     <span className="block text-2xs text-fg-muted">{primaryText(entry.class)}</span>

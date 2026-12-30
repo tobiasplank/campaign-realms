@@ -23,6 +23,7 @@ import { blankDraft, draftData, withData, type ContentDraft } from '../content/w
 import { statBlockChoices } from '../content/wizard/statBlockRefs';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/admin';
+import '../../i18n/parts/imageUpload';
 import '../../i18n/parts/base';
 import { formatMessage } from '../../lib/ui/format';
 import { showFailure, showToast } from '../../lib/ui/toast';

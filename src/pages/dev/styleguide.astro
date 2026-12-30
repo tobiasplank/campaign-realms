@@ -3,7 +3,7 @@
  * Styleguide (development only): the building blocks of the redesign (plan
  * 20261230_plan_redesign_foundation.md) in every theme and both modes. Theme
  * and mode switch here without saving; `?theme=…&mode=…` preselects them
- * (screenshots), `?base=…&accent=…` tries own colors (without `#`).
+ * (screenshots), `?ground=…&main=…&accent=…` tries own colors (without `#`).
  * Production answers 404. Texts are fixed German samples, not translated.
  */
 import Layout from '../../layouts/Layout.astro';
@@ -16,9 +16,8 @@ if (!import.meta.env.DEV) {
   return new Response(null, { status: 404 });
 }
 
-const base = parseHexColor(`#${Astro.url.searchParams.get('base')}`);
-const accent = parseHexColor(`#${Astro.url.searchParams.get('accent')}`);
-const own = base && accent ? ownThemeCss(base, accent) : null;
+const color = (name: string) => parseHexColor(`#${Astro.url.searchParams.get(name)}`) ?? '';
+const own = ownThemeCss({ ground: color('ground'), main: color('main'), accent: color('accent') });
 
 const T = {
   title: 'Bausteine',
@@ -41,7 +40,7 @@ const QUESTS = [
 ---
 
 <Layout title={T.title} footer={false} settingsModal={false}>
-  {own && <style is:inline set:html={own} />}
+  {own !== '' && <style is:inline set:html={own} />}
   <main class="mx-auto w-full max-w-6xl px-5 py-10 space-y-12 sm:px-12" data-styleguide data-own={own ? '' : undefined}>
     <header class="space-y-3">
       <h1 class="text-5xl font-medium">{T.title}</h1>

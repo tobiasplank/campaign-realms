@@ -66,6 +66,8 @@ import { texts as logs } from './de/logs';
 import { texts as versions } from './de/versions';
 import { texts as admin } from './de/admin';
 import { texts as server } from './de/server';
+import { texts as imageUpload } from './de/imageUpload';
+import { texts as wizardDialogs } from './de/wizardDialogs';
 
 export const de: TranslationDictionary = {
   ...base,
@@ -131,4 +133,6 @@ export const de: TranslationDictionary = {
   ...versions,
   ...admin,
   ...server,
+  ...imageUpload,
+  ...wizardDialogs,
 };

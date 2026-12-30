@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import sharp from 'sharp';
 import { DEFAULT_APPEARANCE, THEMES } from '../../appearance';
 import { isStaticPath } from '../../staticPaths';
-import { DEFAULT_THEME, SEAL_THEMES, themeSeal } from '../colors';
+import { DEFAULT_THEME, ownTabIcon, SEAL_THEMES, themeSeal } from '../colors';
 import { sealBody, SMALL_SEAL, tabIconPath } from '../seal';
 
 const luminance = (color: string): number => {
@@ -13,7 +13,7 @@ const luminance = (color: string): number => {
 };
 
 describe('the logo outside the pages', () => {
-  it('has a tab symbol for every theme, the default one for own colors', () => {
+  it('has a tab symbol for every theme', () => {
     expect([...SEAL_THEMES, 'own']).toEqual([...THEMES]);
     expect(DEFAULT_THEME).toBe(DEFAULT_APPEARANCE.theme);
   });
@@ -26,6 +26,11 @@ describe('the logo outside the pages', () => {
   it.each(SEAL_THEMES)('stands out from the wax in %s', (theme) => {
     const { wax, mark } = themeSeal(theme);
     expect((luminance(mark) + 0.05) / (luminance(wax) + 0.05)).toBeGreaterThan(3);
+  });
+
+  it('draws the tab symbol of own colors, from a color only', () => {
+    expect(decodeURIComponent(ownTabIcon('#2f7f86'))).toContain('fill="#2f7f86"');
+    expect(ownTabIcon('"/><script>')).toBe(ownTabIcon(themeSeal(DEFAULT_THEME).wax));
   });
 
   it('names files that exist in the size it says', async () => {

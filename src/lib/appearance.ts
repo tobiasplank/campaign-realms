@@ -12,8 +12,8 @@ import type { IconName } from './icons/registry.generated';
 import { parseHexColor, THEME_SEEDS } from './themeColors';
 import { isObject } from './validate';
 
-/** `own` takes its colors from `ownBase` and `ownAccent`, the others from THEME_SEEDS (src/lib/themeColors.ts) */
-export const THEMES = ['deep-forest', 'ancient-gold', 'midnight-realm', 'amethyst-sanctum', 'own'] as const;
+/** `own` takes its colors from `ownBase`, `ownMain` and `ownAccent`, the others from THEME_SEEDS (src/lib/themeColors.ts) */
+export const THEMES = ['warm-coal', 'green-forest', 'raven-black', 'dark-wood', 'night-blue', 'plum', 'own'] as const;
 export type RealmTheme = (typeof THEMES)[number];
 
 /** Dark (default), light, or following the device; `data-mode` on <html> holds the resolved one */
@@ -38,8 +38,9 @@ export type DensitySetting = (typeof DENSITIES)[number];
 export interface AppearanceSettings {
   theme: RealmTheme;
   colorMode: ColorModeSetting;
-  /** The colors of the theme `own` (`#rrggbb`), kept while another theme is chosen */
+  /** The colors of the theme `own` (`#rrggbb`), kept while another theme is chosen: ground, buttons and seal, what is chosen */
   ownBase: string;
+  ownMain: string;
   ownAccent: string;
   fonts: FontPair;
   density: DensitySetting;
@@ -55,10 +56,11 @@ export type AppearanceKey = keyof AppearanceSettings;
  * and devices that report no preference get dark (`resolvedMode`).
  */
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
-  theme: 'deep-forest',
+  theme: 'warm-coal',
   colorMode: 'system',
-  ownBase: THEME_SEEDS['deep-forest'].base,
-  ownAccent: THEME_SEEDS['deep-forest'].accent,
+  ownBase: THEME_SEEDS['warm-coal'].dark.edge,
+  ownMain: THEME_SEEDS['warm-coal'].main,
+  ownAccent: THEME_SEEDS['warm-coal'].dark.lamp,
   fonts: 'book',
   density: 'comfortable',
   reducedMotion: false,
@@ -71,6 +73,7 @@ export const APPEARANCE_FIELDS: Record<AppearanceKey, { storageKey: string; attr
   theme: { storageKey: 'realm-theme', attribute: 'data-theme' },
   colorMode: { storageKey: 'realm-color-mode', attribute: 'data-color-mode' },
   ownBase: { storageKey: 'realm-own-base', attribute: 'data-own-base' },
+  ownMain: { storageKey: 'realm-own-main', attribute: 'data-own-main' },
   ownAccent: { storageKey: 'realm-own-accent', attribute: 'data-own-accent' },
   fonts: { storageKey: 'realm-fonts', attribute: 'data-fonts' },
   density: { storageKey: 'realm-density', attribute: 'data-density' },
@@ -88,12 +91,26 @@ export const APPEARANCE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
  */
 export const PAST_APPEARANCE_KEYS = ['ambientGlow', 'headingFont', 'bodyFont', 'frames', 'smallFrames', 'largeFrames'] as const;
 
-/** The red Crimson Dungeon theme was replaced by the violet Amethyst Sanctum. */
-const LEGACY_THEMES: Record<string, RealmTheme> = {
-  'crimson-dungeon': 'amethyst-sanctum',
+/**
+ * Themes of before and the one each became.
+ * `deep-forest` was the default until Warm Charcoal: every change of any setting
+ * stored it along, so it is no choice and gives way to the new default. Who
+ * picks the green look again stores `green-forest`.
+ */
+export const LEGACY_THEMES: Readonly<Record<string, RealmTheme>> = {
+  'deep-forest': 'warm-coal',
+  'crimson-dungeon': 'plum',
+  'ancient-gold': 'dark-wood',
+  'midnight-realm': 'night-blue',
+  'amethyst-sanctum': 'plum',
 };
 
-const ALLOWED_VALUES: Record<Exclude<AppearanceKey, 'reducedMotion' | 'ownBase' | 'ownAccent'>, readonly string[]> = {
+const OWN_COLOR_KEYS = ['ownBase', 'ownMain', 'ownAccent'] as const;
+type OwnColorKey = (typeof OWN_COLOR_KEYS)[number];
+type ListedKey = Exclude<AppearanceKey, 'reducedMotion' | OwnColorKey>;
+const isOwnColor = (key: AppearanceKey): key is OwnColorKey => (OWN_COLOR_KEYS as readonly AppearanceKey[]).includes(key);
+
+const ALLOWED_VALUES: Record<ListedKey, readonly string[]> = {
   theme: THEMES,
   colorMode: COLOR_MODES,
   fonts: FONT_PAIRS,
@@ -105,6 +122,8 @@ const ALLOWED_VALUES: Record<Exclude<AppearanceKey, 'reducedMotion' | 'ownBase' 
 /** Who had chosen the plain headings before fonts became pairs keeps a plain look */
 const PLAIN_HEADINGS = ['inter', 'sans'];
 const HEADING_COOKIE = 'realm-font';
+/** Own colors were two at first: the ground then colored buttons and seal, too */
+const formerMain = (source: Partial<Record<AppearanceKey, unknown>>): unknown => source.ownMain ?? source.ownBase;
 const formerFonts = (headingFont: unknown): FontPair | undefined => (typeof headingFont === 'string' && PLAIN_HEADINGS.includes(headingFont) ? 'plain' : undefined);
 
 function parseValue<K extends AppearanceKey>(key: K, raw: unknown): AppearanceSettings[K] | undefined {
@@ -114,15 +133,16 @@ function parseValue<K extends AppearanceKey>(key: K, raw: unknown): AppearanceSe
     return undefined;
   }
   if (typeof raw !== 'string') return undefined;
-  if (key === 'ownBase' || key === 'ownAccent') return (parseHexColor(raw) ?? undefined) as AppearanceSettings[K] | undefined;
+  if (isOwnColor(key)) return (parseHexColor(raw) ?? undefined) as AppearanceSettings[K] | undefined;
   const value = key === 'theme' ? (LEGACY_THEMES[raw] ?? raw) : raw;
-  return ALLOWED_VALUES[key as Exclude<AppearanceKey, 'reducedMotion' | 'ownBase' | 'ownAccent'>].includes(value)
+  return ALLOWED_VALUES[key as ListedKey].includes(value)
     ? (value as AppearanceSettings[K])
     : undefined;
 }
 
 /** Returns the first valid candidate per setting, falling back to the default. */
-function pickSettings(sources: Array<Partial<Record<AppearanceKey, unknown>>>): AppearanceSettings {
+function pickSettings(given: Array<Partial<Record<AppearanceKey, unknown>>>): AppearanceSettings {
+  const sources = given.map((source) => ({ ...source, ownMain: formerMain(source) }));
   const result = { ...DEFAULT_APPEARANCE };
   for (const key of Object.keys(DEFAULT_APPEARANCE) as AppearanceKey[]) {
     for (const source of sources) {
@@ -146,7 +166,7 @@ export function partialAppearance(input: unknown): Partial<AppearanceSettings> {
   if (!isObject(input)) return {};
   const result: Partial<Record<AppearanceKey, unknown>> = {};
   for (const key of Object.keys(DEFAULT_APPEARANCE) as AppearanceKey[]) {
-    const value = parseValue(key, input[key]);
+    const value = parseValue(key, key === 'ownMain' ? formerMain(input) : input[key]);
     if (value !== undefined) result[key] = value;
   }
   const plain = result.fonts === undefined ? formerFonts(input.headingFont) : undefined;
@@ -197,15 +217,17 @@ export function appearanceToAttributes(appearance: AppearanceSettings): Record<s
 export interface ThemeOption {
   id: Exclude<RealmTheme, 'own'>;
   icon: IconName;
-  /** i18n key prefix below settings.appearance, e.g. "themeDeepForest" */
+  /** i18n key prefix below settings.appearance, e.g. "themeForestGreen" */
   i18nKey: string;
 }
 
 export const THEME_OPTIONS: ThemeOption[] = [
-  { id: 'deep-forest', icon: 'trees', i18nKey: 'themeDeepForest' },
-  { id: 'ancient-gold', icon: 'coins', i18nKey: 'themeAncientGold' },
-  { id: 'midnight-realm', icon: 'moon-star', i18nKey: 'themeMidnightRealm' },
-  { id: 'amethyst-sanctum', icon: 'wand', i18nKey: 'themeAmethystSanctum' },
+  { id: 'warm-coal', icon: 'flame', i18nKey: 'themeWarmCharcoal' },
+  { id: 'green-forest', icon: 'trees', i18nKey: 'themeForestGreen' },
+  { id: 'raven-black', icon: 'shield', i18nKey: 'themeRavenBlack' },
+  { id: 'dark-wood', icon: 'home', i18nKey: 'themeDarkWood' },
+  { id: 'night-blue', icon: 'moon-star', i18nKey: 'themeNightBlue' },
+  { id: 'plum', icon: 'wand', i18nKey: 'themePlum' },
 ];
 
 /** Theme tokens shown as color swatches in the theme picker */

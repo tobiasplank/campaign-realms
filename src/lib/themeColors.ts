@@ -1,7 +1,8 @@
 /**
- * Every color of a theme, computed from two: a base and an accent (redesign,
+ * Every color of a theme, computed from three: ground, main tone (buttons,
+ * links, seal) and accent (what is chosen; redesign,
  * documentation/20261230_plan_redesign_foundation.md). Lightness is moved in
- * OKLCH until a color reads on the ground and in the wells, so a pair a member
+ * OKLCH until a color reads on the ground and in the wells, so colors a member
  * picks can never make text unreadable. The built-in themes are written to
  * src/styles/themes.generated.css (`pnpm themes`); own colors are put into the
  * page by BaseDocument.astro.
@@ -98,13 +99,63 @@ function paper(lightness: number, chroma: number, hue: number): string {
   return toHex(lightness, Math.hypot(x, y), Math.atan2(y, x));
 }
 
-/** Base and accent of the built-in themes; the accent has a darker one for the light mode */
+/** Colors of a built-in theme chosen by hand; words are still moved until they read everywhere */
+type LightColors = Record<'ground' | 'well' | 'ink' | 'ink-soft' | 'ink-dim' | 'lamp' | 'action' | 'button' | 'switch-on' | 'seal', string>;
+type DarkColors = LightColors & Record<'edge' | 'patch', string>;
+
+export interface ThemeSeed {
+  /** The tone of what acts: buttons, links, switches and the seal */
+  main: string;
+  dark: DarkColors;
+  light: LightColors;
+}
+
+/** The built-in themes, the default one first (it also stands in `:root` without a theme) */
 export const THEME_SEEDS = {
-  'deep-forest': { base: '#3f6b3a', accent: '#e2b55c', accentLight: '#8a5a12' },
-  'ancient-gold': { base: '#7a5a1e', accent: '#e2b55c', accentLight: '#8a5a12' },
-  'midnight-realm': { base: '#2c4f86', accent: '#b4cbf2', accentLight: '#3f5f96' },
-  'amethyst-sanctum': { base: '#5f3d8c', accent: '#e6c27a', accentLight: '#8a5a12' },
-} as const;
+  'warm-coal': {
+    main: '#7c401c',
+    dark: { ground: '#15110d', well: '#29231d', ink: '#f2eadb', 'ink-soft': '#cdc2b7', 'ink-dim': '#afa295', lamp: '#e2b55c', action: '#eacba0', edge: '#8f7c69', patch: '#42372b', button: '#7c401c', 'switch-on': '#a65c2d', seal: '#a65c2d' },
+    light: { ground: '#f6eddd', well: '#e8decd', ink: '#272019', 'ink-soft': '#4f463c', 'ink-dim': '#63594f', lamp: '#7c500e', action: '#774915', button: '#7c401c', 'switch-on': '#a65c2d', seal: '#8a481f' },
+  },
+  'green-forest': {
+    main: '#2c582b',
+    dark: { ground: '#0c140b', well: '#1c281a', ink: '#f2eadb', 'ink-soft': '#bdc8bc', 'ink-dim': '#9ca99b', lamp: '#e2b55c', action: '#9fcb8c', edge: '#6f8f67', patch: '#2b3b27', button: '#2c582b', 'switch-on': '#3f7a3c', seal: '#2f7a58' },
+    light: { ground: '#f2efdc', well: '#e2e1cb', ink: '#172616', 'ink-soft': '#3a4e37', 'ink-dim': '#4d614a', lamp: '#7c500e', action: '#2f5f2c', button: '#2c582b', 'switch-on': '#3f7a3c', seal: '#26694b' },
+  },
+  'raven-black': {
+    main: '#4a545d',
+    dark: { ground: '#0b0b0c', well: '#1c1d1e', ink: '#f2eadb', 'ink-soft': '#c5c6c7', 'ink-dim': '#9fa3a7', lamp: '#e2b55c', action: '#c6d0d7', edge: '#7c8186', patch: '#2e3032', button: '#4a545d', 'switch-on': '#7f8992', seal: '#666e76' },
+    light: { ground: '#f4eee0', well: '#e5dfd2', ink: '#202224', 'ink-soft': '#45484b', 'ink-dim': '#585b5e', lamp: '#7c500e', action: '#4a545d', button: '#4a545d', 'switch-on': '#7f8992', seal: '#4b5259' },
+  },
+  'dark-wood': {
+    main: '#6b4816',
+    dark: { ground: '#1a0f07', well: '#2f2014', ink: '#f2eadb', 'ink-soft': '#cec1b7', 'ink-dim': '#b0a196', lamp: '#a9c08a', action: '#ecd3a2', edge: '#a5744a', patch: '#4f3117', button: '#6b4816', 'switch-on': '#96691f', seal: '#96691f' },
+    light: { ground: '#f9edda', well: '#edddc8', ink: '#2f1d0e', 'ink-soft': '#5a422f', 'ink-dim': '#6e5541', lamp: '#4f6430', action: '#6b4816', button: '#6b4816', 'switch-on': '#96691f', seal: '#7d5617' },
+  },
+  'night-blue': {
+    main: '#2c4f8c',
+    dark: { ground: '#0b121c', well: '#1b2433', ink: '#f2eadb', 'ink-soft': '#bdc5d1', 'ink-dim': '#9ca5b4', lamp: '#e2b55c', action: '#a9c8f2', edge: '#6281b2', patch: '#273957', button: '#2c4f8c', 'switch-on': '#2f5fb3', seal: '#2f5fb3' },
+    light: { ground: '#f2eee5', well: '#e1e0da', ink: '#172233', 'ink-soft': '#394860', 'ink-dim': '#4c5c74', lamp: '#7c500e', action: '#2c4f8c', button: '#2c4f8c', 'switch-on': '#2f5fb3', seal: '#264e97' },
+  },
+  plum: {
+    main: '#7a3560',
+    dark: { ground: '#1a0d14', well: '#301d27', ink: '#f2eadb', 'ink-soft': '#cebfc7', 'ink-dim': '#b09fa8', lamp: '#e2b55c', action: '#ecb9d3', edge: '#a66a8b', patch: '#4f2c40', button: '#7a3560', 'switch-on': '#93427a', seal: '#93427a' },
+    light: { ground: '#f9ece1', well: '#eddcd3', ink: '#2f1a26', 'ink-soft': '#5a3e4d', 'ink-dim': '#6e5160', lamp: '#7c500e', action: '#7a3560', button: '#7a3560', 'switch-on': '#93427a', seal: '#793463' },
+  },
+} as const satisfies Record<string, ThemeSeed>;
+
+/** The three colors a member chooses for the theme `own` */
+export interface OwnColors {
+  /** Ground and surfaces */
+  ground: string;
+  /** Buttons, links, switches and the seal */
+  main: string;
+  /** What is chosen, values and progress */
+  accent: string;
+}
+
+/** Metal and coins stay gold, whatever accent a theme has */
+const GOLD = { dark: '#e2b55c', light: '#8a5a12' } as const;
 
 /** Share of a status color in the ground of its hints (`--realm-status-*-bg` in global.css) */
 export const HINT_SHARE = 0.12;
@@ -115,21 +166,34 @@ export function distance(a: string, b: string): number {
   return Math.hypot(l1 - l2, c1 * Math.cos(h1) - c2 * Math.cos(h2), c1 * Math.sin(h1) - c2 * Math.sin(h2));
 }
 
-/** The nearest hue that is `clear`; from gold towards green first. None: the hue itself (greys have no other) */
-function clearHue(hue: number, clear: (hue: number) => boolean): number {
-  for (let turn = 0; turn <= Math.PI; turn += Math.PI / 36) {
-    for (const turned of [hue + turn, hue - turn]) if (clear(turned)) return turned;
-  }
-  return hue;
-}
-
 /** Light script on the painted button, the same in every theme */
 const BUTTON_INK = '#fbf4e2';
+/** Castle and book on the seal, like parchment in every theme */
+export const SEAL_MARK = '#f8ecd0';
+
+/** From here on two colors are told apart where they don't stand side by side */
+const APART = 0.07;
+/** The first of the colors that is told apart from `others`, otherwise the one that is most so */
+function clearOf(candidates: Iterable<string>, others: readonly string[]): string {
+  let best = { color: '', apart: -1 };
+  for (const color of candidates) {
+    const apart = Math.min(...others.map((other) => distance(color, other)));
+    if (apart >= APART) return color;
+    if (apart > best.apart) best = { color, apart };
+  }
+  return best.color;
+}
+
+/** Other reds, for an accent that is red itself */
+const REDS = {
+  dark: [[0.803, 0.095, 0.55], toLch('#ff7a6b'), toLch('#ffc4c4')],
+  light: [[0.45, 0.145, 0.53], toLch('#b8141c'), toLch('#6e1010')],
+} as const satisfies Record<string, readonly Lch[]>;
 
 export const THEME_COLOR_NAMES = [
   'ground', 'well', 'ink', 'ink-soft', 'ink-dim',
   'lamp', 'action', 'action-hover', 'edge', 'patch',
-  'button', 'button-hover', 'button-pressed', 'button-ink', 'switch-on', 'switch-off',
+  'button', 'button-hover', 'button-pressed', 'button-ink', 'switch-on', 'switch-off', 'seal',
   'danger', 'danger-line', 'warning', 'success', 'info',
   'forest-deep', 'forest-dark', 'forest', 'forest-light', 'forest-leaf', 'forest-sprout', 'forest-mist',
   'gold-deep', 'gold-dark', 'gold', 'gold-light', 'gold-shimmer',
@@ -138,17 +202,27 @@ export type ThemeColorName = (typeof THEME_COLOR_NAMES)[number];
 export type ThemeColors = Record<ThemeColorName, string>;
 export type ThemeMode = 'dark' | 'light';
 
+/** The painted button of a main tone: light script reads on it, also where the brush lightens it, and it stands out from a dark ground */
+function buttonOf(main: Lch, dark: boolean, ground: string): string {
+  const color = readable(main, -0.005, [BUTTON_INK], 7.4);
+  return dark ? readable([toLch(color)[0], main[1], main[2]], 0.005, [ground], 2) : color;
+}
+
 /**
- * `base` tints ground, surfaces and everything that acts; `accent` is the gold
- * of what is chosen. Both as `#rrggbb` (`parseHexColor`).
+ * All colors from the three of `OwnColors` (`#rrggbb`, `parseHexColor`), as
+ * drawn by Iris for own colors (question 277). `picked`: the colors a built-in
+ * theme brings itself instead.
  */
-export function themeColors(base: string, accent: string, mode: ThemeMode): ThemeColors {
-  const [, bC, bH] = toLch(base);
-  const [aL, aC, aH] = toLch(accent);
+export function themeColors(own: OwnColors, mode: ThemeMode, picked: Partial<DarkColors> = {}): ThemeColors {
+  const main = toLch(own.main);
+  const [, bC, bH] = main;
+  const [, gC, gH] = toLch(own.ground);
+  const [aL, aC, aH] = toLch(own.accent);
+  const [, metalC, metalH] = toLch(GOLD[mode]);
   const dark = mode === 'dark';
   const step = dark ? 0.01 : -0.01;
-  const ground = dark ? toHex(0.18, Math.min(bC * 0.26, 0.026), bH) : paper(0.95, Math.min(bC, 0.1) * 0.09, bH);
-  const well = dark ? toHex(0.26, Math.min(bC * 0.34, 0.034), bH) : paper(0.905, Math.min(bC, 0.1) * 0.14, bH);
+  const ground = picked.ground ?? (dark ? toHex(0.18, Math.min(gC * 0.26, 0.026), gH) : paper(0.95, Math.min(gC, 0.1) * 0.09, gH));
+  const well = picked.well ?? (dark ? toHex(0.26, Math.min(gC * 0.34, 0.034), gH) : paper(0.905, Math.min(gC, 0.1) * 0.14, gH));
   const tint = dark ? '#fff8e8' : '#302412';
   /** Where text stands: the page, wells, panels and a surface under the pointer (global.css) */
   const surfaces = [ground, well, dark ? mixHex(tint, ground, 0.05) : mixHex('#fffaf0', ground, 0.45), mixHex(tint, ground, 0.13)];
@@ -162,7 +236,9 @@ export function themeColors(base: string, accent: string, mode: ThemeMode): Them
     }
     return color;
   };
-  const danger = status(dark ? [0.803, 0.095, 0.55] : [0.45, 0.145, 0.53]);
+  const accent: Lch = picked.lamp ? toLch(picked.lamp) : [dark ? Math.max(aL, 0.72) : Math.min(aL, 0.5), aC, aH];
+  // Red stays red, but not the red of what is chosen
+  const danger = clearOf(REDS[mode].map(status), [readable(accent, step, [ground, well], 5.2)]);
   const warning = status(dark ? [0.84, 0.125, 1.5] : [0.47, 0.11, 1.2]);
   const success = status(dark ? [0.83, 0.1, 2.78] : [0.44, 0.09, 2.75]);
   const info = status(dark ? [0.78, 0.085, 4.35] : [0.46, 0.105, 4.45]);
@@ -172,32 +248,41 @@ export function themeColors(base: string, accent: string, mode: ThemeMode): Them
     const color = readable(from, step, [ground, well], min);
     return readable(toLch(color), step, min < 4.5 ? surfaces : [...surfaces, ...hints], Math.min(min, 4.5));
   };
-  // A strong base must not glow, a grey one stays grey
-  const actC = Math.min(bC * 1.09, 0.115);
-  const lamp = on([dark ? Math.max(aL, 0.72) : Math.min(aL, 0.5), aC, aH], 5.2);
-  const act = (hue: number): string => on([dark ? 0.795 : 0.438, actC, hue], 5.5);
-  /** What acts must look neither chosen (gold) nor like deleting (red): its hue gives way until it does not */
-  const actH = clearHue(bH, (hue) => distance(act(hue), lamp) >= 0.06 && distance(act(hue), danger) >= 0.075);
-  const paint = (lightness: number): string => readable([lightness, Math.min(bC, 0.11), bH], -0.01, [BUTTON_INK], 6.5);
+  /** A color chosen by hand in place of the computed one */
+  const word = (name: keyof DarkColors, computed: Lch, min: number): string => on(picked[name] ? toLch(picked[name]) : computed, min);
+  const lamp = on(accent, 5.2);
+  /** Words that act have the main tone; close to what is chosen or to deleting, the nearest tone that is neither */
+  function* actions(): Generator<string> {
+    for (const lightness of dark ? [0.84, 0.9, 0.78] : [0.42, 0.36, 0.3])
+      for (const share of [1, 0.6, 0.3])
+        for (const turn of [0, 0.35, -0.35, 0.7, -0.7]) yield on([lightness, Math.min(bC, dark ? 0.085 : 0.12) * share, bH + turn], 5.5);
+  }
+  const action = picked.action ? on(toLch(picked.action), 5.5) : clearOf(actions(), [lamp, danger]);
+  const [actL, actC, actH] = toLch(action);
+  const button = picked.button ?? buttonOf(main, dark, ground);
+  const [buttonL, buttonC, buttonH] = toLch(button);
+  // A little lighter than the button in the dark, as far as its castle still shows
+  const seal = picked.seal ?? (dark ? readable([Math.max(buttonL + 0.1, 0.5), bC, bH], -0.005, [SEAL_MARK], 4.1) : button);
 
   return {
     ground,
     well,
-    ink: dark ? on([0.94, 0.022, aH], 9) : on([0.25, Math.min(bC * 0.4, 0.04), bH], 9),
-    'ink-soft': dark ? on([0.82, 0.02, bH], 6.5) : on([0.4, Math.min(bC * 0.5, 0.045), bH], 6.5),
-    'ink-dim': dark ? on([0.72, 0.024, bH], 4.9) : on([0.47, Math.min(bC * 0.5, 0.045), bH], 4.9),
+    ink: word('ink', dark ? [0.94, 0.022, metalH] : [0.25, Math.min(gC * 0.4, 0.04), gH], 9),
+    'ink-soft': word('ink-soft', dark ? [0.82, 0.02, gH] : [0.4, Math.min(gC * 0.5, 0.045), gH], 6.5),
+    'ink-dim': word('ink-dim', dark ? [0.72, 0.024, gH] : [0.47, Math.min(gC * 0.5, 0.045), gH], 4.9),
     lamp,
-    action: act(actH),
-    'action-hover': on([dark ? 0.87 : 0.36, actC, actH], 5.5),
-    edge: on([dark ? 0.6 : 0.58, Math.min(bC * 0.95, 0.1), bH], 3.2),
-    patch: dark ? toHex(0.345, Math.min(bC * 0.62, 0.075), bH) : paper(0.855, Math.min(bC * 0.38, 0.046), bH),
-    button: paint(0.42),
-    'button-hover': paint(0.366),
-    'button-pressed': paint(0.333),
+    action,
+    'action-hover': on([dark ? Math.min(actL + 0.06, 0.96) : actL - 0.06, actC, actH], 5.5),
+    edge: word('edge', [dark ? 0.6 : 0.58, Math.min(gC * 0.95, 0.1), gH], 3.2),
+    patch: picked.patch ?? (dark ? toHex(0.345, Math.min(gC * 0.62, 0.075), gH) : paper(0.855, Math.min(gC * 0.38, 0.046), gH)),
+    button,
+    'button-hover': readable([buttonL + 0.06, buttonC, buttonH], -0.005, [BUTTON_INK], 6.3),
+    'button-pressed': toHex(buttonL - 0.07, buttonC, buttonH),
     'button-ink': BUTTON_INK,
-    'switch-on': paint(0.475),
+    'switch-on': picked['switch-on'] ?? seal,
     // Its light knob must stand out from it as it does from the page
-    'switch-off': on([dark ? 0.5 : 0.62, Math.min(bC * 0.3, 0.03), bH], 3.1),
+    'switch-off': on([dark ? 0.5 : 0.62, Math.min(gC * 0.3, 0.03), gH], 3.1),
+    seal,
     danger,
     warning,
     success,
@@ -210,24 +295,47 @@ export function themeColors(base: string, accent: string, mode: ThemeMode): Them
     'forest-leaf': toHex(0.7, Math.min(bC * 1.1, 0.12), bH),
     'forest-sprout': toHex(0.79, Math.min(bC * 1.05, 0.11), bH),
     'forest-mist': toHex(0.94, Math.min(bC * 0.4, 0.04), bH),
-    'gold-deep': toHex(0.39, Math.min(aC * 0.6, 0.075), aH),
-    'gold-dark': toHex(0.53, Math.min(aC * 0.8, 0.095), aH),
-    gold: toHex(0.72, Math.min(aC * 0.85, 0.105), aH),
-    'gold-light': toHex(0.82, Math.min(aC * 0.85, 0.105), aH),
-    'gold-shimmer': toHex(0.94, Math.min(aC * 0.4, 0.05), aH),
+    'gold-deep': toHex(0.39, Math.min(metalC * 0.6, 0.075), metalH),
+    'gold-dark': toHex(0.53, Math.min(metalC * 0.8, 0.095), metalH),
+    gold: toHex(0.72, Math.min(metalC * 0.85, 0.105), metalH),
+    'gold-light': toHex(0.82, Math.min(metalC * 0.85, 0.105), metalH),
+    'gold-shimmer': toHex(0.94, Math.min(metalC * 0.4, 0.05), metalH),
   };
+}
+
+/** A built-in theme in one mode */
+export function seedColors(seed: ThemeSeed, mode: ThemeMode): ThemeColors {
+  // Edges carry the strongest tone of the ground
+  return themeColors({ ground: seed.dark.edge, main: seed.main, accent: seed[mode].lamp }, mode, seed[mode]);
 }
 
 /** The colors as custom properties of global.css (`--realm-ground`, ...) */
 export const themeDeclarations = (colors: ThemeColors): string => THEME_COLOR_NAMES.map((name) => `--realm-${name}:${colors[name]}`).join(';');
 
+/** The three colors in their one form, null when one of them is none */
+function checkedOwn(own: OwnColors): OwnColors | null {
+  const [ground, main, accent] = [parseHexColor(own.ground), parseHexColor(own.main), parseHexColor(own.accent)];
+  return ground && main && accent ? { ground, main, accent } : null;
+}
+
 /** Both modes of a member's own colors as a style sheet; only checked colors get in */
-export function ownThemeCss(base: string, accent: string): string {
-  const [checkedBase, checkedAccent] = [parseHexColor(base), parseHexColor(accent)];
-  if (!checkedBase || !checkedAccent) return '';
-  const rule = (mode: ThemeMode, selector: string) => `${selector}{${themeDeclarations(themeColors(checkedBase, checkedAccent, mode))}}`;
+export function ownThemeCss(own: OwnColors): string {
+  const checked = checkedOwn(own);
+  if (!checked) return '';
+  const rule = (mode: ThemeMode, selector: string) => `${selector}{${themeDeclarations(themeColors(checked, mode))}}`;
   return (
     rule('dark', ':root[data-theme="own"],[data-theme-preview="own"]') +
     rule('light', ':root[data-mode="light"][data-theme="own"],:root[data-mode="light"] [data-theme-preview="own"]')
   );
+}
+
+/** Which chosen colors were clearly moved so that words stay readable, for a quiet hint beside the choice */
+export function ownAdjusted(own: OwnColors): { main: boolean; accent: boolean } {
+  const checked = checkedOwn(own);
+  if (!checked) return { main: false, accent: false };
+  const colors = themeColors(checked, 'dark');
+  return {
+    main: distance(colors.button, checked.main) > 0.15 && toLch(colors.button)[0] < toLch(checked.main)[0],
+    accent: toLch(colors.lamp)[0] - toLch(checked.accent)[0] > 0.1,
+  };
 }

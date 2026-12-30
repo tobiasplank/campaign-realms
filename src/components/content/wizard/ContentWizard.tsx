@@ -24,7 +24,7 @@ import Alert from '../../base/Alert';
 import BackLink from '../../base/BackLink';
 import Button from '../../base/Button';
 import Checkbox from '../../base/Checkbox';
-import Icon, { type IconName } from '../../base/Icon';
+import Icon from '../../base/Icon';
 import SegmentedControl from '../../base/SegmentedControl';
 import TextField from '../../base/TextField';
 import Toggle from '../../base/Toggle';
@@ -176,19 +176,6 @@ interface Session {
   /** The campaign's currencies, for gifts of feats and species (plan M6) */
   currencyBook: CurrencyBook;
 }
-
-const KIND_ICONS: Record<WizardKind, IconName> = {
-  commoner: 'user',
-  creature: 'skull',
-  spell: 'wand',
-  item: 'package',
-  class: 'swords',
-  subclass: 'layers',
-  species: 'trees',
-  background: 'scroll-text',
-  feat: 'sparkles',
-  language: 'languages',
-};
 
 /** Draft from an SRD template: name, description and the kind's form */
 function withTemplate(draft: ContentDraft, kind: WizardKind, template: SrdTemplate, lang: string, srd: readonly SrdIndexEntry[], names: StatBlockNames): ContentDraft {
@@ -1080,7 +1067,6 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
     <Wizard<ContentDraft>
       title={title}
       subtitle={formatMessage(t.subtitle, { language: languageName })}
-      icon={KIND_ICONS[kind]}
       steps={steps}
       data={data}
       onUpdate={update}

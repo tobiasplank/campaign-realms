@@ -9,7 +9,7 @@
  *   public/mail-seal.png          beside the name in the mails of the sign-in service
  *   src/lib/mail/seal.generated.ts  the same picture, sent along with our own mails
  *
- * What has no theme shows the default one, Deep Forest.
+ * What has no theme shows the default one, Warm Charcoal.
  *
  * Usage: pnpm brand
  */
@@ -18,12 +18,12 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { DEFAULT_THEME, SEAL_THEMES, themeSeal, type SealTheme } from '../src/lib/brand/colors.ts';
 import { MAIL_SEAL_EDGE, MAIL_SEAL_PATH } from '../src/lib/mail/seal.ts';
-import { SEAL, SEAL_VIEW_BOX, sealBody, SMALL_SEAL, tabIconPath, type SealPart } from '../src/lib/brand/seal.ts';
+import { SEAL, SEAL_VIEW_BOX, sealBody, smallSeal, tabIconPath, type SealPart } from '../src/lib/brand/seal.ts';
 
 const root = join(import.meta.dirname, '..');
 const write = (path: string, data: string | Uint8Array) => writeFileSync(join(root, 'public', path), data);
 
-const small = (theme: SealTheme) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${SEAL_VIEW_BOX}">${sealBody(SMALL_SEAL, themeSeal(theme))}</svg>\n`;
+const small = (theme: SealTheme) => `${smallSeal(themeSeal(theme))}\n`;
 for (const theme of SEAL_THEMES) write(tabIconPath(theme), small(theme));
 
 const png = (svg: string, edge: number) => sharp(Buffer.from(svg), { density: (72 * edge) / 100 }).resize(edge, edge).png({ compressionLevel: 9 }).toBuffer();

@@ -10,6 +10,7 @@
  */
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import Icon, { type IconName } from './Icon';
+import { openModal, ownCancel } from '../../lib/ui/modal';
 
 interface DialogProps {
   open: boolean;
@@ -35,7 +36,7 @@ export default function Dialog({ open, title, description, onClose, closeLabel, 
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
+    if (open) openModal(dialog);
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
@@ -51,10 +52,7 @@ export default function Dialog({ open, title, description, onClose, closeLabel, 
       ref={ref}
       className={['realm-dialog', size !== 'md' && `realm-dialog--${size}`].filter(Boolean).join(' ')}
       aria-labelledby={titleId}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
+      onCancel={ownCancel(onClose)}
       onClick={(event) => {
         // A click on the backdrop (the dialog element itself) closes it
         if (event.target === ref.current) onClose();
@@ -74,8 +72,8 @@ export default function Dialog({ open, title, description, onClose, closeLabel, 
               <Icon name="close" />
             </button>
           </header>
-          <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
-          {footer && <footer className="flex flex-wrap items-center justify-end gap-2 px-5 pt-2 pb-4">{footer}</footer>}
+          <div className="flex-1 overflow-y-auto px-5 pt-4 pb-6">{children}</div>
+          {footer && <footer className="realm-dialog__foot flex flex-wrap items-center justify-end gap-2 px-5 pt-2 pb-4">{footer}</footer>}
         </div>
       )}
     </dialog>

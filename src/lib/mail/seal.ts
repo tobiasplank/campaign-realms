@@ -1,9 +1,10 @@
 /**
- * The green seal beside the name in every mail. Our own mails bring the
- * picture along, so opening them loads nothing. The sign-in service can't
- * attach files: its mails name one fixed address on our own domain, the same
- * for everyone and without any mark of the reader or the mail. Mail programs
- * that hold pictures back show the name alone.
+ * The seal of the default theme beside the name in every mail, in one wax that
+ * reads on light and dark. Our own mails bring the picture along, so opening
+ * them loads nothing. The sign-in service can't attach files: its mails name
+ * one fixed address on our own domain, the same for everyone and without any
+ * mark of the reader or the mail. Mail programs that hold pictures back show
+ * the name alone.
  */
 
 /** Edge in pixels at which mails show it */

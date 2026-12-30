@@ -11,20 +11,20 @@
 import type { Locale } from '../../i18n';
 import { ATTACHED_SEAL, type HOSTED_SEAL, MAIL_SEAL_EDGE } from './seal';
 
-/** The colors of deep-forest, the default theme (src/lib/themeColors.ts), mixed where the pages use transparency: light, dark */
+/** The colors of warm-coal, the default theme (src/lib/themeColors.ts), mixed where the pages use transparency: light, dark */
 export const MAIL_COLORS = {
-  ground: ['#f2efdc', '#0c140b'],
-  card: ['#e3e1ce', '#1c231a'],
-  code: ['#d5d5c2', '#2a3025'],
-  ink: ['#172616', '#f2eadb'],
-  soft: ['#3a4e37', '#bdc8bc'],
+  ground: ['#f6eddd', '#15110d'],
+  card: ['#e7decd', '#24201b'],
+  code: ['#d8cfbf', '#322d28'],
+  ink: ['#272019', '#f2eadb'],
+  soft: ['#4f463c', '#cdc2b7'],
   gold: ['#7c500e', '#e2b55c'],
-  action: ['#2f5f2c', '#9fcb8c'],
+  action: ['#774915', '#eacba0'],
 } as const;
 type MailColor = keyof typeof MAIL_COLORS;
 
 /** The button looks the same in both */
-const BUTTON = { ground: '#2c582b', ink: '#fbf4e2' } as const;
+const BUTTON = { ground: '#7c401c', ink: '#fbf4e2' } as const;
 
 /** The dark colors by class: `t-` for text, `g-` for grounds; Outlook on the web marks its dark mode with an attribute instead */
 function darkStyle(): string {
