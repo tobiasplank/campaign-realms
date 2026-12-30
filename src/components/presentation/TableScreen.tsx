@@ -43,7 +43,7 @@ export function FullTable({ piece, lang, onClose }: { piece: StagePiece | null; 
     };
   }, []);
   return (
-    <dialog ref={dialog} aria-label={t.tableTitle} onCancel={onClose}>
+    <dialog ref={dialog} aria-label={t.pill.label} onCancel={onClose}>
       <div ref={box} className="realm-table-screen">
         {piece ? <StageView piece={piece} t={t} /> : <p>{t.line.nothing}</p>}
         <button type="button" className="realm-table-screen__close" aria-label={t.leaveFullscreen} title={t.leaveFullscreen} onClick={onClose}>

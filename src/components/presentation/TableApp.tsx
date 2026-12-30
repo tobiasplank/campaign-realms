@@ -1,7 +1,7 @@
 /**
  * "On the table" (plan 07b, step 1): what the DM shows, the same for
  * everyone. DM roles have the queue beside it, everyone the full screen and
- * what was shown today.
+ * what was shown today (redesign, stage 8: on phones below the table).
  */
 import { useMemo, useState } from 'react';
 import Alert from '../base/Alert';
@@ -15,13 +15,16 @@ import '../../i18n/parts/base';
 import '../../i18n/parts/identity';
 import '../../i18n/parts/presentation';
 import type { Identity } from '../../lib/crypto/identity';
+import { titleOf } from '../../lib/presentation/albums';
 import { nextInQueue, shownToday } from '../../lib/presentation/stage';
 import type { Opened, OpenPicture } from '../../lib/presentation/store';
 import { SHOW_PICTURE_EVENT } from '../../lib/ui/campaignEvents';
 import { formatMessage } from '../../lib/ui/format';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import HeaderPart from '../campaign/workspace/HeaderPart';
+import { useWide } from '../maps/useWide';
 import QueueList from './QueueList';
+import ShownToday from './ShownToday';
 import StageView from './StageView';
 import { FullTable } from './TableScreen';
 import { useActions } from './useActions';
@@ -38,6 +41,7 @@ interface Props {
   isDm: boolean;
   /** The second screen: this page without controls */
   screenHref: string;
+  picturesHref: string;
 }
 
 export default function TableApp(props: Props) {
@@ -55,7 +59,8 @@ function Table(props: Props & { identity: Identity }) {
   const names = useViewers(campaignId);
   const waiting = useDelayedFlag(!table && !failed);
   const [full, setFull] = useState(false);
-  const [today, setToday] = useState(false);
+  const [today, setToday] = useState<{ id?: string } | null>(null);
+  const wide = useWide();
 
   const stage = table?.stage ?? null;
   const shown = stage?.shown ?? null;
@@ -77,55 +82,57 @@ function Table(props: Props & { identity: Identity }) {
   }
   if (!stage) return <Alert tone="info">{t.locked}</Alert>;
 
-  const tools = (earlier.length > 0 || shown) && (
-    <div className="realm-table-tools">
-      {earlier.length > 0 && (
-        <Button variant="ghost" size="sm" icon="history" onClick={() => setToday(true)}>
-          {formatMessage(t.todayCount, { count: earlier.length })}
-        </Button>
+  const openToday = (id?: string) => setToday({ id });
+  const tools = (
+    <>
+      {isDm && (
+        <a className="realm-table-tv realm-btn realm-btn--ghost" href={props.screenHref} target="_blank" rel="noopener" title={t.screenHint}>
+          <Icon name="monitor" />
+          {t.screen}
+        </a>
       )}
       {shown && (
-        <Button variant="secondary" size="sm" icon="maximize" onClick={() => setFull(true)}>
+        <Button variant="ghost" icon="maximize" onClick={() => setFull(true)}>
           {t.fullscreen}
         </Button>
       )}
-    </div>
+      {wide && earlier.length > 0 && (
+        <Button variant="ghost" icon="history" onClick={() => openToday()}>
+          {formatMessage(t.todayCount, { count: earlier.length })}
+        </Button>
+      )}
+    </>
   );
+  const showPicture = () => window.dispatchEvent(new CustomEvent(SHOW_PICTURE_EVENT));
   const view = shown ? (
     <StageView piece={shown} t={t} />
   ) : (
-    <EmptyArt
-      size="stage"
-      art="empty-world"
-      title={isDm ? t.empty.dmTitle : t.empty.playerTitle}
-      action={
-        isDm && (
-          <Button variant="primary" icon="image" onClick={() => window.dispatchEvent(new CustomEvent(SHOW_PICTURE_EVENT))}>
-            {t.dialog.title}
-          </Button>
-        )
-      }
-    >
+    <EmptyArt size="stage" art="empty-world" title={isDm ? t.empty.dmTitle : t.empty.playerTitle}>
       {isDm ? t.empty.dmText : t.empty.playerText}
     </EmptyArt>
   );
+  const before = !wide && <ShownToday pieces={earlier} onOpen={openToday} t={t} />;
 
   return (
     <>
       {line && <HeaderPart place="line">{line}</HeaderPart>}
-      {!isDm && <HeaderPart place="actions">{tools}</HeaderPart>}
+      {wide && <HeaderPart place="actions">{tools}</HeaderPart>}
       <p className="sr-only" aria-live="polite">
         {shown ? (shown.line ? formatMessage(t.pictureAltLine, { line: shown.line }) : t.pictureAlt) : t.line.nothing}
       </p>
       {isDm ? (
-        <DmTable context={context} table={table} reload={reload} t={t} screenHref={props.screenHref} tools={tools}>
+        <DmTable context={context} table={table} reload={reload} t={t} picturesHref={props.picturesHref} tools={!wide && tools} today={before} onShowPicture={showPicture}>
           {view}
         </DmTable>
       ) : (
-        view
+        <div className="space-y-6">
+          {view}
+          {!wide && shown && <div className="realm-table-tools">{tools}</div>}
+          {before}
+        </div>
       )}
       {full && <FullTable piece={shown} lang={lang} onClose={() => setFull(false)} />}
-      {today && <TodayDialog pieces={earlier} lang={lang} onClose={() => setToday(false)} dm={isDm ? { context, shownId: shown?.id ?? null, reload } : null} />}
+      {today && <TodayDialog pieces={earlier} first={today.id} lang={lang} onClose={() => setToday(null)} dm={isDm ? { context, shownId: shown?.id ?? null, reload } : null} />}
     </>
   );
 }
@@ -144,48 +151,69 @@ interface DmProps {
   table: LoadedTable;
   reload: () => Promise<void>;
   t: Texts;
-  screenHref: string;
+  picturesHref: string;
+  /** Screens, on phones; wide windows have them in the head of the page */
   tools: React.ReactNode;
+  today: React.ReactNode;
+  onShowPicture: () => void;
   children: React.ReactNode;
 }
 
-function DmTable({ context, table, reload, t, screenHref, tools, children }: DmProps) {
+function DmTable({ context, table, reload, t, picturesHref, tools, today, onShowPicture, children }: DmProps) {
   const { pictures, queue } = table;
   const actions = useActions(context, pictures, t, reload);
   const byId = useMemo(() => new Map(pictures.map((picture) => [picture.id, picture])), [pictures]);
   const waiting = queue.items.map((id) => byId.get(id)).filter((picture): picture is OpenPicture => picture !== undefined);
   const shownId = table.stage?.shown?.id ?? null;
+  const at = waiting.findIndex(({ id }) => id === shownId);
   const next = byId.get(nextInQueue(queue, shownId, (id) => byId.has(id)) ?? '');
+  const previous = at > 0 ? waiting[at - 1] : undefined;
+  const name = next && titleOf(next.payload);
+  const busy = actions.busy !== null;
   return (
     <div className="realm-table-desk">
+      <div className="realm-table-desk__stage">
+        {children}
+        <div className="realm-table-tools">
+          {shownId && (
+            <Button variant="ghost" icon="eye-off" busy={actions.busy === 'table'} disabled={busy} onClick={() => void actions.clear()}>
+              {t.clear}
+            </Button>
+          )}
+          {previous && (
+            <Button variant="ghost" icon="arrow-left" busy={actions.busy === previous.id} disabled={busy} onClick={() => void actions.show(previous)}>
+              {t.previous}
+            </Button>
+          )}
+          {next && (
+            <Button variant="primary" className="realm-table-next" busy={actions.busy === next.id} disabled={busy} onClick={() => void actions.show(next)}>
+              <span className="line-clamp-1 wrap-anywhere">{name ? formatMessage(t.showNext, { line: name }) : t.next}</span>
+            </Button>
+          )}
+          <Button variant={next ? 'ghost' : 'primary'} icon={next ? 'image' : undefined} onClick={onShowPicture}>
+            {t.dialog.title}
+          </Button>
+        </div>
+        {tools && <div className="realm-table-tools">{tools}</div>}
+      </div>
       <section aria-labelledby="table-queue" className="realm-table-desk__queue">
-        <h2 id="table-queue" className="text-xs font-semibold uppercase tracking-wider text-fg-secondary">
+        <h2 id="table-queue" className="realm-table-heading">
           {t.queue}
         </h2>
-        <QueueList pictures={waiting} shownId={shownId} actions={actions} t={t} />
-      </section>
-      <div className="min-w-0 space-y-4">
-        {children}
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <div className="realm-table-tools">
-            {next && (
-              <Button variant="secondary" size="sm" icon="arrow-right" busy={actions.busy === next.id} disabled={actions.busy !== null} onClick={() => void actions.show(next)}>
-                {t.next}
-              </Button>
-            )}
-            {shownId && (
-              <Button variant="secondary" size="sm" icon="eye-off" busy={actions.busy === 'table'} disabled={actions.busy !== null} onClick={() => void actions.clear()}>
-                {t.clear}
-              </Button>
-            )}
-          </div>
-          <a className="realm-table-tv realm-btn realm-btn--ghost realm-btn--sm" href={screenHref} target="_blank" rel="noopener" title={t.screenHint}>
-            <Icon name="monitor" />
-            {t.screen}
+        <QueueList pictures={waiting} shownId={shownId} nextId={next?.id ?? null} actions={actions} t={t} />
+        <div className="flex flex-wrap gap-x-4">
+          {at > 0 && (
+            <Button variant="ghost" size="sm" icon="rotate-ccw" disabled={busy} onClick={() => void actions.show(waiting[0])}>
+              {t.fromStart}
+            </Button>
+          )}
+          <a className="realm-btn realm-btn--ghost realm-btn--sm" href={picturesHref}>
+            <Icon name="plus" />
+            {t.morePictures}
           </a>
-          {tools}
         </div>
-      </div>
+      </section>
+      {today}
     </div>
   );
 }

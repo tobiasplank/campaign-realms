@@ -106,7 +106,7 @@ export const texts = {
       journal: "Journal",
       planning: "Planning",
       documents: "Documents",
-      presentation: "On the table",
+      presentation: "Presentation",
       quests: "Quests",
       shops: "Shops",
       dashboard: "Campaign overview",

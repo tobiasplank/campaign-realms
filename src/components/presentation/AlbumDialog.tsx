@@ -27,16 +27,16 @@ export default function AlbumDialog({ lang, onClose, onName, album, moving, full
   const t = dictionary.presentation.gallery;
   const [name, setName] = useState(album?.name ?? '');
   return (
-    <Dialog open title={moving ? t.moveTitle : album ? t.rename : t.newAlbum} icon="folder" closeLabel={dictionary.ui.close} onClose={onClose}>
+    <Dialog open title={moving ? t.moveTitle : album ? t.rename : t.newAlbum} closeLabel={dictionary.ui.close} onClose={onClose}>
       <div className="space-y-4">
         {moving && (
-          <ul className="space-y-1">
+          <ul className="realm-surface realm-list-rule px-4">
             {moving.albums
               .filter((entry) => entry.id !== moving.from)
               .map((entry) => (
                 <li key={entry.id}>
                   <button type="button" className="realm-album-choice" onClick={() => moving.onMove(entry.id)}>
-                    <Icon name="folder" className="shrink-0 text-gold" />
+                    <Icon name="folder" className="shrink-0 text-fg-secondary" />
                     {entry.name}
                   </button>
                 </li>
@@ -44,7 +44,7 @@ export default function AlbumDialog({ lang, onClose, onName, album, moving, full
             {moving.from !== null && (
               <li>
                 <button type="button" className="realm-album-choice" onClick={() => moving.onMove(null)}>
-                  <Icon name="image" className="shrink-0 text-fg-muted" />
+                  <Icon name="image" className="shrink-0 text-fg-secondary" />
                   {t.loose}
                 </button>
               </li>
@@ -65,7 +65,7 @@ export default function AlbumDialog({ lang, onClose, onName, album, moving, full
             }}
           >
             <TextField label={moving ? t.newAlbum : t.albumName} value={name} onChange={setName} maxLength={ALBUM_LIMITS.name} className="min-w-0 flex-1" />
-            <Button variant={moving ? 'secondary' : 'primary'} type="submit" disabled={!name.trim()}>
+            <Button variant={moving ? 'ghost' : 'primary'} type="submit" disabled={!name.trim()}>
               {album ? t.save : t.create}
             </Button>
           </form>

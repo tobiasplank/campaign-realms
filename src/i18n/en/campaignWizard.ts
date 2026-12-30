@@ -151,7 +151,7 @@ export const texts = {
         desc: "Write letters, deeds, wanted posters and pictures and hand them to characters, sealed if you like.",
       },
       presentation: {
-        name: "On the table",
+        name: "Presentation",
         desc: "Show pictures of a scene to everyone at once, also on a second screen, with a queue you prepare.",
       },
       encounters: {
