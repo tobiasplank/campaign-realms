@@ -13,6 +13,8 @@ export interface PanelTurn {
   mine: boolean;
   /** A target is being chosen */
   aiming: boolean;
+  /** It is the Reaction a prompt offered: the attack it answers is over with the turn */
+  prompted: boolean;
 }
 
 export interface PanelChange {
@@ -24,8 +26,8 @@ export interface PanelChange {
   stays: boolean;
 }
 
-export function panelAfterTurn({ before, now, actor, mine, aiming }: PanelTurn): PanelChange {
+export function panelAfterTurn({ before, now, actor, mine, aiming, prompted }: PanelTurn): PanelChange {
   const next = mine && now !== null ? now : actor;
   const ended = before === actor;
-  return { ended, actor: next, stays: aiming && !ended && next === actor };
+  return { ended, actor: next, stays: aiming && !prompted && !ended && next === actor };
 }

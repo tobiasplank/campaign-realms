@@ -30,7 +30,7 @@ export function useFightPrompts({ dictionary, lang, isDm, state, loaded, reactio
   const promptSeen = useRef(new Map<string, number>());
   const [now, setNow] = useState(() => Date.now());
 
-  // A reaction ends with the turn it was taken in
+  // A reaction ends with the turn it was taken in; the panel leaves its choice of a target by itself (panelTurn.ts)
   useEffect(() => {
     setReactionPreset(undefined);
   }, [state.turn]);
@@ -99,10 +99,10 @@ export function useFightPrompts({ dictionary, lang, isDm, state, loaded, reactio
     if (chosen && isDm && 'feature' in chosen) {
       // Stat block Reactions: effects like Parry act on the creature itself, attacks aim at the attacker
       const option = combatantOf(state, trigger.target)?.attacks.find((item) => item.name === chosen.feature);
-      openPanel({ key: trigger.key, actor: trigger.target, attack: chosen.feature, ...(option?.effect ? {} : { target: trigger.actor }) });
+      openPanel({ key: trigger.key, prompted: true, actor: trigger.target, attack: chosen.feature, ...(option?.effect ? {} : { target: trigger.actor }) });
       return;
     }
-    openPanel({ key: trigger.key, actor: trigger.target, ...(chosen ? { ...chosen, target: trigger.actor } : {}) });
+    openPanel({ key: trigger.key, prompted: true, actor: trigger.target, ...(chosen ? { ...chosen, target: trigger.actor } : {}) });
   };
 
   return { preset: reactionPreset, panelKey, prompts, offersOf, choose, dismiss: answer };

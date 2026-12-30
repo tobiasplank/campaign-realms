@@ -3,25 +3,29 @@ import { panelAfterTurn } from '../panelTurn';
 
 describe('the action panel when the turn changes', () => {
   it('ends the Attack action with the own turn, even while its second target is chosen', () => {
-    expect(panelAfterTurn({ before: 'bram', now: 'wolf', actor: 'bram', mine: false, aiming: true })).toEqual({ ended: true, actor: 'bram', stays: false });
+    expect(panelAfterTurn({ before: 'bram', now: 'wolf', actor: 'bram', mine: false, aiming: true, prompted: false })).toEqual({ ended: true, actor: 'bram', stays: false });
   });
 
   it('ends it as well when the same combatant is up again', () => {
-    expect(panelAfterTurn({ before: 'bram', now: 'bram', actor: 'bram', mine: true, aiming: true })).toEqual({ ended: true, actor: 'bram', stays: false });
+    expect(panelAfterTurn({ before: 'bram', now: 'bram', actor: 'bram', mine: true, aiming: true, prompted: false })).toEqual({ ended: true, actor: 'bram', stays: false });
   });
 
   it('leaves who prepares outside the own turn alone', () => {
-    expect(panelAfterTurn({ before: 'wolf', now: 'tamsin', actor: 'bram', mine: false, aiming: true })).toEqual({ ended: false, actor: 'bram', stays: true });
+    expect(panelAfterTurn({ before: 'wolf', now: 'tamsin', actor: 'bram', mine: false, aiming: true, prompted: false })).toEqual({ ended: false, actor: 'bram', stays: true });
     // Also when the own turn begins meanwhile
-    expect(panelAfterTurn({ before: 'tamsin', now: 'bram', actor: 'bram', mine: true, aiming: true })).toEqual({ ended: false, actor: 'bram', stays: true });
+    expect(panelAfterTurn({ before: 'tamsin', now: 'bram', actor: 'bram', mine: true, aiming: true, prompted: false })).toEqual({ ended: false, actor: 'bram', stays: true });
+  });
+
+  it('ends a Reaction a prompt offered with the turn it answers', () => {
+    expect(panelAfterTurn({ before: 'wolf', now: 'tamsin', actor: 'bram', mine: false, aiming: true, prompted: true })).toEqual({ ended: false, actor: 'bram', stays: false });
   });
 
   it('follows the turn to another combatant of the reader', () => {
-    expect(panelAfterTurn({ before: 'wolf', now: 'goblin', actor: 'wolf', mine: true, aiming: true })).toEqual({ ended: true, actor: 'goblin', stays: false });
-    expect(panelAfterTurn({ before: 'bram', now: 'goblin', actor: 'wolf', mine: true, aiming: true })).toEqual({ ended: false, actor: 'goblin', stays: false });
+    expect(panelAfterTurn({ before: 'wolf', now: 'goblin', actor: 'wolf', mine: true, aiming: true, prompted: false })).toEqual({ ended: true, actor: 'goblin', stays: false });
+    expect(panelAfterTurn({ before: 'bram', now: 'goblin', actor: 'wolf', mine: true, aiming: true, prompted: false })).toEqual({ ended: false, actor: 'goblin', stays: false });
   });
 
   it('shows the choice when the panel opens', () => {
-    expect(panelAfterTurn({ before: null, now: 'bram', actor: 'bram', mine: true, aiming: false })).toEqual({ ended: false, actor: 'bram', stays: false });
+    expect(panelAfterTurn({ before: null, now: 'bram', actor: 'bram', mine: true, aiming: false, prompted: false })).toEqual({ ended: false, actor: 'bram', stays: false });
   });
 });
