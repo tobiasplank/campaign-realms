@@ -9,12 +9,13 @@ import Button from '../base/Button';
 import Dialog from '../base/Dialog';
 import Icon from '../base/Icon';
 import TextField from '../base/TextField';
+import Toggle from '../base/Toggle';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
 import '../../i18n/parts/presentation';
-import { PICTURE_LIMITS, type ScenePicturePayload } from '../../lib/presentation/piece';
+import { PICTURE_LIMITS } from '../../lib/presentation/piece';
 import { STAGE_LIMITS } from '../../lib/presentation/stage';
-import { enqueuePicture, keepPicture, keptFrom, showPicture, type KeptPicture, type Opened, type OpenPicture } from '../../lib/presentation/store';
+import { enqueuePicture, keepPicture, keptFrom, showPicture, type KeptPicture, type Opened, type OpenPicture, type PictureWords } from '../../lib/presentation/store';
 import { formatMessage } from '../../lib/ui/format';
 import { showFailure, showToast } from '../../lib/ui/toast';
 import { WikiImageError } from '../../lib/wiki/images';
@@ -41,6 +42,8 @@ export default function PictureForm({ lang, context, previous, onClose, onSaved 
   const t = dictionary.presentation;
   const input = useRef<HTMLInputElement>(null);
   const [chosen, setChosen] = useState<Chosen | null>(null);
+  const [name, setName] = useState(previous?.payload.name ?? '');
+  const [once, setOnce] = useState(previous?.payload.once ?? false);
   const [line, setLine] = useState(previous?.payload.line ?? '');
   const [note, setNote] = useState(previous?.payload.note ?? '');
   const [busy, setBusy] = useState<'show' | 'add' | 'save' | null>(null);
@@ -61,7 +64,7 @@ export default function PictureForm({ lang, context, previous, onClose, onSaved 
       setProblem(t.dialog.notAPicture);
     }
   };
-  const words = (): Pick<ScenePicturePayload, 'line' | 'note'> => ({ ...(line.trim() ? { line: line.trim() } : {}), ...(note.trim() ? { note: note.trim() } : {}) });
+  const words = (): PictureWords => ({ ...(name.trim() ? { name: name.trim() } : {}), ...(line.trim() ? { line: line.trim() } : {}), ...(note.trim() ? { note: note.trim() } : {}), ...(once ? { once } : {}) });
 
   const store = async (then: 'show' | 'add' | 'save') => {
     setBusy(then);
@@ -159,8 +162,10 @@ export default function PictureForm({ lang, context, previous, onClose, onSaved 
             )}
           </>
         )}
+        <TextField label={t.dialog.name} value={name} onChange={setName} maxLength={PICTURE_LIMITS.name} hint={t.dialog.nameHint} />
         <TextField label={t.dialog.line} value={line} onChange={setLine} maxLength={PICTURE_LIMITS.line} placeholder={t.dialog.linePlaceholder} hint={t.dialog.lineHint} />
         <TextField label={t.dialog.note} value={note} onChange={setNote} rows={3} maxLength={PICTURE_LIMITS.note} hint={t.dialog.noteHint} />
+        <Toggle checked={once} onChange={setOnce} label={t.dialog.once} description={t.dialog.onceHint} />
       </div>
     </Dialog>
   );

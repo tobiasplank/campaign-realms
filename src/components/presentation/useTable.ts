@@ -9,6 +9,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import { fetchRunningSession } from '../../lib/campaign/sessionsClient';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { loadPictures, loadStage, type Opened, type OpenPicture } from '../../lib/presentation/store';
+import type { AlbumsPayload } from '../../lib/presentation/albums';
 import type { StagePayload, StageQueuePayload } from '../../lib/presentation/stage';
 import { useCampaignKeys } from '../campaign/workspace/useCampaignKeys';
 
@@ -18,6 +19,8 @@ export interface LoadedTable {
   session: string | null;
   pictures: OpenPicture[];
   queue: StageQueuePayload;
+  /** Null for players, and while this browser can't read them */
+  albums: AlbumsPayload | null;
 }
 
 const TABLES = ['campaign_content', 'campaign_sessions'] as const;
@@ -37,7 +40,7 @@ export function useTable(campaignId: string, identity: Identity, isDm: boolean):
       const [stage, session, own] = await Promise.all([loadStage(context), fetchRunningSession(campaignId), isDm ? loadPictures(context) : null]);
       // An older answer never replaces a newer one
       if (mine !== run.current) return;
-      setTable({ stage, session: session?.id ?? null, pictures: own?.pictures ?? [], queue: own?.queue ?? { v: 1, items: [] } });
+      setTable({ stage, session: session?.id ?? null, pictures: own?.pictures ?? [], queue: own?.queue ?? { v: 1, items: [] }, albums: own?.albums ?? null });
       setFailed(false);
     } catch (err) {
       console.error('[presentation] Loading the table failed:', err instanceof Error ? err.name : 'unknown');
