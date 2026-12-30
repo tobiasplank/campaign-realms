@@ -483,7 +483,8 @@
   max-width: 100%;
   padding-bottom: 0.5rem;
   text-align: center;
-  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: 1.25rem;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--text-2xs);
@@ -492,6 +493,19 @@
 
 .realm-fight-strip__entry[aria-current='true'] .realm-fight-strip__name {
   font-weight: 700;
+}
+
+/* Small words upon the bright part of a painting: a dense glow of the ground, and on wide pages, where the words stand
+   in the middle of it, the painting itself is quieter */
+.realm-fight-strip__name,
+:is(.realm-fight-head__ways, .realm-fight-head__everyone, .realm-fight-head__quit, .realm-encounters__ways) > .realm-btn:not(.realm-btn--primary) {
+  text-shadow: 0 0 2px var(--realm-ground), 0 0 5px var(--realm-ground), 0 0 9px var(--realm-ground), 0 0 14px var(--realm-ground), 0 0 20px var(--realm-ground);
+}
+
+@media (min-width: 64rem) {
+  body:has(.realm-fight-head, .realm-encounters__ways) .realm-head-picture img {
+    opacity: 0.5;
+  }
 }
 
 /* Short phones: the first attacks stand above the button that ends the turn */
