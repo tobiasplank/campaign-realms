@@ -1,15 +1,17 @@
 /**
  * POST /api/auth/register: creates an account when registration is open or a
- * registration invite is valid; answers dictionary codes.
+ * registration invite is valid; answers dictionary codes. Every address gets
+ * the same answer after the same time (sameAnswer.ts).
  */
 import type { APIRoute } from 'astro';
-import { escapeLike } from '../../../lib/validate';
 import { createSupabaseServiceClient } from '../../../lib/supabase';
 import { getSystemSettings } from '../../../lib/settings';
-import { readTextFields, safeRedirectPath } from '../../../lib/http';
+import { json, readTextFields, safeRedirectPath } from '../../../lib/http';
 import { confirmRedirectUrl } from '../../../lib/auth/confirm';
 import { isInviteCode, normalizeInviteCode } from '../../../lib/campaign/invites';
 import { errorCode } from '../../../lib/api/errors';
+import { isNameTaken } from '../../../lib/auth/freeName';
+import { answerAfter, dependsOnAddress } from '../../../lib/auth/sameAnswer';
 
 export const POST: APIRoute = async ({ request, locals, url }) => {
   try {
@@ -81,51 +83,43 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
       }
     }
 
-    // Usernames are unique case-insensitively (profiles_username_lower_idx);
-    // LIKE wildcards are escaped so the check matches the name exactly.
-    const { data: existingUser, error: usernameError } = await dbClient
-      .from('profiles')
-      .select('id')
-      .ilike('username', escapeLike(username))
-      .maybeSingle();
-    if (usernameError) console.warn('[Auth Register] Username check failed:', errorCode(usernameError));
-    const usernameExists = existingUser !== null;
-
-    if (usernameExists) {
-      return new Response(
-        JSON.stringify({ error: 'usernameAlreadyTaken' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
     // Register user via Supabase Auth. With email confirmations on there is
     // no session yet; the link in the mail leads to /api/auth/confirm. The
     // locale picks the language of the mail template.
     const next = safeRedirectPath(redirectTarget);
-    const { data, error } = await locals.supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: confirmRedirectUrl(url.origin, next),
-        data: {
-          username,
-          locale: locals.locale === 'de' ? 'de' : 'en',
-          // Checked by the auth hook and consumed by handle_new_user
-          ...(inviteCode ? { registration_code: inviteCode } : {}),
+    const logFailure = (failed: unknown) => console.error('[Auth Register] Sign-up failed:', failed ? errorCode(failed) : 'no user returned');
+    const signUp = async () => {
+      if (await isNameTaken(dbClient, serviceClient, username)) return { taken: true as const, error: null };
+      return locals.supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo: confirmRedirectUrl(url.origin, next),
+          data: {
+            username,
+            locale: locals.locale === 'de' ? 'de' : 'en',
+            // Checked by the auth hook and consumed by handle_new_user
+            ...(inviteCode ? { registration_code: inviteCode } : {}),
+          },
         },
-      },
-    });
+      });
+    };
+    const answer = await answerAfter(signUp(), logFailure);
+    const lookInInbox = () => json({ success: true, confirmationRequired: true, redirect: next });
+    if (!answer) return lookInInbox();
+    if ('taken' in answer) return json({ error: 'usernameAlreadyTaken' }, 400);
+    if (!('data' in answer)) throw answer.error;
+    const { data, error } = answer;
 
     if (error || !data.user) {
       // Status and code only; the message can quote the address
-      console.error('[Auth Register] Sign-up failed:', error ? errorCode(error) : 'no user returned');
+      logFailure(error);
+      if (error && dependsOnAddress(error)) return lookInInbox();
       let failureKey = 'unknownError';
       const msg = error?.message?.toLowerCase() || '';
       if (msg.includes('registration_invite_required') || (inviteCode && msg.includes('database error saving new user'))) {
         // Hook rejection, or the last use was taken by a parallel sign-up
         failureKey = 'registrationInviteInvalid';
-      } else if (msg.includes('already registered') || msg.includes('unique')) {
-        failureKey = 'emailAlreadyInUse';
       } else if (error?.status === 429) {
         failureKey = 'rateLimited';
       }
@@ -141,13 +135,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     // for an address that already has an account, Supabase answers with that
     // account (without identities) instead of an error, so writing would
     // rename someone else's profile.
-    if (!data.session) {
-      // Same answer for new and existing addresses, so it reveals nothing
-      return new Response(JSON.stringify({ success: true, confirmationRequired: true, redirect: next }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    }
+    if (!data.session) return lookInInbox();
 
     return new Response(
       JSON.stringify({ success: true, redirect: next }),

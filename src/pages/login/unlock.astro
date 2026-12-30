@@ -20,7 +20,7 @@ if (user.isAdmin) return Astro.redirect(redirect);
 const locale = Astro.locals.locale;
 ---
 
-<AuthLayout title={t('identity.unlockTitle')}>
+<AuthLayout title={t('identity.unlockTitle')} scene="vault">
   <VaultFlow client:only="react" mode="unlock" userId={user.id} labels={getTranslations(locale).identity} redirect={redirect} ownTab={Astro.url.searchParams.get('tab') === '1'} />
 </AuthLayout>
 

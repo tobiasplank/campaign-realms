@@ -1,6 +1,7 @@
 ---
 /**
- * Dialog that shows new MFA recovery codes once, to copy or download.
+ * Dialog that shows new MFA recovery codes once, to copy or download. What
+ * it does stands in recoveryCodesDialog.ts and comes with the two-factor tab.
  */
 import Icon from '../base/Icon.astro';
 import Alert from '../base/Alert.astro';
@@ -42,13 +43,13 @@ const clientStrings = {
       <!-- Warning Box -->
       <Alert tone="warning" class="text-xs leading-relaxed">{t('settings.account.recoveryCodesNotice')}</Alert>
 
-      <!-- Codes Grid (2 columns of 4 codes) -->
-      <div
+      <!-- 1 to 4 on the left, 5 to 8 on the right -->
+      <ol
         id="recovery-codes-grid"
-        class="grid grid-cols-2 gap-2.5 p-4 rounded-xl bg-surface-sunken border border-line-subtle font-mono text-sm tracking-widest text-center text-fg select-all"
+        class="grid grid-cols-2 grid-rows-4 grid-flow-col gap-x-4 list-none px-4 py-2 rounded-xl bg-surface-sunken border border-line-subtle font-mono text-sm tracking-wide text-fg"
       >
         <!-- Populated dynamically via JS -->
-      </div>
+      </ol>
 
       <!-- Quick Action Buttons -->
       <div class="flex flex-col sm:flex-row items-center gap-2 pt-2">
@@ -90,74 +91,3 @@ const clientStrings = {
     </div>
   </div>
 </dialog>
-
-<script>
-  import { recoveryCodesText, saveRecoveryCodes } from '../../lib/auth/recoveryCodeText';
-  import { showToast } from '../../lib/ui/toast';
-
-  // Native dialog: focus moves in, the page behind is inert, Escape closes it and focus returns
-  function setupRecoveryCodesModal() {
-    const element = document.getElementById('mfa-recovery-codes-modal');
-    if (!(element instanceof HTMLDialogElement)) return;
-    // Kept as a const so the closures below see the narrowed type
-    const modal: HTMLDialogElement = element;
-    const strings: Record<string, string> = JSON.parse(modal.dataset.i18n || '{}');
-
-    const grid = modal.querySelector('#recovery-codes-grid');
-    const copyBtn = modal.querySelector('#copy-recovery-codes-btn');
-    const downloadBtn = modal.querySelector('#download-recovery-codes-btn');
-    const confirmBtn = modal.querySelector('#confirm-recovery-codes-btn');
-
-    let currentCodes: string[] = [];
-
-    function openModal(codes: string[]) {
-      currentCodes = codes;
-      if (grid) {
-        // Built as nodes with textContent: never HTML from a string ([SEC-6])
-        grid.replaceChildren(
-          ...codes.map((code) => {
-            const cell = document.createElement('div');
-            cell.className = 'py-1.5 px-2 rounded-md bg-surface-sunken border border-line text-success font-bold select-all';
-            cell.textContent = code;
-            return cell;
-          })
-        );
-      }
-      if (!modal.open) modal.showModal();
-    }
-
-    // Copy action
-    copyBtn?.addEventListener('click', async () => {
-      if (currentCodes.length === 0) return;
-      try {
-        await navigator.clipboard.writeText(recoveryCodesText(currentCodes, strings));
-        showToast(strings.copied);
-      } catch (err) {
-        // Clipboard unavailable: the codes stay visible and can be downloaded
-        console.error('[mfa] Copying the recovery codes failed:', err);
-        showToast(strings.copyFailed, 'warning');
-      }
-    });
-
-    // Download action
-    downloadBtn?.addEventListener('click', () => {
-      if (currentCodes.length === 0) return;
-      saveRecoveryCodes(currentCodes, strings);
-    });
-
-    // Close actions: only the confirm button and Escape, so a stray click beside the codes keeps them on screen
-    confirmBtn?.addEventListener('click', () => modal.close());
-
-    window.addEventListener('open-recovery-codes-modal', (e: Event) => {
-      const detail = e instanceof CustomEvent ? e.detail : null;
-      const codes: unknown = detail && typeof detail === 'object' ? detail.codes : null;
-      if (Array.isArray(codes) && codes.every((code) => typeof code === 'string')) openModal(codes);
-    });
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', setupRecoveryCodesModal);
-  } else {
-    setupRecoveryCodesModal();
-  }
-</script>

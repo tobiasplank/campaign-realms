@@ -449,6 +449,7 @@ export const PARTS = {
       'src/layouts/LegalLayout.astro',
       'src/styles/admin.css',
       'src/styles/auth.css',
+      'src/styles/words.css',
       'src/styles/code-field.css',
       'src/styles/legal.css',
       'src/legal/',

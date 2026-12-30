@@ -1,0 +1,4 @@
+{
+  "parts": { "accounts": "minor", "design-system": "patch", "encryption": "patch", "assistant": "patch" },
+  "summary": "Show signing in, registering, codes and the vault in the new look, name what is wrong beside the field it belongs to, and let the recovery words be pasted at once or read from the saved file"
+}

@@ -8,10 +8,10 @@ import type { IconName } from '../icons/all';
 import { getSupabaseConfig } from '../supabase';
 import { isObject } from '../validate';
 
-export const SSO_PROVIDERS = ['google', 'github'] as const;
+export const SSO_PROVIDERS = ['google', 'discord', 'github'] as const;
 export type SsoProvider = (typeof SSO_PROVIDERS)[number];
 
-export const PROVIDER_ICONS: Record<SsoProvider, IconName> = { google: 'provider-google', github: 'provider-github' };
+export const PROVIDER_ICONS: Record<SsoProvider, IconName> = { google: 'provider-google', discord: 'provider-discord', github: 'provider-github' };
 
 export const isSsoProvider = (value: unknown): value is SsoProvider => SSO_PROVIDERS.some((provider) => provider === value);
 

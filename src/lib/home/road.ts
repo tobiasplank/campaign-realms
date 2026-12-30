@@ -50,6 +50,19 @@ export function roadPlan(done: number, now: number, planned: number) {
 }
 
 /**
+ * The way beside the list on narrow screens, in pixels: through the marks of
+ * the done steps down to the seal, and from there without a break through all
+ * others to the end of the parchment.
+ */
+export function listPlan(done: readonly Point[], here: Point, coming: readonly Point[], height: number) {
+  const [first = here] = done;
+  return {
+    walked: smoothPath([[first[0] + 12, first[1] - 24], ...done, here]),
+    ahead: smoothPath([here, ...coming, [here[0] + 3, height - 24]]),
+  };
+}
+
+/**
  * The uneven edge of a sheet of parchment as a CSS polygon: `steps` cuts along
  * its width and height, each up to `depth` pixels deep. The same `seed` gives
  * the same sheet.

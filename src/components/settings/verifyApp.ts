@@ -1,7 +1,6 @@
 /**
  * The last step of setting up an authenticator app: sends its first code.
- * Loaded by MfaSettingsTab.astro when it is sent, because the settings stand
- * in every page and hardly anyone sets up an app there.
+ * Comes with mfaSettings.ts, once the tab is seen.
  */
 import { sendFirstAppCode } from '../../lib/auth/connectApp';
 import { readCodeField, refuseCode } from '../../lib/ui/codeField';

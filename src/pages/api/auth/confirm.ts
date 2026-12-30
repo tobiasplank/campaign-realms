@@ -10,7 +10,7 @@ import type { APIRoute } from 'astro';
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { safeRedirectPath } from '../../../lib/http';
 import { afterSignUpPath } from '../../../lib/auth/vaultOnboarding';
-import { PASSWORD_FORGOT_PATH, PASSWORD_RESET_PATH } from '../../../lib/auth/passwordReset';
+import { ADDRESS_CHANGED_PATH, PASSWORD_FORGOT_PATH, PASSWORD_RESET_PATH } from '../../../lib/auth/passwordReset';
 import { confirmSession } from '../../../lib/auth/confirmedSessions';
 import { forgetTrust } from '../../../lib/auth/trustedDevices';
 import { noteSignIn } from '../../../lib/auth/devices';
@@ -61,7 +61,7 @@ export const GET: APIRoute = async (context) => {
   if (change) await finishChange(change, url.origin);
   // A changed address takes effect once the links to both addresses are
   // confirmed; the first one answers without a session
-  if (type === 'email_change') return redirect(withNotice(next, data.session ? 'emailChanged' : 'emailChangePartial'), 302);
+  if (type === 'email_change') return redirect(data.session ? withNotice(next, 'emailChanged') : `${ADDRESS_CHANGED_PATH}?redirect=${encodeURIComponent(next)}`, 302);
   if (type === 'signup' && data.session && data.user) await noteSignIn(context, data.user);
   // The registration goes on: app or mail for the codes, the vault, then the target
   if (type === 'signup' && data.session) return redirect(afterSignUpPath(next), 302);
