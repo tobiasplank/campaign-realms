@@ -7,7 +7,7 @@ const lines = (plannedEndAt: string | null, now: Date) => sessionLines({ started
 
 describe('sessionLines', () => {
   it('says that nothing runs, or since when and how long it goes on', () => {
-    expect(sessionLines(null, texts, 'de', 0)).toEqual({ state: texts.idle, left: '' });
+    expect(sessionLines(null, texts, 'de', 0)).toEqual({ state: '', left: '' });
     expect(lines(null, at(20, 0))).toEqual({ state: 'Seit 19:02', left: '' });
     const end = at(22, 30).toISOString();
     expect(lines(end, at(19, 47)).left).toBe('Noch 2 Stunden 43 Minuten, bis 22:30');

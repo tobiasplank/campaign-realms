@@ -7,7 +7,7 @@
  */
 import Icon from '../../base/Icon.astro';
 import HeadPicture from '../../base/HeadPicture';
-import type { BannerPreset } from '../../../lib/art';
+import { bannerPresetOf, NIGHT_ART, type BannerPreset } from '../../../lib/art';
 import SessionControl from './SessionControl.astro';
 import WorldLine from '../dashboard/WorldLine';
 import { campaignWelcomePath } from '../../../lib/campaign/invites';
@@ -39,12 +39,15 @@ interface Props {
   encountersHref?: string;
   /** A player's own character: its sheet, a draft to finish, or none yet; missing for DM roles and guests */
   own?: { kind: 'sheet' | 'draft'; publicId: string } | { kind: 'none'; campaignPublicId: string };
+  /** Whose place the head names while they are together: a player's own character, for others all of them; empty without places */
+  characterIds?: string[];
   /** The reader is a guest */
   guest?: boolean;
 }
 
-const { title, description, imageUrl, crop, fallback, isDm, canInvite, campaignId, userId, runningSession, locale, fightHref, encountersHref, own, guest = false } = Astro.props;
+const { title, description, imageUrl, crop, fallback, isDm, canInvite, campaignId, userId, runningSession, locale, fightHref, encountersHref, own, characterIds = [], guest = false } = Astro.props;
 const b = (key: string) => t(`campaignDashboard.banner.${key}`);
+const idle = t('campaignSessions.noSession');
 const main =
   own?.kind === 'sheet'
     ? { href: characterPath(own.publicId), label: b('sheet') }
@@ -52,12 +55,15 @@ const main =
       ? { href: characterEditPath(own.publicId), label: b('finish') }
       : own?.kind === 'none' && { href: `${NEW_CHARACTER_PATH}?campaign=${own.campaignPublicId}`, label: b('create') };
 const note = guest ? b('guest') : own?.kind === 'none' ? b('newcomer') : own?.kind === 'draft' ? b('draft') : null;
+/** One of our banners chosen as cover: shown as a painting, sharp on every screen */
+const preset = bannerPresetOf(imageUrl);
+const painting = preset ?? fallback ?? 'banner-forest';
 const dialogId = 'campaign-about';
 /** The part of the cover chosen in the settings stays in the middle */
 const at = crop && { x: Math.round((crop.x + crop.width / 2) * 100), y: Math.round((crop.y + crop.height / 2) * 100) };
 ---
 
-<HeadPicture id={fallback ?? 'banner-forest'} own={imageUrl ? { src: imageUrl, at } : null} tall />
+<HeadPicture id={painting} night={imageUrl ? undefined : NIGHT_ART[painting]} own={imageUrl && !preset ? { src: imageUrl } : null} at={at} tall />
 <header class="realm-overview__head realm-on-picture">
   <h1 class="realm-overview__title">{title}</h1>
   <SessionControl
@@ -70,7 +76,12 @@ const at = crop && { x: Math.round((crop.x + crop.width / 2) * 100), y: Math.rou
     encountersHref={encountersHref}
     main={main || undefined}
   >
-    {userId && <WorldLine slot="world" client:only="react" lang={locale} userId={userId} campaignId={campaignId} />}
+    {userId && (
+      <WorldLine slot="world" client:only="react" lang={locale} userId={userId} campaignId={campaignId} characterIds={characterIds} idle={idle}>
+        <p slot="fallback">&nbsp;</p>
+      </WorldLine>
+    )}
+    {!userId && <p slot="world">{idle}</p>}
     {note && <p slot="note">{note}</p>}
     <Fragment slot="actions">
       {own?.kind === 'none' && (
@@ -84,7 +95,8 @@ const at = crop && { x: Math.round((crop.x + crop.width / 2) * 100), y: Math.rou
           <button type="button" class="realm-btn realm-btn--ghost" data-open-campaign-invites>{b('invite')}</button>
         </span>
       )}
-      <span>
+      {/* While they lead a session, DM roles have more urgent actions */}
+      <span data-when={isDm ? 'idle' : undefined} hidden={isDm && runningSession !== null}>
         <button type="button" class="realm-btn realm-btn--ghost" data-overview-open={dialogId} aria-haspopup="dialog">{b('about')}</button>
       </span>
     </Fragment>
@@ -108,11 +120,13 @@ const at = crop && { x: Math.round((crop.x + crop.width / 2) * 100), y: Math.rou
 </dialog>
 
 <script>
+  import { openModal } from '../../../lib/ui/modal';
+
   // Native dialog: Escape closes it on its own; the close button and a click on the backdrop do too
   document.querySelectorAll<HTMLButtonElement>('[data-overview-open]').forEach((button) => {
     const dialog = document.getElementById(button.dataset.overviewOpen ?? '');
     if (!(dialog instanceof HTMLDialogElement)) return;
-    button.addEventListener('click', () => dialog.showModal());
+    button.addEventListener('click', () => openModal(dialog));
     dialog.querySelector('[data-overview-close]')?.addEventListener('click', () => dialog.close());
     dialog.addEventListener('click', (event) => {
       if (event.target === dialog) dialog.close();

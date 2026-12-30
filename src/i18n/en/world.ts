@@ -12,6 +12,7 @@ export const texts = {
       partyMembers: "Party · {names}",
       memberOf: "Member of {party}",
       apart: "Member of {party} · travelling separately",
+      together: "Everyone together",
       noParty: "Character without a party",
       place: "Place",
       hiddenPlace: "Hidden from players",

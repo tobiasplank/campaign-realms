@@ -11,7 +11,7 @@ import type { RunningSession } from '../../../lib/campaign/sessionTimer';
 import { CockpitPlan, CockpitWhereabouts } from '../cockpit/CockpitParts';
 import { useRunningSession } from '../workspace/useRunningSession';
 import OverviewZone, { PLACE } from './OverviewZone';
-import { useGameDate } from './WorldLine';
+import { useWorldNow } from './WorldLine';
 
 interface Props {
   lang: Locale;
@@ -26,14 +26,14 @@ interface Props {
 
 function Where({ lang, userId, campaignId, whereabouts, calendarHref }: Props) {
   const t = getTranslations(lang).campaignDashboard.today;
-  const date = useGameDate(lang, userId, campaignId);
+  const { date } = useWorldNow(lang, userId, campaignId);
   if (!whereabouts && !date) return null;
   return (
     <OverviewZone title={whereabouts ? t.where : t.when}>
       <div className="realm-surface">
         <div className="realm-list-rule">
           {whereabouts && (
-            <div className="px-4 py-3">
+            <div className="realm-list-rule">
               <CockpitWhereabouts userId={userId} campaignId={campaignId} lang={lang} page />
             </div>
           )}

@@ -9,7 +9,6 @@ import { remainingParts, timerState, type RunningSession } from './sessionTimer'
 export type SessionTimes = Pick<RunningSession, 'startedAt' | 'plannedEndAt'>;
 
 interface Texts {
-  idle: string;
   /** With `{time}` */
   since: string;
   /** With `{left}` and `{time}` */
@@ -25,7 +24,7 @@ export function longDuration(lang: string, hours: number, minutes: number): stri
 }
 
 export function sessionLines(session: SessionTimes | null, texts: Texts, lang: string, now: number): { state: string; left: string } {
-  if (!session) return { state: texts.idle, left: '' };
+  if (!session) return { state: '', left: '' };
   const clock = new Intl.DateTimeFormat(lang, { timeStyle: 'short' });
   const state = formatMessage(texts.since, { time: clock.format(new Date(session.startedAt)) });
   const timer = session.plannedEndAt ? timerState(session.startedAt, session.plannedEndAt, now) : null;

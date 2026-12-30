@@ -22,7 +22,7 @@ export function HitPoints({ hp, dictionary }: HitPointsProps) {
   return (
     <>
       <span className="realm-group__hp" style={{ '--hp': `${hp.max > 0 ? Math.round((hp.current / hp.max) * 100) : 0}%` } as CSSProperties} aria-hidden="true" />
-      <span className="realm-group__line block">{formatMessage(dictionary.campaignDashboard.group.hitPoints, hp)}</span>
+      <span className="realm-group__line realm-group__points">{formatMessage(dictionary.campaignDashboard.group.hitPoints, hp)}</span>
     </>
   );
 }
@@ -52,7 +52,7 @@ export default function GroupMember({ picture, name, href, hrefLabel, line, vita
   return (
     <li className="realm-group__member">
       {picture}
-      <div className="min-w-0">
+      <div className="realm-group__text">
         <p className="realm-group__name">
           {href ? (
             <a href={href} className="realm-group__open" aria-label={hrefLabel}>
@@ -63,17 +63,21 @@ export default function GroupMember({ picture, name, href, hrefLabel, line, vita
           )}
         </p>
         {vital?.hp ? <HitPoints hp={vital.hp} dictionary={dictionary} /> : line && <p className="realm-group__line">{line}</p>}
-        {owner && (
-          <p className={online === undefined ? 'realm-group__line' : 'realm-group__line realm-group__presence'} data-online={online || undefined}>
-            {owner}
-          </p>
+        {(owner || onWhy) && (
+          <div className="realm-group__there">
+            {owner && (
+              <p className={online === undefined ? 'realm-group__line' : 'realm-group__line realm-group__presence'} data-online={online || undefined}>
+                {owner}
+              </p>
+            )}
+            {onWhy && (
+              <button type="button" className="realm-group__why" aria-label={whyLabel} aria-haspopup="dialog" onClick={onWhy}>
+                {dictionary.campaignDashboard.readiness.notReady}
+              </button>
+            )}
+          </div>
         )}
         {extra}
-        {onWhy && (
-          <button type="button" className="realm-group__why" aria-label={whyLabel} aria-haspopup="dialog" onClick={onWhy}>
-            {dictionary.campaignDashboard.readiness.notReady}
-          </button>
-        )}
       </div>
       {menu && <div className="realm-group__menu">{menu}</div>}
     </li>

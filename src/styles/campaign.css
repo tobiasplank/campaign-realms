@@ -378,6 +378,24 @@ svg.realm-crown * {
   width: 3rem;
 }
 
+/* Torn toward the page, with a soft shadow upon it; the other sides are the edge of the window */
+@media (min-width: 68.75rem) {
+  .realm-sidebar::before {
+    inset: -8px -8px -8px 0;
+    clip-path: var(--realm-cut-sheet);
+  }
+
+  .realm-sidebar[data-collapsed="false"]::after {
+    content: "";
+    position: absolute;
+    inset: 0 calc(100% - 6px) 0 auto;
+    z-index: -2;
+    width: 1.75rem;
+    background: linear-gradient(270deg, color-mix(in srgb, black 34%, transparent), transparent);
+    pointer-events: none;
+  }
+}
+
 .realm-sidebar[data-collapsed="true"]::before {
   display: none;
 }

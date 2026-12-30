@@ -22,7 +22,7 @@ interface CockpitWhereaboutsProps {
   userId: string;
   campaignId: string;
   lang: Locale;
-  /** On the campaign's overview: open from the start, without a box of its own */
+  /** On the campaign's overview: lines that say who is where, without a box of their own */
   page?: boolean;
 }
 
@@ -58,9 +58,9 @@ export default function CockpitWhereabouts({ userId, campaignId, lang, page = fa
 
   const content = (
     <>
-      {access.kind === 'locked' && <p className="text-xs text-fg-muted">{t.locked}</p>}
+      {access.kind === 'locked' && <p className={page ? 'px-4 py-3 text-fg-muted' : 'text-xs text-fg-muted'}>{t.locked}</p>}
       {access.kind === 'failed' && <Alert tone="danger">{t.loadFailed}</Alert>}
-      {access.kind === 'ready' && <Panel campaignId={campaignId} lang={lang} dictionary={dictionary} identity={access.identity} />}
+      {access.kind === 'ready' && <Panel campaignId={campaignId} lang={lang} dictionary={dictionary} identity={access.identity} rows={page} />}
     </>
   );
   if (page) return content;
@@ -86,9 +86,9 @@ export default function CockpitWhereabouts({ userId, campaignId, lang, page = fa
   );
 }
 
-function Panel({ campaignId, lang, dictionary, identity }: { campaignId: string; lang: Locale; dictionary: TranslationDictionary; identity: Identity }) {
+function Panel({ campaignId, lang, dictionary, identity, rows }: { campaignId: string; lang: Locale; dictionary: TranslationDictionary; identity: Identity; rows: boolean }) {
   const { keys, failed } = useCampaignKeys(campaignId, identity);
   const world = useWorldGraph(campaignId, keys, identity, lang);
   if (failed) return <Alert tone="danger">{dictionary.world.whereabouts.loadFailed}</Alert>;
-  return keys && <WhereaboutsEditor compact campaignId={campaignId} lang={lang} dictionary={dictionary} keys={keys} identity={identity} graph={world.graph} reloadGraph={world.reload} />;
+  return keys && <WhereaboutsEditor compact rows={rows} campaignId={campaignId} lang={lang} dictionary={dictionary} keys={keys} identity={identity} graph={world.graph} reloadGraph={world.reload} />;
 }

@@ -33,8 +33,8 @@ export default function RequestAnswer({ characterId, cards, cardsRead, records, 
     <div className="sm:max-w-xs">
       {cardsRead !== null && <NameHint state={state} dictionary={dictionary} />}
       <div className="flex flex-wrap">
-        <AcceptButton state={state} label={t.accept} busy={busy} disabled={disabled} onAccept={onAccept} dictionary={dictionary} />
-        <Button size="sm" variant="ghost" disabled={disabled || undecided} onClick={onDecline}>
+        <AcceptButton variant="ghost" state={state} label={t.accept} busy={busy} disabled={disabled} onAccept={onAccept} dictionary={dictionary} />
+        <Button size="sm" variant="ghost" className="realm-open-point__quiet" disabled={disabled || undecided} onClick={onDecline}>
           {t.decline}
         </Button>
       </div>

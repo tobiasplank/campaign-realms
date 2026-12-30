@@ -176,13 +176,67 @@
 /* Plan and place of the running session */
 .realm-overview__today {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
   gap: 2.5rem 2.75rem;
 }
 
-@container (min-width: 44rem) {
-  .realm-overview__today {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+/* A DM who leads a session has the group in one row and the plan right below it, what waits beside that */
+@container (min-width: 60rem) {
+  .realm-overview__zones:has(> * > .realm-overview__today) .realm-overview__group {
+    flex-basis: 100%;
   }
+
+  .realm-overview__zones:has(> * > .realm-overview__today)::before {
+    display: none;
+  }
+
+  .realm-overview__zones:has(> * > .realm-overview__today) .realm-overview__today {
+    order: 2;
+    flex: 1.55 1 26rem;
+  }
+
+  .realm-overview__zones:has(> * > .realm-overview__today) .realm-overview__table {
+    order: 4;
+  }
+
+  .realm-overview__zones:has(> * > .realm-overview__today) .realm-overview__needs {
+    margin-top: 0;
+  }
+}
+
+/* An entry of the plan: its box and the way to it */
+.realm-plan-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  padding: 0.5rem 0.375rem 0.5rem 1rem;
+}
+
+.realm-plan-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Who is where: a line that opens what can be set */
+.realm-where-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.5rem 1rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.realm-where-row:hover {
+  color: var(--realm-action-hover);
+}
+
+.realm-where-row:focus-visible {
+  outline: 2px solid var(--realm-border-accent-strong);
+  outline-offset: -2px;
 }
 
 /* What happens at the table stands beside the page while that column is open */
@@ -190,6 +244,12 @@
   .realm-workspace:has(.realm-sidebar[data-collapsed="false"]) .realm-overview__table {
     display: none;
   }
+}
+
+/* One painted button: a running fight takes the place of a new one */
+[data-overview][data-fights] [data-fight-start]:not(:only-child),
+[data-overview]:not([data-fights]) [data-fight-go] {
+  display: none;
 }
 
 /* The page shows plan and place of a running session itself */
@@ -328,6 +388,7 @@
   position: relative;
   z-index: 1;
   min-height: 2.75rem;
+  margin-block: -0.75rem;
   padding: 0;
   font-size: var(--text-2xs);
   font-weight: 700;
@@ -340,6 +401,11 @@
   text-underline-offset: 0.3em;
 }
 
+.realm-group__unread {
+  font-weight: 600;
+  color: var(--realm-status-warning-text);
+}
+
 .realm-group__menu {
   position: absolute;
   z-index: 1;
@@ -349,6 +415,49 @@
 
 .realm-group__member:has(.realm-group__menu) .realm-group__name {
   padding-right: 1.5rem;
+}
+
+.realm-group__text {
+  min-width: 0;
+}
+
+.realm-group__points {
+  display: block;
+}
+
+/* Who plays it and what is missing share a line where both fit */
+.realm-group__there {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.75rem;
+}
+
+/* On phones the numbers stand beside the name */
+@container (max-width: 31.99rem) {
+  .realm-group[data-vitals] .realm-group__text {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0 0.5rem;
+  }
+
+  .realm-group[data-vitals] .realm-group__text > * {
+    grid-column: 1 / -1;
+  }
+
+  .realm-group[data-vitals] .realm-group__text > .realm-group__name {
+    grid-area: 1 / 1;
+    padding-right: 0;
+  }
+
+  .realm-group[data-vitals] .realm-group__text > .realm-group__points {
+    grid-area: 1 / 2;
+  }
+
+  .realm-group[data-vitals] .realm-group__member:has(.realm-group__menu) .realm-group__points {
+    margin-right: 1.875rem;
+  }
 }
 
 @container (min-width: 32rem) {
@@ -381,12 +490,12 @@
 
   /* While a session runs the hit points matter most: small pictures, bars beside them */
   .realm-group[data-vitals] {
-    grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
   }
 
   .realm-group[data-vitals] .realm-group__member {
     display: grid;
-    grid-template-columns: 5rem minmax(0, 1fr);
+    grid-template-columns: 4.5rem minmax(0, 1fr);
     max-width: none;
   }
 
@@ -403,6 +512,10 @@
   margin: 0.25rem 0;
   background: linear-gradient(90deg, var(--realm-hp-empty) var(--hp), color-mix(in srgb, var(--realm-ink) 26%, transparent) 0);
   mask: var(--realm-stroke-bar);
+}
+
+.realm-own .realm-group__hp {
+  max-width: 15rem;
 }
 
 @media (forced-colors: active) {
@@ -527,6 +640,12 @@
   flex-wrap: wrap;
   margin-left: auto;
   margin-right: -0.625rem;
+}
+
+/* The refusal stands back behind the consent */
+.realm-open-point__acts .realm-open-point__quiet {
+  font-weight: 400;
+  color: var(--realm-ink-soft);
 }
 
 /* --- Latest changes: the symbol of a row marks it as read -------------------------- */

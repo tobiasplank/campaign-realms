@@ -99,6 +99,8 @@ const isDm = isCampaignDm(userRole);
 
 // Running play session: every member sees it, DM roles start and end it
 const runningSession = await loadRunningSession(db, campaignId);
+// The painted button of DM roles leads to a fight that runs already
+const fights = isDm && encountersOn ? ((await partRead(async () => await db.from('campaign_encounters').select('id').eq('campaign_id', campaignId).eq('status', 'running').limit(1)))?.value.data?.length ?? 0) > 0 : false;
 
 // Characters of the campaign (RLS client: only readable sections). Own
 // characters come with their owner grants, the others with campaign grants.
@@ -118,13 +120,15 @@ const { members, records } = players?.value ?? nobody;
 const common = { lang: locale, userId: currentUser.id, campaignId, campaignPublicId: campaign.public_id, isDm };
 const dashboardProps = { ...common, codex: codexOn, encounters: encountersOn, members, records, advancement: characterRules };
 const characterProps = lists && { ...common, canBring, ...lists.value, advancement: characterRules, members, session: runningSession };
+// Places of the characters are kept for the modules that go by place
+const whereabouts = modules.quests || modules.shops;
 const todayProps = {
   lang: locale,
   userId: currentUser.id,
   campaignId,
   session: runningSession,
   planningHref: modules.planning ? areaPath(campaign.public_id, 'planning') : undefined,
-  whereabouts: modules.quests || modules.shops,
+  whereabouts,
   calendarHref: areaPath(campaign.public_id, 'calendar'),
 };
 // What a player does first: open the sheet, finish the draft or get a character
@@ -161,6 +165,7 @@ const streamProps = { lang: locale, userId: currentUser.id, campaignId, encounte
         fightHref={encountersOn ? `${campaignPath(campaign.public_id)}/fight` : undefined}
         encountersHref={encountersOn ? areaPath(campaign.public_id, 'encounters') : undefined}
         own={ownStart}
+        characterIds={!whereabouts ? [] : first && !isDm ? [first.id] : records.map((record) => record.id)}
         guest={userRole === 'guest'}
       />
 
@@ -179,7 +184,7 @@ const streamProps = { lang: locale, userId: currentUser.id, campaignId, encounte
       </div>
 
       {!isAdmin && (
-        <div class="realm-overview" data-overview data-runs={runningSession !== null}>
+        <div class="realm-overview" data-overview data-runs={runningSession !== null} data-fights={fights}>
           <!-- The zones stand in the order a phone shows them; wide pages place them beside each other (dashboard.css) -->
           <div class="realm-overview__zones">
             {characterProps && (

@@ -22,6 +22,12 @@
   object-position: 66% 45%;
 }
 
+/* A place by day and by night: one painting for each mode */
+:root[data-mode="light"] .realm-head-picture [data-art-mode="dark"],
+:root:not([data-mode="light"]) .realm-head-picture [data-art-mode="light"] {
+  display: none;
+}
+
 .realm-head-picture::after {
   content: "";
   position: absolute;

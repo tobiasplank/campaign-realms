@@ -14,6 +14,7 @@ export const texts: typeof english = {
       partyMembers: "Gruppe · {names}",
       memberOf: "Mitglied von {party}",
       apart: "Mitglied von {party} · getrennt unterwegs",
+      together: "Alle zusammen",
       noParty: "Charakter ohne Gruppe",
       place: "Ort",
       hiddenPlace: "Für Spieler verborgen",

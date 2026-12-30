@@ -8,8 +8,9 @@
  * through SessionEndDialog, which knows about a running fight.
  *
  * One painted button: the session while none runs, then the fight; players
- * open their sheet or get a character. Slot `world`: the date in the campaign's world; slot
- * `actions`: more text actions.
+ * open their sheet or get a character. Slot `world`: what the head says while
+ * no session runs, the day and place in the campaign's world; slot `actions`:
+ * more text actions.
  */
 import type { Locale } from '../../../i18n';
 import Button from '../../base/Button.astro';
@@ -28,7 +29,7 @@ interface Props {
   locale: Locale;
   /** The fight page, where a resumed fight goes on; missing while the module is off */
   fightHref?: string;
-  /** Where a fight starts */
+  /** Where a fight starts; while one runs (`data-fights` on the overview, FightPill.tsx) the button leads to it */
   encountersHref?: string;
   /** What a player does first here: opens the sheet, or gets a character */
   main?: { href: string; label: string };
@@ -39,7 +40,6 @@ interface Props {
 const { campaignId, runningSince, plannedEndAt = null, locale, canControl = true, fightHref, encountersHref, main } = Astro.props;
 const running = runningSince !== null;
 const texts = {
-  idle: t('campaignSessions.noSession'),
   since: t('campaignSessions.runningSince', { time: '{time}' }),
   left: t('campaignSessions.left', { left: '{left}', time: '{time}' }),
   over: t('campaignSessions.leftOver', { time: '{time}' }),
@@ -61,8 +61,8 @@ const lines = sessionLines(runningSince === null ? null : { startedAt: runningSi
   data-messages={messagesAttribute(texts)}
 >
   <div class="realm-overview__lines">
-    <slot name="world" />
-    <p data-session-text>{lines.state}</p>
+    <div data-when="idle" hidden={running}><slot name="world" /></div>
+    <p data-session-text data-when="running" hidden={!running}>{lines.state}</p>
     <p class="font-bold" data-session-left hidden={!lines.left}>{lines.left}</p>
     <slot name="note" />
   </div>
@@ -75,7 +75,8 @@ const lines = sessionLines(runningSince === null ? null : { startedAt: runningSi
         </span>
         {encountersHref && (
           <span class="realm-overview__main" data-when="running" hidden={!running}>
-            <a href={encountersHref} class="realm-btn realm-btn--primary realm-btn--md">{t('campaignDashboard.banner.fight')}</a>
+            <a href={encountersHref} class="realm-btn realm-btn--primary realm-btn--md" data-fight-start>{t('campaignDashboard.banner.fight')}</a>
+            {fightHref && <a href={fightHref} class="realm-btn realm-btn--primary realm-btn--md" data-fight-go>{t('campaignDashboard.banner.toFight')}</a>}
           </span>
         )}
         <span data-when="running" hidden={!running}>
@@ -116,7 +117,7 @@ const lines = sessionLines(runningSince === null ? null : { startedAt: runningSi
     /** Shows the session as the server holds it now, and the time left as it goes */
     const show = () => {
       window.clearTimeout(timer);
-      const { state, left } = sessionLines(session, { idle: texts.idle, since: texts.since, left: texts.left, over: texts.over }, root.dataset.locale ?? 'en', Date.now());
+      const { state, left } = sessionLines(session, { since: texts.since, left: texts.left, over: texts.over }, root.dataset.locale ?? 'en', Date.now());
       const text = root.querySelector<HTMLElement>('[data-session-text]');
       const rest = root.querySelector<HTMLElement>('[data-session-left]');
       if (text && text.textContent !== state) text.textContent = state;

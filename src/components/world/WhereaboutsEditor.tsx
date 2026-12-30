@@ -49,6 +49,8 @@ interface WhereaboutsEditorProps {
   reloadGraph: () => Promise<void>;
   /** The cockpit's narrow column: no intro, smaller headings */
   compact?: boolean;
+  /** The campaign's overview: a line for each party that says where it is; a press opens what can be set */
+  rows?: boolean;
 }
 
 interface Loaded {
@@ -67,6 +69,8 @@ export default function WhereaboutsEditor(props: WhereaboutsEditorProps) {
   const [failed, setFailed] = useState(false);
   const [draft, setDraft] = useState<WhereaboutsPayload | null>(null);
   const [busy, setBusy] = useState(false);
+  /** `rows`: the party or lone character that is open */
+  const [open, setOpen] = useState<string | null>(null);
   const whereabouts = draft ?? loaded?.stored.whereabouts ?? null;
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(loaded?.stored.whereabouts);
 
@@ -151,6 +155,83 @@ export default function WhereaboutsEditor(props: WhereaboutsEditorProps) {
   };
 
   const heading = props.compact ? 'font-serif text-sm font-bold text-heading' : 'block font-serif text-heading';
+  const partyPlace = (partyId: string) => picker(t.place, whereabouts.parties[partyId] ?? null, (id) => change((current) => withPartyPlace(current, partyId, id)));
+  const memberList = (party: { id: string; name: string }, members: string[]) =>
+    members.map((id) => {
+      const apart = id in whereabouts.characters;
+      return (
+        <div key={id} className="ml-2 space-y-2 border-l border-line-subtle pl-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span className="min-w-0">
+              <b className="text-heading">{nameOf(id)}</b>
+              <span className="block text-2xs text-fg-muted">{formatMessage(apart ? t.apart : t.memberOf, { party: party.name })}</span>
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={apart ? 'undo' : 'map-pin'}
+              onClick={() => change((current) => withCharacterPlace(current, id, apart ? null : (current.parties[party.id] ?? null)))}
+              disabled={!mayAccept(nameState(id)) || (!apart && !whereabouts.parties[party.id])}
+            >
+              {apart ? t.rejoin : t.splitOff}
+            </Button>
+          </div>
+          <NameHint state={nameState(id)} dictionary={dictionary} />
+          {apart && mayAccept(nameState(id)) && picker(t.place, whereabouts.characters[id] ?? null, (world) => change((current) => withCharacterPlace(current, id, world)))}
+        </div>
+      );
+    });
+  const lonePlace = (id: string) => (
+    <>
+      <NameHint state={nameState(id)} dictionary={dictionary} />
+      {mayAccept(nameState(id)) && picker(t.place, whereabouts.characters[id] ?? null, (world) => change((current) => withCharacterPlace(current, id, world)))}
+    </>
+  );
+  const saveButton = (
+    <Button variant={props.compact ? 'ghost' : 'primary'} size={props.compact ? 'sm' : 'md'} icon="save" onClick={() => void save()} disabled={!dirty || busy} busy={busy}>
+      {t.save}
+    </Button>
+  );
+
+  if (props.rows) {
+    const placeName = (id: string | undefined) => (id ? graph && (graph.byId.get(id)?.payload.title ?? dictionary.world.unknown) : dictionary.world.none);
+    const apartOf = (partyId: string) => membersOf(partyId).filter((id) => id in whereabouts.characters);
+    /** One party with everybody in it needs no name */
+    const together = loaded.parties.length === 1 && lone.length === 0 && apartOf(loaded.parties[0].id).length === 0;
+    const row = (name: string, place: string | undefined, opens: string) => (
+      <button key={name} type="button" className="realm-where-row" aria-expanded={open === opens} onClick={() => setOpen(open === opens ? null : opens)}>
+        <Icon name="map-pin" size="1.375rem" className="shrink-0 text-fg-secondary" />
+        <span className="min-w-0 flex-1 break-words">{name}</span>
+        <b className="min-w-0 break-words text-right">{placeName(place)}</b>
+        <Icon name={open === opens ? 'chevron-up' : 'chevron-down'} className="shrink-0" />
+      </button>
+    );
+    if (loaded.parties.length === 0 && lone.length === 0) return <p className="px-4 py-3 text-fg-muted">{t.empty}</p>;
+    return (
+      <>
+        {loaded.parties.map((party) => (
+          <div key={party.id}>
+            {row(together ? t.together : party.name, whereabouts.parties[party.id], party.id)}
+            {apartOf(party.id).map((id) => row(nameOf(id), whereabouts.characters[id], party.id))}
+            {open === party.id && (
+              <div className="space-y-3 px-4 pb-3">
+                {partyPlace(party.id)}
+                {memberList(party, membersOf(party.id))}
+              </div>
+            )}
+          </div>
+        ))}
+        {lone.map((id) => (
+          <div key={id}>
+            {row(nameOf(id), whereabouts.characters[id], id)}
+            {open === id && <div className="space-y-2 px-4 pb-3">{lonePlace(id)}</div>}
+          </div>
+        ))}
+        {(dirty || busy) && <div className="px-2 py-1">{saveButton}</div>}
+      </>
+    );
+  }
+
   return (
     <div className="space-y-4">
       {!props.compact && <p className="text-xs text-fg-muted">{t.intro}</p>}
@@ -172,31 +253,8 @@ export default function WhereaboutsEditor(props: WhereaboutsEditorProps) {
                 {members.length > 0 && <span className="block text-2xs text-fg-muted">{formatMessage(t.partyMembers, { names: list.format(members.map(nameOf)) })}</span>}
               </span>
             </div>
-            {picker(t.place, whereabouts.parties[party.id] ?? null, (id) => change((current) => withPartyPlace(current, party.id, id)))}
-            {members.map((id) => {
-              const apart = id in whereabouts.characters;
-              return (
-                <div key={id} className="ml-2 space-y-2 border-l border-line-subtle pl-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                    <span className="min-w-0">
-                      <b className="text-heading">{nameOf(id)}</b>
-                      <span className="block text-2xs text-fg-muted">{formatMessage(apart ? t.apart : t.memberOf, { party: party.name })}</span>
-                    </span>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      icon={apart ? 'undo' : 'map-pin'}
-                      onClick={() => change((current) => withCharacterPlace(current, id, apart ? null : (current.parties[party.id] ?? null)))}
-                      disabled={!mayAccept(nameState(id)) || (!apart && !whereabouts.parties[party.id])}
-                    >
-                      {apart ? t.rejoin : t.splitOff}
-                    </Button>
-                  </div>
-                  <NameHint state={nameState(id)} dictionary={dictionary} />
-                  {apart && mayAccept(nameState(id)) && picker(t.place, whereabouts.characters[id] ?? null, (world) => change((current) => withCharacterPlace(current, id, world)))}
-                </div>
-              );
-            })}
+            {partyPlace(party.id)}
+            {memberList(party, members)}
           </div>
         );
       })}
@@ -209,14 +267,11 @@ export default function WhereaboutsEditor(props: WhereaboutsEditorProps) {
               <span className="block text-2xs text-fg-muted">{t.noParty}</span>
             </span>
           </div>
-          <NameHint state={nameState(id)} dictionary={dictionary} />
-          {mayAccept(nameState(id)) && picker(t.place, whereabouts.characters[id] ?? null, (world) => change((current) => withCharacterPlace(current, id, world)))}
+          {lonePlace(id)}
         </div>
       ))}
       {!props.compact && <p className="rounded-lg bg-surface-sunken p-3 text-xs text-fg-secondary">{t.note}</p>}
-      <Button variant={props.compact ? 'ghost' : 'primary'} size={props.compact ? 'sm' : 'md'} icon="save" onClick={() => void save()} disabled={!dirty || busy} busy={busy}>
-        {t.save}
-      </Button>
+      {saveButton}
     </div>
   );
 }
