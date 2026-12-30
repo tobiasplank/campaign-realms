@@ -409,6 +409,14 @@ body:has([data-own-head] [data-head-picture]) [data-head-picture]:not([data-own-
   pointer-events: auto;
 }
 
+/* It fades the page out itself; the fade of the phone's bar would wash the button out */
+@media (max-width: 63.99rem) {
+  .realm-workspace:has(.realm-module-new):not(:has(.realm-split[data-entry-open="true"])) .realm-foot::before {
+    inset: 0;
+    background: var(--realm-ground);
+  }
+}
+
 /* A list and what is open of it side by side (world, journal); narrow: one or the other */
 .realm-split {
   display: grid;
