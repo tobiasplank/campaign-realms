@@ -186,6 +186,21 @@
   mask: var(--realm-line-gold);
 }
 
+/* A tone of one's own, chosen like the ones above */
+.realm-mixer__own {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.realm-mixer__own[data-chosen]::after {
+  content: "";
+  position: absolute;
+  inset: auto -0.25rem -0.75rem;
+  height: 8px;
+  background: var(--realm-lamp);
+  mask: var(--realm-line-gold);
+}
+
 .realm-mixer__fold > .realm-mixer__stroke {
   flex-shrink: 0;
   width: 3.25rem;
@@ -199,7 +214,7 @@
   padding: 1.75rem 1.625rem 2rem;
   background: var(--realm-ground);
   color: var(--realm-ink);
-  mask: var(--realm-picture-edge);
+  clip-path: var(--realm-cut-sheet);
 }
 
 .realm-mixer__preview > img {

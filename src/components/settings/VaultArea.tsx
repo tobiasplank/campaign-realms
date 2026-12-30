@@ -24,7 +24,7 @@ import { IdentityError } from '../../lib/crypto/identity';
 import { forgetSeedUnconfirmed } from '../../lib/crypto/seedConfirmed';
 import { renewRecoverySeed } from '../../lib/crypto/vaultActions';
 import { shownMessage } from '../../lib/ui/serverMessage';
-import { SECURE_PATH } from '../../lib/ui/settingsWays';
+import { fromSecure, securePath, type SecureStep } from '../../lib/ui/settingsWays';
 import { queueToast, showToast } from '../../lib/ui/toast';
 
 export type VaultStep = 'password' | 'words';
@@ -36,8 +36,8 @@ interface VaultAreaProps {
   about: AboutMember;
   /** Back from the code page */
   next: VaultStep | null;
-  /** Opened from "Secure your account" */
-  secure: boolean;
+  /** The steps done so far when it was opened from "Secure your account" */
+  secure: readonly SecureStep[] | null;
 }
 
 export default function VaultArea({ lang, userId, passwordLabels, about, next, secure }: VaultAreaProps) {
@@ -50,7 +50,7 @@ export default function VaultArea({ lang, userId, passwordLabels, about, next, s
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState<VaultStep | null>(null);
 
-  const addressOf = (step: VaultStep) => `/settings/vault?next=${step}${secure ? '&secure' : ''}`;
+  const addressOf = (step: VaultStep) => (secure ? fromSecure(`/settings/vault?next=${step}`, secure) : `/settings/vault?next=${step}`);
   const failed = (err: unknown) => {
     console.error('[vault] The change failed:', err instanceof IdentityError ? err.code : 'unknown');
     showToast(shownMessage(err, t.renewFailed), 'danger');
@@ -90,7 +90,7 @@ export default function VaultArea({ lang, userId, passwordLabels, about, next, s
           forgetSeedUnconfirmed(userId);
           if (secure) {
             queueToast(t.renewed);
-            return window.location.assign(SECURE_PATH);
+            return window.location.assign(securePath([...secure, 'words']));
           }
           setView('overview');
           showToast(t.renewed);

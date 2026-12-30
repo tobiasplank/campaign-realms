@@ -267,8 +267,40 @@
   flex: 1 1 0;
 }
 
+/* Phones: as wide as their words need, so none of them breaks */
+@media (max-width: 479.98px) {
+  .realm-settings .realm-segmented {
+    flex-wrap: nowrap;
+    padding-inline: 0.25rem;
+  }
+
+  .realm-settings .realm-segmented__option {
+    flex-basis: auto;
+    padding-inline: 0.375rem;
+  }
+}
+
 /* Options one above the other on one surface */
 .realm-settings-choice .realm-option-card {
   border-image-source: none;
   gap: 0;
+}
+
+/* Phones by day: the desk stays a picture, as at night, and gets quiet where the lists begin */
+@media (max-width: 799.98px) {
+  :root[data-mode="light"] .realm-page:has(.realm-settings) > [data-head-picture] img {
+    opacity: 1;
+  }
+
+  :root[data-mode="light"] .realm-page:has(.realm-settings) > [data-head-picture]::after {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--realm-head-veil) 68%, transparent) 0,
+      color-mix(in srgb, var(--realm-head-veil) 46%, transparent) 26%,
+      color-mix(in srgb, var(--realm-head-veil) 22%, transparent) 44%,
+      color-mix(in srgb, var(--realm-head-veil) 74%, transparent) 58%,
+      color-mix(in srgb, var(--realm-head-veil) 84%, transparent) 72%,
+      var(--realm-head-veil) 97%
+    );
+  }
 }

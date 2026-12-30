@@ -4,15 +4,14 @@ import SignOutEverywhere from './SignOutEverywhere';
 import Icon from '../base/Icon';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/settings';
-import { fromSecure, SECURE_PATH } from '../../lib/ui/settingsWays';
+import { fromSecure, securePath, type SecureStep } from '../../lib/ui/settingsWays';
 
 const STEPS = [
   { key: 'everywhere', href: null },
   { key: 'password', href: '/settings/password' },
   { key: 'app', href: '/settings/app' },
   { key: 'words', href: '/settings/vault?next=words' },
-] as const;
-export type SecureStep = (typeof STEPS)[number]['key'];
+] as const satisfies readonly { key: SecureStep; href: string | null }[];
 
 export default function SecureSteps({ lang, userId, done }: { lang: Locale; userId: string; done: readonly SecureStep[] }) {
   const t = getTranslations(lang).settings.secure;
@@ -26,7 +25,7 @@ export default function SecureSteps({ lang, userId, done }: { lang: Locale; user
             <li key={key}>
               <span className="realm-settings-rows__words">
                 {href && !isDone ? (
-                  <a href={fromSecure(href)} className="after:absolute after:inset-0">
+                  <a href={fromSecure(href, done)} className="after:absolute after:inset-0">
                     {t[key]}
                   </a>
                 ) : (
@@ -42,14 +41,14 @@ export default function SecureSteps({ lang, userId, done }: { lang: Locale; user
       <div className="realm-settings__ways">
         {next &&
           (next.href ? (
-            <a href={fromSecure(next.href)} className="realm-btn realm-btn--primary">
+            <a href={fromSecure(next.href, done)} className="realm-btn realm-btn--primary">
               {t[next.key]}
             </a>
           ) : (
-            <SignOutEverywhere lang={lang} userId={userId} back={SECURE_PATH} next />
+            <SignOutEverywhere lang={lang} userId={userId} back={securePath(['everywhere', ...done])} next />
           ))}
-        <a href="/settings/profile" className="realm-btn realm-btn--ghost">
-          {t.later}
+        <a href="/settings/profile" className={`realm-btn realm-btn--${next ? 'ghost' : 'primary'}`}>
+          {next ? t.later : t.finished}
         </a>
       </div>
     </div>

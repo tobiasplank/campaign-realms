@@ -50,8 +50,8 @@ export function setupPasswordForm(): void {
   const form = document.getElementById('password-form');
   if (!(form instanceof HTMLFormElement)) return;
   const texts = parseMessages(form.dataset.messages) ?? {};
-  const back = wayBack(new URLSearchParams(window.location.search), '/settings/sign-in');
-  form.querySelector('[data-way-back]')?.setAttribute('href', back);
+  const search = new URLSearchParams(window.location.search);
+  form.querySelector('[data-way-back]')?.setAttribute('href', wayBack(search, '/settings/sign-in'));
   const button = document.getElementById('password-submit') as HTMLButtonElement | null;
 
   form.addEventListener('submit', (event) => {
@@ -61,7 +61,7 @@ export function setupPasswordForm(): void {
     let leaving = false;
     changePassword(form, texts, () => {
       leaving = true;
-      window.location.assign(back);
+      window.location.assign(wayBack(search, '/settings/sign-in', 'password'));
     })
       .catch((err: unknown) => {
         console.error('[password] The request failed:', err instanceof Error ? err.name : 'unknown');

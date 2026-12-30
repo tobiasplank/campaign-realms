@@ -81,7 +81,7 @@ export default function ColorMixer({ lang, appearance }: { lang: Locale; appeara
             hint={part === 'main' && adjusted.main ? t.darker : part === 'accent' && adjusted.accent ? t.lighter : null}
           />
         ))}
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 max-[50rem]:flex-col max-[50rem]:items-stretch">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 max-[50rem]:flex-col max-[50rem]:items-stretch max-[50rem]:pt-3">
           <Button variant="primary" size="lg" disabled={saving} onClick={() => void apply()}>
             {t.apply}
           </Button>
@@ -124,7 +124,8 @@ function ColorGroup({ lang, part, index, color, open, onOpen, onChange, hint }: 
   const t = getTranslations(lang).settings.colors;
   const names: Record<string, string> = { ground: t.grounds, main: t.mains, accent: t.accents }[part];
   const id = useId();
-  const [typed, setTyped] = useState<string | null>(null);
+  const isOwn = !OWN_SWATCHES[part].some(([, value]) => value === color);
+  const [typed, setTyped] = useState<string | null>(isOwn ? color : null);
   const wrong = typed !== null && typed.trim() !== '' && !parseHexColor(typed);
   const type = (value: string) => {
     setTyped(value);
@@ -169,7 +170,9 @@ function ColorGroup({ lang, part, index, color, open, onOpen, onChange, hint }: 
         {typed !== null && (
           <div className="flex items-start gap-3">
             <TextField className="min-w-0 flex-1" label={formatMessage(t.exactLabel, { part: t[part] })} value={typed} onChange={type} maxLength={7} autoComplete="off" hint={t.exactHint} error={wrong ? t.exactHint : null} />
-            <input type="color" className="realm-mixer__pick" aria-label={t.exactPick} title={t.exactPick} value={color} onChange={(event) => type(event.target.value)} />
+            <span className="realm-mixer__own" data-chosen={isOwn || undefined}>
+              <input type="color" className="realm-mixer__pick" aria-label={t.exactPick} title={t.exactPick} value={color} onChange={(event) => type(event.target.value)} />
+            </span>
           </div>
         )}
         {hint && (

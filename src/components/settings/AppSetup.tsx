@@ -40,7 +40,7 @@ export default function AppSetup({ lang, labels, codeLabels, shared }: AppSetupP
   };
   const done = () => {
     queueToast(t.connected);
-    window.location.assign(wayBack(new URLSearchParams(window.location.search), '/settings/sign-in'));
+    window.location.assign(wayBack(new URLSearchParams(window.location.search), '/settings/sign-in', 'app'));
   };
 
   if (view && 'key' in view) return <ConnectApp appKey={view.key} labels={labels} codeLabels={codeLabels} shared={shared} part onConnected={(codes) => (codes?.length ? setView({ codes }) : done())} onBack={() => setView(null)} />;

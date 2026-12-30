@@ -196,6 +196,7 @@ export const texts = {
       words: "Create new 12 words",
       wordsHint: "In case somebody has seen them",
       later: "Continue later",
+      finished: "Done",
     },
     vault: {
       open: "Your vault is open",

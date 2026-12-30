@@ -220,7 +220,7 @@ export default function NewPassword({ kind, labels, passwordLabel, confirmLabel,
                 {text}
                 {state !== 'later' && <span className="sr-only"> {state === 'met' ? labels.met : labels.open}</span>}
                 {why?.map((reason) => (
-                  <p key={reason} className="realm-pass-needs__why">
+                  <p key={reason} className="realm-pass-needs__why" data-open={!password || undefined}>
                     {reason}
                   </p>
                 ))}

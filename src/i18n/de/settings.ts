@@ -198,6 +198,7 @@ export const texts: typeof english = {
       words: "Neue 12 Wörter erstellen",
       wordsHint: "Falls jemand sie gesehen hat",
       later: "Später weitermachen",
+      finished: "Fertig",
     },
     vault: {
       open: "Dein Tresor ist offen",
