@@ -1,0 +1,28 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "dashboard",
+  "title": {
+    "en": "Ask several characters for a roll at once",
+    "de": "Einen Wurf von mehreren verlangen"
+  },
+  "points": [
+    {
+      "en": "With “Ask for a roll” in the session sidebar, the DM now asks several characters for the same check at once.",
+      "de": "Mit „Wurf verlangen“ in der Seitenleiste verlangt der DM denselben Check jetzt von mehreren Charakteren zugleich."
+    },
+    {
+      "en": "The search also finds a check by other words: “climb” leads to Athletics.",
+      "de": "Die Suche findet einen Check auch über andere Wörter: „Klettern“ führt zu Athletik."
+    },
+    {
+      "en": "If the DM enters a Difficulty Class, players do not see it, and each answer says whether it was enough.",
+      "de": "Trägt der DM einen Schwierigkeitsgrad ein, sehen Spieler ihn nicht, und bei jeder Antwort steht, ob sie reicht."
+    },
+    {
+      "en": "Traits of a character that help with a skill now count in an asked roll without anyone adding them.",
+      "de": "Merkmale, die einem Charakter bei einer Fertigkeit helfen, zählen beim verlangten Wurf jetzt von selbst mit."
+    }
+  ],
+  "art": "empty-characters"
+}
