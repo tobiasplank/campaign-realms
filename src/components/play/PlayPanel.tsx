@@ -12,6 +12,7 @@ import type { HitPointChange } from './HitPointDialog';
 import { useEffect, useState, type ReactNode } from 'react';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
+import Icon from '../base/Icon';
 import { later } from '../base/Later';
 import Dialog from '../base/Dialog';
 import StepSlider from '../base/StepSlider';
@@ -77,7 +78,7 @@ interface PlayPanelProps {
   creature?: { shortRest: () => void; longRest: () => void };
 }
 
-/** Three death save marks as diamonds: green for successes, red for failures */
+/** Three death save marks as circles: a check for successes, a cross for failures */
 function DeathMarks({
   kind,
   name,
@@ -103,7 +104,9 @@ function DeathMarks({
             aria-pressed={on}
             aria-label={formatMessage(t.slotPip, { name, index: index + 1, count: 3 })}
             onClick={() => onMarked(on ? marked - 1 : marked + 1)}
-          />
+          >
+            {on && <Icon name={kind === 'success' ? 'check' : 'close'} />}
+          </button>
         );
       })}
     </div>
@@ -227,7 +230,7 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
   };
 
   const longRestButton = (
-    <ConfirmButton variant="secondary" icon="bed" className="realm-sheet-deed" confirmLabel={t.longRestConfirm} disabled={dead} onConfirm={async () => {
+    <ConfirmButton variant="secondary" icon="moon-star" className="realm-sheet-deed" confirmLabel={t.longRestConfirm} disabled={dead} onConfirm={async () => {
       if (creature) {
         creature.longRest();
         showToast(t.longRestDone);
@@ -285,6 +288,7 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
           </div>
           {armor}
         </div>
+        {dying && !creature && !dead && <p className="text-xs text-fg-secondary">{t.downLine}</p>}
         {state.tempHp > 0 && (
           <p className="text-2xs text-fg-muted" aria-live="polite">
             {formatMessage(t.tempLine, { amount: state.tempHp })}
@@ -299,7 +303,9 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
           <h3 className="font-serif text-lg font-medium text-heading">{t.deathSaves}</h3>
           {(['successes', 'failures'] as const).map((kind) => (
             <div key={kind} className="flex min-h-11 items-center justify-between gap-3 text-sm">
-              <span>{t[kind]}</span>
+              <span>
+                {t[kind]} <span className="whitespace-nowrap text-2xs text-fg-secondary">{formatMessage(t.deathCount, { count: state.deathSaves[kind] })}</span>
+              </span>
               <DeathMarks
                 kind={kind === 'successes' ? 'success' : 'failure'}
                 name={t[kind]}
@@ -312,6 +318,12 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
           {!roller.asks && !dead && !stable && (
             <Button variant="primary" className="w-full" onClick={rollDeathSave}>
               {t.rollDeathSave}
+            </Button>
+          )}
+          {!dead && !stable && <p className="text-center text-xs text-fg-secondary">{t.deathHint}</p>}
+          {!dead && (
+            <Button className="w-full" aria-haspopup="dialog" onClick={() => setChange('heal')}>
+              {t.getHealed}
             </Button>
           )}
         </section>

@@ -23,6 +23,7 @@ import { itemSpellGrants } from '../../../lib/play/spellbook';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
 import Icon from '../../base/Icon';
 import SearchField from '../../base/SearchField';
+import { scrollBehavior } from '../../../lib/ui/motion';
 import { scrollerOf } from '../../../lib/ui/scroller';
 import type TabSwipePart from '../../base/TabSwipe';
 import '../../../styles/sheet.css';
@@ -216,6 +217,22 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
     if (by !== 0) scrollerOf(bar).scrollBy({ top: by + 2, behavior: 'instant' });
   }, [active, sentinel]);
 
+  // "At hand" leads to an entry's card in another tab; the tab may still be loading, so it is looked for a while
+  const openEntry = (tab: SheetTab, entry: string) => {
+    select(tab);
+    let tries = 40;
+    const look = () => {
+      const card = panels.current?.querySelector<HTMLElement>(`[data-entry="${CSS.escape(entry)}"]`);
+      if (!card) {
+        if (--tries > 0) window.setTimeout(look, 100);
+        return;
+      }
+      card.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
+      card.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+    };
+    requestAnimationFrame(look);
+  };
+
   // Search index: every entry with its name in all languages (the other languages load with the first search)
   const searching = query !== '';
   const searchShown = searchOpen || searching;
@@ -371,7 +388,7 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
           ) : (
             <>
               {toolbar && ROLL_TABS.has(active) && <div className="pt-4">{toolbar}</div>}
-              {has('abilities') && panel('abilities', <AbilitiesTab sheet={sheet} labels={labels} dictionary={dictionary} lang={lang} userId={userId} roller={roller} />)}
+              {has('abilities') && panel('abilities', <AbilitiesTab sheet={sheet} labels={labels} dictionary={dictionary} lang={lang} userId={userId} roller={roller} hand={play && !creature ? { content, state: play.state, onOpen: openEntry } : undefined} />)}
               {has('actions') && panel('actions', creature ? creature.actions : <ActionsTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} roller={roller} play={play} inventory={inventory} />)}
               {has('spells') && panel('spells', <SpellbookTab
                     sheet={sheet}

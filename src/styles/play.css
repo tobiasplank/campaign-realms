@@ -252,39 +252,48 @@
 
 /* Death save marks as diamonds: green successes, red failures (phase F2) */
 .realm-death-mark {
-  width: 1.1rem;
-  height: 1.1rem;
-  margin: 0.3rem;
-  transform: rotate(45deg);
-  border-radius: 0.2rem;
-  border: 2px solid currentColor;
-  background: transparent;
-  opacity: 0.6;
+  display: grid;
+  place-items: center;
+  width: 2.375rem;
+  height: 2.375rem;
+  margin: 0.1875rem;
+  border: 2px solid var(--realm-ink-soft);
+  border-radius: 50%;
+  color: var(--death-ink);
   cursor: pointer;
-  transition: opacity 120ms, background 120ms, box-shadow 120ms;
 }
 
 .realm-death-mark--success {
-  color: var(--realm-status-success-text);
+  --death-ink: #f4f8ee;
+  --death-fill: #35692f;
 }
 
 .realm-death-mark--failure {
-  color: var(--realm-status-danger-text);
+  --death-ink: #fff3e6;
+  --death-fill: #a8322a;
 }
 
 .realm-death-mark:hover {
-  opacity: 1;
+  border-color: var(--death-fill);
 }
 
 .realm-death-mark[aria-pressed='true'] {
-  opacity: 1;
-  background: currentColor;
-  box-shadow: 0 0 10px color-mix(in srgb, currentColor 55%, transparent);
+  border-color: var(--death-fill);
+  background: var(--death-fill);
 }
 
 .realm-death-mark:focus-visible {
-  outline: 2px solid var(--realm-border-accent-strong);
+  outline: 2.5px solid var(--realm-lamp);
   outline-offset: 2px;
+}
+
+/* Experience: a gold stroke on the way to the next level (XpBar.tsx) */
+.realm-xp-stroke {
+  display: block;
+  height: 0.625rem;
+  margin-top: 0.25rem;
+  background: linear-gradient(90deg, var(--realm-lamp) var(--xp), color-mix(in srgb, var(--realm-ink) 26%, transparent) var(--xp));
+  mask: var(--realm-stroke-bar);
 }
 
 /* Floating panels anchored to a button (roll log) */

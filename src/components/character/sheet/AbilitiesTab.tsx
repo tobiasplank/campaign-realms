@@ -1,31 +1,38 @@
 /**
- * "Rolls" tab: ability checks, saving throws as wide pills (three per row),
- * skills in alphabetical order or grouped by ability (a device setting),
- * senses with passive values, defenses and weaknesses. Each value has its
- * rules explanation in the detail drawer: a small "i" on rolling values,
- * the whole surface on senses, defenses and weaknesses.
+ * "Rolls" tab (redesign, stage 6): ability checks, skills in alphabetical
+ * order or grouped by ability (a device setting) and saving throws on the
+ * left; what is at hand, senses with passive values, defenses and weaknesses
+ * on the right, one column on narrow screens. Each value has its rules
+ * explanation in the detail drawer: a small "i" on rolling values with a
+ * mouse, one "i" per list for all of its values on touch screens.
  */
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import DetailDrawer from '../../base/DetailDrawer';
 import InfoDot, { InfoMarker } from './InfoDot';
-import Icon from '../../base/Icon';
 import SegmentedControl from '../../base/SegmentedControl';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/vocabulary';
+import { later } from '../../base/Later';
 import { ABILITIES, SKILLS, type Ability, type MonsterDetail, type Skill } from '../../../lib/srd/schema';
+import type { CharacterPlayState } from '../../../lib/play/state';
+import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
+import { compareLabels } from '../../../lib/ui/collate';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Roller } from '../../play/useRoller';
 import { AbilityGrid, Rollable } from '../CharacterSheetView';
 import type { RulesLabels } from '../labels';
+import type { OpenEntry } from './AtHand';
 import SearchAlias from './SearchAlias';
-import { searchId, useSearchFilter, useSearchModule } from './searchContext';
+import { searchId, useSearchFilter, useSearching, useSearchModule } from './searchContext';
 import { formatMeasure } from '../../../lib/ui/units';
 import { OTHER_SENSES, type TraitRollMode } from '../../../lib/rules/srd521/grantEffects';
 import '../../../styles/play.css';
 import '../../../styles/sheet.css';
+
+const AtHand = later(() => import('./AtHand'));
 
 export type SkillOrder = 'alpha' | 'ability';
 
@@ -57,91 +64,134 @@ interface AbilitiesTabProps {
   lang: string;
   userId: string;
   roller?: Roller;
+  /** What is at hand, on sheets that are played */
+  hand?: { content: RulesContent; state: CharacterPlayState; onOpen: OpenEntry };
 }
 
-const heading = 'font-serif font-bold text-heading mb-2';
-
-type Detail = { kind: 'check' | 'save'; ability: Ability } | { kind: 'skill'; skill: Skill } | { kind: 'senses' | 'defenses' | 'weaknesses' };
+type Detail = { kind: 'check' | 'save'; ability: Ability } | { kind: 'skill'; skill: Skill } | { kind: 'checks' | 'saves' | 'skills' | 'senses' | 'defenses' | 'weaknesses' };
 type OnDetail = (detail: Detail) => void;
+type ListProps = Pick<AbilitiesTabProps, 'sheet' | 'labels' | 'dictionary' | 'roller'> & { onDetail: OnDetail };
 
-function SavingThrows({ sheet, labels, dictionary, roller, onDetail }: Omit<AbilitiesTabProps, 'lang' | 'userId'> & { onDetail: OnDetail }) {
-  const t = dictionary.characters.sheet;
+/** Heading of a list, with one "i" for all of its values where no mouse shows theirs */
+function Title({ children, about, onAbout, marks }: { children: string; about: string; onAbout: () => void; /** What the dots before the names mean */ marks?: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <h3 className="realm-sheet-title">{children}</h3>
+      <span className="flex items-center gap-2 text-2xs text-fg-muted">
+        {marks && (
+          <span className="flex items-center gap-2" aria-hidden="true">
+            <span className="realm-sheet-dot" />
+            {marks}
+          </span>
+        )}
+        <InfoDot label={about} onClick={onAbout} className="realm-info-dot--list" />
+      </span>
+    </div>
+  );
+}
+
+/** Two columns, filled from top to bottom */
+const rowsOf = (count: number) => ({ '--rows': Math.ceil(count / 2) }) as CSSProperties;
+const endsColumn = (index: number, count: number) => index === count - 1 || index === Math.ceil(count / 2) - 1;
+
+/** One value of a list: the name, with a dot when it is trained, and the modifier */
+function ValueRow({ name, note, alias, value, trained, trainedLabel, about, onAbout, end, roll }: {
+  name: string;
+  note?: string;
+  alias: string;
+  value: string;
+  trained: boolean;
+  trainedLabel: string;
+  about: string;
+  onAbout: () => void;
+  /** The last of its column: no line below it */
+  end?: boolean;
+  /** Wraps the row into what rolls it */
+  roll?: (className: string, inner: ReactNode) => ReactNode;
+}) {
+  const inner = (
+    <>
+      {trained && <span className="realm-sheet-dot" aria-hidden="true" />}
+      <span className="min-w-0 hyphens-auto">
+        {name}
+        {note && <span className="realm-sheet-value__note font-normal text-fg-muted"> ({note})</span>}
+        <SearchAlias id={alias} />
+        {trained && <span className="sr-only">, {trainedLabel}</span>}
+      </span>
+      <span className="realm-num text-lg font-semibold">{value}</span>
+    </>
+  );
+  const className = `realm-sheet-value${trained ? ' font-bold' : ''}`;
+  return (
+    <li className="realm-info-host realm-info-host--left realm-info-host--row" data-end={end || undefined}>
+      <InfoDot label={about} onClick={onAbout} />
+      {roll ? roll(className, inner) : <div className={className}>{inner}</div>}
+    </li>
+  );
+}
+
+function SavingThrows({ sheet, labels, dictionary, roller, onDetail }: ListProps) {
+  const info = dictionary.characters.info;
   const play = dictionary.characters.play;
   const visible = useSearchFilter();
+  const shown = ABILITIES.filter((ability) => visible(searchId.save(ability)));
   return (
-    <ul className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-      {ABILITIES.filter((ability) => visible(searchId.save(ability))).map((ability) => {
+    <ul className="realm-surface realm-sheet-values realm-sheet-values--rows" style={rowsOf(shown.length)}>
+      {shown.map((ability, index) => {
         const value = sheet.abilities[ability];
-        const inner = (
-          <>
-            <span className="flex items-center gap-2.5 min-w-0">
-              {/* Marker of the frame set (leaf, diamond, star, crystal, ring), shown on proficient saves only */}
-              <span className="realm-save-marker" aria-hidden="true" />
-              <span className="min-w-0">
-                <span className="block truncate">{labels.ability(ability)}</span>
-                <SearchAlias id={searchId.save(ability)} />
-              </span>
-              {value.saveProficient && <span className="sr-only">{t.proficient}</span>}
-            </span>
-            <span className="realm-num text-xl font-bold">{labels.modifier(value.save)}</span>
-          </>
-        );
-        const className = `realm-save-pill${value.saveProficient ? ' realm-save-pill--proficient' : ''}`;
         return (
-          <li key={ability} className="realm-info-host realm-info-host--left">
-            <InfoDot label={formatMessage(dictionary.characters.info.details, { name: formatMessage(dictionary.characters.info.saveTitle, { ability: labels.ability(ability) }) })} onClick={() => onDetail({ kind: 'save', ability })} />
-            {roller ? (
-              <Rollable
-                roller={roller}
-                kind="save"
-                ability={ability}
-                label={formatMessage(play.saveLabel, { ability: labels.ability(ability) })}
-                modifier={value.save}
-                rollLabel={play.roll}
-                className={className}
-              >
-                {inner}
-              </Rollable>
-            ) : (
-              <div className={className}>{inner}</div>
-            )}
-          </li>
+          <ValueRow
+            key={ability}
+            end={endsColumn(index, shown.length)}
+            name={labels.ability(ability)}
+            alias={searchId.save(ability)}
+            value={labels.modifier(value.save)}
+            trained={value.saveProficient}
+            trainedLabel={dictionary.characters.sheet.proficient}
+            about={formatMessage(info.details, { name: formatMessage(info.saveTitle, { ability: labels.ability(ability) }) })}
+            onAbout={() => onDetail({ kind: 'save', ability })}
+            roll={
+              roller &&
+              ((className, inner) => (
+                <Rollable roller={roller} kind="save" ability={ability} label={formatMessage(play.saveLabel, { ability: labels.ability(ability) })} modifier={value.save} rollLabel={play.roll} className={className}>
+                  {inner}
+                </Rollable>
+              ))
+            }
+          />
         );
       })}
     </ul>
   );
 }
 
-function SkillRow({ skill, sheet, labels, dictionary, roller, showAbility, onDetail }: { skill: Skill; showAbility: boolean; onDetail: OnDetail } & Omit<AbilitiesTabProps, 'lang' | 'userId'>) {
+function SkillRow({ skill, sheet, labels, dictionary, roller, showAbility, end, onDetail }: { skill: Skill; showAbility: boolean; end: boolean } & ListProps) {
   const play = dictionary.characters.play;
   const value = sheet.skills[skill];
-  const tone = value.proficient ? 'text-fg font-semibold' : 'text-fg-muted';
-  const inner = (
-    <>
-      <span>
-        {labels.skill(skill)}
-        {showAbility && <span className="text-fg-faint font-normal"> ({labels.abilityShort(value.ability)})</span>}
-        <SearchAlias id={searchId.skill(skill)} />
-      </span>
-      <span className="font-mono">{labels.modifier(value.bonus)}</span>
-    </>
-  );
-  const info = <InfoDot label={formatMessage(dictionary.characters.info.details, { name: labels.skill(skill) })} onClick={() => onDetail({ kind: 'skill', skill })} />;
   return (
-    <li className="realm-info-host realm-info-host--left realm-info-host--tight">
-      {info}
-      {roller ? (
-        <Rollable roller={roller} kind="skill" ability={value.ability} skill={skill} label={labels.skill(skill)} modifier={value.bonus} rollLabel={play.roll} className={`w-full flex justify-between gap-2 px-1.5 py-0.5 ${tone}`}>
-          {inner}
-        </Rollable>
-      ) : (
-        <div className={`flex justify-between gap-2 px-1.5 py-0.5 ${tone}`}>{inner}</div>
-      )}
-    </li>
+    <ValueRow
+      end={end}
+      name={labels.skill(skill)}
+      note={showAbility ? labels.abilityShort(value.ability) : undefined}
+      alias={searchId.skill(skill)}
+      value={labels.modifier(value.bonus)}
+      trained={value.proficient}
+      trainedLabel={dictionary.characters.sheet.proficient}
+      about={formatMessage(dictionary.characters.info.details, { name: labels.skill(skill) })}
+      onAbout={() => onDetail({ kind: 'skill', skill })}
+      roll={
+        roller &&
+        ((className, inner) => (
+          <Rollable roller={roller} kind="skill" ability={value.ability} skill={skill} label={labels.skill(skill)} modifier={value.bonus} rollLabel={play.roll} className={className}>
+            {inner}
+          </Rollable>
+        ))
+      }
+    />
   );
 }
 
-function Skills({ sheet, labels, dictionary, roller, lang, userId, onDetail }: AbilitiesTabProps & { onDetail: OnDetail }) {
+function Skills({ sheet, labels, dictionary, roller, lang, userId, onDetail }: ListProps & Pick<AbilitiesTabProps, 'lang' | 'userId'>) {
   const t = dictionary.characters.sheet;
   const [order, setOrder] = useSkillOrder(userId);
   const visible = useSearchFilter();
@@ -156,15 +206,34 @@ function Skills({ sheet, labels, dictionary, roller, lang, userId, onDetail }: A
     return ABILITIES.filter((ability) => byAbility.has(ability)).map((ability) => [ability, byAbility.get(ability) ?? []] as const);
   }, [sorted, sheet]);
   if (sorted.length === 0) return null;
-  const row = (skill: Skill, showAbility: boolean) => (
-    <SkillRow key={skill} skill={skill} sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} showAbility={showAbility} onDetail={onDetail} />
+  const row = (skill: Skill, showAbility: boolean, end: boolean) => (
+    <SkillRow key={skill} skill={skill} sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} showAbility={showAbility} end={end} onDetail={onDetail} />
   );
 
   return (
     <section>
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-        <h3 className="font-serif font-bold text-heading">{t.skills}</h3>
+      <Title about={formatMessage(dictionary.characters.info.details, { name: t.skills })} onAbout={() => onDetail({ kind: 'skills' })} marks={t.trained}>
+        {t.skills}
+      </Title>
+      {order === 'alpha' ? (
+        // Columns read top to bottom: A to H in the first, on in the second
+        <ul className="realm-surface realm-sheet-values realm-sheet-values--rows" style={rowsOf(sorted.length)}>
+          {sorted.map((skill, index) => row(skill, true, endsColumn(index, sorted.length)))}
+        </ul>
+      ) : (
+        <div className="realm-surface realm-sheet-values realm-sheet-values--groups">
+          {groups.map(([ability, skills]) => (
+            <div key={ability} className="realm-sheet-values__group">
+              <h4 className="text-2xs text-fg-muted">{labels.ability(ability)}</h4>
+              <ul>{skills.map((skill, index) => row(skill, false, index === skills.length - 1))}</ul>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 text-2xs text-fg-muted">
+        <span aria-hidden="true">{t.sorted}</span>
         <SegmentedControl
+          className="realm-sheet-sort"
           label={t.skillOrder}
           value={order}
           onChange={setOrder}
@@ -174,29 +243,15 @@ function Skills({ sheet, labels, dictionary, roller, lang, userId, onDetail }: A
           ]}
         />
       </div>
-      {order === 'alpha' ? (
-        // Columns read top to bottom: A to D in the first, on with D in the second
-        <ul className="realm-tile realm-ruled-columns p-3 text-xs">{sorted.map((skill) => row(skill, true))}</ul>
-      ) : (
-        <div className="realm-tile realm-ruled-columns p-3">
-          {groups.map(([ability, skills]) => (
-            <div key={ability} className="realm-ruled-columns__group">
-              <h4 className="text-2xs font-semibold text-fg-muted mb-1">{labels.ability(ability)}</h4>
-              <ul className="space-y-1 text-xs">{skills.map((skill) => row(skill, false))}</ul>
-            </div>
-          ))}
-        </div>
-      )}
     </section>
   );
 }
 
-function Facts({ title, icon, children, onOpen }: { title: string; icon: 'eye' | 'shield' | 'warning'; children: ReactNode; onOpen: () => void }) {
+function Facts({ title, children, onOpen }: { title: string; children: ReactNode; onOpen: () => void }) {
   return (
-    <section className="realm-tile realm-cover realm-info-host realm-info-host--corner p-3">
-      <InfoMarker className="m-1.5" />
-      <h3 className="flex items-center gap-2 font-serif font-bold text-heading mb-2">
-        <Icon name={icon} className="text-accent" />
+    <section className="realm-cover realm-info-host realm-info-host--corner realm-sheet-facts">
+      <InfoMarker />
+      <h3 className="realm-sheet-title">
         <button type="button" className="realm-cover__open" aria-haspopup="dialog" onClick={onOpen}>
           {title}
         </button>
@@ -210,12 +265,12 @@ function Fact({ id, term, value }: { id: string; term: string; value: string }) 
   const visible = useSearchFilter();
   if (!visible(id)) return null;
   return (
-    <div className="flex justify-between gap-3">
-      <dt className="text-fg-muted">
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
+      <dt className="text-fg-secondary">
         {term}
         <SearchAlias id={id} />
       </dt>
-      <dd className="font-mono font-semibold text-fg text-right">{value}</dd>
+      <dd className="realm-num font-semibold text-fg">{value}</dd>
     </div>
   );
 }
@@ -251,12 +306,12 @@ function TraitLines({ term, lines }: { term: string; lines: readonly string[] })
 }
 
 export default function AbilitiesTab(props: AbilitiesTabProps) {
-  const { sheet, labels, dictionary, roller } = props;
+  const { sheet, labels, dictionary, roller, hand } = props;
+  const searching = useSearching();
   const t = dictionary.characters.sheet;
   const damageTypes = dictionary.vocabulary.damageTypes;
   const feet = (value: number) => formatMeasure(value, 'foot');
   const shows = useSearchModule();
-  const facts = (['senses', 'defenses', 'weaknesses'] as const).filter(shows);
   const traits = sheet.traits;
   const advantages = traits ? rollModePhrases(traits.rollModes, 'advantage', labels, dictionary, props.lang) : [];
   const disadvantages = traits ? rollModePhrases(traits.rollModes, 'disadvantage', labels, dictionary, props.lang) : [];
@@ -271,19 +326,29 @@ export default function AbilitiesTab(props: AbilitiesTabProps) {
   const [defenses, weaknesses] = [lines(['resistances', 'immunities']), lines(['vulnerabilities'])];
   const [detail, setDetail] = useState<Detail | null>(null);
   const close = useCallback(() => setDetail(null), []);
+  const about = (name: string) => formatMessage(dictionary.characters.info.details, { name });
+  const list = { sheet, labels, dictionary, roller, onDetail: setDetail };
   return (
-    <div className="space-y-6">
+    <>
+    <div className="realm-sheet-columns">
+      <div className="realm-sheet-column">
       {shows('checks') && (
         <section>
-          <h3 className={heading}>{t.abilityChecks}</h3>
+          <Title about={about(t.abilityChecks)} onAbout={() => setDetail({ kind: 'checks' })}>
+            {t.abilityChecks}
+          </Title>
           <AbilityGrid sheet={sheet} labels={labels} roller={roller} dictionary={dictionary} onInfo={(ability) => setDetail({ kind: 'check', ability })} />
         </section>
       )}
 
+      <Skills {...list} lang={props.lang} userId={props.userId} />
+
       {shows('saves') && (
         <section>
-          <h3 className={heading}>{t.savingThrows}</h3>
-          <SavingThrows sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} onDetail={setDetail} />
+          <Title about={about(t.savingThrows)} onAbout={() => setDetail({ kind: 'saves' })} marks={t.trained}>
+            {t.savingThrows}
+          </Title>
+          <SavingThrows {...list} />
           {(traits?.saveDcs ?? []).length > 0 && (
             <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs">
               {(traits?.saveDcs ?? []).map((entry) => (
@@ -296,12 +361,11 @@ export default function AbilitiesTab(props: AbilitiesTabProps) {
           )}
         </section>
       )}
+      </div>
 
-      <Skills {...props} onDetail={setDetail} />
-
-      {facts.length > 0 && (
-      <div className="grid gap-3 sm:grid-cols-3">
-        {shows('senses') && <Facts title={t.senses} icon="eye" onOpen={() => setDetail({ kind: 'senses' })}>
+      <div className="realm-sheet-column">
+        {hand && !searching && <AtHand sheet={sheet} labels={labels} dictionary={dictionary} content={hand.content} state={hand.state} onOpen={hand.onOpen} />}
+        {shows('senses') && <Facts title={t.senses} onOpen={() => setDetail({ kind: 'senses' })}>
           <Fact id={searchId.sense('perception')} term={t.passivePerception} value={String(sheet.passivePerception)} />
           <Fact id={searchId.sense('insight')} term={t.passiveInsight} value={String(sheet.passiveInsight)} />
           <Fact id={searchId.sense('investigation')} term={t.passiveInvestigation} value={String(sheet.passiveInvestigation)} />
@@ -311,7 +375,7 @@ export default function AbilitiesTab(props: AbilitiesTabProps) {
             return range ? <Fact key={sense} id={searchId.sense(sense)} term={t[sense]} value={feet(range)} /> : null;
           })}
         </Facts>}
-        {shows('defenses') && <Facts title={t.defenses} icon="shield" onOpen={() => setDetail({ kind: 'defenses' })}>
+        {shows('defenses') && <Facts title={t.defenses} onOpen={() => setDetail({ kind: 'defenses' })}>
           <TraitLines term={t.traitAdvantage} lines={advantages} />
           {defenses.map(([term, line]) => <TraitLines key={term} term={term} lines={[line]} />)}
           {sheet.resistances.length > 0 ? (
@@ -327,7 +391,7 @@ export default function AbilitiesTab(props: AbilitiesTabProps) {
           )}
         </Facts>}
         {/* No SRD rule gives player characters damage vulnerabilities; the field stays for the reader */}
-        {shows('weaknesses') && <Facts title={t.weaknesses} icon="warning" onOpen={() => setDetail({ kind: 'weaknesses' })}>
+        {shows('weaknesses') && <Facts title={t.weaknesses} onOpen={() => setDetail({ kind: 'weaknesses' })}>
           <TraitLines term={t.traitDisadvantage} lines={disadvantages} />
           <TraitLines term={t.drawbacks} lines={drawbacks} />
           {weaknesses.map(([term, line]) => <TraitLines key={term} term={term} lines={[line]} />)}
@@ -339,12 +403,12 @@ export default function AbilitiesTab(props: AbilitiesTabProps) {
           )}
         </Facts>}
       </div>
-      )}
+    </div>
 
       <DetailDrawer open={detail !== null} title={detail ? detailTitle(detail, labels, dictionary) : ''} onClose={close} closeLabel={dictionary.ui.close}>
         {detail && <DetailBody detail={detail} sheet={sheet} labels={labels} dictionary={dictionary} />}
       </DetailDrawer>
-    </div>
+    </>
   );
 }
 
@@ -354,6 +418,8 @@ function detailTitle(detail: Detail, labels: RulesLabels, dictionary: Translatio
   if (detail.kind === 'check') return formatMessage(info.checkTitle, { ability: labels.ability(detail.ability) });
   if (detail.kind === 'save') return formatMessage(info.saveTitle, { ability: labels.ability(detail.ability) });
   if (detail.kind === 'skill') return labels.skill(detail.skill);
+  if (detail.kind === 'checks') return t.abilityChecks;
+  if (detail.kind === 'saves') return t.savingThrows;
   return t[detail.kind];
 }
 
@@ -380,6 +446,21 @@ function DetailBody({ detail, sheet, labels, dictionary }: { detail: Detail; she
   );
   const proficiency = (proficient: boolean, expertise = false) => (
     <p className={`text-xs ${proficient ? 'text-accent' : 'text-fg-muted'}`}>{expertise ? info.expertise : proficient ? info.proficient : info.untrained}</p>
+  );
+  /** Every value of a list with what it is for (touch screens) */
+  const each = (rows: { name: string; value: string; about: string }[], intro: string) => (
+    <>
+      <p className="text-xs text-fg-muted">{intro}</p>
+      {rows.map((row) => (
+        <div key={row.name}>
+          <p className="flex justify-between gap-3 text-sm font-semibold text-fg">
+            {row.name}
+            <span className="realm-num">{row.value}</span>
+          </p>
+          <p className="text-xs text-fg-secondary">{row.about}</p>
+        </div>
+      ))}
+    </>
   );
   let body: ReactNode;
   if (detail.kind === 'check') {
@@ -411,6 +492,12 @@ function DetailBody({ detail, sheet, labels, dictionary }: { detail: Detail; she
         {howTo(info.checks.intro)}
       </>
     );
+  } else if (detail.kind === 'checks') {
+    body = each(ABILITIES.map((ability) => ({ name: labels.ability(ability), value: labels.modifier(sheet.abilities[ability].modifier), about: info.checks[ability] })), info.checks.intro);
+  } else if (detail.kind === 'saves') {
+    body = each(ABILITIES.map((ability) => ({ name: labels.ability(ability), value: labels.modifier(sheet.abilities[ability].save), about: info.saves[ability] })), info.saves.intro);
+  } else if (detail.kind === 'skills') {
+    body = each([...SKILLS].map((skill) => ({ name: labels.skill(skill), value: labels.modifier(sheet.skills[skill].bonus), about: info.skills[skill] })).sort((a, b) => compareLabels(a.name, b.name)), info.checks.intro);
   } else if (detail.kind === 'senses') {
     body = (
       <>

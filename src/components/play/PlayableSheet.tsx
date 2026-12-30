@@ -420,7 +420,7 @@ export function PlayableSheet({
           disabled={isDead(play.state)}
         />
         <div className="flex items-center gap-3">
-          <Icon name="sparkles" className={play.state.inspiration ? 'text-gold' : 'text-fg-muted'} />
+          <Icon name="star" className="text-fg-secondary" />
           <Toggle className="flex-1" checked={play.state.inspiration} onChange={(inspiration) => play.update((now) => ({ ...now, inspiration }))} label={t.inspiration} size="sm" />
         </div>
       </>
@@ -434,7 +434,7 @@ export function PlayableSheet({
     <RepairOffersContext.Provider value={repairOffers}>
     <PortraitDropProvider>
       {care && repairOffers && repairOffers.incoming.length > 0 && <RepairOfferDialog offers={repairOffers} care={care} labels={labels} dictionary={dictionary} />}
-      <SheetLayout head={head(parts)}>
+      <SheetLayout head={head(parts)} down={currentHp(play.state, limits) <= 0}>
       {opened.stateDamaged && <Alert tone="warning">{t.stateDamaged}</Alert>}
       {play.failed && <Alert tone="danger">{t.saveFailed}</Alert>}
       {asked && build && restSwaps[asked] && (

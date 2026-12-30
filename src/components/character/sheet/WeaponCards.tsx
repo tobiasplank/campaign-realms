@@ -240,7 +240,7 @@ function WeaponCard({
   };
 
   return (
-    <li className={`realm-weapon-card realm-cover${attack.unusable ? ' realm-unusable' : ''}`} data-held={hands !== 'none' || unarmed || undefined}>
+    <li className={`realm-weapon-card realm-cover${attack.unusable ? ' realm-unusable' : ''}`} data-held={hands !== 'none' || unarmed || undefined} data-entry={searchId.attack(attack.ref)}>
       <div className="flex items-start gap-3">
         <ConditionRing level={level} icon={unarmed ? 'slot-gloves' : ranged ? 'crosshair' : 'slot-weapon'} label={stage ? formatMessage(dictionary.itemConditions.stageHouseRule, { stage }) : undefined} />
         <div className="min-w-0 flex-1">

@@ -147,6 +147,7 @@ export function SpellCard({ entry, content, labels, dictionary, locale, characte
   return (
     <li
       className="realm-spell-card realm-cover"
+      data-entry={searchId.spell(entry.ref)}
       data-always={entry.always || undefined}
       data-book={entry.bookOnly || undefined}
       data-counted={preparedFor ? true : undefined}

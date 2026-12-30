@@ -5,6 +5,7 @@
  */
 import { useCallback, useState } from 'react';
 import Button from '../base/Button';
+import Icon from '../base/Icon';
 import DetailDrawer from '../base/DetailDrawer';
 import Dialog from '../base/Dialog';
 import SegmentedControl from '../base/SegmentedControl';
@@ -63,7 +64,7 @@ export default function HitPointDialog({
   const notes = [
     kind === 'damage' && absorbed > 0 && formatMessage(value > absorbed ? w.tempFirst : w.tempOnly, { temp: absorbed, own: value - absorbed }),
     kind === 'temp' && (value > 0 && value <= state.tempHp ? formatMessage(t.tempKept, { amount: state.tempHp }) : w.tempHint),
-    kind !== 'temp' && (dying && kind === 'damage' ? w.dyingHint : formatMessage(kind === 'heal' && state.tempHp > 0 ? w.afterWithTemp : w.after, { hp: after, max: limits.maxHp })),
+    kind !== 'temp' && (dying && kind === 'damage' ? w.dyingHint : formatMessage(kind === 'heal' && state.tempHp > 0 ? w.afterWithTemp : w.after, { result: '\n' })),
   ].filter((note) => note !== false);
 
   return (
@@ -84,9 +85,20 @@ export default function HitPointDialog({
         />
         <AmountStepper value={amount} onChange={setAmount} onEnter={apply} max={PLAY_LIMITS.hitPoints} label={t.amount} downLabel={t.amountDown} upLabel={t.amountUp} />
         <div className="text-xs text-fg-secondary" aria-live="polite">
-          {notes.map((note) => (
-            <p key={note}>{note}</p>
-          ))}
+          <p className="hidden items-center justify-center gap-1.5 text-fg-muted pointer-coarse:flex" aria-hidden="true">
+            <Icon name="pencil" />
+            {w.typeHint}
+          </p>
+          {notes.map((note) => {
+            const [before, afterwards] = note.split('\n');
+            return (
+              <p key={note}>
+                {before}
+                {afterwards !== undefined && <strong className="text-fg">{formatMessage(t.hpOf, { value: after, max: limits.maxHp })}</strong>}
+                {afterwards}
+              </p>
+            );
+          })}
         </div>
         {kind === 'damage' && dying && <Toggle checked={critical} onChange={setCritical} label={t.critical} size="sm" className="realm-surface min-h-12 px-4 text-left" />}
         <div className="flex flex-col items-center gap-2 pb-1">

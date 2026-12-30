@@ -107,24 +107,22 @@ export function AbilityGrid({
   labels: RulesLabels;
   roller?: Roller;
   dictionary?: TranslationDictionary;
-  /** Opens the details of an ability; adds a small "i" at the top right of each tile */
+  /** Opens the details of an ability; adds a small "i" at the top right of each value */
   onInfo?: (ability: Ability) => void;
 }) {
   const play = dictionary?.characters.play;
   const visible = useSearchFilter();
   return (
-    <div className="@container">
-    <div className="grid grid-cols-3 @lg:grid-cols-6 gap-x-2 gap-y-4">
+    <div className="realm-surface @container">
+    <div className="realm-ability-row grid grid-cols-3 @md:grid-cols-6">
       {ABILITIES.filter((ability) => visible(searchId.check(ability))).map((ability) => {
         const value = sheet.abilities[ability];
-        // Medallion: modifier large in the ring, the score in the ribbon below (phase F2)
         const content = (
           <>
-            <span className="realm-medal__abbr">{labels.abilityShort(ability)}</span>
-            <span className="realm-medal__ring">
-              <span className="realm-medal__mod realm-num">{labels.modifier(value.modifier)}</span>
+            <span className="text-2xs text-fg-secondary">
+              {labels.abilityShort(ability)} <span className="realm-num">{value.score}</span>
             </span>
-            <span className="realm-medal__banner realm-num">{value.score}</span>
+            <span className="realm-num text-2xl leading-tight font-semibold">{labels.modifier(value.modifier)}</span>
             <SearchAlias id={searchId.check(ability)} />
           </>
         );
@@ -150,14 +148,14 @@ export function AbilityGrid({
               label={formatMessage(play.checkLabel, { ability: labels.ability(ability) })}
               modifier={value.modifier}
               rollLabel={play.roll}
-              className="realm-medal"
+              className="realm-ability"
             >
               {content}
             </Rollable>,
           );
         }
         return host(
-          <div key={ability} className="realm-medal">
+          <div key={ability} className="realm-ability">
             {content}
           </div>,
         );

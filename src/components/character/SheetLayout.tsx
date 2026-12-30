@@ -31,9 +31,9 @@ export function BriefValues({ brief, dictionary }: { brief: SheetBrief; dictiona
   );
 }
 
-export default function SheetLayout({ head, children }: { head: ReactNode; children: ReactNode }) {
+export default function SheetLayout({ head, down = false, children }: { head: ReactNode; /** At 0 hit points the portrait loses its color */ down?: boolean; children: ReactNode }) {
   return (
-    <div className="realm-sheet">
+    <div className="realm-sheet" data-down={down || undefined}>
       <div className="realm-sheet__grid">
         {head}
         <div className="min-w-0 space-y-6">{children}</div>

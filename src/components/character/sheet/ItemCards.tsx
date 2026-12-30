@@ -154,6 +154,7 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
               <li
                 key={card.key}
                 className={`realm-item-card${card.unusable ? ' realm-unusable' : ''}`}
+                data-entry={card.line?.ref}
                 data-rarity={card.rarity}
                 data-worn={card.worn || undefined}
                 draggable={dragOk || undefined}
