@@ -90,7 +90,7 @@ export const PAST_APPEARANCE_KEYS = ['ambientGlow', 'headingFont', 'bodyFont', '
 
 /**
  * The red Crimson Dungeon theme was replaced by the violet Amethyst Sanctum.
- * `deep-forest` was the default until Warm Coal: every change of any setting
+ * `deep-forest` was the default until Warm Charcoal: every change of any setting
  * stored it along, so it is no choice and gives way to the new default. Who
  * picks the green look again stores `green-forest`.
  */
@@ -203,13 +203,13 @@ export function appearanceToAttributes(appearance: AppearanceSettings): Record<s
 export interface ThemeOption {
   id: Exclude<RealmTheme, 'own'>;
   icon: IconName;
-  /** i18n key prefix below settings.appearance, e.g. "themeDeepForest" */
+  /** i18n key prefix below settings.appearance, e.g. "themeForestGreen" */
   i18nKey: string;
 }
 
 export const THEME_OPTIONS: ThemeOption[] = [
-  { id: 'warm-coal', icon: 'flame', i18nKey: 'themeWarmCoal' },
-  { id: 'green-forest', icon: 'trees', i18nKey: 'themeDeepForest' },
+  { id: 'warm-coal', icon: 'flame', i18nKey: 'themeWarmCharcoal' },
+  { id: 'green-forest', icon: 'trees', i18nKey: 'themeForestGreen' },
   { id: 'ancient-gold', icon: 'coins', i18nKey: 'themeAncientGold' },
   { id: 'midnight-realm', icon: 'moon-star', i18nKey: 'themeMidnightRealm' },
   { id: 'amethyst-sanctum', icon: 'wand', i18nKey: 'themeAmethystSanctum' },
