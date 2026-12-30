@@ -11,6 +11,7 @@ import NumberStepper from '../base/NumberStepper';
 import SegmentedControl from '../base/SegmentedControl';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
+import '../../i18n/parts/vocabulary';
 import '../../i18n/parts/characters';
 import {
   PLAY_LIMITS,
@@ -26,7 +27,8 @@ import type { CounterRecharge } from '../../lib/srd/schema';
 import { localDice } from '../../lib/play/dice';
 import { formatMessage } from '../../lib/ui/format';
 import type { RulesLabels } from '../character/labels';
-import type { Roller } from './useRoller';
+import type { RollConditions, Roller } from './useRoller';
+import { countingConditions } from '../../lib/play/conditions';
 import '../../styles/play.css';
 
 export type PlayLabels = TranslationDictionary['characters']['play'];
@@ -412,9 +414,10 @@ export function ClassResources({
 }
 
 /** Advantage switch for the next d20 roll, shown above the sheet */
-/** `plain`: without the hint that values can be clicked, where there are none */
-export function RollModeSwitch({ roller, dictionary, plain = false }: { roller: Roller; dictionary: TranslationDictionary; plain?: boolean }) {
+/** `plain`: without the hint that values can be clicked, where there are none; `conditions`: names those that change the rolls by themselves */
+export function RollModeSwitch({ roller, dictionary, plain = false, conditions, lang }: { roller: Roller; dictionary: TranslationDictionary; plain?: boolean; conditions?: RollConditions; lang?: string }) {
   const t = dictionary.characters.play;
+  const counting = conditions ? countingConditions(conditions.active, conditions.exhaustion) : [];
   return (
     <div className="flex flex-wrap items-center gap-3 text-xs text-fg-muted">
       <span>{t.rollMode}</span>
@@ -433,6 +436,12 @@ export function RollModeSwitch({ roller, dictionary, plain = false }: { roller: 
           <span className="pointer-coarse:hidden">{t.rollHint}</span>
           <span className="hidden pointer-coarse:inline">{t.rollHintTouch}</span>
         </>
+      )}
+      {counting.length > 0 && (
+        <p className="flex basis-full items-center gap-1.5 text-warning">
+          <Icon name="info" className="shrink-0" />
+          {formatMessage(t.rollsCounting, { conditions: new Intl.ListFormat(lang, { type: 'conjunction' }).format(counting.map((condition) => dictionary.vocabulary.conditions[condition])) })}
+        </p>
       )}
     </div>
   );

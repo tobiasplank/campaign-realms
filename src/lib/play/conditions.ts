@@ -117,6 +117,19 @@ export function rollAdjustment(
   return adjustment;
 }
 
+/** The conditions that change rolls of the character's own by themselves, so the sheet can say so before the roll */
+export function countingConditions(active: readonly ActiveCondition[], exhaustion: number): Condition[] {
+  const changed = new Set<Condition>(exhaustion > 0 ? ['exhaustion'] : []);
+  for (const kind of D20_TESTS) {
+    for (const ability of ['str', 'dex'] as const) {
+      const { advantage, disadvantage, autoFail } = rollAdjustment(active, 0, kind, ability);
+      for (const condition of [...advantage, ...disadvantage, ...autoFail]) changed.add(condition);
+    }
+  }
+  // What came with another condition counts under its name
+  return [...new Set(active.filter((entry) => changed.has(entry.condition)).map((entry) => (entry.from === null || entry.from === 'zero-hp' ? entry.condition : entry.from)))];
+}
+
 /**
  * The mode of a roll from the player's choice and the conditions: any
  * Advantage and any Disadvantage cancel each other, several of one kind

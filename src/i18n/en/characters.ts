@@ -850,6 +850,7 @@ export const texts = {
       spendUseForTempHp: "Use: +{amount} temporary HP",
       roll: "Roll {label}",
       rollHint: "Click a value to roll.",
+      rollsCounting: "{conditions}: counts in your rolls by itself.",
       rollHintTouch: "Tap a value to roll.",
       attacks: "Attacks",
       attack: "Attack",

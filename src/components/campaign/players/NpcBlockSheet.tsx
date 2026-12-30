@@ -237,7 +237,7 @@ export default function NpcBlockSheet({
           <div className="space-y-4">
             {bar}
             {notice}
-            <RollModeSwitch roller={roller} dictionary={dictionary} />
+            <RollModeSwitch roller={roller} dictionary={dictionary} conditions={conditions} lang={lang} />
           </div>
         }
         inventory={inventory}

@@ -664,7 +664,9 @@ function Review({
 
   const body = (session: PlaySessionValue | null) => (
     <div className="space-y-6">
-      <BackLink labels={dictionary.ui} fallback={campaignPath(campaignPublicId)} />
+      <div className="realm-sheet-back">
+        <BackLink labels={dictionary.ui} fallback={campaignPath(campaignPublicId)} />
+      </div>
 
       {session && derived ? (
         // DM roles: the playable sheet, as the owner sees it

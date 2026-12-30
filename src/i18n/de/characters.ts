@@ -852,6 +852,7 @@ export const texts: typeof english = {
       spendUseForTempHp: "Einsetzen: +{amount} temporäre TP",
       roll: "{label} würfeln",
       rollHint: "Klicke auf einen Wert, um zu würfeln.",
+      rollsCounting: "{conditions}: zählt beim Würfeln von selbst mit.",
       rollHintTouch: "Tippe auf einen Wert, um zu würfeln.",
       attacks: "Angriffe",
       attack: "Angriff",
