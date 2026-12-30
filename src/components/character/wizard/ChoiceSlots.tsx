@@ -17,6 +17,7 @@ import DetailDrawer from '../../base/DetailDrawer';
 import NumberStepper from '../../base/NumberStepper';
 import { useWizardFilter, WizardSearchAll } from '../../base/wizard/WizardSearch';
 import RulesText from '../../base/RulesText';
+import { compareLabels } from '../../../lib/ui/collate';
 import { formatMessage } from '../../../lib/ui/format';
 import { maxPicksOf, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import { abilityScoresBefore, SCORE_MAX } from '../../../lib/rules/srd521/abilities';
@@ -54,6 +55,9 @@ const equipmentOf = (resolved: ResolvedBuild, slot: ChoiceSlot, value: string): 
 
 const count = (picks: string[], value: string) => picks.filter((pick) => pick === value).length;
 
+/** Kinds whose options stand in the order of their names; the others keep the order of the rules */
+const BY_NAME: ReadonlySet<ChoiceSlot['kind']> = new Set(['skill', 'tool', 'language', 'item', 'weapon-mastery', 'feat']);
+
 export default function ChoiceSlots(props: ChoiceSlotsProps) {
   const { slots, data, update, resolved, content, labels, t, dictionary, kept } = props;
 
@@ -81,8 +85,8 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
     return [labels.pick(slot, value, resolved), ...names, ...lines];
   };
   // Choices that were complete when the step opened, until their others are asked for
-  const [settled, setSettled] = useState<ReadonlySet<string>>(() => new Set(slots.filter((slot) => !isSlotOpen(slot, resolved.picks)).map(({ id }) => id)));
-  const unfold = (id: string) => setSettled((before) => new Set([...before].filter((other) => other !== id)));
+  const [settled, setSettled] = useState<ReadonlyMap<string, readonly string[]>>(() => new Map(slots.filter((slot) => !isSlotOpen(slot, resolved.picks)).map(({ id }) => [id, resolved.picks.get(id) ?? []])));
+  const unfold = (id: string) => setSettled((before) => new Map([...before].filter(([other]) => other !== id)));
   const taken = useMemo(() => takenOptions(resolved, content), [resolved, content]);
   const detailText = detail ? details(detail.slot, detail.value) : undefined;
   const detailKind = detail ? (detail.slot.kind === 'feat' ? 'feat' : detail.slot.kind === 'subclass' ? 'subclass' : detail.slot.kind === 'cantrip' || detail.slot.kind === 'spell' ? 'spell' : null) : null;
@@ -107,7 +111,8 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
         const picks = resolved.picks.get(slot.id) ?? [];
         const title = labels.slotTitle(slot);
         const titleHit = !filter.active || filter.matches([title]);
-        const shownOptions = titleHit ? (slot.options ?? []) : (slot.options ?? []).filter((value) => filter.matches(optionTexts(slot, value)));
+        const matching = titleHit ? (slot.options ?? []) : (slot.options ?? []).filter((value) => filter.matches(optionTexts(slot, value)));
+        const shownOptions = BY_NAME.has(slot.kind) ? [...matching].sort((a, b) => compareLabels(labels.pick(slot, a, resolved), labels.pick(slot, b, resolved))) : matching;
         if (!titleHit && shownOptions.length === 0) return null;
         if (slot.options === null) {
           return (
@@ -240,9 +245,11 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
         }
 
         const picture = optionPictures(pictured, content, pictureKindOf(slot), slot.options);
-        // What was chosen when the step opened stands alone; the others come on request
-        const folded = settled.has(slot.id) && !filter.active && picks.length > 0 && shownOptions.length > picks.length + (single ? 3 : 14);
-        const listed = folded ? shownOptions.filter((value) => picks.includes(value)) : shownOptions;
+        // What was chosen when the step opened stands alone, also once it is given up; the others come on request
+        const before = settled.get(slot.id) ?? [];
+        const stays = shownOptions.filter((value) => picks.includes(value) || before.includes(value));
+        const folded = before.length > 0 && !filter.active && shownOptions.length > stays.length + (single ? 3 : 14);
+        const listed = folded ? stays : shownOptions;
         const others = folded && (
           <div className="text-center">
             <Button onClick={() => unfold(slot.id)}>{t.choices.others}</Button>

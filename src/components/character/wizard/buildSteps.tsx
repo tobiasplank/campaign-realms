@@ -16,7 +16,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/characterWizard';
 import { formatMessage } from '../../../lib/ui/format';
 import { focusTarget } from '../../../lib/ui/focusTarget';
-import { isClassOptionSlot, isClassSpellSlot, isSlotOpen, isSubclassSlot, issueTarget as targetOf, wizardChecklist, type ChecklistItem } from '../../../lib/characters/wizardChecklist';
+import { isClassOptionSlot, isClassSpellSlot, isSlotOpen, isSubclassSlot, issueTarget as targetOf, slotAnchorId, wizardChecklist, type ChecklistItem } from '../../../lib/characters/wizardChecklist';
 import { useAllowances } from '../useAllowances';
 import { withoutAllowed } from '../../../lib/characters/allowances';
 import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
@@ -199,15 +199,20 @@ export function BuildIssues({
   labels,
   t,
   issueTarget,
+  resolved,
   stepLabels,
   goTo,
+  missingName,
 }: {
   issues: Issue[];
   labels: RulesLabels;
   t: TranslationDictionary['characterWizard']['summaryStep'];
   issueTarget: BuildSteps['issueTarget'];
+  resolved: ResolvedBuild;
   stepLabels: ReadonlyMap<string, string>;
   goTo: (key: string) => void;
+  /** Says that the name is missing, which the rules don't ask for */
+  missingName?: string;
 }) {
   const open = issues.filter((issue) => issue.severity !== 'warning');
   const warnings = issues.filter((issue) => issue.severity === 'warning');
@@ -216,10 +221,14 @@ export function BuildIssues({
     ...new Map(
       open.map((issue) => {
         const target = issueTarget(issue);
-        const message = labels.issue(issue);
-        return [`${message}|${target.selector ?? target.step}`, { message, target }] as const;
+        // A choice goes by its name; what is wrong with it stands beside, unless it only waits
+        const slot = target.selector ? resolved.slots.find(({ id }) => `#${slotAnchorId(id)}` === target.selector) : undefined;
+        const message = slot ? labels.slotTitle(slot) : labels.issue(issue);
+        const detail = slot && !isSlotOpen(slot, resolved.picks) ? labels.issue(issue) : null;
+        return [`${message}|${target.selector ?? target.step}`, { message, detail, target }] as const;
       }),
     ).values(),
+    ...(missingName ? [{ message: missingName, detail: null, target: { step: 'details', selector: null } }] : []),
   ];
   const hints = [...new Set(warnings.map(labels.issue))];
   return (
@@ -230,11 +239,12 @@ export function BuildIssues({
         <section className="space-y-3" aria-labelledby="summary-issues">
           <ChoiceHead id="summary-issues" title={t.issuesTitle} hint={t.issuesText} />
           <ol className="realm-surface realm-list-rule px-4">
-            {todos.map(({ message, target }) => (
+            {todos.map(({ message, detail, target }) => (
               <li key={`${message}|${target.selector ?? target.step}`} className="flex items-center gap-3 py-2">
                 <Icon name="circle" className="shrink-0 text-warning" />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-fg hyphens-auto break-words">{message}</p>
+                  {detail && <p className="text-xs text-fg">{detail}</p>}
                   <p className="text-xs text-fg-secondary">{formatMessage(t.inStep, { step: stepLabels.get(target.step) ?? target.step })}</p>
                 </div>
                 <Button

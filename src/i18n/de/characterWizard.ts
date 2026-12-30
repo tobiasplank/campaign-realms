@@ -20,7 +20,7 @@ export const texts: typeof english = {
       missing: "Dieser Entwurf nutzt Inhalte einer Kampagne, die hier nicht geladen ist. Öffne den Entwurf über die Seite der Kampagne (Charakter mitbringen), damit ihre Inhalte wieder verfügbar sind.",
     },
     steps: {
-      class: "Klasse",
+      class: "Klasse und Stufe",
       classOptions: "Klassenoptionen",
       subclass: "Unterklasse",
       spells: "Zauber",
@@ -42,15 +42,15 @@ export const texts: typeof english = {
       person: "Person",
     },
     autosave: {
-      idle: "Wird beim Arbeiten automatisch gespeichert.",
-      pending: "Ungespeicherte Änderungen",
+      idle: "Speichert von selbst",
+      pending: "Noch nicht gespeichert",
       saving: "Wird gespeichert...",
-      saved: "Alle Änderungen gespeichert",
+      saved: "Gespeichert",
       failed: "Speichern fehlgeschlagen: {error}",
       signIn: "Anmelden",
       retry: "Erneut versuchen",
-      editing: "Deine Änderungen gelten erst, wenn du speicherst.",
-      editingChanged: "Noch nicht gespeichert. Mit „Schließen“ bleibt der Charakter, wie er war.",
+      editing: "Nichts geändert",
+      editingChanged: "Noch nicht gespeichert",
     },
     classStep: {
       title: "Wähle eine Klasse",
@@ -291,7 +291,7 @@ export const texts: typeof english = {
     },
     sharingStep: {
       title: "Freigaben in der Kampagne",
-      text: "Lege fest, was die Mitglieder der Kampagne sehen dürfen. Eine Änderung speichert zuerst deine Bearbeitung.",
+      text: "Was andere in deiner Kampagne von diesem Charakter sehen. Eine Freigabe gilt sofort, offene Änderungen werden dabei mitgespeichert.",
     },
     summaryStep: {
       title: "Zusammenfassung",
@@ -306,7 +306,6 @@ export const texts: typeof english = {
     },
     preview: {
       unnamed: "Noch ohne Namen",
-      next: "Als Nächstes: {task}",
       empty: "Wähle eine Klasse, dann nimmt dein Charakter Gestalt an.",
       hitPoints: "Trefferpunkte",
       armorClass: "Rüstungsklasse",

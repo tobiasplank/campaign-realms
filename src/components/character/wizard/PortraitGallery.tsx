@@ -6,7 +6,6 @@
  */
 import ArtPicture from '../../base/ArtPicture';
 import Dialog from '../../base/Dialog';
-import Icon from '../../base/Icon';
 import { speciesPortraits } from '../../../lib/art';
 import { formatMessage } from '../../../lib/ui/format';
 import type { StepProps } from './types';
@@ -43,14 +42,13 @@ export default function PortraitGallery({ open, onClose, selected, onSelect, con
                   role="radio"
                   aria-checked={selected === id}
                   aria-label={formatMessage(t.portraitOf, { species: group.name, number: index + 1 })}
-                  className="realm-portrait-choice"
+                  className={`realm-portrait-choice ${selected === id ? 'realm-chosen' : ''}`}
                   onClick={() => {
                     onSelect(id);
                     onClose();
                   }}
                 >
                   <ArtPicture id={id} />
-                  {selected === id && <Icon name="check" className="realm-portrait-choice__mark" />}
                 </button>
               ))}
             </div>

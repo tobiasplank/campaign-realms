@@ -59,7 +59,7 @@ import { useAllowances } from '../useAllowances';
 import StepParty, { type WizardParties } from './StepParty';
 import { BuildIssues, stepLabelsOf, useBuildSteps } from './buildSteps';
 import SoFar, { DraftPicture } from './SoFar';
-import OpenTasks, { openTask, taskText } from './WizardChecklist';
+import OpenTasks, { openTask } from './WizardChecklist';
 import { anchorOf, firstOpen } from '../../../lib/characters/wizardChecklist';
 import { focusTarget } from '../../../lib/ui/focusTarget';
 import { RollStreamProvider } from '../../play/RollStream';
@@ -349,9 +349,21 @@ export function Editor({
   useEffect(() => {
     if (editing || forPlayer || !dirty || blocked.current) return;
     setSaveState((state) => (state.kind === 'saving' ? state : { kind: 'pending' }));
-    const wait = Math.max(AUTOSAVE_INTERVAL_MS - (Date.now() - lastSaveAt.current), 300);
-    const timer = window.setTimeout(() => void runSave(), wait);
-    return () => window.clearTimeout(timer);
+    let timer = 0;
+    let gone = false;
+    const waitFor = () => Math.max(AUTOSAVE_INTERVAL_MS - (Date.now() - lastSaveAt.current), 300);
+    const save = async () => {
+      // A save on its way does not hold this change: it gets one of its own afterwards
+      if (saving.current) {
+        await saving.current;
+        if (!gone) timer = window.setTimeout(() => void save(), waitFor());
+      } else void runSave();
+    };
+    timer = window.setTimeout(() => void save(), waitFor());
+    return () => {
+      gone = true;
+      window.clearTimeout(timer);
+    };
   }, [data, dirty, runSave, editing, forPlayer]);
 
   const stepProps: StepProps = { data, update, content, resolved, labels, t, dictionary, pictures, playerOnly: forPlayer?.playerOnly };
@@ -389,7 +401,10 @@ export function Editor({
   // The checklist opens steps from outside the step content (S5)
   const jump = useCallback((key: string) => setRequestedStep((previous) => ({ key, nonce: (previous?.nonce ?? 1) + 1 })), []);
 
-  const steps: WizardStep<CharacterDraft>[] = [
+  const stepOpen = (key: string) => build.checklist.some((item) => item.step === key && item.state === 'open');
+  // A step keeps its circle while a task in it is open, also one that lets the player go on
+  const marked = (step: WizardStep<CharacterDraft>): WizardStep<CharacterDraft> => ({ ...step, open: stepOpen(step.key), children: step.children?.map(marked) });
+  const steps = ([
     ...(parties && parties.data.parties.length > 0
       ? [{ key: 'party', label: t.steps.party, noSearch: true, render: () => <StepParty parties={parties} t={t.partyStep} dictionary={dictionary} /> }]
       : []),
@@ -428,7 +443,7 @@ export function Editor({
       validate: () => (isComplete(issues) ? null : t.validation.incomplete),
       render: ({ goTo }) => renderSummary(goTo),
     },
-  ];
+  ] satisfies WizardStep<CharacterDraft>[]).map(marked);
 
   const stepLabels = stepLabelsOf(steps);
 
@@ -436,7 +451,7 @@ export function Editor({
     return (
       <div className="space-y-6">
         <WizardStepHeader title={t.summaryStep.title} description={t.summaryStep.text} />
-        <BuildIssues issues={issues} labels={labels} t={t.summaryStep} issueTarget={build.issueTarget} stepLabels={stepLabels} goTo={goTo} />
+        <BuildIssues issues={issues} labels={labels} t={t.summaryStep} issueTarget={build.issueTarget} resolved={resolved} stepLabels={stepLabels} goTo={goTo} missingName={stepOpen('details') ? t.validation.nameRequired : undefined} />
         <CharacterSheetView sheet={sheet} content={content} labels={labels} dictionary={dictionary} />
       </div>
     );
@@ -537,11 +552,10 @@ export function Editor({
   const statusText =
     (editing || forPlayer) && shownKind !== 'saving'
         ? t.autosave[dirty ? 'editingChanged' : 'editing']
-        : t.autosave[shownKind === 'idle' && dirty ? 'pending' : shownKind];
+        : t.autosave[shownKind !== 'idle' ? shownKind : dirty ? 'pending' : initialStored ? 'saved' : 'idle'];
 
-  const open = firstOpen(build.checklist);
   const aside = (step: string) => (
-    <SoFar data={data} resolved={resolved} sheet={sheet} labels={labels} dictionary={dictionary} facts={step === 'summary'} next={open && taskText(open, labels, dictionary)}>
+    <SoFar data={data} resolved={resolved} sheet={sheet} labels={labels} dictionary={dictionary} npc={Boolean(forPlayer?.npc)} facts={step === 'summary'}>
       {step !== 'summary' && <OpenTasks items={build.checklist} stepLabels={stepLabels} labels={labels} dictionary={dictionary} goTo={jump} />}
     </SoFar>
   );
@@ -550,6 +564,7 @@ export function Editor({
     <RollStreamProvider campaignId={campaignId} identity={identity} characterName={data.name.trim()} labels={dictionary.rollStream}>
     <Wizard
       title={forPlayer?.npc?.title ?? (initialStored ? t.editTitle : t.createTitle)}
+      subject={initialStored && !forPlayer?.npc ? data.name.trim() || undefined : undefined}
       subtitle={forPlayer?.npc?.subtitle ?? (campaign ? formatMessage(t.campaignContext.subtitle, { campaign: campaign.title }) : t.subtitle)}
       status={statusText}
       failure={failed}
@@ -571,7 +586,7 @@ export function Editor({
       notice={notice}
       aside={aside}
       asidePlain
-      headPicture={DraftPicture({ data, resolved })}
+      headPicture={DraftPicture({ data, resolved, npc: Boolean(forPlayer?.npc) })}
       openCount={new Set(build.checklist.filter(({ state }) => state === 'open').map(({ step }) => step)).size}
       contentTop={
         allowedUnknown &&
@@ -582,6 +597,7 @@ export function Editor({
         )
       }
       onIncomplete={() => {
+        const open = firstOpen(build.checklist);
         if (open) openTask(open, jump);
       }}
       navFooterNote={(campaign?.dm || forPlayer?.hint) && (

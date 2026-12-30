@@ -18,7 +18,7 @@ export const texts = {
       missing: "This draft uses content of a campaign that isn't loaded here. Open the draft from the campaign's page (bring a character) so its content is available again.",
     },
     steps: {
-      class: "Class",
+      class: "Class and level",
       classOptions: "Class options",
       subclass: "Subclass",
       spells: "Spells",
@@ -40,15 +40,15 @@ export const texts = {
       person: "Person",
     },
     autosave: {
-      idle: "Saved automatically while you work.",
-      pending: "Unsaved changes",
+      idle: "Saves by itself",
+      pending: "Not saved yet",
       saving: "Saving...",
-      saved: "All changes saved",
+      saved: "Saved",
       failed: "Saving failed: {error}",
       signIn: "Sign in",
       retry: "Try again",
-      editing: "Your changes count once you save.",
-      editingChanged: "Not saved yet. Close leaves the character as it was.",
+      editing: "Nothing changed",
+      editingChanged: "Not saved yet",
     },
     classStep: {
       title: "Choose a class",
@@ -289,7 +289,7 @@ export const texts = {
     },
     sharingStep: {
       title: "Sharing in the campaign",
-      text: "Choose what the members of the campaign may see. Changing a share saves your edits first.",
+      text: "What others in your campaign see of this character. A share applies at once and saves your open changes with it.",
     },
     summaryStep: {
       title: "Summary",
@@ -304,7 +304,6 @@ export const texts = {
     },
     preview: {
       unnamed: "Without a name yet",
-      next: "Next: {task}",
       empty: "Choose a class to see your character take shape.",
       hitPoints: "Hit points",
       armorClass: "Armor class",
