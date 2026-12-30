@@ -49,7 +49,7 @@ const preselectNpc = npcParam && UUID.test(npcParam) ? npcParam : null;
 const [players, rulesFiles] = await Promise.all([pageRead(Astro, () => loadCampaignPlayers(page.supabase, campaign.id)), pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS)]);
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('distribution.wizardTitle')} current="players" width="wide">
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('distribution.wizardTitle')} current="distribution" width="wide">
   {players ? <DistributionWizard
     client:only="react"
     lang={locale}

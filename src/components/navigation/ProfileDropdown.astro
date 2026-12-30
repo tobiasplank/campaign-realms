@@ -121,55 +121,6 @@ const roleText = campaignRole ? t(roleNameKey(campaignRole)) : null;
 </Dropdown>
 
 <script>
-  import { followMenuUse } from '../../lib/campaign/menuUseStore';
-  import { watchSignOut } from '../../lib/auth/signOutForms';
-  import { WHATS_NEW_OPEN_EVENT, WHATS_NEW_SEEN_EVENT } from '../../lib/releases/wire';
-
-  followMenuUse();
-
-  function setupProfileSettingsTrigger() {
-    const triggers = document.querySelectorAll('[data-open-settings]');
-    triggers.forEach((trigger) => {
-      trigger.addEventListener('click', (e) => {
-        e.preventDefault();
-        // Dispatch open settings event
-        window.dispatchEvent(
-          new CustomEvent('open-settings-modal', {
-            detail: { tab: 'account' },
-          })
-        );
-        // Close parent dropdown menu by triggering escape or clicking document
-        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-      });
-    });
-  }
-
-  /** Feedback and bug report dialogs (phase F, ReportDialogs.tsx) */
-  function setupReportTriggers() {
-    const open = (selector: string, event: string, detail?: unknown) =>
-      document.querySelectorAll(selector).forEach((trigger) =>
-        trigger.addEventListener('click', (e) => {
-          e.preventDefault();
-          window.dispatchEvent(new CustomEvent(event, { detail }));
-          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-        }),
-      );
-    open('[data-open-feedback]', 'realm:feedback');
-    open('[data-open-whats-new]', WHATS_NEW_OPEN_EVENT);
-    // Seen notes drop the marker without a reload
-    window.addEventListener(WHATS_NEW_SEEN_EVENT, () => document.querySelectorAll('[data-whats-new-dot]').forEach((dot) => dot.remove()));
-    open('[data-open-bug-report]', 'realm:report-bug', { code: 'manual', message: '' });
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => {
-      setupProfileSettingsTrigger();
-      watchSignOut();
-      setupReportTriggers();
-    });
-  } else {
-    setupProfileSettingsTrigger();
-    watchSignOut();
-    setupReportTriggers();
-  }
+  import { startAccountActions } from '../../lib/ui/accountActions';
+  startAccountActions();
 </script>

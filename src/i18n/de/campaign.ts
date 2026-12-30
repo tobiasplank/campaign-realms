@@ -45,7 +45,7 @@ export const texts: typeof english = {
     fromNow: "Ab jetzt gerechnet.",
     savePlan: "Speichern",
     invalidPlannedEnd: "Das geplante Ende muss in der Zukunft und höchstens 24 Stunden nach dem Start liegen.",
-    clock: { played: "Bisher gespielt", leftHours: "Noch {hours}:{minutes} Std.", leftMinutes: "Noch {minutes} Min.", over: "Ende erreicht", time: "Uhrzeit", hours: "{hours}:{minutes} Std.", now: "{time} Uhr", show: "Spielzeit und Uhrzeit anzeigen", hide: "Spielzeit und Uhrzeit ausblenden" },
+    clock: { headHours: "noch {hours} Std. {minutes} Min.", headMinutes: "noch {minutes} Min.", playedShort: "{time} gespielt", playedHours: "{hours} Std. {minutes} Min.", minutes: "{minutes} Min.", played: "Bisher gespielt", leftHours: "Noch {hours}:{minutes} Std.", leftMinutes: "Noch {minutes} Min.", over: "Ende erreicht", time: "Uhrzeit", hours: "{hours}:{minutes} Std.", now: "{time} Uhr", show: "Spielzeit und Uhrzeit anzeigen", hide: "Spielzeit und Uhrzeit ausblenden" },
     barLabel: "Verbleibende Zeit der Session",
     overdue: "Geplantes Ende erreicht ({time})",
     overdueToast: "Das geplante Ende der Session ist erreicht.",
@@ -61,7 +61,7 @@ export const texts: typeof english = {
     endFightInstead: "Kampf stattdessen beenden",
   },
   cockpitChat: {
-    tabsLabel: "Im Cockpit zeigen",
+    tabsLabel: "Am Tisch zeigen",
     tabs: { all: "Alle", chat: "Chat", rolls: "Würfe", encounter: "Encounter" },
     streamLabel: "Nachrichten der Kampagne",
     placeholder: "An alle in der Kampagne schreiben",
@@ -94,7 +94,7 @@ export const texts: typeof english = {
     rolls: "Würfel-Stream",
     encounter: "Encounter",
     seeAll: "Alle zeigen",
-    seeAllLabel: "{stream} im Cockpit öffnen",
+    seeAllLabel: "{stream} am Tisch öffnen",
   },
   rollStream: {
     title: "Würfel-Stream",
@@ -289,11 +289,11 @@ export const texts: typeof english = {
   },
   dmWorkspace: {
     sidebar: {
-      title: "Session-Cockpit",
-      collapse: "Cockpit einklappen",
-      expand: "Cockpit ausklappen",
-      views: "Cockpit-Ansicht",
-      viewChat: "Chat & Würfe",
+      title: "Am Tisch",
+      collapse: "„Am Tisch“ einklappen",
+      expand: "„Am Tisch“ öffnen",
+      views: "Chat oder Notizen",
+      viewChat: "Chat und Würfe",
       viewNotes: "Notizen",
       tabs: {
         rolls: "Nur Würfel",
@@ -316,7 +316,7 @@ export const texts: typeof english = {
       notesMigrated: "Deine bisherigen Notizen sind jetzt ein privater Journaleintrag.",
       notesSessionTitle: "Session-Notizen, {date}",
       notesDayTitle: "Notizen, {date}",
-      notesEarlierTitle: "Frühere Cockpit-Notizen",
+      notesEarlierTitle: "Frühere Notizen",
       planTitle: "Session-Plan",
       planOpen: "Planung öffnen",
       places: "Aufenthaltsorte setzen",

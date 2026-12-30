@@ -61,10 +61,10 @@ export default function RollLogPanel({ id, userId, lang, dictionary, formula, on
     <section
       id={id}
       aria-label={t.heading}
-      className="w-[min(24rem,calc(100vw-2.5rem))] max-h-[min(36rem,calc(100dvh-8rem))] flex flex-col rounded-xl border border-line bg-surface realm-popover"
+      className="w-[min(24rem,calc(100vw-2.5rem))] max-h-[min(36rem,calc(100dvh-8rem))] realm-panel flex flex-col p-1"
     >
-      <header className="flex items-center justify-between gap-2 px-4 py-3 border-b border-line-subtle">
-        <h2 className="font-serif font-bold text-heading">{t.heading}</h2>
+      <header className="flex items-center justify-between gap-2 px-4 pt-3">
+        <h2 className="font-serif font-bold text-heading text-xl">{t.heading}</h2>
         <div className="flex items-center gap-1">
           {entries.length > 0 && (
             <Button
@@ -104,7 +104,7 @@ export default function RollLogPanel({ id, userId, lang, dictionary, formula, on
         ))}
       </ol>
 
-      <footer className="px-4 py-3 border-t border-line-subtle space-y-2">
+      <footer className="px-4 py-3 space-y-2">
         <h3 className="text-2xs font-semibold text-fg-muted">{t.quickDice}</h3>
         {/* Clicking stacks dice into the formula below; nothing is rolled yet */}
         <div className="flex flex-wrap gap-1.5">

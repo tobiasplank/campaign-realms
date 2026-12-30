@@ -29,7 +29,7 @@ export const ICON_MANIFEST = {
   'emblem-silhouette': 'game-icons:person',
 
   // ---------------------------------------------------------------------------
-  // Module areas (own icons, src/lib/icons/custom.mjs): ribbon, menus and
+  // Module areas (own icons, src/lib/icons/custom.mjs): menu and
   // module headers. Same grid and stroke as Lucide.
   // ---------------------------------------------------------------------------
   'area-overview': 'realm:overview',

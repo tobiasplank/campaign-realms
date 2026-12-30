@@ -90,11 +90,11 @@
   }
 
   /* The hint of the table stands above the hexagon, the page ends above both */
-  body:not(.realm-workspace) .realm-fight-pill {
+  body:not(.realm-workspace) .realm-live {
     bottom: calc(5.5rem + var(--realm-bottom-inset));
   }
 
-  body:has(.realm-fight-pill):not(.realm-workspace) {
+  body:has(.realm-live):not(.realm-workspace) {
     padding-bottom: 10rem;
   }
 }

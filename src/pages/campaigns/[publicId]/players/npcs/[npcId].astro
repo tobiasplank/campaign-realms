@@ -27,7 +27,7 @@ const [rulesFiles, { data: settings }] = await Promise.all([
 ]);
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('players.tabs.npcs')} current="players" width="wide">
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('players.tabs.npcs')} current="npcs" width="wide">
   <NpcPage
     client:only="react"
     lang={locale}

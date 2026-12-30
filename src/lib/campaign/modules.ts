@@ -1,39 +1,84 @@
 /**
  * Campaign modules: single definition of the optional campaign features,
- * their icon and their i18n keys. Used by the dashboard, the workspace
- * ribbon, the campaign wizard and the admin console.
+ * their icon and their i18n keys. Used by the dashboard, the campaign
+ * menu, the campaign wizard and the admin console.
  */
 import type { CampaignModules, Json } from '../../types/database.types';
+import type { ArtId } from '../art/manifest.generated';
 import type { IconName } from '../icons/registry.generated';
 
 export type CampaignModuleId = keyof CampaignModules;
 
-/** Fixed campaign areas the ribbon links to (not modules) */
-export type RibbonArea = 'overview' | 'players' | 'logs' | 'codex' | 'encounters' | 'journal' | 'world' | 'maps' | 'planning' | 'materials' | 'table' | 'pictures' | 'quests' | 'documents' | 'shops' | 'content' | 'settings';
+/** The areas of a campaign, each an entry of its menu (navigation.ts); `character` is the reader's own one */
+export type CampaignArea =
+  | 'overview'
+  | 'character'
+  | 'encounters'
+  | 'table'
+  | 'maps'
+  | 'pictures'
+  | 'quests'
+  | 'journal'
+  | 'documents'
+  | 'shops'
+  | 'planning'
+  | 'world'
+  | 'codex'
+  | 'calendar'
+  | 'characters'
+  | 'npcs'
+  | 'distribution'
+  | 'members'
+  | 'logs'
+  | 'content'
+  | 'settings';
 
-/**
- * Thematic icon of each area (own icons, src/lib/icons/custom.mjs): the
- * ribbon (desktop and the phone island) and the medallion of the area's
- * module header (plan 20261219, phase 5).
- */
-export const AREA_EMBLEMS: Record<RibbonArea, IconName> = {
+/** The symbol of each area (own icons: src/lib/icons/custom.mjs), the same in the menu and on its page */
+export const AREA_EMBLEMS: Record<CampaignArea, IconName> = {
   overview: 'area-overview',
-  players: 'area-players',
-  logs: 'area-logs',
-  codex: 'area-codex',
+  character: 'user',
   encounters: 'area-encounters',
-  journal: 'area-journal',
-  world: 'area-world',
+  table: 'monitor',
   maps: 'area-maps',
-  planning: 'area-planning',
-  materials: 'folder',
-  table: 'eye',
   pictures: 'image',
   quests: 'area-quests',
+  journal: 'area-journal',
   documents: 'area-documents',
   shops: 'area-shops',
+  planning: 'area-planning',
+  world: 'area-world',
+  codex: 'area-codex',
+  calendar: 'calendar',
+  characters: 'area-players',
+  npcs: 'users',
+  distribution: 'package',
+  members: 'user-check',
+  logs: 'area-logs',
   content: 'area-content',
   settings: 'area-settings',
+};
+
+/** The painting behind the head of an area's page (ModuleHeader.astro); the overview shows the campaign's own cover */
+export const AREA_PICTURES: Partial<Record<CampaignArea, ArtId>> = {
+  encounters: 'event-combat',
+  table: 'place-game-table',
+  maps: 'place-map-table',
+  pictures: 'place-easel',
+  quests: 'place-notice-board',
+  journal: 'place-writing-desk',
+  documents: 'place-letters',
+  shops: 'place-shop',
+  planning: 'place-writing-desk',
+  world: 'place-map-table',
+  codex: 'place-library',
+  calendar: 'place-observatory',
+  characters: 'place-hearth',
+  npcs: 'place-hearth',
+  distribution: 'place-game-table',
+  members: 'place-hearth',
+  logs: 'place-writing-desk',
+  content: 'place-library',
+  settings: 'place-study',
 };
 
 export const DEFAULT_CAMPAIGN_MODULES: CampaignModules = {

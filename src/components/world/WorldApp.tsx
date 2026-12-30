@@ -49,6 +49,7 @@ import { WORLD_LIMITS, WORLD_PERSON_TYPES, WORLD_TYPES, type WorldType } from '.
 import { NO_PERSON_LINKS, personLinksToSave, type PersonLinkValue } from '../../lib/world/secret';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
 import '../../styles/world.css';
+import { tellArea } from '../../lib/ui/campaignEvents';
 
 // Loaded when they are shown (fix plan S8)
 const WorldEntry = later(() => import('./WorldEntry'), { spinner: true });
@@ -123,7 +124,12 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   const kind: WorldKind = view === 'tree' ? 'any' : filter;
   const [wiki, setWiki] = useState<(WikiSource & { payload: WikiPayload })[] | null>(null);
   const [importing, setImporting] = useState(false);
-  const [tab, setTab] = useState<'register' | 'calendar' | 'whereabouts'>(() => (props.isDm && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'whereabouts' ? 'whereabouts' : 'register'));
+  const [tab, setTab] = useState<'register' | 'calendar' | 'whereabouts'>(() => {
+    const asked = new URLSearchParams(window.location.search).get('view');
+    return asked === 'calendar' || (props.isDm && asked === 'whereabouts') ? asked : 'register';
+  });
+  // The calendar is an entry of the menu of its own
+  useEffect(() => tellArea(tab === 'calendar' ? 'calendar' : 'world'), [tab]);
   const world = useWorldGraph(props.campaignId, keys, identity, props.lang);
   const graph = world.graph;
   /** Someone else may delete or hide it meanwhile */

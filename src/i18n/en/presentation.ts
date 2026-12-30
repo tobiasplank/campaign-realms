@@ -145,6 +145,7 @@ export const texts = {
       text: "The Dungeon Master is showing a picture",
       open: "Look",
       hide: "Hide this hint",
+      look: "View picture",
     },
   },
 };
