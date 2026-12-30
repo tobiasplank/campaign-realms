@@ -12,7 +12,7 @@
 import { hasOnly, isInt, isObject, isOneOf, isUuid } from '../validate';
 import { decryptAesGcm, encryptJson, encryptPadded } from '../crypto/aes';
 import { fetchWire } from '../api/client';
-import { arr, int, looseObject, obj, oneOf, record, str, type Parser } from '../api/wire';
+import { arr, bool, int, looseObject, obj, oneOf, record, str, type Parser } from '../api/wire';
 import { bytesToUtf8, utf8ToBytes } from '../crypto/encoding';
 import { unpadPlaintext } from '../crypto/padding';
 import type { HandedOver } from '../encounters/handedEffects';
@@ -287,6 +287,11 @@ export async function fetchPlayOutcomes(characterId: string, ids: readonly strin
   if (ids.length === 0) return {};
   const requestIds = ids.slice(0, OUTCOMES_MAX).join(',');
   return (await call(`/api/characters/${characterId}/play-requests?outcomes=${requestIds}`, undefined, looseObject({ outcomes: record(oneOf(PLAY_OUTCOMES)) }))).outcomes;
+}
+
+/** Takes an asked roll off the list, to roll or to decline it; false when it was gone: another window or device had it, or it was withdrawn */
+export async function takeRollRequest(characterId: string, id: string): Promise<boolean> {
+  return (await call(`/api/characters/${characterId}/play-requests`, { method: 'DELETE', body: JSON.stringify({ take: id }) }, looseObject({ taken: bool }))).taken;
 }
 
 /** Removes requests; `applied`: the owner's browser stored the play state that holds them */

@@ -793,7 +793,8 @@ export function ClassResources({
 }
 
 /** Advantage switch for the next d20 roll, shown above the sheet */
-export function RollModeSwitch({ roller, dictionary }: { roller: Roller; dictionary: TranslationDictionary }) {
+/** `plain`: without the hint that values can be clicked, where there are none */
+export function RollModeSwitch({ roller, dictionary, plain = false }: { roller: Roller; dictionary: TranslationDictionary; plain?: boolean }) {
   const t = dictionary.characters.play;
   return (
     <div className="flex flex-wrap items-center gap-3 text-xs text-fg-muted">
@@ -808,7 +809,7 @@ export function RollModeSwitch({ roller, dictionary }: { roller: Roller; diction
           { value: 'disadvantage', label: t.disadvantage },
         ]}
       />
-      <span className="text-fg-faint">{t.rollHint}</span>
+      {!plain && <span className="text-fg-faint">{t.rollHint}</span>}
     </div>
   );
 }
