@@ -251,7 +251,7 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
 
   return (
     <div className="realm-log">
-      {props.isDm && <div className="realm-module-top max-lg:hidden">{notice}</div>}
+      {props.isDm && <div className="realm-module-top max-lg:hidden!">{notice}</div>}
       <nav className="realm-log__side" aria-label={t.filtersLabel}>
         <ul className="realm-surface realm-list-rule">
           {[null, ...LOG_GROUP_IDS].map((id) => (
@@ -273,7 +273,7 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
           options={[{ value: '', label: t.everything }, ...LOG_GROUP_IDS.map((id) => ({ value: id, label: t.groups[id] })), ...(group === 'mixed' ? [{ value: 'mixed' as const, label: t.severalGroups }] : [])]}
           onChange={(value) => value !== 'mixed' && showGroup(value === '' ? null : value)}
         />
-        <Button variant="ghost" className="lg:hidden" aria-haspopup="dialog" onClick={() => setOpen('filter')}>
+        <Button variant="ghost" className="lg:hidden!" aria-haspopup="dialog" onClick={() => setOpen('filter')}>
           {t.filter}
         </Button>
         <div className="realm-log__sort">{sort}</div>

@@ -138,14 +138,16 @@ export default function KeyFingerprints({ lang, userId, campaignId }: KeyFingerp
         </h2>
         {list}
       </section>
-      <button type="button" className="realm-surface realm-waiting realm-waiting--link lg:hidden" aria-haspopup="dialog" onClick={() => setShown(true)}>
-        <Icon name="key" className="text-xl text-fg-secondary" />
-        <span className="min-w-0 flex-1 text-sm">
-          <strong className="block">{t.compareAll}</strong>
-          <span className="block text-xs text-fg-secondary">{changed.length > 0 ? t.changed : open === 0 ? t.allCompared : open === 1 ? t.oneOpen : formatMessage(t.open, { count: open })}</span>
-        </span>
-        <Icon name="chevron-right" />
-      </button>
+      <div className="lg:hidden">
+        <button type="button" className="realm-surface realm-waiting realm-waiting--link" aria-haspopup="dialog" onClick={() => setShown(true)}>
+          <Icon name="key" className="text-xl text-fg-secondary" />
+          <span className="min-w-0 flex-1 text-sm">
+            <strong className="block">{t.compareAll}</strong>
+            <span className="block text-xs text-fg-secondary">{changed.length > 0 ? t.changed : open === 0 ? t.allCompared : open === 1 ? t.oneOpen : formatMessage(t.open, { count: open })}</span>
+          </span>
+          <Icon name="chevron-right" />
+        </button>
+      </div>
       {shown && !detail && (
         <Dialog open title={t.title} onClose={() => setShown(false)} closeLabel={dictionary.ui.close}>
           {list}

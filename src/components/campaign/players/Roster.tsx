@@ -117,7 +117,8 @@ export default function Roster({ cast, view, shape, columns, adds, asks, matches
     const asked = party ? null : asks?.(id);
     const settings = party ? settingsOf(roster, party.id) : null;
     const role = settings?.leaderCharacterId === id ? t.roleLeader : settings?.deputyCharacterId === id ? t.roleDeputy : null;
-    const levelled = (label: string | undefined, level: number | null | undefined) => (label && level ? formatMessage(dictionary.players.classLevel, { class: label, level }) : label || undefined);
+    // Several classes name their levels themselves ("Kämpfer 3 / Magier 2")
+    const levelled = (label: string | undefined, level: number | null | undefined) => (label && level && !/\d$/.test(label) ? formatMessage(dictionary.players.classLevel, { class: label, level }) : label || undefined);
     // The own entries of an NPC come first, deleting it last
     const entries = menu.items(target, party?.id);
     const last = items.filter((item) => item.tone === 'danger');

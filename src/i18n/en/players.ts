@@ -112,7 +112,7 @@ export const texts = {
     allowedUnknown: "What is allowed could not be loaded",
     advancement: "Advancement",
     view: { label: "View", table: "Table", cards: "Cards" },
-    columns: { name: "Name", player: "Player", classLevel: "Class and level", status: "Status" },
+    columns: { name: "Name", player: "Player", classLevel: "Class and level", role: "Role", status: "Status" },
     membersWithout: "Members without a character",
     stages: {
       class: "Class",

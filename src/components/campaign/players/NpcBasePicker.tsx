@@ -101,7 +101,7 @@ export default function NpcBasePicker({
               <PictureRow
                 key={candidate.key}
                 picture={<Picture picture={candidate.picture} />}
-                name={current ? <span className="realm-chosen">{candidate.label}</span> : candidate.label}
+                name={current ? <span className="realm-chosen inline-block pb-1.5">{candidate.label}</span> : candidate.label}
                 detail={[s.sources[candidate.source], candidate.challengeRating !== null && formatMessage(s.cr, { cr: formatChallengeRating(candidate.challengeRating) })].filter(Boolean).join(', ')}
                 current={current}
                 onOpen={() => {

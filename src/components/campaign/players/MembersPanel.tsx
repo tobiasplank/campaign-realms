@@ -241,7 +241,7 @@ export default function MembersPanel({ campaignId, campaignTitle, userId, member
   return (
     <div className="space-y-6">
       <HeaderPart place="line">{counted(members.length, dictionary.players.counts.people)}</HeaderPart>
-      <div className="realm-module-top max-lg:hidden">{invite('')}</div>
+      {invite('realm-module-top max-lg:hidden!')}
       {crowns && isDm && <CrownNotice campaignId={campaignId} campaignTitle={campaignTitle} userId={userId} crowns={crowns} nameOf={memberName} lang={lang} dictionary={dictionary} onChanged={refresh} />}
       <div className="realm-members" ref={scrollToLinked}>
         {ASSIGNABLE_ROLES.map((role) => {
@@ -259,7 +259,7 @@ export default function MembersPanel({ campaignId, campaignTitle, userId, member
         <KeyFingerprints lang={lang} userId={userId} campaignId={campaignId} />
         {actor && (
           <div className="realm-members__leave">
-            <Button variant="danger" size="sm" className="max-md:w-full" disabled={!canLeave || busy} aria-haspopup="dialog" onClick={() => setLeaving(true)}>
+            <Button variant="danger" size="sm" className="max-md:w-full md:-ml-2.5" disabled={!canLeave || busy} aria-haspopup="dialog" onClick={() => setLeaving(true)}>
               {t.leave}
             </Button>
             {!canLeave && <p className="text-xs text-fg-secondary">{t.leaveBlocked}</p>}

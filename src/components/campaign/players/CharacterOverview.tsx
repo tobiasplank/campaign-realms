@@ -150,7 +150,7 @@ export default function CharacterOverview({ shared, sheets, cardsRead, without, 
       </div>
 
       {waitingCount > 0 && (
-        <button type="button" className="realm-surface realm-waiting realm-waiting--link lg:hidden" aria-haspopup="dialog" onClick={() => setShowsWaiting(true)}>
+        <button type="button" className="realm-surface realm-waiting realm-waiting--link lg:hidden!" aria-haspopup="dialog" onClick={() => setShowsWaiting(true)}>
           <Icon name="bell" className="text-xl text-gold" />
           <span className="min-w-0 flex-1 text-sm font-semibold">{waitingCount === 1 ? t.waiting.one : formatMessage(t.waiting.count, { count: waitingCount })}</span>
           <Icon name="chevron-right" />
@@ -163,7 +163,7 @@ export default function CharacterOverview({ shared, sheets, cardsRead, without, 
           cast="pc"
           view={view}
           shape="portrait"
-          columns={{ name: t.columns.name, player: t.columns.player, what: t.columns.classLevel, role: dictionary.roster.role, state: t.columns.status }}
+          columns={{ name: t.columns.name, player: t.columns.player, what: t.columns.classLevel, role: t.columns.role, state: t.columns.status }}
           adds={(id) => {
             const sheet = sheets.get(id);
             const advancing = advancements.flags.has(id);

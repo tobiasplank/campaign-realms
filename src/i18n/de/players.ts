@@ -114,8 +114,8 @@ export const texts: typeof english = {
     allowedUnknown: "Was erlaubt ist, konnte nicht geladen werden",
     advancement: "Aufstieg",
     view: { label: "Ansicht", table: "Tabelle", cards: "Karten" },
-    columns: { name: "Name", player: "Spieler", classLevel: "Klasse und Stufe", status: "Status" },
-    membersWithout: "Mitglieder ohne Charakter",
+    columns: { name: "Name", player: "Spieler", classLevel: "Klasse und Stufe", role: "Rolle", status: "Status" },
+    membersWithout: "Ohne Charakter",
     stages: {
       class: "Klasse",
       subclass: "Unterklasse",
