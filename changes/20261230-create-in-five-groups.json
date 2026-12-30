@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "character-wizard": "minor",
+    "character-sheet": "patch",
+    "content": "patch"
+  },
+  "summary": "Choose everything while creating a character from pictures and short rows, with the portrait and alignment on one page about the person"
+}

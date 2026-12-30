@@ -32,6 +32,20 @@ export function dayLabel(at: string | Date, locale: string, now: Date = new Date
   }).format(date);
 }
 
+/** Day and month in words, the year only when it differs: for lists and lines that name a day */
+export function shortDay(at: string | Date, locale: string, now: Date = new Date()): string {
+  const date = typeof at === 'string' ? new Date(at) : at;
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) }).format(date);
+}
+
+/** "today 21:06" and "yesterday 21:06" within a sentence, before that the day alone */
+export function dayTime(at: string | Date, locale: string, now: Date = new Date()): string {
+  const date = typeof at === 'string' ? new Date(at) : at;
+  const ago = daysAgo(date, now);
+  if (ago === 0 || ago === 1) return `${new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(-ago, 'day')} ${new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(date)}`;
+  return shortDay(date, locale, now);
+}
+
 /**
  * For each entry, the label of its day if it starts a new day in the list
  * (the first entry always does), otherwise null.

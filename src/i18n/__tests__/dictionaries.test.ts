@@ -38,14 +38,17 @@ const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((mat
  * without lower-case letters (code formats), may be the same in both languages.
  */
 const SHARED_WORDS = new Set(
-  `campaignrealms oval sand dashboard details problem feedback system google github online audits status administrator banner avatar timer minute journal quests
+  `campaignrealms filter oval sand mail dashboard details problem feedback system google github discord online audits status administrator banner avatar timer minute journal quests
    navigation album int cha charisma religion neutral illusion expertise option name srd version initiative material ritual text monster mod bonus maximum normal
    npc npcs alternative finesse aberration verbal deep forest frost ancient gold midnight realm amethyst sanctum cinzel eb garamond alegreya inter png jpeg webp max
    marker mb h fa optional reserve in ring original trivial temp bank info codex wiki person planet region register quest browser kg km
-   chat checks encounter encounters streams claude desktop code linux macos windows
+   imperial standard chat checks encounter encounters streams claude desktop code linux macos windows
    owner co dm session sessions
    alpha beta build
-   english deutsch`
+   english deutsch
+   roadmap one shots edda marn
+   admin limits
+   theme orange`
     .split(/\s+/)
     .filter(Boolean),
 );

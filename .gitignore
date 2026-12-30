@@ -119,3 +119,6 @@ documentation
 
 # Painted originals for "pnpm art" (only the built public/art/ files are committed)
 art-source/
+
+# Vitest reports (local paths)
+.vitest/

@@ -254,7 +254,7 @@ otp_expiry = 86400
 # user = "env(SMTP_USER)"
 # pass = "env(SMTP_PASS)"
 # admin_email = "no-reply@example.com"
-# sender_name = "CampaignRealms"
+# sender_name = "Campaign Realms"
 
 # Bilingual templates; the language follows user_metadata.locale
 [auth.email.template.confirmation]

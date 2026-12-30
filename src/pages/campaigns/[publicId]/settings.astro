@@ -1,11 +1,13 @@
 ---
 /**
- * Campaign settings wizard for DMs.
+ * Campaign settings for DM roles (redesign, stage 10 of plan
+ * documentation/20261230_plan_redesign_foundation.md).
  */
 import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
 import Unread from '../../../components/base/Unread.astro';
 import { loadReleaseNotes } from '../../../lib/releases/store';
-import CampaignWizard from '../../../components/campaign/wizard/CampaignWizard';
+import HeadPicture from '../../../components/base/HeadPicture';
+import CampaignSettings from '../../../components/campaign/settings/CampaignSettings';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import { resolveLocale } from '../../../i18n';
 import { canManageCampaign, hasCampaignRight, isCampaignDm } from '../../../lib/rbac';
@@ -18,10 +20,12 @@ import { spellsOnlyAfterRest } from '../../../lib/campaign/spellRule';
 import { parseEncounterSettings } from '../../../lib/encounters/settings';
 import { campaignPursuitRules } from '../../../lib/encounters/pursuitRules';
 import { parseJournalSettings } from '../../../lib/journal/entry';
+import { campaignBanner } from '../../../lib/art';
 import { campaignRoleOf } from '../../../lib/campaign/roles';
-import type { CrownsData } from '../../../components/campaign/wizard/StepCrowns';
+import type { CrownsData } from '../../../components/campaign/settings/CrownsSection';
 import type { CampaignRole } from '../../../types/database.types';
 import { campaignStorageBreakdown, limitsFor } from '../../../lib/storage/quota';
+import '../../../styles/campaign.css';
 import { logApiError } from '../../../lib/api/errors';
 import { unreadPage } from '../../../lib/api/unread';
 import { partRead } from '../../../lib/characters/pages';
@@ -106,26 +110,26 @@ const crowns: CrownsData = {
 };
 ---
 
-<CampaignAreaLayout campaign={campaign} userRole={userRole} locale={locale} title={`${t('campaignWizard.settingsTitle')}`} current="settings" width="wide">
+<CampaignAreaLayout campaign={campaign} userRole={userRole} locale={locale} title={t('campaignWizard.settingsTitle')} current="settings" width="wide">
   {!loaded && <div class="mb-6"><Unread players title={t('unread.players')} /></div>}
-  <CampaignWizard
-    client:load
-    mode="settings"
+  <HeadPicture id="place-study" />
+  <CampaignSettings
+    client:only="react"
     lang={locale}
     campaignId={campaign.id}
     userId={currentUser.id}
     publicId={campaign.public_id}
     canDelete={hasCampaignRight(userRole, 'delete_campaign')}
-    cancelHref={campaignPath(campaign.public_id)}
     storage={storage}
     crowns={crowns}
-    assistantMembers={players.map((player) => ({ id: player.id, name: player.name }))}
+    members={players.map(({ id, name, avatarUrl }) => ({ id, name, avatarUrl }))}
     newParts={newParts}
+    banner={campaignBanner(row.fallback_banner)}
     initialData={{
       title: campaign.title,
       description: campaign.description ?? '',
       languages: campaign.languages ?? ['de', 'en'],
-      thumbnail: { url: toAssetProxyUrl(campaign.thumbnail_url) ?? '', stats: null, crops: campaign.thumbnail_crops },
+      thumbnail: { url: toAssetProxyUrl(campaign.thumbnail_url) ?? '', crops: campaign.thumbnail_crops },
       modules: campaign.modules,
       retention: {
         mode: campaign.message_retention_mode,
@@ -144,5 +148,12 @@ const crowns: CrownsData = {
       encounters: { reactionSeconds: encounterSettings.reactionSeconds, history: encounterSettings.history, pursuit: campaignPursuitRules(row.module_settings) },
       journal: parseJournalSettings(row.module_settings),
     }}
-  />
+  >
+    <header slot="fallback" class="realm-module-header realm-on-picture">
+      <div class="min-w-0 max-w-2xl space-y-2">
+        <h1 class="realm-module-header__title">{t('campaignWizard.settingsTitle')}</h1>
+        <p class="text-fg">{campaign.title}</p>
+      </div>
+    </header>
+  </CampaignSettings>
 </CampaignAreaLayout>

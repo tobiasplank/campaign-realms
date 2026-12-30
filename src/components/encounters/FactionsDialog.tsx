@@ -7,16 +7,18 @@
 import { useState } from 'react';
 import Button from '../base/Button';
 import Dialog from '../base/Dialog';
+import PictureRow from '../base/PictureRow';
+import SegmentedControl from '../base/SegmentedControl';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/encounters';
 import type { OutgoingEvent } from '../../lib/encounters/client';
 import { relateEvent, revealFaction } from '../../lib/encounters/factionState';
-import { relationOf, withRelation, type RelationEntry } from '../../lib/encounters/factions';
+import { FACTION_RELATIONS, relationOf, withRelation, type RelationEntry } from '../../lib/encounters/factions';
 import { ownFaction, type EncounterState, type FightFaction } from '../../lib/encounters/state';
 import { formatMessage } from '../../lib/ui/format';
 import FactionBadge from './FactionBadge';
-import RelationRow from './RelationRow';
+import '../../styles/fight.css';
 
 interface FactionsDialogProps {
   dictionary: TranslationDictionary;
@@ -43,61 +45,54 @@ export default function FactionsDialog({ dictionary, state, busy, locked, onSend
   const apply = async () => {
     if (await onSend(changed.map(([a, b]) => relateEvent(state, a.id, b.id, relationOf(relations, a, b))))) onClose();
   };
-  const row = (a: FightFaction, b: FightFaction, own: boolean) => {
-    const text = own ? b.name : formatMessage(t.relationBetween, { a: a.name, b: b.name });
-    return <RelationRow key={`${a.id} ${b.id}`} dictionary={dictionary} factions={own ? [b] : [a, b]} text={text} label={text} value={relationOf(relations, a, b)} onChange={(relation) => setRelations((current) => withRelation(current, { a: a.id, b: b.id, relation }))} />;
+  const inFight = (faction: FightFaction) => {
+    const standing = state.combatants.filter((item) => item.faction?.id === faction.id && item.health !== 'defeated').length;
+    return standing === 0 ? t.allDefeated : formatMessage(standing === 1 ? t.inFight.one : t.inFight.many, { count: standing });
   };
-  const hidden = state.factions.filter((item) => item.hidden);
 
   return (
     <Dialog
       open
-      size="lg"
-      icon="flag"
       title={t.title}
       description={t.dialogHint}
       onClose={onClose}
       closeLabel={dictionary.ui.close}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
-            {t.cancel}
-          </Button>
-          <Button variant="primary" icon="check" busy={busy} disabled={locked || changed.length === 0} onClick={() => void apply()}>
+          <Button onClick={onClose}>{t.cancel}</Button>
+          <Button variant="primary" busy={busy} disabled={locked || changed.length === 0} onClick={() => void apply()}>
             {t.apply}
           </Button>
         </>
       }
     >
-      <div className="space-y-6">
-        {ours && others.length > 0 && (
-          <section className="space-y-3" aria-labelledby="factions-ours">
-            <h3 id="factions-ours" className="font-serif text-sm font-semibold text-fg-secondary">
-              {formatMessage(t.relationTo, { name: ours.name })}
-            </h3>
-            {others.map((other) => row(ours, other, true))}
-          </section>
-        )}
-        {pairs.length > 0 && (
-          <section className="space-y-3" aria-labelledby="factions-among">
-            <h3 id="factions-among" className="font-serif text-sm font-semibold text-fg-secondary">
-              {t.among}
-            </h3>
-            {pairs.map(([a, b]) => row(a, b, false))}
-          </section>
-        )}
-        {hidden.map((faction) => (
-          <div key={faction.id} className="flex flex-wrap items-center gap-3">
-            <FactionBadge faction={faction} />
-            <span className="min-w-32 flex-1">
-              <span className="block break-words text-sm font-semibold text-fg">{faction.name}</span>
-              <span className="block text-2xs text-fg-muted">{t.dialogHidden}</span>
-            </span>
-            <Button size="sm" variant="secondary" icon="eye" disabled={locked} onClick={() => void onSend(revealFaction(state, faction.id))}>
-              {t.reveal}
-            </Button>
-          </div>
-        ))}
+      <div className="space-y-5">
+        <ul className="realm-surface realm-list-rule realm-picture-rows">
+          {[...(ours ? [ours] : []), ...others].map((faction) => (
+            <PictureRow
+              key={faction.id}
+              picture={<FactionBadge faction={faction} size="lg" />}
+              name={faction.name}
+              detail={faction.hidden ? t.dialogHidden : inFight(faction)}
+              end={
+                faction.hidden && (
+                  <Button size="sm" disabled={locked} onClick={() => void onSend(revealFaction(state, faction.id))}>
+                    {t.reveal}
+                  </Button>
+                )
+              }
+            />
+          ))}
+        </ul>
+        {all.map(([a, b]) => {
+          const text = formatMessage(t.relationBetween, { a: a.name, b: b.name });
+          return (
+            <div key={`${a.id} ${b.id}`} className="space-y-2">
+              <h3 className="realm-fight-heading">{text}</h3>
+              <SegmentedControl className="realm-relation" label={text} value={relationOf(relations, a, b)} options={FACTION_RELATIONS.map((relation) => ({ value: relation, label: t.relations[relation] }))} onChange={(relation) => setRelations((current) => withRelation(current, { a: a.id, b: b.id, relation }))} />
+            </div>
+          );
+        })}
       </div>
     </Dialog>
   );

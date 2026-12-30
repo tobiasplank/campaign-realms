@@ -5,8 +5,8 @@
  */
 import { useState } from 'react';
 import Button from '../../base/Button';
+import ChoiceRows from '../../base/ChoiceRows';
 import Dialog from '../../base/Dialog';
-import OptionCard from '../../base/OptionCard';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/npcs';
@@ -49,26 +49,27 @@ export default function NpcTemplateSave({
     others.length > 0 && formatMessage(others.length === 1 ? t.scopeOther : t.scopeOthers, { names }),
   ].filter(Boolean);
   return (
-    <Dialog
-      open
-      size="lg"
-      title={t.scopeTitle}
-      onClose={() => !busy && onClose()}
-      closeLabel={dictionary.ui.close}
-      footer={
-        <>
-          <Button variant="ghost" size="sm" disabled={busy} onClick={onClose}>
-            {dictionary.npcs.cancel}
-          </Button>
-          <Button variant="primary" size="sm" icon="check" busy={busy} onClick={() => onSave(both)}>
+    <Dialog open size="sm" title={t.scopeTitle} onClose={() => !busy && onClose()} closeLabel={dictionary.ui.close}>
+      <div className="space-y-4 pb-3">
+        <ChoiceRows
+          label={t.scopeTitle}
+          hideLabel
+          value={both ? 'both' : 'one'}
+          onChange={(value) => setBoth(value === 'both')}
+          options={[
+            { value: 'one', label: formatMessage(t.scopeOne, { name }), detail: formatMessage(t.scopeOneText, { template }), disabled: busy },
+            { value: 'both', label: t.scopeBoth, detail: effects.join(' '), disabled: busy },
+          ]}
+        />
+        {changed && <p className="text-sm text-warning">{formatMessage(t.scopeMoved, { name })}</p>}
+        <div className="flex flex-col items-center gap-1 pt-1">
+          <Button variant="primary" className="w-full max-w-80" busy={busy} onClick={() => onSave(both)}>
             {dictionary.wizard.save}
           </Button>
-        </>
-      }
-    >
-      <div className="space-y-3" role="radiogroup" aria-label={t.scopeTitle}>
-        <OptionCard title={formatMessage(t.scopeOne, { name })} icon="user" description={formatMessage(t.scopeOneText, { template })} checked={!both} disabled={busy} onSelect={() => setBoth(false)} />
-        <OptionCard title={t.scopeBoth} icon="scroll-text" description={effects.join(' ')} checked={both} disabled={busy} onSelect={() => setBoth(true)} hint={changed ? formatMessage(t.scopeMoved, { name }) : undefined} hintTone="warning" />
+          <Button variant="ghost" disabled={busy} onClick={onClose}>
+            {dictionary.npcs.cancel}
+          </Button>
+        </div>
       </div>
     </Dialog>
   );

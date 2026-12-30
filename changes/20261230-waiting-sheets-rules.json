@@ -1,0 +1,7 @@
+{
+  "parts": {
+    "dashboard": "patch",
+    "character-sheet": "patch"
+  },
+  "summary": "The number of sheets that wait follows new rules at once, and the page after signing in is called overview everywhere"
+}

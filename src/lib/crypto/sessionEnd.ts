@@ -14,6 +14,9 @@ let ended = false;
 /** The account this page was rendered for (BaseDocument.astro), also while its keys are locked; null when signed out */
 export const pageAccount = (): string | null => (typeof document === 'undefined' ? null : (document.documentElement?.dataset?.account ?? null));
 
+/** Whether the sign-in of this page outlasts the browser (auth/staySignedIn.ts); no when nobody can say */
+export const staysSignedIn = (): boolean => typeof document !== 'undefined' && document.documentElement?.dataset?.stays !== undefined;
+
 export const hasSessionEnded = (): boolean => ended;
 
 export function announceSessionEnd(): void {
@@ -21,6 +24,13 @@ export function announceSessionEnd(): void {
   ended = true;
   cryptoMemoryStore.lock();
   window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT));
+}
+
+/** Window event of each write the server refused because the sign-in ran out; the page keeps what was typed */
+export const SIGN_IN_NEEDED_EVENT = 'realm:sign-in-needed';
+
+export function announceSignInNeeded(): void {
+  if (!ended && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(SIGN_IN_NEEDED_EVENT));
 }
 
 /** Longest wait for the browser's storage before the page leaves anyway */

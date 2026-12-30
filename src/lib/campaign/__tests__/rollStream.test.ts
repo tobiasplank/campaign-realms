@@ -72,6 +72,7 @@ describe('sheet rolls and casts (plan 20261215_plan_play_streams_and_casting.md)
   it('builds announcements from sheet entries and casts', () => {
     const entry = { id: 'x', at: 0, kind: 'save' as const, source: 'Bram', label: 'Wisdom save', formula: '1d20+2', mode: 'normal' as const, dice: [12], modifier: 2, total: 14 };
     expect(sheetRollAnnouncement(entry)).toEqual({ occasion: { kind: 'sheet', roll: 'save', label: 'Wisdom save' }, formula: '1d20+2', dice: [12], modifier: 2, total: 14 });
+    expect(sheetRollAnnouncement({ ...entry, part: 'Radiant' }).occasion).toMatchObject({ label: 'Wisdom save · Radiant' });
     expect(castAnnouncement('Light', 0)).toEqual({ occasion: { kind: 'cast', spell: 'Light', level: 0 }, formula: '', dice: [] });
   });
 });

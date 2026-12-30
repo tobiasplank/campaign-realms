@@ -82,7 +82,7 @@ export default function RewardFields({ value, onChange, dictionary, book, itemOp
         return (
           <fieldset key={currency.id} className="space-y-2">
             <legend className="text-xs font-medium text-fg-secondary">{formatMessage(f.coinsOf, { currency: currencyName(currency, dictionary.currencies) })}</legend>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(8.25rem,1fr))] gap-2 sm:grid-cols-5">
               {coins.map((coin) => {
                 const key = coinKey(currency.id, coin.id);
                 return (
@@ -103,7 +103,7 @@ export default function RewardFields({ value, onChange, dictionary, book, itemOp
         );
       })}
       {value.items.map((row) => (
-        <div key={row.key} className="grid gap-2 rounded-md border border-line-subtle bg-surface-sunken p-3 sm:grid-cols-[minmax(0,1fr)_7rem_10rem_auto] sm:items-end">
+        <div key={row.key} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_7rem_10rem_auto] sm:items-end">
           {/* About 500 items: a searchable pick instead of a select */}
           <ComboboxField single label={f.item} searchLabel={f.item} placeholder={f.pickItem} options={itemOptions} value={row.ref ? [row.ref] : []} onChange={(refs) => setItem(row.key, { ref: refs[0] ?? '' })} clearLabel={dictionary.ui.clearSearch} noMatches={dictionary.ui.noMatches} />
           <NumberField label={f.quantity} value={row.quantity} onChange={(quantity) => setItem(row.key, { quantity: quantity ?? 1 })} min={1} max={QUEST_LIMITS.quantity} />
@@ -112,7 +112,7 @@ export default function RewardFields({ value, onChange, dictionary, book, itemOp
         </div>
       ))}
       {value.items.length < QUEST_LIMITS.rewardItems && (
-        <Button type="button" variant="secondary" size="sm" icon="plus" onClick={() => onChange({ ...value, items: [...value.items, { key: uuidV7(), ref: '', quantity: 1 }] })}>
+        <Button type="button" variant="ghost" icon="plus" onClick={() => onChange({ ...value, items: [...value.items, { key: uuidV7(), ref: '', quantity: 1 }] })}>
           {f.addItem}
         </Button>
       )}

@@ -51,6 +51,8 @@ export interface PlayStateStore<T = CharacterPlayState> {
   update: (next: Change<T>, repeated?: boolean, back?: boolean, booked?: boolean) => void;
   /** Fits the state to the sheet: stored like a change, but nobody made one, so what other devices stored meanwhile wins */
   fit: (change: (now: T) => T) => void;
+  /** Stores what was just changed without waiting for more: for a use whose effect others see already */
+  storeNow: () => void;
   /** What this page last took over from another device or put back as it was, and when it last took over a state */
   taken: { readonly current: Taken<T> };
   /** This page stores the play state; others in the browser follow it (S2). Automatic bookings run only here */
@@ -340,6 +342,12 @@ export function usePlayState<T = CharacterPlayState>({
     [enabled, flush],
   );
 
+  const storeNow = useCallback(() => {
+    if (timer.current === null) return;
+    window.clearTimeout(timer.current);
+    void flush();
+  }, [flush]);
+
   const update = useCallback(
     (next: Change<T>, repeated = false, back = false, booked = false) => {
       // Shown but not stored would be a promise nobody keeps
@@ -542,5 +550,5 @@ export function usePlayState<T = CharacterPlayState>({
     };
   }, []);
 
-  return { state, update, fit, taken, leader, stopped: stopped || !enabled, saving, settled, failed, sectionKey };
+  return { state, update, storeNow, fit, taken, leader, stopped: stopped || !enabled, saving, settled, failed, sectionKey };
 }

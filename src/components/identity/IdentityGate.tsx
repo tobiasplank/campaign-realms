@@ -20,6 +20,10 @@ interface IdentityGateProps {
   labels: IdentityLabels;
   /** Compact panel (dashboard) instead of the full-width card */
   compact?: boolean;
+  /** The page has a main button of its own */
+  quiet?: boolean;
+  /** The page says elsewhere that the keys are locked: shown instead of the notice */
+  locked?: ReactNode;
   /** Shown while the keys are looked up, in the size of the content; otherwise a short line */
   placeholder?: ReactNode;
   children: (identity: Identity) => ReactNode;
@@ -31,7 +35,7 @@ type View =
   | { kind: 'locked' }
   | { kind: 'ready'; identity: Identity };
 
-export default function IdentityGate({ userId, labels, compact = false, placeholder, children }: IdentityGateProps) {
+export default function IdentityGate({ userId, labels, compact = false, quiet = false, locked, placeholder, children }: IdentityGateProps) {
   const [view, setView] = useState<View>({ kind: 'loading' });
 
   const load = useCallback(async () => {
@@ -60,7 +64,7 @@ export default function IdentityGate({ userId, labels, compact = false, placehol
   if (view.kind === 'ready') return <>{children(view.identity)}</>;
 
   const frame = (content: ReactNode) => (
-    <div className={compact ? 'max-w-lg space-y-4' : 'max-w-xl mx-auto my-10 space-y-5 p-6 rounded-xl border border-line bg-surface'}>
+    <div className={compact ? 'max-w-lg space-y-4' : 'max-w-xl mx-auto my-10 space-y-5 realm-surface p-6'}>
       {content}
     </div>
   );
@@ -86,5 +90,6 @@ export default function IdentityGate({ userId, labels, compact = false, placehol
     );
   }
 
-  return frame(<UnlockNotice labels={labels} variant="primary" />);
+  if (locked !== undefined) return <>{locked}</>;
+  return frame(<UnlockNotice labels={labels} variant={quiet ? 'secondary' : 'primary'} />);
 }

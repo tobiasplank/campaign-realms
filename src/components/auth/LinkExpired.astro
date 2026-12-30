@@ -1,0 +1,15 @@
+---
+/** A link for a new password that no longer counts, with both ways on: from the mail (forgot.astro) and on the page itself (reset.astro) */
+import Heading from '../base/Heading.astro';
+import Link from '../base/Link.astro';
+import { PASSWORD_FORGOT_PATH } from '../../lib/auth/passwordReset';
+import '../../styles/auth.css';
+const { t } = Astro.locals;
+---
+
+<Heading tagName="h1">{t('auth.forgot.expiredTitle')}</Heading>
+<p class="realm-auth__lead">{t('auth.forgot.expiredText')}</p>
+<div class="realm-auth__ways">
+  <Link href={PASSWORD_FORGOT_PATH} variant="primary">{t('auth.forgot.newLink')}</Link>
+  <Link href={`${PASSWORD_FORGOT_PATH}?way=seed`}>{t('auth.forgot.withWords')}</Link>
+</div>

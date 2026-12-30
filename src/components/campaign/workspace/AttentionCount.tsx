@@ -9,7 +9,7 @@ import { fetchAttention, knownWaiting, tellWaiting } from '../../../lib/campaign
 import { fetchCampaignRecords } from '../../../lib/characters/client';
 import { useDmAutomat } from './useDmAutomat';
 
-const TABLES = ['characters', 'character_approvals', 'campaign_party_members', 'campaign_inventory_entries'] as const;
+const TABLES = ['campaigns', 'characters', 'character_approvals', 'campaign_party_members', 'campaign_inventory_entries'] as const;
 const THROTTLE_MS = 5_000;
 
 export default function AttentionCount({ userId, campaignId }: { userId: string; campaignId: string }) {
@@ -19,13 +19,14 @@ export default function AttentionCount({ userId, campaignId }: { userId: string;
     TABLES,
     async (keys, identity) => {
       try {
-        const { attention } = await fetchAttention(campaignId);
-        const known = knownWaiting(campaignId, attention.unapproved);
-        if (known !== null) return tellWaiting(campaignId, attention, known);
+        const found = await fetchAttention(campaignId);
+        const { attention } = found;
+        const known = knownWaiting(campaignId, found.rules, attention.unapproved);
+        if (known !== null) return tellWaiting(campaignId, found, known);
         const ids = new Set(attention.unapproved.map((item) => item.characterId));
         const [records, { settledCharacters }] = await Promise.all([fetchCampaignRecords(campaignId), import('../../../lib/characters/settledSheets')]);
         const settled = await settledCharacters(campaignId, records.filter((record) => ids.has(record.id)), keys, identity);
-        tellWaiting(campaignId, attention, attention.unapproved.filter((item) => !settled.has(item.characterId)).length);
+        tellWaiting(campaignId, found, attention.unapproved.filter((item) => !settled.has(item.characterId)).length);
       } catch (err) {
         console.warn('[menu] Counting what waits failed:', err instanceof Error ? err.name : 'unknown');
       }

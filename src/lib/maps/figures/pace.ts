@@ -32,5 +32,7 @@ export async function loadPace({ campaignId, keys, identity }: { campaignId: str
     const records = (await fetchCampaignRecords(campaignId)).filter(({ id }) => id === character);
     [speed, exhaustion] = await Promise.all([read([], records), loadSheetExhaustion(campaignId, keys, [character]).then((levels) => levels.get(character))]);
   }
-  return speed === undefined || exhaustion === undefined || gaps.length > 0 ? null : { speed, exhaustion };
+  if (speed !== undefined && exhaustion !== undefined && gaps.length === 0) return { speed, exhaustion };
+  console.error('[maps] The Speed of a character is not shown, missing:', [speed === undefined && 'sheet', exhaustion === undefined && 'state', ...gaps].filter(Boolean).join(', '));
+  return null;
 }

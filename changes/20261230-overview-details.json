@@ -1,0 +1,6 @@
+{
+  "parts": {
+    "dashboard": "patch"
+  },
+  "summary": "Keep the members of the group at one height on the overview, put the menu beside your character's name and let text fade out before the strip above the phone's bar"
+}

@@ -4,21 +4,24 @@
  * faction or takes it out.
  */
 import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
-import Icon from '../base/Icon';
 import NumberStepper from '../base/NumberStepper';
+import PictureRow from '../base/PictureRow';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
+import type { CombatantImage } from '../../lib/encounters/events';
 import { isCountable, PARTICIPANT_COUNT_MAX, type PreparedParticipant } from '../../lib/encounters/prepared';
 import { formatMessage } from '../../lib/ui/format';
-import { SOURCE_ICONS } from './sourceIcons';
-import '../../styles/play.css';
+import SourcePicture, { type PictureSources } from './SourcePicture';
 
-interface ParticipantTileProps {
+interface ParticipantTileProps extends Pick<PictureSources, 'portraits' | 'faceOf'> {
   dictionary: TranslationDictionary;
   item: PreparedParticipant;
   name: string;
+  /** Challenge rating of a monster or creature, as the lists show it */
+  challenge?: string;
   /** Members of a party */
   members: string[];
+  images: ReadonlyMap<string, CombatantImage>;
   /** Where it can move */
   moves: ActionMenuItem[];
   onCount: (count: number) => void;
@@ -26,26 +29,36 @@ interface ParticipantTileProps {
   onOpen: () => void;
 }
 
-export default function ParticipantTile({ dictionary, item, name, members, moves, onCount, onRemove, onOpen }: ParticipantTileProps) {
+export default function ParticipantTile({ dictionary, item, name, challenge, members, images, portraits, faceOf, moves, onCount, onRemove, onOpen }: ParticipantTileProps) {
   const t = dictionary.encounters;
+  const detail = item.source === 'party' ? members.join(', ') || t.wizard.noMembers : challenge ? formatMessage(t.challengeValue, { cr: challenge }) : t.sourceNames[item.source];
   return (
-    <li className="realm-tile flex flex-wrap items-center gap-2 px-3 py-2">
-      <Icon name={SOURCE_ICONS[item.source]} className="shrink-0 text-fg-muted" />
-      <button type="button" className="min-w-36 flex-1 text-left" onClick={onOpen}>
-        <span className="block break-words text-sm font-semibold text-fg hover:text-accent">{name}</span>
-        <span className="block text-2xs text-fg-muted">
-          {t.sourceNames[item.source]}
-          {item.source === 'party' && ` · ${members.join(', ') || t.wizard.noMembers}`}
+    <PictureRow
+      picture={<SourcePicture of={item} images={images} portraits={portraits} faceOf={faceOf} />}
+      name={name}
+      detail={detail}
+      onOpen={onOpen}
+      end={
+        <span className="realm-participant__end">
+          {isCountable(item.source) && (
+            <NumberStepper
+              value={item.count}
+              min={1}
+              max={PARTICIPANT_COUNT_MAX}
+              onChange={onCount}
+              label={formatMessage(t.countOf, { name })}
+              decreaseLabel={t.countLess}
+              increaseLabel={t.countMore}
+              remove={{ label: formatMessage(t.wizard.removeNamed, { name }), onRemove }}
+            />
+          )}
+          <ActionMenu
+            label={formatMessage(t.factions.actionsFor, { name })}
+            heading={t.factions.moveTo}
+            items={[...moves, { id: 'remove', label: t.remove, icon: 'trash', tone: 'danger', separated: true, onSelect: onRemove }]}
+          />
         </span>
-      </button>
-      {isCountable(item.source) && (
-        <NumberStepper value={item.count} min={1} max={PARTICIPANT_COUNT_MAX} onChange={onCount} label={t.count} decreaseLabel={t.countLess} increaseLabel={t.countMore} format={(value) => `× ${value}`} remove={{ label: formatMessage(t.wizard.removeNamed, { name }), onRemove }} />
-      )}
-      <ActionMenu
-        label={formatMessage(t.factions.actionsFor, { name })}
-        heading={t.factions.moveTo}
-        items={[...moves, { id: 'remove', label: t.remove, icon: 'trash', tone: 'danger', separated: true, onSelect: onRemove }]}
-      />
-    </li>
+      }
+    />
   );
 }

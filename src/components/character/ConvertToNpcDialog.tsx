@@ -10,6 +10,7 @@ import Button from '../base/Button';
 import Dialog from '../base/Dialog';
 import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
 import '../../i18n/parts/toNpc';
 import type { Identity } from '../../lib/crypto/identity';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
@@ -110,8 +111,8 @@ export default function ConvertToNpcDialog({ target, onClose, identity, campaign
   const parties = target?.parties ?? [];
   const list = (heading: string, points: string[]) => (
     <section className="space-y-1">
-      <h3 className="text-sm font-semibold text-heading">{heading}</h3>
-      <ul className="list-disc space-y-1 pl-5 text-sm text-fg-secondary marker:text-fg-faint">
+      <h3 className="font-serif text-xl font-semibold text-heading">{heading}</h3>
+      <ul className="list-disc space-y-1 pl-5 text-sm marker:text-fg-faint">
         {points.map((point) => (
           <li key={point}>{point}</li>
         ))}
@@ -125,17 +126,8 @@ export default function ConvertToNpcDialog({ target, onClose, identity, campaign
       title={formatMessage(t.title, { character: target?.name ?? '' })}
       description={t.text}
       onClose={close}
-      closeLabel={t.cancel}
-      footer={
-        <>
-          <Button variant="ghost" size="sm" onClick={close} disabled={busy}>
-            {t.cancel}
-          </Button>
-          <Button variant="primary" size="sm" icon="user" busy={busy} disabled={busy || check.state !== 'free'} onClick={() => void confirm()}>
-            {t.confirm}
-          </Button>
-        </>
-      }
+      closeLabel={dictionary.ui.close}
+      size="sm"
     >
       {check.state === 'loading' && <Icon name="loader" className="animate-spin text-fg-faint" />}
       {check.state === 'failed' && <Alert tone="danger">{check.text}</Alert>}
@@ -161,13 +153,20 @@ export default function ConvertToNpcDialog({ target, onClose, identity, campaign
           {list(t.stays, [t.staysSheet, ...(parties.length > 0 ? [formatMessage(parties.length === 1 ? t.staysParties.one : t.staysParties.other, { parties: new Intl.ListFormat(lang).format(parties) })] : [])])}
           {list(t.changes, [t.changesHidden, ...(parties.length > 0 ? [t.changesParty] : []), t.changesLimit, t.changesEncounters])}
           {list(t.goes, [t.goesShares, ...(parties.length > 0 ? [t.goesVotes] : [])])}
-          <p className="flex items-center gap-2 text-sm font-semibold text-warning">
-            <Icon name="warning" className="shrink-0" />
-            {t.final}
-          </p>
+          <p className="text-sm font-semibold">{t.final}</p>
           {error && <Alert tone="danger">{error}</Alert>}
         </div>
       )}
+      <div className="flex flex-col items-center gap-1 pt-5 pb-3">
+        <Button variant="primary" className="w-full max-w-80" onClick={close} disabled={busy}>
+          {formatMessage(t.keep, { character: target?.name ?? '' })}
+        </Button>
+        {check.state === 'free' && (
+          <Button variant="danger" busy={busy} onClick={() => void confirm()}>
+            {t.confirm}
+          </Button>
+        )}
+      </div>
     </Dialog>
   );
 }

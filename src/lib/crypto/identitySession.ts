@@ -11,17 +11,24 @@
  *   activity, on logout and on "lock"; every open tab of the browser locks at
  *   once (BroadcastChannel).
  *
+ * Where the member does not stay signed in (staySignedIn.ts), the browser may
+ * belong to somebody else: the stored keys are then sealed a second time, with
+ * a secret only the open tabs hold. When the last one closes, nothing opens
+ * them any more. A new tab asks the others for it (tabSecret.ts).
+ *
  * Without IndexedDB (private mode, blocked storage) the identity stays in
  * memory for the current page only; the unlock step says so (`keepsIdentity`).
  */
 import { decryptJson, encryptJson } from './aes';
+import { base64ToBytes, bytesToBase64, toBufferSource } from './encoding';
 import { parseHybridPrivateKeys } from './vaultWire';
-import { int, num, obj, parseWire, str } from '../api/wire';
+import { bool, int, num, obj, parseWire, str } from '../api/wire';
 import { endMenuUse } from '../campaign/menuUseStore';
 import { announceAccountChange } from './accountChange';
-import { announceSessionEnd, pageAccount as shownAccount } from './sessionEnd';
+import { announceSessionEnd, pageAccount as shownAccount, staysSignedIn } from './sessionEnd';
 import { cryptoMemoryStore } from './memoryStore';
 import { notifyIdentityUnlocked } from '../realtime/events';
+import { IDENTITY_CHANNEL, readTabSecret, TAB_SECRET_KEY } from './tabSecret';
 import type { AesEncryptedPayload, HybridPrivateKeys, HybridPublicKeys } from './types';
 
 const DB_NAME = 'campaign-realms';
@@ -30,7 +37,8 @@ const DB_KEY = 'identity';
 const RECORD_KEY = 'identity-record';
 /** Former per-tab storage (sessionStorage), read once and moved */
 const LEGACY_STORAGE_KEY = 'campaign-realms.identity';
-const CHANNEL_NAME = 'campaign-realms.identity';
+/** How long a new tab waits for the others */
+const ASK_TABS_MS = 400;
 
 export const SESSION_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 export const SESSION_IDLE_MS = 2 * 60 * 60 * 1000;
@@ -42,6 +50,8 @@ export interface StoredIdentity {
   publicKeys: HybridPublicKeys;
   unlockedAt: number;
   lastActiveAt: number;
+  /** Sealed with the secret of the open tabs as well */
+  tied?: boolean;
 }
 
 /** Whether a stored session may still be used at `now` */
@@ -49,7 +59,7 @@ export function isSessionUsable(stored: Pick<StoredIdentity, 'unlockedAt' | 'las
   return now - stored.unlockedAt < SESSION_MAX_AGE_MS && now - stored.lastActiveAt < SESSION_IDLE_MS && stored.unlockedAt <= now;
 }
 
-type ChannelMessage = { type: 'locked' } | { type: 'ended' } | { type: 'unlocked'; userId: string };
+type ChannelMessage = { type: 'locked' } | { type: 'ended' } | { type: 'unlocked'; userId: string } | { type: 'ask' } | { type: 'secret'; secret: string };
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -83,7 +93,7 @@ async function sessionKey(create: boolean): Promise<CryptoKey | null> {
 
 const storedPublicKeys = obj({ x25519PublicKey: str, mlkemPublicKey: str }, { ed25519PublicKey: str, mldsaPublicKey: str, keyVersion: int });
 const storedPayload = obj({ ciphertext: str, iv: str });
-const parseStoredIdentity = obj({ userId: str, payload: storedPayload, publicKeys: storedPublicKeys, unlockedAt: num, lastActiveAt: num });
+const parseStoredIdentity = obj({ userId: str, payload: storedPayload, publicKeys: storedPublicKeys, unlockedAt: num, lastActiveAt: num }, { tied: bool });
 const parseLegacyIdentity = obj({ userId: str, payload: storedPayload, publicKeys: storedPublicKeys });
 
 /** The stored session; a damaged record reads as none, so the vault asks again */
@@ -100,6 +110,64 @@ function readLegacyRecord(): Omit<StoredIdentity, 'unlockedAt' | 'lastActiveAt'>
   } catch {
     return null;
   }
+}
+
+// ---------------------------------------------------------------------------
+// The secret of the open tabs
+// ---------------------------------------------------------------------------
+
+const tabKey = (secret: string) => crypto.subtle.importKey('raw', toBufferSource(base64ToBytes(secret)), 'AES-GCM', false, ['encrypt', 'decrypt']);
+
+/** Seals the keys once more, unless the member stays signed in */
+async function sealForTabs(payload: AesEncryptedPayload, stays: boolean): Promise<Pick<StoredIdentity, 'payload' | 'tied'>> {
+  if (stays) return { payload };
+  const secret = readTabSecret() ?? bytesToBase64(crypto.getRandomValues(new Uint8Array(32)));
+  const sealed = await encryptJson(await tabKey(secret), payload);
+  sessionStorage.setItem(TAB_SECRET_KEY, secret);
+  return { payload: sealed, tied: true };
+}
+
+async function openWith(secret: string, sealed: AesEncryptedPayload): Promise<AesEncryptedPayload | null> {
+  try {
+    return parseWire(storedPayload, await decryptJson(await tabKey(secret), sealed));
+  } catch {
+    return null;
+  }
+}
+
+/** Asks the other tabs for their secret; null when none has the right one */
+function askTabs(sealed: AesEncryptedPayload): Promise<AesEncryptedPayload | null> {
+  if (typeof BroadcastChannel === 'undefined') return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const asking = new BroadcastChannel(IDENTITY_CHANNEL);
+    const finish = (payload: AesEncryptedPayload | null) => {
+      clearTimeout(timer);
+      asking.close();
+      resolve(payload);
+    };
+    const timer = setTimeout(() => finish(null), ASK_TABS_MS);
+    asking.onmessage = (event: MessageEvent<ChannelMessage>) => {
+      const message = event.data;
+      if (message?.type !== 'secret' || typeof message.secret !== 'string') return;
+      void openWith(message.secret, sealed).then((payload) => {
+        if (!payload) return;
+        try {
+          sessionStorage.setItem(TAB_SECRET_KEY, message.secret);
+        } catch {
+          // The next page asks again
+        }
+        finish(payload);
+      });
+    };
+    asking.postMessage({ type: 'ask' } satisfies ChannelMessage);
+  });
+}
+
+/** What the stored key opens; null when the tabs that could open it are gone */
+async function openForTab({ payload, tied }: StoredIdentity): Promise<AesEncryptedPayload | null> {
+  if (!tied) return payload;
+  const secret = readTabSecret();
+  return (secret && (await openWith(secret, payload))) || askTabs(payload);
 }
 
 // ---------------------------------------------------------------------------
@@ -122,7 +190,7 @@ function broadcast(message: ChannelMessage): void {
 
 function ensureChannel(): BroadcastChannel | null {
   if (channel || typeof BroadcastChannel === 'undefined') return channel;
-  channel = new BroadcastChannel(CHANNEL_NAME);
+  channel = new BroadcastChannel(IDENTITY_CHANNEL);
   channel.onmessage = (event: MessageEvent<ChannelMessage>) => {
     const message = event.data;
     if (message?.type === 'unlocked' && pageAccount !== null && message.userId !== pageAccount) {
@@ -178,7 +246,7 @@ export async function saveIdentitySession(userId: string, privateKeys: HybridPri
     const key = await sessionKey(true);
     if (!key) return;
     const now = Date.now();
-    await writeRecord({ userId, payload: await encryptJson(key, privateKeys), publicKeys, unlockedAt: now, lastActiveAt: now });
+    await writeRecord({ userId, ...(await sealForTabs(await encryptJson(key, privateKeys), staysSignedIn())), publicKeys, unlockedAt: now, lastActiveAt: now });
     lastTouch = now;
     installActivityTracking();
     broadcast({ type: 'unlocked', userId });
@@ -214,7 +282,10 @@ export async function restoreIdentitySession(userId: string): Promise<boolean> {
     }
     const key = await sessionKey(false);
     if (!key) return false;
-    const privateKeys = parseHybridPrivateKeys(await decryptJson(key, record.payload));
+    const payload = await openForTab(record);
+    // Left as it is: an open tab that did not answer in time may still use it
+    if (!payload) return false;
+    const privateKeys = parseHybridPrivateKeys(await decryptJson(key, payload));
     if (!privateKeys) {
       await clearIdentitySession(false);
       return false;
@@ -236,6 +307,7 @@ export async function restoreIdentitySession(userId: string): Promise<boolean> {
 export async function clearIdentitySession(everywhere = true): Promise<void> {
   try {
     sessionStorage.removeItem(LEGACY_STORAGE_KEY);
+    sessionStorage.removeItem(TAB_SECRET_KEY);
   } catch {
     // nothing stored
   }

@@ -1,0 +1,9 @@
+{
+  "parts": {
+    "design-system": "minor",
+    "accounts": "patch",
+    "content": "minor",
+    "assistant": "minor"
+  },
+  "summary": "Give the pages outside a campaign one header upon a painting, your own content one list with its details, and mails and the assistant's pages the new look"
+}

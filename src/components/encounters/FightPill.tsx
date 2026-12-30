@@ -61,6 +61,22 @@ export default function FightPill({ lang, userId, campaignId, fightHref }: Props
 
   const pill = useMemo(() => (shown ? fightPill(withTitle(stateOf(shown), shown.encounter ? notes?.get(shown.encounter.id)?.note : undefined), shown.authority, userId, (type) => (type ? dictionary.run.unknownKinds[type] : dictionary.run.unknownCreature)) : null), [shown, notes, userId, dictionary]);
 
+  // The overview's painted button starts a fight or leads to the one that runs
+  const runs = loaded ? loaded.encounter !== null : null;
+  useEffect(() => {
+    if (runs !== null) document.querySelector('[data-session-control]')?.toggleAttribute('data-fights', runs);
+  }, [runs]);
+
+  // While that button is in view, phones need no second way there (campaign-head.css)
+  useEffect(() => {
+    const control = document.querySelector('[data-session-control]');
+    const button = control?.querySelector('[data-fight-go]');
+    if (!control || !button) return;
+    const watch = new IntersectionObserver((entries) => control.toggleAttribute('data-fight-shown', entries[entries.length - 1].isIntersecting));
+    watch.observe(button);
+    return () => watch.disconnect();
+  }, []);
+
   const [place] = useState(() => document.querySelector('[data-live]'));
   if (!pill || (hidden && !(place && window.matchMedia(WIDE_WORKSPACE).matches))) return null;
   const hide = () => {

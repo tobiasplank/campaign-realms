@@ -1,0 +1,40 @@
+---
+/** The vault: new words, a new vault password and the fingerprint of the member's keys */
+import SettingsLayout from '../../layouts/SettingsLayout.astro';
+import OwnFingerprint from '../../components/settings/OwnFingerprint';
+import VaultArea from '../../components/settings/VaultArea';
+import Icon from '../../components/base/Icon.astro';
+import { getTranslations } from '../../i18n';
+import { namedSteps } from '../../lib/ui/settingsWays';
+import '../../styles/settings.css';
+const { t, locale, user } = Astro.locals;
+if (!user) return Astro.redirect('/login?redirect=/settings/vault');
+
+const search = Astro.url.searchParams;
+const next = (['password', 'words'] as const).find((step) => step === search.get('next')) ?? null;
+---
+
+<SettingsLayout area="vault">
+  <VaultArea client:load lang={locale} userId={user.id} passwordLabels={getTranslations(locale).auth.newPassword} about={{ username: user.username, email: user.email }} next={next} secure={search.has('secure') ? namedSteps(search.get('secure')) : null} />
+  <Fragment slot="side">
+    <section class="realm-settings__part">
+      <h3>{t('settings.vault.fingerprint')}</h3>
+      <p class="mb-3">{t('settings.vault.fingerprintText')}</p>
+      <OwnFingerprint client:load lang={locale} userId={user.id} />
+    </section>
+    <details class="group">
+      <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3">
+        {t('settings.vault.details')}
+        <Icon name="chevron-down" class="transition-transform group-open:rotate-180" />
+      </summary>
+      <dl class="space-y-2 pt-1 text-xs">
+        {['keys', 'content', 'vault'].map((key) => (
+          <div>
+            <dt class="text-fg-secondary">{t(`settings.vault.${key}Label`)}</dt>
+            <dd>{t(`settings.vault.${key}Value`)}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  </Fragment>
+</SettingsLayout>

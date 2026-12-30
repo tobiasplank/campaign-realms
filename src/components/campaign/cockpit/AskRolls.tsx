@@ -19,7 +19,7 @@ import type { AskAnswer, AskedCheck, AskedPerson } from '../../../lib/play/asked
 import { SKILL_ABILITY } from '../../../lib/srd/vocabulary';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
-import { useWide } from '../../maps/useWide';
+import { useWide } from '../../../lib/ui/useWide';
 import { useAskedChecks } from './useAskedChecks';
 
 const AskRollDialog = later(() => import('./AskRollDialog'));
@@ -48,7 +48,7 @@ export default function AskRolls({ dictionary, lang, campaignId, userId, identit
 
   return (
     <div className="space-y-2">
-      <Button size="sm" variant="secondary" icon="dices" fullWidth className="justify-center" onClick={() => setChoosing(true)}>
+      <Button size="sm" variant="ghost" icon="dices" className="-ml-1" onClick={() => setChoosing(true)}>
         {t.open}
       </Button>
       {asking.asked.length > 0 && (
@@ -85,9 +85,9 @@ function Answers({ dictionary, label, title, asked, asking }: { dictionary: Tran
       showToast(t.withdrawFailed, 'danger');
     });
   return (
-    <section className="rounded-lg border border-line-subtle bg-surface px-2.5 py-2 text-xs" aria-label={title}>
+    <section className="realm-surface px-3 py-2" aria-label={title}>
       <div className="flex items-center justify-between gap-2">
-        <h4 className="min-w-0 flex-1 break-words font-semibold text-heading">
+        <h4 className="min-w-0 flex-1 break-words font-semibold text-fg">
           {folds ? (
             <button type="button" className="flex min-h-6 w-full items-center gap-1.5 text-left" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)}>
               <Icon name={open ? 'chevron-down' : 'chevron-right'} className="shrink-0" />

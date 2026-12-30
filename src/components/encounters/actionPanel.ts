@@ -20,6 +20,9 @@ import type { OwnPlay, PlayBlock } from './CharacterLink';
 import type { TargetNote } from './TargetPicker';
 import type { CharacterPicture } from './useCharacterPortraits';
 
+/** Classes of a list of actions (ActionCards.tsx) */
+export const ACTION_LIST = 'realm-surface realm-list-rule realm-picture-rows';
+
 /** `reaction`: a melee attack taken as an Opportunity Attack (S2); `act`: a standard action, `feature`: the place of the feature that gives it */
 export type Choice = { from: 'option'; index: number; reaction?: true } | { from: 'spell'; index: number } | { from: 'feature'; index: number } | { from: 'custom' } | { from: 'act'; action: ActAction; feature?: number };
 
@@ -67,6 +70,16 @@ export interface ActionPanelProps {
   /** What the player keeps for the own turn; lives beside the panel, which starts anew with every reaction prompt */
   noted: NotedAction | null;
   onNote: (noted: NotedAction | null) => void;
+  /** DM roles roll covered: checks go to DM roles alone */
+  veiled?: boolean;
+  /** Two columns: the list stays on the left, what is aimed at stands on the right */
+  split?: boolean;
+  /** Whose Action, Bonus Action and Reaction stand elsewhere on the page already; `own`: those of every own character */
+  shownEconomy?: string | null;
+  /** In two columns, while nothing is aimed at outside the own turn */
+  idle?: ReactNode;
+  /** Below what is aimed at */
+  foot?: (primary: boolean) => ReactNode;
 }
 
 /** The panel's steps: choose, aim, read what happened */

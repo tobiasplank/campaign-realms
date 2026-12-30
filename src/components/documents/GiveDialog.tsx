@@ -3,14 +3,17 @@
  * the original to one character or party, or a copy to each of several.
  * Nobody is chosen from the start.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import Alert from '../base/Alert';
 import Button from '../base/Button';
-import Checkbox from '../base/Checkbox';
 import ComboboxField from '../base/ComboboxField';
 import Dialog from '../base/Dialog';
-import Icon, { type IconName } from '../base/Icon';
+import Icon from '../base/Icon';
 import SegmentedControl from '../base/SegmentedControl';
-import type { Giving, NamedOption } from './useDocuments';
+import Toggle from '../base/Toggle';
+import CharacterAvatar from '../character/CharacterAvatar';
+import ChoiceRow from './ChoiceRow';
+import type { CharacterOption, Giving, NamedOption } from './useDocuments';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/documents';
@@ -21,7 +24,7 @@ interface GiveDialogProps {
   document: OpenDocument;
   dictionary: TranslationDictionary;
   parties: NamedOption[];
-  characters: NamedOption[];
+  characters: CharacterOption[];
   /** Whether anyone behind an audience key can get it now */
   reachable: (audience: string) => boolean;
   /** Who has it now; '' for nobody */
@@ -51,14 +54,17 @@ export default function GiveDialog({ document, dictionary, parties, characters, 
   const [sealed, setSealed] = useState(Boolean(document.payload.seal) && !broken);
   // A copy gets wax of its own, whatever happened to the original
   const locked = broken && !copies;
+  // Copies start without it: it was allowed for the paper of one character
+  const plainLost = copies && document.inside.state === 'open' && (document.inside.row.payload.puzzle?.plainFor.length ?? 0) > 0;
   const name = document.inside.state === 'open' ? document.inside.row.payload.title : t.kinds[document.payload.kind];
-  const options: { title: string; entries: { key: string; label: string; hint: string; icon: IconName }[] }[] = [
-    { title: g.characters, entries: characters.map(({ id, name: label }) => ({ key: `c:${id}`, label, hint: '', icon: 'user' })) },
-    { title: g.parties, entries: parties.map(({ id, name: party }) => ({ key: `p:${id}`, label: formatMessage(g.storage, { name: party }), hint: g.storageHint, icon: 'package' })) },
+  const receivers: { key: string; label: string; hint: string; lead: ReactNode }[] = [
+    ...characters.map(({ id, name: label, portrait, art }) => ({ key: `c:${id}`, label, hint: '', lead: <CharacterAvatar portrait={portrait} art={art} size="sm" /> })),
+    ...parties.map(({ id, name: party }) => ({ key: `p:${id}`, label: formatMessage(g.storage, { name: party }), hint: g.storageHint, lead: <Icon name="package" /> })),
   ];
-  const groups = options.filter((group) => group.entries.length > 0);
-  const toggle = (key: string) => setTargets((now) => (copies ? (now.includes(key) ? now.filter((other) => other !== key) : [...now, key]) : now[0] === key ? [] : [key]));
-  const label = options.flatMap((group) => group.entries).filter((entry) => targets.includes(entry.key)).map((entry) => entry.label).join(', ');
+  const choose = (key: string) => setTargets((now) => (!copies ? [key] : now.includes(key) ? now.filter((other) => other !== key) : [...now, key]));
+  const label = receivers.filter((entry) => targets.includes(entry.key)).map((entry) => entry.label).join(', ');
+  // A chest does not fit into the sentence
+  const only = targets.length === 1 && targets[0].startsWith('c:');
   return (
     <Dialog
       open
@@ -71,13 +77,13 @@ export default function GiveDialog({ document, dictionary, parties, characters, 
           <Button variant="ghost" onClick={onClose} disabled={busy}>
             {g.cancel}
           </Button>
-          <Button variant="primary" icon="hand-coins" busy={busy} disabled={targets.length === 0 || missing !== null} onClick={() => onGive({ targets, copies, sealed: sealed && !locked, from: sender ? `w:${sender.id}` : null }, label)}>
-            {g.submit}
+          <Button variant="primary" busy={busy} disabled={targets.length === 0 || missing !== null} onClick={() => onGive({ targets, copies, sealed: sealed && !locked, from: sender ? `w:${sender.id}` : null }, label)}>
+            {only ? formatMessage(g.submitTo, { name: label }) : g.submit}
           </Button>
         </>
       }
     >
-      {groups.length === 0 || missing ? (
+      {receivers.length === 0 || missing ? (
         <p className="text-sm text-fg-muted">{missing ?? g.nobody}</p>
       ) : (
         <div className="space-y-4">
@@ -93,26 +99,12 @@ export default function GiveDialog({ document, dictionary, parties, characters, 
               { value: 'copies', label: g.copies },
             ]}
           />
-          {groups.map((group) => (
-            <section key={group.title} className="space-y-2" aria-label={group.title}>
-              <h3 className="text-xs font-medium text-fg-secondary">{group.title}</h3>
-              {group.entries.map((entry) => {
-                const on = targets.includes(entry.key);
-                const nobody = !reachable(entry.key);
-                const hint = nobody ? g.unreachable : entry.hint;
-                return (
-                  <button key={entry.key} type="button" aria-pressed={on} disabled={nobody} onClick={() => toggle(entry.key)} className={"realm-docs-receiver flex w-full items-center gap-3 rounded-lg border border-line-subtle bg-surface p-3 text-left"}>
-                    <Icon name={entry.icon} className="shrink-0 text-accent" />
-                    <span className="min-w-0 flex-1">
-                      <span className={`block text-sm font-semibold wrap-anywhere ${nobody ? 'text-fg-muted' : 'text-fg'}`}>{entry.label}</span>
-                      {hint && <span className="block text-2xs text-fg-muted">{hint}</span>}
-                    </span>
-                    {on && <Icon name="check-circle" className="shrink-0 text-accent" />}
-                  </button>
-                );
-              })}
-            </section>
-          ))}
+          <div role={copies ? 'group' : 'radiogroup'} aria-label={g.who} className="realm-surface realm-list-rule">
+            {receivers.map(({ key, label: receiver, hint, lead }) => {
+              const nobody = !reachable(key);
+              return <ChoiceRow key={key} lead={lead} name={receiver} hint={nobody ? g.unreachable : hint} several={copies} chosen={targets.includes(key)} disabled={nobody} onChoose={() => choose(key)} />;
+            })}
+          </div>
           {senders.length > 0 && (
             <ComboboxField
               single
@@ -127,8 +119,9 @@ export default function GiveDialog({ document, dictionary, parties, characters, 
               noMatches={g.senderNone}
             />
           )}
-          <Checkbox label={g.sealed} description={locked ? g.brokenHint : t.seal.hint} checked={sealed && !locked} disabled={locked} onChange={setSealed} />
-          {!copies && holders && targets.length > 0 && <p className="text-xs text-fg-secondary">{formatMessage(g.moves, { holders })}</p>}
+          <Toggle label={g.sealed} description={locked ? g.brokenHint : t.seal.hint} checked={sealed && !locked} disabled={locked} onChange={setSealed} />
+          {!copies && holders && targets.length > 0 && <Alert>{formatMessage(g.moves, { holders })}</Alert>}
+          {plainLost && <Alert>{g.plainLost}</Alert>}
         </div>
       )}
     </Dialog>

@@ -14,6 +14,8 @@ import { formatMessage } from '../../lib/ui/format';
 import type { SourceOption } from '../../lib/encounters/sources';
 import { loadWorldSecrets, type OpenWorldSecret } from '../../lib/world';
 import type { StatBlockLink, WorldSecretPayload } from '../../lib/world/secret';
+import '../../styles/campaign.css';
+import '../../styles/world.css';
 
 type Labels = TranslationDictionary['world']['combat'];
 
@@ -80,8 +82,8 @@ export function PersonLinkFields(props: {
   if (value.npcId && !data.npcs.some((option) => option.ref === value.npcId)) npcOptions.push({ value: value.npcId, label: labels.missing });
   if (statKey && !data.statBlocks.some((option) => `${option.source}:${option.ref}` === statKey)) statOptions.push({ value: statKey, label: labels.missing });
   return (
-    <fieldset className="space-y-3 rounded-lg border border-line-subtle p-3">
-      <legend className="px-1 text-xs font-semibold text-fg-secondary">{labels.legend}</legend>
+    <fieldset className="space-y-3">
+      <legend className="realm-section-title">{labels.legend}</legend>
       <p className="text-2xs text-fg-muted">{labels.hint}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <SelectField label={labels.npc} value={value.npcId ?? ''} options={npcOptions} onChange={(npcId) => props.onChange({ ...value, npcId: npcId || null })} />
@@ -106,16 +108,16 @@ export function PersonLinkSummary({ labels, data, secret }: { labels: Labels; da
   if (!secret) return null;
   const { npcId, statBlock } = secret.payload;
   return (
-    <ul className="space-y-0.5 text-xs text-fg-secondary">
+    <ul className="realm-surface realm-list-rule px-4">
       {npcId && (
-        <li className="flex items-center gap-1">
-          <Icon name="user" className="text-fg-muted" />
+        <li className="flex items-center gap-3 py-2">
+          <Icon name="user" className="text-fg-secondary" />
           {formatMessage(labels.npcLinked, { name: data.nameOf('npc', npcId) ?? labels.missing })}
         </li>
       )}
       {statBlock && (
-        <li className="flex items-center gap-1">
-          <Icon name="swords" className="text-fg-muted" />
+        <li className="flex items-center gap-3 py-2">
+          <Icon name="swords" className="text-fg-secondary" />
           {formatMessage(labels.statLinked, { name: data.nameOf(statBlock.source, statBlock.ref) ?? labels.missing })}
         </li>
       )}

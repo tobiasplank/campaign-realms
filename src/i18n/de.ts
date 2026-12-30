@@ -7,6 +7,8 @@ import { texts as base } from './de/base';
 import { texts as settings } from './de/settings';
 import { texts as identity } from './de/identity';
 import { texts as campaign } from './de/campaign';
+import { texts as sheetInfo } from './de/sheetInfo';
+import { texts as spellbook } from './de/spellbook';
 import { texts as ammunition } from './de/ammunition';
 import { texts as askRolls } from './de/askRolls';
 import { texts as asks } from './de/asks';
@@ -27,7 +29,9 @@ import { texts as checkpoints } from './de/checkpoints';
 import { texts as sheetSearch } from './de/sheetSearch';
 import { texts as sheetSearchWords } from './de/sheetSearchWords';
 import { texts as levelUpMoment } from './de/levelUpMoment';
+import { texts as rest } from './de/rest';
 import { texts as restChoices } from './de/restChoices';
+import { texts as rests } from './de/rests';
 import { texts as wearers } from './de/wearers';
 import { texts as handover } from './de/handover';
 import { texts as supplies } from './de/supplies';
@@ -65,6 +69,9 @@ import { texts as planning } from './de/planning';
 import { texts as logs } from './de/logs';
 import { texts as versions } from './de/versions';
 import { texts as admin } from './de/admin';
+import { texts as rollCard } from './de/rollCard';
+import { texts as valueInfo } from './de/valueInfo';
+import { texts as rollStream } from './de/rollStream';
 import { texts as server } from './de/server';
 import { texts as imageUpload } from './de/imageUpload';
 import { texts as wizardDialogs } from './de/wizardDialogs';
@@ -75,6 +82,8 @@ export const de: TranslationDictionary = {
   ...identity,
   ...campaign,
   ...ammunition,
+  ...spellbook,
+  ...sheetInfo,
   ...askRolls,
   ...asks,
   ...aiMark,
@@ -94,7 +103,9 @@ export const de: TranslationDictionary = {
   ...sheetSearch,
   ...sheetSearchWords,
   ...levelUpMoment,
+  ...rest,
   ...restChoices,
+  ...rests,
   ...wearers,
   ...handover,
   ...supplies,
@@ -132,6 +143,9 @@ export const de: TranslationDictionary = {
   ...logs,
   ...versions,
   ...admin,
+  ...rollCard,
+  ...valueInfo,
+  ...rollStream,
   ...server,
   ...imageUpload,
   ...wizardDialogs,

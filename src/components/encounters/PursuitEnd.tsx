@@ -3,8 +3,8 @@
  * documentation/20261221_plan_next_stage/05_pursuits_and_factions.md, phase
  * 5, house rule): DM roles say what became of whoever fled. Ending it is the
  * way out; "Back to the fight" stands there only once someone fights on, and
- * only those and the pursuers that still
- * ran go back.
+ * only those and the pursuers that still ran go back. Asked for as a way back
+ * (`toFight`), whoever still runs fights on unless something else is picked.
  */
 import { useState } from 'react';
 import '../../i18n/parts/base';
@@ -23,7 +23,7 @@ import '../../styles/fight.css';
 
 const CHOICES: readonly EndChoice[] = ['escaped', 'caught', 'open'];
 
-export default function PursuitEnd({ fight, onClose }: { fight: Fight; onClose: () => void }) {
+export default function PursuitEnd({ fight, toFight, onClose }: { fight: Fight; toFight: boolean; onClose: () => void }) {
   const { dictionary, lang, full, portraits, busy, endPursuit, sheetMod } = fight;
   const t = dictionary.chase.end;
   const { track, holds } = full;
@@ -31,22 +31,24 @@ export default function PursuitEnd({ fight, onClose }: { fight: Fight; onClose: 
   const [reroll, setReroll] = useState(false);
   if (!track) return null;
   const quarry = full.combatants.filter((item) => track.pursuits.some((pursuit) => pursuit.quarry.includes(item.pid)));
+  /** With what the way here already says */
+  const choices = new Map([...quarry.flatMap((item): [string, EndChoice][] => (toFight && !track.runners.some((runner) => runner.pid === item.pid && runner.fate) ? [[item.pid, 'open']] : [])), ...chosen]);
   /** What was picked, or what the pursuit settled already */
   const outcomeOf = (pid: string): EndChoice | null => {
-    const fate = chosen.get(pid) ?? quarryFate(full, pid);
+    const fate = choices.get(pid) ?? quarryFate(full, pid);
     return fate === 'escaped' || fate === 'caught' || fate === 'open' ? fate : null;
   };
   const statusOf = (pid: string) => dictionary.chase.status[track.runners.find((runner) => runner.pid === pid)?.fate ?? (holds.some((hold) => hold.target === pid) ? 'held' : 'running')];
   const list = (items: readonly { name: string }[]) => new Intl.ListFormat(lang, { type: 'conjunction' }).format(items.map((item) => item.name));
   const fights = quarry.some((item) => outcomeOf(item.pid) === 'open');
-  const fighters = fightersAfter(full, chosen);
+  const fighters = fightersAfter(full, choices);
   const outside = full.combatants.filter((item) => !fighters.includes(item));
   const undecided = quarry.filter((item) => outcomeOf(item.pid) === null);
   const back = async () => {
-    if (await endPursuit(returnToFight(full, chosen, reroll ? (item) => rollInitiative(sheetMod(item) ?? item.initMod) : null))) onClose();
+    if (await endPursuit(returnToFight(full, choices, reroll ? (item) => rollInitiative(sheetMod(item) ?? item.initMod) : null))) onClose();
   };
   const finish = async () => {
-    if (await endPursuit(chaseEnding(full, chosen), 'end')) onClose();
+    if (await endPursuit(chaseEnding(full, choices), 'end')) onClose();
   };
   return (
     <Dialog
@@ -54,20 +56,17 @@ export default function PursuitEnd({ fight, onClose }: { fight: Fight; onClose: 
       size="lg"
       title={t.title}
       description={t.ask}
-      icon="flag"
       closeLabel={dictionary.ui.close}
       onClose={onClose}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
-            {t.goOn}
-          </Button>
+          <Button onClick={onClose}>{t.goOn}</Button>
           {fights ? (
-            <Button variant="primary" icon="swords" disabled={busy !== null} onClick={() => void back()}>
+            <Button variant="primary" disabled={busy !== null} onClick={() => void back()}>
               {t.fight}
             </Button>
           ) : (
-            <Button variant="primary" icon="flag" disabled={busy !== null} onClick={() => void finish()}>
+            <Button variant="primary" disabled={busy !== null} onClick={() => void finish()}>
               {t.pursuit}
             </Button>
           )}
@@ -75,15 +74,17 @@ export default function PursuitEnd({ fight, onClose }: { fight: Fight; onClose: 
       }
     >
       <div className="space-y-4">
-        <ul className="space-y-2">
+        <ul className="realm-surface realm-list-rule realm-picture-rows realm-count-rows">
           {quarry.map((item) => (
-            <li key={item.pid} className="realm-start-row">
-              <CombatantAvatar combatant={item} portraits={portraits} size="sm" plain />
-              <span className="min-w-24 flex-1">
-                <strong className="block break-words text-fg">{item.name}</strong>
-                <span className="block text-xs text-fg-secondary">{statusOf(item.pid)}</span>
+            <li key={item.pid}>
+              <span className="realm-picture-rows__link">
+                <CombatantAvatar combatant={item} portraits={portraits} size="sm" plain className="realm-fight-portrait" />
+                <span className="min-w-0 flex-1">
+                  <span className="realm-picture-rows__name">{item.name}</span>
+                  <span className="realm-picture-rows__detail">{statusOf(item.pid)}</span>
+                </span>
               </span>
-              <SegmentedControl<EndChoice | null> className="realm-start-row__choice" label={formatMessage(t.outcome, { name: item.name })} value={outcomeOf(item.pid)} options={CHOICES.map((value) => ({ value, label: t.fates[value] }))} onChange={(fate) => fate && setChosen((all) => new Map(all).set(item.pid, fate))} />
+              <SegmentedControl<EndChoice | null> className="ms-auto" label={formatMessage(t.outcome, { name: item.name })} value={outcomeOf(item.pid)} options={CHOICES.map((value) => ({ value, label: t.fates[value] }))} onChange={(fate) => fate && setChosen((all) => new Map(all).set(item.pid, fate))} />
             </li>
           ))}
         </ul>

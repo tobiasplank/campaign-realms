@@ -24,7 +24,7 @@ import { parseEquipped, stowFuel, type Equipped } from './equipment';
 import { parsePacks, type Packs } from './packs';
 import { endDay, foodSaveExhaustion, parseLiquids, parseSustenance, type DayEnd, type Sustenance } from './sustenance';
 import { addSummon, parseSummons, renameSummon, SUMMON_LIMITS, type Summon, type SummonSpell } from './summons';
-import { clip, hasOnly, isObject } from '../validate';
+import { clip, hasOnly, isObject, isUuid } from '../validate';
 import { parseEncounterTrack, type EncounterTrack } from './encounterTrack';
 
 export const PLAY_STATE_VERSION = 1;
@@ -51,6 +51,14 @@ export const FIGHTS_MAX = 10;
 export interface RestWindow {
   rest: 'short' | 'long';
   before?: Record<string, string[]>;
+}
+
+/** The newest rest of the whole group this state holds (src/lib/rests/take.ts); `dice`: its Hit Point Dice still wait for the player */
+export interface GroupRest {
+  id: string;
+  /** When it started, in milliseconds */
+  at: number;
+  dice?: true;
 }
 
 export interface CharacterPlayState {
@@ -106,6 +114,8 @@ export interface CharacterPlayState {
    * until the player answers. Absent when nothing waits.
    */
   restWindow?: RestWindow;
+  /** The rest of the group booked last, so each counts once. Absent until the first one. */
+  groupRest?: GroupRest;
   /** Spells the player marked as favorites in the spellbook (refs); absent when none */
   favoriteSpells?: string[];
   /**
@@ -528,7 +538,7 @@ export function shortRest(state: CharacterPlayState, limits: PlayLimits): Charac
     const left = use.recharge === 'short' ? 0 : use.recharge === 'short-one' ? Math.max(0, spent - 1) : spent;
     if (left > 0) uses[use.key] = left;
   }
-  const rested = repairsAfter({ ...withoutChased(state), spentPact: 0, spentUses: uses }, 'short');
+  const rested = repairsAfter({ ...withoutChased(state), ...withoutRestDice(state), spentPact: 0, spentUses: uses }, 'short');
   // Temporary hit points don't stack: the trait's amount counts when it is higher
   const gain = limits.restTempHp?.short ?? 0;
   return gain > rested.tempHp && !isDead(state) ? setTempHp(rested, gain) : rested;
@@ -546,6 +556,7 @@ export function longRest(state: CharacterPlayState, limits: PlayLimits, regained
   const gain = Math.max(limits.restTempHp?.long ?? 0, limits.restTempHp?.short ?? 0);
   const rested = compact({
     ...repairsAfter(state, 'long'),
+    ...withoutRestDice(state),
     damage: 0,
     tempHp: 0,
     tempMax: 0,
@@ -702,6 +713,15 @@ function parseRestWindow(value: unknown): RestWindow | null {
   return before ? { rest: value.rest, before } : null;
 }
 
+function parseGroupRest(value: unknown): GroupRest | null {
+  if (!isObject(value) || !hasOnly(value, ['id', 'at', 'dice']) || !isUuid(value.id) || !isCount(value.at, Number.MAX_SAFE_INTEGER)) return null;
+  if (value.dice !== undefined && value.dice !== true) return null;
+  return { id: value.id, at: value.at, ...(value.dice ? { dice: true } : {}) };
+}
+
+/** Another rest: the Hit Point Dice of the last one no longer wait */
+const withoutRestDice = ({ groupRest }: CharacterPlayState): Pick<CharacterPlayState, 'groupRest'> => (groupRest ? { groupRest: { id: groupRest.id, at: groupRest.at } } : {});
+
 // Favorite spells (spellbook tab): the player's own marks, no DM approval
 
 const FAVORITE_REF = /^[a-z]+:[a-z0-9:@._-]{1,200}$/i;
@@ -751,7 +771,7 @@ export function addChased(state: CharacterPlayState): CharacterPlayState {
 }
 
 /** Exhaustion that a Short Rest leaves */
-const lastingExhaustion = (state: CharacterPlayState): number => (state.exhaustion ?? 0) - (state.chased ?? 0);
+export const lastingExhaustion = (state: CharacterPlayState): number => (state.exhaustion ?? 0) - (state.chased ?? 0);
 
 /** The dead don't rest */
 const withoutChased = (state: CharacterPlayState): CharacterPlayState => (state.chased && !isDead(state) ? compact({ ...state, ...exhaustionField(lastingExhaustion(state)), chased: undefined }) : state);
@@ -778,7 +798,7 @@ const COUNT_KEY = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*|(?:item|grant):[a-z0-9:@._-]{1,2
  * `tempMax` came later; states stored before it are still read. `trackers`
  * once held a list of the player's own counters; any such list is dropped.
  */
-const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'chased', 'notes', 'turnNote', 'companions', 'summons', 'restChoices', 'restWindow', 'favoriteSpells', 'attuned', 'encounter', 'fights', 'wear', 'repairs', 'equipped', 'packs', 'sustenance', 'liquids', 'stowedFuel', 'doses'];
+const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'chased', 'notes', 'turnNote', 'companions', 'summons', 'restChoices', 'restWindow', 'groupRest', 'favoriteSpells', 'attuned', 'encounter', 'fights', 'wear', 'repairs', 'equipped', 'packs', 'sustenance', 'liquids', 'stowedFuel', 'doses'];
 /** Highest Experience Point total a play state keeps */
 export const PLAY_XP_MAX = 1_000_000;
 const STATE_KEYS = ['version', 'damage', 'tempHp', 'deathSaves', 'spentSlots', 'spentPact', 'spentHitDice', 'spentUses', 'inspiration'];
@@ -856,6 +876,8 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
   }
   const restWindow = value.restWindow === undefined ? undefined : parseRestWindow(value.restWindow);
   if (restWindow === null) return null;
+  const groupRest = value.groupRest === undefined ? undefined : parseGroupRest(value.groupRest);
+  if (groupRest === null) return null;
   let favoriteSpells: string[] | undefined;
   if (value.favoriteSpells !== undefined) {
     const list = value.favoriteSpells;
@@ -893,6 +915,7 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     ...(summons ? { summons } : {}),
     ...(restChoices ? { restChoices } : {}),
     ...(restWindow ? { restWindow } : {}),
+    ...(groupRest ? { groupRest } : {}),
     ...(favoriteSpells ? { favoriteSpells } : {}),
     ...(encounter ? { encounter } : {}),
     ...(fights ? { fights } : {}),

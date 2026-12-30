@@ -6,11 +6,11 @@
  */
 .realm-map {
   position: relative;
+  flex: 1;
+  min-width: 0;
   height: 100%;
-  min-height: 20rem;
   overflow: hidden;
-  /* Opaque: the page of the area lies below */
-  background: linear-gradient(var(--realm-bg-sunken), var(--realm-bg-sunken)), var(--realm-bg-canvas);
+  background: var(--realm-ground);
 }
 
 .realm-map__screen {
@@ -28,8 +28,35 @@
 }
 
 .realm-map__screen:focus-visible {
-  outline: 3px solid var(--realm-border-accent-strong);
+  outline: 2.5px solid var(--realm-lamp);
   outline-offset: -3px;
+}
+
+/*
+ * Where the map stands beside others it lies in a frame of parchment with a
+ * torn edge; its own sheet goes over into it when it is smaller than that.
+ */
+@media (min-width: 40rem) {
+  .realm-map-head .realm-map-head__line--phone {
+    display: none;
+  }
+
+  .realm-map {
+    background: url('/maps/parchment.webp') center / 30rem;
+    clip-path: var(--realm-cut-panel);
+  }
+
+  .realm-map__screen {
+    inset: 12px;
+  }
+
+  .realm-map__screen::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    box-shadow: inset 0 0 14px 2px color-mix(in srgb, var(--realm-map-name-rim) 85%, transparent);
+    pointer-events: none;
+  }
 }
 
 .realm-map__canvas {
@@ -106,79 +133,322 @@
   outline: calc(3px / var(--size)) solid var(--realm-border-accent-strong);
 }
 
-.realm-map-panel {
+/* Painted patches on the map: the bars of its tools, the zoom, the fight */
+.realm-map-panel,
+.realm-map-corner > button {
   position: absolute;
+  isolation: isolate;
+  z-index: 2;
+}
+
+.realm-map-panel {
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.25rem;
-  border: 1px solid var(--realm-border-default);
-  border-radius: 0.75rem;
-  z-index: 2;
-  background: var(--realm-bg-card);
+  padding: 0.25rem 0.5rem;
 }
 
-.realm-map__zoom {
-  right: 1rem;
-  bottom: calc(1rem + var(--realm-bottom-inset));
-}
-
-/* Above the zoom bar; what lies under it can still be reached */
-.realm-map__compass {
+.realm-map-panel::before,
+.realm-map-corner > button::before {
+  content: '';
   position: absolute;
-  right: 1rem;
-  bottom: calc(4.5rem + var(--realm-bottom-inset));
-  z-index: 1;
-  width: 5.5rem;
-  height: 5.5rem;
-  pointer-events: none;
+  inset: 0;
+  z-index: -1;
+  background: var(--realm-bg-panel);
+  clip-path: var(--realm-cut-panel);
 }
 
-/* An open map covers the page of its area */
+/*
+ * The page of an open map covers the page of its area (MapPage.tsx). It
+ * begins under the header, which lies upon the painting of the overview.
+ */
 .realm-map-page {
   position: absolute;
   inset: 0;
   z-index: 10;
+  display: flex;
+  flex-direction: column;
+  padding: var(--realm-head-height) 1.5rem 1.25rem;
+  background: var(--realm-ground);
 }
 
-.realm-map__head {
-  top: 1rem;
-  left: 1rem;
-  max-width: calc(100% - 2rem);
+/* The workspace keeps the bar of the phone clear (campaign.css), so nothing in here does it again */
+.realm-map-page > * {
+  --realm-bottom-inset: 0px;
 }
 
-/* Title and bar of the fight: beside each other where both fit, otherwise one below the other */
-.realm-map__top {
-  position: absolute;
-  inset: 1rem 1rem auto;
-  z-index: 2;
+.realm-map-top {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0 1.5rem;
+  padding-bottom: 0.5rem;
+}
+
+.realm-map-head {
+  display: flex;
+  flex: 1 1 16rem;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.realm-map-head__back {
+  flex-shrink: 0;
+  margin-left: -0.5rem;
+}
+
+.realm-map-head__names {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  min-width: 0;
+}
+
+/* Only on phones in a fight, see below */
+.realm-map-head__menu {
+  display: none;
+}
+
+.realm-map-head__title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--realm-ink);
+  font-family: var(--font-serif);
+  font-size: 1.6875rem;
+  font-weight: 500;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+}
+
+.realm-map-head__line {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-left: 0.875rem;
+  color: var(--realm-ink-soft);
+  font-size: var(--text-xs);
+}
+
+.realm-map-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.25rem;
+}
+
+.realm-map-tools__hint {
+  padding-right: 0.75rem;
+  color: var(--realm-ink-soft);
+  font-size: var(--text-xs);
+}
+
+.realm-map-tool {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  min-height: 2.75rem;
+  padding: 0 0.625rem;
+  color: var(--realm-action);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.realm-map-tool:hover {
+  color: var(--realm-action-hover);
+}
+
+.realm-map-tool:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.realm-map-tool.realm-chosen {
+  color: var(--realm-ink);
+}
+
+.realm-map-tool.realm-chosen::after {
+  inset: auto 0.375rem 0.125rem;
+}
+
+.realm-map-tool:focus-visible,
+.realm-map-row:focus-visible,
+.realm-map__crumb:focus-visible,
+.realm-map-corner > button:focus-visible {
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: -2px;
+  border-radius: 0.25rem;
+}
+
+.realm-map-body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  gap: 1.5rem;
+  min-height: 0;
+}
+
+/* What belongs to a tool, a place or a figure */
+.realm-map-side {
+  flex: 0 0 21rem;
+  min-width: 0;
+  overflow-x: clip;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.realm-map-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 1rem;
+  padding: 0 0.25rem 1rem;
+  outline: none;
+}
+
+/* Beside the map its end is soft: more follows below */
+@media (min-width: 40rem) {
+  .realm-map-side {
+    mask: linear-gradient(#000 calc(100% - 2.5rem), transparent);
+  }
+
+  .realm-map-side > .realm-map-sheet {
+    padding-bottom: 2.5rem;
+  }
+}
+
+.realm-map-row {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.5rem 0;
+  color: var(--realm-ink);
+  text-align: left;
+}
+
+:is(button, a).realm-map-row {
+  cursor: pointer;
+}
+
+:is(button, a).realm-map-row:hover strong {
+  color: var(--realm-action-hover);
+}
+
+.realm-map-row > svg {
+  flex-shrink: 0;
+  color: var(--realm-ink-soft);
+  font-size: 1.375rem;
+}
+
+.realm-map-row > svg:last-child:not(:first-child) {
+  font-size: 1.125rem;
+}
+
+.realm-map-row strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.realm-map-row small {
+  display: block;
+  color: var(--realm-ink-soft);
+  font-size: var(--text-xs);
+}
+
+.realm-map-row__word {
+  flex-shrink: 0;
+  color: var(--realm-action);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.realm-map-sheet__picture {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+}
+
+/* The compass and below it the zoom: a column, so that they never lie upon each other */
+.realm-map-corner {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 1;
+  display: grid;
+  gap: 0.375rem;
+  justify-items: center;
+}
+
+.realm-map-corner > button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--realm-ink);
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.realm-map-corner > button:hover {
+  color: var(--realm-action-hover);
+}
+
+.realm-map__compass {
+  width: 5rem;
+  height: 5rem;
   pointer-events: none;
 }
 
-.realm-map__top > .realm-map-panel {
-  position: static;
-  max-width: 100%;
-  pointer-events: auto;
+.realm-map__scale {
+  bottom: 1rem;
+  left: 1rem;
+  padding: 0.5rem 1.5rem 0.5rem 1rem;
+  color: var(--realm-ink);
+  font-size: var(--text-xs);
+  pointer-events: none;
+}
+
+/* What the next click on the map does, what was measured or chosen */
+.realm-map-bar {
+  bottom: 1rem;
+  left: 50%;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  width: max-content;
+  max-width: min(44rem, 100% - 11rem);
+  padding: 0.625rem 1.125rem;
+  transform: translateX(-50%);
+  color: var(--realm-ink);
+}
+
+.realm-map:has(.realm-map-bar) .realm-map__scale {
+  display: none;
+}
+
+/* Names stay with the keyboard and where a window is open */
+.realm-map[data-names='off'] .realm-map-place:not(:focus-visible, [aria-expanded='true']) {
+  visibility: hidden;
 }
 
 .realm-map__path {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  padding: 0 0.375rem;
+  display: contents;
 }
 
 .realm-map__crumb {
   overflow: hidden;
-  flex-shrink: 1;
   min-width: 2rem;
+  max-width: 14rem;
   min-height: 1.5rem;
-  color: var(--realm-text-secondary);
+  color: var(--realm-action);
   font-size: var(--text-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -186,7 +456,7 @@
 }
 
 .realm-map__crumb:hover {
-  color: var(--realm-text-primary);
+  color: var(--realm-action-hover);
   text-decoration: underline;
 }
 
@@ -194,19 +464,7 @@
   content: '/';
   display: inline-block;
   padding: 0 0.375rem;
-  color: var(--realm-text-faint);
-}
-
-.realm-map__placing {
-  top: 4.75rem;
-  left: 1rem;
-  width: min(34rem, calc(100% - 2rem));
-}
-
-.realm-map__measure {
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  width: min(38rem, calc(100% - 2rem));
+  color: var(--realm-ink-soft);
 }
 
 /* Beside the end of a measured way */
@@ -224,10 +482,9 @@
   top: 0.875rem;
   left: 0.875rem;
   padding: 0.125rem 0.5rem;
-  border: 1px solid var(--realm-border-gold);
-  border-radius: 0.5rem;
-  background: var(--realm-bg-card);
-  color: var(--realm-text-primary);
+  background: var(--realm-bg-panel);
+  clip-path: var(--realm-cut-panel);
+  color: var(--realm-ink);
   font-size: var(--text-sm);
   font-weight: 700;
   white-space: nowrap;
@@ -265,35 +522,8 @@
 }
 
 .realm-map-grip:focus-visible {
-  outline: 3px solid var(--realm-border-accent-strong);
+  outline: 2.5px solid var(--realm-lamp);
   outline-offset: 2px;
-}
-
-.realm-map-grid-panel {
-  top: 1rem;
-  right: 1rem;
-  display: block;
-  width: 20rem;
-  max-height: calc(100% - 6rem - var(--realm-bottom-inset));
-  padding: 0.75rem 1rem 1rem;
-  overflow-y: auto;
-}
-
-/* Below the bar with the name of the map */
-.realm-map-grid-panel[data-left] {
-  top: 4.75rem;
-  right: auto;
-  left: 1rem;
-}
-
-.realm-map:has(.realm-map-grid-panel[data-left]) .realm-map__zoom {
-  right: auto;
-  left: 1rem;
-}
-
-/* It would lie over lines and grips */
-.realm-map:has(.realm-map-grid-panel) .realm-map__compass {
-  display: none;
 }
 
 .realm-map[data-placing] .realm-map__screen {
@@ -321,63 +551,6 @@
   display: block;
 }
 
-.realm-map__beside {
-  position: absolute;
-  z-index: 3;
-  width: 0;
-  height: 0;
-}
-
-.realm-map__beside > .realm-map-window {
-  position: absolute;
-  /* `top` and `left` come with every step of the view (useMapView.ts) */
-  width: 22rem;
-  transform: translateY(-50%);
-}
-
-.realm-map__below {
-  position: absolute;
-  right: 0.75rem;
-  bottom: calc(0.75rem + var(--realm-bottom-inset));
-  left: 0.75rem;
-  z-index: 3;
-}
-
-.realm-map-window {
-  position: relative;
-  max-height: min(32rem, 60dvh);
-  overflow-y: auto;
-  border: 1px solid var(--realm-border-default);
-  border-radius: 0.75rem;
-  background: var(--realm-bg-card);
-  box-shadow: var(--realm-card-shadow-raised);
-  cursor: auto;
-  user-select: text;
-  touch-action: pan-y;
-}
-
-.realm-map-window:focus {
-  outline: none;
-}
-
-.realm-map-window__picture {
-  display: block;
-  width: 100%;
-  height: 8.5rem;
-  object-fit: cover;
-}
-
-.realm-map-window__corner {
-  position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
-  z-index: 1;
-  display: flex;
-  gap: 0.25rem;
-  border-radius: 0.5rem;
-  background: var(--realm-bg-card);
-}
-
 .realm-map-name__hidden {
   display: inline-block;
   width: 0.8em;
@@ -386,57 +559,205 @@
   vertical-align: -0.05em;
 }
 
+/* The folded column of the session lies upon the page (campaign.css) */
+@media (min-width: 68.75rem) {
+  .realm-map-page {
+    padding-inline: 3rem;
+  }
+}
+
+/* Phones: the map takes the whole page, head and tools lie upon it, the column is a sheet at the bottom */
 @media (max-width: 39.99rem) {
+  .realm-workspace:has(.realm-map-page) {
+    --realm-head-height: 0px;
+  }
+
+  /* The way back of the map stands where the seal was; what runs stays in sight */
+  .realm-workspace:has(.realm-map-page) :is(.realm-head__brand, .realm-head__now > :not([data-live])),
+  .realm-workspace:has(.realm-map-page) .realm-head::before {
+    display: none;
+  }
+
+  .realm-workspace:has(.realm-map-page) [data-live]:has(.realm-live) {
+    top: 4.25rem;
+    bottom: auto;
+  }
+
+  /* The bar fades nothing that lies above it */
+  .realm-workspace:has(.realm-map-page) .realm-foot::before {
+    inset: 0;
+    background: var(--realm-ground);
+  }
+
+  .realm-map-page {
+    padding: 0;
+  }
+
+  .realm-map-top {
+    display: contents;
+  }
+
+  .realm-map-head {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 3;
+    align-items: flex-start;
+    min-height: 5.5rem;
+    padding: 0.5rem 0.75rem 1.5rem 0.75rem;
+    background: linear-gradient(var(--realm-ground) 35%, color-mix(in srgb, var(--realm-ground) 72%, transparent) 65%, transparent);
+    pointer-events: none;
+  }
+
+  .realm-map-head :is(button, a) {
+    pointer-events: auto;
+  }
+
+  .realm-map-head__names {
+    display: block;
+    flex: 1;
+  }
+
+  .realm-map-head__title {
+    font-size: 1.375rem;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .realm-map-head__line {
+    margin: 0;
+    color: var(--realm-ink);
+  }
+
   /* Only the name of the map fits; the arrow leads back */
-  .realm-map__crumb {
+  .realm-map__crumb,
+  .realm-map__scale {
     display: none;
   }
 
-  .realm-map-window {
-    max-height: 50dvh;
+  .realm-map-tools {
+    position: absolute;
+    right: 0.5rem;
+    bottom: 0.375rem;
+    left: 0.5rem;
+    z-index: 3;
+    flex-wrap: nowrap;
+    justify-content: space-around;
+    min-height: 3.75rem;
+    padding: 0.25rem 0.375rem;
+    isolation: isolate;
   }
 
-  /* The window needs the room */
-  .realm-map:has(.realm-map__below) :is(.realm-map__zoom, .realm-map__compass) {
+  .realm-map-tools::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--realm-bg-panel);
+    clip-path: var(--realm-cut-panel);
+  }
+
+  .realm-map-tools__hint {
+    flex: 1;
+    padding-left: 0.5rem;
+    color: var(--realm-ink);
+  }
+
+  .realm-map-tool {
+    flex: 0 1 auto;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.125rem;
+    min-width: 2.75rem;
+    min-height: 3.125rem;
+    padding-inline: 0.25rem;
+    color: var(--realm-ink);
+    font-size: var(--text-2xs);
+    font-weight: 500;
+  }
+
+  .realm-map-tool > svg {
+    font-size: 1.375rem;
+  }
+
+  .realm-map-body {
+    overflow-x: clip;
+  }
+
+  .realm-map-side {
+    position: absolute;
+    /* Its torn sides and end lie out of sight, or the map would show through */
+    inset: auto -0.625rem -0.75rem;
+    z-index: 5;
+    max-height: 62%;
+    padding: 1.25rem 1.625rem;
+    background: var(--realm-bg-panel);
+    clip-path: var(--realm-cut-sheet);
+  }
+
+  /* The next tap belongs to the map; a bar at the bottom says so */
+  .realm-map-page[data-placing] .realm-map-side {
     display: none;
+  }
+
+  .realm-map-page:has(:is(.realm-map-side, .realm-map-bar)) .realm-map-tools {
+    display: none;
+  }
+
+  .realm-map-page[data-placing] .realm-map-tools {
+    display: none;
+  }
+
+  .realm-map-body:has(> .realm-map-side) .realm-map-corner {
+    display: none;
+  }
+
+  .realm-map-corner {
+    right: 0.75rem;
+    bottom: 4.75rem;
+  }
+
+  /* Out of the way of the thumb: the zoom above, the compass near the edge of the map */
+  .realm-map__compass {
+    order: 1;
+    width: 3.25rem;
+    height: 3.25rem;
+  }
+
+  .realm-map-bar {
+    right: 0.5rem;
+    bottom: 0.375rem;
+    left: 0.5rem;
+    width: auto;
+    max-width: none;
+    transform: none;
+  }
+
+  /* A bar may take three lines */
+  .realm-map:has(.realm-map-bar) .realm-map-corner {
+    bottom: 11rem;
   }
 
   /* The bar says it already, and here the length would be cut off */
   .realm-map-length {
     display: none;
   }
-
-  /* At the bottom, so that the map stays in sight above it */
-  .realm-map-grid-panel,
-  .realm-map-grid-panel[data-left] {
-    top: auto;
-    right: 0.75rem;
-    bottom: calc(0.75rem + var(--realm-bottom-inset));
-    left: 0.75rem;
-    width: auto;
-    max-height: 48dvh;
-  }
-
-  .realm-map:has(.realm-map-grid-panel) .realm-map__zoom {
-    display: none;
-  }
-
-  .realm-map__compass {
-    width: 3.5rem;
-    height: 3.5rem;
-  }
 }
 
 .realm-map__notes {
   position: absolute;
-  top: 4.75rem;
+  top: 1.25rem;
   left: 50%;
+  z-index: 4;
   display: grid;
   gap: 0.5rem;
   justify-items: center;
   width: min(28rem, calc(100% - 2rem));
   transform: translateX(-50%);
   pointer-events: none;
+}
+
+.realm-map__notes > * {
+  pointer-events: auto;
 }
 
 .realm-map__loading {
@@ -476,12 +797,14 @@
 
 .realm-figure {
   --ring: var(--realm-figure-unknown);
+  /* Friend round, foe square, neutral with an arched top: the camp shows without its color, too */
+  --shape: 50%;
   width: calc(var(--w) * var(--scale) * 1px);
   min-width: 0.5rem;
   aspect-ratio: 1;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--shape);
   background: none;
   container-type: size;
   cursor: pointer;
@@ -506,10 +829,12 @@
 }
 
 .realm-figure[data-camp='foe'] {
+  --shape: 16%;
   --ring: var(--realm-figure-foe);
 }
 
 .realm-figure[data-camp='neutral'] {
+  --shape: 50% 50% 16% 16%;
   --ring: var(--realm-figure-unknown);
 }
 
@@ -542,7 +867,7 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border-radius: 50%;
+  border-radius: var(--shape, 50%);
   /* The browser would drag the picture instead of the figure */
   pointer-events: none;
   background: var(--realm-figure-ground);
@@ -570,7 +895,6 @@
   /* Its line lies where the plain ring of the picture does */
   inset: -1.5%;
   overflow: visible;
-  transform: rotate(-90deg);
   fill: none;
   stroke: var(--ring);
   stroke-width: 6;
@@ -597,7 +921,7 @@
 
 .realm-figure[data-turn] > .realm-figure-ring,
 .realm-figure[data-turn]:not(:has(> .realm-figure-ring)) > .realm-figure-face {
-  border-radius: 50%;
+  border-radius: var(--shape);
   box-shadow: 0 0 0 max(2px, 5cqw) var(--realm-figure-turn), 0 0 max(10px, 30cqw) max(3px, 9cqw) color-mix(in srgb, var(--realm-figure-turn) 70%, transparent);
 }
 
@@ -607,7 +931,7 @@
 }
 
 .realm-figure[data-unveiling] > .realm-figure-ring {
-  border-radius: 50%;
+  border-radius: var(--shape);
   animation: realm-figure-glow 1.6s ease-out;
 }
 
@@ -626,7 +950,10 @@
 
 .realm-figure[data-down] > .realm-figure-face {
   filter: grayscale(1) brightness(0.7);
-  transform: rotate(90deg);
+}
+
+.realm-figure[data-down] > .realm-figure-face > * {
+  rotate: 90deg;
 }
 
 .realm-figure[data-down] > .realm-figure__name {
@@ -683,7 +1010,7 @@
   position: absolute;
   inset: calc(-1 * max(5px, 12cqw));
   border: 3px solid var(--realm-map-name-active);
-  border-radius: 50%;
+  border-radius: var(--shape);
   box-shadow: 0 0 0 1.5px var(--realm-map-name-rim);
   pointer-events: none;
 }
@@ -695,7 +1022,8 @@
   max-width: 10rem;
   padding: 0.0625rem 0.4375rem;
   overflow: hidden;
-  transform: translateX(-50%);
+  /* `--shift` keeps it whole at the edge of the screen (FigureLayer.tsx) */
+  transform: translateX(calc(-50% + var(--shift, 0px)));
   border-radius: 0.375rem;
   background: var(--realm-figure-ground);
   color: var(--realm-map-name);
@@ -706,6 +1034,16 @@
   white-space: nowrap;
   /* It may cover the figure below, which then takes the click */
   pointer-events: none;
+}
+
+.realm-figure[data-name-above] > .realm-figure__name {
+  top: auto;
+  bottom: calc(100% + max(4px, 9cqw));
+}
+
+/* It would cover another figure or its name */
+.realm-figure[data-crowded]:not(:hover, :focus-visible, [data-going]) > .realm-figure__name {
+  clip-path: inset(50%);
 }
 
 /* The word for its kind stands in only when its name stays away, not while it loads */
@@ -773,13 +1111,31 @@
 }
 
 .realm-fight-bar {
+  top: 0.75rem;
+  left: 50%;
   gap: 0.75rem;
-  padding: 0.375rem 0.5rem 0.375rem 0.75rem;
+  /* Standing in the middle would leave it half the map */
+  width: max-content;
+  max-width: calc(100% - 1.5rem);
+  padding: 0.375rem 1rem;
+  transform: translateX(-50%);
+}
+
+.realm-fight-bar__foot {
+  display: contents;
 }
 
 .realm-fight-bar__now {
   flex-shrink: 0;
+  order: -1;
   line-height: 1.25;
+}
+
+.realm-fight-bar__buttons {
+  display: flex;
+  flex-shrink: 0;
+  order: 1;
+  gap: 0.5rem;
 }
 
 .realm-fight-bar__order {
@@ -796,14 +1152,17 @@
 
 .realm-fight-bar__order > li {
   --ring: var(--realm-figure-unknown);
+  --shape: 50% 50% 16% 16%;
   flex-shrink: 0;
 }
 
 :is(.realm-fight-bar__order, .realm-fight-faces) > li[data-camp='friend'] {
+  --shape: 50%;
   --ring: var(--realm-figure-character);
 }
 
 :is(.realm-fight-bar__order, .realm-fight-faces) > li[data-camp='foe'] {
+  --shape: 16%;
   --ring: var(--realm-figure-foe);
 }
 
@@ -816,22 +1175,35 @@
 
 .realm-fight-faces > li {
   --ring: var(--realm-figure-unknown);
+  --shape: 50% 50% 16% 16%;
   position: relative;
   width: 2.5rem;
   height: 2.5rem;
   border: 2.5px solid var(--ring);
-  border-radius: 50%;
+  border-radius: var(--shape);
 }
 
 /* Many maps scroll in here, so that who joins stays in sight below */
+/* How the fog looks, to choose from (FogDialog.tsx) */
+.realm-fog-look {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 2;
+  background: url('/maps/clouds-dark.webp') center / cover;
+  mask: var(--realm-picture-edge);
+}
+
+:root[data-mode='light'] .realm-fog-look {
+  background-image: url('/maps/clouds-light.webp');
+}
+
+.realm-fog-look[data-look='parchment'] {
+  background-image: url('/maps/parchment.webp');
+}
+
 .realm-map-choices {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.5rem;
-  max-height: 17.5rem;
-  /* Room for the outline of the focus */
-  margin: -0.3125rem;
-  padding: 0.3125rem;
+  max-height: 19rem;
+  padding-inline: 1rem;
   overflow-y: auto;
 }
 
@@ -839,24 +1211,27 @@
   display: flex;
   align-items: center;
   gap: 0.875rem;
-  padding: 0.5rem;
-  border: 1px solid var(--realm-border-control);
-  border-radius: 0.75rem;
+  padding-block: 0.625rem;
   cursor: pointer;
 }
 
-.realm-map-choice:hover {
-  background: var(--realm-bg-card-hover);
+/* One of several: a circle, the chosen one with a dot, as OptionCard */
+.realm-map-choice__circle {
+  flex-shrink: 0;
+  width: 1.625rem;
+  height: 1.625rem;
+  border: 2px solid var(--realm-ink-dim);
+  border-radius: 50%;
 }
 
-.realm-map-choice:has(:checked) {
-  border-color: var(--realm-border-accent-strong);
-  background: var(--realm-border-accent-glow);
+.realm-map-choice:has(:checked) .realm-map-choice__circle {
+  border-color: var(--realm-lamp);
+  background: radial-gradient(circle, var(--realm-lamp) 42%, transparent 46%);
 }
 
 .realm-map-choice:has(:focus-visible) {
-  outline: 3px solid var(--realm-border-accent-strong);
-  outline-offset: 2px;
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: -2px;
 }
 
 .realm-map-choice[data-disabled] {
@@ -877,7 +1252,7 @@
   height: 2.125rem;
   padding: 0;
   border: 2.5px solid var(--ring);
-  border-radius: 50%;
+  border-radius: var(--shape);
 }
 
 .realm-fight-bar__order > li > button {
@@ -885,7 +1260,7 @@
 }
 
 .realm-fight-bar__order > li > button:focus-visible {
-  outline: 3px solid var(--realm-border-accent-strong);
+  outline: 2.5px solid var(--realm-lamp);
   outline-offset: 2px;
 }
 
@@ -900,57 +1275,118 @@
   opacity: 0.7;
 }
 
-.realm-fight-bar__buttons {
-  display: flex;
-  flex-shrink: 0;
-  gap: 0.5rem;
-}
-
 /* The bar says the same and leads to the same page */
 body:has(.realm-fight-bar) .realm-live[data-fight] {
   display: none;
 }
 
-.realm-map:has(.realm-fight-bar) :is(.realm-map__placing, .realm-map__measure) {
-  top: 9.75rem;
-}
-
-.realm-map:has(.realm-fight-bar) .realm-figure-panel {
-  top: 5.5rem;
-  max-height: calc(100% - 10.5rem - var(--realm-bottom-inset));
+.realm-map:has(.realm-fight-bar) .realm-map__notes {
+  top: 6.5rem;
 }
 
 @media (max-width: 39.99rem) {
-  .realm-fight-bar {
-    width: 100%;
+  /* Two patches: the order under the head, whose turn it is in reach of the thumb */
+  .realm-fight-bar,
+  .realm-fight-bar::before {
+    display: contents;
+    transform: none;
   }
 
-  /* In reach of the thumb; the bar itself holds the order */
-  .realm-fight-bar__buttons {
-    position: fixed;
-    right: 0.75rem;
-    bottom: calc(0.75rem + var(--realm-bottom-inset));
-    left: 0.75rem;
-    padding: 0.5rem;
-    border: 1px solid var(--realm-border-default);
-    border-radius: 0.75rem;
-    background: var(--realm-bg-card);
+  .realm-fight-bar__order,
+  .realm-fight-bar__foot {
+    position: absolute;
+    right: 0.5rem;
+    left: 0.5rem;
+    z-index: 2;
+    isolation: isolate;
   }
 
-  .realm-fight-bar__buttons > * {
-    flex: 1;
+  .realm-fight-bar__order {
+    top: 4.25rem;
+    /* No wider than who fights */
+    right: auto;
+    max-width: calc(100% - 1rem);
+    padding: 0.5rem 0.875rem;
+    /* Its own ground: a patch behind it would scroll away */
+    background: var(--realm-bg-panel);
+    clip-path: var(--realm-cut-panel);
   }
 
-  .realm-map:has(.realm-fight-bar) :is(.realm-map__placing, .realm-map__measure) {
-    top: 10.25rem;
-  }
-
-  .realm-map:has(.realm-fight-bar) .realm-map__zoom {
-    bottom: calc(5rem + var(--realm-bottom-inset));
-  }
-
-  .realm-map:has(.realm-fight-bar) .realm-map__compass {
+  /* The tools stand in the menu of the head, which also names the round */
+  .realm-map-page:has(.realm-fight-bar) .realm-map-tools,
+  .realm-fight-bar__round {
     display: none;
+  }
+
+  .realm-map-page:has(.realm-fight-bar) .realm-map-head__menu {
+    display: block;
+    flex-shrink: 0;
+  }
+
+  .realm-fight-bar__foot {
+    bottom: 0.375rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+    padding: 0.625rem 1rem;
+  }
+
+  .realm-fight-bar__foot::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--realm-bg-panel);
+    clip-path: var(--realm-cut-panel);
+  }
+
+  .realm-fight-bar__now {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 0.75rem;
+  }
+
+  .realm-fight-bar__buttons {
+    flex: 1;
+    justify-content: space-between;
+  }
+
+  /* Both keep their words in one row also at 320px */
+  .realm-fight-bar__buttons > .realm-btn {
+    min-width: 0;
+    padding-inline: 0.5rem;
+    white-space: nowrap;
+  }
+
+  .realm-fight-bar__buttons > .realm-btn--primary {
+    flex: 1;
+    order: 1;
+  }
+
+  .realm-map:has(.realm-fight-bar) .realm-map-corner {
+    bottom: 7.75rem;
+  }
+
+  .realm-map:has(.realm-fight-bar) .realm-map__compass,
+  .realm-map:has(.realm-map-bar) .realm-fight-bar__foot {
+    display: none;
+  }
+
+  .realm-map:has(.realm-fight-bar) .realm-map__notes {
+    top: 8.5rem;
+  }
+
+  /* A shown picture has its strip there first */
+  .realm-workspace:has([data-live] > aside) .realm-fight-bar__order {
+    top: 8.125rem;
+  }
+
+  .realm-workspace:has([data-live] > aside) .realm-map:has(.realm-fight-bar) .realm-map__notes {
+    top: 12.375rem;
   }
 }
 
@@ -993,88 +1429,21 @@ body:has(.realm-fight-bar) .realm-live[data-fight] {
   white-space: nowrap;
 }
 
-.realm-figure-panel {
-  top: 1rem;
-  right: 1rem;
-  display: grid;
-  align-items: stretch;
-  gap: 0.875rem;
-  width: 20rem;
-  max-height: calc(100% - 6rem - var(--realm-bottom-inset));
-  padding: 0.75rem 1rem 1rem;
-  overflow-y: auto;
-}
-
-.realm-map:has(:is(.realm-figure-panel, .realm-figure-window)) .realm-map__compass {
-  display: none;
-}
-
-.realm-figure-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  width: 100%;
-  padding: 0.375rem 0.5rem;
-  border: 1px solid transparent;
-  border-radius: 0.5rem;
-  text-align: left;
-  cursor: pointer;
-}
-
-.realm-figure-row:hover {
-  background: var(--realm-bg-card-hover);
-}
-
-.realm-figure-row:focus-visible {
-  outline: 3px solid var(--realm-border-accent-strong);
-}
-
-.realm-figure-row[aria-pressed='true'] {
-  border-color: var(--realm-border-accent-strong);
-  background: var(--realm-border-accent-glow);
-}
-
 .realm-figure-row__face,
 .realm-figure-window__face {
   position: relative;
   flex-shrink: 0;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+/* A portrait in a list has the painted edge of all portraits, upon the map it is a piece on the board */
+:is(.realm-figure-row__face, .realm-figure-window__face) > .realm-figure-face {
+  border-radius: 0;
+  mask: var(--realm-picture-edge);
 }
 
 .realm-figure-window__face {
-  width: 3.75rem;
-  height: 3.75rem;
-}
-
-.realm-figure-window {
-  display: grid;
-  gap: 0.875rem;
-  padding: 1rem;
-}
-
-.realm-figures__bar {
-  flex-wrap: wrap;
-  bottom: calc(1rem + var(--realm-bottom-inset));
-  left: 50%;
-  gap: 0.5rem;
-  max-width: calc(100% - 2rem);
-  padding: 0.5rem 0.75rem;
-  transform: translateX(-50%);
-}
-
-@media (max-width: 39.99rem) {
-  /* At the bottom, so that the map stays in sight above it */
-  .realm-figure-panel {
-    top: auto;
-    right: 0.75rem;
-    bottom: calc(0.75rem + var(--realm-bottom-inset));
-    left: 0.75rem;
-    width: auto;
-    max-height: 48dvh;
-  }
-
-  .realm-map:has(:is(.realm-figure-panel, .realm-figures__bar)) .realm-map__zoom {
-    display: none;
-  }
+  width: 4.75rem;
+  height: 4.75rem;
 }

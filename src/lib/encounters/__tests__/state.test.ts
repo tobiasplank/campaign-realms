@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { manualInitiative, parseEventBody, parsePublicEvent, rollInitiative, type EncounterEvent, type PublicEvent, type DmEvent } from '../events';
-import { deriveState, nextTurn } from '../state';
+import { deriveState, nextTurn, turnAfter } from '../state';
 
 const DM = 'dm-user';
 const PLAYER = 'player-user';
@@ -102,6 +102,18 @@ describe('deriveState', () => {
     state = deriveState(events, authority);
     expect(state.turn).toBe('b2');
     expect(nextTurn(state)).toEqual({ pid: 'b1', round: 2 });
+  });
+
+  it('passes over a defeated creature; a player may end the turn either way', () => {
+    const events = [...opening(), ev({ t: 'init', pid: 'bram', value: 12, dice: [10], mod: 2 }, PLAYER), ev({ t: 'turn', pid: 'bram', round: 1 }), ev({ t: 'health', pid: 'b2', state: 'defeated' })];
+    const state = deriveState(events, authority);
+    expect(nextTurn(state)).toEqual({ pid: 'b2', round: 1 });
+    expect(turnAfter(state)).toEqual({ pid: 'b1', round: 2 });
+    // Fights from before hold the plain order
+    for (const next of [{ pid: 'b1', round: 2 }, { pid: 'b2', round: 1 }]) expect(deriveState([...events, ev({ t: 'turn', ...next }, PLAYER)], authority).turn).toBe(next.pid);
+    expect(deriveState([...events, ev({ t: 'turn', pid: 'b1', round: 1 }, PLAYER)], authority).turn).toBe('bram');
+    // Without anyone standing the plain order goes on
+    expect(turnAfter(deriveState([...events, ev({ t: 'health', pid: 'b1', state: 'defeated' })], authority))).toEqual({ pid: 'bram', round: 2 });
   });
 
   it('passes the turn on when the current combatant leaves', () => {

@@ -11,6 +11,7 @@ import { unwrapKeyForController, unwrapKeyForDm, unwrapKeyWithCampaignKey, type 
 import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
 import { parseSectionValue, recordRevision, request, type OpenResult, type SectionHandle } from '../characters/client';
+import type { CardSummary } from '../campaign/characterCards';
 import { npcListWire, type NpcListResponse, type NpcRecord } from './wire';
 
 export const npcsUrl = (campaignId: string) => `/api/campaigns/${campaignId}/npcs`;
@@ -100,15 +101,20 @@ export async function openNpcSection<S extends CharacterSectionName>(
   return openNpcSectionWith(record, section, (value) => parseSectionValue(section, value), list, keys, identity) as Promise<OpenResult<S, 'missing' | 'damaged' | 'locked'>>;
 }
 
-/** Names of the NPCs whose card the caller can open (campaign log, lists) */
-export async function npcNames(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<Map<string, string>> {
+/** Name and picture of the NPCs whose card the caller can open */
+export async function npcFaces(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<Map<string, Pick<CardSummary, 'name' | 'portrait' | 'art'>>> {
   const list = await fetchNpcs(campaignId);
-  const names = new Map<string, string>();
+  const faces = new Map<string, Pick<CardSummary, 'name' | 'portrait' | 'art'>>();
   await Promise.all(
     list.records.map(async (record) => {
       const card = await openNpcSection(record, 'card', list, keys, identity).catch(() => null);
-      if (card?.ok) names.set(record.id, card.value.name);
+      if (card?.ok) faces.set(record.id, { name: card.value.name, portrait: card.value.portrait ?? null, art: card.value.art });
     }),
   );
-  return names;
+  return faces;
+}
+
+/** Names of the NPCs whose card the caller can open (campaign log, lists) */
+export async function npcNames(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<Map<string, string>> {
+  return new Map([...(await npcFaces(campaignId, keys, identity))].map(([id, face]) => [id, face.name]));
 }

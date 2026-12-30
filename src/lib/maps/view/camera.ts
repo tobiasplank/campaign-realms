@@ -21,7 +21,7 @@ export interface CameraSize extends MapSize {
 }
 
 /** Smallest scale at the start when `opensAt` is given */
-const START_SCALE = 0.75;
+const START_SCALE = 0.9;
 
 const most = (size: CameraSize): number => size.scaleMax ?? SCALE_MAX;
 
@@ -65,7 +65,8 @@ const fillScale = (size: CameraSize, screen: Screen): number => Math.min(most(si
 export function startView(size: CameraSize, screen: Screen): MapView {
   const { width, height, rim } = screen;
   if (size.opensAt) {
-    const scale = Math.max(fitScale(size, screen), START_SCALE);
+    // As large as its width allows: what is below comes by dragging
+    const scale = Math.max(fitScale(size, screen), START_SCALE, Math.min(size.fitMax ?? 1, width / size.width));
     return holdView(size, { x: size.opensAt.x - width / scale / 2, y: size.opensAt.y - (rim ?? 0) / scale, scale, width, height, rim });
   }
   const scale = fillScale(size, screen);
@@ -109,15 +110,6 @@ export function reveal(size: CameraSize, from: MapView, point: Point, margin: Ma
   const at = toScreen(view, point);
   const shift = (value: number, low: number, high: number) => (high < low ? (low + high) / 2 - value : Math.min(Math.max(value, low), high) - value);
   return panBy(size, view, shift(at.x, margin.left, view.width - margin.right), shift(at.y, margin.top, view.height - margin.bottom));
-}
-
-/** Where a window beside a point stands: right of it, or left when only that side has room, and moved up or down to stay on the screen */
-export function besidePoint(screen: Screen, at: Point, box: Screen, gap: number, rim: number): { left: boolean; shift: number } {
-  const left = at.x + gap + box.width + rim > screen.width && at.x - gap - box.width - rim >= 0;
-  const top = at.y - box.height / 2;
-  const kept = Math.max(rim, Math.min(top, screen.height - rim - box.height));
-  // Still beside its point when that leaves the screen
-  return { left, shift: Math.max(-box.height / 2, Math.min(box.height / 2, kept - top)) };
 }
 
 /** A step of a glide from one view to another, `part` from 0 to 1; zooming feels even because the scale grows by factors */

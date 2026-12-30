@@ -6,29 +6,33 @@
  *
  * - Spell slots use the SpellPicker (filters and spell texts).
  * - Ability points (`ability-increase`) are distributed with steppers.
- * - Feats, subclasses and class options show their rules text on demand;
+ * - Feats, subclasses and class options say in a few words what they do and
+ *   show their rules text on demand;
  *   repeatable class options can be taken several times.
  */
 import SrdNotice from '../../content/SrdNotice';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import Button from '../../base/Button';
 import DetailDrawer from '../../base/DetailDrawer';
-import Icon from '../../base/Icon';
 import NumberStepper from '../../base/NumberStepper';
-import OptionCard from '../../base/OptionCard';
 import { useWizardFilter, WizardSearchAll } from '../../base/wizard/WizardSearch';
 import RulesText from '../../base/RulesText';
+import { compareLabels } from '../../../lib/ui/collate';
 import { formatMessage } from '../../../lib/ui/format';
 import { maxPicksOf, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import { abilityScoresBefore, SCORE_MAX } from '../../../lib/rules/srd521/abilities';
 import type { LocalizedText } from '../../../lib/srd/content';
-import type { ClassOption } from '../../../lib/srd/schema';
+import { teaser } from '../../../lib/srd/teaser';
+import type { ClassOption, EquipmentOption } from '../../../lib/srd/schema';
 import type { ChoiceSlot } from '../../../lib/rules/srd521/types';
-import { optionPictures, pictureKindOf, useOptionPictures } from './optionPictures';
+import { ChoiceHead, ChoiceList, ChoiceRow, ChoiceTile, ChoiceTiles, ChoiceWords } from './choice';
+import { optionPictures, pictureKindOf, thingPicture, useOptionPictures } from './optionPictures';
 import SpellPicker from './SpellPicker';
 import { blockingSource, takenOptions } from '../../../lib/rules/srd521/sources';
 import { isSlotOpen, slotAnchorId } from '../../../lib/characters/wizardChecklist';
 import type { StepProps } from './types';
 import '../../../i18n/parts/base';
+import '../../../i18n/parts/vocabulary';
 
 interface ChoiceSlotsProps extends StepProps {
   slots: ChoiceSlot[];
@@ -45,7 +49,14 @@ export function classOption(resolved: ResolvedBuild, slot: ChoiceSlot, value: st
   return undefined;
 }
 
+/** What a starting equipment option holds */
+const equipmentOf = (resolved: ResolvedBuild, slot: ChoiceSlot, value: string): EquipmentOption | null =>
+  (slot.source === 'class' ? resolved.classEntry : resolved.background)?.data.startingEquipment.find(({ key }) => key === value) ?? null;
+
 const count = (picks: string[], value: string) => picks.filter((pick) => pick === value).length;
+
+/** Kinds whose options stand in the order of their names; the others keep the order of the rules */
+const BY_NAME: ReadonlySet<ChoiceSlot['kind']> = new Set(['skill', 'tool', 'language', 'item', 'weapon-mastery', 'feat']);
 
 export default function ChoiceSlots(props: ChoiceSlotsProps) {
   const { slots, data, update, resolved, content, labels, t, dictionary, kept } = props;
@@ -73,6 +84,9 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
     const lines = slot.kind === 'equipment-option' ? labels.equipmentLines(slot, value, resolved) : [];
     return [labels.pick(slot, value, resolved), ...names, ...lines];
   };
+  // Choices that were complete when the step opened, until their others are asked for
+  const [settled, setSettled] = useState<ReadonlyMap<string, readonly string[]>>(() => new Map(slots.filter((slot) => !isSlotOpen(slot, resolved.picks)).map(({ id }) => [id, resolved.picks.get(id) ?? []])));
+  const unfold = (id: string) => setSettled((before) => new Map([...before].filter(([other]) => other !== id)));
   const taken = useMemo(() => takenOptions(resolved, content), [resolved, content]);
   const detailText = detail ? details(detail.slot, detail.value) : undefined;
   const detailKind = detail ? (detail.slot.kind === 'feat' ? 'feat' : detail.slot.kind === 'subclass' ? 'subclass' : detail.slot.kind === 'cantrip' || detail.slot.kind === 'spell' ? 'spell' : null) : null;
@@ -92,27 +106,24 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {slots.map((slot) => {
         const picks = resolved.picks.get(slot.id) ?? [];
         const title = labels.slotTitle(slot);
         const titleHit = !filter.active || filter.matches([title]);
-        const shownOptions = titleHit ? (slot.options ?? []) : (slot.options ?? []).filter((value) => filter.matches(optionTexts(slot, value)));
+        const matching = titleHit ? (slot.options ?? []) : (slot.options ?? []).filter((value) => filter.matches(optionTexts(slot, value)));
+        const shownOptions = BY_NAME.has(slot.kind) ? [...matching].sort((a, b) => compareLabels(labels.pick(slot, a, resolved), labels.pick(slot, b, resolved))) : matching;
         if (!titleHit && shownOptions.length === 0) return null;
         if (slot.options === null) {
           return (
             <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="scroll-mt-24 space-y-2">
-              <h3 className="text-sm font-semibold text-fg">{title}</h3>
-              <p className="text-xs text-fg-muted">{t.choices.pending}</p>
+              <ChoiceHead title={title} />
+              <p className="text-sm text-fg-secondary">{t.choices.pending}</p>
             </section>
           );
         }
-        const header = (
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-sm font-semibold text-fg">{title}</h3>
-            <span className="text-2xs text-fg-muted">{formatMessage(t.choices.progress, { picked: picks.length, count: slot.count })}</span>
-          </div>
-        );
+        const parts = labels.slotParts(slot);
+        const header = <ChoiceHead title={parts.title} hint={parts.source ?? undefined} picked={picks.length} count={slot.count} progress={formatMessage(t.choices.progress, { picked: picks.length, count: slot.count })} />;
 
         if (slot.kind === 'cantrip' || slot.kind === 'spell' || slot.kind === 'spellbook' || slot.kind === 'spellbook-copy') {
           const takenBy = new Map<string, string>();
@@ -148,15 +159,15 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
           return (
             <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="scroll-mt-24 space-y-3" aria-label={title}>
               {header}
-              <ul className="grid gap-2 sm:grid-cols-2">
+              <ul className="realm-surface realm-list-rule px-4">
                 {slot.options.map((ability) => {
                   const times = count(picks, ability);
                   const free = slot.count - picks.length;
                   return (
-                    <li key={ability} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-line-subtle bg-surface px-3 py-2">
+                    <li key={ability} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1">
                       <span className="min-w-0 text-sm text-fg">
                         {labels.ability(ability)}
-                        {scores && <span className="ml-1 text-2xs text-fg-faint">({scores[ability as keyof typeof scores]})</span>}
+                        {scores && <span className="ml-1.5 text-xs text-fg-secondary">({scores[ability as keyof typeof scores]})</span>}
                       </span>
                       <NumberStepper
                         value={times}
@@ -177,86 +188,156 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
         }
 
         const single = slot.count === 1;
+        const role = single ? 'radio' : 'checkbox';
         const full = picks.length >= slot.count;
-        const picture = optionPictures(pictured, content, pictureKindOf(slot), slot.options);
-        const wide = slot.kind === 'equipment-option' || slot.kind === 'class-option' || slot.kind === 'feat' || slot.kind === 'subclass';
-        return (
+        const choose = (value: string) => {
+          const checked = picks.includes(value);
+          if (single) setPicks(slot, checked ? [] : [value]);
+          else setPicks(slot, checked ? picks.filter((pick) => pick !== value) : [...picks, value]);
+        };
+        const stateOf = (value: string) => {
+          const checked = picks.includes(value);
+          // Already granted elsewhere (feedback 3.4): grey out and name the source.
+          const blocked = blockingSource(taken, slot, value);
+          const fixed = checked && (kept?.get(slot.id)?.has(value) ?? false);
+          const reason = blocked ? labels.takenSource(blocked, resolved) : undefined;
+          const entryKind = slot.kind === 'feat' ? 'feat' : slot.kind === 'subclass' ? 'subclass' : null;
+          return {
+            checked,
+            fixed,
+            locked: fixed || (!checked && blocked !== null),
+            disabled: fixed || (!checked && ((full && !single) || blocked !== null)),
+            conflict: checked && blocked !== null,
+            hint: fixed ? t.choices.kept : reason ? (checked ? formatMessage(t.choices.takenConflict, { reason }) : reason) : entryKind && content.get(entryKind, value)?.requiresApproval ? t.choices.needsApproval : undefined,
+          };
+        };
+        const frame = (children: ReactNode) => (
           <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="scroll-mt-24 space-y-3" aria-label={title}>
             {header}
-            <div
-              role={single ? 'radiogroup' : 'group'}
-              aria-label={title}
-              className={slot.kind === 'equipment-option' ? 'grid gap-2' : picture ? 'realm-option-grid' : wide ? 'grid gap-3 lg:grid-cols-2' : 'grid gap-2 sm:grid-cols-2 lg:grid-cols-3'}
-            >
-              {shownOptions.map((value) => {
+            {children}
+          </section>
+        );
+
+        // Two or three short names need no list
+        if (slot.kind === 'ability' || slot.kind === 'size' || (slot.kind === 'skill' && slot.options.length <= 3)) {
+          const reasons = shownOptions.flatMap((value) => {
+            const { hint } = stateOf(value);
+            return hint ? [formatMessage(t.choices.reason, { option: labels.pick(slot, value, resolved), reason: hint })] : [];
+          });
+          return frame(
+            <>
+              <ChoiceWords
+                label={title}
+                role={role}
+                onSelect={choose}
+                words={shownOptions.map((value) => {
+                  const { checked, disabled } = stateOf(value);
+                  return { value, label: labels.pick(slot, value, resolved), checked, disabled };
+                })}
+              />
+              {reasons.map((reason) => (
+                <p key={reason} className="text-xs text-fg-secondary">
+                  {reason}
+                </p>
+              ))}
+            </>,
+          );
+        }
+
+        const picture = optionPictures(pictured, content, pictureKindOf(slot), slot.options);
+        // What was chosen when the step opened stands alone, also once it is given up; the others come on request
+        const before = settled.get(slot.id) ?? [];
+        const stays = shownOptions.filter((value) => picks.includes(value) || before.includes(value));
+        const folded = before.length > 0 && !filter.active && shownOptions.length > stays.length + (single ? 3 : 14);
+        const listed = folded ? stays : shownOptions;
+        const others = folded && (
+          <div className="text-center">
+            <Button onClick={() => unfold(slot.id)}>{t.choices.others}</Button>
+          </div>
+        );
+
+        if (slot.kind === 'language' && picture) {
+          return frame(
+            <>
+              <ChoiceTiles label={title} role={role} small>
+                {listed.map((value) => {
+                  const { checked, disabled, hint } = stateOf(value);
+                  return <ChoiceTile key={value} role={role} title={labels.pick(slot, value, resolved)} text={hint ?? labels.origin(value)} picture={picture(value)} checked={checked} disabled={disabled} onSelect={() => choose(value)} />;
+                })}
+              </ChoiceTiles>
+              {others}
+            </>,
+          );
+        }
+
+        const names = !picture && !['equipment-option', 'class-option', 'feat', 'subclass', 'option', 'species-option', 'weapon-mastery'].includes(slot.kind);
+        return frame(
+          <>
+            <ChoiceList label={title} role={role} columns={names}>
+              {listed.map((value) => {
+                const state = stateOf(value);
                 const times = count(picks, value);
-                const checked = times > 0;
                 const option = slot.kind === 'class-option' ? classOption(resolved, slot, value) : undefined;
-                const note = [
+                const terms = [
                   option?.prerequisite ? formatMessage(t.choices.prerequisite, { text: labels.text(option.prerequisite.text) }) : null,
                   option?.cost !== undefined ? formatMessage(t.choices.cost, { cost: option.cost }) : null,
                 ]
                   .filter(Boolean)
                   .join(' · ');
-                const text = details(slot, value);
-                const repeatable = maxPicksOf(slot, value) > 1;
-                // Already granted elsewhere (feedback 3.4): grey out and name the source.
-                const blocked = blockingSource(taken, slot, value);
-                const blockedLabel = blocked ? labels.takenSource(blocked, resolved) : undefined;
-                const entryKind = slot.kind === 'feat' ? 'feat' : slot.kind === 'subclass' ? 'subclass' : null;
-                const approvalHint = entryKind && content.get(entryKind, value)?.requiresApproval ? t.choices.needsApproval : undefined;
-                const fixed = checked && (kept?.get(slot.id)?.has(value) ?? false);
+                const rules = labels.text(details(slot, value));
+                const name = labels.pick(slot, value, resolved);
+                const kit = slot.kind === 'equipment-option' ? equipmentOf(resolved, slot, value) : null;
+                const weapon = slot.kind === 'weapon-mastery' ? content.get('item', value) : null;
+                const mastery = weapon?.data.weapon?.mastery;
+                const textOf = () => {
+                  if (kit) return kit.items.length > 0 ? name : t.choices.coinsOnly;
+                  if (mastery) return dictionary.vocabulary.masteries[mastery];
+                  return rules ? teaser(rules) : undefined;
+                };
                 return (
-                  <div key={value} className="space-y-1.5">
-                    <OptionCard
-                      role={single ? 'radio' : 'checkbox'}
-                      title={slot.kind === 'equipment-option' ? formatMessage(t.choices.equipmentOption, { key: value.toUpperCase() }) : labels.pick(slot, value, resolved)}
-                      origin={labels.origin(value)}
-                      media={picture?.(value)}
-                      description={slot.kind === 'equipment-option' ? undefined : note || undefined}
-                      checked={checked}
-                      disabled={fixed || (!checked && full && !single) || (!checked && blocked !== null)}
-                      hint={fixed ? t.choices.kept : blockedLabel && checked ? formatMessage(t.choices.takenConflict, { reason: blockedLabel }) : (blockedLabel ?? approvalHint)}
-                      hintTone={blocked && checked ? 'warning' : 'muted'}
-                      onSelect={() => {
-                        if (single) setPicks(slot, checked ? [] : [value]);
-                        else setPicks(slot, checked ? picks.filter((pick) => pick !== value) : [...picks, value]);
-                      }}
-                    >
-                      {slot.kind === 'equipment-option' && (
-                        <span className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] gap-x-4 gap-y-1">
-                          {labels.equipmentLines(slot, value, resolved).map((line, index) => (
-                            <span key={index} className="flex items-start gap-1.5 text-xs text-fg-secondary">
-                              <Icon name="package" className="mt-0.5 shrink-0 text-fg-faint" />
-                              {line}
-                            </span>
-                          ))}
-                        </span>
-                      )}
-                    </OptionCard>
-                    {repeatable && checked && !fixed && (
-                      <NumberStepper
-                        value={times}
-                        min={1}
-                        max={Math.min(maxPicksOf(slot, value), times + slot.count - picks.length)}
-                        onChange={(next) => setTimes(slot, picks, value, next)}
-                        label={labels.pick(slot, value, resolved)}
-                        decreaseLabel={t.choices.remove}
-                        increaseLabel={t.choices.add}
-                        format={(n) => formatMessage(t.choices.times, { count: n })}
-                      />
+                  <ChoiceRow
+                    key={value}
+                    role={role}
+                    title={kit && kit.items.length > 0 ? t.choices.equipmentTitle : name}
+                    text={textOf()}
+                    more={terms || undefined}
+                    origin={labels.origin(value)}
+                    picture={weapon ? thingPicture('item', weapon, 'slot-weapon') : picture?.(value)}
+                    checked={state.checked}
+                    disabled={state.disabled}
+                    locked={state.locked}
+                    hint={state.hint}
+                    hintTone={state.conflict ? 'warning' : undefined}
+                    onSelect={() => choose(value)}
+                    info={rules ? { label: formatMessage(t.choices.detailsOf, { name }), open: () => setDetail({ slot, value }) } : undefined}
+                    end={
+                      maxPicksOf(slot, value) > 1 && state.checked && !state.fixed ? (
+                        <NumberStepper
+                          value={times}
+                          min={1}
+                          max={Math.min(maxPicksOf(slot, value), times + slot.count - picks.length)}
+                          onChange={(next) => setTimes(slot, picks, value, next)}
+                          label={name}
+                          decreaseLabel={t.choices.remove}
+                          increaseLabel={t.choices.add}
+                          format={(n) => formatMessage(t.choices.times, { count: n })}
+                        />
+                      ) : undefined
+                    }
+                  >
+                    {kit && kit.items.length > 0 && (
+                      <span className="realm-choice-things" aria-hidden="true">
+                        {kit.items.map((item, index) => (
+                          <Fragment key={index}>{thingPicture('item', 'item' in item ? content.get('item', content.resolve('item', item.item)) : null, 'package')}</Fragment>
+                        ))}
+                      </span>
                     )}
-                    {text && labels.text(text) && (
-                      <button type="button" className="realm-details-link" onClick={() => setDetail({ slot, value })}>
-                        <Icon name="info" />
-                        {dictionary.ui.details}
-                      </button>
-                    )}
-                  </div>
+                  </ChoiceRow>
                 );
               })}
-            </div>
-          </section>
+            </ChoiceList>
+            {others}
+          </>,
         );
       })}
       {detail && detailText && (

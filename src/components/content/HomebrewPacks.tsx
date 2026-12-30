@@ -14,6 +14,7 @@ import { addMaterialPack } from '../../lib/items/materialStore';
 import { materialTexts } from '../../lib/items/materialTexts';
 import type { ContentWorkspace } from './workspace';
 import '../../i18n/parts/library';
+import '../../styles/campaign-setup.css';
 
 export default function HomebrewPacks({ workspace, onAdded }: { workspace: ContentWorkspace; onAdded: () => void }) {
   const t = workspace.dictionary.contentManager.packs;
@@ -37,27 +38,28 @@ export default function HomebrewPacks({ workspace, onAdded }: { workspace: Conte
   return (
     <section className="space-y-3" aria-labelledby="content-packs">
       <div className="space-y-1">
-        <h2 id="content-packs" className="font-serif text-lg font-bold text-heading">
+        <h2 id="content-packs" className="realm-setup-heading">
           {t.heading}
         </h2>
-        <p className="max-w-3xl text-xs text-fg-muted">{t.intro}</p>
+        <p className="realm-setup-note">{t.intro}</p>
       </div>
-      <div className="flex flex-wrap items-start gap-3 rounded-xl border border-line-subtle realm-surface p-4">
-        <Icon name="wrench" className="mt-0.5 shrink-0 text-gold" />
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="font-semibold text-fg">{t.materials}</p>
-          <p className="max-w-3xl text-xs text-fg-secondary">{t.materialsText}</p>
+      <div className="realm-surface realm-setup-rows">
+        <div className="realm-setup-row">
+          <div className="realm-setup-row__words">
+            <p className="realm-setup-name">{t.materials}</p>
+            <p className="realm-setup-hint">{t.materialsText}</p>
+          </div>
+          {missing.length === 0 ? (
+            <span className="inline-flex items-center gap-1 text-xs text-fg-muted">
+              <Icon name="check" />
+              {t.complete}
+            </span>
+          ) : (
+            <Button size="sm" variant="ghost" icon="plus" busy={busy} disabled={busy} onClick={() => void add()}>
+              {missing.length === MATERIAL_PACK.length ? t.add : formatMessage(t.addMissing, { count: missing.length })}
+            </Button>
+          )}
         </div>
-        {missing.length === 0 ? (
-          <span className="inline-flex items-center gap-1 text-xs text-fg-muted">
-            <Icon name="check" />
-            {t.complete}
-          </span>
-        ) : (
-          <Button size="sm" variant="secondary" icon="plus" busy={busy} disabled={busy} onClick={() => void add()}>
-            {missing.length === MATERIAL_PACK.length ? t.add : formatMessage(t.addMissing, { count: missing.length })}
-          </Button>
-        )}
       </div>
     </section>
   );

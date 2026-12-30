@@ -68,6 +68,9 @@ export function useSearchModule(): (module: ModuleId) => boolean {
   return (module) => !result.active || result.modules.has(module);
 }
 
+/** Whether a search narrows the sheet right now */
+export const useSearching = (): boolean => useContext(SheetSearchContext).result.active;
+
 /** Alias for one entry, to render under its name */
 export function useSearchAlias(): (id: string) => string | null {
   const { result } = useContext(SheetSearchContext);

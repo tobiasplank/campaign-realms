@@ -13,10 +13,10 @@ import { useCallback, useEffect, useState } from 'react';
 import ActionMenu from '../../base/ActionMenu';
 import Button from '../../base/Button';
 import Dialog from '../../base/Dialog';
-import Icon from '../../base/Icon';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/assistant';
 import '../../../i18n/parts/base';
+import '../../../styles/campaign-setup.css';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { isMadeUpFor } from '../../../lib/api/loadAgain';
 import { changeAssistant, fetchAssistantStatus, type AssistantAction, type AssistantStatus } from '../../../lib/campaign/assistant';
@@ -117,26 +117,25 @@ export default function AssistantConsent({ lang, userId, campaignId, members }: 
   const others = status.missing.filter((id) => id !== userId);
 
   return (
-    <section className="realm-frame mb-6 flex flex-wrap items-start gap-3 p-5" data-drawing="2" aria-labelledby="assistant-consent">
-      <Icon name="info" className="mt-0.5 text-accent" />
+    <section className="realm-surface mb-6 flex flex-wrap items-center gap-x-6 gap-y-3 p-5" aria-labelledby="assistant-consent">
       <div className="min-w-0 grow basis-60 space-y-1">
-        <h2 id="assistant-consent" className="font-serif text-base font-semibold text-heading">
+        <h2 id="assistant-consent" className="realm-setup-heading">
           {labels.title}
         </h2>
         <p className="text-sm text-fg-secondary">{agreed ? labels.agreed : labels.requested}</p>
         {agreed && <p className="text-xs text-fg-muted">{formatMessage(labels.waiting, { names: namesOf(others, members, labels, lang) })}</p>}
         {agreed && (
-          <a href="/assistant" className="inline-block text-xs font-medium text-accent hover:underline">
+          <a href="/assistant" className="realm-details-link inline-block">
             {labels.setupLink}
           </a>
         )}
       </div>
       {agreed ? (
-        <Button variant="secondary" size="sm" disabled={busy} busy={saving} onClick={() => void act('withdraw', labels.withdrawn)}>
+        <Button variant="ghost" size="sm" disabled={busy} busy={saving} onClick={() => void act('withdraw', labels.withdrawn)}>
           {labels.withdraw}
         </Button>
       ) : (
-        <Button variant="primary" size="sm" onClick={() => setOpen(true)}>
+        <Button variant="primary" onClick={() => setOpen(true)}>
           {labels.read}
         </Button>
       )}

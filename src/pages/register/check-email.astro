@@ -4,51 +4,51 @@
  * confirmation mail and sends it again on request (phase 13).
  */
 import AuthLayout from '../../layouts/AuthLayout.astro';
-import IconBadge from '../../components/base/IconBadge.astro';
+import SignUpSteps from '../../components/auth/SignUpSteps.astro';
 import Heading from '../../components/base/Heading.astro';
 import Input from '../../components/base/Input.astro';
 import Button from '../../components/base/Button.astro';
 import Link from '../../components/base/Link.astro';
 import Icon from '../../components/base/Icon.astro';
 import { safeRedirectPath } from '../../lib/http';
+import '../../styles/auth.css';
 const { t } = Astro.locals;
 
 const redirect = safeRedirectPath(Astro.url.searchParams.get('redirect'));
+// The address stands out; the sentence stays one text
+const [beforeAddress, afterAddress = ''] = t('auth.confirm.sentTo', { email: '\0' }).split('\0');
 const strings = {
   sent: t('auth.confirm.resent'),
   failed: t('auth.errors.unknownError'),
 };
 ---
 
-<AuthLayout title={t('auth.confirm.title')}>
-  <div class="space-y-5" data-check-email data-redirect={redirect} data-strings={JSON.stringify(strings)}>
-    <div class="flex flex-col items-center gap-3 text-center">
-      <IconBadge icon="mail-check" tone="accent" />
-      <Heading tagName="h1" tagSize="h3" class="!mb-0">{t('auth.confirm.title')}</Heading>
-      <p class="text-sm text-fg-secondary" data-known-email hidden>
-        {t('auth.confirm.sentTo')} <strong class="text-fg" data-email-label></strong>
-      </p>
-      <p class="text-sm text-fg-secondary">{t('auth.confirm.text')}</p>
-    </div>
-    <form class="space-y-3" data-resend-form>
-      <div data-email-field>
+<AuthLayout title={t('auth.confirm.title')} scene="mail" back="/login">
+  <SignUpSteps current="mail" />
+  <div data-check-email data-redirect={redirect} data-strings={JSON.stringify(strings)}>
+    <Heading tagName="h1">{t('auth.confirm.title')}</Heading>
+    <p class="realm-auth__lead" data-known-email hidden>{beforeAddress}<strong class="break-words" data-email-label></strong>{afterAddress}</p>
+    <p class="realm-auth__lead" data-unknown-email>{t('auth.confirm.text')}</p>
+    <ul class="realm-surface realm-list-rule mt-5 px-4">
+      <li class="flex items-center gap-3 py-3"><Icon name="clock" class="shrink-0 text-xl text-fg-secondary" />{t('auth.confirm.validFor')}</li>
+      <li class="flex items-center gap-3 py-3"><Icon name="search" class="shrink-0 text-xl text-fg-secondary" />{t('auth.confirm.spam')}</li>
+    </ul>
+    <form data-resend-form>
+      <div data-email-field class="mt-5">
         <Input label={t('auth.register.emailLabel')} name="email" type="email" autocomplete="email" required={true} />
       </div>
-      <Button type="submit" variant="secondary" class="w-full" loadingLabel={t('auth.confirm.resending')}>
-        <Icon name="mail" />
-        {t('auth.confirm.resend')}
-      </Button>
-      <p class="text-2xs text-fg-muted">{t('auth.confirm.hint')}</p>
+      <div class="realm-auth__ways !mt-3">
+        <Button type="submit" variant="ghost" loadingLabel={t('auth.confirm.resending')}>{t('auth.confirm.resend')}</Button>
+        <Link href="/register" data-other-address hidden>{t('auth.confirm.otherAddress')}</Link>
+        <Link href={`/login?redirect=${encodeURIComponent(redirect)}`}>{t('auth.confirm.backToLogin')}</Link>
+      </div>
     </form>
-    <div class="space-y-1 text-center">
-      <p class="text-sm text-fg-secondary">{t('auth.confirm.haveAccount')}</p>
-      <Link href={`/login?redirect=${encodeURIComponent(redirect)}`} variant="ghost" size="sm">{t('auth.confirm.backToLogin')}</Link>
-    </div>
+    <p class="realm-auth__note mt-2 text-center">{t('auth.confirm.haveAccount')}</p>
   </div>
 </AuthLayout>
 
 <script>
-    import { apiFetch } from '../../lib/api/request';
+  import { apiFetch } from '../../lib/api/request';
   import { pendingEmail } from '../../lib/auth/pendingEmail';
   import { showToast } from '../../lib/ui/toast';
   import { setButtonBusy } from '../../lib/ui/button';
@@ -66,6 +66,15 @@ const strings = {
       const label = root.querySelector<HTMLElement>('[data-email-label]');
       if (label) label.textContent = known;
       root.querySelector<HTMLElement>('[data-known-email]')?.removeAttribute('hidden');
+      root.querySelector<HTMLElement>('[data-unknown-email]')?.setAttribute('hidden', '');
+      const other = root.querySelector<HTMLElement>('[data-other-address]');
+      other?.removeAttribute('hidden');
+      // Back in the history the form still holds the name and the invite
+      other?.addEventListener('click', (event) => {
+        if (!document.referrer.startsWith(`${window.location.origin}/register`) || history.length < 2) return;
+        event.preventDefault();
+        history.back();
+      });
     }
     form.addEventListener('submit', async (event) => {
       event.preventDefault();

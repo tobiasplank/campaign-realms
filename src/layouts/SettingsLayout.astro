@@ -1,0 +1,68 @@
+---
+/**
+ * Pages of the account settings (redesign, stage 4): on wide windows the areas
+ * stand on the left and the area is a title of its own, on phones the areas
+ * are a page (pages/settings/index.astro) and an arrow leads back to it.
+ *
+ * Slots: the default one, and `side` for a second column on wide windows.
+ */
+import PictureLayout from './PictureLayout.astro';
+import Icon from '../components/base/Icon.astro';
+import { SETTINGS_AREAS, SETTINGS_PATH, type SettingsArea } from '../lib/ui/settingsAreas';
+import '../styles/settings.css';
+
+interface Props {
+  /** None: the list of the areas */
+  area?: SettingsArea;
+  /** A page inside the area, e.g. to change the password */
+  title?: string;
+  intro?: string;
+  /** The content takes the whole width */
+  wide?: boolean;
+}
+
+const { area, title, intro, wide = false } = Astro.props;
+const { t } = Astro.locals;
+const heading = t('settings.title');
+const areaName = area && t(`settings.areas.${area}.name`);
+const name = title ?? areaName;
+const above = title ? SETTINGS_AREAS.find((entry) => entry.key === area) : undefined;
+const back = !area
+  ? { href: '/dashboard', label: t('ui.back') }
+  : above
+    ? { href: above.href, label: t('ui.backTo', { page: areaName ?? '' }), up: true }
+    : { href: SETTINGS_PATH, label: t('ui.backTo', { page: heading }), up: true };
+---
+
+<PictureLayout title={heading} tabTitle={name} phoneTitle={name} picture="place-writing-desk" back={back} closeHref="/dashboard">
+  <slot name="head" slot="head" />
+  <div class="realm-settings" data-list={!area || undefined}>
+    <nav class="realm-settings__nav" aria-label={t('settings.nav')}>
+      <ul class="realm-surface realm-list-rule">
+        {SETTINGS_AREAS.map(({ key, href, icon }) => (
+          <li>
+            <a href={href} class="realm-settings__area" aria-current={key === area ? (title ? 'true' : 'page') : undefined}>
+              <Icon name={icon} size="1.5rem" />
+              <span class="min-w-0 flex-1">
+                <span class:list={['realm-settings__name', { 'realm-chosen': key === area }]}>{t(`settings.areas.${key}.name`)}</span>
+                <span class="realm-settings__hint">{t(`settings.areas.${key}.hint`)}</span>
+              </span>
+              <Icon name="chevron-right" size="1.25rem" class="realm-settings__go" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+    {area && (
+      <div class="realm-settings__page" data-wide={wide || undefined}>
+        <div class="realm-settings__head">
+          <h2>{name}</h2>
+          {intro && <p>{intro}</p>}
+        </div>
+        <div class="realm-settings__main"><slot /></div>
+        {Astro.slots.has('side') && <div class="realm-settings__side"><slot name="side" /></div>}
+      </div>
+    )}
+    {!area && <slot />}
+  </div>
+</PictureLayout>

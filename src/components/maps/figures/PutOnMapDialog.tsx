@@ -108,8 +108,8 @@ export default function PutOnMapDialog({ lang, campaignId, publicId, userId, ide
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>{t.cancel}</Button>
-          <Button variant="primary" icon="map" disabled={!chosen} onClick={go}>
+          <Button variant="ghost" onClick={onClose}>{t.cancel}</Button>
+          <Button variant="primary" disabled={!chosen} onClick={go}>
             {t.next}
           </Button>
         </>
@@ -118,7 +118,7 @@ export default function PutOnMapDialog({ lang, campaignId, publicId, userId, ide
       {failed || keysFailed ? (
         <Alert tone="danger">{t.loadFailed}</Alert>
       ) : !choices ? (
-        <p className="flex min-h-6 items-center gap-2 text-sm text-fg-muted" role="status">
+        <p className="flex min-h-6 items-center gap-2 text-sm text-fg-secondary" role="status">
           {waiting && (
             <>
               <Icon name="loader" className="animate-spin text-accent" />
@@ -131,24 +131,24 @@ export default function PutOnMapDialog({ lang, campaignId, publicId, userId, ide
       ) : (
         <div className="space-y-5">
           <fieldset className="min-w-0">
-            <legend className="mb-2 text-sm font-semibold text-fg-secondary">{t.map}</legend>
-            <div className="realm-map-choices">
+            <legend className="mb-2 text-sm font-semibold text-fg">{t.map}</legend>
+            <div className="realm-map-choices realm-surface realm-list-rule">
               {choices.map((map) => (
                 <label key={map.open.id} className="realm-map-choice" data-disabled={map.figures ? undefined : ''}>
                   <input type="radio" name="fight-map" className="sr-only" checked={chosen?.open.id === map.open.id} disabled={!map.figures} onChange={() => setPicked(map.open.id)} />
                   <MapPreview scene={map.scene} rim={2} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-fg">{map.title}</span>
+                    <span className="block font-serif text-lg font-semibold text-heading wrap-anywhere">{map.title}</span>
                     <span className="block text-xs text-fg-secondary">{lineOf(map)}</span>
                   </span>
-                  {chosen?.open.id === map.open.id && <Icon name="check" className="shrink-0 text-accent" />}
+                  <span className="realm-map-choice__circle" aria-hidden="true" />
                 </label>
               ))}
             </div>
           </fieldset>
           {chosen && (
             <div className="space-y-2">
-              <p className="text-sm font-semibold text-fg-secondary">{t.who}</p>
+              <p className="text-sm font-semibold text-fg">{t.who}</p>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 {joining.length > 0 && (
                   <ul className="realm-fight-faces">
@@ -164,7 +164,7 @@ export default function PutOnMapDialog({ lang, campaignId, publicId, userId, ide
               </div>
             </div>
           )}
-          {chosen?.lineup.foes.some((who) => !who.hidden) && <Toggle label={t.hidden} description={t.hiddenHint} checked={hidden} onChange={setHidden} />}
+          {chosen?.lineup.foes.some((who) => !who.hidden) && <Toggle className="realm-surface px-4 py-3" label={t.hidden} description={t.hiddenHint} checked={hidden} onChange={setHidden} />}
         </div>
       )}
     </Dialog>

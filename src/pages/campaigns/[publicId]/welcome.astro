@@ -4,17 +4,13 @@
  * character, bring one, or continue without. A choice, never a requirement;
  * members can come back at any time.
  */
-import { CAMPAIGN_IMAGE_USES, cropFrameStyleAttribute, parseImageCrops } from '../../../lib/images/crop';
 import { toAssetProxyUrl } from '../../../lib/assets';
-import WizardLayout from '../../../layouts/WizardLayout.astro';
+import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
 import Action from '../../../components/base/Action.astro';
-import Heading from '../../../components/base/Heading.astro';
-import IconBadge from '../../../components/base/IconBadge.astro';
-import Icon from '../../../components/base/Icon.astro';
 import Artwork from '../../../components/base/Artwork';
 import { campaignBanner } from '../../../lib/art';
+import CampaignHeadPicture from '../../../components/campaign/workspace/CampaignHeadPicture';
 import BringCharacter from '../../../components/campaign/welcome/BringCharacter';
-import BackLink from '../../../components/base/BackLink.astro';
 import Unread from '../../../components/base/Unread.astro';
 import { unreadPage } from '../../../lib/api/unread';
 import { pageRead } from '../../../lib/characters/pages';
@@ -22,12 +18,15 @@ import { characterPage, loadOwnCharacters } from '../../../lib/characters/server
 import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
 import { NEW_CHARACTER_PATH, PREMADE_CHARACTERS_PATH } from '../../../lib/characters/paths';
 import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
-import { toCampaignRole } from '../../../lib/campaign/roles';
-import { canBringCharacters } from '../../../lib/rbac';
+import { campaignApprovalMode } from '../../../lib/campaign/approvalMode';
+import { parseCampaignModules } from '../../../lib/campaign/modules';
+import { campaignRoleOf } from '../../../lib/campaign/roles';
+import { canBringCharacters, isCampaignDm } from '../../../lib/rbac';
 import { parseCharacterRules } from '../../../lib/campaign/rules';
+import { formatMessage } from '../../../lib/ui/format';
 import { resolveLocale } from '../../../i18n';
-import '../../../styles/play.css';
 import '../../../styles/campaign.css';
+import '../../../styles/campaign-setup.css';
 const { t } = Astro.locals;
 
 const page = await characterPage(Astro);
@@ -37,7 +36,7 @@ const publicId = Astro.params.publicId?.toLowerCase();
 if (!isPublicId(publicId)) return Astro.redirect('/dashboard');
 
 // RLS: only members see the campaign.
-const { data: campaign, error: campaignError } = await page.supabase.from('campaigns').select('id, public_id, title, description, thumbnail_url, thumbnail_crops, fallback_banner, character_rules').eq('public_id', publicId).maybeSingle();
+const { data: campaign, error: campaignError } = await page.supabase.from('campaigns').select('id, public_id, owner_id, title, description, languages, modules, module_settings, thumbnail_url, fallback_banner, character_rules').eq('public_id', publicId).maybeSingle();
 if (campaignError) return unreadPage(Astro, campaignError);
 if (!campaign) return Astro.redirect('/dashboard');
 const { data: member, error: memberError } = await page.supabase
@@ -47,7 +46,7 @@ const { data: member, error: memberError } = await page.supabase
   .eq('user_id', page.userId)
   .maybeSingle();
 if (memberError) return unreadPage(Astro, memberError);
-const role = toCampaignRole(member?.role);
+const role = member ? campaignRoleOf(campaign.owner_id, page.userId, member.role) : null;
 if (!role) return Astro.redirect('/dashboard');
 
 const canBring = canBringCharacters(role);
@@ -55,71 +54,64 @@ const own = await pageRead(Astro, async () => (canBring ? await loadOwnCharacter
 const link = { id: campaign.id, publicId: campaign.public_id, title: campaign.title };
 const locale = Astro.locals.locale || resolveLocale(Astro);
 const home = campaignPath(campaign.public_id);
-/** Without a cover the strip shows the campaign's painted banner */
-const banner = campaign.thumbnail_url ? null : campaignBanner(campaign.fallback_banner);
+const cover = toAssetProxyUrl(campaign.thumbnail_url);
+// What waits for approval: characters of DM roles never do (src/lib/characters/approvalNeed.ts)
+const arrival = isCampaignDm(role) ? 'text' : campaignApprovalMode(campaign.module_settings) === 'always' ? 'textApproval' : 'textRules';
+const createHref = `${NEW_CHARACTER_PATH}?campaign=${campaign.public_id}`;
+const premadeHref = `${PREMADE_CHARACTERS_PATH}?campaign=${campaign.public_id}`;
+const layoutCampaign = { id: campaign.id, public_id: campaign.public_id, title: campaign.title, languages: campaign.languages, modules: parseCampaignModules(campaign.modules) };
 ---
 
-<WizardLayout title={`${t('campaignWelcome.pageTitle')} | ${campaign.title}`}>
-  <div class="max-w-4xl mx-auto w-full space-y-6">
-    <!-- Back to where the member came from (campaign page, players page); the campaign when opened directly -->
-    <BackLink fallback={home} fallbackName={campaign.title} />
-    <!-- Cover, title and premise first: the campaign itself greets the new member (feedback 2.1). -->
-    <header class="relative overflow-hidden rounded-2xl border border-line bg-surface-sunken">
-      <!-- The image strip keeps the 8:1 banner crop; the title sits below it -->
-      <div class="relative w-full">
-        <div class="relative w-full aspect-[8/1] overflow-hidden">
-          {campaign.thumbnail_url ? (
-            <img src={toAssetProxyUrl(campaign.thumbnail_url) ?? ''} alt="" style={cropFrameStyleAttribute(parseImageCrops(campaign.thumbnail_crops, CAMPAIGN_IMAGE_USES).banner)} />
-          ) : banner ? (
-            <Artwork id={banner} sizes="(min-width: 64rem) 64rem, 100vw" eager className="realm-campaign-fallback" />
-          ) : (
-            <div class="absolute inset-0 realm-cover-placeholder flex items-center justify-end px-8 text-fg-faint">
-              <Icon name="emblem-castle" size={32} />
-            </div>
-          )}
-          <div class="absolute inset-0 realm-cover-shade pointer-events-none" />
-        </div>
-        <div class="relative px-6 sm:px-8 py-5 space-y-1">
-          <p class="text-xs font-semibold uppercase tracking-wider text-gold">{t('campaignWelcome.eyebrow')}</p>
-          <Heading tagName="h1" tagSize="h1" class="!mb-0 break-words">{campaign.title}</Heading>
-        </div>
+<CampaignAreaLayout campaign={layoutCampaign} userRole={role} locale={locale} title={t('campaignWelcome.pageTitle')} width="wide">
+  <CampaignHeadPicture cover={cover} banner={campaignBanner(campaign.fallback_banner)} />
+  <div class="realm-welcome">
+    <header class="realm-module-header realm-on-picture">
+      <div class="min-w-0 max-w-5xl space-y-2">
+        <h1 class="realm-module-header__title">
+          <span class="realm-welcome__short">{t('campaignWelcome.pageTitle')}</span>
+          <span class="realm-welcome__long">{formatMessage(t('campaignWelcome.title'), { campaign: campaign.title })}</span>
+        </h1>
+        <p class="realm-welcome__short text-fg">{campaign.title}</p>
+        {campaign.description && <p class="realm-welcome__premise max-w-3xl">{campaign.description}</p>}
+        {canBring && <p class="text-fg">{t('campaignWelcome.text')}</p>}
       </div>
-      {campaign.description && (
-        <div class="px-6 sm:px-8 py-5 border-t border-line-subtle">
-          <p class="text-sm text-fg-secondary leading-relaxed whitespace-pre-line max-w-3xl">{campaign.description}</p>
-        </div>
-      )}
     </header>
 
-    <p class="text-sm text-fg-muted">{canBring ? t('campaignWelcome.text') : t('campaignWelcome.guest')}</p>
+    {canBring ? (
+      <>
+        <div class="realm-welcome__ways">
+          <section class="realm-welcome__new" aria-labelledby="welcome-new">
+            <Artwork id="class-ranger" sizes="12rem" className="realm-welcome__picture" />
+            <h2 id="welcome-new" class="realm-setup-heading">{t('campaignWelcome.create.title')}</h2>
+            <div class="realm-welcome__words">
+              <p class="realm-setup-note">{t(`campaignWelcome.create.${arrival}`)}</p>
+              <Action href={createHref} label={t('campaignWelcome.create.action')} />
+              <Action href={premadeHref} variant="ghost" class="realm-welcome__text-link" label={t('campaignWelcome.create.premade')} />
+            </div>
+          </section>
 
-    {canBring && (
-      <div class="grid gap-4 md:grid-cols-2">
-        <section class="p-5 rounded-xl border border-line realm-surface space-y-3">
-          <IconBadge icon="user-plus" />
-          <h2 class="font-serif font-bold text-heading">{t('campaignWelcome.create.title')}</h2>
-          <p class="text-xs text-fg-muted">{t('campaignWelcome.create.text')}</p>
-          <div class="flex flex-wrap gap-2">
-            <Action href={`${NEW_CHARACTER_PATH}?campaign=${campaign.public_id}`} variant="primary" size="sm" icon="plus" label={t('campaignWelcome.create.action')} />
-            <Action href={`${PREMADE_CHARACTERS_PATH}?campaign=${campaign.public_id}`} variant="secondary" size="sm" icon="user-check" label={t('campaignWelcome.create.premade')} />
-          </div>
-        </section>
+          <section class="space-y-3" aria-labelledby="welcome-bring">
+            <h2 id="welcome-bring" class="realm-setup-heading">{t('campaignWelcome.bring.title')}</h2>
+            {own ? <BringCharacter client:only="react" lang={locale} userId={page.userId} campaign={link} rules={parseCharacterRules(campaign.character_rules)} records={own.value} /> : <Unread title={t('unread.characters')} />}
+          </section>
 
-        <section class="p-5 rounded-xl border border-line realm-surface space-y-3">
-          <IconBadge icon="users" />
-          <h2 class="font-serif font-bold text-heading">{t('campaignWelcome.bring.title')}</h2>
-          <p class="text-xs text-fg-muted">{t('campaignWelcome.bring.text')}</p>
-          {own ? <BringCharacter client:only="react" lang={locale} userId={page.userId} campaign={link} rules={parseCharacterRules(campaign.character_rules)} records={own.value} /> : <Unread title={t('unread.characters')} />}
-        </section>
-      </div>
+          <section class="realm-welcome__long space-y-3" aria-labelledby="welcome-later">
+            <h2 id="welcome-later" class="realm-setup-heading">{t('campaignWelcome.later.title')}</h2>
+            <p class="realm-setup-note">{t('campaignWelcome.later.text')}</p>
+            <Action href={home} variant="ghost" class="realm-welcome__text-link" label={t('campaignWelcome.later.action')} />
+          </section>
+        </div>
+
+        <div class="realm-welcome__short realm-welcome__later">
+          <Action href={home} variant="ghost" label={t('campaignWelcome.later.short')} />
+        </div>
+      </>
+    ) : (
+      <section class="realm-welcome__guest" aria-labelledby="welcome-guest">
+        <h2 id="welcome-guest" class="realm-setup-heading">{t('campaignWelcome.guestTitle')}</h2>
+        <p class="text-fg-secondary">{t('campaignWelcome.guest')}</p>
+        <Action href={home} label={t('campaignWelcome.later.action')} />
+      </section>
     )}
-
-    <section class="flex flex-wrap items-center justify-between gap-4 p-5 rounded-xl border border-line-subtle bg-surface-sunken">
-      <div class="space-y-1">
-        <h2 class="font-serif font-bold text-heading">{t('campaignWelcome.later.title')}</h2>
-        <p class="text-xs text-fg-muted max-w-xl">{t('campaignWelcome.later.text')}</p>
-      </div>
-      <Action href={home} variant="secondary" size="sm" icon="arrow-right" label={t('campaignWelcome.later.action')} />
-    </section>
   </div>
-</WizardLayout>
+</CampaignAreaLayout>

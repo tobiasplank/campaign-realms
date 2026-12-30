@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Alert from '../base/Alert';
 import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
-import { fieldLabel } from './fieldLabels';
+import { fieldLabel, weightText } from './fieldLabels';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/library';
 import type { CampaignKeys } from '../../lib/campaign/keys';
@@ -87,7 +87,7 @@ export default function HistoryPanel({ campaignId, handle, current, keys, identi
     }
   };
 
-  const valueText = (value: FieldValue | undefined, path: FieldPath) => wearerCount(value, path) ?? (fieldText(value, locale) || t.emptyValue);
+  const valueText = (value: FieldValue | undefined, path: FieldPath) => wearerCount(value, path) ?? weightText(value, path, locale) ?? (fieldText(value, locale) || t.emptyValue);
 
   return (
     <section className="space-y-3 rounded-xl border border-line-subtle realm-surface p-4" aria-label={t.open}>

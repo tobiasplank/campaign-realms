@@ -14,6 +14,7 @@ describe('notifications', () => {
       expect(notificationHref(kind, 'y73hj5bsbn', 'c0ffee1234')).toMatch(/^\/(campaigns\/y73hj5bsbn|characters\/c0ffee1234)/);
     }
     expect(notificationHref('character_submitted', 'y73hj5bsbn', 'c0ffee1234')).toBe('/campaigns/y73hj5bsbn/characters/c0ffee1234');
+    expect(notificationHref('proposal_received', 'y73hj5bsbn', 'c0ffee1234')).toBe('/characters/c0ffee1234#proposal');
     expect(notificationHref('proposal_answered', 'y73hj5bsbn', 'c0ffee1234')).toBe('/campaigns/y73hj5bsbn/characters/c0ffee1234#proposal');
     expect(notificationHref('checkpoint_missed', 'y73hj5bsbn', 'c0ffee1234')).toBe('/characters/c0ffee1234/checkpoints');
     expect(notificationHref('character_approved', 'y73hj5bsbn', 'c0ffee1234')).toBe('/characters/c0ffee1234');
@@ -78,6 +79,6 @@ describe('confirmation links', () => {
     expect(isNotice('emailChanged')).toBe(true);
     expect(isNotice('toString')).toBe(false);
     expect(withNotice('/dashboard', 'emailChanged')).toBe('/dashboard?notice=emailChanged');
-    expect(withNotice('/join/x?a=1', 'emailChangePartial')).toBe('/join/x?a=1&notice=emailChangePartial');
+    expect(withNotice('/join/x?a=1', 'emailChanged')).toBe('/join/x?a=1&notice=emailChanged');
   });
 });

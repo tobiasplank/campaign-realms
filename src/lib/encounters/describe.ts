@@ -42,6 +42,10 @@ export interface EventLine {
 /** The lines, and the few words the fight's own views share with them */
 export type FightLineTexts = TranslationDictionary['fightLines'] & Pick<TranslationDictionary['cockpitChat']['encounter'], 'someone' | 'factions'>;
 
+/** What hit points gain or lose; nothing changed is a plain 0 */
+export const changeBadge = (amount: number, gain: boolean): NonNullable<EventLine['badge']> =>
+  amount === 0 ? { value: '0', tone: 'neutral' } : gain ? { value: `+${amount}`, tone: 'heal' } : { value: `−${amount}`, tone: 'damage' };
+
 /** `you`: the reader's own character, when exactly one takes part (`fightReader`); lines about it say "you" (`[I18N-7]`) */
 export function describeEncounter(
   events: readonly EncounterEvent[],
@@ -140,7 +144,7 @@ export function describeEncounter(
       case 'hide':
         return action('info', event.pid);
       case 'pchp':
-        return action(event.change === 'damage' ? 'damage' : 'heal', event.pid, undefined, { value: event.change === 'damage' ? `−${event.amount}` : `+${event.amount}`, tone: event.change === 'damage' ? 'damage' : 'heal' });
+        return action(event.change === 'damage' ? 'damage' : 'heal', event.pid, undefined, changeBadge(event.amount, event.change !== 'damage'));
       case 'pcset':
         return action('heal', event.pid, undefined, { value: String(event.hp), tone: 'neutral' });
       case 'pcundo':
@@ -169,7 +173,7 @@ export function describeEncounter(
         if (!record) return action('info');
         const none = event.outcome === 'miss' || event.outcome === 'none';
         const healing = record.kind === 'effect' && record.heals;
-        return action(none ? 'info' : healing ? 'heal' : 'damage', record.pid, record.target, none ? { value: outcomes[event.outcome] ?? event.outcome, tone: 'miss' } : { value: healing ? `+${event.amount}` : `−${event.amount}`, tone: healing ? 'heal' : 'damage' });
+        return action(none ? 'info' : healing ? 'heal' : 'damage', record.pid, record.target, none ? { value: outcomes[event.outcome] ?? event.outcome, tone: 'miss' } : changeBadge(event.amount, healing === true));
       }
       case 'dmg': {
         const record = recordOf(event.attack, event.target);
@@ -298,7 +302,8 @@ export function describeEncounter(
       }
       case 'reroll': {
         const entry = recordOf(event.attack, event.target)?.rerolls?.find((item) => item.pid === event.pid);
-        return entry ? say(t.reroll, { name: event.pid }, { old: entry.old, die: entry.die, kept: entry.keep === 'new' ? entry.die : entry.old }) : null;
+        if (entry && event.keep === 'open') return say(t.rerollOpen, { name: event.pid }, { old: entry.old, die: entry.die });
+        return entry ? say(t.reroll, { name: event.pid }, { old: entry.old, die: entry.die, kept: event.keep === 'new' ? entry.die : entry.old }) : null;
       }
       case 'cond':
         return say(event.on ? t.conditionOn : t.conditionOff, { name: event.pid }, { condition: conditions[event.condition] ?? event.condition });

@@ -179,7 +179,7 @@ export default function ShopCart(props: ShopCartProps) {
 
   const roll = (key: string, itemName: string) => {
     if (!sheet || tried.includes(key)) return;
-    const entry = roller.d20('check', formatMessage(t.haggleLabel, { item: itemName }), sheet.skills.persuasion.bonus, 'cha');
+    const entry = roller.d20('check', formatMessage(t.haggleLabel, { item: itemName }), sheet.skills.persuasion.bonus, 'cha', undefined, { booked: true });
     if (!entry) return;
     const next = [...tried, key];
     setTried(next);

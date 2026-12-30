@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "encounters": "patch" },
+  "summary": "Load the texts of the spells tab and the explanations of the sheet only where they are shown"
+}

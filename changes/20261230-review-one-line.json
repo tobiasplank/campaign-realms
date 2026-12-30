@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "players": "patch" },
+  "summary": "See one line instead of two boxes on an approved character, and remove it from the campaign through its menu"
+}

@@ -9,9 +9,12 @@ import { isObject, isUuid } from '../../lib/validate';
 const UUID_LENGTH = 36;
 const tableTarget = (campaignId: string) => `table-album:${campaignId}`;
 
+/** Pictures without an album stand on a shelf of their own */
+export const LOOSE = 'loose';
+
 export const openedAlbum = (): string | null => {
   const state: unknown = window.history.state;
-  return isObject(state) && isUuid(state.pictureAlbum) ? state.pictureAlbum : null;
+  return isObject(state) && (state.pictureAlbum === LOOSE || isUuid(state.pictureAlbum)) ? state.pictureAlbum : null;
 };
 
 /** `push`: the way back leads to what was open before */

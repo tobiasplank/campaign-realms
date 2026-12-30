@@ -18,14 +18,14 @@ const VAULT = need('PERF_VAULT');
 const { large } = readState();
 const app = await openApp();
 const runtime = installRuntime(app.version);
-const [identityLib, memory, keysLib, client, sharing, wiki, quests, inventory, kdf, encounters, state, fightLog, conceal, report, currency, conditions, carried, rulesContent, derive, choices, shared] = await Promise.all(
+const [identityLib, vaultLib, memory, keysLib, client, sharing, wiki, quests, inventory, kdf, encounters, state, fightLog, conceal, report, currency, conditions, carried, rulesContent, derive, choices, shared] = await Promise.all(
   [
-    'src/lib/crypto/identity.ts', 'src/lib/crypto/memoryStore.ts', 'src/lib/campaign/keys.ts', 'src/lib/characters/client.ts', 'src/lib/characters/sharing.ts', 'src/lib/wiki/store.ts', 'src/lib/quests/index.ts',
+    'src/lib/crypto/identity.ts', 'src/lib/crypto/vaultActions.ts', 'src/lib/crypto/memoryStore.ts', 'src/lib/campaign/keys.ts', 'src/lib/characters/client.ts', 'src/lib/characters/sharing.ts', 'src/lib/wiki/store.ts', 'src/lib/quests/index.ts',
     'src/lib/campaign/inventoryStore.ts', 'src/lib/crypto/vaultKdf.ts', 'src/lib/encounters/client.ts', 'src/lib/encounters/state.ts', 'src/lib/encounters/fightLog.ts', 'src/lib/encounters/conceal.ts', 'src/lib/encounters/report.ts',
     'src/lib/campaign/currency.ts', 'src/lib/items/conditions.ts', 'src/lib/items/carried.ts', 'src/lib/rules/srd521/content.ts', 'src/lib/rules/srd521/derive.ts', 'src/lib/rules/srd521/choices.ts', 'src/lib/api/shared.ts',
   ].map(app.load),
 );
-const { act } = createMembers({ runtime, identityLib, memory, keysLib, password: PASSWORD, vault: VAULT });
+const { act } = createMembers({ runtime, identityLib, vaultLib, memory, keysLib, password: PASSWORD, vault: VAULT });
 
 const rows = [];
 /** Runs `work` until the numbers are steady and keeps the median and the worst */

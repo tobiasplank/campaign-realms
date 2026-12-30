@@ -21,6 +21,8 @@ export interface RollEntry {
   source: string;
   /** What was rolled (skill, weapon, formula), already localized */
   label: string;
+  /** What it is among several rolls of the same thing (the damage type), already localized */
+  part?: string;
   formula: string;
   mode: RollMode;
   /** Every die rolled; with advantage or disadvantage both d20 */
@@ -43,6 +45,7 @@ const isEntry = (value: unknown): value is RollEntry => {
     (ROLL_KINDS as readonly unknown[]).includes(entry.kind) &&
     typeof entry.source === 'string' &&
     typeof entry.label === 'string' &&
+    (entry.part === undefined || typeof entry.part === 'string') &&
     typeof entry.formula === 'string' &&
     (entry.mode === 'normal' || entry.mode === 'advantage' || entry.mode === 'disadvantage') &&
     Array.isArray(entry.dice) &&

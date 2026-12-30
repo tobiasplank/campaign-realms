@@ -2,26 +2,23 @@
  * The short three-dot menu of a character or NPC in the rosters (players
  * page and dashboard; plan 20261221_plan_next_stage/04, FB-18): role in the
  * party, parties, inactive, pass on or convert. The entries with more than
- * one answer open a panel under the row; opening the sheet is a click on the
- * row itself.
+ * one answer open a window; opening the sheet is a click on the row itself.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { later } from '../../base/Later';
-import Button from '../../base/Button';
-import OptionCard from '../../base/OptionCard';
+import ChoiceRows from '../../base/ChoiceRows';
+import Dialog from '../../base/Dialog';
 import type { ActionMenuItem } from '../../base/ActionMenu';
-import type { IconName } from '../../base/Icon';
-import { changeReserve } from '../../character/changeReserve';
 import type { ConvertTarget } from '../../character/ConvertToNpcDialog';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/campaign';
 import '../../../i18n/parts/characters';
-import '../../../i18n/parts/toNpc';
 import '../../../i18n/parts/players';
 import type { Identity } from '../../../lib/crypto/identity';
 import { partiesOf } from '../../../lib/campaign/parties';
 import { changeRoster, isCharacterInactive, type Roster } from '../../../lib/campaign/roster';
 import { changePartyRole, partyRoles, type PartyRole, type PartyRoleChoice } from '../../../lib/campaign/partyRoles';
+import { campaignCharacterEditPath, characterEditPath } from '../../../lib/characters/paths';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import { PartyAssign } from '../workspace/CampaignParties';
@@ -64,31 +61,20 @@ interface CharacterMenuOptions {
   dictionary: TranslationDictionary;
 }
 
-type PanelKind = 'role' | 'parties' | 'pass';
+type WindowKind = 'role' | 'parties' | 'pass';
 
 export interface CharacterMenu {
-  /** `partyId`: the party whose row shows the menu; without one the role panel lists every party of the character */
-  items: (rowKey: string, character: MenuCharacter, partyId?: string) => ActionMenuItem[];
-  /** The open panel of the row, or null */
-  panel: (rowKey: string, character: MenuCharacter, partyId?: string) => ReactNode;
-  /** Key of the row whose panel is open */
-  openRow: string | null;
-  /** Render once */
+  /** `partyId`: the party whose row shows the menu; without one the window of the role lists every party of the character */
+  items: (character: MenuCharacter, partyId?: string) => ActionMenuItem[];
+  /** The windows the entries open; render once */
   dialogs: ReactNode;
 }
 
-const ROLE_ICONS: Record<PartyRole, IconName> = { leader: 'flag', deputy: 'shield', none: 'user' };
-
 export function useCharacterMenu(options: CharacterMenuOptions): CharacterMenu {
-  const { campaignId, identity, isDm, parties, roster, npcIds, own, nameOf, onRosterChanged, onChanged, lang, dictionary } = options;
+  const { campaignId, campaignPublicId, identity, isDm, parties, roster, npcIds, own, nameOf, onRosterChanged, onChanged, lang, dictionary } = options;
   const t = dictionary.roster;
-  const h = dictionary.characters.handover;
-  const n = dictionary.toNpc;
-  const [open, setOpen] = useState<{ row: string; kind: PanelKind } | null>(null);
-  const [handingOver, setHandingOver] = useState<string | null>(null);
+  const [open, setOpen] = useState<{ kind: WindowKind; character: MenuCharacter; partyId?: string } | null>(null);
   const [converting, setConverting] = useState<ConvertTarget | null>(null);
-  /** The menu button behind the open panel; a dialog opened from the panel gives the focus back to it */
-  const menuButton = useRef<HTMLElement | null>(null);
   const close = () => setOpen(null);
 
   const rolesOf = (character: MenuCharacter, partyId?: string): PartyRoleChoice[] =>
@@ -105,113 +91,67 @@ export function useCharacterMenu(options: CharacterMenuOptions): CharacterMenu {
     }
   };
 
-  const items: CharacterMenu['items'] = (row, character, partyId) => {
+  const items: CharacterMenu['items'] = (character, partyId) => {
     const list: ActionMenuItem[] = [];
     const inactive = isCharacterInactive(roster, character.id);
-    if (rolesOf(character, partyId).length > 0) list.push({ id: 'role', label: t.role, icon: 'flag', onSelect: () => setOpen({ row, kind: 'role' }) });
-    if ((isDm || (character.mine && !character.npc)) && parties.ready) list.push({ id: 'parties', label: t.manageParties, icon: 'users', onSelect: () => setOpen({ row, kind: 'parties' }) });
+    if (isDm && !character.npc) list.push({ id: 'edit', label: t.editSheet, icon: 'pencil', href: character.mine ? characterEditPath(character.publicId) : campaignCharacterEditPath(campaignPublicId, character.publicId) });
+    if (rolesOf(character, partyId).length > 0) list.push({ id: 'role', label: t.role, icon: 'flag', onSelect: () => setOpen({ kind: 'role', character, partyId }) });
+    if ((isDm || (character.mine && !character.npc)) && parties.ready) list.push({ id: 'parties', label: t.manageParties, icon: 'users', onSelect: () => setOpen({ kind: 'parties', character }) });
     if (isDm) list.push(inactive ? { id: 'active', label: t.setActive, icon: 'circle-play', onSelect: () => void setInactive(character, false) } : { id: 'inactive', label: t.setInactive, icon: 'circle-pause', onSelect: () => void setInactive(character, true) });
-    const passOn = () => {
-      menuButton.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      setOpen({ row, kind: 'pass' });
-    };
-    if (isDm && character.passable) list.push({ id: 'pass', label: t.passOn, icon: 'user-check', onSelect: passOn });
+    if (isDm && character.passable) list.push({ id: 'pass', label: t.passOn, icon: 'user-check', onSelect: () => setOpen({ kind: 'pass', character }) });
     return list;
   };
 
-  const passPanel = (character: MenuCharacter) => {
-    const action = (label: string, hint: string, icon: IconName, run: () => void) => (
-      <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5">
-        <p className="min-w-0 flex-1 basis-48 text-xs text-fg-secondary">{hint}</p>
-        <Button
-          variant="secondary"
-          size="sm"
-          icon={icon}
-          onClick={() => {
-            close();
-            menuButton.current?.focus({ preventScroll: true });
-            run();
-          }}
-        >
-          {label}
-        </Button>
-      </li>
-    );
-    const partyNames = partiesOf(character.id, parties.memberships, true).flatMap((id) => {
-      const party = parties.parties.find((entry) => entry.id === id);
+  const partyNames = (id: string) =>
+    partiesOf(id, parties.memberships, true).flatMap((partyId) => {
+      const party = parties.parties.find((entry) => entry.id === partyId);
       return party ? [parties.nameOf(party.name)] : [];
     });
-    return (
-      <ul className="divide-y divide-line-subtle">
-        {action(h.menuHandOver, t.handOverHint, 'user-check', () => setHandingOver(character.id))}
-        {action(character.reserve ? h.menuUnreserve : h.menuReserve, character.reserve ? t.unreserveHint : t.reserveHint, 'reserve', () => void changeReserve(character.id, campaignId, !character.reserve, h, onChanged))}
-        {action(n.menu, n.menuHint, 'user', () => setConverting({ id: character.id, name: character.name, parties: partyNames }))}
-      </ul>
-    );
-  };
-
-  const panel: CharacterMenu['panel'] = (row, character, partyId) => {
-    if (open?.row !== row) return null;
-    if (open.kind === 'role') {
-      const roles = rolesOf(character, partyId);
-      if (roles.length === 0) return null;
-      return (
-        <PanelFrame title={t.role} close={t.close} onClose={close}>
-          <div className="space-y-4">
-            {roles.map((role) => (
-              <RolePicker key={role.partyId} campaignId={campaignId} character={character} role={role} partyName={partyName(parties, role.partyId, dictionary)} onChanged={onRosterChanged} t={t} />
-            ))}
-          </div>
-        </PanelFrame>
-      );
-    }
-    if (open.kind === 'parties') {
-      return (
-        <PanelFrame title={t.manageParties} close={t.close} onClose={close}>
-          <PartyAssign campaignId={campaignId} characterId={character.id} isDm={isDm} data={parties} dictionary={dictionary} />
-        </PanelFrame>
-      );
-    }
-    return (
-      <PanelFrame title={formatMessage(t.passOnOf, { character: character.name })} close={t.close} onClose={close}>
-        {passPanel(character)}
-      </PanelFrame>
-    );
-  };
+  const roles = open?.kind === 'role' ? rolesOf(open.character, open.partyId) : [];
 
   const dialogs = (
     <>
-      {handingOver && <HandoverDialog characterId={handingOver} onClose={() => setHandingOver(null)} identity={identity} campaignId={campaignId} onDone={onChanged} dictionary={dictionary} />}
+      {open?.kind === 'role' && (
+        <Dialog open size="sm" title={t.role} description={open.character.name} onClose={close} closeLabel={t.close}>
+          <div className="space-y-5">
+            {roles.map((role) => (
+              <RolePicker key={role.partyId} campaignId={campaignId} character={open.character} role={role} partyName={partyName(parties, role.partyId, dictionary)} onChanged={onRosterChanged} t={t} />
+            ))}
+          </div>
+        </Dialog>
+      )}
+      {open?.kind === 'parties' && (
+        <Dialog open size="sm" title={t.manageParties} description={open.character.name} onClose={close} closeLabel={t.close}>
+          <PartyAssign campaignId={campaignId} characterId={open.character.id} isDm={isDm} data={parties} dictionary={dictionary} />
+        </Dialog>
+      )}
+      {open?.kind === 'pass' && (
+        <HandoverDialog
+          characterId={open.character.id}
+          name={open.character.name}
+          reserve={open.character.reserve}
+          onClose={close}
+          onConvert={() => {
+            setConverting({ id: open.character.id, name: open.character.name, parties: partyNames(open.character.id) });
+            close();
+          }}
+          identity={identity}
+          campaignId={campaignId}
+          onDone={onChanged}
+          dictionary={dictionary}
+        />
+      )}
       {converting && <ConvertToNpcDialog target={converting} onClose={() => setConverting(null)} identity={identity} campaignId={campaignId} nameOf={nameOf} onDone={onChanged} lang={lang} dictionary={dictionary} />}
     </>
   );
 
-  return { items, panel, openRow: open?.row ?? null, dialogs };
+  return { items, dialogs };
 }
 
 const partyName = (data: PartyData, partyId: string, dictionary: TranslationDictionary): string => {
   const party = data.parties.find((entry) => entry.id === partyId);
   return party ? data.nameOf(party.name) : dictionary.parties.unknownParty;
 };
-
-/** A panel under a row; takes the focus when it opens, since the menu that opened it is gone */
-function PanelFrame({ title, close, onClose, children }: { title: string; close: string; onClose: () => void; children: ReactNode }) {
-  const heading = useRef<HTMLParagraphElement>(null);
-  useEffect(() => heading.current?.focus({ preventScroll: true }), []);
-  return (
-    <div className="w-full space-y-3 rounded-lg border border-line-subtle bg-surface-sunken p-3" role="group" aria-label={title}>
-      <div className="flex items-center justify-between gap-2">
-        <p ref={heading} tabIndex={-1} className="min-w-0 text-xs font-semibold text-fg-secondary outline-none">
-          {title}
-        </p>
-        <Button variant="ghost" size="sm" icon="close" onClick={onClose}>
-          {close}
-        </Button>
-      </div>
-      {children}
-    </div>
-  );
-}
 
 /** Leader, deputy or neither for one party; a choice is stored at once */
 function RolePicker({ campaignId, character, role, partyName: party, onChanged, t }: { campaignId: string; character: MenuCharacter; role: PartyRoleChoice; partyName: string; onChanged: () => void; t: TranslationDictionary['roster'] }) {
@@ -235,15 +175,12 @@ function RolePicker({ campaignId, character, role, partyName: party, onChanged, 
       onChanged();
     }
   };
-  const label = formatMessage(t.roleOf, { character: character.name, party });
   return (
-    <div className="space-y-2">
-      <p className="text-xs text-fg-muted">{label}</p>
-      <div role="radiogroup" aria-label={label} className="grid gap-2 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]">
-        {role.choices.map((choice) => (
-          <OptionCard key={choice} title={texts[choice].title} description={texts[choice].hint} icon={ROLE_ICONS[choice]} checked={role.current === choice} disabled={busy} onSelect={() => void choose(choice)} />
-        ))}
-      </div>
-    </div>
+    <ChoiceRows
+      label={party}
+      value={role.current}
+      onChange={(next) => void choose(next)}
+      options={role.choices.map((choice) => ({ value: choice, label: texts[choice].title, detail: texts[choice].hint, disabled: busy }))}
+    />
   );
 }

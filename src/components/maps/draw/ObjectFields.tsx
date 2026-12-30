@@ -15,6 +15,7 @@ import { DRAWING_LIMITS, type DrawingPart, type LabelPart } from '../../../lib/m
 import type { DrawingSettings } from '../../../lib/maps/drawing/settings';
 import { fullTurn, sized, type Thing } from '../../../lib/maps/drawing/shapes';
 import Slider from './Slider';
+import Switches from './Switches';
 
 /** Percent of the real size */
 const SIZES = [25, 50, 75, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400];
@@ -58,23 +59,25 @@ export function ObjectPicker({ lang, value, onChange, children }: ObjectPickerPr
           {t.objects}
         </p>
         {found.length === 0 ? (
-          <p className="text-sm text-fg-muted">{t.searchNone}</p>
+          <p className="text-sm text-fg-secondary">{t.searchNone}</p>
         ) : (
           <div className="realm-draw-objects" role="group" aria-labelledby={id}>
             {found.map((object) => (
-              <button key={object.id} type="button" className="realm-draw-swatch" aria-pressed={object.id === value.asset} onClick={() => onChange({ asset: object.id })}>
+              <button key={object.id} type="button" className={object.id === value.asset ? 'realm-draw-swatch realm-chosen' : 'realm-draw-swatch'} aria-pressed={object.id === value.asset} onClick={() => onChange({ asset: object.id })}>
                 {/* All of them stand below each other in one picture */}
                 <span className="realm-draw-swatch__picture realm-draw-swatch__picture--object" style={{ backgroundPositionY: `${(object.index / (OBJECTS.length - 1)) * 100}%` }} />
-                {names[object.id]}
+                <span>{names[object.id]}</span>
               </button>
             ))}
           </div>
         )}
       </div>
       <Slider label={t.size} steps={SIZES} value={value.size} text={sizeText(lang)} onChange={(size) => onChange({ size })} />
-      {chosen?.natural && <Toggle label={t.vary} checked={value.vary} onChange={(vary) => onChange({ vary })} />}
       {!(chosen?.natural && value.vary) && <Slider label={t.turn} steps={TURNS} value={value.turn} text={turnText(lang)} onChange={(turn) => onChange({ turn })} />}
-      {children}
+      <Switches>
+        {chosen?.natural && <Toggle label={t.vary} checked={value.vary} onChange={(vary) => onChange({ vary })} />}
+        {children}
+      </Switches>
     </>
   );
 }
@@ -93,7 +96,7 @@ export function LabelTool({ lang, value, onChange, children }: LabelToolProps) {
       <TextField label={t.text} hint={t.textHint} value={value.text} maxLength={DRAWING_LIMITS.text} onChange={(text) => onChange({ text })} />
       <Slider label={t.size} steps={SIZES} value={value.size} text={sizeText(lang)} onChange={(size) => onChange({ size })} />
       <Slider label={t.turn} steps={TURNS} value={value.turn} text={turnText(lang)} onChange={(turn) => onChange({ turn })} />
-      {children}
+      <Switches>{children}</Switches>
     </>
   );
 }
@@ -140,7 +143,7 @@ export function ThingFields({ lang, part, others, settings, onChange, onTyping, 
   const place = (order: number) => onChange({ ...part, order: Math.max(-DRAWING_LIMITS.order, Math.min(DRAWING_LIMITS.order, order)) });
   const { locked: _locked, ...open } = part;
   const lock = (
-    <Button variant="secondary" size="sm" icon={part.locked ? 'lock-open' : 'lock'} onClick={() => onChange(part.locked ? open : { ...part, locked: true })}>
+    <Button variant="ghost" icon={part.locked ? 'lock-open' : 'lock'} onClick={() => onChange(part.locked ? open : { ...part, locked: true })}>
       {part.locked ? t.unlock : t.lock}
     </Button>
   );
@@ -151,8 +154,8 @@ export function ThingFields({ lang, part, others, settings, onChange, onTyping, 
       <>
         {name}
         {part.kind === 'label' && <p className="font-semibold text-fg">{part.text}</p>}
-        <p className="text-sm text-fg-muted">{t.lockedHint}</p>
-        {secret}
+        <p className="text-sm text-fg-secondary">{t.lockedHint}</p>
+        <Switches>{secret}</Switches>
         <div>{lock}</div>
       </>
     );
@@ -162,20 +165,22 @@ export function ThingFields({ lang, part, others, settings, onChange, onTyping, 
       {part.kind === 'label' ? <TextOf lang={lang} part={part} onChange={onChange} onTyping={onTyping} /> : name}
       {whole && <Slider label={t.size} steps={SIZES} value={((part.kind === 'label' ? part.size : part.width) / whole) * 100} text={sizeText(lang)} onChange={(size) => onChange(resize((whole * size) / 100))} />}
       <Slider label={t.turn} steps={TURNS} value={part.turn} text={turnText(lang)} onChange={(turn) => onChange({ ...part, turn: fullTurn(turn) })} />
-      {children}
-      {secret}
-      <div className="grid grid-cols-2 gap-2">
-        <Button variant="secondary" size="sm" icon="copy" onClick={onCopy}>
+      <Switches>
+        {children}
+        {secret}
+      </Switches>
+      <div className="flex flex-wrap gap-x-3">
+        <Button variant="ghost" icon="copy" onClick={onCopy}>
           {t.copy}
         </Button>
-        <Button variant="secondary" size="sm" icon={mapIcon('bring-to-front')} onClick={() => place(highest)}>
+        <Button variant="ghost" icon={mapIcon('bring-to-front')} onClick={() => place(highest)}>
           {t.toFront}
         </Button>
-        <Button variant="secondary" size="sm" icon={mapIcon('send-to-back')} onClick={() => place(lowest)}>
+        <Button variant="ghost" icon={mapIcon('send-to-back')} onClick={() => place(lowest)}>
           {t.toBack}
         </Button>
         {lock}
-        <Button variant="secondary" size="sm" tone="danger-hover" icon="trash" onClick={onRemove}>
+        <Button variant="danger" icon="trash" onClick={onRemove}>
           {t.remove}
         </Button>
       </div>

@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "minor", "players": "patch", "design-system": "patch" },
+  "summary": "Open a sheet upon a painted landscape, on phones with the portrait up to the top edge, and keep only name, values and tabs in view while scrolling"
+}

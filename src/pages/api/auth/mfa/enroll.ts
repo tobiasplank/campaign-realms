@@ -3,8 +3,11 @@
  * secret for the authenticator app).
  */
 import type { APIRoute } from 'astro';
+import { noteEvent } from '../../../../lib/auth/accountEvents';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { hasMfaFactor, readSessionAssurance } from '../../../../lib/auth/mfaGate';
+import { refuseWithoutFreshCode } from '../../../../lib/auth/signInAttempt';
+import { forgetTrust } from '../../../../lib/auth/trustedDevices';
 import { sendSecurityMail } from '../../../../lib/mail/security';
 import { json } from '../../../../lib/http';
 import { apiError, errorCode, logApiError } from '../../../../lib/api/errors';
@@ -43,12 +46,16 @@ export const POST: APIRoute = async (context) => {
     return json({ success: false, code: 'mfaRequired', error: context.locals.t('auth.guard.mfaRequired') }, 401);
   }
 
+  // An app shuts everybody else out, so it takes a code shown just now; the page goes to it
+  const refusal = await refuseWithoutFreshCode(context, replaces ? 'app' : 'mail');
+  if (refusal) return refusal;
+
   try {
     const friendlyName =
       currentUser.user_metadata?.displayName ||
       currentUser.user_metadata?.username ||
       currentUser.email ||
-      'CampaignRealms Adventurer';
+      'Campaign Realms Adventurer';
 
     // 1. Remove what is there before a fresh enrollment
     let failed = false;
@@ -63,12 +70,14 @@ export const POST: APIRoute = async (context) => {
       const { data: left, error } = await serviceClient.auth.admin.mfa.listFactors({ userId: currentUser.id });
       if (error || left.factors.some((factor) => factor.status === 'verified')) return apiError(context.locals.locale, 'api.serverError', 503);
     }
+    if (replaces) await forgetTrust(currentUser.id);
+    if (replaces) await noteEvent(context, currentUser.id, 'appReplaced');
     if (replaces) void sendSecurityMail(currentUser, 'mfaReplaced', { origin: context.url.origin });
 
     // 2. Enroll a new TOTP factor
     const { data: enrollData, error: enrollError } = await supabase.auth.mfa.enroll({
       factorType: 'totp',
-      issuer: 'CampaignRealms',
+      issuer: 'Campaign Realms',
       friendlyName,
     });
 

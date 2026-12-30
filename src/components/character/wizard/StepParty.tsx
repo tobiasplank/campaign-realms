@@ -4,11 +4,11 @@
  * follow. A new character asks to join once it joins the campaign; a
  * character already in the campaign asks right away. The DM accepts.
  */
-import Checkbox from '../../base/Checkbox';
 import Icon from '../../base/Icon';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { PartyAssign } from '../../campaign/workspace/CampaignParties';
+import { ChoiceList, ChoiceRow } from './choice';
 import type { PartyData } from '../../campaign/workspace/usePartyData';
 
 export interface WizardParties {
@@ -33,26 +33,26 @@ export default function StepParty({ parties, t, dictionary }: StepPartyProps) {
     <div className="space-y-6">
       <WizardStepHeader title={t.title} description={t.text} />
       {!data.ready ? (
-        <p className="flex items-center gap-2 text-sm text-fg-muted">
+        <p className="flex items-center gap-2 text-sm text-fg-secondary">
           <Icon name="loader" className="animate-spin text-accent" />
           {t.loading}
         </p>
       ) : memberId ? (
         <PartyAssign campaignId={parties.campaignId} characterId={memberId} isDm={false} data={data} dictionary={dictionary} />
       ) : (
-        <fieldset className="space-y-2">
-          <legend className="sr-only">{t.title}</legend>
+        <ChoiceList label={t.title} role="checkbox">
           {data.parties.map((party) => (
-            <Checkbox
+            <ChoiceRow
               key={party.id}
+              role="checkbox"
+              title={data.nameOf(party.name)}
               checked={chosen.includes(party.id)}
-              label={data.nameOf(party.name)}
-              onChange={(checked) => setChosen(checked ? [...chosen, party.id] : chosen.filter((id) => id !== party.id))}
+              onSelect={() => setChosen(chosen.includes(party.id) ? chosen.filter((id) => id !== party.id) : [...chosen, party.id])}
             />
           ))}
-        </fieldset>
+        </ChoiceList>
       )}
-      <p className="text-xs text-fg-muted">{memberId ? t.memberHint : t.newHint}</p>
+      <p className="text-sm text-fg-secondary">{memberId ? t.memberHint : t.newHint}</p>
     </div>
   );
 }

@@ -1,64 +1,34 @@
 /**
- * The running fight's stage (plan 20261215_plan_session_one_feedback.md,
- * S1): the turn in the middle at a fixed width, the combatants to its left
- * and the action log to its right. Opening or closing a panel never moves
- * the middle; where the stage has no room beside it, the panels open as
- * drawers instead. The stage's own width decides, not the window.
+ * The running fight's stage (plan 20261215_plan_session_one_feedback.md, S1;
+ * redesign, stage 7): head, then the turn. Wide stages stand in columns: DM
+ * roles have the order on the left, the turn in the middle and the chosen
+ * combatant on the right; players the turn (which takes two columns itself)
+ * and their own plan and values beside it. Narrow ones show one thing below
+ * the other. The stage's own width decides, not the window's.
  */
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import Button from '../base/Button';
-import DetailDrawer from '../base/DetailDrawer';
-import Icon, { type IconName } from '../base/Icon';
-import { formatMessage } from '../../lib/ui/format';
-import { parseStagePanels, STAGE_PANELS_DEFAULT, STAGE_STORAGE_KEY, STAGE_WIDE_MIN, type StagePanel, type StagePanels } from '../../lib/encounters/stage';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import '../../styles/fight.css';
 
-export interface StageSide {
-  title: string;
-  icon: IconName;
-  content: ReactNode;
-}
+/** Smallest stage width in pixels that holds three columns */
+const STAGE_WIDE_MIN = 60 * 16;
 
 interface EncounterStageProps {
-  combatants: StageSide;
-  log: StageSide;
-  /** Stands above the log, and below the turn where the log is a drawer */
-  extra?: ReactNode;
-  labels: { show: string; hide: string; close: string };
-  children: ReactNode;
+  isDm: boolean;
+  head: (wide: boolean) => ReactNode;
+  /** What asks or tells right now, across the whole width */
+  notices: ReactNode;
+  /** DM roles: the order; only shown in columns */
+  order?: ReactNode;
+  turn: (wide: boolean) => ReactNode;
+  /** Beside the turn; only shown in columns */
+  aside: ReactNode;
+  /** What opens over the stage */
+  drawers: (wide: boolean) => ReactNode;
 }
 
-/** Which panels are open on this device */
-function useStagePanels(): [StagePanels, (panel: StagePanel) => void] {
-  const [open, setOpen] = useState<StagePanels>(STAGE_PANELS_DEFAULT);
-  useEffect(() => {
-    try {
-      setOpen(parseStagePanels(window.localStorage.getItem(STAGE_STORAGE_KEY)));
-    } catch {
-      // Storage unavailable: both panels stay open
-    }
-  }, []);
-  const toggle = (panel: StagePanel) =>
-    setOpen((previous) => {
-      const next = { ...previous, [panel]: !previous[panel] };
-      try {
-        window.localStorage.setItem(STAGE_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // Storage unavailable: the choice lasts for this page only
-      }
-      return next;
-    });
-  return [open, toggle];
-}
-
-export default function EncounterStage({ combatants, log, extra, labels, children }: EncounterStageProps) {
+export default function EncounterStage({ isDm, head, notices, order, turn, aside, drawers }: EncounterStageProps) {
   const host = useRef<HTMLDivElement>(null);
-  const [wide, setWide] = useState(false);
-  const [open, toggle] = useStagePanels();
-  const [drawer, setDrawer] = useState<StagePanel | null>(null);
-  const ids = { combatants: useId(), log: useId() };
-  const sides: Record<StagePanel, StageSide> = { combatants, log };
-
+  const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.innerWidth >= STAGE_WIDE_MIN + 64);
   useEffect(() => {
     const element = host.current;
     if (!element || typeof ResizeObserver === 'undefined') return;
@@ -66,66 +36,20 @@ export default function EncounterStage({ combatants, log, extra, labels, childre
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  // A drawer opened on a narrow stage has no place on a wide one
-  useEffect(() => {
-    if (wide) setDrawer(null);
-  }, [wide]);
-
-  const side = (panel: StagePanel) => {
-    const { title, icon, content } = sides[panel];
-    return (
-      <aside className="realm-stage__side" data-side={panel} aria-labelledby={ids[panel]}>
-        <header className="flex items-center justify-between gap-2">
-          <h2 id={ids[panel]} className="flex items-center gap-2 text-2xs font-semibold uppercase tracking-wider text-fg-muted">
-            <Icon name={icon} />
-            {title}
-          </h2>
-          <button
-            type="button"
-            className="realm-btn realm-btn--ghost realm-btn--sm"
-            aria-expanded={open[panel]}
-            aria-label={formatMessage(open[panel] ? labels.hide : labels.show, { name: title })}
-            onClick={() => toggle(panel)}
-          >
-            <Icon name={open[panel] ? 'chevron-up' : 'chevron-down'} />
-          </button>
-        </header>
-        {open[panel] && <div className="realm-stage__scroll">{content}</div>}
-      </aside>
-    );
-  };
-
   return (
-    <div ref={host} className={wide ? 'realm-stage realm-stage--wide' : 'realm-stage'}>
+    <section ref={host} className="realm-stage" aria-labelledby="running-encounter">
+      {head(wide)}
+      <div className="realm-stage__notices space-y-4">{notices}</div>
       {wide ? (
-        <>
-          {side('combatants')}
-          <div className="realm-stage__main">{children}</div>
-          {extra ? (
-            <div className="realm-stage__right">
-              {extra}
-              {side('log')}
-            </div>
-          ) : (
-            side('log')
-          )}
-        </>
+        <div className="realm-stage__columns" data-order={isDm || undefined}>
+          {isDm && <div className="min-w-0">{order}</div>}
+          <div className="min-w-0">{turn(true)}</div>
+          <div className="min-w-0 space-y-6">{aside}</div>
+        </div>
       ) : (
-        <>
-          <div className="flex flex-wrap gap-2">
-            {(['combatants', 'log'] as const).map((panel) => (
-              <Button key={panel} size="sm" variant="secondary" icon={sides[panel].icon} aria-expanded={drawer === panel} onClick={() => setDrawer(drawer === panel ? null : panel)}>
-                {sides[panel].title}
-              </Button>
-            ))}
-          </div>
-          {children}
-          {extra}
-          <DetailDrawer open={drawer !== null} title={drawer ? sides[drawer].title : ''} onClose={() => setDrawer(null)} closeLabel={labels.close}>
-            {drawer && sides[drawer].content}
-          </DetailDrawer>
-        </>
+        turn(false)
       )}
-    </div>
+      {drawers(wide)}
+    </section>
   );
 }

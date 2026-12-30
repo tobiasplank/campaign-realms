@@ -7,7 +7,7 @@
  */
 import { useMemo, useRef, useState } from 'react';
 import Button from '../base/Button';
-import SegmentedControl from '../base/SegmentedControl';
+import ChoiceRows from '../base/ChoiceRows';
 import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
 import WorldPicker from '../world/WorldPicker';
@@ -89,7 +89,7 @@ export default function BoardForm(props: BoardFormProps) {
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-5">
       <TextField label={b.boardName} value={draft.name} onChange={(value) => setDraft({ ...draft, name: value })} maxLength={BOARD_LIMITS.name} required />
       {lock ? (
         <div className="space-y-1">
@@ -109,15 +109,14 @@ export default function BoardForm(props: BoardFormProps) {
           hint={b.boardShopHint}
         />
       )}
-      <SegmentedControl label={b.colShow} value={draft.show} onChange={(show) => setDraft({ ...draft, show })} options={SHOW_RULES.map((value) => ({ value, label: b.show[value] }))} />
-      <p className="text-2xs text-fg-muted">{b.showHint}</p>
-      {placeMissing && <p className="text-2xs font-semibold text-warning">{shop ? b.shopPlaceRequired : b.placeRequired}</p>}
+      <ChoiceRows label={b.colShow} value={draft.show} onChange={(show) => setDraft({ ...draft, show })} options={SHOW_RULES.map((value) => ({ value, label: b.show[value], detail: b.showDetails[value] }))} />
+      {placeMissing && <p className="font-semibold text-warning">{shop ? b.shopPlaceRequired : b.placeRequired}</p>}
       {!recipients && <p className="text-2xs text-fg-muted">{b.noRecipients}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="primary" size="sm" icon="save" onClick={() => void save()} busy={busy} disabled={!name || !placeKey || placeMissing}>
+        <Button type="button" variant="primary" onClick={() => void save()} busy={busy} disabled={!name || !placeKey || placeMissing}>
           {b.saveBoard}
         </Button>
-        <Button type="button" variant="ghost" size="sm" onClick={props.onCancel} disabled={busy}>
+        <Button type="button" variant="ghost" onClick={props.onCancel} disabled={busy}>
           {b.cancel}
         </Button>
       </div>

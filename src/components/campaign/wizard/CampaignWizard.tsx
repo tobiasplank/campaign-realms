@@ -1,368 +1,249 @@
 /**
- * CampaignWizard: create a campaign or edit its settings.
- * Describes its steps as data for the shared Wizard (src/components/base/wizard).
+ * CampaignWizard: creates a campaign in five steps (redesign, stage 10 of plan
+ * documentation/20261230_plan_redesign_foundation.md). Its settings show the
+ * same parts on a page of their own (../settings/CampaignSettings.tsx).
  */
-import { later } from '../../base/Later';
-import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../../../lib/images/crop';
 import { useEffect, useMemo, useState } from 'react';
 import Button from '../../base/Button';
 import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
+import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
-import StepBasicInfo from './StepBasicInfo';
-import StepModules from './StepModules';
-import StepEncounterOptions from './StepEncounterOptions';
-import StepJournalOptions from './StepJournalOptions';
-import StepSummary from './StepSummary';
-import StepDeletion from './StepDeletion';
-import StepStorage from './StepStorage';
-import StepSettings from './StepSettings';
-import StepCrowns from './StepCrowns';
-import CampaignPreviewCard from './CampaignPreviewCard';
-import AssistantSettings from '../assistant/AssistantSettings';
-import { getTranslations } from '../../../i18n';
+import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/imageUpload';
 import '../../../i18n/parts/campaignWizard';
+import { BANNER_PRESETS, artUrl, bannerPresetOf } from '../../../lib/art';
 import { campaignPath } from '../../../lib/campaign/invites';
-import { DEFAULT_CAMPAIGN_MODULES, parseModulesInput } from '../../../lib/campaign/modules';
-import { saveCampaign, validateCampaignBasics } from '../../../lib/campaign/wizard';
-import { DEFAULT_LOG_RETENTION, DEFAULT_MESSAGE_RETENTION, parseMessageRetention } from '../../../lib/campaign/messages';
-import { countsAtOnce, DEFAULT_CHARACTER_RULES, parseCharacterRulesInput } from '../../../lib/campaign/rules';
-import { DEFAULT_APPROVAL_MODE, parseApprovalMode } from '../../../lib/campaign/approvalMode';
-import { parseUnitChoice } from '../../../lib/campaign/units';
-import { DEFAULT_ENCOUNTER_OPTIONS, parseEncounterOptionsInput } from '../../../lib/encounters/settings';
-import { DEFAULT_JOURNAL_AUTHOR_MODE, parseJournalSettingsInput } from '../../../lib/journal/entry';
-import { isObject } from '../../../lib/validate';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
-import type { CampaignWizardFormData, CampaignWizardProps } from './types';
+import { saveCampaign, validateCampaignBasics } from '../../../lib/campaign/wizard';
+import type { Identity } from '../../../lib/crypto/identity';
 import { queueToast } from '../../../lib/ui/toast';
+import CampaignHeadPicture from '../workspace/CampaignHeadPicture';
+import BasicFields from './BasicFields';
+import CampaignPreviewCard from './CampaignPreviewCard';
+import EncounterFields from './EncounterFields';
+import JournalFields from './JournalFields';
+import ModuleRows from './ModuleRows';
+import RetentionFields from './RetentionFields';
+import RuleFolds from './RuleFolds';
+import StepSummary from './StepSummary';
+import { parseDraft, toInitialData, toPayload } from './form';
+import type { CampaignFormData } from './types';
+import '../../../styles/campaign-setup.css';
 
-// Loaded when they are shown (fix plan S8)
-const ConditionEditor = later(() => import('../conditions/ConditionEditor'), { spinner: true });
-const OpenProposalsNote = later(() => import('./OpenProposalsNote'));
-const CurrencyEditor = later(() => import('../currency/CurrencyEditor'), { spinner: true });
-
-type Data = CampaignWizardFormData;
-
-
-function toInitialData(lang: string, initial?: Partial<Data>): Data {
-  return {
-    title: initial?.title ?? '',
-    description: initial?.description ?? '',
-    // A new campaign starts with the creator's language (feedback 2.1).
-    languages: initial?.languages?.length ? initial.languages : [lang],
-    thumbnail: initial?.thumbnail ?? { url: '', stats: null },
-    modules: initial?.modules ?? { ...DEFAULT_CAMPAIGN_MODULES },
-    retention: initial?.retention ?? { ...DEFAULT_MESSAGE_RETENTION },
-    logRetention: initial?.logRetention ?? { ...DEFAULT_LOG_RETENTION },
-    rules: initial?.rules ?? { ...DEFAULT_CHARACTER_RULES, abilityMethods: [...DEFAULT_CHARACTER_RULES.abilityMethods] },
-    units: initial?.units ?? 'language',
-    spellsAfterRest: initial?.spellsAfterRest ?? false,
-    approval: initial?.approval ?? DEFAULT_APPROVAL_MODE,
-    encounters: initial?.encounters ?? { ...DEFAULT_ENCOUNTER_OPTIONS },
-    journal: initial?.journal ?? { authors: DEFAULT_JOURNAL_AUTHOR_MODE },
-  };
+interface CampaignWizardProps {
+  lang: Locale;
+  /** Where Cancel leads */
+  cancelHref: string;
+  /** Unlocked identity: the new campaign's keys are created with it */
+  identity: Identity;
+  /** localStorage key of the draft, scoped to the user */
+  draftKey: string;
 }
 
-/**
- * Reads a create draft from localStorage. Each part goes through the same
- * parser as the API (modules, retention, rules), so a stale or edited draft
- * falls back to the defaults part by part instead of breaking the wizard.
- */
-function readDraft(key: string | undefined, defaults: Data): Data | null {
-  if (!key) return null;
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return null;
-    const draft: unknown = JSON.parse(raw);
-    if (!isObject(draft)) return null;
-    const { title, description, languages, thumbnail } = draft;
-    const thumbnailUrl = isObject(thumbnail) && typeof thumbnail.url === 'string' ? thumbnail.url : null;
-    return {
-      ...defaults,
-      ...(typeof title === 'string' ? { title } : {}),
-      ...(typeof description === 'string' ? { description } : {}),
-      ...(Array.isArray(languages) && languages.every((value): value is string => typeof value === 'string') ? { languages } : {}),
-      ...(thumbnailUrl !== null && isObject(thumbnail) ? { thumbnail: { url: thumbnailUrl, stats: null, crops: parseImageCrops(thumbnail.crops, CAMPAIGN_IMAGE_USES) } } : {}),
-      modules: parseModulesInput(draft.modules, defaults.modules) ?? defaults.modules,
-      retention: parseMessageRetention(draft.retention) ?? defaults.retention,
-      logRetention: parseMessageRetention(draft.logRetention) ?? defaults.logRetention,
-      rules: parseCharacterRulesInput(draft.rules) ?? defaults.rules,
-      units: parseUnitChoice(draft.units) ?? defaults.units,
-      spellsAfterRest: typeof draft.spellsAfterRest === 'boolean' ? draft.spellsAfterRest : defaults.spellsAfterRest,
-      approval: parseApprovalMode(draft.approval) ?? defaults.approval,
-      encounters: parseEncounterOptionsInput(draft.encounters) ?? defaults.encounters,
-      journal: parseJournalSettingsInput(draft.journal) ?? defaults.journal,
-    };
-  } catch {
-    return null;
-  }
+/** The chosen picture stands behind the head of the page; without one the page keeps its own */
+function ChosenPicture({ url }: { url: string }) {
+  if (!url) return null;
+  const banner = bannerPresetOf(url);
+  return (
+    <div data-chosen-picture>
+      <CampaignHeadPicture cover={banner ? null : url} banner={banner} />
+    </div>
+  );
 }
 
-export default function CampaignWizard({
-  mode,
-  lang,
-  campaignId,
-  publicId,
-  initialData,
-  canDelete = false,
-  cancelHref,
-  storage,
-  crowns,
-  identity,
-  draftKey,
-  userId,
-  assistantMembers,
-  newParts = [],
-}: CampaignWizardProps) {
+export default function CampaignWizard({ lang, cancelHref, identity, draftKey }: CampaignWizardProps) {
   const dictionary = getTranslations(lang);
   const t = dictionary.campaignWizard;
 
-  const [initial] = useState(() => toInitialData(lang, initialData));
-  // Create mode keeps a draft in this browser, so leaving loses nothing (feedback 2.1).
-  const draftStorage = mode === 'create' ? draftKey : undefined;
-  const [data, setData] = useState<Data>(() => readDraft(draftStorage, initial) ?? initial);
+  const [initial] = useState(() => toInitialData(lang));
+  // The draft stays in this browser, so leaving loses nothing (feedback 2.1).
+  const [data, setData] = useState<CampaignFormData>(() => {
+    try {
+      return parseDraft(window.localStorage.getItem(draftKey), initial) ?? initial;
+    } catch {
+      return initial;
+    }
+  });
+  // Without a choice the campaign gets this one, so the preview shows what it will be
+  const [given] = useState(() => BANNER_PRESETS[Math.floor(Math.random() * BANNER_PRESETS.length)]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [notice, setNotice] = useState<WizardNotice | null>(null);
-  // Set after saving or deleting, so the unsaved-changes guard lets the redirect through.
+  // Set after saving, so the draft isn't written again
   const [isLeaving, setIsLeaving] = useState(false);
 
   const changed = JSON.stringify(data) !== JSON.stringify(initial);
-  // Only settings mode can lose work: a create draft is stored locally.
-  const isDirty = !isLeaving && changed && !draftStorage;
-
   useEffect(() => {
-    if (!draftStorage || isLeaving) return;
+    if (isLeaving) return;
     try {
-      if (changed) window.localStorage.setItem(draftStorage, JSON.stringify(data));
-      else window.localStorage.removeItem(draftStorage);
+      if (changed) window.localStorage.setItem(draftKey, JSON.stringify(data));
+      else window.localStorage.removeItem(draftKey);
     } catch (err) {
       console.error('[campaign] Storing the draft failed:', err);
     }
-  }, [draftStorage, data, changed, isLeaving]);
+  }, [draftKey, data, changed, isLeaving]);
 
-  const discardDraft = () => {
-    setNotice(null);
-    setData(initial);
-  };
-
-  const update = (patch: Partial<Data>) => {
+  const update = (patch: Partial<CampaignFormData>) => {
     setNotice(null);
     setData((prev) => ({ ...prev, ...patch }));
   };
 
   const encountersOn = Boolean(data.modules.encounters);
   const journalOn = Boolean(data.modules.journal);
-  const steps = useMemo<WizardStep<Data>[]>(() => {
-    const moduleSteps: WizardStep<Data>[] = [];
-    if (encountersOn) {
-      moduleSteps.push({
-        key: 'module-encounters',
-        label: t.steps.moduleEncounters,
-        render: ({ data, update }) => <StepEncounterOptions data={data} update={update} lang={lang} t={t} />,
-      });
-    }
-    if (journalOn) {
-      moduleSteps.push({
-        key: 'module-journal',
-        label: t.steps.moduleJournal,
-        render: ({ data, update }) => <StepJournalOptions data={data} update={update} t={t} />,
-      });
-    }
-    const list: WizardStep<Data>[] = [
+  const steps = useMemo<WizardStep<CampaignFormData>[]>(() => {
+    // Settings of single modules, only while the module is on
+    const children: WizardStep<CampaignFormData>[] = [
+      ...(encountersOn
+        ? [
+            {
+              key: 'module-encounters',
+              label: t.steps.moduleEncounters,
+              render: ({ data, update }) => (
+                <>
+                  <WizardStepHeader title={t.modules.encounterOptions.title} description={t.steps.modules} />
+                  <EncounterFields data={data} update={update} lang={lang} t={t} />
+                </>
+              ),
+            } satisfies WizardStep<CampaignFormData>,
+          ]
+        : []),
+      ...(journalOn
+        ? [
+            {
+              key: 'module-journal',
+              label: t.steps.moduleJournal,
+              render: ({ data, update }) => (
+                <>
+                  <WizardStepHeader title={t.modules.journalOptions.title} description={t.steps.modules} />
+                  <JournalFields data={data} update={update} t={t} />
+                </>
+              ),
+            } satisfies WizardStep<CampaignFormData>,
+          ]
+        : []),
+    ];
+    return [
       {
-        key: 'basic',
-        label: t.steps.basicInfo,
+        key: 'general',
+        label: t.steps.general,
         validate: (data) => validateCampaignBasics(data, t.validation),
         render: ({ data, update }) => (
-          <StepBasicInfo data={data} update={update} t={t} imageLabels={dictionary.imageUpload} campaignId={campaignId} />
+          <>
+            <WizardStepHeader title={t.steps.general} description={t.intros.general} />
+            <BasicFields data={data} update={update} t={t} labels={dictionary.imageUpload} closeLabel={dictionary.wizard.close} />
+          </>
         ),
       },
       {
         key: 'modules',
         label: t.steps.modules,
-        render: ({ data, update }) => <StepModules data={data} update={update} t={t} newParts={newParts} />,
-        // Options of single modules, only while the module is on
-        children: moduleSteps.length ? moduleSteps : undefined,
+        children: children.length > 0 ? children : undefined,
+        render: ({ data, update, goTo }) => (
+          <>
+            <WizardStepHeader title={t.steps.modules} description={t.intros.modules} />
+            <p className="realm-setup-note mb-4">{t.modules.hint}</p>
+            <ModuleRows data={data} update={update} t={t} onSetUp={(module) => goTo(`module-${module}`)} />
+          </>
+        ),
       },
       {
         key: 'rules',
-        label: t.steps.settings,
+        label: t.steps.rules,
         render: ({ data, update }) => (
-          <StepSettings
-            data={data}
-            update={update}
-            t={t}
-            // Proposals wait only where a DM role answered them so far
-            playerEntryNote={mode === 'settings' && campaignId && userId && !countsAtOnce(initial.rules, { kind: 'xp' }) ? <OpenProposalsNote campaignId={campaignId} userId={userId} t={t} /> : undefined}
-          />
+          <>
+            <WizardStepHeader title={t.steps.rules} description={t.intros.rules} />
+            <div className="space-y-4">
+              <p className="realm-setup-note">{t.rules.hint}</p>
+              <RuleFolds data={data} update={update} t={t} short />
+              <p className="realm-setup-note">{t.rules.again}</p>
+            </div>
+          </>
+        ),
+      },
+      {
+        key: 'keep',
+        label: t.steps.keep,
+        render: ({ data, update }) => (
+          <>
+            <WizardStepHeader title={t.steps.keep} description={t.intros.keep} />
+            <RetentionFields data={data} update={update} t={t} />
+          </>
         ),
       },
       {
         key: 'summary',
         label: t.steps.summary,
-        hideAside: true,
-        render: ({ data }) => <StepSummary data={data} mode={mode} t={t} />,
+        render: ({ data, goTo }) => (
+          <>
+            <WizardStepHeader title={data.title.trim() || t.summary.untitledCampaign} description={t.intros.summary} />
+            <StepSummary data={data} t={t} goTo={goTo} />
+          </>
+        ),
       },
     ];
-
-    if (mode === 'settings' && campaignId && userId) {
-      list.push({
-        key: 'currencies',
-        label: t.steps.currencies,
-        icon: 'coins',
-        hideAside: true,
-        hideFooterActions: true,
-        render: () => <CurrencyEditor campaignId={campaignId} userId={userId} lang={lang} />,
-      });
-      list.push({
-        key: 'assistant',
-        label: t.steps.assistant,
-        icon: 'brain',
-        hideAside: true,
-        hideFooterActions: true,
-        render: () => <AssistantSettings lang={lang} userId={userId} campaignId={campaignId} members={assistantMembers ?? []} />,
-      });
-      list.push({
-        key: 'item-conditions',
-        label: t.steps.itemConditions,
-        badge: t.steps.houseRule,
-        icon: 'wrench',
-        hideAside: true,
-        hideFooterActions: true,
-        render: () => <ConditionEditor campaignId={campaignId} userId={userId} lang={lang} />,
-      });
-    }
-
-    if (mode === 'settings' && storage) {
-      list.push({
-        key: 'storage',
-        label: t.steps.storage,
-        placement: 'footer',
-        icon: 'hard-drive',
-        hideAside: true,
-        hideFooterActions: true,
-        render: () => <StepStorage storage={storage} lang={lang} t={t} />,
-      });
-    }
-
-    if (mode === 'settings' && crowns && campaignId && userId) {
-      list.push({
-        key: 'crowns',
-        label: t.steps.crowns,
-        placement: 'footer',
-        icon: 'crown',
-        hideAside: true,
-        hideFooterActions: true,
-        render: () => (
-          <StepCrowns
-            campaignId={campaignId}
-            userId={userId}
-            crowns={crowns}
-            dictionary={dictionary}
-            onPassed={() => setIsLeaving(true)}
-            redirectHref={publicId ? campaignPath(publicId) : '/dashboard'}
-          />
-        ),
-      });
-    }
-
-    if (mode === 'settings' && canDelete && campaignId) {
-      list.push({
-        key: 'deletion',
-        label: t.steps.deletion,
-        placement: 'footer',
-        tone: 'danger',
-        icon: 'trash',
-        hideAside: true,
-        hideFooterActions: true,
-        render: () => (
-          <StepDeletion
-            campaignId={campaignId}
-            campaignTitle={initial.title}
-            t={t}
-            onDeleted={() => setIsLeaving(true)}
-          />
-        ),
-      });
-    }
-
-    return list;
-  }, [mode, canDelete, campaignId, publicId, initial.title, initial.rules, t, dictionary, storage, crowns, lang, userId, encountersOn, journalOn, assistantMembers, newParts]);
+  }, [t, dictionary, lang, encountersOn, journalOn]);
 
   const handleSubmit = async () => {
     setIsSubmitting(true);
     setNotice(null);
 
-    const result = await saveCampaign(
-      mode,
-      {
-        title: data.title.trim(),
-        description: data.description.trim() || null,
-        languages: data.languages,
-        thumbnail_url: data.thumbnail.url || null,
-        thumbnail_crops: data.thumbnail.url ? parseImageCrops(data.thumbnail.crops, CAMPAIGN_IMAGE_USES) : {},
-        modules: data.modules,
-        message_retention: data.retention,
-        log_retention: data.logRetention,
-        character_rules: data.rules,
-        units: data.units,
-        spells_after_rest: data.spellsAfterRest,
-        approval: data.approval,
-        encounters: data.encounters,
-        journal: data.journal,
-      },
-      campaignId
-    );
-
+    const result = await saveCampaign('create', toPayload(data.thumbnail.url ? data : { ...data, thumbnail: { url: artUrl(given), crops: {} } }));
     if (!result.ok) {
-      setNotice({ tone: 'danger', message: result.error || t.notifications.genericError });
+      setNotice({ tone: 'danger', message: result.error || t.notifications.genericError, action: { label: t.actions.retry, onClick: () => void handleSubmit() } });
       setIsSubmitting(false);
       return;
     }
 
     // A new campaign gets its campaign and DM keys right away. If that fails,
     // the workspace creates them on the owner's next visit.
-    if (mode === 'create' && identity && result.campaignId) {
+    if (result.campaignId) {
       await ensureCampaignKeys(result.campaignId, identity).catch((err) => console.error('[campaign] Creating keys failed:', err));
     }
 
-    queueToast(mode === 'create' ? t.notifications.createSuccess : t.notifications.updateSuccess);
+    queueToast(t.notifications.createSuccess);
     setIsLeaving(true);
-    if (draftStorage) window.localStorage.removeItem(draftStorage);
-    const targetPublicId = result.publicId ?? publicId;
-    window.location.assign(targetPublicId ? campaignPath(targetPublicId) : '/dashboard');
+    window.localStorage.removeItem(draftKey);
+    window.location.assign(result.publicId ? campaignPath(result.publicId) : '/dashboard');
   };
 
+  const draftNote = (
+    <div className="space-y-1">
+      <p className="realm-setup-note">{t.draftNote}</p>
+      {changed && (
+        <Button
+          variant="danger"
+          size="sm"
+          onClick={() => {
+            setNotice(null);
+            setData(initial);
+          }}
+        >
+          {t.actions.discardDraft}
+        </Button>
+      )}
+    </div>
+  );
+
   return (
-    <Wizard
-      title={mode === 'create' ? t.createTitle : t.settingsTitle}
-      subtitle={mode === 'create' ? t.createSubtitle : t.settingsSubtitle}
-      steps={steps}
-      data={data}
-      onUpdate={update}
-      labels={dictionary.wizard}
-      submitLabel={mode === 'create' ? t.actions.create : t.actions.save}
-      submittingLabel={mode === 'create' ? t.actions.creating : t.actions.saving}
-      isSubmitting={isSubmitting}
-      onSubmit={handleSubmit}
-      saveAnytime={mode === 'settings'}
-      cancelHref={cancelHref}
-      isDirty={isDirty}
-      notice={notice}
-      aside={<CampaignPreviewCard data={data} mode={mode} t={t} compact />}
-      navFooterNote={
-        mode === 'create' ? (
-          <span className="space-y-2 block">
-            <span className="block">{t.draftNote}</span>
-            {changed && (
-              <Button variant="ghost" size="sm" icon="rotate-ccw" onClick={discardDraft}>
-                {t.actions.discardDraft}
-              </Button>
-            )}
-          </span>
-        ) : undefined
-      }
-    />
+    <>
+      <ChosenPicture url={data.thumbnail.url} />
+      <Wizard
+        title={t.createTitle}
+        steps={steps}
+        data={data}
+        onUpdate={update}
+        labels={dictionary.wizard}
+        submitLabel={t.actions.create}
+        submittingLabel={t.actions.creating}
+        isSubmitting={isSubmitting}
+        onSubmit={() => void handleSubmit()}
+        cancelHref={cancelHref}
+        isDirty={false}
+        notice={notice}
+        aside={<CampaignPreviewCard data={data} t={t} given={given} />}
+        asideTitle={t.summary.preview}
+        navFooterNote={draftNote}
+      />
+    </>
   );
 }

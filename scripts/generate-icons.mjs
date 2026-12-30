@@ -306,6 +306,13 @@ const softwareSection = [
   libwebpNotice,
   '```',
   '',
+  '### Common passwords',
+  '',
+  '- Used in: ' + code('src/data/common-passwords.json') + ' (words nobody should build a password on)',
+  "- Source: Mark Burnett's ten million passwords release (https://medium.com/xato-security/today-i-am-releasing-ten-million-passwords-b6278bbe7495), released to the public domain by its author",
+  '- Taken from ' + code('@zxcvbn-ts/language-common') + ' 4.2.0 (https://github.com/zxcvbn-ts/zxcvbn), author zxcvbn-ts, MIT; as in the original zxcvbn: Mark Burnett for releasing his 10M password corpus',
+  '- Changes: only words of letters among the most frequent entries, and German and fantasy words of our own',
+  '',
 ].join('\n');
 
 const licenses = [
@@ -317,7 +324,7 @@ const licenses = [
   'origin. No font or icon is loaded from an external service at runtime.',
   '',
   'Rules content is limited to the System Reference Document 5.2.1 and, for a few creatures, 5.1 (CC-BY-4.0).',
-  'CampaignRealms is a 5E-compatible tool and is not affiliated with or endorsed by Wizards of the Coast.',
+  'Campaign Realms is a 5E-compatible tool and is not affiliated with or endorsed by Wizards of the Coast.',
   '',
   '## Fonts',
   '',
@@ -341,7 +348,7 @@ const licenses = [
   '',
   ...objects.flatMap(objectLines),
   '',
-  ...(artSection ? ['## Artwork', '', 'The default pictures in public/art are AI-generated for CampaignRealms; the prompts follow our brief (no official D&D content, no imitation of named artists).', '', artSection, srdPictureSection] : []),
+  ...(artSection ? ['## Artwork', '', 'The default pictures in public/art are AI-generated for Campaign Realms; the prompts follow our brief (no official D&D content, no imitation of named artists).', '', artSection, srdPictureSection] : []),
 ].join('\n');
 writeFileSync(resolve(root, 'THIRD_PARTY_LICENSES.md'), licenses);
 

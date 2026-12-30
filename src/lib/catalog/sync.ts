@@ -17,6 +17,7 @@ import type { Identity } from '../crypto/identity';
 import { openCatalogIndex, sealCatalogIndex, type SealedCatalogIndex } from '../crypto/catalogIndex';
 import { PaddingError } from '../crypto/padding';
 import { isCampaignDm } from '../rbac';
+import type { BannerPreset } from '../art';
 import type { CampaignRole } from '../../types/database.types';
 import { CATALOG_VERSION, HASH_SCHEME, contentHash, emptyCatalogIndex, isCatalogRowKind, parseCatalogIndex, type CatalogEntry, type CatalogIndex, type CatalogRowKind } from './model';
 import { fetchWire, type ErrorFactory } from '../api/client';
@@ -28,6 +29,8 @@ export interface CatalogCampaign {
   publicId: string;
   title: string;
   role: CampaignRole;
+  /** What stands for the campaign in lists: its cover, or the painting it was given */
+  picture: { cover: string } | { painting: BannerPreset } | null;
 }
 
 /** What the catalog holds of one campaign for detail views and copying */

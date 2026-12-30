@@ -1,7 +1,6 @@
 /** An NPC with class levels: the character sheet as it is, its play state in the NPC's `state` section */
 import type { InventoryLedgerView } from '../../character/useInventoryLedger';
 import { useCampaignSheet } from '../../character/useCampaignSheet';
-import InspirationPortrait from '../../play/InspirationPortrait';
 import { PlaySession, PlayableSheet, type PlayOpened } from '../../play/PlayableSheet';
 import type { PlayStateRebase, PlayStateWriter } from '../../play/usePlayState';
 import type { CharacterPlayState } from '../../../lib/play/state';
@@ -49,7 +48,7 @@ export default function NpcBuildSheet({
   const { build } = opened.sheet;
   const sheet = useCampaignSheet(build, content, inventory);
   if (!sheet) return null;
-  const values = valuesLine(build, content, labels, dictionary);
+  const about = valuesLine(build, content, labels, dictionary);
   return (
     <PlaySession lang={lang} keyVersion={keyVersion} writable store={store} rebase={rebase} heard={opened.state?.handle.revision ?? null} userId={userId} opened={opened} sheet={sheet} sheetRevision={null} content={content} dictionary={dictionary} name={name} dropOwnXp={false}>
       {(session) => (
@@ -68,17 +67,8 @@ export default function NpcBuildSheet({
             persona={persona}
             spellsAfterRest={spellsAfterRest}
             restsForPlayer={restsForPlayer}
-            head={(parts) =>
-              head({
-                ...parts,
-                values,
-                frame: (picture) => (
-                  <InspirationPortrait active={session.play.state.inspiration} onChange={(inspiration) => session.play.update((now) => ({ ...now, inspiration }))} labels={dictionary.characters.play}>
-                    {picture}
-                  </InspirationPortrait>
-                ),
-              })
-            }
+            name={name}
+            head={(parts) => head({ ...parts, about })}
           />
         </>
       )}

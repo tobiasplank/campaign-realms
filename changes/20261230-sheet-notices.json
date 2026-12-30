@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "character-sheet": "minor",
+    "accounts": "patch",
+    "design-system": "patch"
+  },
+  "summary": "Show notices on a sheet with one clear action, open proposals and the check before approving in windows"
+}

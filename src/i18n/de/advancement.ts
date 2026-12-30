@@ -19,9 +19,9 @@ export const texts: typeof english = {
     unknownCharacter: "Unbekannter Charakter",
     bar: {
       label: "Erfahrungspunkte",
-      progress: "{xp} / {next} EP",
+      short: "Erfahrung",
+      progress: "{xp} von {next}",
       total: "{xp} EP",
-      next: "Stufe {level}",
       reached: "Stufe {level} erreicht",
       edit: "Erfahrungspunkte ändern",
       dmReason: "Auf dem Charakterbogen geändert",

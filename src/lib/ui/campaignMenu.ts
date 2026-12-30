@@ -4,7 +4,7 @@
  * what both show of the page (current area, waiting items). The markup comes
  * from the server and works as plain links without this script.
  */
-import { MENU_AREA_EVENT, MENU_COUNT_EVENT, SHOW_PICTURE_EVENT } from './campaignEvents';
+import { MENU_COUNT_EVENT, SHOW_PICTURE_EVENT } from './campaignEvents';
 import { isObject } from '../validate';
 import { WIDE_WORKSPACE } from './media';
 import { openModal } from './modal';
@@ -48,19 +48,6 @@ function followPage(): void {
       item.hidden = sum === 0;
     }
   });
-  window.addEventListener(MENU_AREA_EVENT, (event) => {
-    const { area } = detailOf(event);
-    if (typeof area !== 'string') return;
-    for (const item of document.querySelectorAll<HTMLElement>('[data-menu-area], [data-menu-areas]')) {
-      const single = item.dataset.menuArea;
-      const here = single === undefined ? listOf(item.dataset.menuAreas).includes(area) : single === area;
-      if (here) item.setAttribute('aria-current', single === undefined ? 'true' : 'page');
-      else item.removeAttribute('aria-current');
-      // The golden stroke lies under the word: on the item itself in the header, else on its name
-      const word = item.querySelector('[data-word]') ?? item;
-      word?.classList.toggle('realm-chosen', here);
-    }
-  });
   document.addEventListener('click', (event) => {
     if (event.target instanceof Element && event.target.closest('[data-show-picture]')) window.dispatchEvent(new CustomEvent(SHOW_PICTURE_EVENT));
   });
@@ -79,15 +66,13 @@ function fitHeader(head: HTMLElement): void {
     const gap = parseFloat(getComputedStyle(now).columnGap) || 0;
     return [...now.children].reduce((sum, item) => sum + item.getBoundingClientRect().width + gap, -gap) - now.clientWidth;
   };
-  /** Grows evenly to both sides, or as far as there is room when that is not enough */
+  /** Grows to the right as far as there is room; the left edge stays that of the page */
   const grows = () => {
     head.style.setProperty('--realm-head-grow', '0px');
     const short = missing();
     if (short <= 0) return true;
-    return [short / 2 + 1, short + 1, window.innerWidth].some((grow) => {
-      head.style.setProperty('--realm-head-grow', `${Math.ceil(grow)}px`);
-      return missing() <= 0;
-    });
+    head.style.setProperty('--realm-head-grow', `${Math.ceil(short + 1)}px`);
+    return missing() <= 0;
   };
   const fit = () => {
     head.removeAttribute('data-tight');
@@ -209,7 +194,7 @@ export function startPhoneMenu(): void {
   sheet.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
     // Beside the sheet, or something that opens a dialog of its own
-    if (event.target === sheet || event.target.closest('[data-show-picture], [data-open-campaign-invites], [data-open-settings], [data-open-feedback], [data-open-whats-new]')) sheet.close();
+    if (event.target === sheet || event.target.closest('[data-show-picture], [data-open-campaign-invites], [data-open-feedback], [data-open-whats-new]')) sheet.close();
   });
   window.matchMedia(WIDE_WORKSPACE).addEventListener('change', () => sheet.close());
   window.addEventListener('pageshow', (event) => {

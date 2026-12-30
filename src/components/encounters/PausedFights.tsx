@@ -1,18 +1,18 @@
 /**
  * Paused fights on the encounters and the fight page (plan
- * 20261221_plan_next_stage/02_interface_polish.md, 4.1 and 4.5) as cards:
+ * 20261221_plan_next_stage/02_interface_polish.md, 4.1 and 4.5) as rows:
  * title, round and characters; players see nothing new about opponents (D12).
  * DM roles resume a fight, end it for good or give it another title and a
  * note everyone reads (FB-5).
  */
 import { useState } from 'react';
-import type { CharacterPicture } from './useCharacterPortraits';
 import type { OpenPausedFight } from './usePausedFights';
 import ActionMenu from '../base/ActionMenu';
 import Button from '../base/Button';
 import { useConfirmation } from '../base/ConfirmBar';
 import { later } from '../base/Later';
-import FightCard, { FightSides } from './FightCard';
+import FightRow, { againstText, FIGHT_LIST } from './FightRow';
+import type { CharacterPicture } from './useCharacterPortraits';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/encounters';
@@ -26,6 +26,7 @@ import { playerView } from '../../lib/encounters/conceal';
 import { saveEncounterNote, type OpenNote } from '../../lib/encounters/notes';
 import { isOldPause } from '../../lib/encounters/pause';
 import { stateOf } from '../../lib/encounters/openedFights';
+import { dayTime } from '../../lib/ui/dayDividers';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import '../../styles/fight.css';
@@ -46,24 +47,23 @@ interface PausedFightsProps {
   fights: readonly OpenPausedFight[] | null;
   /** A fight runs: no other can go on */
   running: boolean;
-  portraits: ReadonlyMap<string, CharacterPicture>;
   /** Fight page: says first that the DM paused the fight */
   notice?: boolean;
+  portraits: ReadonlyMap<string, CharacterPicture>;
   onResumed: () => void;
   onChanged: () => void;
 }
 
-export default function PausedFights({ dictionary, lang, campaignId, keys, identity, notes, onNoted, isDm, fights, running, portraits, notice = false, onResumed, onChanged }: PausedFightsProps) {
+export default function PausedFights({ dictionary, lang, campaignId, keys, identity, notes, onNoted, isDm, fights, running, notice = false, portraits, onResumed, onChanged }: PausedFightsProps) {
   const t = dictionary.encounters.pause;
   const [busy, setBusy] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ id: string; original: string } | null>(null);
   const { ask, bar } = useConfirmation(dictionary.ui.cancel);
   if (!fights || fights.length === 0) return null;
-  const day = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
   const now = Date.now();
   const sinceText = (pausedAt: string) => {
     const date = new Date(pausedAt);
-    if (!isDm || !isOldPause(pausedAt, now)) return formatMessage(t.since, { date: day.format(date) });
+    if (!isDm || !isOldPause(pausedAt, now)) return formatMessage(t.since, { date: dayTime(date, lang) });
     const sameYear = date.getFullYear() === new Date(now).getFullYear();
     return formatMessage(t.sinceLong, { month: new Intl.DateTimeFormat(lang, { month: 'long', ...(sameYear ? {} : { year: 'numeric' }) }).format(date) });
   };
@@ -98,12 +98,12 @@ export default function PausedFights({ dictionary, lang, campaignId, keys, ident
 
   return (
     <section className="space-y-3" aria-labelledby="paused-fights">
-      <h2 id="paused-fights" className="font-serif text-lg font-bold text-heading">
+      <h2 id="paused-fights" className="realm-fight-heading realm-fight-heading--action">
         {notice ? t.notice : t.heading}
       </h2>
       {notice && !isDm && <p className="text-sm text-fg-secondary">{t.noticeHint}</p>}
-      {isDm && running && <p className="text-xs text-fg-muted">{t.blocked}</p>}
-      <ul className="realm-fight-grid">
+      {isDm && running && <p className="text-xs text-fg-secondary">{t.blocked}</p>}
+      <ul className={FIGHT_LIST}>
         {fights.map((fight) => {
           const full = fight.loaded ? stateOf(fight.loaded) : null;
           const state = full && (isDm ? full : playerView(full, (type) => (type ? dictionary.encounters.run.unknownKinds[type] : dictionary.encounters.run.unknownCreature)));
@@ -112,31 +112,34 @@ export default function PausedFights({ dictionary, lang, campaignId, keys, ident
           const sides = state && cardSides(state.combatants);
           const old = isDm && isOldPause(fight.pausedAt, now);
           return (
-            <li key={fight.id}>
-              <FightCard
-                dictionary={dictionary}
-                status="paused"
-                title={title}
-                place={state?.brief?.place}
-                meta={[
-                  ...(state && state.round > 0 ? [formatMessage(dictionary.encounters.run.round, { round: state.round })] : []),
-                  <span key="since" className={old ? 'text-warning' : undefined}>
-                    {sinceText(fight.pausedAt)}
-                  </span>,
-                  ...(fight.loaded
-                    ? []
-                    : [
-                        <span key="unreadable" className="text-warning">
-                          {t.unreadable}
-                        </span>,
-                      ]),
-                ]}
-                image={sides?.lead?.image ?? null}
-                sides={sides && <FightSides party={sides.party} opponents={sides.opponents} unknown={sides.unknown} portraits={portraits} dictionary={dictionary} />}
+            <FightRow
+              key={fight.id}
+              dictionary={dictionary}
+              title={title}
+              facts={[
+                ...(state && state.round > 0 ? [formatMessage(dictionary.encounters.run.round, { round: state.round })] : []),
+                <span key="since" className={old ? 'text-warning' : undefined}>
+                  {sinceText(fight.pausedAt)}
+                </span>,
+              ]}
+              meta={[
+                ...(sides ? [againstText(sides.opponents, sides.unknown, dictionary)] : []),
+                ...(state?.brief?.place ? [state.brief.place] : []),
+                ...(fight.loaded
+                  ? []
+                  : [
+                      <span key="unreadable" className="text-warning">
+                        {t.unreadable}
+                      </span>,
+                    ]),
+              ]}
+              image={sides?.lead?.image ?? null}
+              party={sides?.party}
+              portraits={portraits}
                 actions={
                   isDm ? (
                     <>
-                      <Button size="sm" variant="primary" icon="circle-play" busy={busy === fight.id} disabled={running || busy !== null} aria-label={formatMessage(t.resumeNamed, { title })} onClick={() => void resume(fight.id)}>
+                      <Button size="sm" busy={busy === fight.id} disabled={running || busy !== null} aria-label={formatMessage(t.resumeNamed, { title })} onClick={() => void resume(fight.id)}>
                         {t.resume}
                       </Button>
                       <ActionMenu
@@ -148,15 +151,12 @@ export default function PausedFights({ dictionary, lang, campaignId, keys, ident
                         ]}
                       />
                     </>
-                  ) : (
-                    <p className="text-xs text-fg-secondary">{dictionary.encounters.card.dmResumes}</p>
-                  )
+                  ) : undefined
                 }
               >
-                {note?.note && <p className="whitespace-pre-line break-words rounded-lg border border-line-subtle bg-surface-sunken px-3 py-2 text-sm text-fg">{note.note}</p>}
+                {note?.note && <p className="whitespace-pre-line break-words text-sm">{note.note}</p>}
                 {bar(fight.id)}
-              </FightCard>
-            </li>
+              </FightRow>
           );
         })}
       </ul>

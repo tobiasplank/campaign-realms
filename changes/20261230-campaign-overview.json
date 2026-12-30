@@ -1,0 +1,4 @@
+{
+  "parts": { "dashboard": "minor", "players": "minor", "streams": "patch", "world": "patch", "design-system": "patch" },
+  "summary": "See on the campaign's overview at once what needs you, how the group is doing and what happened last, upon the campaign's own picture"
+}

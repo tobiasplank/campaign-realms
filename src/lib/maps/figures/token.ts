@@ -21,6 +21,18 @@ export interface TokenCard {
 /** What a figure is called; one without a name keeps the word for its kind, since "unknown" means an NPC players don't know yet */
 export const calledIn = (texts: { who: Record<TokenKind, string>; unknown: string }, { name, kind }: { name: string; kind: TokenKind }): string => name || (kind === 'unknown' ? texts.unknown : texts.who[kind]);
 
+/** What stands beside figures on the map: of a character the first name is enough, unless two of them share it */
+export function shortNames(tokens: readonly { key: string; kind: TokenKind; name: string }[]): Map<string, string> {
+  const first = (name: string) => name.trim().split(/\s+/)[0];
+  const characters = tokens.filter(({ kind, name }) => kind === 'character' && name !== '');
+  const short = new Map<string, string>();
+  for (const { key, name } of characters) {
+    const shared = characters.some((other) => other.key !== key && first(other.name) === first(name));
+    short.set(key, shared ? name : first(name));
+  }
+  return short;
+}
+
 export interface Token<C extends TokenCard = TokenCard> extends Point {
   /** The same as long as it is the same figure, so that it glides */
   key: string;

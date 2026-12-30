@@ -6,7 +6,7 @@ import BackLink from '../../base/BackLink';
 import { PlaceholderBar, PlaceholderRows } from '../../base/Placeholder';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/base';
-import '../../../i18n/parts/players';
+import '../../../i18n/parts/npcs';
 import { campaignPlayersPath } from '../../../lib/campaign/paths';
 
 interface NpcBackLinkProps {
@@ -16,7 +16,7 @@ interface NpcBackLinkProps {
 
 export function NpcBackLink({ lang, campaignPublicId }: NpcBackLinkProps) {
   const dictionary = getTranslations(lang);
-  return <BackLink labels={dictionary.ui} fallback={`${campaignPlayersPath(campaignPublicId)}?tab=npcs`} fallbackName={dictionary.players.tabs.npcs} />;
+  return <BackLink labels={dictionary.ui} fallback={`${campaignPlayersPath(campaignPublicId)}?tab=npcs`} fallbackName={dictionary.npcs.dashboardHeading} />;
 }
 
 /** The whole page while keys and data are on their way */

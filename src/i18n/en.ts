@@ -7,6 +7,8 @@ import { texts as base } from './en/base';
 import { texts as settings } from './en/settings';
 import { texts as identity } from './en/identity';
 import { texts as campaign } from './en/campaign';
+import { texts as sheetInfo } from './en/sheetInfo';
+import { texts as spellbook } from './en/spellbook';
 import { texts as ammunition } from './en/ammunition';
 import { texts as askRolls } from './en/askRolls';
 import { texts as asks } from './en/asks';
@@ -27,7 +29,9 @@ import { texts as checkpoints } from './en/checkpoints';
 import { texts as sheetSearch } from './en/sheetSearch';
 import { texts as sheetSearchWords } from './en/sheetSearchWords';
 import { texts as levelUpMoment } from './en/levelUpMoment';
+import { texts as rest } from './en/rest';
 import { texts as restChoices } from './en/restChoices';
+import { texts as rests } from './en/rests';
 import { texts as wearers } from './en/wearers';
 import { texts as handover } from './en/handover';
 import { texts as supplies } from './en/supplies';
@@ -65,6 +69,9 @@ import { texts as planning } from './en/planning';
 import { texts as logs } from './en/logs';
 import { texts as versions } from './en/versions';
 import { texts as admin } from './en/admin';
+import { texts as rollCard } from './en/rollCard';
+import { texts as valueInfo } from './en/valueInfo';
+import { texts as rollStream } from './en/rollStream';
 import { texts as server } from './en/server';
 import { texts as imageUpload } from './en/imageUpload';
 import { texts as wizardDialogs } from './en/wizardDialogs';
@@ -75,6 +82,8 @@ export const en = {
   ...identity,
   ...campaign,
   ...ammunition,
+  ...spellbook,
+  ...sheetInfo,
   ...askRolls,
   ...asks,
   ...aiMark,
@@ -94,7 +103,9 @@ export const en = {
   ...sheetSearch,
   ...sheetSearchWords,
   ...levelUpMoment,
+  ...rest,
   ...restChoices,
+  ...rests,
   ...wearers,
   ...handover,
   ...supplies,
@@ -132,6 +143,9 @@ export const en = {
   ...logs,
   ...versions,
   ...admin,
+  ...rollCard,
+  ...valueInfo,
+  ...rollStream,
   ...server,
   ...imageUpload,
   ...wizardDialogs,

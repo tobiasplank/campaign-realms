@@ -87,10 +87,14 @@ interface WizardProps<TData> {
   submitOpen?: boolean;
   /** Result of the last submit, shown above the step content */
   notice?: WizardNotice | null;
-  /** Preview column (wide screens only) */
-  aside?: ReactNode;
+  /** Preview column (wide screens only), or what makes it for a step */
+  aside?: ReactNode | ((step: string) => ReactNode);
+  /** Small beside the title of every step on narrow screens, where the side column is missing */
+  headPicture?: ReactNode;
   /** Heading of the side column; the preview's by default */
   asideTitle?: string;
+  /** The side column begins with a picture and a name of its own: its heading is only read out */
+  asidePlain?: boolean;
   /** Shown at the bottom of the navigation when there are no footer steps */
   navFooterNote?: ReactNode;
   /**
@@ -138,7 +142,9 @@ export default function Wizard<TData>({
   submitOpen = false,
   notice,
   aside,
+  headPicture,
   asideTitle,
+  asidePlain = false,
   navFooterNote,
   requestedStep,
   saveAnytime = false,
@@ -148,7 +154,7 @@ export default function Wizard<TData>({
   stopped = false,
   onIncomplete,
 }: WizardProps<TData>) {
-  const wizard = useWizard(steps, data);
+  const wizard = useWizard(steps, data, saveAnytime);
   const step = wizard.currentStep;
   // The search belongs to the step it was typed in
   const [query, setQuery] = useState('');
@@ -277,7 +283,7 @@ export default function Wizard<TData>({
       {contentTop}
     </>
   );
-  const searchField = search && <search.Field value={query} onChange={setQuery} labels={search.labels} />;
+  const searchField = search && !step.noSearch && <search.Field value={query} onChange={setQuery} labels={search.labels} />;
   const content = step.render({ data, update, goTo: wizard.goTo });
 
   return (
@@ -304,7 +310,7 @@ export default function Wizard<TData>({
 
         <div className="realm-wizard__main">
           <div ref={contentRef} tabIndex={-1} className="realm-wizard__content">
-            <WizardHeadContext.Provider value={{ search: searchField, messages, claim }}>
+            <WizardHeadContext.Provider value={{ search: searchField, messages, picture: narrow ? headPicture : null, claim }}>
               {headers === 0 && (
                 <>
                   {searchField}
@@ -315,7 +321,7 @@ export default function Wizard<TData>({
             </WizardHeadContext.Provider>
           </div>
 
-          <footer className="realm-wizard__footer">
+          <footer className="realm-wizard__footer" data-keep-clear>
             {!wizard.isFirst && (
               <Button variant="ghost" onClick={wizard.back} disabled={isSubmitting}>
                 {labels.back}
@@ -341,8 +347,8 @@ export default function Wizard<TData>({
         {showAside && (
           <aside className="realm-wizard__aside" aria-label={asideTitle ?? labels.previewTitle}>
             <div className="realm-wizard__aside-inner">
-              <h2 className="mb-3 font-serif text-xl font-medium text-heading realm-on-picture">{asideTitle ?? labels.previewTitle}</h2>
-              {aside}
+              <h2 className={asidePlain ? 'sr-only' : 'mb-3 font-serif text-xl font-medium text-heading realm-on-picture'}>{asideTitle ?? labels.previewTitle}</h2>
+              {typeof aside === 'function' ? aside(step.key) : aside}
             </div>
           </aside>
         )}

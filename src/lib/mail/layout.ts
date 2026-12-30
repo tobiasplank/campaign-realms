@@ -1,32 +1,42 @@
 /**
- * The one look of every mail (plan
- * documentation/20261221_plan_next_stage/03_roles.md, phase 3): the dark card
- * with gold and forest green of the default theme. Used by the mails the
- * application sends itself and by the templates of the sign-in service
- * (authTemplates.ts). Mail programs know neither custom properties nor
- * stylesheets, so the colors of global.css stand here as inline values. No
- * images and no web fonts: opening a mail loads nothing from anywhere.
+ * The one look of every mail (redesign, plan
+ * documentation/20261230_plan_redesign_foundation.md): seal and name on the
+ * ground of the default theme, the text on a quiet surface, light or dark as
+ * the device asks. Used by the mails the application sends itself and by the
+ * templates of the sign-in service (authTemplates.ts). Mail programs know no
+ * custom properties, and some drop the style block: the light colors stand as
+ * inline values, the dark ones replace them by class where the program can.
+ * No web fonts and no picture but the seal beside the name (seal.ts).
  */
 import type { Locale } from '../../i18n';
+import { ATTACHED_SEAL, type HOSTED_SEAL, MAIL_SEAL_EDGE } from './seal';
 
-const COLORS = {
-  canvas: '#090d10',
-  card: '#0f1722',
-  line: '#29343f',
-  gold: '#c5a059',
-  goldLight: '#e2c275',
-  forest: '#2d6a4f',
-  forestLight: '#40916c',
-  sprout: '#74c69d',
-  heading: '#f8fafc',
-  text: '#d2ddd5',
-  muted: '#a8b9ad',
+/** The colors of warm-coal, the default theme (src/lib/themeColors.ts), mixed where the pages use transparency: light, dark */
+export const MAIL_COLORS = {
+  ground: ['#f6eddd', '#15110d'],
+  card: ['#e7decd', '#24201b'],
+  code: ['#d8cfbf', '#322d28'],
+  ink: ['#272019', '#f2eadb'],
+  soft: ['#4f463c', '#cdc2b7'],
+  gold: ['#7c500e', '#e2b55c'],
+  action: ['#774915', '#eacba0'],
 } as const;
+type MailColor = keyof typeof MAIL_COLORS;
 
-/** The wordmark, in the heading font of the pages; where Alegreya isn't installed the serif stands in */
-const BRAND = "Alegreya, 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif";
-const SERIF = "'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif";
-const SANS = "Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
+/** The button looks the same in both */
+const BUTTON = { ground: '#7c401c', ink: '#fbf4e2' } as const;
+
+/** The dark colors by class: `t-` for text, `g-` for grounds; Outlook on the web marks its dark mode with an attribute instead */
+function darkStyle(): string {
+  const rules = (prefix: string) =>
+    (Object.keys(MAIL_COLORS) as MailColor[]).flatMap((name) => [`${prefix}.t-${name}{color:${MAIL_COLORS[name][1]}!important}`, `${prefix}.g-${name}{background-color:${MAIL_COLORS[name][1]}!important}`]).join('\n');
+  return `<style>\n:root{color-scheme:light dark;supported-color-schemes:light dark}\n@media (prefers-color-scheme:dark){\n${rules('')}\n}\n${rules('[data-ogsc] ')}\n</style>`;
+}
+
+const light = (name: MailColor): string => MAIL_COLORS[name][0];
+
+const SERIF = "'EB Garamond', Garamond, Georgia, 'Times New Roman', serif";
+const SANS = "'Alegreya Sans', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
 
 /** Text for HTML; braces of the sign-in service's placeholders stay */
 export const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
@@ -36,46 +46,63 @@ export interface MailContent {
   heading: string;
   /** Paragraphs above the button; the first one also previews the mail in the inbox */
   paragraphs: string[];
-  /** `href` is written as it stands: escaped by the caller */
+  /** A code to type, large below the first paragraph */
+  code?: string;
+  /** `href` is written as it stands: escaped by the caller. Below a code it is a text link: whoever signs in needs the code, not the button */
   button?: { label: string; href: string; hint: string };
   /** What to know besides, small below the line */
   footer: string;
+  /** Where the seal comes from; without it the mail brings it along (send.ts) */
+  seal?: typeof ATTACHED_SEAL | typeof HOSTED_SEAL;
 }
 
-const paragraph = (text: string): string => `<p style="margin:0 0 16px;font-family:${SANS};font-size:16px;line-height:1.6;color:${COLORS.text};">${escapeHtml(text)}</p>`;
+const paragraph = (text: string): string => `<p class="t-ink" style="margin:0 0 16px;font-family:${SANS};font-size:16px;line-height:1.55;color:${light('ink')};">${escapeHtml(text)}</p>`;
+
+const codeBlock = (code: string): string =>
+  `<p class="t-ink g-code" style="margin:4px 0 20px;padding:18px 8px;text-align:center;font-family:Consolas,Menlo,'Courier New',monospace;font-size:32px;font-weight:700;line-height:1.1;letter-spacing:3px;color:${light('ink')};background-color:${light('code')};border-radius:9px;">${escapeHtml(code)}</p>`;
 
 const buttonBlock = ({ label, href, hint }: NonNullable<MailContent['button']>): string[] => [
-  `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;"><tr><td bgcolor="${COLORS.forest}" style="background-color:${COLORS.forest};border:1px solid ${COLORS.forestLight};border-radius:10px;">`,
-  `<a href="${href}" style="display:inline-block;padding:13px 26px;font-family:${SANS};font-size:16px;font-weight:600;line-height:1.3;color:${COLORS.heading};text-decoration:none;">${escapeHtml(label)}</a>`,
+  `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 20px;"><tr><td bgcolor="${BUTTON.ground}" style="background-color:${BUTTON.ground};border-radius:9px;">`,
+  `<a href="${href}" style="display:inline-block;padding:14px 24px;font-family:${SANS};font-size:16px;font-weight:700;line-height:1.3;color:${BUTTON.ink};text-decoration:none;">${escapeHtml(label)}</a>`,
   '</td></tr></table>',
-  `<p style="margin:0 0 6px;font-family:${SANS};font-size:13px;line-height:1.5;color:${COLORS.muted};">${escapeHtml(hint)}</p>`,
-  `<p style="margin:0;font-family:${SANS};font-size:13px;line-height:1.5;word-break:break-all;"><a href="${href}" style="color:${COLORS.sprout};">${href}</a></p>`,
+  `<p class="t-soft" style="margin:0 0 4px;font-family:${SANS};font-size:14px;line-height:1.5;color:${light('soft')};">${escapeHtml(hint)}</p>`,
+  `<p style="margin:0;font-family:${SANS};font-size:14px;line-height:1.5;word-break:break-all;"><a class="t-action" href="${href}" style="color:${light('action')};">${href}</a></p>`,
 ];
 
+const linkBlock = ({ label, href }: NonNullable<MailContent['button']>): string =>
+  `<p style="margin:0;font-family:${SANS};font-size:16px;line-height:1.55;"><a class="t-action" href="${href}" style="font-weight:700;color:${light('action')};">${escapeHtml(label)}</a></p>`;
+
 /** The whole HTML document of a mail */
-export function mailDocument({ locale, heading, paragraphs, button, footer }: MailContent): string {
+export function mailDocument({ locale, heading, paragraphs, code, button, footer, seal = ATTACHED_SEAL }: MailContent): string {
   return [
     '<!doctype html>',
     `<html lang="${locale}">`,
     '<head>',
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
-    '<meta name="color-scheme" content="dark">',
-    '<meta name="supported-color-schemes" content="dark">',
+    '<meta name="color-scheme" content="light dark">',
+    '<meta name="supported-color-schemes" content="light dark">',
     `<title>${escapeHtml(heading)}</title>`,
+    darkStyle(),
     '</head>',
-    `<body bgcolor="${COLORS.canvas}" style="margin:0;padding:0;background-color:${COLORS.canvas};">`,
+    `<body class="g-ground" bgcolor="${light('ground')}" style="margin:0;padding:0;background-color:${light('ground')};">`,
     `<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(paragraphs[0] ?? heading)}</div>`,
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${COLORS.canvas}" style="background-color:${COLORS.canvas};"><tr><td align="center" style="padding:32px 12px;">`,
+    `<table class="g-ground" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${light('ground')}" style="background-color:${light('ground')};"><tr><td align="center" style="padding:28px 12px 40px;">`,
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">',
-    `<tr><td align="center" style="padding:0 0 22px;font-family:${BRAND};font-size:24px;font-weight:700;color:${COLORS.sprout};">Campaign Realms</td></tr>`,
-    `<tr><td bgcolor="${COLORS.card}" style="background-color:${COLORS.card};border:1px solid ${COLORS.line};border-top:3px solid ${COLORS.gold};border-radius:14px;padding:32px 28px;">`,
-    `<h1 style="margin:0 0 14px;font-family:${SERIF};font-size:24px;font-weight:700;line-height:1.3;color:${COLORS.heading};">${escapeHtml(heading)}</h1>`,
-    `<table role="presentation" width="72" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;"><tr><td height="2" bgcolor="${COLORS.gold}" style="height:2px;line-height:2px;font-size:0;background-color:${COLORS.gold};">&nbsp;</td></tr></table>`,
-    ...paragraphs.map(paragraph),
-    ...(button ? buttonBlock(button) : []),
+    '<tr><td align="center" style="padding:0 0 20px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>',
+    // Without a text of its own: the name stands right beside it
+    `<td style="padding:0 10px 0 0;"><img src="${seal}" width="${MAIL_SEAL_EDGE}" height="${MAIL_SEAL_EDGE}" alt="" style="display:block;border:0;"></td>`,
+    `<td class="t-ink" style="font-family:${SERIF};font-size:21px;font-weight:700;color:${light('ink')};">Campaign Realms</td>`,
+    '</tr></table></td></tr>',
+    `<tr><td class="g-card" bgcolor="${light('card')}" style="background-color:${light('card')};border-radius:12px;padding:26px 22px;">`,
+    `<h1 class="t-ink" style="margin:0 0 12px;font-family:${SERIF};font-size:24px;font-weight:700;line-height:1.25;color:${light('ink')};">${escapeHtml(heading)}</h1>`,
+    `<table role="presentation" width="72" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px;"><tr><td class="g-gold" height="2" bgcolor="${light('gold')}" style="height:2px;line-height:2px;font-size:0;background-color:${light('gold')};">&nbsp;</td></tr></table>`,
+    ...paragraphs.slice(0, 1).map(paragraph),
+    ...(code ? [codeBlock(code)] : []),
+    ...paragraphs.slice(1).map(paragraph),
+    ...(button ? (code ? [linkBlock(button)] : buttonBlock(button)) : []),
     '</td></tr>',
-    `<tr><td align="center" style="padding:20px 24px 0;font-family:${SANS};font-size:13px;line-height:1.6;color:${COLORS.muted};">${escapeHtml(footer)}</td></tr>`,
+    `<tr><td class="t-soft" align="center" style="padding:20px 24px 0;font-family:${SANS};font-size:14px;line-height:1.5;color:${light('soft')};">${escapeHtml(footer)}</td></tr>`,
     '</table>',
     '</td></tr></table>',
     '</body>',

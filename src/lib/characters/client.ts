@@ -88,6 +88,9 @@ export class CharacterApiError extends Error {
 
 const revisionStore = localStorageRevisionStore();
 
+const SECTION_PAUSE_MS = 1100;
+const SECTION_TRIES = 3;
+
 /** Remembers the highest verified revision of a section (rollback warning) */
 export const recordRevision = (characterId: string, section: CharacterSectionName, revision: number) =>
   checkRevision(revisionStore, characterId, section, revision);
@@ -188,6 +191,18 @@ export async function saveSection<S extends CharacterSectionName>(
   return (await storeSection(characterId, section, value, handle, identity)).handle;
 }
 
+/** The database takes a section once a second: one that comes too soon waits and is sent again */
+async function afterPause<T>(send: () => Promise<T>): Promise<T> {
+  for (let left = SECTION_TRIES; ; left--) {
+    try {
+      return await send();
+    } catch (err) {
+      if (left <= 1 || !(err instanceof CharacterApiError) || err.status !== 429) throw err;
+      await new Promise((resolve) => setTimeout(resolve, SECTION_PAUSE_MS));
+    }
+  }
+}
+
 /**
  * Like `saveSection`, but also returns the campaign log entry the save
  * wrote (null outside a campaign), so the owner can add details to it
@@ -233,10 +248,9 @@ export async function storeSection<S extends CharacterSectionName>(
     revision === 1
       ? await wrapKeyForOwner(handle.key, ownerContext(characterId, section, handle.keyVersion, identity), identity.publicKeys)
       : undefined;
-  const body = await request(
-    `/api/characters/${characterId}/sections/${section}`,
-    { method: 'PUT', body: JSON.stringify({ envelope, ...(draft ? { draft } : {}), ...(wrappedKey ? { wrappedKey } : {}) }) },
-    looseObject({}, { logId: nullable(str) }),
+  const sent = JSON.stringify({ envelope, ...(draft ? { draft } : {}), ...(wrappedKey ? { wrappedKey } : {}) });
+  const body = await afterPause(() =>
+    request(`/api/characters/${characterId}/sections/${section}`, { method: 'PUT', body: sent }, looseObject({}, { logId: nullable(str) })),
   );
   checkRevision(revisionStore, characterId, section, revision);
   const logId = body.logId ?? null;
@@ -527,6 +541,6 @@ export function fetchCampaignCharacterLists(campaignId: string): Promise<Campaig
   return request(
     `/api/campaigns/${campaignId}/characters`,
     { method: 'GET' },
-    looseObject({ own: arr(characterRecordWire), ownApprovals: record(arr(approvalRecordWire)), others: arr(campaignCharacterRecordWire) }, { approvalsUnread: trueWire }),
+    looseObject({ own: arr(characterRecordWire), ownApprovals: record(arr(approvalRecordWire)), others: arr(campaignCharacterRecordWire) }, { approvalsUnread: trueWire, untouched: arr(str) }),
   );
 }

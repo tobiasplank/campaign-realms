@@ -56,3 +56,9 @@
 .realm-crop-frame--round .realm-crop-handle {
   border-radius: 9999px;
 }
+
+/* The picture stands in a square with a painted edge, not in a circle */
+.realm-settings-crop .realm-crop-frame,
+.realm-settings-crop .realm-crop-handle {
+  border-radius: 0;
+}

@@ -11,7 +11,6 @@ import { useRef, useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Checkbox from '../../base/Checkbox';
-import Icon from '../../base/Icon';
 import Tag from '../../base/Tag';
 import TextField from '../../base/TextField';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -63,13 +62,13 @@ export function PartyFilter({
       type="button"
       aria-pressed={value === id}
       onClick={() => onChange(id)}
-      className={`rounded-full border px-3 py-1 text-xs transition-colors ${value === id ? 'border-line-accent bg-surface-hover text-accent' : 'border-line-subtle text-fg-secondary hover:bg-surface-hover'}`}
+      className="realm-chip"
     >
       {label}
     </button>
   );
   return (
-    <div role="group" aria-label={labels.filterLabel} className="flex flex-wrap items-center gap-2">
+    <div role="group" aria-label={labels.filterLabel} className="flex flex-wrap items-center gap-x-2">
       {chip(null, labels.filterAll)}
       {data.parties.filter((party) => !cast || party.cast === cast).map((party) => chip(party.id, data.nameOf(party.name)))}
     </div>
@@ -158,7 +157,7 @@ export function PartyForm({
 
   return (
     <form
-      className="space-y-3"
+      className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
         void save();
@@ -178,33 +177,15 @@ export function PartyForm({
       <TextField label={labels.description} value={description} rows={2} maxLength={PARTY_LIMITS.description} onChange={setDescription} />
       <PartyPictureField value={picture} onChange={setPicture} disabled={busy} dictionary={dictionary} />
       {pictureError && <Alert tone="danger">{pictureError}</Alert>}
-      <div className="flex justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={onDone}>
-          {labels.cancel}
-        </Button>
-        <Button variant="primary" size="sm" icon="check" type="submit" busy={busy}>
+      <div className="flex flex-col items-center gap-1 pt-1">
+        <Button variant="primary" className="w-full max-w-80" type="submit" busy={busy}>
           {labels.save}
+        </Button>
+        <Button variant="ghost" disabled={busy} onClick={onDone}>
+          {labels.cancel}
         </Button>
       </div>
     </form>
-  );
-}
-
-/** A character's parties as a short line */
-export function PartyLine({ characterId, data, labels }: { characterId: string; data: PartyData; labels: Labels }) {
-  const rows = data.memberships.filter((row) => row.characterId === characterId);
-  if (rows.length === 0) return null;
-  const names = new Map(data.parties.map((party) => [party.id, data.nameOf(party.name)]));
-  return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted">
-      <Icon name="flag" className="text-fg-faint" />
-      {rows.map((row) => (
-        <span key={row.partyId}>
-          {names.get(row.partyId) ?? labels.unknownParty}
-          {row.status === 'requested' && ` (${labels.requestedShort})`}
-        </span>
-      ))}
-    </p>
   );
 }
 

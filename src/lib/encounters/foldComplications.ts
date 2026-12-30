@@ -10,7 +10,7 @@ import type { ComplicationEvents } from './complicationEvents';
 import { hurdlesOf, lostFeet, TABLE_ENTRIES } from './complications';
 import { changeCreatureHp, damaged, find, owe, spend, type Fold } from './fold';
 import type { PastRecord } from './stateTypes';
-import { nextTurn } from './turns';
+import { opensRound } from './turns';
 
 /** Whether the event fits the pursuit; who may send it is decided in foldPermissions.ts */
 export function mayComplicate(fold: Fold, event: ComplicationEvents): boolean {
@@ -20,7 +20,7 @@ export function mayComplicate(fold: Fold, event: ComplicationEvents): boolean {
   switch (event.t) {
     case 'complication':
       // Before the round it is for; until then a DM role may choose again
-      return event.round > state.round && nextTurn(state)?.round === event.round;
+      return event.round > state.round && opensRound(state, event.round);
     case 'idea':
     case 'ideaanswer': {
       if (event.round !== state.round || !hurdlesOf(state, event.pid).some((open) => open.hurdle === 'scene')) return false;

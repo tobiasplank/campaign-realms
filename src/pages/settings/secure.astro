@@ -1,0 +1,18 @@
+---
+/** "Secure your account": what to do when someone else was in it; what was done on this way counts (lib/auth/secureSteps.ts) */
+import SettingsLayout from '../../layouts/SettingsLayout.astro';
+import SecureSteps from '../../components/settings/SecureSteps';
+import { readEvents } from '../../lib/auth/accountEvents';
+import { deviceNames } from '../../lib/auth/devices';
+import { stepsDone } from '../../lib/auth/secureSteps';
+import { namedSteps } from '../../lib/ui/settingsWays';
+const { t, locale, user } = Astro.locals;
+if (!user) return Astro.redirect('/login?redirect=/settings/secure');
+
+const named = namedSteps(Astro.url.searchParams.get('done'));
+const done = named.length > 0 ? stepsDone(named, (await readEvents(user.id, 50)) ?? [], deviceNames(Astro.request.headers)) : [];
+---
+
+<SettingsLayout area="profile" title={t('settings.secure.title')} intro={t('settings.secure.intro')}>
+  <SecureSteps client:load lang={locale} userId={user.id} done={done} />
+</SettingsLayout>

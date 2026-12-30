@@ -32,7 +32,6 @@
   /* In a layer, so `absolute`, `sticky` and `fixed` of a caller win */
   .realm-surface,
   .realm-frame,
-  .realm-character-card,
   .realm-btn,
   .realm-tab,
   .realm-chosen,
@@ -50,7 +49,6 @@
    is drawn out, not repeated: tiles show seams at 125 % and 150 %. */
 .realm-surface,
 .realm-frame,
-.realm-character-card,
 .realm-option-card,
 .realm-segmented {
   border: 1px solid transparent;
@@ -59,8 +57,8 @@
   box-shadow: none;
 }
 
-.realm-surface :is(.realm-surface, .realm-frame, .realm-character-card, .realm-segmented),
-.realm-frame :is(.realm-surface, .realm-frame, .realm-character-card, .realm-segmented) {
+.realm-surface :is(.realm-surface, .realm-frame, .realm-segmented),
+.realm-frame :is(.realm-surface, .realm-frame, .realm-segmented) {
   border-image-source: none;
 }
 
@@ -188,6 +186,18 @@
   font-size: var(--text-2xs);
   line-height: 1.35;
   color: var(--realm-ink-soft);
+}
+
+/* Rows whose own controls need room: on phones they stand below the words */
+@media (max-width: 639.98px) {
+  .realm-picture-rows--below > * {
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+  }
+
+  .realm-picture-rows--below .realm-picture-rows__link {
+    flex-basis: 100%;
+  }
 }
 
 @media (max-width: 639.98px) {
@@ -327,6 +337,14 @@
   background-blend-mode: soft-light;
   mask: var(--realm-stroke-long);
   transition: background-color 150ms;
+}
+
+.realm-btn--primary.realm-btn--wraps {
+  /* Names of any length stay upon the paint */
+  max-width: 100%;
+  padding-block: 0.375rem 0.5rem;
+  white-space: normal;
+  text-wrap: balance;
 }
 
 .realm-btn--primary.realm-btn--sm {
@@ -944,6 +962,24 @@ textarea.realm-input {
   user-select: none;
 }
 
+/* Several of a short list: boxes on one surface, each row wide enough for a finger */
+.realm-check-list {
+  display: grid;
+  gap: 0 1.5rem;
+  padding: 0.25rem 0.75rem;
+}
+
+.realm-check-list > .realm-checkbox {
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+@media (min-width: 640px) {
+  .realm-check-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .realm-checkbox--disabled {
   cursor: not-allowed;
 }
@@ -1011,6 +1047,55 @@ textarea.realm-input {
   font-size: var(--text-xs);
   line-height: 1.35;
   color: var(--realm-ink-soft);
+}
+
+/* One choice among a few rows (ChoiceRows.tsx) */
+.realm-choice-rows > label {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.625rem 0.75rem;
+  cursor: pointer;
+}
+
+.realm-choice-rows > [data-disabled] {
+  cursor: not-allowed;
+}
+
+.realm-choice-rows > [data-disabled] > * {
+  opacity: 0.6;
+}
+
+.realm-choice-rows__circle {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--realm-ink-dim);
+  border-radius: 50%;
+}
+
+.realm-choice-rows > label:hover .realm-choice-rows__circle {
+  border-color: var(--realm-ink);
+}
+
+.realm-choice-rows > label > :checked + .realm-choice-rows__circle {
+  border-color: var(--realm-lamp);
+}
+
+.realm-choice-rows > label > :checked + .realm-choice-rows__circle::after {
+  content: "";
+  width: 0.75rem;
+  height: 0.75rem;
+  /* Drawn as a border, so forced colors keep it */
+  border: 0.375rem solid var(--realm-lamp);
+  border-radius: 50%;
+}
+
+.realm-choice-rows > label > :focus-visible + .realm-choice-rows__circle {
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: 3px;
 }
 
 /* --- Panels over the page: menus, lists of a combobox, dialogs, drawers ----- */

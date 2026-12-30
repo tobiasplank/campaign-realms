@@ -4,7 +4,7 @@
  * resolves campaign titles, usernames and public ids when it reads them.
  */
 import { campaignPath } from '../campaign/invites';
-import { campaignCharacterPath, campaignProposalPath } from '../characters/paths';
+import { campaignCharacterPath, campaignProposalPath, characterPath, PROPOSAL_HASH } from '../characters/paths';
 import { isLogSeverity, type LogSeverity } from '../campaign/logSeverity';
 import { isObject, UUID } from '../validate';
 import { arr, bool, int, looseObject, narrowed, nullable, obj, oneOf, str, type Parser } from '../api/wire';
@@ -75,10 +75,11 @@ export function notificationHref(kind: NotificationKind, campaignPublicId: strin
       return characterPublicId ? campaignCharacterPath(campaignPublicId, characterPublicId) : `${campaign}/players`;
     case 'proposal_answered':
       return characterPublicId ? campaignProposalPath(campaignPublicId, characterPublicId) : `${campaign}/players`;
+    case 'proposal_received':
+      return characterPublicId ? characterPath(characterPublicId) + PROPOSAL_HASH : campaign;
     case 'character_approved':
     case 'character_received':
     case 'character_edited':
-    case 'proposal_received':
     case 'xp_awarded':
     case 'level_granted':
       return characterPublicId ? `/characters/${characterPublicId}` : campaign;

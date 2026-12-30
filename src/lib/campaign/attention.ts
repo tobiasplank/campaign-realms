@@ -27,12 +27,15 @@ export interface DashboardState {
   presence: { userId: string; seenAt: string }[];
   /** Players: own completed characters without an approval of the current sheet */
   waiting: AttentionCharacter[];
+  /** What decides whether a sheet waits (`sheetRulesMark`) */
+  rules: string;
 }
 
 const dashboardStateWire: Parser<DashboardState> = looseObject({
   attention: attentionWire,
   presence: arr(obj({ userId: str, seenAt: str })),
   waiting: arr(attentionCharacterWire),
+  rules: str,
 });
 
 export function fetchAttention(campaignId: string): Promise<DashboardState> {
@@ -40,26 +43,31 @@ export function fetchAttention(campaignId: string): Promise<DashboardState> {
 }
 
 const storeKey = (campaignId: string) => `realm:waiting-sheets:${campaignId}`;
-/** Which sheets were judged, in which state */
-const markOf = (unapproved: readonly AttentionCharacter[]) => unapproved.map(({ characterId, at }) => `${characterId}@${at}`).sort().join(' ');
+/** Which sheets were judged, in which state and by which rules */
+const markOf = (rules: string, unapproved: readonly AttentionCharacter[]) => [...unapproved.map(({ characterId, at }) => `${characterId}@${at}`).sort(), rules].join(' ');
 
 /** How many of these sheets wait for a DM role, as found out before in this tab; null when nobody looked yet */
-export function knownWaiting(campaignId: string, unapproved: readonly AttentionCharacter[], store: Pick<Storage, 'getItem'> = window.sessionStorage): number | null {
+export function knownWaiting(campaignId: string, rules: string, unapproved: readonly AttentionCharacter[], store: Pick<Storage, 'getItem'> = window.sessionStorage): number | null {
   if (unapproved.length === 0) return 0;
   try {
-    const [open, mark] = (store.getItem(storeKey(campaignId)) ?? '').split('|');
-    return mark === markOf(unapproved) && /^\d+$/.test(open) ? Number(open) : null;
+    const [, open, mark] = /^(\d+)\|(.*)$/s.exec(store.getItem(storeKey(campaignId)) ?? '') ?? [];
+    return mark === markOf(rules, unapproved) ? Number(open) : null;
   } catch {
     return null;
   }
 }
 
-/** The menu shows it, and the next pages of this tab know it */
-export function tellWaiting(campaignId: string, attention: CampaignAttention, sheets: number, store: Pick<Storage, 'setItem'> = window.sessionStorage): void {
+/** The next pages of this tab know how many of these sheets wait */
+export function rememberWaiting(campaignId: string, rules: string, unapproved: readonly AttentionCharacter[], sheets: number, store: Pick<Storage, 'setItem'> = window.sessionStorage): void {
   try {
-    store.setItem(storeKey(campaignId), `${sheets}|${markOf(attention.unapproved)}`);
+    store.setItem(storeKey(campaignId), `${sheets}|${markOf(rules, unapproved)}`);
   } catch {
     // Storage unavailable: the next page finds out again
   }
+}
+
+/** The menu shows it as well */
+export function tellWaiting(campaignId: string, { attention, rules }: Pick<DashboardState, 'attention' | 'rules'>, sheets: number, store?: Pick<Storage, 'setItem'>): void {
+  rememberWaiting(campaignId, rules, attention.unapproved, sheets, store);
   tellCount('characters', attention.partyRequests.length + attention.itemRequests.length + sheets);
 }

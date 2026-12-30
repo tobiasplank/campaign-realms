@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import Alert from '../base/Alert';
+import Button from '../base/Button';
 import DetailDrawer from '../base/DetailDrawer';
 import { later } from '../base/Later';
 import '../../i18n/parts/base';
@@ -53,18 +54,15 @@ export default function ProposalNotice({ build, ...props }: ProposalNoticeProps)
   const close = useCallback(() => setOpen(false), []);
 
   if (!stored || !build) return null;
-  const link = (
-    <button type="button" className="realm-details-link" onClick={() => setOpen(true)}>
-      {stored.status === 'answered' ? t.proposalAnswers : t.proposalOpen}
-    </button>
-  );
   return (
     <>
       {stored.status === 'answered' ? (
-        <p className="text-xs">{link}</p>
+        <button type="button" className="realm-details-link self-start" onClick={() => setOpen(true)}>
+          {t.proposalAnswers}
+        </button>
       ) : (
-        <Alert tone="info">
-          {stored.status === 'sent' ? t.proposalSent : t.proposalDraft} {link}
+        <Alert title={dictionary.characterEdits.proposal.title} icon="hourglass" action={<Button onClick={() => setOpen(true)}>{t.proposalOpen}</Button>}>
+          {stored.status === 'sent' ? t.proposalSent : t.proposalDraft}
         </Alert>
       )}
       <DetailDrawer open={open} title={dictionary.characterEdits.proposal.title} onClose={close} closeLabel={dictionary.ui.close}>

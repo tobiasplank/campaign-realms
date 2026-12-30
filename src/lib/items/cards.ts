@@ -14,7 +14,7 @@ export type CardRarity = 'mundane' | ItemRarity;
 export const CARD_RARITIES: readonly CardRarity[] = ['mundane', ...ITEM_RARITIES];
 export const CARD_SORTS = ['name', 'rarity', 'quantity', 'weight', 'value'] as const;
 export type CardSort = (typeof CARD_SORTS)[number];
-export const CARD_STATES = ['all', 'worn', 'carried'] as const;
+export const CARD_STATES = ['all', 'worn'] as const;
 export type CardState = (typeof CARD_STATES)[number];
 
 /** What a card shows and what the list filters and sorts by */
@@ -63,7 +63,7 @@ export function filterCards<T extends CardFacts>(cards: readonly T[], query: Car
       (card) =>
         (query.kind === 'all' || card.kind === query.kind) &&
         (query.rarity === 'all' || card.rarity === query.rarity) &&
-        (query.state === 'all' || (query.state === 'worn') === card.worn) &&
+        (query.state === 'all' || card.worn) &&
         (!needle || card.name.toLocaleLowerCase(locale).includes(needle)),
     )
     .sort((a, b) => measure[query.sort](b) - measure[query.sort](a) || byName(a, b));

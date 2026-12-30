@@ -18,9 +18,10 @@ import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import '../../i18n/parts/fightField';
 import '../../i18n/parts/terms';
+import '../../i18n/parts/sheetInfo';
 import type { SpellAction } from '../../lib/encounters/spellActions';
 import { actionKind, type AttackMode, type AttackOption } from '../../lib/encounters/events';
-import { opposes, relationBetween, type Combatant, type EncounterState } from '../../lib/encounters/state';
+import { mayBeFoe, opposes, relationBetween, type Combatant, type EncounterState } from '../../lib/encounters/state';
 import type { CastOption } from '../../lib/play/spellbook';
 import type { ActAction } from '../../lib/play/standardActions';
 import type { Say } from '../../lib/ui/address';
@@ -30,6 +31,7 @@ import { actionTexts } from './actionTexts';
 import { ACT_ICONS } from './logSymbols';
 import TargetPicker, { type TargetNote } from './TargetPicker';
 import type { CharacterPicture } from './useCharacterPortraits';
+import '../../styles/fight.css';
 
 const FactionTargets = later(() => import('./FactionTargets'), { spinner: true });
 
@@ -96,8 +98,12 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
   const kind = option ? actionKind(option) : 'attack';
   const heals = !!option?.heal;
   const opponents = pool.filter((item) => opposes(state, actor, item));
-  // The points of a pool go to one creature at a time
-  const toggleTarget = (pid: string) => onTargets(poolPoints && !targets.includes(pid) ? [pid] : targets.includes(pid) ? targets.filter((other) => other !== pid) : [...targets, pid]);
+  const standing = opponents.filter((item) => item.health !== 'defeated').map((item) => item.pid);
+  /** "All opponents" becomes "Clear" in the same place, so the rows below never move */
+  const allChosen = standing.every((pid) => targets.includes(pid));
+  // The points of a pool go to one creature at a time, as an attack of a sheet or of a Multiattack does
+  const single = !!poolPoints || !!queue || acting !== null || (!isDm && kind === 'attack' && !spell);
+  const toggleTarget = (pid: string) => onTargets(single ? [pid] : targets.includes(pid) ? targets.filter((other) => other !== pid) : [...targets, pid]);
   const nameOf = (pid: string) => state.combatants.find((item) => item.pid === pid)?.name ?? '';
 
   /** Allies an attack is aimed at: only fights with factions say who is allied */
@@ -111,44 +117,45 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
   useEffect(() => {
     if (asking) question.current?.focus();
   }, [asking]);
+  // An attack is meant for opponents who still stand and for those players can't place yet, under a heading that says so:
+  // everyone else waits behind a button, unless nobody is left or one of them is chosen
+  const harms = !heals && !acting && (kind !== 'effect' || !!option?.damage);
+  const likely = harms ? pool.filter((item) => item.health !== 'defeated' && mayBeFoe(state, actor, item)) : pool;
+  const others = likely.length > 0 ? pool.filter((item) => !likely.includes(item)) : [];
+  const [everyone, setEveryone] = useState(false);
+  useEffect(() => setEveryone(false), [actor.pid, chosenLabel]);
+  const open = everyone || others.some((item) => targets.includes(item.pid));
+  const listed = open || others.length === 0 ? [...likely, ...pool.filter((item) => !likely.includes(item))] : likely;
   const noteOf = distance && ((item: Combatant) => distance(actor.pid, item.pid, option));
   const take = () => (allies.length > 0 ? setAsking(true) : onAct());
 
   return (
     <>
-      {chosenLabel && (
-        <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
-          <span className="font-serif text-base font-semibold text-heading">{chosenLabel}</span>
-          {option && <span className="text-xs text-fg-secondary">{summary(option)}</span>}
-          {spell && (
-            <button type="button" className="realm-details-link" aria-haspopup="dialog" aria-label={formatMessage(dictionary.characters.info.details, { name: spell.name })} onClick={() => onSpellDetails(spell)}>
-              {dictionary.ui.details}
-            </button>
-          )}
-        </p>
-      )}
-      {acting && <p className="text-sm text-fg-secondary">{dictionary.characters.sheet.actions[acting].summary}</p>}
+      <div>
+        {chosenLabel && (
+          <h3 className="realm-fight-heading realm-fight-heading--action">
+            {chosenLabel}
+            {spell && (
+              <button type="button" className="realm-details-link ml-2" aria-haspopup="dialog" aria-label={formatMessage(dictionary.sheetInfo.details, { name: spell.name })} onClick={() => onSpellDetails(spell)}>
+                {dictionary.ui.details}
+              </button>
+            )}
+          </h3>
+        )}
+        {option && <p className="text-sm text-fg-secondary">{summary(option)}</p>}
+        {acting && <p className="text-sm text-fg-secondary">{dictionary.characters.sheet.actions[acting].summary}</p>}
+        {option?.mastery && <p className="text-2xs text-fg-secondary">{formatMessage(t.masteryRule, { name: masteryName(option) ?? '', text: plainTerm(termText(option.mastery, dictionary)) })}</p>}
+      </div>
       {queue && (
-        <div className="flex flex-wrap items-center gap-2 rounded-md border border-line-accent bg-surface px-3 py-2 text-xs">
-          <span className="font-semibold text-fg">{formatMessage(queue.free ? t.attackStep : t.multiStep, { step: queue.step + 1, count: queue.steps.length })}</span>
-          <ol className="flex flex-wrap gap-1.5">
-            {queue.steps.map((name, index) => (
-              <li key={index} className={index === queue.step ? 'font-semibold text-accent' : index < queue.step ? 'text-fg-faint line-through' : 'text-fg-muted'}>
-                {!queue.free || index < queue.step ? name : index === queue.step ? (option?.name ?? name) : formatMessage(t.attackNumber, { number: index + 1 })}
-              </li>
-            ))}
-          </ol>
-          <Button size="sm" variant="ghost" onClick={() => onStopQueue()}>
+        <div className="flex flex-wrap items-center gap-x-5">
+          <p className="text-sm">
+            <b>{formatMessage(queue.free ? field.aim.step : t.multiStep, { step: queue.step + 1, count: queue.steps.length })}</b>
+            {!queue.free && <span className="block text-2xs text-fg-secondary">{queue.steps.join(', ')}</span>}
+          </p>
+          <Button size="sm" onClick={onStopQueue}>
             {t.multiStop}
           </Button>
         </div>
-      )}
-
-
-      {option?.mastery && (
-        <p className="rounded-md border border-line-subtle bg-surface px-3 py-2 text-xs text-fg-secondary">
-          {formatMessage(t.masteryRule, { name: masteryName(option) ?? '', text: plainTerm(termText(option.mastery, dictionary)) })}
-        </p>
       )}
 
       {spell && spell.entry.level > 0 && casts.length > 0 && (
@@ -166,33 +173,36 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
 
       {(needsTargets || mayTarget) && (
         <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-fg">{mayTarget ? t.targetsOptional : kind === 'attack' ? t.targetsEach : t.targets}</span>
-            {opponents.length > 1 && (
-              <Button size="sm" variant="ghost" onClick={() => onTargets(opponents.filter((item) => item.health !== 'defeated').map((item) => item.pid))}>
+          <div className="flex flex-wrap items-center gap-x-5">
+            <h4 className="mr-auto text-sm font-bold text-fg">{mayTarget ? t.targetsOptional : single ? field.aim.who : kind === 'attack' ? field.aim.each : field.aim.who}</h4>
+            {!single && opponents.length > 1 && !allChosen && (
+              <Button size="sm" onClick={() => onTargets(standing)}>
                 {t.allOpponents}
               </Button>
             )}
             {lastTarget && !targets.includes(lastTarget) && (
-              <Button size="sm" variant="ghost" icon="history" onClick={() => onTargets([...targets, lastTarget])}>
+              <Button size="sm" icon="history" onClick={() => onTargets(single ? [lastTarget] : [...targets, lastTarget])}>
                 {formatMessage(t.lastTarget, { name: nameOf(lastTarget) })}
               </Button>
             )}
-            {targets.length > 0 && (
-              <Button size="sm" variant="ghost" onClick={() => onTargets([])}>
+            {!single && targets.length > 0 && (allChosen || opponents.length < 2) && (
+              <Button size="sm" onClick={() => onTargets([])}>
                 {t.clearTargets}
               </Button>
             )}
           </div>
           {state.factions.length > 0 ? (
-            <FactionTargets dictionary={dictionary} state={state} actor={actor} pool={pool} chosen={targets} isDm={isDm} portraits={portraits} onToggle={toggleTarget} noteOf={noteOf} />
+            <FactionTargets dictionary={dictionary} state={state} actor={actor} pool={listed} chosen={targets} isDm={isDm} portraits={portraits} single={single} onToggle={toggleTarget} noteOf={noteOf} />
           ) : (
-            <TargetPicker dictionary={dictionary} pool={pool} chosen={targets} isDm={isDm} portraits={portraits} label={t.targets} onToggle={toggleTarget} noteOf={noteOf} />
+            <TargetPicker dictionary={dictionary} pool={listed} chosen={targets} isDm={isDm} portraits={portraits} label={field.aim.who} single={single} onToggle={toggleTarget} noteOf={noteOf} />
+          )}
+          {others.length > 0 && !others.some((item) => targets.includes(item.pid)) && (
+            <Button size="sm" icon={open ? 'chevron-up' : 'chevron-down'} aria-expanded={open} onClick={() => setEveryone(!open)}>
+              {open ? field.aim.fewer : formatMessage(field.aim.others, { count: others.length })}
+            </Button>
           )}
         </div>
       )}
-
-      {extra}
 
       {asking && allies.length > 0 ? (
         <div ref={question} tabIndex={-1} role="alert">
@@ -205,35 +215,40 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
             <Button size="sm" variant="danger" icon="swords" disabled={busy || spent} onClick={() => { setAsking(false); onAct(); }}>
               {f.attackAnyway}
             </Button>
-            <Button size="sm" variant="secondary" onClick={() => onTargets(targets.filter((pid) => !allies.some((item) => item.pid === pid)))}>
+            <Button size="sm" onClick={() => onTargets(targets.filter((pid) => !allies.some((item) => item.pid === pid)))}>
               {f.otherTarget}
             </Button>
           </span>
         </Alert>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-3">
+        <>
+        <div className="space-y-3">
           {kind === 'attack' && !acting && (
             <SegmentedControl
               options={[
+                { value: 'disadvantage' as const, label: play.disadvantage },
                 { value: 'normal' as const, label: play.normal },
                 { value: 'advantage' as const, label: play.advantage },
-                { value: 'disadvantage' as const, label: play.disadvantage },
               ]}
               value={mode}
               onChange={onMode}
+              className="realm-fight-modes w-full"
               label={t.mode}
             />
           )}
-          {needsTargets && targets.length === 0 && !waiting?.onKeep && <span className="text-xs text-fg-muted">{t.chooseTarget}</span>}
+          {extra}
+        </div>
+        <div className="realm-target-go" data-ready={!needsTargets || targets.length > 0 || undefined}>
           {waiting?.onKeep && (
-            <Button variant="primary" icon="hourglass" disabled={(!acting && !option) || spent} onClick={waiting.onKeep}>
+            <Button variant="primary" fullWidth icon="hourglass" disabled={(!acting && !option) || spent} onClick={waiting.onKeep}>
               {field.note.keep}
             </Button>
           )}
           {(!waiting || waiting.ready) && (
             <Button
-              variant={waiting?.onKeep ? 'secondary' : 'primary'}
+              variant={waiting?.onKeep ? undefined : 'primary'}
+              fullWidth
               icon={acting ? ACT_ICONS[acting] : heals ? 'heart' : spell ? 'wand' : 'swords'}
               disabled={busy || (acting ? needsTargets && targets.length !== 1 : !option || (needsTargets && targets.length === 0) || spent)}
               onClick={take}
@@ -241,8 +256,10 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
               {waiting ? field.note.ready : acting ? t.takeAction : kind === 'attack' ? (targets.length > 1 ? formatMessage(t.rollEach, { count: targets.length }) : t.roll) : spell ? t.cast : t.use}
             </Button>
           )}
-          {waiting?.ready && <span className="text-xs text-fg-secondary">{field.note.readyHint}</span>}
+          {needsTargets && targets.length === 0 && !waiting?.onKeep && <p className="text-center text-2xs text-fg-secondary">{t.chooseTarget}</p>}
+          {waiting?.ready && <p className="text-center text-2xs text-fg-secondary">{field.note.readyHint}</p>}
         </div>
+        </>
       )}
     </>
   );

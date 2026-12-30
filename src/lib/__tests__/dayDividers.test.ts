@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayBreaks, dayKey, dayLabel } from '../ui/dayDividers';
+import { dayBreaks, dayKey, dayLabel, dayTime } from '../ui/dayDividers';
 
 const now = new Date(2026, 11, 20, 18, 0);
 
@@ -13,6 +13,13 @@ describe('day dividers', () => {
   it('shows weekday and date before that, the year only when it differs', () => {
     expect(dayLabel(new Date(2026, 11, 17, 12, 0), 'de', now)).toBe('Donnerstag, 17. Dezember');
     expect(dayLabel(new Date(2025, 11, 17, 12, 0), 'de', now)).toBe('Mittwoch, 17. Dezember 2025');
+  });
+
+  it('names the time within a sentence for today and yesterday, before that the day', () => {
+    expect(dayTime(new Date(2026, 11, 20, 9, 6), 'de', now)).toBe('heute 09:06');
+    expect(dayTime(new Date(2026, 11, 19, 21, 6), 'de', now)).toBe('gestern 21:06');
+    expect(dayTime(new Date(2026, 11, 17, 21, 6), 'de', now)).toBe('17. Dezember');
+    expect(dayTime(new Date(2025, 11, 17, 21, 6), 'en', now)).toBe('December 17, 2025');
   });
 
   it('marks the first entry of each day', () => {

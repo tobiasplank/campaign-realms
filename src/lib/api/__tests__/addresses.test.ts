@@ -33,7 +33,8 @@ const ALLOWED = [
 const PUBLIC_PICKS: Record<string, readonly string[]> = {
   'src/lib/srd/client.ts': ['kind', 'slug'],
   'src/lib/srd/picturePacks.ts': ['kind'],
-  'src/components/admin/AdminSrdContent.tsx': ['kind', 'slug'],
+  'src/lib/admin/srdIndex.ts': ['kind', 'slug'],
+  'src/components/admin/SrdEntryEditor.tsx': ['kind', 'slug'],
 };
 /** Counters of a stored row, which the server keeps itself */
 const COUNTERS: Record<string, readonly string[]> = {

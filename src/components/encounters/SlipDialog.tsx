@@ -7,10 +7,11 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import '../../i18n/parts/base';
-import '../../i18n/parts/characters';
 import '../../i18n/parts/chase';
 import { slipMod, slipRolls } from '../../lib/encounters/escape';
 import type { AttackMode } from '../../lib/encounters/events';
+import { artPicturePath } from '../../lib/srd/pictureKinds';
+import { useSrdPicture } from '../../lib/srd/useSrdPicture';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import Button from '../base/Button';
@@ -21,6 +22,10 @@ import { signed } from './actionTexts';
 import type { Fight } from './fightActions';
 import { combatantOf } from './useFight';
 import '../../styles/fight.css';
+import styles from '../../styles/chase.late.css?url';
+
+/** By address: it opens in fights without a pursuit too */
+export { styles };
 
 const MODES: readonly AttackMode[] = ['normal', 'advantage', 'disadvantage'];
 
@@ -54,6 +59,9 @@ export default function SlipDialog({ fight }: { fight: Fight }) {
     open.current = waiting.length > 0;
   }, [running, waiting.length, t]);
 
+  // The pack with all endings, which every fight loads: asking for it tells nothing ([SEC-1])
+  const painting = useSrdPicture('end', artPicturePath('event-escape'));
+
   const entry = own.find((item) => item.pid === shown);
   const item = entry && combatantOf(state, entry.pid);
   const close = () => {
@@ -66,18 +74,15 @@ export default function SlipDialog({ fight }: { fight: Fight }) {
     const chosen = mode ?? entry.mode;
     const mod = slipMod(state, item, bodyOf);
     const outcome = entry.outcome === 'open' ? null : entry.outcome;
-    const symbol = dictionary.characters.rolls.dieSymbol;
-    const rolled = entry.slip?.mode ?? chosen;
     return (
       <Dialog
         open
-        title={say(t.title, { name: item.pid })}
-        icon="eye-off"
+        title={outcome ? t.results[outcome] : say(t.title, { name: item.pid })}
         closeLabel={dictionary.ui.close}
         onClose={close}
         footer={
           outcome ? (
-            <Button variant="secondary" onClick={close}>
+            <Button variant="primary" onClick={close}>
               {dictionary.ui.close}
             </Button>
           ) : (
@@ -88,14 +93,13 @@ export default function SlipDialog({ fight }: { fight: Fight }) {
         }
       >
         <div className="space-y-4 text-center" aria-live="polite">
-          <div key={outcome ? 'rolled' : 'open'} className="realm-initiative-die mx-auto" data-rolled={outcome ? 'true' : undefined} aria-hidden="true">
-            <b>{entry.slip ? entry.slip.natural : '?'}</b>
-            <span>{rolled === 'normal' ? `${symbol}20` : `2${symbol}20`}</span>
-          </div>
+          {painting && outcome !== 'seen' && <img src={painting} alt="" className="realm-initiative-art realm-slip-art realm-art--brush" />}
           {outcome && entry.slip ? (
             <>
-              <p className="font-serif text-2xl font-semibold text-heading">{t.results[outcome]}</p>
-              <p className="text-sm text-fg-secondary">{formatMessage(t.total, { total: entry.slip.total })}</p>
+              <p className="realm-initiative-value" aria-hidden="true">
+                {entry.slip.total}
+              </p>
+              <p className="sr-only">{formatMessage(t.total, { total: entry.slip.total })}</p>
             </>
           ) : (
             <>
@@ -106,7 +110,7 @@ export default function SlipDialog({ fight }: { fight: Fight }) {
               <div className="flex justify-center">
                 <SegmentedControl label={t.mode} value={chosen} options={MODES.map((value) => ({ value, label: dictionary.chase.closing.modes[value] }))} onChange={setMode} />
               </div>
-              {chosen !== entry.mode && <p className="text-xs text-warning">{t.other}</p>}
+              {chosen !== entry.mode && <p className="text-sm text-warning">{t.other}</p>}
             </>
           )}
         </div>
@@ -118,12 +122,12 @@ export default function SlipDialog({ fight }: { fight: Fight }) {
     <>
       {window()}
       {waiting.length > 0 && (
-        <ul className="space-y-2">
+        <ul className="realm-surface realm-list-rule">
           {waiting.map(({ pid }) => (
-            <li key={pid} className="flex flex-wrap items-center gap-3 rounded-lg border border-line-gold bg-surface-sunken p-3">
+            <li key={pid} className="realm-chase-now">
               <Icon name="eye-off" className="shrink-0 text-gold" />
-              <p className="min-w-40 flex-1 text-sm text-fg">{say(t.title, { name: pid })}</p>
-              <Button size="sm" variant="primary" icon="dices" onClick={() => setShown(pid)}>
+              <p>{say(t.title, { name: pid })}</p>
+              <Button icon="dices" onClick={() => setShown(pid)}>
                 {t.open}
               </Button>
             </li>

@@ -13,16 +13,25 @@
     z-index: 29;
     bottom: max(var(--realm-bottom-search-rest, 0.75rem), calc(var(--realm-covered) + 0.5rem));
     order: 1;
-    border-radius: 0.75rem;
-    background-color: var(--realm-bg-canvas);
-    box-shadow: var(--realm-dropdown-shadow);
-    transition: opacity 180ms, transform 180ms;
+    width: var(--realm-bottom-search-width, auto);
+    background-color: var(--realm-ground);
+    transition: opacity 180ms, transform 180ms, width 150ms;
+  }
+
+  /* Beside a button at the bottom it is narrow, until someone types */
+  .realm-bottom-search:is(:focus-within, :has(input:not(:placeholder-shown))) {
+    z-index: 31;
+    width: 100%;
   }
 
   /* Told apart from the cards it stands on */
   .realm-bottom-search .realm-search__input {
     border-color: var(--realm-border-accent-strong);
     background-color: var(--realm-bg-card);
+  }
+
+  .realm-bottom-search .realm-search__input:placeholder-shown {
+    padding-inline-end: 0.25rem;
   }
 
   .realm-bottom-search[data-away='true'] {

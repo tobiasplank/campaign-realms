@@ -1,15 +1,13 @@
 /**
- * SpellPicker: chooses spells for a cantrip or spell slot. Filters by name
- * and spell level, shows casting time, range, duration and flags, and the
- * full spell text in a side drawer, so the list keeps its place. Spells a feature always prepares are shown as
- * greyed out with their source (always prepared, other choices).
+ * SpellPicker: chooses spells for a cantrip or spell slot. Filters by name,
+ * spell level and properties, shows casting time, range and flags, and the
+ * full spell text in a side drawer, so the list keeps its place. Spells the
+ * character has elsewhere are locked and say why. A long list shows its
+ * beginning first, what was chosen before at the top.
  */
 import { useMemo, useState } from 'react';
-import OptionCard from '../../base/OptionCard';
 import { useWizardFilter } from '../../base/wizard/WizardSearch';
-import Icon from '../../base/Icon';
 import { later } from '../../base/Later';
-import SegmentedControl from '../../base/SegmentedControl';
 import SearchField from '../../base/SearchField';
 import DetailDrawer from '../../base/DetailDrawer';
 import Button from '../../base/Button';
@@ -22,6 +20,9 @@ import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/characters';
 import type { RulesLabels } from '../labels';
 import SpellPicture, { spellLevelLabel, spellSubtitle } from '../SpellPicture';
+import { SCHOOL_ICONS } from '../schoolIcons';
+import { ChoiceList, ChoiceRow, ChoiceWords } from './choice';
+import { thingPicture } from './optionPictures';
 import { compareLabels } from '../../../lib/ui/collate';
 
 /** Reads what the spell does from its text, which only an opened drawer needs */
@@ -40,12 +41,19 @@ interface SpellPickerProps {
   kept?: ReadonlySet<string>;
 }
 
-type LevelFilter = number | 'all';
+type Property = 'chosen' | 'ritual' | 'concentration';
+
+/** As many of a long list show at first */
+const FIRST = 8;
 
 export default function SpellPicker({ slot, picks, onChange, content, labels, dictionary, takenBy, kept }: SpellPickerProps) {
   const t = dictionary.characterWizard.spellPicker;
+  const { choices } = dictionary.characterWizard;
   const [query, setQuery] = useState('');
-  const [level, setLevel] = useState<LevelFilter>('all');
+  const [level, setLevel] = useState('all');
+  const [property, setProperty] = useState<Property | null>(null);
+  const [all, setAll] = useState(false);
+  const [before] = useState<ReadonlySet<string>>(() => new Set(picks));
   const [detailRef, setDetailRef] = useState<string | null>(null);
 
   const spells = useMemo(
@@ -53,8 +61,8 @@ export default function SpellPicker({ slot, picks, onChange, content, labels, di
       (slot.options ?? [])
         .map((ref) => content.get('spell', ref))
         .filter((spell): spell is ContentEntry<'spell'> => spell !== null)
-        .sort((a, b) => a.data.level - b.data.level || compareLabels(labels.text(a.name), labels.text(b.name))),
-    [slot.options, content, labels],
+        .sort((a, b) => Number(before.has(b.ref)) - Number(before.has(a.ref)) || a.data.level - b.data.level || compareLabels(labels.text(a.name), labels.text(b.name))),
+    [slot.options, content, labels, before],
   );
   const levels = useMemo(() => [...new Set(spells.map((spell) => spell.data.level))], [spells]);
   const needle = query.trim().toLocaleLowerCase();
@@ -62,10 +70,14 @@ export default function SpellPicker({ slot, picks, onChange, content, labels, di
   const stepFilter = useWizardFilter();
   const visible = spells.filter(
     (spell) =>
-      (level === 'all' || spell.data.level === level) &&
+      (level === 'all' || String(spell.data.level) === level) &&
+      (property === null || (property === 'chosen' ? picks.includes(spell.ref) : spell.data[property] === true)) &&
       (!needle || labels.text(spell.name).toLocaleLowerCase().includes(needle)) &&
       stepFilter.matches(Object.values(spell.name)),
   );
+  const shown = all || needle || stepFilter.active || visible.length <= FIRST + 2 ? visible : visible.slice(0, Math.max(FIRST, before.size));
+  const properties: Property[] = [...(picks.length > 0 || property === 'chosen' ? ['chosen' as const] : []), ...(['ritual', 'concentration'] as const).filter((key) => spells.some((spell) => spell.data[key] === true))];
+  const role = slot.count === 1 ? 'radio' : 'checkbox';
   const full = picks.length >= slot.count;
   const detail = detailRef ? (spells.find((spell) => spell.ref === detailRef) ?? null) : null;
 
@@ -78,61 +90,63 @@ export default function SpellPicker({ slot, picks, onChange, content, labels, di
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-        <SearchField
-          label={t.search}
-          value={query}
-          onChange={setQuery}
-          placeholder={t.searchPlaceholder}
-          clearLabel={dictionary.ui.clearSearch}
-          className="sm:flex-1"
-        />
+      <SearchField label={t.search} hideLabel value={query} onChange={setQuery} placeholder={t.search} clearLabel={dictionary.ui.clearSearch} />
+      <div className="flex flex-wrap gap-x-5">
         {levels.length > 1 && (
-          <SegmentedControl<LevelFilter>
-            label={dictionary.rules.choiceKinds.spell}
-            value={level}
-            onChange={setLevel}
-            options={[{ value: 'all', label: t.allLevels }, ...levels.map((value) => ({ value, label: value === 0 ? dictionary.rules.cantrip : String(value) }))]}
+          <ChoiceWords
+            label={t.level}
+            role="radio"
+            onSelect={setLevel}
+            words={[{ value: 'all', label: t.allLevels, checked: level === 'all' }, ...levels.map((value) => ({ value: String(value), label: value === 0 ? dictionary.rules.cantrip : formatMessage(dictionary.rules.spellLevel, { level: value }), checked: level === String(value) }))]}
+          />
+        )}
+        {properties.length > 0 && (
+          <ChoiceWords
+            label={t.properties}
+            role="checkbox"
+            onSelect={(value) => setProperty((current) => properties.find((key) => key === value && key !== current) ?? null)}
+            words={properties.map((value) => ({ value, label: t[value], checked: property === value }))}
           />
         )}
       </div>
       {visible.length === 0 ? (
-        <p className="text-xs text-fg-muted">{t.noResults}</p>
+        <p className="text-sm text-fg-secondary">{t.noResults}</p>
       ) : (
-        <ul className="grid gap-3 lg:grid-cols-2" aria-label={labels.slotTitle(slot)}>
-          {visible.map((spell) => {
-            const checked = picks.includes(spell.ref);
-            const takenReason = takenBy?.get(spell.ref);
-            const isLocked = takenReason !== undefined && !checked;
-            const fixed = checked && (kept?.has(spell.ref) ?? false);
-            const data = spell.data;
-            const flags = [data.concentration ? t.concentration : null, data.ritual ? t.ritual : null].filter(Boolean);
-            return (
-              <li key={spell.ref} className="space-y-1.5">
-                <OptionCard
-                  role={slot.count === 1 ? 'radio' : 'checkbox'}
-                  title={labels.text(spell.name)}
+        <>
+          <ChoiceList label={labels.slotTitle(slot)} role={role}>
+            {shown.map((spell) => {
+              const checked = picks.includes(spell.ref);
+              const reason = takenBy?.get(spell.ref);
+              const fixed = checked && (kept?.has(spell.ref) ?? false);
+              const locked = fixed || (reason !== undefined && !checked);
+              const name = labels.text(spell.name);
+              const { data } = spell;
+              const words = [levels.length > 1 ? spellLevelLabel(data.level, dictionary) : null, labels.text(data.castingTime), labels.text(data.range), data.concentration ? t.concentration : null, data.ritual ? t.ritual : null];
+              return (
+                <ChoiceRow
+                  key={spell.ref}
+                  role={role}
+                  title={name}
+                  text={words.filter(Boolean).join(' · ')}
                   origin={labels.origin(spell.ref)}
+                  picture={thingPicture('spell', spell, SCHOOL_ICONS[data.school])}
                   checked={checked}
-                  disabled={fixed || isLocked || (!checked && full && slot.count !== 1)}
-                  hint={fixed ? dictionary.characterWizard.choices.kept : takenReason && checked ? formatMessage(dictionary.characterWizard.choices.takenConflict, { reason: takenReason }) : (takenReason ?? (spell.requiresApproval ? dictionary.characterWizard.choices.needsApproval : undefined))}
-                  hintTone={takenReason && checked ? 'warning' : 'muted'}
-                  badge={spellLevelLabel(data.level, dictionary)}
-                  description={[labels.text(data.castingTime), labels.text(data.range), labels.text(data.duration)].join(' · ')}
+                  locked={locked}
+                  disabled={locked || (!checked && full && slot.count !== 1)}
+                  hint={fixed ? choices.kept : reason && checked ? formatMessage(choices.takenConflict, { reason }) : (reason ?? (spell.requiresApproval ? choices.needsApproval : undefined))}
+                  hintTone={reason && checked ? 'warning' : undefined}
                   onSelect={() => toggle(spell.ref)}
-                >
-                  <span className="block text-2xs text-fg-faint">
-                    {[dictionary.rules.spellSchools[data.school], ...flags].join(' · ')}
-                  </span>
-                </OptionCard>
-                <button type="button" className="realm-details-link" onClick={() => setDetailRef(spell.ref)}>
-                  <Icon name="info" />
-                  {dictionary.ui.details}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                  info={{ label: formatMessage(choices.detailsOf, { name }), open: () => setDetailRef(spell.ref) }}
+                />
+              );
+            })}
+          </ChoiceList>
+          {shown.length < visible.length && (
+            <div className="text-center">
+              <Button onClick={() => setAll(true)}>{formatMessage(t.showAll, { count: visible.length })}</Button>
+            </div>
+          )}
+        </>
       )}
       {detail && (
         <DetailDrawer

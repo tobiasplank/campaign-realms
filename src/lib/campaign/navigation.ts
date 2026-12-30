@@ -118,14 +118,13 @@ export function barEntries(categories: readonly MenuCategory[], isDm: boolean): 
   return BAR_START[isDm ? 'dm' : 'player'].flatMap((area) => all.find((entry) => entry.area === area) ?? []);
 }
 
-/** The area a tab of the player management is (`?tab=`); tabs with old names stay with the characters */
-export function playersArea(tab: string | null): CampaignArea {
+export type PlayersArea = Extract<CampaignArea, 'characters' | 'npcs' | 'distribution' | 'members'>;
+
+/** The area of the players page an address asks for (`?tab=`); names of former tabs stay with their successor */
+export function playersArea(tab: string | null): PlayersArea {
   if (tab === 'members' || tab === 'fingerprints' || tab === 'advancement') return 'members';
   return tab === 'npcs' || tab === 'distribution' ? tab : 'characters';
 }
-
-/** Areas of the player management, which counts by itself what waits */
-export const PLAYER_AREAS: readonly CampaignArea[] = ['characters', 'npcs', 'members'];
 
 type Translate = (key: string) => string;
 
