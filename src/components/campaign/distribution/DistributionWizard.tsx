@@ -85,6 +85,7 @@ import { xpForLevel } from '../../../lib/rules/srd521/advancement';
 import { npcEquipment } from '../../../lib/npcs/carry';
 import { fetchNpcs, openNpcSection } from '../../../lib/npcs/client';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
+import { codeFile } from '../../../lib/ui/codeFile';
 import { focusTarget } from '../../../lib/ui/focusTarget';
 import { formatMessage } from '../../../lib/ui/format';
 import { queueToast } from '../../../lib/ui/toast';
@@ -94,7 +95,7 @@ import { loadConditionSettings } from '../../../lib/items/conditionStore';
 import { defaultConditionOf } from '../../../lib/items/carried';
 import { lootCondition, matchGear, mergeLoot } from '../../../lib/items/loot';
 import { sourceToBook, type LootPrefill } from '../../../lib/items/lootPrefill';
-import { addedByNpcs, stillWithNpcs, takenFromNpcs, type NpcHoldings } from '../../../lib/items/npcLoot';
+import type { NpcHoldings } from '../../../lib/items/npcLoot';
 import { takeLootPrefill } from '../../../lib/items/lootPrefillRead';
 import { trinketOf } from '../../../lib/encounters/trinkets';
 import { localize } from '../../../lib/srd/content';
@@ -219,7 +220,7 @@ function lootData(loot: LootPrefill, context: WizardContext, held: readonly NpcH
   });
   // What defeated NPCs hold, except what the DM entered already
   const planned = { items: loot.npcs?.planned.items ?? [], coins: rewardCoins(loot.npcs?.planned.coins ?? {}, context.book) };
-  const carried = addedByNpcs(held, planned);
+  const carried = context.npcLoot?.addedByNpcs(held, planned) ?? { items: [], coins: {} };
   const things = carried.items.flatMap((item): ItemRow[] =>
     'name' in item
       ? [{ key: itemKey({ ...item, condition: undefined }), label: item.name, name: item.name, details: textDetails(item), quantity: item.quantity, mode: 'equal', individual: {} }]
@@ -302,9 +303,14 @@ interface WizardContext {
   ledger: OpenLedger | null;
   /** DM roles: the campaign's NPCs with their card names */
   npcs: { id: string; name: string; role: string }[];
+  /** What defeated NPCs leave; only the loot of a fight needs it */
+  npcLoot: typeof import('../../../lib/items/npcLoot') | null;
   /** Neither a character nor an NPC to give anything to */
   nobody: boolean;
 }
+
+/** The page was opened with loot to share out */
+const hasLoot = () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('loot');
 
 const MATCHES_SHOWN = 8;
 /** So many pieces of a row */
@@ -367,6 +373,8 @@ function Loader(props: Inner) {
       const levels = new Map([...cards].map(([id, card]) => [id, card.level]));
 
       if (isDm) {
+        const npcLoot = hasLoot() ? codeFile(() => import('../../../lib/items/npcLoot')) : null;
+        npcLoot?.catch(() => undefined);
         const partyIds = roster.settings.map((entry) => entry.partyId);
         const npcList = await fetchNpcs(campaignId);
         const npcs = (
@@ -392,7 +400,7 @@ function Loader(props: Inner) {
           props.rules.advancement === 'xp' ? loadLedger(campaignId, keys, identity) : Promise.resolve(null),
         ]);
         const opened = await openInventory(campaignId, response, { kind: 'dm', keys });
-        return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries: opened.entries, unread: unreadOf(opened), equipment: new Map([...equipment, ...npcBases]), ledger, npcs, nobody: props.records.length === 0 && npcList.records.length === 0, waiting: false };
+        return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries: opened.entries, unread: unreadOf(opened), equipment: new Map([...equipment, ...npcBases]), ledger, npcs, npcLoot: await npcLoot, nobody: props.records.length === 0 && npcList.records.length === 0, waiting: false };
       }
       if (!leaderPartyId) throw new InventoryError(403, 'not-allowed');
       // NPC members the leader knows (revealed or assigned to them) receive like characters
@@ -408,7 +416,7 @@ function Loader(props: Inner) {
       ).filter((npc): npc is { id: string; name: string; role: string } => npc !== null);
       for (const npc of npcs) names.set(npc.id, npc.name);
       const opened = await openInventory(campaignId, response, { kind: 'owner', identity });
-      return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries: opened.entries, unread: unreadOf(opened), equipment: new Map(), ledger: null, npcs, nobody: false, waiting: waiting || response.storageChanges?.[leaderPartyId] === undefined };
+      return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries: opened.entries, unread: unreadOf(opened), equipment: new Map(), ledger: null, npcs, npcLoot: null, nobody: false, waiting: waiting || response.storageChanges?.[leaderPartyId] === undefined };
     })()
       .then((loaded) => active && setContext(loaded))
       .catch((err) => {
@@ -553,7 +561,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const { book, roster } = context;
   // The loot of an encounter, taken once
   const [loot] = useState<LootPrefill | null>(() =>
-    !(props.preselectNpc && context.npcs.some((npc) => npc.id === props.preselectNpc)) && isDm && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('loot') ? takeLootPrefill(campaignId) : null,
+    !(props.preselectNpc && context.npcs.some((npc) => npc.id === props.preselectNpc)) && isDm && hasLoot() ? takeLootPrefill(campaignId) : null,
   );
   const npcHoldings = (npcId: string, entries: readonly OpenedEntry[]) => holdingsOf(entries, npcId, book, context.equipment.get(npcId), context.conditions);
   /** What the defeated NPCs hold as the page opens; the steps start with it */
@@ -731,14 +739,15 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
 
   /** What leaves the inventories of the defeated NPCs with this distribution, and what of it they don't have any more */
   const npcLoot = (entries: readonly OpenedEntry[]) => {
-    if (direction !== 'give' || spoils.length === 0) return { taken: [], gone: '' };
+    const { npcLoot: rules } = context;
+    if (direction !== 'give' || spoils.length === 0 || !rules) return { taken: [], gone: '' };
     // What this page sent already doesn't count: an answer may have got lost, and the server takes it only once
     const others = entries.filter(({ entry }) => !entry.distributionId || entry.distributionId !== sending.current?.id);
     const given = { coins: addPurses(...Object.values(plan.coins)), items: Object.values(plan.items).flat() };
     const offered = { coins: positive(start.coins), items: start.items.map((row) => changeOf(row, row.quantity ?? 0)) };
-    const left = stillWithNpcs(spoils, spoils.map(({ npcId }) => ({ npcId, ...npcHoldings(npcId, others) })), offered, given, book);
+    const left = rules.stillWithNpcs(spoils, spoils.map(({ npcId }) => ({ npcId, ...npcHoldings(npcId, others) })), offered, given, book);
     const { coins, items } = left.missing;
-    return { taken: takenFromNpcs(left.held, left.offered, given, book), gone: [formatPurse(coins, book, c, lang), items.length > 0 ? itemsText(items, context.labelOf, lang) : ''].filter(Boolean).join(', ') };
+    return { taken: rules.takenFromNpcs(left.held, left.offered, given, book), gone: [formatPurse(coins, book, c, lang), items.length > 0 ? itemsText(items, context.labelOf, lang) : ''].filter(Boolean).join(', ') };
   };
   const { taken: fromNpcs, gone: goneFromNpcs } = npcLoot(context.entries);
 
