@@ -59,7 +59,7 @@ const ONE_STEP = [
   'campaign/workspace/SessionEndDialog.tsx',
   'character/AssignCompanion.tsx',
   'character/CampaignSharing.tsx',
-  'character/CharacterCards.tsx',
+  'character/CharacterDialogs.tsx',
   'character/PlayerCharacterEditor.tsx',
   'character/ProposalView.tsx',
   'character/CharacterPage.tsx',

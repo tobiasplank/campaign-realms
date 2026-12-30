@@ -254,7 +254,7 @@ export const texts: typeof english = {
     },
   },
   catalog: {
-    navLink: "Mein Katalog",
+    navLink: "Eigene Inhalte",
     pageTitle: "Katalog",
     heading: "Mein Katalog",
     intro: "Alles, was du in deinen Kampagnen erstellt hast, nach Herkunft gruppiert: derselbe Inhalt in mehreren Kampagnen, deine Varianten von SRD-Einträgen und worin sie sich unterscheiden. Inhalte, die deine DMs für deine Charaktere freigeschaltet haben, stehen schreibgeschützt dabei. Der Katalog ist Ende-zu-Ende-verschlüsselt.",

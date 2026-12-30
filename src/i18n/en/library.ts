@@ -252,7 +252,7 @@ export const texts = {
     },
   },
   catalog: {
-    navLink: "My catalog",
+    navLink: "Own content",
     pageTitle: "Catalog",
     heading: "My catalog",
     intro: "Everything you created across your campaigns, grouped by origin: the same content in several campaigns, your variants of SRD entries and how they differ. Content your game masters unlocked for your characters is listed read-only. The catalog is end-to-end encrypted.",
