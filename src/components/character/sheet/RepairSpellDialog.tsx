@@ -18,7 +18,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/items';
-import { castAnnouncement } from '../../../lib/campaign/rollStream';
+import { castAnnouncement } from '../../../lib/campaign/rollAnnounce';
 import { openCharacterCards } from '../../../lib/campaign/characterCards';
 import { fetchCampaignCharacterLists } from '../../../lib/characters/client';
 import type { RepairSpell } from '../../../lib/items/care';

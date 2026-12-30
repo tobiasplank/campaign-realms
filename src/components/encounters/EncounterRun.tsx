@@ -37,6 +37,7 @@ import { whenIdle } from '../../lib/ui/whenIdle';
 import RollLogButton from '../play/RollLogButton';
 import ActionResult from './ActionResult';
 import CombatantRow from './CombatantRow';
+import type { NotedAction } from './actionPanel';
 import { AttackPanel } from './EncounterAttacks';
 import type * as Pursuit from './EncounterPursuit';
 import EncounterStage from './EncounterStage';
@@ -57,6 +58,9 @@ import { useFightPrompts } from './useFightPrompts';
 import '../../styles/play.css';
 import '../../styles/factions.css';
 import '../../styles/fight.css';
+import styles from '../../styles/fight-field.late.css?url';
+
+export { styles };
 
 // Pursuits are rare: their views load when they are shown (fix plan S8). The panel serves fights that began on the older lead track
 const PursuitPanel = later<ComponentProps<typeof Pursuit.PursuitPanel>>(() => import('./EncounterPursuit').then((part) => ({ default: part.PursuitPanel })), { spinner: true });
@@ -102,11 +106,13 @@ export default function EncounterRun(props: EncounterRunProps) {
   useEffect(() => whenIdle(PursuitView.preload), []);
   const { t, full, state, next, busy, mine, current, send, lobby, chasing, tracking, ownInFight, you, say, myTurn, unveil, advance, rollMissing, rollOwnMissing, sendWish, setLobby, sheetMod, pcSpells, mods, setMods, resolve, end, pause, rollDamage } = fight;
   const initiative = useInitiativeCall(fight);
-  const { preset, prompts, offersOf, choose, dismiss } = useFightPrompts(fight);
+  const { preset, panelKey, prompts, offersOf, choose, dismiss } = useFightPrompts(fight);
   useFightAutomation(fight);
   const sides = dictionary.encounters.sides;
   /** Attacks per Attack action of the characters whose sheets the reader holds (Extra Attack, G4) */
   const attackCounts = useMemo(() => new Map([...pcSheets].map(([id, derived]) => [id, attacksPerAction(derived.sheet)])), [pcSheets]);
+  /** Players: the action kept for the own turn, only in this window (plan 20261229_plan_fight_field.md) */
+  const [noted, setNoted] = useState<NotedAction | null>(null);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [manual, setManual] = useState(10);
@@ -216,9 +222,11 @@ export default function EncounterRun(props: EncounterRunProps) {
   /** `distance`: in a pursuit, how far a target is */
   const attackPanel = (distance?: ComponentProps<typeof AttackPanel>['distance']) => (
         <AttackPanel
-          key={preset?.key ?? (myTurn || isDm ? 'panel' : 'reaction')}
+          key={panelKey}
           preset={preset}
-          reactionMode={!isDm && !myTurn}
+          noted={noted}
+          onNote={setNoted}
+          userId={userId}
           dictionary={dictionary}
           state={state}
           isDm={isDm}
@@ -239,11 +247,10 @@ export default function EncounterRun(props: EncounterRunProps) {
           say={say}
           busy={busy !== null}
           onSend={(events) => send('attack', events)}
-          sheetParts={
-            current?.characterId && mine(current) && pcSheets.has(current.characterId) ? (
-              <TurnSheetParts dictionary={dictionary} lang={lang} name={current.name} derived={pcSheets.get(current.characterId)!} play={ownPlay.get(current.characterId)} />
-            ) : undefined
-          }
+          sheetParts={(actor) => {
+            const derived = actor.characterId && mine(actor) ? pcSheets.get(actor.characterId) : undefined;
+            return actor.characterId && derived ? <TurnSheetParts dictionary={dictionary} lang={lang} name={actor.name} derived={derived} play={ownPlay.get(actor.characterId)} /> : null;
+          }}
         />
   );
 

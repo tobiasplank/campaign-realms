@@ -334,7 +334,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
     optional: { build: true, notes: true, name: true, profile: true, story: true, 'build.value.references': true, 'story.appearance': true, 'story.personality': true, 'story.ideals': true, 'story.bonds': true, 'story.flaws': true, 'story.backstory': true, 'story.secrets': true },
   },
   advancement_request: { ...v1('character-sheet', 'src/lib/campaign/advancements.ts', '0.8.0-alpha'), optional: {} },
-  play_request: { part: 'character-sheet', file: 'src/lib/play/requests.ts', writes: null, reads: [], changed: { entry: '20261226-fight-handover' }, optional: { merge: true, fight: true, result: true, 'result.edit': true, 'result.effects[].chased': true, 'result.effects[].temp': true, 'result.effects[].deathSaves': true, 'result.effects[].voided': true, 'result.effects[].attack': true, 'roll.critical': true, 'roll.percent': true, 'roll.ability': true, 'roll.then': true } },
+  play_request: { part: 'character-sheet', file: 'src/lib/play/requests.ts', writes: null, reads: [], changed: { entry: '20261230-ask-for-rolls' }, optional: { merge: true, fight: true, result: true, 'result.edit': true, 'result.effects[].chased': true, 'result.effects[].temp': true, 'result.effects[].deathSaves': true, 'result.effects[].voided': true, 'result.effects[].attack': true, 'roll.critical': true, 'roll.percent': true, 'roll.ability': true, 'roll.skill': true, 'roll.then': true } },
   repair_offer: { ...v1('inventory', 'src/lib/items/repairOffers.ts', '0.20.0-alpha'), optional: { cast: true, 'cast.ref': true } },
   repair_answer: { ...v1('inventory', 'src/lib/items/repairOffers.ts', '0.19.0-alpha'), optional: { item: true, line: true } },
 
@@ -364,7 +364,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
 
   // Streams, log, catalog and keys
   chat_message: { ...v1('streams', 'src/lib/campaign/chat.ts', '0.13.0-alpha'), optional: {}, ignoresUnknown: true },
-  roll_message: { ...v1('streams', 'src/lib/campaign/rollStream.ts', '0.19.0-alpha'), optional: { mode: true, natural: true, total: true, modifier: true, 'occasion.repair': true, 'occasion.repair.caster': true } },
+  roll_message: { ...v1('streams', 'src/lib/campaign/rollStream.ts', '0.19.0-alpha'), changed: { entry: '20261230-ask-for-rolls' }, optional: { ask: true, 'occasion.fails': true, mode: true, natural: true, total: true, modifier: true, 'occasion.repair': true, 'occasion.repair.caster': true } },
   log_details: { ...v1('logs', 'src/lib/campaign/logs.ts', '0.10.0-alpha'), optional: { level: true, companions: true, character: true, changes: true, issues: true }, ignoresUnknown: true },
   catalog_index: { ...v1('content', 'src/lib/catalog/model.ts', '0.4.0-alpha'), optional: { hashScheme: true }, ignoresUnknown: true },
   key_vault: { part: 'encryption', file: 'src/lib/crypto/vaultWire.ts', writes: null, reads: [], changed: { version: '0.0.1-alpha' }, optional: {} },
@@ -380,7 +380,7 @@ const EVENTS: Kinds<PublicEvent['t']> = {
 };
 const GM_EVENTS: Kinds<DmEvent['t']> = { stats: true, notes: true, planned: true, ground: true, tabledie: true, reward: true, hp: true, use: true, recharge: true, roll: true, factions: true, belong: true, relate: true };
 const CHANGES: Kinds<ChangeKind> = { exchange: true, deposit: true, withdrawal: true, leader: true, trade: true, condition: true, shop: true, use: true, gift: true, text: true, replace: true, ask: true, answer: true, recover: true };
-const OCCASIONS: Kinds<RollOccasion['kind']> = { 'ability-scores': true, 'starting-hit-points': true, 'hit-points': true, sheet: true, cast: true };
+const OCCASIONS: Kinds<RollOccasion['kind']> = { 'ability-scores': true, 'starting-hit-points': true, 'hit-points': true, sheet: true, cast: true, unrolled: true };
 const PROPOSED: Kinds<BuildChange['kind']> = { field: true, pick: true, level: true, remove: true, choice: true, abilities: true, 'background-bonus': true, story: true, alignment: true, profile: true, training: true, note: true, companion: true };
 const DRAWN: Kinds<DrawingPart['kind']> = { stroke: true, area: true, line: true, room: true, object: true, label: true, place: true };
 const REQUESTS: Kinds<PlayRequestBody['kind']> = { change: true, roll: true };

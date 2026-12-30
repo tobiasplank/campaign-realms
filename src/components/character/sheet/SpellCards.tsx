@@ -29,7 +29,7 @@ import { InfoMarker } from './InfoDot';
 import SearchAlias from './SearchAlias';
 import { searchId } from './searchContext';
 import { formatMeasure } from '../../../lib/ui/units';
-import { castAnnouncement } from '../../../lib/campaign/rollStream';
+import { castAnnouncement } from '../../../lib/campaign/rollAnnounce';
 import { showRollToast } from '../../../lib/ui/toast';
 import { useRollStream } from '../../play/RollStream';
 import { useSheetFight } from '../../play/SheetFight';

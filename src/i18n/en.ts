@@ -8,6 +8,7 @@ import { texts as settings } from './en/settings';
 import { texts as identity } from './en/identity';
 import { texts as campaign } from './en/campaign';
 import { texts as ammunition } from './en/ammunition';
+import { texts as askRolls } from './en/askRolls';
 import { texts as asks } from './en/asks';
 import { texts as assistant } from './en/assistant';
 import { texts as crowns } from './en/crowns';
@@ -15,6 +16,8 @@ import { texts as dashboards } from './en/dashboards';
 import { texts as campaignWizard } from './en/campaignWizard';
 import { texts as characters } from './en/characters';
 import { texts as vocabulary } from './en/vocabulary';
+import { texts as fightField } from './en/fightField';
+import { texts as terms } from './en/terms';
 import { texts as characterEdits } from './en/characterEdits';
 import { texts as characterWizard } from './en/characterWizard';
 import { texts as checkpoints } from './en/checkpoints';
@@ -64,6 +67,7 @@ export const en = {
   ...identity,
   ...campaign,
   ...ammunition,
+  ...askRolls,
   ...asks,
   ...assistant,
   ...crowns,
@@ -71,6 +75,8 @@ export const en = {
   ...campaignWizard,
   ...characters,
   ...vocabulary,
+  ...fightField,
+  ...terms,
   ...characterEdits,
   ...characterWizard,
   ...checkpoints,

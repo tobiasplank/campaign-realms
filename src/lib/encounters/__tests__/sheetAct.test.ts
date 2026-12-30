@@ -4,7 +4,8 @@ import { deriveCharacterSheet } from '../../rules/srd521/derive';
 import { srd } from '../../rules/srd521/__tests__/fixtures';
 import { parsePremade, type PremadeRow } from '../../premade/premade';
 import { weaponAttacks } from '../../play/attacks';
-import { sheetAttackOptions, sheetWeaponName } from '../npcCombat';
+import { sheetAttackOptions } from '../npcCombat';
+import { sheetWeaponName } from '../weaponNames';
 import { encodeSheetAct, parseSheetAct, SHEET_ACT_MAX, sheetActTarget } from '../sheetAct';
 
 const premades = JSON.parse(readFileSync(new URL('../../../data/premade/characters.json', import.meta.url), 'utf8')) as PremadeRow[];

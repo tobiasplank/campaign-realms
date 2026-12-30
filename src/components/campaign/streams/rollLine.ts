@@ -18,6 +18,9 @@ export function occasionText(roll: StreamRoll, t: TranslationDictionary['rollStr
       return t.occasions['ability-scores'];
     case 'sheet':
       return occasion.label;
+    case 'unrolled':
+      // Which conditions stands with who asked (AskRolls.tsx); their names would come with every campaign page
+      return occasion.fails ? formatMessage(t.occasions.fails, { label: occasion.label }) : occasion.label;
     case 'cast':
       if (occasion.repair) {
         const { item, character, caster } = occasion.repair;
@@ -31,10 +34,9 @@ export function occasionText(roll: StreamRoll, t: TranslationDictionary['rollStr
 
 /** How a stream entry reads as plain text (MCP tools): title, dice detail and result (none for a cast) */
 export function rollLine(roll: StreamRoll, dictionary: TranslationDictionary): { title: string; detail: string | null; result: string | null } {
-  const t = dictionary.rollStream;
   const labels = dictionary.characters.rolls;
-  const title = occasionText(roll, t);
-  if (roll.occasion.kind === 'cast') return { title, detail: null, result: null };
+  const title = occasionText(roll, dictionary.rollStream);
+  if (roll.occasion.kind === 'cast' || roll.occasion.kind === 'unrolled') return { title, detail: null, result: null };
   const formula = localDice(roll.formula, labels);
   if (roll.occasion.kind === 'sheet') {
     const marks = [roll.mode ? labels[roll.mode] : null, roll.natural ? labels[roll.natural] : null].filter(Boolean).join(' · ');
@@ -77,12 +79,12 @@ function droppedIndex(dice: readonly number[], drop: 'lowest' | 'highest'): numb
 }
 
 export function rollView(roll: StreamRoll, dictionary: TranslationDictionary): RollView {
-  const t = dictionary.rollStream;
   const labels = dictionary.characters.rolls;
-  const title = occasionText(roll, t);
+  const title = occasionText(roll, dictionary.rollStream);
   const base = { title, marks: [] as string[], formula: null as string | null, dice: [] as ShownDie[], result: null as string | null, natural: null as RollView['natural'], scores: null as RollView['scores'] };
   const { occasion } = roll;
   if (occasion.kind === 'cast') return { ...base, icon: 'wand' };
+  if (occasion.kind === 'unrolled') return { ...base, icon: 'dices' };
   const formula = localDice(roll.formula, labels);
   if (occasion.kind === 'ability-scores') {
     const scores = roll.groups.map((group) => {

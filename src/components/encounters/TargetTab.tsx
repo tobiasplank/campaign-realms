@@ -16,12 +16,15 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
+import '../../i18n/parts/fightField';
+import '../../i18n/parts/terms';
 import type { SpellAction } from '../../lib/encounters/spellActions';
 import { actionKind, type AttackMode, type AttackOption } from '../../lib/encounters/events';
 import { opposes, relationBetween, type Combatant, type EncounterState } from '../../lib/encounters/state';
 import type { CastOption } from '../../lib/play/spellbook';
 import type { ActAction } from '../../lib/play/standardActions';
 import type { Say } from '../../lib/ui/address';
+import { plainTerm, termText } from '../../lib/terms/terms';
 import { formatMessage } from '../../lib/ui/format';
 import { actionTexts } from './actionTexts';
 import { ACT_ICONS } from './logSymbols';
@@ -48,7 +51,7 @@ interface TargetTabProps {
   /** Name of the chosen action */
   chosenLabel: string | null;
   option: AttackOption | null;
-  /** A standard action that names a creature (Help) */
+  /** A standard action; only Help names a creature */
   acting: ActAction | null;
   spell: SpellAction | undefined;
   /** Opens the spell's details; on phones the way to them, since a tap on its card leads here */
@@ -78,16 +81,18 @@ interface TargetTabProps {
   /** Its limited uses are spent */
   spent: boolean;
   onAct: () => void;
+  /** A player outside the own turn: the action can be kept for it (`onKeep`) or, where it is not a Bonus Action, readied */
+  waiting: { ready: boolean; onKeep: (() => void) | null } | null;
   /** In a pursuit: how far a target is for the chosen action */
   distance?: (from: string, to: string, option: AttackOption | null) => TargetNote | null;
 }
 
-export default function TargetTab({ dictionary, state, isDm, portraits, busy, actor, chosenLabel, option, acting, spell, onSpellDetails, casts, castIndex, onCastIndex, poolPoints, onPoolPoints, queue, onStopQueue, needsTargets, mayTarget, unread, extra, pool, targets, lastTarget, onTargets, mode, onMode, spent, onAct, distance, say }: TargetTabProps) {
+export default function TargetTab({ dictionary, state, isDm, portraits, busy, actor, chosenLabel, option, acting, spell, onSpellDetails, casts, castIndex, onCastIndex, poolPoints, onPoolPoints, queue, onStopQueue, needsTargets, mayTarget, unread, extra, pool, targets, lastTarget, onTargets, mode, onMode, spent, onAct, waiting, distance, say }: TargetTabProps) {
   const t = dictionary.encounters.attack;
   const f = dictionary.encounters.factions;
+  const field = dictionary.fightField;
   const play = dictionary.characters.play;
   const { masteryName, summary, castLabel } = actionTexts(dictionary);
-  const masteryTexts = dictionary.characters.info.weapon.masteryTexts;
   const kind = option ? actionKind(option) : 'attack';
   const heals = !!option?.heal;
   const opponents = pool.filter((item) => opposes(state, actor, item));
@@ -122,6 +127,7 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
           )}
         </p>
       )}
+      {acting && <p className="text-sm text-fg-secondary">{dictionary.characters.sheet.actions[acting].summary}</p>}
       {queue && (
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-line-accent bg-surface px-3 py-2 text-xs">
           <span className="font-semibold text-fg">{formatMessage(queue.free ? t.attackStep : t.multiStep, { step: queue.step + 1, count: queue.steps.length })}</span>
@@ -141,7 +147,7 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
 
       {option?.mastery && (
         <p className="rounded-md border border-line-subtle bg-surface px-3 py-2 text-xs text-fg-secondary">
-          {formatMessage(t.masteryRule, { name: masteryName(option) ?? '', text: masteryTexts[option.mastery] })}
+          {formatMessage(t.masteryRule, { name: masteryName(option) ?? '', text: plainTerm(termText(option.mastery, dictionary)) })}
         </p>
       )}
 
@@ -219,16 +225,23 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
               label={t.mode}
             />
           )}
-          {needsTargets && targets.length === 0 && <span className="text-xs text-fg-muted">{t.chooseTarget}</span>}
-          {acting ? (
-            <Button variant="primary" icon={ACT_ICONS[acting]} disabled={targets.length !== 1 || busy} onClick={take}>
-              {t.takeAction}
-            </Button>
-          ) : (
-            <Button variant="primary" icon={heals ? 'heart' : spell ? 'wand' : 'swords'} disabled={!option || (needsTargets && targets.length === 0) || busy || spent} onClick={take}>
-              {kind === 'attack' ? (targets.length > 1 ? formatMessage(t.rollEach, { count: targets.length }) : t.roll) : spell ? t.cast : t.use}
+          {needsTargets && targets.length === 0 && !waiting?.onKeep && <span className="text-xs text-fg-muted">{t.chooseTarget}</span>}
+          {waiting?.onKeep && (
+            <Button variant="primary" icon="hourglass" disabled={(!acting && !option) || spent} onClick={waiting.onKeep}>
+              {field.note.keep}
             </Button>
           )}
+          {(!waiting || waiting.ready) && (
+            <Button
+              variant={waiting?.onKeep ? 'secondary' : 'primary'}
+              icon={acting ? ACT_ICONS[acting] : heals ? 'heart' : spell ? 'wand' : 'swords'}
+              disabled={busy || (acting ? needsTargets && targets.length !== 1 : !option || (needsTargets && targets.length === 0) || spent)}
+              onClick={take}
+            >
+              {waiting ? field.note.ready : acting ? t.takeAction : kind === 'attack' ? (targets.length > 1 ? formatMessage(t.rollEach, { count: targets.length }) : t.roll) : spell ? t.cast : t.use}
+            </Button>
+          )}
+          {waiting?.ready && <span className="text-xs text-fg-secondary">{field.note.readyHint}</span>}
         </div>
       )}
     </>

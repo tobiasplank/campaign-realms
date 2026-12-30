@@ -9,6 +9,10 @@
     "value": {"kind": "roll", "roll": {"type": "d20", "kind": "skill", "label": "Stealth", "modifier": 4}, "at": 1797724800000}
   },
   {
+    "name": "skill check that names its skill",
+    "value": {"kind": "roll", "roll": {"type": "d20", "kind": "skill", "label": "Stealth", "modifier": 4, "ability": "dex", "skill": "stealth"}, "at": 1797724800000}
+  },
+  {
     "name": "saving throw",
     "value": {"kind": "roll", "roll": {"type": "d20", "kind": "save", "label": "Constitution", "modifier": 2, "ability": "con"}, "at": 1797724800000}
   },

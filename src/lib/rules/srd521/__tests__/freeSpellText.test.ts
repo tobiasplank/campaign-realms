@@ -112,6 +112,14 @@ describe('damage plus the spellcasting ability modifier', () => {
   });
 });
 
+describe('a save the target has to make', () => {
+  const save = (slug: string) => spellFacts(spells.find((spell) => spell.slug === slug)!.description.en).save;
+  it('is not read from a spell that helps with saves', () => {
+    expect(['haste', 'beacon-of-hope', 'gaseous-form'].map(save)).toEqual([undefined, undefined, undefined]);
+    expect(['fireball', 'counterspell', 'conjure-animals'].map(save)).toEqual(['dex', 'con', 'dex']);
+  });
+});
+
 describe('campaign spells in a fight', () => {
   const spell = (id: string, text: string, more: object = {}) => ({
     kind: 'spell' as const,
