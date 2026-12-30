@@ -6,6 +6,7 @@ import { apiFetch } from '../../lib/api/request';
 import { hideAlert as hideAlertBox, showAlert as showAlertBox } from '../../lib/ui/alert';
 import { showToast } from '../../lib/ui/toast';
 import { readAnswer } from '../../lib/api/client';
+import { setupRecoveryCodes } from './recoveryCodesDialog';
 import { verifyApp } from './verifyApp';
 
 /** Wires the switches and forms of the tab */
@@ -15,6 +16,9 @@ export function setupMfaSettings(container: HTMLElement) {
   const activeView = container.querySelector('#mfa-active-view');
   const inactiveView = container.querySelector('#mfa-inactive-view');
   const wizardView = container.querySelector('#mfa-wizard-view');
+
+  const dialog = document.getElementById('mfa-recovery-codes-modal');
+  const showCodes = dialog instanceof HTMLDialogElement ? setupRecoveryCodes(dialog) : null;
 
   function updateBadgeState(isActive: boolean) {
     if (isActive) {
@@ -148,12 +152,8 @@ export function setupMfaSettings(container: HTMLElement) {
 
         // Show recovery codes dialog if recovery codes returned
         const { recoveryCodes } = answer;
-        if (recoveryCodes) {
-          window.dispatchEvent(
-            new CustomEvent('open-recovery-codes-modal', {
-              detail: { codes: recoveryCodes },
-            })
-          );
+        if (recoveryCodes && showCodes) {
+          showCodes(recoveryCodes);
         } else {
           showAlert(msg.mfaEnabledMessage, false);
         }

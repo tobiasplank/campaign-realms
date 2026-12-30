@@ -1,6 +1,6 @@
 /**
  * New recovery codes to take along: as text for the clipboard and as a file.
- * Used by the settings (MfaRecoveryCodesModal.astro) and the registration
+ * Used by the settings (recoveryCodesDialog.ts) and the registration
  * (CodeChoice.tsx); browser only.
  */
 export interface RecoveryCodeTexts {
