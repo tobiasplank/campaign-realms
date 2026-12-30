@@ -9,7 +9,6 @@ import Icon from '../base/Icon';
 import SegmentedControl from '../base/SegmentedControl';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/characters';
-import '../../styles/sheet.css';
 import { ABILITY_MAXIMUM } from '../../lib/rules/srd521/abilities';
 import { NO_PICKS, openIncreases, type Increases } from '../../lib/rules/srd521/increases';
 import type { Ability } from '../../lib/srd/vocabulary';

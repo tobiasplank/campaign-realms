@@ -45,6 +45,10 @@ import { useAllowances } from './useAllowances';
 import { increaseAction, useIncreases } from './useIncreases';
 import { profileFact } from './sheet/profileFacts';
 import { changeTitle, describeChange, profilePatchFacts, proposalSteps, sheetDifferences, stepBuilds, type Difference, type ItemStep } from './proposalText';
+import styles from '../../styles/increase.late.css?url';
+
+// The rows of IncreaseQuestions.tsx
+export { styles };
 
 interface ProposalPanelProps {
   characterId: string;

@@ -29,6 +29,10 @@ import { openPoint } from './openPoints';
 import PointCard from './PointCard';
 import { useAllowances } from './useAllowances';
 import { increaseAction, useIncreases } from './useIncreases';
+import styles from '../../styles/increase.late.css?url';
+
+// The rows of IncreaseQuestions.tsx
+export { styles };
 
 interface SheetFixesProps {
   characterId: string;

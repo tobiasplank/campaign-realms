@@ -285,6 +285,7 @@ export const PARTS = {
       'src/pages/api/characters/',
       'src/pages/characters/',
       'src/styles/play.css',
+      'src/styles/increase.late.css',
       'src/styles/sheet.css',
       `${CAMPAIGN}/characters/`,
       `${CAMPAIGN_API}/advancement-notify.ts`,
