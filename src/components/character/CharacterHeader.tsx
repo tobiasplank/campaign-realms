@@ -44,7 +44,7 @@ export function CharacterHeader({
       <div className="realm-sheet-head__main">
         <div className="flex flex-col items-center sm:flex-row gap-5 flex-1">
           {portrait}
-          <div className="min-w-[8rem] flex-1 space-y-1 text-center sm:text-left">
+          <div className="min-w-[8rem] max-w-full flex-1 space-y-1 text-center sm:text-left">
             <h1 className="font-serif text-3xl font-bold text-heading break-words">{name}</h1>
             {subtitle && <p className="text-fg-secondary">{subtitle}</p>}
             {children}
@@ -76,6 +76,7 @@ export function OwnerActions({
   editHref,
   checkpointsHref,
   levelUpHref,
+  onLevelUp,
   onDuplicate,
   onDelete,
   busy = null,
@@ -88,6 +89,8 @@ export function OwnerActions({
   checkpointsHref?: string;
   /** A level up is available */
   levelUpHref?: string | null;
+  /** Celebrates the level before the wizard; a click for a new tab goes straight there */
+  onLevelUp?: () => void;
   onDuplicate?: () => void;
   onDelete?: () => Promise<void> | void;
   busy?: 'duplicate' | 'delete' | null;
@@ -114,7 +117,15 @@ export function OwnerActions({
   return (
     <>
       {levelUpHref && (
-        <a className="realm-btn realm-btn--primary realm-btn--sm col-span-2 justify-center" href={levelUpHref}>
+        <a
+          className="realm-btn realm-btn--primary realm-btn--sm col-span-2 justify-center"
+          href={levelUpHref}
+          onClick={(event) => {
+            if (!onLevelUp || event.metaKey || event.ctrlKey || event.shiftKey) return;
+            event.preventDefault();
+            onLevelUp();
+          }}
+        >
           <Icon name="level-up" />
           {t.levelUp}
         </a>

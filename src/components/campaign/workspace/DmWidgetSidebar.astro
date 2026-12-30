@@ -250,7 +250,7 @@ const notesLabels = {
     });
     document.addEventListener('pointerdown', (event) => {
       if (sidebar.dataset.mobileOpen !== 'true' || !(event.target instanceof Element)) return;
-      if (sidebar.contains(event.target) || event.target.closest('[role="dialog"]') || fab?.contains(event.target)) return;
+      if (sidebar.contains(event.target) || event.target.closest('[role="dialog"], [data-toaster]') || fab?.contains(event.target)) return;
       setMobileOpen(false);
     });
     phone.addEventListener('change', () => setMobileOpen(false));

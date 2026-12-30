@@ -820,21 +820,27 @@
   width: 100%;
 }
 
-.realm-vitals__caption,
-.realm-vitals__controls {
+.realm-vitals__caption {
   display: flex;
   align-items: center;
   gap: 0.4rem;
   min-height: 2.25rem;
-}
-
-.realm-vitals__caption {
   font-size: 0.75rem;
   color: var(--color-fg-muted);
 }
 
-.realm-vitals__col--capsules .realm-vitals__controls {
-  justify-content: flex-end;
+/* Both rests in fields of a fixed width: the long rest asks in its own place, so the second tap hits it */
+.realm-vitals__rests {
+  display: grid;
+  grid-template-columns: repeat(2, 9rem);
+  justify-content: end;
+  gap: 0.5rem;
+}
+
+.realm-vitals__rests > .realm-btn {
+  min-width: 0;
+  min-height: 2.75rem;
+  padding-inline: 0.5rem;
 }
 
 @media (max-width: 639px) {
@@ -842,13 +848,16 @@
     justify-content: center;
   }
   .realm-vitals__stack {
-    flex-direction: row;
+    flex-flow: row wrap;
     flex-basis: 100%;
     width: auto;
     height: auto;
   }
-  .realm-vitals__stack > * {
+  /* Narrow screens and large text: what no longer fits beside the amount goes below it */
+  .realm-vitals__stack > *,
+  .realm-vitals__stack > .realm-split-button {
     width: auto;
+    min-width: min-content;
     flex: 1 1 0;
   }
   .realm-vitals__stack > .realm-amount {
@@ -861,9 +870,11 @@
   }
   .realm-vitals__col--capsules {
     flex-basis: 100%;
+    min-width: 0;
   }
-  .realm-vitals__col--capsules .realm-vitals__controls {
-    justify-content: center;
+  .realm-vitals__rests {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.75rem), 1fr));
+    justify-content: stretch;
   }
 }
 

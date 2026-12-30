@@ -16,7 +16,12 @@ import { texts as vocabulary } from './en/vocabulary';
 import { texts as characterEdits } from './en/characterEdits';
 import { texts as characterWizard } from './en/characterWizard';
 import { texts as checkpoints } from './en/checkpoints';
+import { texts as sheetSearch } from './en/sheetSearch';
+import { texts as sheetSearchWords } from './en/sheetSearchWords';
+import { texts as levelUpMoment } from './en/levelUpMoment';
 import { texts as restChoices } from './en/restChoices';
+import { texts as handover } from './en/handover';
+import { texts as supplies } from './en/supplies';
 import { texts as toNpc } from './en/toNpc';
 import { texts as advancing } from './en/advancing';
 import { texts as items } from './en/items';
@@ -64,7 +69,12 @@ export const en = {
   ...characterEdits,
   ...characterWizard,
   ...checkpoints,
+  ...sheetSearch,
+  ...sheetSearchWords,
+  ...levelUpMoment,
   ...restChoices,
+  ...handover,
+  ...supplies,
   ...toNpc,
   ...advancing,
   ...items,

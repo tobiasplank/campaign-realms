@@ -7,7 +7,7 @@
 import CampaignAreaLayout from '../../../../../layouts/CampaignAreaLayout.astro';
 import CharacterReview from '../../../../../components/character/CharacterReview';
 import { characterPage, loadCampaignCharacters } from '../../../../../lib/characters/server';
-import { isCharacterPublicId } from '../../../../../lib/characters/paths';
+import { characterPath, isCharacterPublicId } from '../../../../../lib/characters/paths';
 import { isPublicId } from '../../../../../lib/campaign/invites';
 import { campaignRoleOf, toCampaignRole } from '../../../../../lib/campaign/roles';
 import { toCampaign } from '../../../../../lib/campaign/campaign';
@@ -36,10 +36,11 @@ const { data: members } = await page.supabase
 const ownRow = members?.find((member) => member.user_id === page.userId);
 const ownRole = ownRow ? campaignRoleOf(campaign.owner_id, page.userId, ownRow.role) : null;
 if (!ownRole) return new Response(null, { status: 404 });
-const otherDmExists = (members ?? []).some((member) => member.user_id !== page.userId && isCampaignDm(toCampaignRole(member.role)));
 
 const [record] = await loadCampaignCharacters(page.supabase, campaign.id, { publicId: characterPublicId });
 if (!record) return new Response(null, { status: 404 });
+// The own character opens on its own page, where its owner plays: every link to this address leads there at once
+if (record.owner.id === page.userId) return Astro.redirect(characterPath(record.publicId) + Astro.url.search);
 // Characters of DM roles need no approval
 const ownerIsDm = isCampaignDm(toCampaignRole(members?.find((member) => member.user_id === record.owner.id)?.role));
 
@@ -58,7 +59,6 @@ const rulesFiles = await pageRulesFiles({ supabase: page.supabase, locals: Astro
     campaignPublicId={campaignPublicId}
     modules={shown.modules}
     isDm={isCampaignDm(ownRole)}
-    otherDmExists={otherDmExists}
     ownerIsDm={ownerIsDm}
     rules={parseCharacterRules(campaign.character_rules)}
   />

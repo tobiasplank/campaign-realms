@@ -8,7 +8,7 @@
  */
 import WizardLayout from '../layouts/WizardLayout.astro';
 import Artwork from '../components/base/Artwork';
-import Icon from '../components/base/Icon.astro';
+import BackLink from '../components/base/BackLink.astro';
 import { NoteCard, NoteRow } from '../components/releases/NoteCard';
 import NoteViewer from '../components/releases/NoteViewer';
 import history from '../data/version-history.json';
@@ -39,10 +39,7 @@ const options = areas.map((entry) => ({ value: entry, label: t(areaKey(entry)) }
 
 <WizardLayout title={`${t('versions.page.title')} | ${t('nav.brand')}`}>
   <div class="mx-auto max-w-5xl space-y-6">
-    <a href="/dashboard" class="inline-flex items-center gap-2 text-sm text-fg-muted hover:text-accent">
-      <Icon name="arrow-left" />
-      {t('versions.page.back')}
-    </a>
+    <BackLink />
     <header class="flex flex-wrap items-end justify-between gap-4">
       <div class="space-y-1">
         <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('versions.page.title')}</h1>

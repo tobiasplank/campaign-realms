@@ -5,7 +5,7 @@
  * Too many tabs for the width scroll horizontally; with `compact` the
  * labels hide below `sm` and stay as accessible names.
  */
-import { useId, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 import Icon from './Icon';
 import type { IconName } from '../../lib/icons/registry.generated';
 
@@ -43,6 +43,16 @@ export default function Tabs<T extends string>({ tabs, value, onChange, label, v
   const generated = useId();
   const prefix = idPrefix ?? generated;
   const list = useRef<HTMLDivElement>(null);
+
+  // Bars that scroll sideways (phones) keep the open tab in view, also when a swipe or the address opened it
+  useEffect(() => {
+    const bar = list.current;
+    const open = bar?.querySelector('[aria-selected="true"]')?.getBoundingClientRect();
+    if (!bar || !open) return;
+    const view = bar.getBoundingClientRect();
+    const by = open.left < view.left ? open.left - view.left : open.right > view.right ? open.right - view.right : 0;
+    if (by !== 0) bar.scrollBy({ left: by, behavior: 'instant' });
+  }, [value]);
 
   const move = (event: KeyboardEvent<HTMLButtonElement>) => {
     const enabled = tabs.filter((tab) => !tab.disabled);

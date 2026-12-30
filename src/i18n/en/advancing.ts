@@ -48,7 +48,6 @@ export const texts = {
     loadFailed: "This character could not be opened.",
     standingFailed: "Your standing in the campaign could not be loaded right now. Check your internet connection.",
     unavailable: "There is no level up available for this character right now.",
-    backToCharacter: "Back to the character",
     saveFailed: "The level up could not be saved. Please try again.",
     saved: "{name} is now level {level}.",
     steps: {
@@ -135,8 +134,6 @@ export const texts = {
     title: "Premade characters",
     text: "Ready-to-play level 1 heroes built from the free SRD rules. Pick one, change anything you like and save it as your own character.",
     campaignText: "Your character joins {campaign} when you finish the wizard.",
-    back: "Back to dashboard",
-    backCampaign: "Back to the campaign",
     use: "Play this character",
     useLabel: "Play {name}",
     detailsLabel: "Details of {name}",

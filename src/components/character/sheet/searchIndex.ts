@@ -3,14 +3,16 @@
  * action, spell, item, feature and story field, with its name in every
  * language of the app (content names from LocalizedText, vocabulary from the
  * dictionaries). Modules carry their headings and the extra words from
- * `characters.search.aliases`. The ids are shared with the tab components
+ * `sheetSearchWords.aliases`. The ids are shared with the tab components
  * (`searchId` in searchContext.ts), which hide entries without a hit.
+ * Loads with the first search (CharacterSheetTabs.tsx).
  */
 import { hasSpells, sheetSpellRefs } from '../../../lib/rules/srd521/featureSpells';
 import { OTHER_SENSES } from '../../../lib/rules/srd521/grantEffects';
 import type { Locale } from '../../../i18n';
 import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/characters';
+import '../../../i18n/parts/sheetSearchWords';
 import '../../../i18n/parts/vocabulary';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { ABILITIES, SKILLS } from '../../../lib/srd/schema';
@@ -22,8 +24,9 @@ import type { PlayLimits } from '../../../lib/play/state';
 import { searchTerm, type SearchEntry, type SearchIndex, type SearchModule, type SearchTerm } from '../../../lib/sheetSearch/search';
 import { formatMessage } from '../../../lib/ui/format';
 import { profileFact, profileFactKeys } from './profileFacts';
-import { featureName, trainingKindLabel, trainingLabel, type RulesLabels } from '../labels';
-import { searchId, type ModuleId, type TrainingKind } from './searchContext';
+import { featureName, type RulesLabels } from '../labels';
+import { searchId, type ModuleId } from './searchContext';
+import { trainingRows } from './trainingRows';
 import { STANDARD_ACTIONS } from '../../../lib/play/standardActions';
 
 export interface LocaleLabels {
@@ -47,29 +50,6 @@ export interface SheetIndexInput {
   companions?: readonly { id: string; names: string[]; notes: string }[];
 }
 
-/** The training rows of the Features tab, shared with FeaturesTab */
-export function trainingRows(sheet: CharacterSheet, labels: RulesLabels, dictionary: TranslationDictionary): [TrainingKind, string, string[]][] {
-  const view = dictionary.characters.view;
-  // Proficiencies a Dungeon Master added say so (plan 20261222_plan_assistant_gaps.md, step 2)
-  const added = sheet.extraTraining;
-  const names = (kind: 'item' | 'language', refs: readonly string[], extra: readonly string[] = []) =>
-    refs.map((ref) => (extra.includes(ref) ? formatMessage(view.addedByDm, { name: labels.entry(kind, ref) }) : labels.entry(kind, ref)));
-  const marked = (kind: 'armor' | 'weaponCategories', value: string) => {
-    const name = trainingLabel(kind, value, labels, dictionary);
-    return (added?.[kind] as readonly string[] | undefined)?.includes(value) ? formatMessage(view.addedByDm, { name }) : name;
-  };
-  // Skills and saving throws show their proficiency where they are rolled; this row says which came from a Dungeon Master
-  const others = (['skills', 'expertise', 'saves'] as const).flatMap((kind) => (added?.[kind].length ? [`${trainingKindLabel(kind, dictionary)}: ${added[kind].map((value) => trainingLabel(kind, value, labels, dictionary)).join(', ')}`] : []));
-  return [
-    ['armor', view.armor, sheet.proficiencies.armor.map((value) => marked('armor', value))],
-    ['weapons', view.weapons, [...sheet.proficiencies.weaponCategories.map((value) => marked('weaponCategories', value)), ...names('item', added?.weapons ?? [], added?.weapons)]],
-    ['masteries', dictionary.characters.sheet.weaponMasteries, sheet.weaponMasteries.map((ref) => labels.entry('item', ref))],
-    ['tools', view.tools, names('item', sheet.proficiencies.tools, added?.tools)],
-    ['languages', view.languages, names('language', sheet.proficiencies.languages, added?.languages)],
-    ...(others.length > 0 ? [['added', dictionary.characters.trainingFromDm, others] as [TrainingKind, string, string[]]] : []),
-  ];
-}
-
 export function buildSheetIndex({ sheet, content, build, story, notes, playNotes = '', limits, locales, companions = [] }: SheetIndexInput): SearchIndex {
   const entries: SearchEntry[] = [];
   const modules: SearchModule[] = [];
@@ -88,7 +68,7 @@ export function buildSheetIndex({ sheet, content, build, story, notes, playNotes
     return out;
   };
   const module = (id: ModuleId, tab: string, headings: (entry: LocaleLabels) => string[]) =>
-    modules.push({ id, tab, terms: terms((entry) => [...headings(entry), entry.dictionary.characters.search.aliases[id]]) });
+    modules.push({ id, tab, terms: terms((entry) => [...headings(entry), entry.dictionary.sheetSearchWords.aliases[id]]) });
   const add = (id: string, tab: string, moduleId: ModuleId, texts: (entry: LocaleLabels) => (string | null | undefined)[], free: string[] = []) =>
     entries.push({ id, tab, module: moduleId, terms: [...terms(texts), ...free.filter(Boolean).map((text) => searchTerm(text, null))] });
 
@@ -106,17 +86,17 @@ export function buildSheetIndex({ sheet, content, build, story, notes, playNotes
       labels.ability(ability),
       labels.abilityShort(ability),
       formatMessage(dictionary.characters.play.checkLabel, { ability: labels.ability(ability) }),
-      ...aliasList(dictionary.characters.search.abilityAliases[ability]),
+      ...aliasList(dictionary.sheetSearchWords.abilityAliases[ability]),
     ]);
     add(searchId.save(ability), 'abilities', 'saves', ({ labels, dictionary }) => [
       labels.ability(ability),
       labels.abilityShort(ability),
       formatMessage(dictionary.characters.play.saveLabel, { ability: labels.ability(ability) }),
-      ...aliasList(dictionary.characters.search.abilityAliases[ability]),
+      ...aliasList(dictionary.sheetSearchWords.abilityAliases[ability]),
     ]);
   }
   for (const skill of SKILLS) {
-    add(searchId.skill(skill), 'abilities', 'skills', ({ labels, dictionary }) => [labels.skill(skill), ...aliasList(dictionary.characters.search.skillAliases[skill])]);
+    add(searchId.skill(skill), 'abilities', 'skills', ({ labels, dictionary }) => [labels.skill(skill), ...aliasList(dictionary.sheetSearchWords.skillAliases[skill])]);
   }
   add(searchId.sense('perception'), 'abilities', 'senses', ({ dictionary }) => [dictionary.characters.sheet.passivePerception]);
   add(searchId.sense('insight'), 'abilities', 'senses', ({ dictionary }) => [dictionary.characters.sheet.passiveInsight]);
