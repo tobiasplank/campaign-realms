@@ -36,8 +36,8 @@ interface MapOverviewProps {
   onOpen: (id: string) => void;
   onAdd: () => void;
   onChange: (item: WholeMapItem, what: 'edit' | 'audience') => void;
-  /** Drawings without a finished map */
-  drafts?: ReactNode;
+  /** Drawings without a finished map, those the search finds */
+  drafts?: ((query: string) => ReactNode) | false | null;
 }
 
 /** Below this many maps a search finds nothing the eye doesn't */
@@ -144,7 +144,7 @@ export default function MapOverview({ lang, campaignId, items, graph, isDm, cove
           );
         })
       )}
-      {drafts}
+      {drafts && drafts(query)}
     </div>
   );
 }

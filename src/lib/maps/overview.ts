@@ -31,14 +31,18 @@ export function keepScenes<T extends { id: string; version: string; scene: objec
   });
 }
 
+/** Whether every word of the query stands in the text; without a query all do */
+export function hasWords(text: string, query: string, lang: string): boolean {
+  const inside = text.toLocaleLowerCase(lang);
+  return query.toLocaleLowerCase(lang).split(/\s+/).every((word) => inside.includes(word));
+}
+
 /** Folders with their maps; every word of the query must stand in the title, the folder or the name of the place it shows */
 export function mapFolders<T extends ListedMap>(maps: readonly T[], query: string, graph: WorldGraph | null, lang: string): MapFolder<T>[] {
-  const words = query.toLocaleLowerCase(lang).split(/\s+/).filter(Boolean);
   const folders = new Map<string, T[]>();
   for (const map of maps) {
     const place = map.marks.placeId === null ? '' : (graph?.byId.get(map.marks.placeId)?.payload.title ?? '');
-    const text = `${map.title} ${map.folder} ${place}`.toLocaleLowerCase(lang);
-    if (!words.every((word) => text.includes(word))) continue;
+    if (!hasWords(`${map.title} ${map.folder} ${place}`, query, lang)) continue;
     folders.set(map.folder, [...(folders.get(map.folder) ?? []), map]);
   }
   return [...folders]

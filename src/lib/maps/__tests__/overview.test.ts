@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildWorldGraph, type WorldNode } from '../../world';
 import type { WorldType } from '../../world/node';
 import type { MapMarks } from '../marks';
-import { isMapGone, keepScenes, mapFolders, mapOfPlace, mapsAbove, personsAt, shortText, withoutPlace, withPlace } from '../overview';
+import { hasWords, isMapGone, keepScenes, mapFolders, mapOfPlace, mapsAbove, personsAt, shortText, withoutPlace, withPlace } from '../overview';
 
 const node = (id: string, type: WorldType, parentId: string | null = null): WorldNode => ({ id, visibility: 'party', updatedAt: '', payload: { v: 1, title: id, type, parentId, summary: '', wikiId: null } });
 const graph = buildWorldGraph([node('Vale', 'region'), node('Mill', 'city', 'Vale'), node('Inn', 'building', 'Mill'), node('Mira', 'person', 'Inn'), node('Guild', 'organization', 'Mill')], 'en');
@@ -91,5 +91,13 @@ describe('isMapGone', () => {
     expect(isMapGone('cellar', maps, ['cellar'])).toBe(false);
     expect(isMapGone('barn', maps, ['cellar'])).toBe(false);
     expect(isMapGone(null, maps, ['cellar'])).toBe(false);
+  });
+});
+
+describe('hasWords', () => {
+  it('finds every word in any order, and everything without a query', () => {
+    expect(hasWords('Gasthaus Eiche', 'EICHE gast', 'de')).toBe(true);
+    expect(hasWords('Gasthaus Eiche', 'eiche fluss', 'de')).toBe(false);
+    for (const query of ['', '  ']) expect(hasWords('Gasthaus Eiche', query, 'de')).toBe(true);
   });
 });
