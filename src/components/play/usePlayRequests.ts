@@ -4,16 +4,34 @@
  * ask for wait on the server for useAskedRolls.ts. Applied and unreadable requests are
  * deleted, a change only once the play state that holds it is stored: until
  * then nothing else has it. Nothing is applied twice.
+ *
+ * Rests of the whole group go the same way (src/lib/rests/, plan
+ * 20261229_plan_shared_rest.md): both are booked in the order in which they
+ * happened, so a rest never heals what came after it. Fights that stopped
+ * before a rest are booked ahead of it (src/lib/rests/fightsBefore.ts), later
+ * ones wait for `rested`.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { bookedChanges, forgetBooked, rememberBooked } from '../../lib/play/bookedChanges';
 import { applyPlayPatch, deletePlayRequests, fetchPlayRequests, openPlayRequest, type PlayRequestBody } from '../../lib/play/requests';
 import type { CharacterPlayState, PlayLimits } from '../../lib/play/state';
 import { useRealtime } from '../../lib/realtime/useRealtime';
+import type { Identity } from '../../lib/crypto/identity';
+import { fetchWaitingRests, sendRestAction } from '../../lib/rests/wire';
+import type { StartedRest, TakenRest } from '../../lib/rests/take';
+import type { RestingCharacter } from '../../lib/rests/waiting';
 import { showToast } from '../../lib/ui/toast';
 import type { PlayStateStore } from './usePlayState';
 
 const REQUEST_TABLES = ['character_play_requests'] as const;
+const REST_TABLES = ['campaign_rests'] as const;
+
+/** Lets the character take part in the rests of the group */
+export interface RestTaker extends RestingCharacter {
+  identity: Identity;
+  /** The sheet took a rest over */
+  onRest?: (taken: TakenRest, rest: StartedRest) => void;
+}
 
 export interface PlayRequestLink {
   campaignId: string;
@@ -34,6 +52,7 @@ export function useOwnerPlayRequests({
   enabled,
   settled,
   changedText,
+  rests = null,
 }: {
   link: PlayRequestLink | null;
   /** Key of the stored play state; requests need it */
@@ -48,7 +67,9 @@ export function useOwnerPlayRequests({
   settled: boolean;
   /** Toast after applying changes */
   changedText: string;
-}): { idle: boolean } {
+  /** Without it rests of the group go on waiting */
+  rests?: RestTaker | null;
+}): { idle: boolean; /** No rest from before now can come any more: a fight may be booked on top */ rested: boolean } {
   const active = enabled && link !== null && stateKey !== null;
   const [run, setRun] = useState(0);
   /** Changes taken over, but not yet stored */
@@ -60,6 +81,19 @@ export function useOwnerPlayRequests({
   latest.current = state;
   const reload = useCallback(() => setRun((count) => count + 1), []);
   useRealtime(link?.campaignId ?? null, REQUEST_TABLES, reload, { enabled: active, throttleMs: 300, catchUp: true });
+  const [rested, setRested] = useState(false);
+  /** Rests were not asked for since the last signal about them */
+  const restsDue = useRef(true);
+  const restSignal = useCallback(() => {
+    restsDue.current = true;
+    setRested(false);
+    reload();
+  }, [reload]);
+  useRealtime(link?.campaignId ?? null, REST_TABLES, restSignal, { enabled: active && rests !== null, throttleMs: 300, catchUp: true });
+  /** Rests the state holds, but the server does not know it yet */
+  const [takenRests, setTakenRests] = useState<string[]>([]);
+  const restTaker = useRef(rests);
+  restTaker.current = rests;
 
   // One pass at a time; a signal during a pass runs another one afterwards
   const running = useRef(false);
@@ -76,15 +110,37 @@ export function useOwnerPlayRequests({
     running.current = true;
     if (retry.current.timer !== null) window.clearTimeout(retry.current.timer);
     retry.current.timer = null;
-    const started = Date.now();
+    const begun = Date.now();
     try {
-      const stored = (await fetchPlayRequests(link.characterId)).filter((item) => !seen.current.has(item.id));
+      const taker = restTaker.current;
+      const asksRests = taker !== null && restsDue.current;
+      restsDue.current = restsDue.current && !asksRests;
+      const [requests, waiting] = await Promise.all([
+        fetchPlayRequests(link.characterId),
+        asksRests
+          ? fetchWaitingRests(link.campaignId, link.characterId).catch((err: unknown) => {
+              restsDue.current = true;
+              throw err;
+            })
+          : [],
+      ]);
+      const stored = requests.filter((item) => !seen.current.has(item.id));
+      const resting = taker && waiting.length > 0 ? await import('../../lib/rests/waiting') : null;
+      const started = resting && taker ? await resting.openWaitingRests(link.campaignId, taker.identity, waiting) : [];
+      const before = started.length > 0 && taker ? await import('../../lib/rests/fightsBefore') : null;
+      const fights = before && taker ? await before.loadStoppedFights(link.campaignId, link.characterId, taker.identity) : null;
       // All are opened first: from the state now to the changed one nothing may come between
-      const opened: { id: string; body: PlayRequestBody | null }[] = [];
-      for (const item of stored) opened.push({ id: item.id, body: await openPlayRequest(stateKey.key, link.characterId, stateKey.keyVersion, item) });
+      const opened: { id: string; at: number; body: PlayRequestBody | null }[] = [];
+      for (const item of stored) opened.push({ id: item.id, at: Date.parse(item.createdAt), body: await openPlayRequest(stateKey.key, link.characterId, stateKey.keyVersion, item) });
+      if (before && opened.some(({ body }) => body?.kind === 'change' && body.fight)) {
+        const ends = await before.fightEnds(link.campaignId);
+        for (const item of opened) if (item.body?.kind === 'change' && item.body.fight) item.at = Math.min(item.at, ends.get(item.body.fight) ?? item.at);
+        opened.sort((a, b) => a.at - b.at);
+      }
       const booking = opened.some(({ body }) => body?.kind === 'change' && body.result) ? await import('../../lib/encounters/handedOver') : null;
       // The state another device stored may hold these changes and what came after them; that device is about to remove them
-      if (opened.length > 0 && taken.current.at > started - AGAIN_MS) {
+      if (opened.length + started.length > 0 && taken.current.at > begun - AGAIN_MS) {
+        restsDue.current ||= started.length > 0;
         if (retry.current.wait <= AGAIN_MAX_MS) retry.current.timer = window.setTimeout(() => void pass.current(), AGAIN_MS);
         return;
       }
@@ -93,7 +149,25 @@ export function useOwnerPlayRequests({
       let changed = 0;
       const done: string[] = [];
       const changes: string[] = [];
-      for (const { id, body } of opened) {
+      const ahead = [...started];
+      const facts = started.length > 0 && resting && taker ? resting.restFacts(taker) : null;
+      const held: string[] = [];
+      let rest = false;
+      /** Rests that started before `until`, the oldest first */
+      const takeRests = (until: number) => {
+        while (ahead.length > 0 && ahead[0].at <= until && resting && facts) {
+          const [waitingRest] = ahead.splice(0, 1);
+          held.push(waitingRest.id);
+          const result = resting.bookRest(next, limits, waitingRest, facts, link.characterId, (now) => (before && fights ? before.bookStoppedFights(now, limits, fights, waitingRest.at) : now));
+          // The state holds it already, only the server didn't hear of it
+          if (!result) continue;
+          next = result.state;
+          taker?.onRest?.(result, waitingRest);
+          rest = true;
+        }
+      };
+      for (const { id, at, body } of opened) {
+        takeRests(at);
         seen.current.add(id);
         if (booked.has(id)) {
           // Stored already, only its removal failed: its old values must not come over what changed since
@@ -115,11 +189,14 @@ export function useOwnerPlayRequests({
           done.push(id);
         }
       }
-      if (changed > 0) {
+      takeRests(Infinity);
+      if (changed > 0 || rest) {
         // Another device of the player may have applied them too
         update(next, true);
-        showToast(changedText, 'info');
+        if (changed > 0) showToast(changedText, 'info');
       }
+      if (held.length > 0) setTakenRests((current) => [...current, ...held]);
+      if (!restsDue.current) setRested(true);
       if (changes.length > 0) setApplied((current) => [...current, ...changes]);
       await deletePlayRequests(link.characterId, done, false);
       retry.current.wait = AGAIN_MS;
@@ -128,6 +205,8 @@ export function useOwnerPlayRequests({
       console.error('[play] Loading play requests failed:', err);
       const { wait } = retry.current;
       if (wait <= AGAIN_MAX_MS) retry.current = { timer: window.setTimeout(() => void pass.current(), wait), wait: wait * 2 };
+      // A fight has to go on even where the rests can't be asked for
+      else setRested(true);
     } finally {
       running.current = false;
       if (again.current) {
@@ -164,6 +243,17 @@ export function useOwnerPlayRequests({
     void remove(AGAIN_MS);
   }, [settled, applied, link]);
 
+  useEffect(() => {
+    if (!settled || takenRests.length === 0 || !link) return;
+    setTakenRests([]);
+    const tell = (wait: number) =>
+      sendRestAction(link.campaignId, { action: 'take', characterId: link.characterId, ids: takenRests }).catch((err: unknown) => {
+        console.error('[rests] Telling that a rest is stored failed:', err);
+        if (wait <= AGAIN_MAX_MS) window.setTimeout(() => void tell(wait * 2), wait);
+      });
+    void tell(AGAIN_MS);
+  }, [settled, takenRests, link]);
+
   // Without the right to store, nothing is left to do here
-  return { idle: !active || (passed && applied.length === 0 && settled) };
+  return { idle: !active || (passed && applied.length === 0 && takenRests.length === 0 && settled), rested: !active || rests === null || rested };
 }

@@ -139,14 +139,14 @@ if (campaign.id) {
     isDm ? db.from('storage_usage').select('text_bytes').eq('subject_type', 'campaign').eq('subject_id', campaign.id).maybeSingle() : null,
     isDm ? db.from('campaign_map_usage').select('bytes').eq('campaign_id', campaign.id).maybeSingle() : null,
     isDm ? db.from('plan_limits').select('campaign_text_bytes, campaign_map_bytes').eq('plan', 'free').maybeSingle() : null,
-    user && !user.isAdmin ? db.from('characters').select('id, public_id, character_edits(character_id), character_play_requests(kind)').eq('campaign_id', campaign.id).eq('owner_id', user.id).eq('kind', 'pc').eq('rekey_required', false) : null,
+    user && !user.isAdmin ? db.from('characters').select('id, public_id, character_edits(character_id), character_play_requests(kind), campaign_rest_characters(taken_at, campaign_rests(status))').eq('campaign_id', campaign.id).eq('owner_id', user.id).eq('kind', 'pc').eq('rekey_required', false) : null,
   ]);
   // Without both numbers there is no notice; the page works without it
   if (usage?.data && limits?.data) storage = storageNotice(usage.data.text_bytes, limits.data.campaign_text_bytes, current === 'overview');
   if (mapUsage?.data && limits?.data) mapStorage = storageNotice(mapUsage.data.bytes, limits.data.campaign_map_bytes, current === 'overview');
   // Without an answer they wait for the next page
   if (own?.error) logApiError('campaign', 'Loading own characters failed', own.error);
-  ownCharacters = (own?.data ?? []).map((row) => ({ id: row.id, publicId: row.public_id, waits: Array.isArray(row.character_edits) ? row.character_edits.length > 0 : row.character_edits !== null, changes: row.character_play_requests.some(({ kind }) => kind === 'change'), rolls: row.character_play_requests.some(({ kind }) => kind === 'roll') }));
+  ownCharacters = (own?.data ?? []).map((row) => ({ id: row.id, publicId: row.public_id, waits: Array.isArray(row.character_edits) ? row.character_edits.length > 0 : row.character_edits !== null, changes: row.character_play_requests.some(({ kind }) => kind === 'change') || row.campaign_rest_characters.some((rest) => rest.taken_at === null && rest.campaign_rests.status === 'started'), rolls: row.character_play_requests.some(({ kind }) => kind === 'roll') }));
   runningSession = running;
   units = campaignUnitSystem(settings?.module_settings);
   playersEnterXp = settings !== null && countsAtOnce(parseCharacterRules(settings.character_rules), { kind: 'xp' });

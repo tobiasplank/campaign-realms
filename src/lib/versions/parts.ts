@@ -291,6 +291,7 @@ export const PARTS = {
       'src/lib/characters/',
       'src/lib/companions/',
       'src/lib/play/',
+      'src/lib/rests/',
       'src/lib/sheetSearch/',
       'src/components/terms/',
       'src/lib/terms/',
@@ -306,6 +307,7 @@ export const PARTS = {
       `${CAMPAIGN_API}/advancement-notify.ts`,
       `${CAMPAIGN_API}/character-rules.ts`,
       `${CAMPAIGN_API}/play-requests.ts`,
+      `${CAMPAIGN_API}/rests.ts`,
     ],
   },
   'character-wizard': {

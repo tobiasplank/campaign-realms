@@ -22,6 +22,8 @@ import { CHARACTER_SECTIONS, type CharacterSectionName } from '../../crypto/char
 import { parseHybridPrivateKeys, parseVaultEnvelope } from '../../crypto/vaultWire';
 import { parseEventBody } from '../../encounters/events';
 import { parseRepairAnswerBody, parseRepairOfferBody } from '../../items/repairOffers';
+import { parseRestGains } from '../../rests/gains';
+import { parseRestPlan } from '../../rests/plan';
 import { parseCockpitNotes, parseJournalPrivate } from '../../journal/entry';
 import { parsePiece } from '../../maps/drawing/pieces';
 import { boardJson, parseBoard } from '../../maps/figures/board';
@@ -87,6 +89,8 @@ const PARSERS: Record<Exclude<FormatId, CampaignContentKind | `character_${Chara
   },
   advancement_request: parseAdvancementRequest,
   play_request: playRequest,
+  rest_plan: parseRestPlan,
+  rest_gains: parseRestGains,
   repair_offer: parseRepairOfferBody,
   repair_answer: parseRepairAnswerBody,
   inventory_change: parseInventoryChange,

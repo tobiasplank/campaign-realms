@@ -1,6 +1,6 @@
 /**
  * What DM roles change in the values of own characters (hit points,
- * conditions, slots) is taken over on any page of the campaign, without the
+ * conditions, slots), and a rest of the whole group, is taken over on any page of the campaign, without the
  * sheet being open: one window of the browser does it
  * (src/lib/play/waitingChanges.ts). Rolls they ask for: OwnRolls.tsx.
  * Waits until the vault is open in this tab; it never asks for it.
@@ -16,7 +16,7 @@ import { fetchWaitingChanges } from '../../../lib/play/requests';
 import { watchChanges } from '../../../lib/play/waitingChanges';
 
 const ValuesTakeover = later(() => import('./ValuesTakeover'), { failed: ({ onDone }) => onDone() });
-const TABLES = ['character_play_requests'] as const;
+const TABLES = ['character_play_requests', 'campaign_rests'] as const;
 /** This long the page's own answer says which changes wait; a vault opened later may have missed one */
 const FRESH_MS = 15_000;
 /** One signal makes every own character look at the same time: they share the answer. Shorter than the wait before a look (`START_MS`), so no signal gets an older one */

@@ -21,7 +21,7 @@ import { useFittedPlay } from '../play/useFittedPlay';
 import { usePlayState, type PlayStateStore, type PlayStateWriter } from '../play/usePlayState';
 import { useEncounterLink } from './useEncounterLink';
 
-const HandedValues = later(() => import('./HandedValues'));
+const HandedValues = later(() => import('./HandedValues'), { failed: ({ onRested }) => onRested(true) });
 
 interface CharacterLinkProps {
   campaignId: string;
@@ -108,13 +108,14 @@ function Linked({ campaignId, record, derived, identity, dictionary, opened, onP
   });
   const { state, limits } = useFittedPlay(stored, own, opened.value, writable);
   const play = { ...stored, state };
+  const [rested, setRested] = useState(false);
   // Only the page that stores this character books the fight (S2: one writer per browser)
   useEncounterLink({
     link: fights ? { campaignId, characterId: record.id, identity } : null,
     state: play.state,
     update: play.update,
     limits,
-    enabled: writable && play.leader,
+    enabled: writable && play.leader && rested,
     settled: play.settled,
     bookedText: dictionary.encounters.run.booked,
   });
@@ -137,6 +138,8 @@ function Linked({ campaignId, record, derived, identity, dictionary, opened, onP
       settled={play.settled}
       changedText={changedText}
       onIdle={onIdle}
+      onRested={setRested}
+      rests={{ identity, sheet: derived.sheet, build: derived.build, content: derived.content }}
     />
   );
 }
