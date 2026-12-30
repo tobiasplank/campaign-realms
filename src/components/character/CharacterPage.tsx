@@ -61,6 +61,7 @@ import {
   type SectionHandle,
   type SectionValues,
 } from '../../lib/characters/client';
+import { fresher } from '../../lib/characters/freshRecords';
 import type { Companion } from '../../lib/rules/srd521/companions';
 import type { CompanionEdit } from './sheet/CompanionsTab';
 import type { SpellbookEdit } from './sheet/CopySpell';
@@ -73,6 +74,7 @@ import { useCampaignSheet } from './useCampaignSheet';
 import { useApprovalNeed } from './useApprovalNeed';
 import { useGiftBooking } from './useGiftBooking';
 import { queueToast, showToast } from '../../lib/ui/toast';
+import { whenIdle } from '../../lib/ui/whenIdle';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import type { CharacterSheetSection } from '../../lib/rules/srd521/parse';
 import type { CharacterPlayState } from '../../lib/play/state';
@@ -191,8 +193,16 @@ function View({
   }, [record.campaignId]);
 
   useEffect(() => {
-    setLiveRecord(record);
-    void openAll(record, identity).then(setOpened);
+    let active = true;
+    // The page stores the play state itself, so its own may be newer than the one that came with the character
+    setLiveRecord((current) => {
+      const own = current.sections.state;
+      return own && own.envelope.revision > (record.sections.state?.envelope.revision ?? 0) ? { ...record, sections: { ...record.sections, state: own } } : record;
+    });
+    void openAll(record, identity).then((next) => active && setOpened(next));
+    return () => {
+      active = false;
+    };
   }, [record, identity]);
 
   // Outside its campaign a character levels up freely
@@ -586,6 +596,7 @@ function View({
       rebase={rebase}
       userId={identity.userId}
       opened={opened}
+      sheetRevision={opened.sheetHandle?.revision ?? null}
       sheet={sheet}
       content={content}
       dictionary={dictionary}
@@ -605,12 +616,23 @@ function View({
   );
 }
 
-const EditArrived = later(() => import('./EditArrived'), { start: 'idle' });
+const LiveEdit = later(() => import('./LiveEdit'));
+const EDIT_TABLES = ['character_edits'] as const;
 const APPROVAL_TABLES = ['character_approvals'] as const;
 
-function CharacterPage({ lang, userId, sources, record, campaign, approvals: initialApprovals }: CharacterPageProps) {
+function CharacterPage({ lang, userId, sources, record: initialRecord, campaign, approvals: initialApprovals }: CharacterPageProps) {
   const dictionary = getTranslations(lang);
   const [approvals, setApprovals] = useState(initialApprovals);
+  // What a DM role changes stands here at once, without loading the page again
+  const [record, setRecord] = useState(initialRecord);
+  const [look, setLook] = useState(initialRecord.editWaits ? 1 : 0);
+  useRealtime(record.campaignId, EDIT_TABLES, () => setLook((count) => count + 1), { throttleMs: 1500, enabled: record.campaignId !== null });
+  const reloadRecord = useCallback(async () => {
+    const loaded = await fetchOwnCharacter(initialRecord.id);
+    setRecord((held) => fresher(held, loaded));
+  }, [initialRecord.id]);
+  // A change may arrive while there is no network: its code is here by then
+  useEffect(() => whenIdle(LiveEdit.preload), []);
 
   // A DM approves while the owner looks at the page (phase F3).
   useRealtime(record.campaignId, APPROVAL_TABLES, () => {
@@ -624,7 +646,7 @@ function CharacterPage({ lang, userId, sources, record, campaign, approvals: ini
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
         <EditGate record={record} identity={identity} lang={lang}>
-        {record.campaignId && <EditArrived characterId={record.id} campaignId={record.campaignId} lang={lang} waits={record.editWaits === true} />}
+        {record.campaignId && look > 0 && <LiveEdit characterId={record.id} campaignId={record.campaignId} identity={identity} lang={lang} look={look} sheet onChanged={reloadRecord} />}
         <CampaignRulesGate sources={sources} campaignId={record.campaignId} characterId={record.id} identity={identity} dictionary={dictionary}>
           {(content) => (
         <SheetPapersProvider campaign={campaign} characterId={record.id} identity={identity} isDm={campaign?.ownerIsDm ?? false}>

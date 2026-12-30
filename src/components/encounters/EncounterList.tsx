@@ -1,10 +1,11 @@
 /**
  * Prepared encounters (encounter overhaul, phase E1): search, filters by
  * location (a place includes everything inside it), status (played or not)
- * and tags, and sorting by last change, name or last played. Each fight is a
+ * and tags, and sorting by last change, name or last played. A fight that was
+ * played stands among the ended ones, so here it shows only when asked for. Each fight is a
  * card (plan 20261221_plan_next_stage/02_interface_polish.md, phase 3) with
- * its strongest opponent, location and difficulty, with Start (surprise
- * first), Edit and Delete.
+ * its strongest opponent, location and difficulty, with Start (asks
+ * who is surprised), Edit and Delete.
  */
 import { useEffect, useMemo, useState } from 'react';
 import Button from '../base/Button';
@@ -27,12 +28,13 @@ import type { PreparedFacts } from './usePreparedFacts';
 import type { CharacterPicture } from './useCharacterPortraits';
 import type { OpenEncounter } from '../../lib/encounters/sources';
 import { formatMessage } from '../../lib/ui/format';
-import type { Surprise } from './EncounterWizard';
 import { compareLabels } from '../../lib/ui/collate';
 import '../../styles/play.css';
 import '../../styles/fight.css';
 
 type Status = 'all' | 'open' | 'played';
+/** Which fights the list opens with */
+const FIRST_STATUS: Status = 'open';
 type Sort = 'changed' | 'name' | 'played';
 
 interface EncounterListProps {
@@ -47,12 +49,11 @@ interface EncounterListProps {
   /** Picture of the strongest opponent and difficulty by encounter */
   facts: ReadonlyMap<string, PreparedFacts>;
   portraits: ReadonlyMap<string, CharacterPicture>;
-  /** Encounter whose start form is open */
+  /** Encounter whose start dialog is open */
   starting: string | null;
   /** Encounter to bring into view once (a link from the planning module) */
   scrollTo: string | null;
   onScrolled: () => void;
-  busy: boolean;
   /** A fight runs: nothing else starts until it ended (S1) */
   fightRunning: boolean;
   onQuick: () => void;
@@ -63,7 +64,6 @@ interface EncounterListProps {
   /** Stores the encounter without its AI mark */
   onRemoveAi: (id: string) => Promise<void>;
   onStartOpen: (id: string) => void;
-  onStart: (item: OpenEncounter, surprised: Surprise) => void;
 }
 
 export default function EncounterList(props: EncounterListProps) {
@@ -72,10 +72,9 @@ export default function EncounterList(props: EncounterListProps) {
   const l = t.list;
   const [query, setQuery] = useState('');
   const [place, setPlace] = useState('');
-  const [status, setStatus] = useState<Status>('all');
+  const [status, setStatus] = useState<Status>(FIRST_STATUS);
   const [tag, setTag] = useState('');
   const [sort, setSort] = useState<Sort>('changed');
-  const [surprise, setSurprise] = useState<Surprise>('none');
   const { ask, bar } = useConfirmation(dictionary.ui.cancel);
   const { scrollTo, onScrolled } = props;
   useEffect(() => {
@@ -96,7 +95,8 @@ export default function EncounterList(props: EncounterListProps) {
     const inside = place && graph ? new Set([place, ...descendantIds(graph, place)]) : place ? new Set([place]) : null;
     const list = prepared.filter((item) => {
       const payload = item.payload;
-      if (status === 'open' && payload.playedAt) return false;
+      // One about to start stays in sight, also when it was played before
+      if (status === 'open' && payload.playedAt && item.id !== props.starting) return false;
       if (status === 'played' && !payload.playedAt) return false;
       if (tag && !(payload.tags ?? []).includes(tag)) return false;
       const location = payload.location ? parseWorldRef(payload.location) : null;
@@ -110,23 +110,15 @@ export default function EncounterList(props: EncounterListProps) {
     if (sort === 'played') return list.sort((a, b) => (b.payload.playedAt ?? '').localeCompare(a.payload.playedAt ?? '') || byName(a, b));
     return list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts are fixed for the page
-  }, [prepared, query, place, status, tag, sort, graph, nameOf]);
+  }, [prepared, query, place, status, tag, sort, graph, nameOf, props.starting]);
 
-  const filtered = query.trim() !== '' || place !== '' || status !== 'all' || tag !== '';
+  const filtered = query.trim() !== '' || place !== '' || status !== FIRST_STATUS || tag !== '';
   const reset = () => {
     setQuery('');
     setPlace('');
-    setStatus('all');
+    setStatus(FIRST_STATUS);
     setTag('');
   };
-
-  const surpriseOptions: { value: Surprise; label: string }[] = [
-    { value: 'none', label: t.surpriseNone },
-    { value: 'players', label: t.sides.players },
-    { value: 'enemies', label: t.sides.enemies },
-    { value: 'allies', label: t.sides.allies },
-    { value: 'neutral', label: t.sides.neutral },
-  ];
 
   return (
     <div className="space-y-5">
@@ -191,12 +183,10 @@ export default function EncounterList(props: EncounterListProps) {
         <p className="text-sm text-fg-muted">{t.noPrepared}</p>
       ) : shown.length === 0 ? (
         <p className="text-sm text-fg-muted">
-          {l.noMatches}{' '}
-          {filtered && (
-            <button type="button" className="realm-details-link" onClick={reset}>
-              {l.reset}
-            </button>
-          )}
+          {filtered ? l.noMatches : l.allPlayed}{' '}
+          <button type="button" className="realm-details-link" onClick={filtered ? reset : () => setStatus('played')}>
+            {filtered ? l.reset : l.showPlayed}
+          </button>
         </p>
       ) : (
         <ul className="realm-fight-grid">
@@ -206,14 +196,13 @@ export default function EncounterList(props: EncounterListProps) {
             const counts = campCounts(payload.participants, (id) => props.partyMembers(id).length);
             const facts = props.facts.get(item.id);
             const party = props.charactersOf(payload.participants).map(({ id, name }) => ({ pid: id, name, kind: 'pc' as const, side: 'players' as const, characterId: id, health: 'unhurt' as const }));
-            const starting = props.starting === item.id;
             const question = bar(item.id);
             return (
               <li key={item.id}>
                 <FightCard
                   id={`prepared-${item.id}`}
                   dictionary={dictionary}
-                  status="prepared"
+                  status={payload.playedAt ? 'played' : 'prepared'}
                   marks={<AiTag lang={props.lang} marked={payload.ai} onRemove={() => props.onRemoveAi(item.id)} />}
                   title={payload.name}
                   place={location && <WorldBreadcrumb graph={graph} id={location} labels={dictionary.world} />}
@@ -229,11 +218,8 @@ export default function EncounterList(props: EncounterListProps) {
                         size="sm"
                         variant="primary"
                         icon="swords"
-                        aria-expanded={starting}
-                        onClick={() => {
-                          setSurprise('none');
-                          props.onStartOpen(item.id);
-                        }}
+                        aria-haspopup="dialog"
+                        onClick={() => props.onStartOpen(item.id)}
                       >
                         {t.start}
                       </Button>
@@ -247,19 +233,7 @@ export default function EncounterList(props: EncounterListProps) {
                     </>
                   }
                 >
-                  {(starting || question) && (
-                    <div className="space-y-3">
-                      {starting && (
-                        <div className="flex flex-wrap items-end gap-3 border-t border-line-subtle pt-3">
-                          <SelectField<Surprise> label={t.surprise} value={surprise} options={surpriseOptions} onChange={setSurprise} hint={t.surpriseHint} className="max-w-xs" />
-                          <Button variant="primary" icon="swords" busy={props.busy} disabled={props.fightRunning} onClick={() => props.onStart(item, surprise)}>
-                            {t.startNow}
-                          </Button>
-                        </div>
-                      )}
-                      {question}
-                    </div>
-                  )}
+                  {question}
                 </FightCard>
               </li>
             );

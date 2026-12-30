@@ -115,8 +115,8 @@ let runningSession: RunningSession | null = null;
 let units: UnitSystem | undefined;
 // The assistant's symbol asks for the agreements only where it is switched on
 let assistantOn = false;
-// Own characters a DM role changed: the browser takes the changes over, never where a fight runs
-let ownEdits: string[] = [];
+// Own characters: the browser takes over what DM roles change on them, `waits` what they changed before
+let ownCharacters: { id: string; waits: boolean }[] = [];
 // Experience points players enter themselves: DM pages take them into the ledger
 let playersEnterXp = false;
 // DM roles hear when the room for texts runs out
@@ -130,18 +130,18 @@ if (campaign.id) {
   if (!user?.isAdmin) (Astro.locals.early ??= []).push(campaignKeysUrl(campaign.id));
   const db = createSupabaseServerClient(Astro);
   const isDm = isCampaignDm(userRole);
-  const [running, { data: settings }, usage, limits, edits] = await Promise.all([
+  const [running, { data: settings }, usage, limits, own] = await Promise.all([
     loadRunningSession(db, campaign.id),
     db.from('campaigns').select('title, thumbnail_url, thumbnail_crops, fallback_banner, module_settings, character_rules').eq('id', campaign.id).maybeSingle(),
     isDm ? db.from('storage_usage').select('text_bytes').eq('subject_type', 'campaign').eq('subject_id', campaign.id).maybeSingle() : null,
     isDm ? db.from('plan_limits').select('campaign_text_bytes').eq('plan', 'free').maybeSingle() : null,
-    user && !user.isAdmin && current !== 'encounters' ? db.from('character_edits').select('character_id, characters!inner(owner_id)').eq('campaign_id', campaign.id).eq('characters.owner_id', user.id) : null,
+    user && !user.isAdmin ? db.from('characters').select('id, character_edits(character_id)').eq('campaign_id', campaign.id).eq('owner_id', user.id).eq('kind', 'pc').eq('rekey_required', false) : null,
   ]);
   // Without both numbers there is no notice; the page works without it
   if (usage?.data && limits?.data) storage = storageNotice(usage.data.text_bytes, limits.data.campaign_text_bytes, current === 'overview');
   // Without an answer they wait for the next page
-  if (edits?.error) logApiError('campaign', 'Loading waiting edits failed', edits.error);
-  ownEdits = (edits?.data ?? []).map((row) => row.character_id);
+  if (own?.error) logApiError('campaign', 'Loading own characters failed', own.error);
+  ownCharacters = (own?.data ?? []).map((row) => ({ id: row.id, waits: Array.isArray(row.character_edits) ? row.character_edits.length > 0 : row.character_edits !== null }));
   runningSession = running;
   units = campaignUnitSystem(settings?.module_settings);
   playersEnterXp = settings !== null && countsAtOnce(parseCharacterRules(settings.character_rules), { kind: 'xp' });
@@ -226,7 +226,7 @@ if (campaign.id) {
         fightHref={modules.encounters && encountersHref && current !== 'encounters' ? encountersHref.replace(/\/encounters$/, '/fight') : undefined}
         tableHref={current !== 'table' ? materialTabs.table : undefined}
         ownDocuments={ownDocuments}
-        ownEdits={ownEdits}
+        ownCharacters={ownCharacters}
         invite={canInvite ? { title: campaignTitle, cover: inviteCover, canInviteDms: hasCampaignRight(userRole, 'appoint_dms') } : undefined}
       />
     )}

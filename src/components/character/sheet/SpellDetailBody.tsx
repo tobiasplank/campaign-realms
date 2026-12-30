@@ -35,7 +35,7 @@ export default function SpellDetailBody({ spell, entry, sheet, stats, content, l
     <div className="space-y-5">
       <AiStageTag labels={dictionary.aiMark} marked={spell.ai} />
       <SpellDetails spell={spell} labels={labels} dictionary={dictionary} />
-      {entry && <HigherLevels entry={entry} content={content} dictionary={dictionary} locale={locale} characterLevel={sheet.level} levels={slotLevels(playLimits(sheet, content))} abilityModifier={statsFor(entry, stats, sheet)?.modifier ?? 0} />}
+      {entry && <HigherLevels entry={entry} content={content} dictionary={dictionary} locale={locale} characterLevel={sheet.level} levels={slotLevels(playLimits(sheet, content, null))} abilityModifier={statsFor(entry, stats, sheet)?.modifier ?? 0} />}
       {entry && <SpellSources entry={entry} stats={stats} labels={labels} dictionary={dictionary} itemName={(ref) => labels.entry('item', ref)} />}
       {image?.credit && <p className="break-words text-2xs text-fg-muted">{image.credit}</p>}
     </div>

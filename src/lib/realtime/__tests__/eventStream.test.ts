@@ -171,6 +171,19 @@ describe('event streams', () => {
     expect(countStreams(USER, 'live')).toBe(0);
   });
 
+  it('beats so that the page hears it, also when nobody knows whether the reader may listen', async () => {
+    vi.useFakeTimers();
+    try {
+      const response = openEventStream({ userId: USER, signedInUntil: Infinity, signIn: null, kind: 'signals', signal: new AbortController().signal, retryMs: 5000, start: () => () => undefined, stillAllowed: () => Promise.reject(new Error('down')) });
+      const reader = response!.body!.getReader();
+      await reader.read();
+      await vi.advanceTimersByTimeAsync(25_000);
+      expect(new TextDecoder().decode((await reader.read()).value)).toBe('event: beat\ndata: {}\n\n');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('starts with the time to wait and ends when the reader may no longer listen', async () => {
     vi.useFakeTimers();
     try {
@@ -178,7 +191,7 @@ describe('event streams', () => {
       await vi.advanceTimersByTimeAsync(0);
       const reader = response!.body!.getReader();
       const text = async () => new TextDecoder().decode((await reader.read()).value);
-      expect(await text()).toBe('retry: 3000\n\n');
+      expect(await text()).toBe('retry: 3000\n\nevent: beat\ndata: {}\n\n');
       expect(await text()).toBe('event: ready\ndata: {}\n\n');
       await vi.advanceTimersByTimeAsync(25_000);
       expect(await text()).toBe(': end\n\n');

@@ -24,8 +24,8 @@ import '../../i18n/parts/identity';
 import type { TranslationDictionary } from '../../i18n/en';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { toConformRules, toRulesOptions, type CampaignCharacterRules } from '../../lib/campaign/rules';
-import { applyEdit, editConflicts, makeEdit, type EditableSections, type EditPart } from '../../lib/characters/edits';
-import { CharacterApiError } from '../../lib/characters/client';
+import { applyEdit, editConflicts, makeEdit, type CharacterEdit, type EditableSections, type EditPart } from '../../lib/characters/edits';
+import { CharacterApiError, fetchCampaignCharacter } from '../../lib/characters/client';
 import { fetchEdit, isUnsure, openEditAsDm, saveEdit, withdrawEdit } from '../../lib/characters/editStore';
 import { openGrantedSection } from '../../lib/characters/sharing';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
@@ -55,14 +55,15 @@ function editableOf(draft: CharacterDraft, labels: RulesLabels, content: RulesCo
   return { card, sheet, story: withStory ? (story ?? { version: SECTION_VERSION, fields: draft.story }) : null };
 }
 
-async function load({ record, identity, content }: LoaderProps) {
-  const keys = await ensureCampaignKeys(record.campaignId, identity);
+async function load({ record: { id, publicId, campaignId }, identity, content }: Pick<LoaderProps, 'record' | 'identity' | 'content'>) {
+  const [keys, response] = await Promise.all([ensureCampaignKeys(campaignId, identity), fetchEdit(campaignId, id)]);
+  // After the edit: the player's browser takes edits over at any time, and one that is gone stands in the character by then
+  const record = await fetchCampaignCharacter(campaignId, publicId);
   const ownerKeys = record.owner.signingKeys;
-  const [card, sheet, story, response] = await Promise.all([
+  const [card, sheet, story] = await Promise.all([
     openGrantedSection(record.id, 'card', record.sections.card, ownerKeys, keys),
     openGrantedSection(record.id, 'sheet', record.sections.sheet, ownerKeys, keys),
     openGrantedSection(record.id, 'story', record.sections.story, ownerKeys, keys),
-    fetchEdit(record.campaignId, record.id),
   ]);
   if (!card.ok || !sheet.ok) throw new Error('sheet-locked');
   const stored: EditableSections = { card: card.value, sheet: sheet.value, story: story.ok ? story.value : null };
@@ -76,6 +77,7 @@ async function load({ record, identity, content }: LoaderProps) {
   return {
     keys,
     stored,
+    shown,
     sheetRevision: sheet.handle.revision,
     sectionKeys,
     response,
@@ -97,31 +99,49 @@ function PlayerEditor({ loaded, ...props }: LoaderProps & { loaded: Loaded }) {
   const t = dictionary.characterEdits;
   const { name } = record.owner;
   const { points: allowed } = useAllowances();
-  const initialStored = useMemo((): Stored => ({ id: record.id, publicId: record.publicId, keyVersion: record.keyVersion, handles: {}, saved: {} }), [record]);
+  const initialStored = useMemo((): Stored => ({ id: record.id, publicId: record.publicId, keyVersion: record.keyVersion, handles: {}, saved: {}, from: {} }), [record]);
 
   const forPlayer = useMemo((): ForPlayer => {
-    const { keys, stored, sheetRevision, sectionKeys, response, former, conflicts, opened } = loaded;
+    const { stored, response, former, conflicts, opened } = loaded;
     const withStory = stored.story !== null;
     const save = async (draft: CharacterDraft) => {
       const labels = createRulesLabels(dictionary, lang, content, draft.references);
-      const edit = await makeEdit(record.id, stored, editableOf(opened, labels, content, withStory), editableOf(draft, labels, content, withStory), former);
+      const drafted = editableOf(draft, labels, content, withStory);
       const failed = (err: unknown): never => {
         console.error('[characters] Saving the edit for the player failed:', err);
         throw new CharacterApiError(err instanceof CharacterApiError ? err.status : 500, isUnsure(err) ? t.saveUnsure : err instanceof CharacterApiError && err.status !== 500 ? err.message : t.saveFailed);
       };
+      const store = async ({ keys, stored, sheetRevision, sectionKeys, response }: Loaded, edit: CharacterEdit) => ({
+        before: stored,
+        after: applyEdit(stored, edit),
+        logId: await saveEdit({ response, character: record, keys, identity, edit, current: { sections: stored, sheetRevision, keys: sectionKeys } }),
+      });
+      /** The player's browser took the waiting edit over while this one was made: what was shown here is the character now */
+      const storeAnew = async (err: unknown) => {
+        if (!former || !(err instanceof CharacterApiError && err.status === 409)) throw err;
+        const now = await load({ record, identity, content });
+        if (now.response.edit) throw err;
+        const rest = await makeEdit(record.id, loaded.shown, editableOf(loaded.draft, labels, content, withStory), drafted, null);
+        return rest && store(now, rest);
+      };
+      const edit = await makeEdit(record.id, stored, editableOf(opened, labels, content, withStory), drafted, former);
       if (!edit) {
         if (response.edit) await withdrawEdit(record.campaignId, record.id, response.edit).catch(failed);
         queueToast(response.edit ? t.withdrawn : t.unchanged);
         return;
       }
-      const logId = await saveEdit({ response, character: record, keys, identity, edit, current: { sections: stored, sheetRevision, keys: sectionKeys } }).catch(failed);
-      const after = applyEdit(stored, edit);
+      const saved = await store(loaded, edit).catch(storeAnew).catch(failed);
+      if (!saved) {
+        queueToast(t.unchanged);
+        return;
+      }
+      const { before, after, logId } = saved;
       await reportSheetSave({
         campaignId: record.campaignId,
         logId,
         identity,
         characterName: after.card.name,
-        before: stored.sheet,
+        before: before.sheet,
         after: after.sheet,
         content,
         labels,

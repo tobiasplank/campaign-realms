@@ -5,6 +5,7 @@
  *                         sent) with the keys the browser needs to verify
  * PUT    DM roles write the DM part (create or next revision) and the status
  * POST   the owner answers the current revision
+ * PATCH  DM roles have opened the answers to a revision; they no longer wait
  * DELETE ?character=<id>  DM roles close the takeover; with &revision=<n> they
  *                         take back that revision while it waits for its answer
  *
@@ -169,6 +170,29 @@ export const POST: APIRoute = async (context) => {
     .eq('revision', input.revision);
   if (error) return characterWriteError(error, locale);
   if (count === 0) return errorResponse('revisionConflict', 409, locale);
+  return json({ success: true });
+};
+
+export const PATCH: APIRoute = async (context) => {
+  const request = await characterRequest(context);
+  if (request instanceof Response) return request;
+  const { supabase, locale } = request;
+  const campaignId = context.params.id ?? '';
+  if (!UUID.test(campaignId)) return errorResponse('notFound', 404, locale);
+  const body = await readJsonObject(context.request, ['characterId', 'revision'], 1000);
+  if (!body.ok) return errorResponse('invalidRequest', body.status, locale);
+  const { characterId, revision } = body.value;
+  if (typeof characterId !== 'string' || !UUID.test(characterId) || !isCounter(revision)) return errorResponse('invalidRequest', 400, locale);
+  // The trigger sets the time and refuses everyone but DM roles. Nothing left to mark is no failure: another DM role was first
+  const { error } = await supabase
+    .from('character_proposals')
+    .update({ answers_seen_at: new Date().toISOString() })
+    .eq('character_id', characterId)
+    .eq('campaign_id', campaignId)
+    .eq('revision', revision)
+    .eq('status', 'answered')
+    .is('answers_seen_at', null);
+  if (error) return characterWriteError(error, locale);
   return json({ success: true });
 };
 

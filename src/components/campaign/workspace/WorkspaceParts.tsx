@@ -41,13 +41,13 @@ interface Props {
   tableHref?: string;
   /** Players: the documents they wrote, which are never new to them */
   ownDocuments?: readonly string[];
-  /** Own characters a DM role changed */
-  ownEdits?: readonly string[];
+  /** Own characters of the campaign, and whether a change of a DM role waits for them */
+  ownCharacters?: readonly { id: string; waits: boolean }[];
   /** Members who may invite: what the invite shows */
   invite?: { title: string; cover: InviteCoverData; canInviteDms: boolean };
 }
 
-export default function WorkspaceParts({ lang, userId, campaignId, isDm, modules, playersEnterXp, fightHref, tableHref, ownDocuments, ownEdits, invite }: Props) {
+export default function WorkspaceParts({ lang, userId, campaignId, isDm, modules, playersEnterXp, fightHref, tableHref, ownDocuments, ownCharacters, invite }: Props) {
   const own = { lang, userId, campaignId };
   return (
     <>
@@ -65,7 +65,7 @@ export default function WorkspaceParts({ lang, userId, campaignId, isDm, modules
         </>
       )}
       <ChestKeys userId={userId} campaignId={campaignId} isDm={isDm} />
-      {ownEdits && ownEdits.length > 0 && <OwnEdits {...own} characterIds={ownEdits} />}
+      {ownCharacters && ownCharacters.length > 0 && <OwnEdits {...own} characters={ownCharacters} />}
       {fightHref && <FightPill {...own} fightHref={fightHref} />}
       {tableHref && !isDm && <TablePill {...own} tableHref={tableHref} />}
       {ownDocuments && <UnreadDocuments campaignId={campaignId} own={ownDocuments} />}

@@ -389,7 +389,7 @@ function RulesConform({ lang, userId, sources, record, campaign, joining }: Rule
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
-        <EditGate record={record} identity={identity} lang={lang}>
+        <EditGate record={record} identity={identity} lang={lang} edits>
           <CampaignRulesGate sources={sources} campaignId={campaign.id} characterId={joining ? null : record.id} identity={identity} dictionary={dictionary}>
             {(content) => <Loader record={record} identity={identity} content={content} dictionary={dictionary} lang={lang} campaign={campaign} joining={joining} />}
           </CampaignRulesGate>

@@ -124,7 +124,7 @@ describe('sheet', () => {
   it('turns uses into play resources that rests restore', () => {
     const content = contentWith([{ type: 'uses', key: 'gift', name, amount: 'proficiency', recharge: 'long' }]);
     const sheet = deriveCharacterSheet(fighterBuild(), content);
-    const limits = playLimits(sheet, content);
+    const limits = playLimits(sheet, content, null);
     const key = grantUseKey(ref('feat', 'alert'), 'gift');
     expect(limits.uses.find((use) => use.key === key)).toEqual({ key, name, max: 2, recharge: 'long' });
     const spent = { ...emptyPlayState(), spentUses: { [key]: 2 } };
@@ -137,7 +137,7 @@ describe('sheet', () => {
       { type: 'temp-hit-points', amount: 5, rest: 'long' },
       { type: 'temp-hit-points', amount: 3, rest: 'short' },
     ]);
-    const limits = playLimits(deriveCharacterSheet(fighterBuild(), content), content);
+    const limits = playLimits(deriveCharacterSheet(fighterBuild(), content), content, null);
     expect(longRest(emptyPlayState(), limits).tempHp).toBe(5);
     expect(shortRest(emptyPlayState(), limits).tempHp).toBe(3);
     expect(shortRest({ ...emptyPlayState(), tempHp: 4, tempMax: 4 }, limits).tempHp).toBe(4);
@@ -170,7 +170,7 @@ describe('temporary hit points on use', () => {
       { type: 'uses', key: 'gift', name, amount: 2, recharge: 'long' },
       { type: 'temp-hit-points', amount: 6, use: 'gift' },
     ]);
-    const limits = playLimits(deriveCharacterSheet(fighterBuild(), content), content);
+    const limits = playLimits(deriveCharacterSheet(fighterBuild(), content), content, null);
     const key = grantUseKey(ref('feat', 'alert'), 'gift');
     const once = spendUseForTempHp(emptyPlayState(), limits, key);
     expect(once?.tempHp).toBe(6);
@@ -202,7 +202,7 @@ describe('extra damage and spell slots (M5)', () => {
     expect(sheet.traits?.extraDamage).toEqual([{ name: smite.name, dice: '2d6', damageType: 'radiant', oncePerTurn: true }]);
     expect(sheet.traits?.spellSlots).toEqual([0, 2]);
     // The Fighter has no Spellcasting: the slots stand alone in the play limits
-    expect(playLimits(sheet, contentWith([])).slots.slice(0, 3)).toEqual([0, 2, 0]);
+    expect(playLimits(sheet, contentWith([]), null).slots.slice(0, 3)).toEqual([0, 2, 0]);
     expect(sheetWith([{ type: 'spell-slots', level: 2, count: 1, at: { from: 5 } }]).traits?.spellSlots ?? []).toEqual([]);
   });
 

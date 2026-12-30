@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildLaunch } from '../launch';
+import { characterSeat } from '../surprise';
 import { parseEventBody, parsePublicEvent } from '../events';
 import type { PreparedParticipant } from '../prepared';
 
@@ -16,7 +17,7 @@ const ctx = {
   creatureStats: new Map(),
   partyMembers: new Map([[PARTY, [BRAM, TAMSIN]]]),
   characters: new Set([BRAM, TAMSIN]),
-  surprised: new Set(['players'] as const),
+  surprised: new Set([characterSeat(BRAM), characterSeat(TAMSIN)]),
   unknownName: 'Unknown',
   srdStats: async () => ({ ac: 12, hpMax: 11, initMod: 1 }),
 };

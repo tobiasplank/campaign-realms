@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch", "maps": "patch", "dashboard": "patch" },
+  "summary": "Show damage, healing and corrected deaths of characters to everyone at once, also on the end screen and while the player's page is closed"
+}

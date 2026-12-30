@@ -777,7 +777,7 @@ function LevelUpWizard({ lang, userId, sources, record, campaign }: LevelUpWizar
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
-        <EditGate record={record} identity={identity} lang={lang}>
+        <EditGate record={record} identity={identity} lang={lang} edits>
           <CampaignRulesGate sources={sources} campaignId={record.campaignId} characterId={record.id} identity={identity} dictionary={dictionary}>
             {(content) => <Loader record={record} identity={identity} content={content} dictionary={dictionary} lang={lang} campaign={campaign} />}
           </CampaignRulesGate>

@@ -140,7 +140,7 @@ export async function loadNpcCombatStats(input: NpcCombatInput): Promise<Map<str
         // Exhaustion before the encounter weighs on a pursuit
         const exhaustion = play?.ok ? play.value.exhaustion : undefined;
         const withChase = exhaustion && stats.chase ? { ...stats, chase: { ...stats.chase, exhaustion } } : stats;
-        result.set(record.id, play?.ok ? wounded(withChase, currentHp(play.value, playLimits(sheet, content)), play.value.tempHp) : withChase);
+        result.set(record.id, play?.ok ? wounded(withChase, currentHp(play.value, playLimits(sheet, content, null)), play.value.tempHp) : withChase);
       } catch (err) {
         console.warn('[encounters] Deriving an NPC sheet failed:', err);
       }

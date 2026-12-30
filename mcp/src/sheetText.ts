@@ -36,6 +36,8 @@ export interface SheetView {
   content: RulesContent;
   labels: RulesLabels;
   play: CharacterPlayState | null;
+  /** Revision of the stored sheet (`playLimits`) */
+  sheetRevision: number;
   own: { status: string; notes: string; campaign: string | null } | null;
   /** Own characters, or shared with the reader */
   story?: CharacterStorySection | null;
@@ -157,7 +159,7 @@ const singleWeapons = (sheet: CharacterSheet, content: RulesContent): string[] =
 export function sheetText(view: SheetView): string {
   const { sheet, labels, content } = view;
   const mod = labels.modifier;
-  const limits = playLimits(sheet, content);
+  const limits = playLimits(sheet, content, view.sheetRevision);
   const play = view.play ? normalizePlayState(view.play, limits) : null;
   const resolved = resolveBuild(view.build, content);
   // The build may name an older version of campaign content than the one whose values count (FB-17)

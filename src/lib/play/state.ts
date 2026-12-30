@@ -155,6 +155,20 @@ export interface CharacterPlayState {
    * Ointment: 1d4 + 1), by item; absent: none opened (`useDose`)
    */
   doses?: Record<string, number>;
+  /**
+   * The sheet `damage` was counted on, so every device fits it to a lower
+   * maximum the same way and only once (`normalizePlayState`). Stands where
+   * the player's own counters stood until they were removed, because older
+   * pages read that key and drop it; absent after they stored
+   * (src/lib/versions/formats.ts).
+   */
+  trackers?: DamageOn;
+}
+
+/** Hit point maximum and revision of the owner's stored sheet */
+export interface DamageOn {
+  maxHp: number;
+  sheet: number;
 }
 
 /** Line key of the wear counter and repair attempts: `<ref>|<stage>` */
@@ -209,6 +223,8 @@ export interface PlayResource {
 
 export interface PlayLimits {
   maxHp: number;
+  /** Revision of the owner's stored sheet they come from; absent where no stored play state is fitted to it */
+  sheet?: number;
   conModifier: number;
   /** Spell slots per spell level, index 0 = level 1 */
   slots: number[];
@@ -223,7 +239,12 @@ export interface PlayLimits {
   useTempHp?: { use: string; amount: number }[];
 }
 
-export function playLimits(sheet: CharacterSheet, content: RulesContent): PlayLimits {
+/**
+ * `revision`: of the stored sheet of a player's character, wherever its play
+ * state is read with these limits; without it, damage counted on a higher
+ * maximum looks like dying. null: an NPC, or no play state at all.
+ */
+export function playLimits(sheet: CharacterSheet, content: RulesContent, revision: number | null): PlayLimits {
   const casting = sheet.spellcastingClasses;
   // Extra slots of homebrew grants are part of the casting classes' slots; without such a class they stand alone
   const slots = casting.find((info) => info.spellSlots.length > 0)?.spellSlots ?? sheet.traits?.spellSlots ?? [];
@@ -247,6 +268,7 @@ export function playLimits(sheet: CharacterSheet, content: RulesContent): PlayLi
   uses.push(...itemChargeResources(sheet.carried ?? sheet.equipment.items, content).filter((resource) => !uses.some((use) => use.key === resource.key)));
   return {
     maxHp: sheet.hitPoints.max,
+    ...(revision ? { sheet: revision } : {}),
     conModifier: sheet.abilities.con.modifier,
     slots: Array.from({ length: SPELL_LEVELS }, (_, index) => slots[index] ?? 0),
     pact: casting.find((info) => info.pactSlots)?.pactSlots ?? null,
@@ -272,8 +294,27 @@ export const spentUses = (state: CharacterPlayState, key: string) => state.spent
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, Math.trunc(value)));
 
-/** Clamps every spent amount to the limits of the current sheet */
+/** Another device of the owner took over a newer sheet and fitted the state to it; this page waits for that sheet */
+const isAhead = (state: CharacterPlayState, { sheet }: PlayLimits): state is CharacterPlayState & { trackers: DamageOn } => sheet !== undefined && !!state.trackers && state.trackers.sheet > sheet;
+
+/** The limits to show and count with: a state from a newer sheet brings its maximum along */
+export const limitsOf = (state: CharacterPlayState, limits: PlayLimits): PlayLimits => (isAhead(state, limits) ? { ...limits, maxHp: state.trackers.maxHp } : limits);
+
+/** A state as its page opens it, together with the sheet: a number from another sheet (a copy, a former version) can't be newer */
+export const openedPlayState = (state: CharacterPlayState, limits: PlayLimits): CharacterPlayState =>
+  normalizePlayState(isAhead(state, limits) ? { ...state, trackers: { ...state.trackers, sheet: 0 } } : state, limits);
+
+/**
+ * Clamps every spent amount to the limits of the current sheet. Damage counts
+ * from the maximum, so a sheet that lowers it since the damage was counted
+ * would take hit points that still fit: these are kept. Without `trackers`
+ * nobody knows that maximum, and the damage stays as it is.
+ */
 export function normalizePlayState(state: CharacterPlayState, limits: PlayLimits): CharacterPlayState {
+  if (isAhead(state, limits)) return { ...state, damage: Math.min(state.damage, state.trackers.maxHp) };
+  const { maxHp, sheet } = limits;
+  const on = state.trackers;
+  const lost = sheet !== undefined && on && on.sheet < sheet ? Math.max(0, on.maxHp - maxHp) : 0;
   const spentHitDiceByDie: Record<string, number> = {};
   for (const group of limits.hitDice) {
     const spent = clamp(state.spentHitDice[String(group.die)] ?? 0, 0, group.count);
@@ -286,7 +327,8 @@ export function normalizePlayState(state: CharacterPlayState, limits: PlayLimits
   }
   return {
     ...state,
-    damage: clamp(state.damage, 0, limits.maxHp),
+    damage: clamp(state.damage - lost, 0, maxHp),
+    ...(sheet !== undefined ? { trackers: { maxHp, sheet } } : {}),
     spentSlots: limits.slots.map((count, index) => clamp(state.spentSlots[index] ?? 0, 0, count)),
     spentPact: clamp(state.spentPact, 0, limits.pact?.count ?? 0),
     spentHitDice: spentHitDiceByDie,
@@ -734,7 +776,7 @@ const isCount = (value: unknown, max: number): value is number => Number.isInteg
 const COUNT_KEY = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*|(?:item|grant):[a-z0-9:@._-]{1,200})$/i;
 /**
  * `tempMax` came later; states stored before it are still read. `trackers`
- * (the player's own counters) were removed; stored ones are dropped.
+ * once held a list of the player's own counters; any such list is dropped.
  */
 const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'chased', 'notes', 'turnNote', 'companions', 'summons', 'restChoices', 'restWindow', 'favoriteSpells', 'attuned', 'encounter', 'fights', 'wear', 'repairs', 'equipped', 'packs', 'sustenance', 'liquids', 'stowedFuel', 'doses'];
 /** Highest Experience Point total a play state keeps */
@@ -858,6 +900,7 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
   if (stowedFuel === null || (stowedFuel && Object.values(stowedFuel).some((hours) => hours > 24))) return null;
   const doses = value.doses === undefined ? undefined : parseDoses(value.doses);
   if (doses === null) return null;
+  const on = value.trackers;
   return {
     version: PLAY_STATE_VERSION,
     damage,
@@ -891,6 +934,7 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     ...(liquids ? { liquids } : {}),
     ...(stowedFuel ? { stowedFuel } : {}),
     ...(doses ? { doses } : {}),
+    ...(isObject(on) && hasExactKeys(on, ['maxHp', 'sheet']) && isCount(on.maxHp, PLAY_LIMITS.hitPoints) && isCount(on.sheet, Number.MAX_SAFE_INTEGER) ? { trackers: { maxHp: on.maxHp, sheet: on.sheet } } : {}),
   };
 }
 

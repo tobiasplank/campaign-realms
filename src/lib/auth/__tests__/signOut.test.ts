@@ -81,7 +81,7 @@ describe('signing out', () => {
 
   it('closes the streams of this browser while nobody can say who is signed in, and no others', async () => {
     const [tab, device, other] = [vi.fn(), vi.fn(), vi.fn()];
-    const forget = [trackStream(ANNA, tab, 'signals', signInMark('token')), trackStream(ANNA, device, 'signals', signInMark('of another device')), trackStream(BEN, other)];
+    const forget = [trackStream(ANNA, tab, 'signals', { signIn: signInMark('token') }), trackStream(ANNA, device, 'signals', { signIn: signInMark('of another device') }), trackStream(BEN, other)];
     await signOut({}, [], true, { user: null, signInUnclear: true });
     expect([tab, device, other].map((close) => close.mock.calls.length)).toEqual([1, 0, 0]);
     forget.forEach((stop) => stop());

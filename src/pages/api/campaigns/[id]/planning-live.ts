@@ -19,6 +19,7 @@ import { listenLive, realtimeAvailable, sendLive } from '../../../../lib/realtim
 import { openEventStream, signInEnd, signInOf } from '../../../../lib/realtime/eventStream';
 import { isCampaignDm } from '../../../../lib/rbac';
 import { readStreamRole } from '../../../../lib/campaign/currentRole';
+import { logApiError } from '../../../../lib/api/errors';
 import { LIVE_LIMITS, WindowLimiter, parseLivePacket, parseRelayedPacket } from '../../../../lib/planning/live';
 import { UUID } from '../../../../lib/validate';
 
@@ -30,6 +31,22 @@ const sizeLimiter = new WindowLimiter(40 * LIVE_LIMITS.data, 60_000);
 /** Role checks of senders, kept briefly so typing doesn't query the database for every packet */
 const ROLE_TTL_MS = 30_000;
 const roles = new Map<string, { dm: boolean; at: number }>();
+
+/** Null, and a line in the log, when the database does not answer */
+async function askDm(request: ContentRequest, fresh = false): Promise<boolean | null> {
+  try {
+    return await isDm(request, fresh);
+  } catch (err) {
+    logApiError('planning-live', 'Reading the role failed', err);
+    return null;
+  }
+}
+
+/** The server can't relay anything without its service key */
+function unavailable(locale: ContentRequest['locale']): Response {
+  console.error('[planning-live] No service key for Realtime');
+  return contentError('liveUnavailable', 503, locale);
+}
 
 /** Throws when the database does not answer */
 async function isDm({ campaignId, userId }: ContentRequest, fresh = false): Promise<boolean> {
@@ -47,8 +64,8 @@ export const GET: APIRoute = async (context) => {
   if (request instanceof Response) return request;
   const entry = context.url.searchParams.get('entry') ?? '';
   if (!UUID.test(entry)) return contentError('invalidRequest', 400, request.locale);
-  if (!realtimeAvailable()) return contentError('liveUnavailable', 503, request.locale);
-  const dm = await isDm(request, true).catch(() => null);
+  if (!realtimeAvailable()) return unavailable(request.locale);
+  const dm = await askDm(request, true);
   if (dm === null) return contentError('liveUnavailable', 503, request.locale);
   if (!dm) return contentError('forbidden', 403, request.locale);
   const wanted = entry.toLowerCase();
@@ -84,10 +101,10 @@ export const POST: APIRoute = async (context) => {
   if (!body.ok) return contentError(body.status === 413 ? 'bodyTooLarge' : 'invalidRequest', body.status, locale);
   const packet = parseLivePacket(body.value);
   if (!packet) return contentError('invalidRequest', 400, locale);
-  if (!realtimeAvailable()) return contentError('liveUnavailable', 503, locale);
+  if (!realtimeAvailable()) return unavailable(locale);
   const now = Date.now();
   if (!limiter.allow(request.userId, now) || !sizeLimiter.allow(request.userId, now, packet.data.length)) return contentError('liveRateLimited', 429, locale);
-  const dm = await isDm(request).catch(() => null);
+  const dm = await askDm(request);
   if (dm === null) return contentError('liveUnavailable', 503, locale);
   if (!dm) return contentError('forbidden', 403, locale);
   sendLive(`planning:${request.campaignId}`, { ...packet, from: request.userId });

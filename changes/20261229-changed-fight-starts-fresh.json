@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch" },
+  "summary": "A prepared encounter that was just changed starts with its new opponents and is marked as played"
+}

@@ -10,7 +10,7 @@ import { fetchCampaignRecords } from '../characters/client';
 import { openGrantedSection } from '../characters/sharing';
 import type { Identity } from '../crypto/identity';
 import { envelopeFor } from '../play/requests';
-import { playLimits } from '../play/state';
+import { openedPlayState, playLimits } from '../play/state';
 import type { ContentSource } from '../rules/srd521/content';
 import { readsWhole } from './client';
 import { handOverResult, loadBookings, loadEndedEncounter, loadPastFights, type PastFight } from './pastFights';
@@ -51,8 +51,8 @@ export async function loadPeople({ campaignId, keys, identity, sources }: Values
       people.set(record.id, { name, values: null });
       continue;
     }
-    const limits = playLimits(derived.sheet, derived.content);
-    people.set(record.id, { name, values: { key: play.handle, result: fightResult(play.value, limits, fight.id, ended.events, ended.authority, record.id) } });
+    const limits = playLimits(derived.sheet, derived.content, derived.revision);
+    people.set(record.id, { name, values: { key: play.handle, result: fightResult(openedPlayState(play.value, limits), limits, fight.id, ended.events, ended.authority, record.id) } });
   }
   return people;
 }

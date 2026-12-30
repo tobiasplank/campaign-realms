@@ -31,7 +31,7 @@ import type { WikiRecipients } from '../../lib/wiki/store';
 const LIVE_TABLES = ['campaign_content', 'campaign_document_seals', 'campaign_document_steps', 'campaign_party_members'] as const;
 
 /** Characters come and go, and a member who leaves changes the campaign's keys and every wrapped card */
-const PEOPLE_TABLES = ['characters', 'character_key_grants', 'campaign_members', 'campaign_keys'] as const;
+const PEOPLE_TABLES = ['characters', 'character_edits', 'character_key_grants', 'campaign_members', 'campaign_keys'] as const;
 
 export interface NamedOption {
   id: string;

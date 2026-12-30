@@ -9,7 +9,7 @@ import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import { fetchPlayOutcomes, type PlayOutcome } from '../../lib/play/requests';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 
-const REVIEW_TABLES = ['characters', 'character_approvals', 'character_key_grants'] as const;
+const REVIEW_TABLES = ['characters', 'character_edits', 'character_approvals', 'character_key_grants'] as const;
 /** The owner's device removed a change: also the only sign of one that changed nothing */
 const DM_TABLES = [...REVIEW_TABLES, 'character_play_requests'] as const;
 const AGAIN_MS = 3_000;
