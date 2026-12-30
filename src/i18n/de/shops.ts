@@ -254,7 +254,7 @@ export const texts: typeof english = {
       buyback: "Kauft an zu (%)",
       buybackHint: "Anteil des Preises, den der Händler für Waren zahlt, mal ihrem Zustand; 0 kauft nichts.",
       haggle: "Feilschen erlauben",
-      haggleHint: "Hausregel: Charisma (Überzeugen) gegen den SG, einmal je Gegenstand und Besuch: Erreichen gibt 5 % Nachlass, je 5 mehr weitere 5 %, höchstens 20 %; ein Fehlschlag um 5 oder mehr kostet 10 %.",
+      haggleHint: "Homebrew-Regel: Charisma (Überzeugen) gegen den SG, einmal je Gegenstand und Besuch: Erreichen gibt 5 % Nachlass, je 5 mehr weitere 5 %, höchstens 20 %; ein Fehlschlag um 5 oder mehr kostet 10 %.",
       dc: "SG zum Feilschen",
       adjustments: "Rabatte und Aufschläge",
       adjustmentsHint: "Negative Prozent sind ein Rabatt. Kundenregeln gelten für eine Gruppe oder einen Charakter; ein Aufschlag macht für sie den Kauf teurer und den Verkauf billiger.",

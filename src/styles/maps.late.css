@@ -907,7 +907,7 @@
 }
 
 /* The bar says the same and leads to the same page */
-body:has(.realm-fight-bar) .realm-fight-pill {
+body:has(.realm-fight-bar) .realm-live[data-fight] {
   display: none;
 }
 

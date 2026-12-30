@@ -52,6 +52,8 @@ import type { PartyCast } from '../../../lib/campaign/party';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import type { CharacterCardSection, CharacterSheetSection } from '../../../lib/rules/srd521/parse';
+import { tellArea, tellCount } from '../../../lib/ui/campaignEvents';
+import { playersArea } from '../../../lib/campaign/navigation';
 
 // Loaded when they are shown (fix plan S8)
 const MembersPanel = later(() => import('./MembersPanel'), { spinner: true });
@@ -206,7 +208,7 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
   // The server can't judge the sheets for the menu's badge; here they are counted, as on the dashboard
   useEffect(() => {
     if (!props.isDm || !rows || asked === null) return;
-    window.dispatchEvent(new CustomEvent('realm:ribbon-badge', { detail: { area: 'players', open: requests + asked + waiting.size } }));
+    tellCount('characters', requests + asked + waiting.size);
   }, [props.isDm, rows, asked, requests, waiting]);
   const memberNames = new Map(members.map((member) => [member.id, member.name]));
   // Player characters for the overview: DM roles with approval state and open points
@@ -393,10 +395,12 @@ function useTab(available: readonly PlayerTab[]): [PlayerTab, (tab: PlayerTab) =
     const requested = FORMER_TABS[param] ?? param;
     const match = PLAYER_TABS.find((candidate) => candidate === requested);
     if (match && available.includes(match)) setTab(match);
+    tellArea(playersArea(match && available.includes(match) ? match : null));
   // eslint-disable-next-line react-hooks/exhaustive-deps -- read once on load
   }, []);
   const change = (next: PlayerTab) => {
     setTab(next);
+    tellArea(playersArea(next));
     const url = new URL(window.location.href);
     url.searchParams.set('tab', next);
     window.history.replaceState(null, '', url);

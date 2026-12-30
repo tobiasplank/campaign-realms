@@ -50,7 +50,7 @@ export const texts: typeof english = {
     dayAfter: "{length}, bis {time} am nächsten Tag",
     tooShort: "Eine kurze Rast dauert mindestens eine Stunde, eine lange mindestens acht.",
     tooLong: "Eine Rast dauert höchstens einen Tag. Längere Zeiten stellst du im Kalender ein.",
-    houseRule: "Hausregel: Eine Rast von einer bis knapp acht Stunden zählt als kurze Rast.",
+    houseRule: "Homebrew: Eine Rast von einer bis knapp acht Stunden zählt als kurze Rast.",
     tooSoon: "Die letzte lange Rast endete erst vor {length}. Nach den Regeln liegen 16 Stunden dazwischen. Du entscheidest, ob die Gruppe trotzdem rasten darf.",
     tooSoonNow: "Die letzte lange Rast endete gerade erst. Nach den Regeln liegen 16 Stunden dazwischen. Du entscheidest, ob die Gruppe trotzdem rasten darf.",
     brings: "Das bringt die Rast",

@@ -1,0 +1,146 @@
+---
+/**
+ * Header of every campaign page with the menu by task (plan
+ * documentation/20261230_plan_redesign_foundation.md): the categories open a
+ * panel with their areas, one with a single area is its link. What runs right
+ * now stands on the right: session clock, running fight or shown picture,
+ * dice, bell and the member's own menu. Categories and their order come from
+ * src/lib/campaign/navigation.ts, the behaviour from src/lib/ui/campaignMenu.ts.
+ *
+ * Below 68.75rem only seal, clock and bell stay; the menu is the phone's bar
+ * (CampaignMenu.astro).
+ */
+import Icon from '../../base/Icon.astro';
+import BrandSeal from '../../base/BrandSeal.astro';
+import NotificationBell from '../../navigation/NotificationBell';
+import { AssistantMenu } from '../assistant/AssistantParts';
+import MenuCount from './MenuCount.astro';
+import AccountEntries from './AccountEntries.astro';
+import { AREA_EMBLEMS, type CampaignArea } from '../../../lib/campaign/modules';
+import { categoryName, entryHint, entryName, type MenuCategory } from '../../../lib/campaign/navigation';
+import { toAssetProxyUrl } from '../../../lib/assets';
+import { getTranslations, type Locale } from '../../../i18n';
+import type { CampaignRole } from '../../../types/database.types';
+import '../../../styles/campaign-head.css';
+
+interface Props {
+  categories: readonly MenuCategory[];
+  isDm: boolean;
+  role: CampaignRole;
+  current?: CampaignArea;
+  /** What waits in an area when the page loads */
+  counts: Partial<Record<CampaignArea, number>>;
+  user?: App.Locals['user'];
+  locale: Locale;
+  campaignId?: string;
+  /** The assistant is switched on in this campaign */
+  assistant: boolean;
+  /** DMs may lay a picture on the table */
+  showsPictures: boolean;
+  /** May invite members */
+  canInvite: boolean;
+  /** A session runs: on narrow screens the clock takes the wordmark's place at once */
+  sessionRuns: boolean;
+}
+
+const { categories, isDm, role, current, counts, user, locale, campaignId, assistant, showsPictures, canInvite, sessionRuns } = Astro.props;
+const { t } = Astro.locals;
+const m = (key: string) => t(`campaignWorkspace.menu.${key}`);
+const name = user?.displayName || user?.username || t('dashboard.defaultDisplayName');
+const avatar = toAssetProxyUrl(user?.avatarUrl);
+---
+
+<header class="realm-head" data-campaign-head data-session={sessionRuns ? '' : undefined}>
+  <a href="/dashboard" class="realm-head__brand" aria-label={m('home')}>
+    <BrandSeal size={50} />
+    <span class="realm-font-brand realm-head__name" aria-hidden="true">{t('nav.brand')}</span>
+  </a>
+
+  <nav class="realm-head__nav" aria-label={m('title')}>
+    {categories.map((category) => {
+      const areas = category.entries.map(({ area }) => area);
+      const here = current !== undefined && areas.includes(current);
+      if (category.entries.length === 1) {
+        const [entry] = category.entries;
+        return (
+          <a href={entry.href} class:list={['realm-head__item', { 'realm-chosen': here }]} data-menu-area={entry.area} aria-current={here ? 'page' : undefined}>
+            <span data-own-name={entry.area === 'character' ? entry.key : undefined}>{entryName(t, entry)}</span>
+            <MenuCount areas={areas} counts={counts} />
+          </a>
+        );
+      }
+      return (
+        <div class="realm-head__place">
+          <button type="button" class:list={['realm-head__item', { 'realm-chosen': here }]} data-menu-areas={areas.join(' ')} data-menu-toggle aria-expanded="false" aria-controls={`realm-menu-${category.id}`} aria-current={here ? 'true' : undefined}>
+            {categoryName(t, category)}
+            <MenuCount areas={areas} counts={counts} />
+            <Icon name="chevron-down" size="1rem" class="realm-head__caret" />
+          </button>
+          <div id={`realm-menu-${category.id}`} class="realm-panel realm-head__panel" hidden>
+            <ul>
+              {category.entries.map((entry) => {
+                const shown = entry.area === current;
+                return (
+                  <li>
+                    <a href={entry.href} class="realm-head__entry" data-menu-area={entry.area} aria-current={shown ? 'page' : undefined}>
+                      <Icon name={AREA_EMBLEMS[entry.area]} size="1.5625rem" />
+                      <span class="min-w-0 flex-1">
+                        <span data-word class:list={['realm-head__title', { 'realm-chosen': shown }]} data-own-name={entry.area === 'character' ? entry.key : undefined}>{entryName(t, entry)}</span>
+                        <span class="realm-head__hint">{entryHint(t, entry, isDm)}</span>
+                      </span>
+                      <MenuCount areas={[entry.area]} counts={counts} long />
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+            {category.id === 'play' && showsPictures && (
+              <button type="button" class="realm-btn realm-btn--ghost realm-head__action" data-show-picture>
+                <Icon name="eye" />
+                {m('showPicture')}
+              </button>
+            )}
+            {category.id === 'group' && canInvite && (
+              <button type="button" class="realm-btn realm-btn--ghost realm-head__action" data-open-campaign-invites>
+                <Icon name="user-plus" />
+                {t('invites.manage.button')}
+              </button>
+            )}
+          </div>
+        </div>
+      );
+    })}
+  </nav>
+
+  <div class="realm-head__now" data-head-now>
+    <div data-session-clock></div>
+    <div data-live></div>
+    <div data-dice></div>
+    {/* Boxes of their own: islands have none, and fitHeader measures these */}
+    {campaignId && user && assistant && <div><AssistantMenu client:only="react" lang={locale} campaignId={campaignId} /></div>}
+    {user && <div><NotificationBell client:idle labels={getTranslations(locale).notifications} locale={locale} /></div>}
+    {user && (
+      <div class="realm-head__place realm-head__account">
+        <button type="button" class="realm-head__item" data-menu-toggle aria-expanded="false" aria-controls="realm-menu-account">
+          <span class="truncate">{name}</span>
+          <Icon name="chevron-down" size="1rem" class="realm-head__caret" />
+        </button>
+        <div id="realm-menu-account" class="realm-panel realm-head__panel" hidden>
+          <div class="realm-head__who">
+            {avatar ? <img src={avatar} alt="" class="realm-head__face" data-profile-avatar /> : <span class="realm-head__face"><Icon name="user" size="1.5rem" /></span>}
+            <div class="min-w-0">
+              <p class="truncate font-semibold text-fg">{name}</p>
+              <p class="realm-head__hint">{t(`campaignWorkspace.account.roles.${role}`)}</p>
+            </div>
+          </div>
+          <AccountEntries isAdmin={user.isAdmin} hints />
+        </div>
+      </div>
+    )}
+  </div>
+</header>
+
+<script>
+  import { startCampaignHeader } from '../../../lib/ui/campaignMenu';
+  startCampaignHeader();
+</script>

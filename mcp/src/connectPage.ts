@@ -49,7 +49,7 @@ function documentOf(texts: Texts, lang: Locale, title: string, body: string): st
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(`${title} | ${texts.nav.brand}`)}</title>
 <style>${CONNECT_STYLE}</style></head>
 <body><div class="page"><figure class="scene"><figcaption>${escapeHtml(texts.auth.scenes['auth-tavern'])}</figcaption></figure>
-<div class="side"><div class="brand">${seal}${escapeHtml(texts.nav.wordmark)}</div>
+<div class="side"><div class="brand">${seal}${escapeHtml(texts.nav.brand)}</div>
 <main><h1>${escapeHtml(title)}</h1>${body}</main></div></div></body></html>`;
 }
 

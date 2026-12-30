@@ -500,6 +500,11 @@ export async function fetchOwnCharacters(): Promise<CharacterRecord[]> {
   return (await request('/api/characters', { method: 'GET' }, looseObject({ records: arr(characterRecordWire) }))).records;
 }
 
+/** The same with their cards alone, for pages that only name them */
+export async function fetchOwnCards(): Promise<CharacterRecord[]> {
+  return (await request('/api/characters?only=card', { method: 'GET' }, looseObject({ records: arr(characterRecordWire) }))).records;
+}
+
 /** Approvals of a character */
 export async function fetchApprovals(characterId: string): Promise<ApprovalRecord[]> {
   return (await request(`/api/characters/${characterId}/approvals`, { method: 'GET' }, looseObject({ approvals: arr(approvalRecordWire) }))).approvals;

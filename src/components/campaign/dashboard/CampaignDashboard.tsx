@@ -73,6 +73,7 @@ import { arr, looseObject, nullable, obj, raw, str, type Parser } from '../../..
 import '../../../styles/campaign.css';
 import AttentionRow from './AttentionRow';
 import '../../../styles/dashboard.css';
+import { tellCount } from '../../../lib/ui/campaignEvents';
 
 const RequestAnswer = later(() => import('./RequestAnswer'));
 
@@ -648,7 +649,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
         setStillApproved(held);
         // The server can't judge the sheets for the menu's badge; here they are counted
         const sheets = attention.unapproved.filter((item) => !held.has(item.characterId)).length;
-        window.dispatchEvent(new CustomEvent('realm:ribbon-badge', { detail: { area: 'players', open: attention.partyRequests.length + attention.itemRequests.length + sheets } }));
+        tellCount('characters', attention.partyRequests.length + attention.itemRequests.length + sheets);
       })
       .catch((err) => {
         console.warn('[dashboard] Checking approvals failed:', err);

@@ -8,6 +8,7 @@ import TextField from '../base/TextField';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
 import { apiFetch } from '../../lib/api/request';
+import { BUG_REPORT_EVENT, type BugDetail } from '../../lib/feedback/capture';
 import { FEEDBACK_KINDS, REPORT_LIMITS, type FeedbackKind } from '../../lib/feedback/sanitize';
 import { showToast } from '../../lib/ui/toast';
 
@@ -35,6 +36,12 @@ export default function FeedbackDialog({ lang, onClose }: { lang: Locale; onClos
     } else showToast(response?.status === 429 ? t.tooMany : t.sendFailed, 'warning');
   };
 
+  // Something broken is told with what the page knows about it
+  const reportBug = () => {
+    onClose();
+    window.dispatchEvent(new CustomEvent<BugDetail>(BUG_REPORT_EVENT, { detail: { code: 'manual', message: '' } }));
+  };
+
   return (
     <DetailDrawer
       open
@@ -48,6 +55,9 @@ export default function FeedbackDialog({ lang, onClose }: { lang: Locale; onClos
           </Button>
           <Button variant="ghost" onClick={close} disabled={busy}>
             {t.cancel}
+          </Button>
+          <Button variant="ghost" icon="bug" onClick={reportBug} disabled={busy}>
+            {t.reportBug}
           </Button>
         </div>
       }
