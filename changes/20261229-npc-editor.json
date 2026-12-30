@@ -1,4 +1,5 @@
 {
-  "parts": { "players": "minor", "character-sheet": "patch" },
-  "summary": "Create an NPC with name, role and picture, and change its values in the same steps as a character or a creature"
+  "parts": { "players": "minor", "character-sheet": "patch", "character-wizard": "none", "rules-engine": "none", "srd-content": "none", "design-system": "none" },
+  "summary": "Create an NPC with name, role and picture, and change its values in the same steps as a character or a creature",
+  "reason": "The steps of the character wizard moved into a part NPCs use too, and types and pages of the other parts learned about NPCs; characters work as before"
 }

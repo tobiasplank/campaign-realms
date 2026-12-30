@@ -108,7 +108,7 @@ export default function NpcStory({ story, secret, onSave, edits, setEdits, dicti
               ) : (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                       <h3 className="min-w-0 font-serif font-bold text-heading">{label}</h3>
                       {field === 'secrets' && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-line-gold px-2 py-0.5 text-2xs text-gold" title={dictionary.npcPage.secretsHint}>
@@ -120,7 +120,7 @@ export default function NpcStory({ story, secret, onSave, edits, setEdits, dicti
                     {onSave && !locked && (
                       <button
                         type="button"
-                        className="grid size-7 shrink-0 place-items-center rounded text-fg-muted hover:text-accent"
+                        className="grid h-7 w-7 shrink-0 place-items-center rounded text-fg-muted hover:text-accent"
                         aria-label={formatMessage(dictionary.npcPage.writeField, { field: label })}
                         title={formatMessage(dictionary.npcPage.writeField, { field: label })}
                         onClick={() => patch(field, { shown: text, text })}
