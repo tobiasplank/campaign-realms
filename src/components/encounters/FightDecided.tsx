@@ -17,26 +17,26 @@ export default function FightDecided({ fight, decided, onPursue, onFightOn }: { 
     <Alert tone={decided === 'victory' ? 'success' : 'warning'}>
       <span className="block font-semibold">{decided === 'victory' ? (peace ? dictionary.encounters.factions.peace : t.decided.victory) : t.decided.defeat}</span>
       <span className="block">{decided === 'victory' ? (state.factions.length > 0 ? dictionary.encounters.factions.victoryHint : t.decided.victoryHint) : t.decided.defeatHint}</span>
-      <span className="mt-2 flex flex-wrap gap-2">
+      <span className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
         {decided === 'victory' && onLoot && (
-          <Button size="sm" variant="primary" icon="package" busy={busy === 'loot'} disabled={busy !== null} onClick={() => void end(true, 'victory')}>
+          <Button variant="primary" icon="package" busy={busy === 'loot'} disabled={busy !== null} onClick={() => void end(true, 'victory')}>
             {t.endLoot}
           </Button>
         )}
         {decided === 'defeat' && onLoot && (
-          <Button size="sm" variant="secondary" icon="package" busy={busy === 'loot'} disabled={busy !== null} onClick={() => void end(true, 'defeat')}>
+          <Button size="sm" icon="package" busy={busy === 'loot'} disabled={busy !== null} onClick={() => void end(true, 'defeat')}>
             {t.decided.endDefeatDistribute}
           </Button>
         )}
-        <Button size="sm" variant="secondary" icon="flag" busy={busy === 'end'} disabled={busy !== null} onClick={() => void end(false, decided)}>
+        <Button size="sm" icon="flag" busy={busy === 'end'} disabled={busy !== null} onClick={() => void end(false, decided)}>
           {decided === 'victory' ? t.decided.endVictory : t.decided.endDefeat}
         </Button>
         {decided === 'defeat' && (
-          <Button size="sm" variant="secondary" icon="footprints" disabled={busy !== null} onClick={onPursue}>
+          <Button size="sm" icon="footprints" disabled={busy !== null} onClick={onPursue}>
             {dictionary.encounters.pursuit.start}
           </Button>
         )}
-        <Button size="sm" variant="ghost" onClick={onFightOn}>
+        <Button size="sm" onClick={onFightOn}>
           {t.decided.fightOn}
         </Button>
       </span>

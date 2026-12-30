@@ -203,42 +203,6 @@
   grid-template-columns: 7rem minmax(0, 1fr);
 }
 
-.realm-chase-target {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  padding: 0.55rem 0.7rem;
-  border: 1px solid var(--realm-border-control);
-  border-radius: 0.7rem;
-  background: var(--realm-bg-sunken);
-  color: var(--realm-text-primary);
-  text-align: left;
-}
-
-.realm-chase-target:hover:not(:disabled) {
-  background: var(--realm-bg-card-hover);
-}
-
-.realm-chase-target:focus-visible {
-  outline: none;
-  box-shadow: var(--realm-focus-ring);
-}
-
-.realm-chase-target[aria-pressed='true'] {
-  border-color: var(--realm-border-accent-strong);
-  background: var(--realm-bg-card-hover);
-  box-shadow: 0 0 0 1px var(--realm-border-accent-strong);
-}
-
-.realm-chase-target:disabled {
-  border-color: var(--realm-border-subtle);
-  background: none;
-}
-
-.realm-chase-target:disabled .realm-chase-target__face {
-  opacity: 0.55;
-}
-
 /* Phones: the action and "End turn" side by side in the bar at the bottom; the panel's own button stays away */
 .realm-chase-bar__buttons {
   display: flex;

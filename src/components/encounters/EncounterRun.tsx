@@ -17,6 +17,7 @@ import Button from '../base/Button';
 import DetailDrawer from '../base/DetailDrawer';
 import Icon from '../base/Icon';
 import { later } from '../base/Later';
+import Toggle from '../base/Toggle';
 import '../../i18n/parts/base';
 import '../../i18n/parts/campaign';
 import '../../i18n/parts/characters';
@@ -27,7 +28,7 @@ import type { EncounterResult } from '../../lib/encounters/events';
 import { factionMarkText, factionNews, revealFaction } from '../../lib/encounters/factionState';
 import { logCount } from '../../lib/encounters/fightLog';
 import { everFought } from '../../lib/encounters/reader';
-import { decidedResult } from '../../lib/encounters/state';
+import { decidedResult, type Combatant } from '../../lib/encounters/state';
 import { attacksPerAction } from '../../lib/play/attacks';
 import { formatMessage } from '../../lib/ui/format';
 import { useSrdPictures } from '../../lib/srd/useSrdPicture';
@@ -35,20 +36,21 @@ import { OCCUPIED } from '../../lib/ui/occupied';
 import { showToast } from '../../lib/ui/toast';
 import { whenIdle } from '../../lib/ui/whenIdle';
 import RollLogButton from '../play/RollLogButton';
-import ActionResult from './ActionResult';
-import CombatantRow from './CombatantRow';
+import CombatantValues from './CombatantValues';
 import type { NotedAction } from './actionPanel';
 import { AttackPanel } from './EncounterAttacks';
 import type * as Pursuit from './EncounterPursuit';
 import EncounterStage from './EncounterStage';
 import { fightActions, type Fight } from './fightActions';
 import FightCombatants from './FightCombatants';
+import FightEconomy from './FightEconomy';
 import FightHeader from './FightHeader';
+import FightNow from './FightNow';
+import FightNews from './FightNews';
 import InitiativeTrack from './InitiativeTrack';
 import OwedSaves from './OwedSaves';
-import { OwnCards, TurnStats } from './OwnFighters';
+import OwnFighters from './OwnFighters';
 import ReactionPrompt from './ReactionPrompt';
-import { TurnNoteReminder } from './TurnNote';
 import { useUpNext } from './UpNext';
 import { useInitiativeCall } from './useInitiativeCall';
 import { combatantOf, useFightState, type EncounterRunProps } from './useFight';
@@ -104,7 +106,7 @@ export default function EncounterRun(props: EncounterRunProps) {
   const fight: Fight = { ...base, ...actions, endPursuit: usePursuitEnd(base, actions.end) };
   // A pursuit can begin at any moment, for everyone at once: its view and styles are there by then
   useEffect(() => whenIdle(PursuitView.preload), []);
-  const { t, full, state, next, busy, mine, current, send, lobby, chasing, tracking, ownInFight, you, say, myTurn, unveil, advance, rollMissing, rollOwnMissing, sendWish, setLobby, sheetMod, pcSpells, mods, setMods, resolve, end, pause, rollDamage } = fight;
+  const { t, full, state, next, busy, mine, current, send, lobby, chasing, tracking, ownInFight, you, say, myTurn, unveil, advance, rollMissing, rollOwnMissing, sendWish, setLobby, sheetMod, pcSpells, mods, setMods, resolve, end, pause } = fight;
   const initiative = useInitiativeCall(fight);
   const { preset, panelKey, prompts, offersOf, choose, dismiss } = useFightPrompts(fight);
   useFightAutomation(fight);
@@ -122,12 +124,14 @@ export default function EncounterRun(props: EncounterRunProps) {
   const [dismissed, setDismissed] = useState<EncounterResult | null>(null);
   /** DM roles: the set-up of a pursuit is open */
   const [pursuing, setPursuing] = useState(false);
-  /** Combatant whose full controls are open in the drawer (S1) */
+  /** Combatant whose full controls are open, beside the turn or in the drawer (S1) */
   const [detail, setDetail] = useState<string | null>(null);
   /** DM roles: combatants chosen for damage or healing at once (S1 quick input) */
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
   /** DM roles: the relations of the factions are open */
   const [relating, setRelating] = useState(false);
+  /** Everyone in the fight, or what happened, over the narrow fight */
+  const [over, setOver] = useState<'everyone' | 'log' | null>(null);
   /** DM roles: the pause dialog is open */
   const [pausing, setPausing] = useState(false);
 
@@ -145,8 +149,6 @@ export default function EncounterRun(props: EncounterRunProps) {
   );
   // "You're next" from the full order: an opponent hidden from players still takes its turn (S7); kept here, because the head moves between lobby and stage
   const upNextText = useUpNext(full, (item) => !isDm && mine(item), dictionary, say);
-  /** Phones: "End turn" waits at the bottom of the screen instead of the header (G8) */
-  const turnBar = fight.mayEnd;
   /** What the acting combatant did this turn, for everyone to follow */
   const turnLines = current ? state.attacks.filter((record) => record.pid === current.pid && record.seq > state.turnSeq) : [];
   /** What changed about the factions, until the next turn begins */
@@ -220,8 +222,9 @@ export default function EncounterRun(props: EncounterRunProps) {
   );
   const grabSaves = !state.ended && state.grabs.length > 0 && <GrabSaves fight={fight} />;
   /** `distance`: in a pursuit, how far a target is */
-  const attackPanel = (distance?: ComponentProps<typeof AttackPanel>['distance']) => (
+  const attackPanel = (distance?: ComponentProps<typeof AttackPanel>['distance'], columns?: Pick<ComponentProps<typeof AttackPanel>, 'split' | 'shownEconomy' | 'idle' | 'foot'>) => (
         <AttackPanel
+          {...columns}
           key={panelKey}
           preset={preset}
           noted={noted}
@@ -254,22 +257,38 @@ export default function EncounterRun(props: EncounterRunProps) {
         />
   );
 
-  const card = (
-    <section className="space-y-4 rounded-xl border border-line-accent realm-surface p-3 sm:p-5" aria-labelledby="running-encounter">
-      <FightHeader
-        fight={fight}
-        upNextText={upNextText}
-        turnBar={turnBar}
-        decided={decided}
-        corrections={corrections}
-        onCorrections={() => setCorrections((open) => !open)}
-        pursuing={pursuing}
-        onPursuing={() => setPursuing((open) => !open)}
-        onAdd={() => setAdding((open) => !open)}
-        onPause={() => setPausing(true)}
-        onFactions={full.factions.length > 0 && !chasing ? () => setRelating(true) : null}
-      />
+  /** The one combatant whose Action, Bonus Action and Reaction the head shows a player */
+  const headed = isDm || partly || state.ended || state.round === 0 ? null : current && mine(current) ? current : ownInFight.length === 1 ? ownInFight[0] : null;
+  const economyOf = (item: Combatant) => (
+    <FightEconomy dictionary={dictionary} state={state} item={item} speed={item.characterId ? pcSpeed.get(item.characterId) : undefined} exhaustion={fight.exhaustionNow(item)} />
+  );
+  const head = (wide: boolean) => (
+    <FightHeader
+      fight={fight}
+      wide={wide}
+      upNextText={upNextText}
+      decided={decided}
+      corrections={corrections}
+      onCorrections={() => setCorrections((open) => !open)}
+      pursuing={pursuing}
+      onPursuing={() => setPursuing((open) => !open)}
+      onAdd={() => setAdding((open) => !open)}
+      onPause={() => setPausing(true)}
+      onFactions={full.factions.length > 0 && !chasing ? () => setRelating(true) : null}
+      onEveryone={stage && !(wide && isDm) ? () => setOver('everyone') : null}
+      onLog={stage && !wide && logCount(state) > 0 ? () => setOver('log') : null}
+      economy={wide && stage && headed ? economyOf(headed) : null}
+      strip={
+        stage && !(wide && isDm) && state.combatants.length > 1 ? (
+          <InitiativeTrack dictionary={dictionary} lang={lang} state={state} next={next?.pid ?? null} portraits={portraits} isYou={(item) => !isDm && mine(item)} onSelect={(item) => setDetail(item.pid)} />
+        ) : null
+      }
+    />
+  );
 
+  /** What asks or tells right now, above everything else */
+  const notices = (
+    <>
       {dialogs}
       {afterPause}
 
@@ -295,26 +314,11 @@ export default function EncounterRun(props: EncounterRunProps) {
         />
       )}
 
-      {chasing && (
-        <PursuitPanel
-          dictionary={dictionary}
-          state={state}
-          isDm={isDm}
-          mine={mine}
-          pcChase={pcChase}
-          exhaustionOf={fight.exhaustionNow}
-          busy={busy}
-          onSend={send}
-          canDistribute={!!onLoot}
-          {...(isDm ? { onEnd: (withLoot: boolean, result?: EncounterResult) => void end(withLoot, result) } : {})}
-        />
-      )}
-
       {isDm && adding && addPanel}
 
       {isDm && state.notes && (
-        <p className="whitespace-pre-wrap rounded-lg border border-line-subtle bg-surface-sunken px-3 py-2 text-xs text-fg-secondary">
-          <span className="font-semibold text-fg">{t.notes}: </span>
+        <p className="whitespace-pre-wrap text-sm text-fg-secondary">
+          <b className="text-fg">{t.notes}: </b>
           {state.notes}
         </p>
       )}
@@ -326,17 +330,6 @@ export default function EncounterRun(props: EncounterRunProps) {
         </Alert>
       )}
 
-      {/* Without the course so far a running fight looks like this one too: every button of the lobby is off then */}
-      {lobby && !partly && (
-        <EncounterLobby dictionary={dictionary} state={state} you={you} isDm={isDm} mine={mine} portraits={portraits} busy={fight.course ? busy : 'locked'} onRoll={initiative.reopen} onRollMissing={rollMissing} onStart={advance} onReveal={(faction) => void send(`reveal:${faction}`, revealFaction(full, faction))} onUnveil={(pids) => void send(`unveil:${pids[0] ?? ''}`, pids.flatMap(unveil))}
-          onWish={sendWish}
-          onFight={() => setLobby('fight')}
-          onReopen={() => setLobby('open')}
-          onPursue={() => setPursuing(true)}
-          lang={lang}
-        />
-      )}
-
       <div role="status" className="space-y-2 empty:hidden">
         {news.map(({ mark, text }) => (
           <p key={`${mark.seq} ${text}`} className="realm-faction-news">
@@ -346,87 +339,42 @@ export default function EncounterRun(props: EncounterRunProps) {
         ))}
       </div>
 
-      {!lobby && !chasing && state.combatants.length > 1 && (
-        <InitiativeTrack
-          dictionary={dictionary}
-          lang={lang}
-          state={state}
-          next={next?.pid ?? null}
-          portraits={portraits}
-          onSelect={(item) => setDetail(item.pid)}
-        />
-      )}
-
-      {/* Reaction prompts sit right under the track, where a player looks first (G8) */}
-      {!lobby && !chasing && reactions}
-
-      {!isDm && !partly && !myTurn && !lobby && !chasing && !state.ended && ownInFight.length > 0 && <OwnCards fight={fight} />}
-
-      <div className="space-y-4">
-
-      {!lobby && !chasing && current && !state.ended && (
-        <section {...(myTurn ? OCCUPIED : {})} className="space-y-2" aria-labelledby="now-acting">
-          <h3 id="now-acting" className={`font-semibold uppercase tracking-wider text-accent ${myTurn ? 'font-serif text-lg' : 'text-2xs'}`}>
-            {myTurn ? t.yourTurn : t.nowActing}
-          </h3>
-          <div className="flex flex-wrap items-center gap-3 rounded-lg border-2 border-line-accent bg-surface-hover px-3 py-3">
-            <CombatantRow {...row} item={current} featured stats={myTurn && current.characterId ? <TurnStats fight={fight} item={current} characterId={current.characterId} /> : null} />
-          </div>
-          {myTurn && current.characterId && ownPlay.has(current.characterId) && <TurnNoteReminder dictionary={dictionary} play={ownPlay.get(current.characterId)!} />}
-          {turnLines.length > 0 && (
-            <ul className="grid gap-2 sm:grid-cols-2" aria-label={t.thisTurn} aria-live="polite">
-              {turnLines.map((record) => (
-                <ActionResult key={`${record.seq}:${record.target}`} record={record} dictionary={dictionary} say={say} busy={!!busy} onDamage={mine(current) ? rollDamage : undefined} />
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
-
+      {/* Reaction prompts stand right under the head, where a player looks first (G8) */}
+      {stage && reactions}
       {!lobby && grabSaves}
       {!state.ended && !lobby && <OwedSaves fight={fight} />}
+      {stage && rerolls}
+    </>
+  );
 
-      {!lobby && !chasing && rerolls}
-
-      {!state.ended && !lobby && !chasing && state.combatants.length > 1 && !partly && (isDm || myTurn || ownInFight.length > 0) && attackPanel()}
-      </div>
-
-      {chasing && logCount(state) > 0 && (
-        <details className="rounded-lg border border-line-subtle bg-surface">
-          <summary className="cursor-pointer px-3 py-2 text-2xs font-semibold uppercase tracking-wider text-fg-muted">{formatMessage(dictionary.encounters.attack.logCount, { count: logCount(state) })}</summary>
-          <div className="px-3 pb-3">{fightLog}</div>
-        </details>
-      )}
-
-      {/* The lobby and pursuits keep the list in the card; the running fight shows it beside the turn */}
-      {stage || (lobby && !correcting) ? null : state.combatants.length === 0 ? (
-        <p className="text-sm text-fg-muted">{t.empty}</p>
-      ) : (
-        <ol className="space-y-1.5" aria-label={t.order}>
-          {state.combatants.map((item) => {
-            const active = item.pid === state.turn && !chasing;
-            return (
-              <li
-                key={item.pid}
-                id={`combatant-${item.pid}`}
-                aria-current={active ? 'true' : undefined}
-                className={`flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2 ${active ? 'border-line-accent bg-surface-hover' : 'border-line-subtle bg-surface'}`}
-              >
-                <CombatantRow {...row} item={item} compact={active && !lobby && !chasing} />
-              </li>
-            );
-          })}
-        </ol>
-      )}
-
-      {turnBar && (
-        <div className="realm-turn-bar">
-          <Button variant="primary" size="lg" icon="chevron-right" fullWidth busy={busy === 'turn'} disabled={!fight.course || busy !== null} onClick={advance}>
-            {isDm ? t.endTurn : t.endMyTurn}
-          </Button>
-        </div>
-      )}
-    </section>
+  const endTurn = (bar: boolean) => (
+    <Button variant={bar || isDm ? 'primary' : undefined} fullWidth busy={busy === 'turn'} disabled={!fight.course || busy !== null} onClick={advance}>
+      {!state.turn ? t.startFight : t.endTurn}
+    </Button>
+  );
+  const fights = !state.ended && state.combatants.length > 1 && !partly && (isDm || myTurn || ownInFight.length > 0);
+  const now = (records: ComponentProps<typeof FightNow>['records']) => current && !state.ended && <FightNow fight={fight} current={current} economy={isDm ? economyOf(current) : null} records={records} onOpen={setDetail} />;
+  const hiddenToggle = isDm && fight.onHiddenRolls && !state.ended && (
+    <div className="realm-surface realm-fight-switches">
+      <Toggle checked={hiddenRolls} onChange={fight.onHiddenRolls} label={t.hiddenRolls} description={t.hiddenRollsHint} />
+    </div>
+  );
+  const turn = (wide: boolean) => (
+    <div {...(myTurn ? OCCUPIED : {})} className="space-y-4">
+      {!wide && !isDm && !partly && !state.ended && ownInFight.length > 0 && <OwnFighters fight={fight} wide={false} economyOf={(item) => (state.round > 0 ? economyOf(item) : null)} onOpen={setDetail} />}
+      {(isDm || !fights) && now(isDm ? [] : turnLines)}
+      {!isDm && !wide && fights && !myTurn && turnLines.length > 0 && now(turnLines)}
+      {fights &&
+        attackPanel(undefined, {
+          split: wide && !isDm,
+          shownEconomy: isDm ? (current?.pid ?? null) : wide ? (headed?.pid ?? null) : 'own',
+          idle: now(turnLines),
+          foot: wide && !isDm && fight.mayEnd ? endTurn(false) : undefined,
+        })}
+      {hiddenToggle}
+      {wide && isDm && fight.mayEnd && endTurn(false)}
+      {!wide && fight.mayEnd && <div className="realm-turn-bar">{endTurn(true)}</div>}
+    </div>
   );
 
   // The dice tray (S3): free rolls go to the fight as well, a player's as the own character
@@ -448,9 +396,10 @@ export default function EncounterRun(props: EncounterRunProps) {
     />
   );
 
+  const values = (item: Combatant, beside?: ComponentProps<typeof CombatantValues>['beside']) => <CombatantValues {...row} item={item} beside={beside} />;
   const drawer = (
     <DetailDrawer open={!!detailItem} title={detailItem?.name ?? ''} subtitle={detailItem ? (detailItem.faction?.name ?? sides[detailItem.side]) : undefined} onClose={() => setDetail(null)} closeLabel={dictionary.ui.close}>
-      {detailItem && <div className="flex flex-wrap items-center gap-3"><CombatantRow {...row} item={detailItem} /></div>}
+      {detailItem && values(detailItem)}
     </DetailDrawer>
   );
 
@@ -485,31 +434,119 @@ export default function EncounterRun(props: EncounterRunProps) {
   if (!stage)
     return (
       <>
-        {card}
+        <section className="realm-stage" aria-labelledby="running-encounter">
+          {head(true)}
+          <div className="realm-stage__notices space-y-4">{notices}</div>
+
+          {/* Without the course so far a running fight looks like this one too: every button of the lobby is off then */}
+          {lobby && !partly && (
+            <EncounterLobby dictionary={dictionary} state={state} you={you} isDm={isDm} mine={mine} portraits={portraits} busy={fight.course ? busy : 'locked'} onRoll={initiative.reopen} onRollMissing={rollMissing} onStart={advance} onReveal={(faction) => void send(`reveal:${faction}`, revealFaction(full, faction))} onUnveil={(pids) => void send(`unveil:${pids[0] ?? ''}`, pids.flatMap(unveil))}
+              onWish={sendWish}
+              onFight={() => setLobby('fight')}
+              onReopen={() => setLobby('open')}
+              onPursue={() => setPursuing(true)}
+              lang={lang}
+            />
+          )}
+
+          {chasing && (
+            <PursuitPanel
+              dictionary={dictionary}
+              state={state}
+              isDm={isDm}
+              mine={mine}
+              pcChase={pcChase}
+              exhaustionOf={fight.exhaustionNow}
+              busy={busy}
+              onSend={send}
+              canDistribute={!!onLoot}
+              {...(isDm ? { onEnd: (withLoot: boolean, result?: EncounterResult) => void end(withLoot, result) } : {})}
+            />
+          )}
+
+          {chasing && logCount(state) > 0 && (
+            <details className="realm-field-fold">
+              <summary>{formatMessage(dictionary.encounters.attack.logCount, { count: logCount(state) })}</summary>
+              <div className="realm-field-fold__body">{fightLog}</div>
+            </details>
+          )}
+
+          {lobby && !correcting ? null : state.combatants.length === 0 ? (
+            <p className="text-sm text-fg-secondary">{t.empty}</p>
+          ) : (
+            <FightCombatants fight={fight} picked={picked} onPicked={setPicked} onDetail={setDetail} />
+          )}
+        </section>
         {tray}
+        {drawer}
       </>
     );
+
+  const chosen = isDm ? (detailItem ?? current) : null;
+  const everyone = <FightCombatants fight={fight} picked={picked} onPicked={setPicked} onDetail={setDetail} />;
+  const legend = state.factions.length > 0 && <FactionLegend state={state} dictionary={dictionary} />;
+  const happened = logCount(state) > 0 && (
+    <section className="space-y-2" aria-labelledby="fight-happened">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 id="fight-happened" className="realm-fight-heading">
+          {t.head.happened}
+        </h3>
+        <Button size="sm" aria-haspopup="dialog" onClick={() => setOver('log')}>
+          {t.head.everything}
+        </Button>
+      </div>
+      <FightNews fight={fight} />
+    </section>
+  );
   return (
     <>
       {tray}
       <EncounterStage
-        combatants={{ title: t.order, icon: 'users', content: <FightCombatants fight={fight} picked={picked} onPicked={setPicked} onDetail={setDetail} /> }}
-        log={{
-          title: formatMessage(dictionary.encounters.attack.logCount, { count: logCount(state) }),
-          icon: 'scroll-text',
-          content:
-            logCount(state) > 0 ? (
-              fightLog
-            ) : (
-              <p className="text-xs text-fg-muted">{dictionary.encounters.stage.noActions}</p>
-            ),
-        }}
-        extra={state.factions.length > 0 ? <FactionLegend state={state} dictionary={dictionary} /> : undefined}
-        labels={{ show: dictionary.encounters.stage.showPanel, hide: dictionary.encounters.stage.hidePanel, close: dictionary.ui.close }}
-      >
-        {card}
-      </EncounterStage>
-      {drawer}
+        isDm={isDm}
+        head={head}
+        notices={notices}
+        order={
+          <section className="space-y-2" aria-labelledby="fight-order">
+            <div className="flex items-baseline justify-between gap-3">
+              <h3 id="fight-order" className="realm-fight-heading">
+                {t.head.order}
+              </h3>
+              <Button size="sm" icon="plus" aria-pressed={adding} onClick={() => setAdding((open) => !open)}>
+                {t.head.add}
+              </Button>
+            </div>
+            <FightCombatants fight={fight} picked={picked} onPicked={setPicked} onDetail={(pid) => setDetail(pid)} chosen={chosen?.pid ?? null} onCorrections={() => setCorrections((open) => !open)} correcting={corrections} />
+          </section>
+        }
+        turn={(wide) => (
+          <>
+            {turn(wide)}
+            {wide && isDm && <div className="mt-6">{happened}</div>}
+          </>
+        )}
+        aside={
+          isDm ? (
+            <>
+              {chosen ? <section aria-label={chosen.name}>{values(chosen, { onClose: detailItem ? () => setDetail(null) : null })}</section> : <p className="text-sm text-fg-secondary">{t.head.pickOne}</p>}
+              {legend}
+            </>
+          ) : (
+            <>
+              {!partly && !state.ended && <OwnFighters fight={fight} wide onOpen={setDetail} />}
+              {happened}
+              {legend}
+            </>
+          )
+        }
+        drawers={(wide) => (
+          <>
+            {!(wide && isDm) && drawer}
+            <DetailDrawer open={over !== null} title={over === 'log' ? t.head.happened : t.head.everyone} onClose={() => setOver(null)} closeLabel={dictionary.ui.close}>
+              {over === 'log' ? fightLog : over === 'everyone' ? <div className="space-y-6">{everyone}{legend}</div> : null}
+            </DetailDrawer>
+          </>
+        )}
+      />
     </>
   );
 }

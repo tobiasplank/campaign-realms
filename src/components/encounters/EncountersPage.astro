@@ -8,6 +8,7 @@
  */
 import CampaignAreaLayout from '../../layouts/CampaignAreaLayout.astro';
 import BackLink from '../base/BackLink.astro';
+import HeadPicture from '../base/HeadPicture';
 import ModuleHeader from '../campaign/workspace/ModuleHeader.astro';
 import EncountersApp from './EncountersApp';
 import type { MemberPage } from '../../lib/campaignContent/pages';
@@ -57,16 +58,20 @@ const titleKey = fight ? 'encounters.stage.pageTitle' : historyView ? 'encounter
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t(titleKey)} current="encounters" width={fight ? 'stage' : isDm ? 'wide' : 'default'}>
   <div class:list={[fight ? 'space-y-3' : 'space-y-6']}>
-    {view !== 'list' && <BackLink fallback={`${campaignBase}/encounters`} fallbackName={t('encounters.title')} />}
     {
       fight ? (
-        <h1 class="sr-only">{t('encounters.stage.pageTitle')}</h1>
+        <>
+          <HeadPicture id="event-combat" />
+          <h1 class="sr-only">{t('encounters.stage.pageTitle')}</h1>
+        </>
       ) : (
         <ModuleHeader
           area="encounters"
           title={t(historyView ? 'encounters.history.title' : 'encounters.title')}
           intro={t(historyView ? 'encounters.history.intro' : isDm ? 'encounters.intro' : 'encounters.introPlayer')}
-        />
+        >
+          {historyView && <BackLink fallback={`${campaignBase}/encounters`} fallbackName={t('encounters.title')} />}
+        </ModuleHeader>
       )
     }
     {unread ? <Unread title={t('unread.players')} /> : <EncountersApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} campaignPublicId={publicId} campaignBase={campaignBase} view={view} isDm={isDm} records={records} ownRecords={ownRecords} rulesFiles={rulesFiles} statBlocksFile={statBlocksFile} xpUsed={xpUsed} lootMode={lootMode} reactionSeconds={reactionSeconds} history={history} hiddenRolls={hiddenRolls} maps={page.workspace.modules.battlemaps} pursuitRules={campaignPursuitRules(moduleRow.data?.module_settings)} />}

@@ -21,6 +21,7 @@ import Button from '../base/Button';
 import Icon from '../base/Icon';
 import ComplicationForm from './ComplicationForm';
 import type { Fight } from './fightActions';
+import { ACTION_LIST } from './actionPanel';
 import SceneHead from './SceneHead';
 import '../../styles/fight.css';
 
@@ -60,14 +61,14 @@ export default function PursuitComplication({ fight, die: rolled }: { fight: Fig
     return (
       <section className="rounded-xl border border-line-subtle bg-surface space-y-4 p-4" aria-labelledby="complication-pick">
         <SceneHead id="complication-pick" icon="list" title={t.pick} note={formatMessage(t.place, { place: dictionary.fightStart.setup.places[track.surroundings] })} />
-        <ul className="grid gap-2">
+        <ul className={ACTION_LIST}>
           {table.map((item, index) => (
-            <li key={item.id} className="grid">
-              <button type="button" className="realm-action-card" aria-pressed={entry?.id === item.id} onClick={() => take(item)}>
-                <span className="realm-action-card__icon font-serif font-semibold tabular-nums">{index + 1}</span>
+            <li key={item.id}>
+              <button type="button" className="realm-picture-rows__link" aria-pressed={entry?.id === item.id} onClick={() => take(item)}>
+                <span className="realm-picture-rows__lead">{index + 1}</span>
                 <span className="flex min-w-0 flex-col">
-                  <span className="break-words font-serif text-base font-semibold text-heading">{words(item)}</span>
-                  <span className="text-xs text-fg-secondary">{waysText(item)}</span>
+                  <span className="realm-picture-rows__name">{words(item)}</span>
+                  <span className="realm-picture-rows__detail">{waysText(item)}</span>
                 </span>
               </button>
             </li>

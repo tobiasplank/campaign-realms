@@ -1,14 +1,13 @@
 /**
- * The combatants beside the turn as short rows (S1; split from
- * EncounterRun.tsx, fix plan documentation/20261223_audit_2a_fixplan.md, S9):
- * a row opens its full controls in the drawer; DM roles choose several for
- * damage or healing at once.
+ * Everyone in the fight in turn order as rows with picture, state and hit
+ * points (S1; split from EncounterRun.tsx, fix plan
+ * documentation/20261223_audit_2a_fixplan.md, S9; redesign, stage 7): a row
+ * opens its values, beside the list or in the drawer; DM roles choose several
+ * for damage or healing at once.
  */
 import type { Dispatch, SetStateAction } from 'react';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
-import Icon from '../base/Icon';
-import ProgressBar from '../base/ProgressBar';
 import '../../i18n/parts/base';
 import '../../i18n/parts/encounters';
 import '../../i18n/parts/vocabulary';
@@ -18,21 +17,27 @@ import CombatantAvatar from './CombatantAvatar';
 import ComeBack, { outLabel } from './ComeBack';
 import type { Fight } from './fightActions';
 import GroupHp from './GroupHp';
+import HpStroke from './HpStroke';
 import TurnResults from './TurnResults';
+import '../../styles/fight.css';
 
 interface FightCombatantsProps {
   fight: Fight;
   /** DM roles: the combatants chosen for damage or healing at once; null while they choose none */
   picked: ReadonlySet<string> | null;
   onPicked: Dispatch<SetStateAction<ReadonlySet<string> | null>>;
-  /** Opens the drawer of a combatant */
+  /** Opens the values of a combatant */
   onDetail: (pid: string) => void;
+  /** The combatant whose values stand beside the list (null: none yet); without it they open in a drawer */
+  chosen?: string | null;
+  /** DM roles in columns: opens the corrections */
+  onCorrections?: () => void;
+  correcting?: boolean;
 }
 
-export default function FightCombatants({ fight, picked, onPicked: setPicked, onDetail: setDetail }: FightCombatantsProps) {
-  const { dictionary, t, lang, isDm, busy, state, loaded, portraits, changeGroupHp } = fight;
+export default function FightCombatants({ fight, picked, onPicked: setPicked, onDetail: setDetail, chosen, onCorrections, correcting }: FightCombatantsProps) {
+  const { dictionary, t, isDm, busy, state, loaded, portraits, pcArmor, changeGroupHp } = fight;
   const conditionNames = dictionary.vocabulary.conditions;
-  const andList = new Intl.ListFormat(lang, { type: 'conjunction' });
   const togglePick = (pid: string, on: boolean) =>
     setPicked((previous) => {
       const next = new Set(previous ?? []);
@@ -42,75 +47,92 @@ export default function FightCombatants({ fight, picked, onPicked: setPicked, on
     });
   /** Stayed out after a pursuit; a DM role brings them back */
   const outside = state.combatants.filter((item) => item.away);
+  const foot = isDm && (
+    <div className="flex flex-wrap gap-x-5">
+      <Button size="sm" icon="list-checks" aria-pressed={picked !== null} onClick={() => setPicked((previous) => (previous ? null : new Set()))}>
+        {dictionary.encounters.stage.pickSeveral}
+      </Button>
+      {onCorrections && (
+        <Button size="sm" icon="wrench" aria-pressed={correcting} onClick={onCorrections}>
+          {correcting ? t.correctionsDone : t.corrections}
+        </Button>
+      )}
+    </div>
+  );
   return (
     <div className="space-y-2">
-    {isDm && (
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button size="sm" variant="ghost" icon="list-checks" aria-pressed={picked !== null} onClick={() => setPicked((previous) => (previous ? null : new Set()))}>
-          {dictionary.encounters.stage.pickSeveral}
-        </Button>
-      </div>
-    )}
-    {isDm && picked && <GroupHp count={picked.size} busy={busy !== null} dictionary={dictionary} onApply={(group, value) => changeGroupHp(picked, group, value)} />}
-    <ol className="space-y-1.5" aria-label={t.order}>
-      {state.combatants.filter((item) => !item.away).map((item) => {
-        const active = item.pid === state.turn;
-        const hp = item.pc ? { hp: item.pc.hp, hpMax: item.pc.hpMax } : isDm && item.hp ? item.hp : null;
-        const health = item.pc ? (item.pc.dead ? t.dead : item.pc.dying ? t.dying : null) : isDm ? null : t.health[item.health];
-        const marks = [...item.conditions.map((condition) => conditionNames[condition]), ...(item.concentrating ? [t.track.concentrating] : []), ...(item.dodging ? [t.track.dodging] : [])];
-        return (
-          <li key={item.pid} id={`combatant-${item.pid}`} className={`flex flex-wrap items-center rounded-lg border ${active ? 'border-line-accent bg-surface-hover' : 'border-line-subtle bg-surface'}`}>
-            {picked && <Checkbox className="pl-2" checked={picked.has(item.pid)} onChange={(on) => togglePick(item.pid, on)} label={formatMessage(dictionary.encounters.stage.pick, { name: item.name })} hideLabel />}
-            <button type="button" className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left" aria-current={active ? 'true' : undefined} aria-haspopup="dialog" onClick={() => setDetail(item.pid)}>
-              <span className="w-7 shrink-0 text-center font-mono text-sm font-bold text-gold">{item.initiative ?? '–'}</span>
-              <CombatantAvatar combatant={item} portraits={portraits} size="sm" />
-              <span className="min-w-0 flex-1 space-y-0.5">
-                <span className="flex items-center gap-1 text-sm font-semibold text-fg">
-                  {active && <Icon name="chevron-right" className="text-accent" />}
-                  <span className="truncate">{item.name}</span>
-                  {isDm && item.hidden && <Icon name="eye-off" label={t.hiddenFromPlayers} className="text-fg-muted" />}
-                </span>
-                {hp && <ProgressBar value={hp.hp} max={hp.hpMax} label={formatMessage(t.hpValue, { hp: hp.hp, hpMax: hp.hpMax })} aside={`${hp.hp}/${hp.hpMax}`} />}
-                {(item.awaiting || hasLeft(item, loaded.authority)) && (
-                  <span className="flex items-center gap-1 text-2xs text-fg-muted">
-                    <Icon name={hasLeft(item, loaded.authority) ? 'log-out' : 'hourglass'} />
-                    {hasLeft(item, loaded.authority) ? dictionary.encounters.pause.leftMark : dictionary.encounters.pause.awaiting}
-                  </span>
-                )}
-                {(health || marks.length > 0 || item.gaveUp) && (
-                  <span className="block truncate text-2xs text-warning">{[health, item.gaveUp ? t.gaveUp : null, marks.length > 0 ? andList.format(marks) : null].filter(Boolean).join(' · ')}</span>
-                )}
-              </span>
-            </button>
-            {isDm && <TurnResults fight={fight} item={item} className="basis-full px-2 pb-2" />}
-          </li>
-        );
-      })}
-    </ol>
-    {outside.length > 0 && (
-      <section className="space-y-1.5 pt-2" aria-labelledby="fight-outside">
-        <h3 id="fight-outside" className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">
-          {t.out}
-        </h3>
-        <ul className="space-y-1.5">
-          {outside.map((item) => {
-            const why = outLabel(dictionary, state, item.pid);
+      {isDm && picked && <GroupHp count={picked.size} busy={busy !== null} dictionary={dictionary} onApply={(group, value) => changeGroupHp(picked, group, value)} />}
+      <ol className="realm-surface realm-list-rule realm-picture-rows" aria-label={t.order}>
+        {state.combatants
+          .filter((item) => !item.away)
+          .map((item) => {
+            const active = item.pid === state.turn;
+            const hp = item.pc ? { hp: item.pc.hp, hpMax: item.pc.hpMax } : isDm && item.hp ? item.hp : (item.revealed ?? null);
+            const armor = item.characterId ? pcArmor.get(item.characterId) : isDm ? (item.stats?.ac ?? undefined) : item.revealed?.ac;
+            const left = hasLeft(item, loaded.authority);
+            const notes = [
+              armor === undefined || armor === null ? null : formatMessage(t.acValue, { ac: armor }),
+              item.pc ? (item.pc.dead ? t.dead : item.pc.dying ? t.dying : null) : isDm ? (item.health === 'defeated' ? t.health.defeated : null) : t.health[item.health],
+              isDm && item.hidden ? t.hiddenFromPlayers : null,
+              item.gaveUp ? t.gaveUp : null,
+              ...item.conditions.map((condition) => conditionNames[condition]),
+              item.concentrating ? t.track.concentrating : null,
+              item.dodging ? t.track.dodging : null,
+              left ? dictionary.encounters.pause.leftMark : item.awaiting ? dictionary.encounters.pause.awaiting : null,
+            ].filter((note): note is string => !!note);
+            const results = isDm && state.attacks.some((record) => record.target === item.pid && record.seq > state.turnSeq);
             return (
-              <li key={item.pid} id={`combatant-${item.pid}`} className="space-y-2 rounded-lg border border-line-subtle bg-surface px-2 py-1.5">
-                <button type="button" className="flex w-full min-w-0 items-center gap-2 text-left" aria-haspopup="dialog" onClick={() => setDetail(item.pid)}>
-                  <CombatantAvatar combatant={item} portraits={portraits} size="sm" />
+              <li key={item.pid} id={`combatant-${item.pid}`} className="flex-wrap" aria-current={active ? 'true' : undefined} data-chosen={chosen === item.pid || undefined}>
+                {picked ? (
+                  <Checkbox checked={picked.has(item.pid)} onChange={(on) => togglePick(item.pid, on)} label={formatMessage(dictionary.encounters.stage.pick, { name: item.name })} hideLabel />
+                ) : (
+                  <span className="realm-picture-rows__lead">{item.initiative ?? '–'}</span>
+                )}
+                <button type="button" className="realm-picture-rows__link" aria-pressed={chosen === undefined ? undefined : chosen === item.pid} aria-haspopup={chosen === undefined ? 'dialog' : undefined} onClick={() => setDetail(item.pid)}>
+                  <CombatantAvatar combatant={item} portraits={portraits} size="sm" className="realm-fight-portrait" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-fg">{item.name}</span>
-                    {why !== t.out && <span className="block text-2xs text-fg-muted">{why}</span>}
+                    <span className="realm-picture-rows__name">{item.name}</span>
+                    {notes.length > 0 && <span className="realm-picture-rows__detail">{notes.join(', ')}</span>}
                   </span>
+                  {hp && (
+                    <span className="realm-fight-hp">
+                      <span aria-hidden="true">
+                        <b>{hp.hp}</b> {formatMessage(t.own.ofHp, { hpMax: hp.hpMax })}
+                      </span>
+                      <HpStroke thin hp={hp.hp} hpMax={hp.hpMax} label={formatMessage(t.hpFor, { name: item.name })} text={formatMessage(t.own.hp, { hp: hp.hp, hpMax: hp.hpMax })} />
+                    </span>
+                  )}
                 </button>
-                {isDm && <ComeBack fight={fight} item={item} />}
+                {results && <TurnResults fight={fight} item={item} className="basis-full pb-1" />}
               </li>
             );
           })}
-        </ul>
-      </section>
-    )}
+      </ol>
+      {foot}
+      {outside.length > 0 && (
+        <section className="space-y-2 pt-3" aria-labelledby="fight-outside">
+          <h3 id="fight-outside" className="realm-fight-heading">
+            {t.out}
+          </h3>
+          <ul className="realm-surface realm-list-rule realm-picture-rows">
+            {outside.map((item) => {
+              const why = outLabel(dictionary, state, item.pid);
+              return (
+                <li key={item.pid} id={`combatant-${item.pid}`} className="flex-wrap">
+                  <button type="button" className="realm-picture-rows__link" aria-haspopup={chosen === undefined ? 'dialog' : undefined} onClick={() => setDetail(item.pid)}>
+                    <CombatantAvatar combatant={item} portraits={portraits} size="sm" className="realm-fight-portrait" />
+                    <span className="min-w-0 flex-1">
+                      <span className="realm-picture-rows__name">{item.name}</span>
+                      {why !== t.out && <span className="realm-picture-rows__detail">{why}</span>}
+                    </span>
+                  </button>
+                  {isDm && <ComeBack fight={fight} item={item} />}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

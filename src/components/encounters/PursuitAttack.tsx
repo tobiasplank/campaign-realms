@@ -28,6 +28,7 @@ import Button from '../base/Button';
 import Icon, { type IconName } from '../base/Icon';
 import SegmentedControl from '../base/SegmentedControl';
 import { ActionCard } from './ActionCards';
+import { ACTION_LIST } from './actionPanel';
 import { actionTexts, iconOf } from './actionTexts';
 import CombatantAvatar from './CombatantAvatar';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
@@ -133,7 +134,6 @@ export default function PursuitAttack({ dictionary, lang, state, turn, options, 
   const cardOf = ({ key, icon, label, detail, reason }: (typeof all)[number]) => (
     <ActionCard key={key} icon={icon} label={label} detail={reason === null ? detail : null} pressed={choice === key} disabled={reason !== null} reason={reason ?? undefined} onClick={() => choose(key)} />
   );
-  const cards = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2';
 
   return (
     <>
@@ -144,23 +144,23 @@ export default function PursuitAttack({ dictionary, lang, state, turn, options, 
             {formatMessage(t.offList, { list: new Intl.ListFormat(lang, { type: 'conjunction' }).format(impossible.map(({ label, reason }) => formatMessage(t.offItem, { attack: label, reason: reason ?? '' }))) })}
           </span>
         )}
-        <Button size="sm" variant="ghost" icon="arrow-left" onClick={onBack}>
+        <Button size="sm" icon="arrow-left" onClick={onBack}>
           {t.back}
         </Button>
-        <h4 id="pursuit-attack-title" className="font-serif text-xs text-fg-secondary">{turn.heldBy.length > 0 || turn.ran ? t.titleHeld : t.title}</h4>
+        <h4 id="pursuit-attack-title" className="realm-fight-heading">{turn.heldBy.length > 0 || turn.ran ? t.titleHeld : t.title}</h4>
         {attacks.length === 0 && grab === undefined ? (
           <p className="text-sm text-fg-secondary">{t.none}</p>
         ) : (
           <>
-            {possible.length > 0 ? <div className={cards}>{possible.map(cardOf)}</div> : <p className="text-sm text-fg-secondary">{t.noneNow}</p>}
+            {possible.length > 0 ? <div className={ACTION_LIST}>{possible.map(cardOf)}</div> : <p className="text-sm text-fg-secondary">{t.noneNow}</p>}
             {picked !== null && !strike && possible.length > 0 && <Alert tone="warning">{t.pickAgain}</Alert>}
           </>
         )}
       </div>
       {targets.length > 0 && (
         <div className="space-y-2">
-          <h4 className="font-serif text-xs text-fg-secondary">{t.target}</h4>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-2" role="group" aria-label={t.target}>
+          <h4 className="realm-fight-heading">{t.target}</h4>
+          <div className={ACTION_LIST} role="group" aria-label={t.target}>
             {targets.map((entry) => {
               const { pid, reached } = entry;
               const free = inReach(entry);
@@ -168,15 +168,13 @@ export default function PursuitAttack({ dictionary, lang, state, turn, options, 
               const chosen = target?.pid === pid;
               return (
                 who && (
-                  <button key={pid} type="button" className="realm-chase-target" aria-pressed={chosen} disabled={!free} onClick={() => { setAimed(pid); setWanted(null); }}>
-                    <span className="realm-chase-target__face">
-                      <CombatantAvatar combatant={who} portraits={portraits} size="sm" />
-                    </span>
+                  <button key={pid} type="button" className="realm-picture-rows__link realm-fight-target" aria-pressed={chosen} disabled={!free} onClick={() => { setAimed(pid); setWanted(null); }}>
+                    <CombatantAvatar combatant={who} portraits={portraits} size="sm" className="realm-fight-portrait" />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold">{who.name}</span>
-                      <span className={`block text-2xs ${!free ? 'text-warning' : 'text-fg-secondary'}`}>{`${formatMessage(t.away, { distance: feet(reached.feet) })} · ${noteOf(entry)}`}</span>
+                      <span className="realm-picture-rows__name">{who.name}</span>
+                      <span className={`realm-picture-rows__detail ${free ? '' : 'text-warning'}`}>{`${formatMessage(t.away, { distance: feet(reached.feet) })}, ${noteOf(entry)}`}</span>
                     </span>
-                    {chosen && <Icon name="check" className="text-accent" />}
+                    {chosen && <Icon name="check-circle" className="shrink-0 text-xl text-gold" />}
                   </button>
                 )
               );
@@ -224,10 +222,10 @@ export default function PursuitAttack({ dictionary, lang, state, turn, options, 
       })}
       {impossible.length > 0 && (
         <section className="space-y-2 pt-2" aria-labelledby="pursuit-attack-off">
-          <h4 id="pursuit-attack-off" className="font-serif text-xs text-fg-secondary">
+          <h4 id="pursuit-attack-off" className="realm-fight-heading">
             {t.notNow}
           </h4>
-          <div className={cards}>{impossible.map(cardOf)}</div>
+          <div className={ACTION_LIST}>{impossible.map(cardOf)}</div>
         </section>
       )}
     </>

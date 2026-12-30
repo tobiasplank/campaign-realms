@@ -19,6 +19,7 @@ import Button from '../base/Button';
 import Icon, { type IconName } from '../base/Icon';
 import TextField from '../base/TextField';
 import { ActionCard } from './ActionCards';
+import { ACTION_LIST } from './actionPanel';
 import { signed } from './actionTexts';
 
 const NAMED = ['acrobatics', 'athletics', 'perception', 'survival'] as const;
@@ -87,7 +88,7 @@ export default function PursuitHurdle({ dictionary, lang, open, way, onWay, bonu
           </p>
         )}
       </div>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-2">
+      <div className={ACTION_LIST}>
         {ways.map((item, index) => {
           const named = namedOf(item);
           const icon: IconName = index === own ? 'pencil' : named ? WAY_ICONS[named] : 'shield';

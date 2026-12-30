@@ -32,6 +32,7 @@ import ConfirmBar from '../base/ConfirmBar';
 import Icon, { type IconName } from '../base/Icon';
 import SegmentedControl from '../base/SegmentedControl';
 import { ActionCard } from './ActionCards';
+import { ACTION_LIST } from './actionPanel';
 import ActionResult from './ActionResult';
 import { signed } from './actionTexts';
 import CombatantAvatar from './CombatantAvatar';
@@ -253,7 +254,7 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
     return formatMessage(text, { distance: feet(wayOf(turn, kind)), feature: quick?.name ?? '', breath: new Intl.ListFormat(lang, { type: 'conjunction' }).format(costText(kind)) });
   };
   const runCards = (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">
+    <div className={ACTION_LIST}>
       <ActionCard icon="footprints" label={t.walk} detail={reason ?? (turn.acted ? feet(turn.feet) : formatMessage(you ? t.walkDetail : t.walkDetailOther, { distance: feet(turn.feet) }))} pressed={!leaving && chosen === 'walk'} disabled={!possible.walk} onClick={() => pick('walk')} />
       <ActionCard icon="zap" label={t.sprint} detail={sprintDetail('action', t.sprintDetail)} pressed={!leaving && chosen === 'action'} disabled={!possible.action} onClick={() => pick('action')} />
       {quick && !held && (
@@ -357,7 +358,7 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
       <section className="rounded-xl border border-line-subtle bg-surface grid content-start gap-4 p-4">
         {head}
         {results}
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">
+        <div className={ACTION_LIST}>
           {turn.heldBy.map((entry) => (
             <ActionCard
               key={entry.by}
@@ -475,7 +476,7 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
       {(!turn.acted || mayStrike || !turn.ran) && (
         <div className="space-y-2">
           {!turn.acted && !turn.ran && <h4 className="font-serif text-xs text-fg-secondary">{t.instead}</h4>}
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">{actionCards}</div>
+          <div className={ACTION_LIST}>{actionCards}</div>
           {chosen === 'help' && !leaving && helpable.length > 1 && <SegmentedControl label={t.helpWhom} value={helping} options={helpable.map((pid) => ({ value: pid, label: nameOf(pid) }))} onChange={setHelped} />}
           {leaveBar}
         </div>

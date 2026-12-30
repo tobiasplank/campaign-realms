@@ -2,7 +2,7 @@
 export const texts = {
   fightField: {
     categories: { label: "What do you want to do?", attacks: "Attack", spells: "Spells", actions: "Actions", checks: "Checks" },
-    search: "Search everything",
+    search: "Search",
     searchClear: "Clear search",
     none: "Nothing here matches “{query}”.",
     now: "Now",
@@ -14,13 +14,14 @@ export const texts = {
     showAll: "Show all {count}",
     showAllHint: "Free spells come first, then the ones you use often",
     showLess: "Show fewer",
-    levels: { label: "Show one level only", all: "All", cantrips: "Cantrips", unlimited: "free", level: "Level {level}", slots: "{left} of {max} slots left" },
+    levels: { label: "Show one level only", all: "All", cantrips: "Cantrips", level: "Level {level}", slots: "{left} of {max} slots left" },
     concentration: { own: "You are concentrating on {spell}. Another spell with concentration ends it.", unnamed: "You are concentrating on a spell. Another spell with concentration ends it.", other: "{name} is concentrating on {spell}.", otherUnnamed: "{name} is concentrating on a spell." },
     marks: { free: "{left} × free", concentration: "Concentration", cantrip: "Cantrip", level: "Level {level}" },
     distance: { both: "{reach} or {range}" },
     second: { waits: "After an attack with another light weapon", used: "Already used this turn" },
     opportunity: { when: "When someone walks away from you", others: "Opportunity Attack with another weapon" },
     acts: { ownTurn: "Only on your turn", oneOf: "One of these, right away", next: "With your next action", nextOf: "With the next action" },
+    aim: { who: "At whom?", each: "At whom? One roll for each", step: "Attack {step} of {count}" },
     note: {
       keep: "Keep for your turn",
       ready: "Use it now as a readied action",

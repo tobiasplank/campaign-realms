@@ -33,10 +33,10 @@ export function actionTexts(dictionary: TranslationDictionary) {
   const values = (item: AttackOption): string => {
     const kindOf = actionKind(item);
     const damage = item.damage ? localDice(item.damage, dictionary.characters.rolls) : null;
-    if (kindOf === 'attack') return damage ? `${signed(item.toHit)} · ${damage}` : signed(item.toHit);
+    if (kindOf === 'attack') return damage ? `${signed(item.toHit)}, ${damage}` : signed(item.toHit);
     if (kindOf === 'save' && item.save) {
       const save = formatMessage(t.saveDc, { ability: abilities[item.save.ability], dc: item.save.dc });
-      return [save, damage, item.save.half ? t.halfOnSuccess : null].filter(Boolean).join(' · ');
+      return [save, damage, item.save.half ? t.halfOnSuccess : null].filter(Boolean).join(', ');
     }
     if (item.heal) return formatMessage(t.heals, { dice: localDice(item.heal, dictionary.characters.rolls) });
     return damage ? formatMessage(t.autoDamage, { dice: damage }) : t.noRoll;
@@ -44,7 +44,7 @@ export function actionTexts(dictionary: TranslationDictionary) {
   /** `withCost` false on the cards, whose section already names the cost (S2) */
   const summary = (item: AttackOption, withCost = true): string => {
     const name = masteryName(item);
-    return [withCost && item.cost ? economy[item.cost] : null, values(item), name ? formatMessage(t.mastery, { name }) : null].filter(Boolean).join(' · ');
+    return [withCost && item.cost ? economy[item.cost] : null, values(item), name ? formatMessage(t.mastery, { name }) : null].filter(Boolean).join(', ');
   };
   const castLabel = (entry: CastOption, spell: SpellAction | undefined): string => {
     const left = 'left' in entry ? formatMessage(card.optionLeft, { left: entry.left }) : null;
@@ -59,7 +59,7 @@ export function actionTexts(dictionary: TranslationDictionary) {
             : entry.kind === 'item'
               ? formatMessage(card.optionItem, { item: item(entry.item), cost: entry.cost })
               : card.optionFree;
-    return left ? `${label} · ${left}` : label;
+    return left ? `${label}, ${left}` : label;
   };
 
   return { masteryName, summary, values, castLabel };

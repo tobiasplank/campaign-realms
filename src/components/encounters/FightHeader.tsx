@@ -1,26 +1,30 @@
 /**
  * Head of a running fight (split from EncounterRun.tsx, fix plan
- * documentation/20261223_audit_2a_fixplan.md, S9): title, round, whose turn it
- * is, and the buttons for the whole fight.
+ * documentation/20261223_audit_2a_fixplan.md, S9; redesign, stage 7): upon the
+ * painting stand the title, the round with whose turn it is and who comes
+ * after, what the reader's character still has this turn, and the strip of
+ * pictures. DM roles find the ways that concern the whole fight beside it, on
+ * narrow screens they wait behind the three dots as a player's do.
  */
-import ActionMenu from '../base/ActionMenu';
+import { useState, type ReactNode } from 'react';
+import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
 import Button from '../base/Button';
-import ConfirmButton from '../base/ConfirmButton';
+import Dialog from '../base/Dialog';
 import Icon from '../base/Icon';
-import Toggle from '../base/Toggle';
+import '../../i18n/parts/base';
 import '../../i18n/parts/encounters';
 import type { EncounterResult } from '../../lib/encounters/events';
 import { formatMessage } from '../../lib/ui/format';
 import type { Fight } from './fightActions';
-import { UpNextSignalToggle } from './UpNext';
+import { useUpNextSignal } from './UpNext';
 import '../../styles/fight.css';
 
 interface FightHeaderProps {
   fight: Fight;
+  /** Three columns stand below: a DM role's ways are written out */
+  wide: boolean;
   /** "You're next", for the live line (S7) */
   upNextText: string | null;
-  /** Phones: "End turn" waits at the bottom of the screen instead (G8) */
-  turnBar: boolean;
   /** The result the fight looks decided with */
   decided: EncounterResult | null;
   /** DM roles have the corrections open */
@@ -33,110 +37,149 @@ interface FightHeaderProps {
   onPause: () => void;
   /** DM roles: opens the relations; null in a fight without factions */
   onFactions: (() => void) | null;
+  /** Opens everyone in the fight and what happened; null where they stand in columns or the list below */
+  onEveryone: (() => void) | null;
+  onLog: (() => void) | null;
+  /** What the reader's one character still has this turn */
+  economy: ReactNode;
+  strip: ReactNode;
 }
 
-export default function FightHeader({ fight, upNextText, turnBar, decided, corrections, onCorrections, pursuing, onPursuing, onAdd, onPause, onFactions }: FightHeaderProps) {
-  const { dictionary, t, title, isDm, whole, course, busy, state, next, loaded, current, mine, say, send, lobby, chasing, ownInFight, hiddenRolls, onHiddenRolls, onLoot, advance, end } = fight;
+export default function FightHeader({ fight, wide, upNextText, decided, corrections, onCorrections, pursuing, onPursuing, onAdd, onPause, onFactions, onEveryone, onLog, economy, strip }: FightHeaderProps) {
+  const { dictionary, t, title, isDm, whole, course, busy, state, next, loaded, current, mine, say, send, lobby, chasing, ownInFight, hiddenRolls, onLoot, end } = fight;
+  const words = t.head;
+  const [ending, setEnding] = useState(false);
+  const [signal, toggleSignal] = useUpNextSignal();
   /** A player who joined later knows only a part of the fight: nothing about its course is certain here */
   const partly = !isDm && !whole;
   const fightsHere = !isDm && state.combatants.some(mine);
+  const running = !lobby && !chasing;
+  const line = partly
+    ? t.partly.head
+    : chasing
+      ? dictionary.encounters.pursuit.title
+      : state.round === 0
+        ? t.notStarted
+        : !current
+          ? formatMessage(t.round, { round: state.round })
+          : next && next.pid !== current.pid
+            ? say(words.turnNext, { name: current.pid, next: next.pid }, { round: state.round })
+            : say(words.turn, { name: current.pid }, { round: state.round });
+
+  const pursuit: ActionMenuItem[] = isDm && running && !state.track ? [{ id: 'pursuit', label: dictionary.encounters.pursuit.startButton, icon: 'footprints', disabled: !course, onSelect: onPursuing }] : [];
+  const log: ActionMenuItem[] = onLog ? [{ id: 'log', label: words.happened, icon: 'scroll-text', onSelect: onLog }] : [];
+  const items: ActionMenuItem[] = isDm
+    ? [
+        ...log,
+        { id: 'add', label: t.addParticipants, icon: 'plus', onSelect: onAdd },
+        { id: 'corrections', label: corrections ? t.correctionsDone : t.corrections, icon: 'wrench', onSelect: onCorrections },
+        ...(onFactions ? [{ id: 'factions', label: dictionary.encounters.factions.title, icon: 'flag', onSelect: onFactions } as const] : []),
+        ...pursuit,
+        { id: 'pause', label: dictionary.encounters.pause.action, icon: 'circle-pause', disabled: busy !== null, onSelect: onPause },
+        { id: 'end', label: t.end, icon: 'flag', tone: 'danger', separated: true, disabled: busy !== null, onSelect: () => setEnding(true) },
+      ]
+    : [
+        ...log,
+        ...(fightsHere ? [{ id: 'signal', label: t.youreNext.signal, icon: signal ? 'bell' : 'bell-off', selected: signal, onSelect: toggleSignal } as const] : []),
+        // The button beside the menu takes giving up back
+        ...(running
+          ? ownInFight
+              .filter((item) => !item.gaveUp)
+              .map((item, index) => ({
+                id: `giveup:${item.pid}`,
+                label: ownInFight.length > 1 ? formatMessage(t.giveUpNamed, { name: item.name }) : t.giveUp,
+                icon: 'flag' as const,
+                tone: 'danger' as const,
+                separated: index === 0,
+                disabled: busy !== null,
+                onSelect: () => void send(`giveup:${item.pid}`, [{ scope: 'all', event: { t: 'giveup', pid: item.pid, on: true } }]),
+              }))
+          : []),
+      ];
+
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div className="space-y-1">
-        <h2 id="running-encounter" className="flex items-center gap-2 font-serif text-xl font-semibold text-heading">
-          <Icon name="swords" className="text-accent" />
+    <header className="realm-fight-head" data-wide={wide || undefined}>
+      <div className="realm-fight-head__words realm-on-picture">
+        <h2 id="running-encounter" className="realm-fight-head__title">
           {title || state.title || t.untitled}
         </h2>
-        <p className="text-sm text-fg-secondary">
-          {partly ? t.partly.head : chasing ? dictionary.encounters.pursuit.title : state.round > 0 ? formatMessage(t.round, { round: state.round }) : t.notStarted}
-          {current && !chasing && !partly && ` · ${say(t.turnOf, { name: current.pid })}`}
+        <p className={!isDm && current && mine(current) && !partly ? 'font-bold' : undefined}>{line}</p>
+        <p className="font-bold text-gold empty:hidden" aria-live="polite">
+          {upNextText}
         </p>
         {loaded.unreadable > 0 && !partly && <p className="text-2xs text-warning">{formatMessage(t.unreadable, { count: loaded.unreadable })}</p>}
-        {isDm && onHiddenRolls && !state.ended && <Toggle size="sm" checked={hiddenRolls} onChange={onHiddenRolls} label={t.hiddenRolls} description={t.hiddenRollsHint} className="max-w-md" />}
         {hiddenRolls && !isDm && (
-          <p className="flex items-center gap-1 text-2xs text-fg-muted">
+          <p className="flex items-center gap-1.5 text-2xs text-fg-secondary">
             <Icon name="eye-off" />
             {t.hiddenRollsOn}
           </p>
         )}
-        <div className="flex flex-wrap items-center gap-2">
-          {fightsHere && <UpNextSignalToggle dictionary={dictionary} />}
-          <p className="text-sm font-semibold text-accent" aria-live="polite">
-            {upNextText}
-          </p>
-        </div>
+        {economy}
       </div>
-      {isDm ? (
-        <div className="flex flex-wrap gap-2">
-          {!chasing && !lobby && (
-            <Button variant="primary" icon="chevron-right" busy={busy === 'turn'} disabled={!course || !next || busy !== null} onClick={advance} className={turnBar ? 'realm-turn-bar-twin' : undefined}>
-              {state.turn ? t.endTurn : t.startFight}
+      <div className="realm-fight-head__ways">
+        {!chasing && isDm && fight.mapButton}
+        {!isDm &&
+          running &&
+          ownInFight
+            .filter((item) => item.gaveUp)
+            .map((item) => (
+              <Button key={item.pid} icon="swords" disabled={busy !== null} onClick={() => void send(`giveup:${item.pid}`, [{ scope: 'all', event: { t: 'giveup', pid: item.pid, on: false } }])}>
+                {ownInFight.length > 1 ? formatMessage(t.rejoinNamed, { name: item.name }) : t.rejoin}
+              </Button>
+            ))}
+        {wide && isDm ? (
+          <>
+            <Button icon="circle-pause" disabled={busy !== null} onClick={onPause}>
+              {dictionary.encounters.pause.action}
             </Button>
-          )}
-          {!lobby && !chasing && !state.track && (
-            <Button variant="secondary" icon="footprints" aria-pressed={pursuing} disabled={!course} onClick={onPursuing}>
-              {dictionary.encounters.pursuit.startButton}
+            {pursuit.length > 0 && (
+              <Button icon="footprints" aria-pressed={pursuing} disabled={!course} onClick={onPursuing}>
+                {dictionary.encounters.pursuit.startButton}
+              </Button>
+            )}
+            {onFactions && (
+              <Button icon="flag" onClick={onFactions}>
+                {dictionary.encounters.factions.title}
+              </Button>
+            )}
+            <Button variant="danger" disabled={busy !== null} busy={busy === 'end' || busy === 'loot'} onClick={() => setEnding(true)}>
+              {words.end}
             </Button>
-          )}
-          <Button variant="ghost" icon="wrench" aria-pressed={corrections} onClick={onCorrections}>
-            {corrections ? t.correctionsDone : t.corrections}
+          </>
+        ) : (
+          items.length > 0 && <ActionMenu label={words.menu} busy={busy === 'end' || busy === 'loot'} items={items} />
+        )}
+      </div>
+      {strip}
+      {onEveryone && (
+        <div className="realm-fight-head__everyone realm-on-picture">
+          <Button size="sm" aria-haspopup="dialog" onClick={onEveryone}>
+            {words.everyone}
           </Button>
-          <Button variant="ghost" icon="plus" onClick={onAdd}>
-            {t.addParticipants}
-          </Button>
-          {!chasing && fight.mapButton}
-          {onFactions && (
-            <Button variant="secondary" icon="flag" onClick={onFactions}>
-              {dictionary.encounters.factions.title}
-            </Button>
-          )}
-          <Button variant="secondary" icon="circle-pause" disabled={busy !== null} onClick={onPause}>
-            {dictionary.encounters.pause.action}
-          </Button>
-          {onLoot && (
-            <ConfirmButton variant="secondary" icon="package" confirmLabel={t.confirmEndLoot} busy={busy === 'loot'} disabled={busy !== null} onConfirm={() => end(true, decided ?? undefined)}>
-              {t.endLoot}
-            </ConfirmButton>
-          )}
-          <ConfirmButton variant="danger" icon="flag" confirmLabel={t.confirmEnd} busy={busy === 'end'} disabled={busy !== null} onConfirm={() => end(false, decided ?? undefined)}>
-            {t.end}
-          </ConfirmButton>
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          {current && mine(current) && next && !chasing && (
-            <Button variant="primary" icon="chevron-right" busy={busy === 'turn'} disabled={!course || busy !== null} onClick={advance} className={turnBar ? 'realm-turn-bar-twin' : undefined}>
-              {t.endMyTurn}
-            </Button>
-          )}
-          {!lobby &&
-            !chasing &&
-            ownInFight
-              .filter((item) => item.gaveUp)
-              .map((item) => (
-                <Button key={item.pid} variant="secondary" icon="swords" disabled={busy !== null} onClick={() => void send(`giveup:${item.pid}`, [{ scope: 'all', event: { t: 'giveup', pid: item.pid, on: false } }])}>
-                  {ownInFight.length > 1 ? formatMessage(t.rejoinNamed, { name: item.name }) : t.rejoin}
-                </Button>
-              ))}
-          {/* Giving up sits in a menu (G8); the rejoin button above takes it back */}
-          {!lobby && !chasing && ownInFight.some((item) => !item.gaveUp) && (
-            <ActionMenu
-              label={t.moreActions}
-              busy={busy !== null && busy.startsWith('giveup:')}
-              items={ownInFight
-                .filter((item) => !item.gaveUp)
-                .map((item) => ({
-                  id: `giveup:${item.pid}`,
-                  label: ownInFight.length > 1 ? formatMessage(t.giveUpNamed, { name: item.name }) : t.giveUp,
-                  icon: 'flag' as const,
-                  tone: 'danger' as const,
-                  disabled: busy !== null,
-                  onSelect: () => void send(`giveup:${item.pid}`, [{ scope: 'all', event: { t: 'giveup', pid: item.pid, on: true } }]),
-                }))}
-            />
-          )}
         </div>
       )}
-    </div>
+      {isDm && (
+        <Dialog open={ending} title={words.endTitle} onClose={() => setEnding(false)} closeLabel={dictionary.ui.close} size="sm">
+          <div className="space-y-4 pb-3">
+            <p className="text-sm">{onLoot ? words.endText : words.endOnly}</p>
+            <div className="flex flex-col items-center gap-1 pt-1">
+              {onLoot ? (
+                <Button variant="primary" icon="package" fullWidth disabled={busy !== null} onClick={() => { setEnding(false); void end(true, decided ?? undefined); }}>
+                  {t.endLoot}
+                </Button>
+              ) : (
+                <Button variant="primary" fullWidth onClick={() => setEnding(false)}>
+                  {words.endKeep}
+                </Button>
+              )}
+              <Button variant="danger" disabled={busy !== null} onClick={() => { setEnding(false); void end(false, decided ?? undefined); }}>
+                {onLoot ? words.endWithout : t.end}
+              </Button>
+              {onLoot && <Button onClick={() => setEnding(false)}>{words.endKeep}</Button>}
+            </div>
+          </div>
+        </Dialog>
+      )}
+    </header>
   );
 }
