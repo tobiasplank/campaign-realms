@@ -9,6 +9,7 @@ import Heading from '../base/Heading.astro';
 import Input from '../base/Input.astro';
 import Button from '../base/Button.astro';
 import Link from '../base/Link.astro';
+import StayField from './StayField.astro';
 import { PASSWORD_FORGOT_PATH } from '../../lib/auth/passwordReset';
 const { t } = Astro.locals;
 import { getTranslations } from '../../i18n';
@@ -44,6 +45,7 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
     <Input label={t('auth.login.passwordLabel')} name="password" type="password" required={true} autocomplete="current-password">
       <a slot="beside" href={PASSWORD_FORGOT_PATH} class="realm-auth__link">{t('auth.login.forgotPasswordLink')}</a>
     </Input>
+    <StayField />
     <div slot="footer">
       <slot />
       <p class="realm-auth__note mt-3 text-center">
@@ -122,7 +124,7 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
       const response = await apiFetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier: formData.get('identifier')?.toString() || '', password: formData.get('password')?.toString() || '', redirect }),
+        body: JSON.stringify({ identifier: formData.get('identifier')?.toString() || '', password: formData.get('password')?.toString() || '', redirect, stay: formData.get('stay')?.toString() }),
       });
 
       const data = await readAnswer(response);

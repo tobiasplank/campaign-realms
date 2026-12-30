@@ -13,6 +13,7 @@ import { afterSignUpPath } from '../../../lib/auth/vaultOnboarding';
 import { ADDRESS_CHANGED_PATH, PASSWORD_FORGOT_PATH, PASSWORD_RESET_PATH } from '../../../lib/auth/passwordReset';
 import { confirmSession } from '../../../lib/auth/confirmedSessions';
 import { forgetTrust } from '../../../lib/auth/trustedDevices';
+import { forgetStay, wantsToStay } from '../../../lib/auth/staySignedIn';
 import { noteSignIn } from '../../../lib/auth/devices';
 import { sendSecurityMail } from '../../../lib/mail/security';
 import { createSupabaseServiceClient } from '../../../lib/supabase';
@@ -44,6 +45,8 @@ export const GET: APIRoute = async (context) => {
 
   if (!tokenHash || !type || !TYPES.includes(type)) return redirect('/login?error=confirmFailed', 302);
 
+  // Who can't type the password was not asked whether to stay
+  if (type === 'recovery') forgetStay(context);
   const change = type === 'email_change' ? await pendingChange(tokenHash) : null;
   const { data, error } = await locals.supabase.auth.verifyOtp({ token_hash: tokenHash, type });
   if (error) {
@@ -53,7 +56,7 @@ export const GET: APIRoute = async (context) => {
   }
   // The link came to the mailbox a code would go to, so it is the second factor;
   // an account with an app still needs that. Unnoted, the next page asks for a code.
-  if (data.session && data.user) await confirmSession(createSupabaseServiceClient(), data.user.id, data.session.access_token, 'link');
+  if (data.session && data.user) await confirmSession(createSupabaseServiceClient(), data.user.id, data.session.access_token, 'link', wantsToStay(context));
   // Only the second link brings a session; before it the old address stays, and so do the devices
   if (type === 'email_change' && data.session && data.user) await forgetTrust(data.user.id);
   // The reset link only ever leads to the new password form

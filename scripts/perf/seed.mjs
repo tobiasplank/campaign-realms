@@ -42,9 +42,9 @@ const runtime = installRuntime(app.version);
 const random = seeded(20261223);
 const pick = (list) => list[Math.floor(random() * list.length)];
 
-const [identityLib, memory, keysLib, client, sharing, wiki, wikiEntry, quests, world, journal, parties, inventory, crypto, campaignCrypto, rulesContent, choices, validate, launchLib, encounterClient, encounterEvents, srdWizard] = await Promise.all(
+const [identityLib, vaultLib, memory, keysLib, client, sharing, wiki, wikiEntry, quests, world, journal, parties, inventory, crypto, campaignCrypto, rulesContent, choices, validate, launchLib, encounterClient, encounterEvents, srdWizard] = await Promise.all(
   [
-    'src/lib/crypto/identity.ts', 'src/lib/crypto/memoryStore.ts', 'src/lib/campaign/keys.ts', 'src/lib/characters/client.ts', 'src/lib/characters/sharing.ts', 'src/lib/wiki/store.ts', 'src/lib/wiki/entry.ts',
+    'src/lib/crypto/identity.ts', 'src/lib/crypto/vaultActions.ts', 'src/lib/crypto/memoryStore.ts', 'src/lib/campaign/keys.ts', 'src/lib/characters/client.ts', 'src/lib/characters/sharing.ts', 'src/lib/wiki/store.ts', 'src/lib/wiki/entry.ts',
     'src/lib/quests/index.ts', 'src/lib/world/index.ts', 'src/lib/journal/store.ts', 'src/lib/campaign/parties.ts', 'src/lib/campaign/inventoryStore.ts', 'src/lib/crypto/campaignContent.ts', 'src/lib/crypto/campaignCrypto.ts',
     'src/lib/rules/srd521/content.ts', 'src/lib/rules/srd521/choices.ts', 'src/lib/rules/srd521/validate.ts', 'src/lib/encounters/launch.ts', 'src/lib/encounters/client.ts', 'src/lib/encounters/events.ts', 'src/lib/rules/srd521/advancement.ts',
   ].map(app.load),
@@ -69,7 +69,7 @@ async function createAccounts(names) {
   log(`${missing.length} accounts created`);
 }
 
-const { act, post, identities } = createMembers({ runtime, identityLib, memory, keysLib, password: PASSWORD, vault: VAULT });
+const { act, post, identities } = createMembers({ runtime, identityLib, vaultLib, memory, keysLib, password: PASSWORD, vault: VAULT });
 
 // --- Characters -------------------------------------------------------------
 

@@ -18,7 +18,7 @@ vi.mock('../../supabase', () => ({
 const open = async () => {
   const url = new URL('https://realm.example/api/auth/confirm?type=email_change&token_hash=abc');
   const supabase = { auth: { verifyOtp: async () => ({ data: { user: server.session && { id: 'mira' }, session: server.session }, error: null }) } };
-  const response = await confirm({ url, locals: { supabase }, redirect: (to: string) => new Response(null, { status: 302, headers: { Location: to } }) } as unknown as APIContext);
+  const response = await confirm({ url, cookies: { has: () => false }, locals: { supabase }, redirect: (to: string) => new Response(null, { status: 302, headers: { Location: to } }) } as unknown as APIContext);
   return response.headers.get('Location');
 };
 

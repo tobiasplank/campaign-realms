@@ -17,12 +17,12 @@ if (!user) {
 }
 // Admins manage the platform and never hold campaign keys
 if (user.isAdmin) return Astro.redirect(redirect);
-const locale = Astro.locals.locale;
+const { auth, identity } = getTranslations(Astro.locals.locale);
 ---
 
 <AuthLayout title={t('identity.createTitle')} scene="vault">
   <SignUpSteps current="vault" />
-  <VaultFlow client:only="react" mode="onboarding" userId={user.id} labels={getTranslations(locale).identity} redirect={redirect} />
+  <VaultFlow client:only="react" mode="onboarding" userId={user.id} labels={identity} newPassword={auth.newPassword} about={{ username: user.username, email: user.email }} redirect={redirect} />
 </AuthLayout>
 
 <script>

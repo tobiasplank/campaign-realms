@@ -5,36 +5,37 @@
  */
 import '../../styles/auth.css';
 import '../../styles/words.css';
-import { useEffect, useState, type SubmitEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type SubmitEvent, type ReactNode } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
 import TextField from '../base/TextField';
+import NewPassword, { type NewPasswordLabels } from '../auth/NewPassword';
 import PaperList from '../auth/PaperList';
 import StepTitle from '../auth/StepTitle';
 import WordsField, { NO_WORDS } from '../auth/WordsField';
 import type { TranslationDictionary } from '../../i18n/en';
+import { askFreshCode, goForCode } from '../../lib/auth/askFreshCode';
+import type { AboutMember } from '../../lib/auth/passwordRules';
 import { fieldText } from '../../lib/ui/fieldText';
-import { formatMessage } from '../../lib/ui/format';
 import { leadSentence } from '../../lib/ui/leadSentence';
+import { ServerMessageError } from '../../lib/ui/serverMessage';
 import { showToast } from '../../lib/ui/toast';
-import {
-  createIdentity,
-  IdentityError,
-  MIN_VAULT_PASSWORD_LENGTH,
-  recoverIdentityWithSeed,
-  unlockIdentity,
-  type Identity,
-  type IdentityState,
-} from '../../lib/crypto/identity';
+import { IdentityError, type Identity, type IdentityState } from '../../lib/crypto/identity';
+import { createIdentity, recoverIdentityWithSeed, unlockIdentity } from '../../lib/crypto/vaultActions';
 
 export type IdentityLabels = TranslationDictionary['identity'];
+/** For the fields of a new vault password */
+export interface NewVaultPassword {
+  newPassword: NewPasswordLabels;
+  about: AboutMember;
+}
 type LockedState = Extract<IdentityState, { state: 'locked' }>;
 
 /** What went wrong and the field it stands below; without one the form says it */
 interface Problem {
   text: string;
-  field?: 'password' | 'confirm' | 'words';
+  field?: 'password' | 'words';
 }
 
 function problemOf(labels: IdentityLabels, err: unknown): Problem {
@@ -42,6 +43,8 @@ function problemOf(labels: IdentityLabels, err: unknown): Problem {
   switch (code) {
     case 'wrong-password':
       return { text: labels.wrongPassword, field: 'password' };
+    case 'password-used':
+      return { text: labels.passwordUsed, field: 'password' };
     case 'no-password-vault':
       return { text: labels.noPasswordVault };
     case 'wrong-seed':
@@ -59,10 +62,12 @@ function problemOf(labels: IdentityLabels, err: unknown): Problem {
   }
 }
 
-function newPasswordProblem(labels: IdentityLabels, password: string, confirm: string): Problem | null {
-  if (password.length < MIN_VAULT_PASSWORD_LENGTH) return { text: formatMessage(labels.passwordTooShort, { min: MIN_VAULT_PASSWORD_LENGTH }), field: 'password' };
-  if (password !== confirm) return { text: labels.passwordMismatch, field: 'confirm' };
-  return null;
+/** This page with the 12 words open */
+function seedAddress(): string {
+  const { pathname, search } = window.location;
+  const query = new URLSearchParams(search);
+  query.set('way', 'seed');
+  return `${pathname}?${query}`;
 }
 
 const below = (problem: Problem | null, field: Problem['field']) => (problem && problem.field === field ? problem.text : null);
@@ -81,26 +86,21 @@ function ProblemNote({ problem }: { problem: Problem | null }) {
 export function VaultCreateForm({
   userId,
   labels,
+  newPassword,
+  about,
   onCreated,
-}: {
+}: NewVaultPassword & {
   userId: string;
   labels: IdentityLabels;
   /** Without words when the vault was made on another device, which showed them */
   onCreated: (identity: Identity, mnemonic: string | null) => void;
 }) {
-  const [password, setPassword] = useState('');
-  const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
 
   const handleSubmit = async (event: SubmitEvent) => {
     event.preventDefault();
     const chosen = fieldText(event.currentTarget, 'password');
-    const invalid = newPasswordProblem(labels, chosen, fieldText(event.currentTarget, 'confirm'));
-    if (invalid) {
-      setProblem(invalid);
-      return;
-    }
     setBusy(true);
     setProblem(null);
     try {
@@ -110,8 +110,6 @@ export function VaultCreateForm({
       setProblem(problemOf(labels, err));
     } finally {
       setBusy(false);
-      setPassword('');
-      setConfirm('');
     }
   };
 
@@ -124,18 +122,8 @@ export function VaultCreateForm({
       <ProblemNote problem={problem} />
       {/* Hidden username lets password managers keep the vault password apart from the login */}
       <input type="text" name="username" autoComplete="username" value={`vault:${userId}`} readOnly hidden />
-      <TextField
-        type="password"
-        label={labels.passwordLabel}
-        field="password"
-        value={password}
-        onChange={setPassword}
-        autoComplete="new-password"
-        hint={formatMessage(labels.passwordHint, { min: MIN_VAULT_PASSWORD_LENGTH })}
-        error={below(problem, 'password')}
-        required
-      />
-      <TextField type="password" label={labels.confirmLabel} field="confirm" value={confirm} onChange={setConfirm} autoComplete="new-password" error={below(problem, 'confirm')} required />
+      <NewPassword kind="vault" labels={newPassword} passwordLabel={labels.passwordLabel} confirmLabel={labels.confirmLabel} about={about} error={below(problem, 'password')} />
+      <p className="text-2xs text-fg-muted">{labels.passwordHint}</p>
       <div className="realm-auth__ways">
         <Button type="submit" variant="primary" busy={busy}>
           {busy ? labels.creating : labels.createButton}
@@ -219,12 +207,17 @@ export function VaultUnlockForm({
   userId,
   state,
   labels,
+  newPassword,
+  about,
+  bySeed = false,
   onUnlocked,
   footer,
-}: {
+}: NewVaultPassword & {
   userId: string;
   state: LockedState;
   labels: IdentityLabels;
+  /** Back from the code page: straight to the 12 words */
+  bySeed?: boolean;
   onUnlocked: (identity: Identity) => void;
   /** Extra actions below the form (e.g. "Unlock later") */
   footer?: ReactNode;
@@ -233,8 +226,6 @@ export function VaultUnlockForm({
   const [password, setPassword] = useState('');
   const [words, setWords] = useState<readonly string[]>(NO_WORDS);
   const [moved, setMoved] = useState(false);
-  const [newPassword, setNewPassword] = useState('');
-  const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
 
@@ -243,6 +234,25 @@ export function VaultUnlockForm({
     setMoved(true);
     setProblem(null);
   };
+
+  /** The words replace the vault password, so the account shows its code first and comes back to them */
+  const toSeed = async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      if (!(await askFreshCode(userId, seedAddress()))) return;
+      switchMode('seed');
+    } catch (err) {
+      setProblem({ text: err instanceof ServerMessageError && err.message ? err.message : labels.loadFailed });
+    }
+    setBusy(false);
+  };
+  const started = useRef(false);
+  useEffect(() => {
+    if (!bySeed || started.current) return;
+    started.current = true;
+    void toSeed();
+  });
 
   const handleUnlock = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -262,21 +272,15 @@ export function VaultUnlockForm({
   const handleRecover = async (event: SubmitEvent) => {
     event.preventDefault();
     const chosen = fieldText(event.currentTarget, 'password');
-    const invalid = newPasswordProblem(labels, chosen, fieldText(event.currentTarget, 'confirm'));
-    if (invalid) {
-      setProblem(invalid);
-      return;
-    }
     setBusy(true);
     setProblem(null);
     try {
       onUnlocked(await recoverIdentityWithSeed(userId, words.join(' '), chosen, state));
     } catch (err) {
+      if (err instanceof IdentityError && err.code === 'code-needed') return goForCode(seedAddress());
       setProblem(problemOf(labels, err));
     } finally {
       setBusy(false);
-      setNewPassword('');
-      setConfirm('');
     }
   };
 
@@ -298,18 +302,8 @@ export function VaultUnlockForm({
           }}
           error={below(problem, 'words')}
         />
-        <TextField
-          type="password"
-          label={labels.newPasswordLabel}
-          field="password"
-          value={newPassword}
-          onChange={setNewPassword}
-          autoComplete="new-password"
-          hint={formatMessage(labels.passwordHint, { min: MIN_VAULT_PASSWORD_LENGTH })}
-          error={below(problem, 'password')}
-          required
-        />
-        <TextField type="password" label={labels.confirmLabel} field="confirm" value={confirm} onChange={setConfirm} autoComplete="new-password" error={below(problem, 'confirm')} required />
+        <NewPassword kind="vault" replaces wasUsed={problem?.text === labels.passwordUsed} labels={newPassword} passwordLabel={labels.newPasswordLabel} confirmLabel={labels.confirmLabel} about={about} error={below(problem, 'password')} />
+        <p className="text-2xs text-fg-muted">{labels.passwordHint}</p>
         <div className="realm-auth__ways">
           <Button type="submit" variant="primary" busy={busy}>
             {busy ? labels.recovering : labels.recoverButton}
@@ -337,7 +331,7 @@ export function VaultUnlockForm({
         </Button>
         <p className="realm-auth__note mb-1 self-stretch">{labels.sessionHint}</p>
         {state.recoveryVault && (
-          <Button variant="ghost" onClick={() => switchMode('seed')}>
+          <Button variant="ghost" disabled={busy} onClick={() => void toSeed()}>
             {labels.forgotPassword}
           </Button>
         )}

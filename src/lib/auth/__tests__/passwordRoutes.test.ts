@@ -24,6 +24,9 @@ const server = vi.hoisted(() => ({
   done: [] as string[],
   mails: [] as string[],
   service: true,
+  /** One of the last five passwords; undefined when nobody can say */
+  used: false as boolean | undefined,
+  noted: [] as string[],
   level: 'aal2',
 }));
 const TOKEN = vi.hoisted(() => `a.${Buffer.from(JSON.stringify({ session_id: '0190a000-0000-7000-8000-0000000000aa' })).toString('base64url')}.c`);
@@ -37,7 +40,10 @@ vi.mock('../../mfa/recoveryCodes', () => ({ hashRecoveryCode: async (code: strin
 
 vi.mock('../trustedDevices', async (original) => ({ ...(await original<typeof import('../trustedDevices')>()), forgetTrust: async () => Boolean(server.done.push('forget devices')) }));
 // Tested with the codes themselves (secondFactor.test.ts)
-vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), confirmSession: async () => true, readConfirmation: async () => 'mail', hasFreshCode: async () => true }));
+vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), confirmSession: async () => true, readConfirmation: async () => ({ method: 'mail', at: 0 }), hasFreshCode: async () => true }));
+
+// Tested on its own (passwordHistory.test.ts)
+vi.mock('../passwordHistory', () => ({ wasUsed: async () => server.used, noteUsed: async (_service: unknown, _id: string, password: string) => void server.noted.push(password), noteFirst: async (_service: unknown, _id: string, password: string) => void server.noted.push(`first ${password}`) }));
 
 /** The answer of a step: its error, or what `run` gives */
 const step = vi.hoisted(() => <T,>(name: string, run: () => T) => {
@@ -120,6 +126,7 @@ PROOF_HASH.value = sha256Hex(new Uint8Array(32).fill(9));
 const APP = { id: 'app', status: 'verified', factor_type: 'totp' };
 const HALF = { id: 'half', status: 'unverified', factor_type: 'totp' };
 const RECOVERY = 'ABCD-EFGH';
+const NEW = 'vR7#mq2Zt!wK';
 const TOTP = '123456';
 
 async function send(route: typeof complete, path: string, body: object) {
@@ -132,15 +139,15 @@ async function send(route: typeof complete, path: string, body: object) {
   return { status: response.status, error: answer.error };
 }
 const reset = (mfaCode?: string) =>
-  send(complete, '/api/auth/seed-reset/complete', { challengeId: '0190a000-0000-7000-8000-000000000001', proof: PROOF, password: 'a new password', confirmPassword: 'a new password', mfaCode });
+  send(complete, '/api/auth/seed-reset/complete', { challengeId: '0190a000-0000-7000-8000-000000000001', proof: PROOF, password: NEW, confirmPassword: NEW, mfaCode });
 const settings = (totpCode = '') =>
-  send(change, '/api/user/password', { currentPassword: 'the old password', newPassword: 'a new password', confirmNewPassword: 'a new password', totpCode });
+  send(change, '/api/user/password', { currentPassword: 'the old password', newPassword: NEW, confirmNewPassword: NEW, totpCode });
 
 const LATER_RESET = { status: 503, error: 'tryLater' };
 const LATER_SETTINGS = { status: 503, error: 'Something went wrong on the server. Please try again later.' };
 
 beforeEach(() => {
-  Object.assign(server, { down: '', lost: '', refused: {}, factors: [APP], flag: true, codeUnused: true, password: 'old', done: [], mails: [], service: true, level: 'aal2' });
+  Object.assign(server, { down: '', lost: '', refused: {}, factors: [APP], flag: true, codeUnused: true, password: 'old', done: [], mails: [], service: true, used: false, noted: [], level: 'aal2' });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => vi.restoreAllMocks());
@@ -300,6 +307,40 @@ describe('new login password in the settings', () => {
   it('needs the service client', async () => {
     server.service = false;
     expect(await settings()).toEqual(LATER_SETTINGS);
+  });
+});
+
+describe('one of the last five passwords', () => {
+  it.each([TOTP, RECOVERY])('is not taken again by a reset, and the code %s stays', async (code) => {
+    server.used = true;
+    expect(await reset(code)).toEqual({ status: 400, error: 'passwordUsed' });
+    expectUntouched();
+    server.used = undefined;
+    expect(await reset(code)).toEqual(LATER_RESET);
+    expectUntouched();
+    expect(server.noted).toEqual([]);
+  });
+
+  it('is not taken again in the settings, before a code is used up', async () => {
+    server.used = true;
+    expect((await settings(RECOVERY)).status).toBe(400);
+    expect(server.done).not.toContain('recovery code');
+    server.used = undefined;
+    expect(await settings(RECOVERY)).toEqual(LATER_SETTINGS);
+    expectUntouched();
+  });
+
+  it('is noted once it is set, the present one first', async () => {
+    await settings(TOTP);
+    expect(server.noted).toEqual(['first the old password', NEW]);
+    server.noted = [];
+    await reset(RECOVERY);
+    expect(server.noted).toEqual([NEW]);
+  });
+
+  it('is asked only after the second factor', async () => {
+    server.used = true;
+    expect(await reset()).toEqual({ status: 401, error: 'mfaRequired' });
   });
 });
 

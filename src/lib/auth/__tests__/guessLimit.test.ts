@@ -174,7 +174,7 @@ describe('the routes', () => {
     const url = new URL('https://realm.example/api');
     const headers = { 'Content-Type': 'application/json', 'CF-Connecting-IP': `203.0.113.${table}`, 'X-Forwarded-For': `10.0.0.${Math.floor(Math.random() * 250)}` };
     const request = new Request(url, { method: 'POST', headers, body: JSON.stringify(body) });
-    const cookies = { get: () => (cookie ? { value: cookie } : undefined), has: () => Boolean(cookie) };
+    const cookies = { get: () => (cookie ? { value: cookie } : undefined), has: () => Boolean(cookie), set: () => undefined, delete: () => undefined };
     const response = await route({ request, url, cookies, locals: { locale: 'en', t: (key: string) => key, supabase: createSupabaseServerClient({} as APIContext) } } as unknown as APIContext);
     return { status: response.status, error: ((await response.json()) as { error?: string }).error };
   };

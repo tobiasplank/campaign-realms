@@ -5,7 +5,8 @@ import { hasMfaFactor, mfaGate, readSessionAssurance, sessionAssurance, type Ses
 import type { Database } from '../../../types/database.types';
 
 const noted = vi.hoisted(() => ({ by: null as ConfirmedBy | null | undefined }));
-vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), readConfirmation: async () => noted.by }));
+const USE = vi.hoisted(() => ({ sessionId: 's', stays: true, usedAt: 0 }));
+vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), readConfirmation: async () => noted.by && { method: noted.by, at: 0, use: USE } }));
 
 const unshown: SessionAssurance = { current: 'aal1', next: 'aal1', confirmed: null };
 const noFactor: SessionAssurance = { ...unshown, confirmed: 'mail' };
@@ -120,7 +121,9 @@ describe('readSessionAssurance', () => {
 
   it('asks how a session of the first level was confirmed, and never guesses it', async () => {
     noted.by = 'mail';
-    expect(await readSessionAssurance(clientWith('aal1', { id: 'u' }), account({}))).toEqual(noFactor);
+    expect(await readSessionAssurance(clientWith('aal1', { id: 'u' }), account({}))).toEqual({ ...noFactor, use: USE });
+    // An app's code needs no note to count, only to say when it was used
+    expect(await readSessionAssurance(clientWith('aal2', { id: 'u' }), account(withFactor))).toEqual({ ...confirmed, use: USE });
     noted.by = undefined;
     expect(await readSessionAssurance(clientWith('aal1', { id: 'u' }), account({}))).toBeNull();
     expect(await readSessionAssurance(clientWith('aal2', { id: 'u' }), account(withFactor))).toEqual(confirmed);

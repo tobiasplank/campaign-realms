@@ -9,40 +9,38 @@ import { useState, type SubmitEvent } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import CodeField from '../base/CodeField';
+import NewPassword, { type NewPasswordLabels } from './NewPassword';
 import TextField from '../base/TextField';
 import StepTitle from './StepTitle';
 import WordsField, { NO_WORDS } from './WordsField';
 import type { TranslationDictionary } from '../../i18n/en';
 import { fieldText } from '../../lib/ui/fieldText';
-import { formatMessage } from '../../lib/ui/format';
 import { leadSentence } from '../../lib/ui/leadSentence';
-import { adoptRecoveredKeys } from '../../lib/crypto/identity';
+import { adoptRecoveredKeys } from '../../lib/crypto/vaultActions';
 import { afterLoginPath } from '../../lib/auth/vaultOnboarding';
-import { PASSWORD_MIN_LENGTH, validateNewPassword } from '../../lib/auth/passwordReset';
 import { completeSeedReset, prepareSeedReset, SeedResetError, type PreparedSeedReset } from '../../lib/auth/seedResetClient';
 
 interface SeedPasswordResetProps {
   labels: TranslationDictionary['auth']['seedReset'];
   errors: TranslationDictionary['auth']['errors'];
+  newPassword: NewPasswordLabels;
   words: TranslationDictionary['identity']['words'];
   codeLabels: Pick<TranslationDictionary['auth'], 'codeField' | 'mfaChallenge'>;
 }
 
 /** Errors that stand below their field */
-const FIELD_OF: Readonly<Record<string, 'words' | 'password' | 'confirm'>> = { wrongSeed: 'words', passwordMinLengthError: 'password', samePassword: 'password', passwordMismatchError: 'confirm' };
+const FIELD_OF: Readonly<Record<string, 'words' | 'password'>> = { wrongSeed: 'words', passwordRules: 'password', passwordUsed: 'password', samePassword: 'password' };
 
-export default function SeedPasswordReset({ labels, errors, words: wordLabels, codeLabels }: SeedPasswordResetProps) {
+export default function SeedPasswordReset({ labels, errors, newPassword, words: wordLabels, codeLabels }: SeedPasswordResetProps) {
   const [identifier, setIdentifier] = useState('');
   const [words, setWords] = useState<readonly string[]>(NO_WORDS);
-  const [password, setPassword] = useState('');
-  const [confirm, setConfirm] = useState('');
   const [needsMfa, setNeedsMfa] = useState(false);
   const [prepared, setPrepared] = useState<PreparedSeedReset | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const messageFor = (code: string): string => (errors as Record<string, string>)[code] ?? errors.unknownError;
-  const below = (field: 'words' | 'password' | 'confirm') => (error && FIELD_OF[error] === field ? messageFor(error) : null);
+  const below = (field: 'words' | 'password') => (error && FIELD_OF[error] === field ? messageFor(error) : null);
   const above = error && !FIELD_OF[error] ? leadSentence(messageFor(error)) : null;
   const note = above && (
     <Alert tone="warning" title={above.title}>
@@ -71,8 +69,6 @@ export default function SeedPasswordReset({ labels, errors, words: wordLabels, c
     const chosen = fieldText(form, 'password');
     const repeated = fieldText(form, 'confirm');
     const factor = needsMfa ? fieldText(form, 'code') : undefined;
-    const invalid = validateNewPassword(chosen, repeated);
-    if (invalid) return setError(invalid);
     setBusy(true);
     setError(null);
     try {
@@ -85,7 +81,7 @@ export default function SeedPasswordReset({ labels, errors, words: wordLabels, c
       else {
         setError(code);
         // An expired or exhausted check needs a fresh one: back to the words, which still stand there
-        if (code !== 'mfaInvalid' && code !== 'samePassword') setPrepared(null);
+        if (code !== 'mfaInvalid' && FIELD_OF[code] !== 'password') setPrepared(null);
       }
       setBusy(false);
     }
@@ -101,18 +97,7 @@ export default function SeedPasswordReset({ labels, errors, words: wordLabels, c
           <p className="realm-auth__lead">{labels.passwordText}</p>
         </div>
         <input type="text" name="username" autoComplete="username" value={identifier} readOnly hidden />
-        <TextField
-          type="password"
-          label={labels.passwordLabel}
-          field="password"
-          value={password}
-          onChange={setPassword}
-          autoComplete="new-password"
-          hint={formatMessage(labels.passwordHint, { min: PASSWORD_MIN_LENGTH })}
-          error={below('password')}
-          required
-        />
-        <TextField type="password" label={labels.confirmLabel} field="confirm" value={confirm} onChange={setConfirm} autoComplete="new-password" error={below('confirm')} required />
+        <NewPassword kind="account" replaces labels={newPassword} passwordLabel={labels.passwordLabel} confirmLabel={labels.confirmLabel} about={identifier.includes('@') ? { email: identifier } : { username: identifier }} error={below('password')} wasUsed={error !== 'passwordRules'} />
         {needsMfa && (
           <>
             <Alert tone="info">{labels.mfaNotice}</Alert>

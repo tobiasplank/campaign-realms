@@ -3016,6 +3016,52 @@ begin
   perform pg_temp.expect('a new seed, without naming the keys', pg_temp.store(v_user, null, jsonb_build_array(pg_temp.vault('recovery_seed', v_vault, v_salt))), 'recovery_seed false');
   perform pg_temp.expect('other keys', pg_temp.store(v_user, v_signing || jsonb_build_object('ed25519', repeat('B', 43) || '='), jsonb_build_array(pg_temp.vault('password_argon2id', v_vault, v_salt))), '23505 identity_exists');
   perform pg_temp.expect('all stored', pg_temp.vaults_of(v_user), 'truetrue 2');
+
+  perform pg_temp.expect('a member reads the own vaults', pg_temp.try_as('vaults', 'select 1 from public.user_key_vaults'), 'ok');
+  perform pg_temp.expect('a member writes a vault', pg_temp.try_as('vaults', format('insert into public.user_key_vaults (user_id, vault_type, encrypted_private_key, kdf_salt) values (%L, ''password_argon2id'', %L, %L)', v_user, v_vault, v_salt)), '42501');
+  perform pg_temp.expect('a member changes a vault', pg_temp.try_as('vaults', format('update public.user_key_vaults set encrypted_private_key = %L where user_id = %L', v_vault, v_user)), '42501');
+  perform pg_temp.expect('a member deletes a vault', pg_temp.try_as('vaults', format('delete from public.user_key_vaults where user_id = %L', v_user)), '42501');
+
+  -- Replacing a vault asks for the second factor (20261230116000)
+  create function pg_temp.store_unconfirmed(p_user uuid, p_keys jsonb, p_vaults jsonb, p_used text default null) returns text language plpgsql as $f$
+  declare v text; v_detail text;
+  begin
+    set local role service_role;
+    begin
+      select array_to_string(r.replaced, ',') || ' ' || r.added_signing_keys into v from public.store_key_vaults(p_user, p_keys, p_vaults, p_used, false) r;
+    exception when others then
+      get stacked diagnostics v_detail = pg_exception_detail;
+      v := sqlstate || coalesce(' ' || nullif(v_detail, ''), '');
+    end;
+    reset role;
+    return v;
+  end $f$;
+  create function pg_temp.used_of(p_user uuid) returns text language sql as $f$
+    select coalesce(v.encrypted_used_passwords, 'none') from public.user_key_vaults v where v.user_id = p_user and v.vault_type = 'password_argon2id'
+  $f$;
+  perform pg_temp.expect('another vault password without a code', pg_temp.store_unconfirmed(v_user, v_signing, jsonb_build_array(pg_temp.vault('password_argon2id', v_vault, v_salt)), v_vault), '42501 code_needed');
+  perform pg_temp.expect('another seed without a code', pg_temp.store_unconfirmed(v_user, null, jsonb_build_array(pg_temp.vault('recovery_seed', v_vault, v_salt))), '42501 code_needed');
+  perform pg_temp.expect('nothing was noted with it', pg_temp.used_of(v_user), 'none');
+  perform pg_temp.expect('the earlier passwords on their own', pg_temp.store_unconfirmed(v_user, null, '[]', v_vault), ' false');
+  perform pg_temp.expect('they are there', pg_temp.used_of(v_user), v_vault);
+  perform pg_temp.store_unconfirmed(v_user, null, '[]', replace(v_vault, 'A', 'B'));
+  perform pg_temp.expect('without a new vault they are not replaced', pg_temp.used_of(v_user), v_vault);
+  perform pg_temp.expect('a vault from the release before keeps them', pg_temp.store(v_user, v_signing, jsonb_build_array(pg_temp.vault('password_argon2id', v_vault, v_salt))) || pg_temp.used_of(v_user), 'password_argon2id false' || v_vault);
+  update public.profiles set public_key_ed25519 = null, public_key_mldsa = null where id = v_user;
+  perform pg_temp.expect('signing keys and another seed without a code', pg_temp.store_unconfirmed(v_user, v_signing, jsonb_build_array(pg_temp.vault('password_argon2id', v_vault, v_salt), pg_temp.vault('recovery_seed', v_vault, v_salt))), '42501 code_needed');
+  perform pg_temp.expect('the keys were not stored either', pg_temp.vaults_of(v_user), 'truefalse 2');
+  perform pg_temp.expect('an old account gets its signing keys without one', pg_temp.store_unconfirmed(v_user, v_signing, jsonb_build_array(pg_temp.vault('password_argon2id', v_vault, v_salt))), 'password_argon2id true');
+
+  -- The last five passwords for signing in
+  perform pg_temp.expect('a member notes a password', pg_temp.try_as('vaults', format('select public.note_used_password(%L, %L)', v_user, 'x')), '42501');
+  perform pg_temp.expect('a member reads the digests', pg_temp.try_as('vaults', 'select digest from public.used_passwords'), '42501');
+  set local role service_role;
+  for n in 1..7 loop
+    perform public.note_used_password(v_user, 'scrypt:1' || n || ':' || repeat('A', 22) || '==:' || repeat('A', 43) || '=');
+  end loop;
+  perform public.note_used_password(v_user, 'scrypt:19:' || repeat('A', 22) || '==:' || repeat('A', 43) || '=', true);
+  reset role;
+  perform pg_temp.expect('the newest five stay, a first one comes only first', (select string_agg(substr(u.digest, 8, 2), ',' order by u.created_at) from public.used_passwords u where u.user_id = v_user), '13,14,15,16,17');
   raise notice 'Vaults are stored with their keys.';
 end
 $test$;
@@ -3513,6 +3559,39 @@ begin
   perform private.purge_sign_ins();
   perform pg_temp.expect('also when it ends by itself', (select count(*)::text from public.confirmed_sessions where method = 'pause'), '0');
   perform pg_temp.expect('in the log', (select string_agg(action, ',' order by action) from public.admin_audit_logs), 'mail_code_pause_ended,mail_code_pause_expired,mail_code_pause_started,mail_code_pause_started');
+
+  -- How long a sign-in lasts (20261230115000_stay_signed_in.sql)
+  delete from auth.sessions where user_id = v_user;
+  delete from public.confirmed_sessions;
+  perform pg_temp.expect('nobody notes a use', pg_temp.try_as('player', format('select public.note_sign_in_use(%L, %L)', v_user, v_session)), '42501');
+  -- As if the notes began 60 days ago
+  create or replace function private.sign_ins_noted_since() returns timestamptz language sql immutable set search_path = '' as $f$ select now() - interval '60 days' $f$;
+  for v_step in 1..10 loop
+    insert into auth.sessions (id, user_id, aal, created_at, refreshed_at) values (
+      ('0190a000-0000-7000-8000-00000000000' || to_hex(v_step))::uuid, v_user, case when v_step in (7, 8) then 'aal2' else 'aal1' end::auth.aal_level, now() - case v_step when 6 then interval '2 days' else interval '90 days' end,
+      (now() - case when v_step in (8, 10) then interval '31 days' else interval '1 day' end) at time zone 'utc');
+  end loop;
+  insert into public.confirmed_sessions (session_id, user_id, method, stays, used_at)
+  select ('0190a000-0000-7000-8000-00000000000' || v.n)::uuid, v_user, 'mail', v.stays, now() - v.unused
+  from (values (1, true, interval '29 days'), (2, true, interval '30 days'), (3, false, interval '23 hours'), (4, false, interval '24 hours'), (5, true, interval '20 hours')) v (n, stays, unused);
+  insert into public.account_devices (user_id, device_hash, last_seen_at) values (v_user, pg_temp.dig('a'), now() - interval '29 days'), (v_user, pg_temp.dig('b'), now() - interval '31 days'), (v_other, pg_temp.dig('a'), now() - interval '29 days');
+  perform public.note_sign_in_use(v_user, c.session_id, pg_temp.dig('a')) from public.confirmed_sessions c where c.user_id = v_user;
+  perform public.note_sign_in_use(v_other, '0190a000-0000-7000-8000-000000000005', pg_temp.dig('c'));
+  perform pg_temp.expect('a use counts once a day, never for one that is over', (select string_agg(right(session_id::text, 1), '' order by session_id) from public.confirmed_sessions where used_at = now()), '13');
+  perform private.end_unused_sign_ins();
+  -- 6 never showed a second factor; 7 and 8 have an app and no note, 9 and 10 are from before the notes
+  perform pg_temp.expect('the unused ones end', (select string_agg(right(id::text, 1), '' order by id) from auth.sessions where user_id = v_user), '13579');
+  perform private.purge_account_devices();
+  perform pg_temp.expect('devices with the use, for one account only', (select string_agg(left(device_hash, 1) || (user_id = v_user) || (last_seen_at = now()), ',' order by user_id = v_user) from public.account_devices where user_id in (v_user, v_other)), 'afalsefalse,atruetrue');
+  -- What ran out is remembered for 30 days, until everything of the account is ended on purpose
+  perform private.purge_sign_ins();
+  perform pg_temp.expect('kept as run out', (select string_agg(right(session_id::text, 1) || (ran_out_at is not null), ',' order by session_id) from public.confirmed_sessions where user_id = v_user), '1false,2true,3false,4true,5false');
+  update public.confirmed_sessions set ran_out_at = now() - interval '31 days' where session_id = '0190a000-0000-7000-8000-000000000002';
+  perform private.purge_sign_ins();
+  perform pg_temp.expect('not for longer', (select string_agg(right(session_id::text, 1), '' order by session_id) from public.confirmed_sessions where user_id = v_user), '1345');
+  perform public.forget_second_factors(v_user);
+  perform pg_temp.expect('nor after an end on purpose', (select string_agg(right(session_id::text, 1), '' order by session_id) from public.confirmed_sessions where user_id = v_user), '135');
+  delete from auth.sessions where user_id = v_user;
 
   -- Everything goes with the account
   insert into public.trusted_devices (user_id, kind, factor, secret_hash) values (v_other, 'browser', 'mail', pg_temp.dig('a'));

@@ -8,6 +8,7 @@ import { confirmSession } from '../../../../lib/auth/confirmedSessions';
 import { forgetTrust } from '../../../../lib/auth/trustedDevices';
 import { updateProfileAsServer } from '../../../../lib/auth/profileFlags';
 import { generateRecoveryCodes, hashRecoveryCode } from '../../../../lib/mfa/recoveryCodes';
+import { wantsToStay } from '../../../../lib/auth/staySignedIn';
 import { sendSecurityMail } from '../../../../lib/mail/security';
 import { readTextFields } from '../../../../lib/http';
 import { isUuid } from '../../../../lib/validate';
@@ -105,7 +106,7 @@ export const POST: APIRoute = async (context) => {
 
     // Still confirmed when the app is taken off again
     const { data: opened } = await supabase.auth.getSession();
-    await confirmSession(serviceClient, currentUser.id, opened.session?.access_token, 'app');
+    await confirmSession(serviceClient, currentUser.id, opened.session?.access_token, 'app', wantsToStay(context));
 
     const { error: metadataError } = await supabase.auth.updateUser({ data: { mfa_enabled: true } });
     if (metadataError) logApiError('mfa', 'Saving the account metadata failed', metadataError);

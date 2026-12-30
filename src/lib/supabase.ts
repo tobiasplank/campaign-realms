@@ -3,10 +3,12 @@
  * the anon client for password checks and the service role client for
  * server-only writes after a route's own checks ([SEC-3], [SEC-4]).
  */
-import { createServerClient, DEFAULT_COOKIE_OPTIONS, parseCookieHeader, type CookieOptions } from '@supabase/ssr';
+import { createServerClient, parseCookieHeader, type CookieOptions } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 import type { AstroCookies } from 'astro';
 import type { Database } from '../types/database.types';
+import { STAY_COOKIE, STAY_SECONDS } from './auth/stayCookie';
+import { isObject } from './validate';
 
 export function getSupabaseConfig() {
   const supabaseUrl =
@@ -112,6 +114,9 @@ type SignedIn = Awaited<ReturnType<ServerClient['auth']['getUser']>>;
 
 export const refusedByService = (context: { cookies: AstroCookies }): boolean => refusedRequests.has(context.cookies);
 
+/** How long the browser keeps the sign-in: without "Keep me signed in" until it closes */
+const sessionMaxAge = (cookies: AstroCookies): number | undefined => (cookies.has(STAY_COOKIE) ? STAY_SECONDS : undefined);
+
 export function createSupabaseServerClient(context: { cookies: AstroCookies; request: Request }): ServerClient {
   const cached = requestClients.get(context.cookies);
   if (cached) return cached;
@@ -155,6 +160,8 @@ export function createSupabaseServerClient(context: { cookies: AstroCookies; req
           try {
             context.cookies.set(name, value, {
               ...options,
+              // The library keeps every sign-in for 400 days; removing (no value) stays as it is
+              ...(value ? { maxAge: sessionMaxAge(context.cookies), expires: undefined } : {}),
               path: options?.path ?? '/',
               sameSite: options?.sameSite ?? 'lax',
               // Only the server reads the sign-in
@@ -205,6 +212,17 @@ export function createSupabaseExchangeClient(context: { cookies: AstroCookies; r
 
 const sessionCookies = (request: Request) => parseCookieHeader(request.headers.get('Cookie') ?? '').filter(({ name, value }) => value && /^sb-.+-auth-token(?:\.\d+)?$/.test(name));
 
+/** The token the browser sent along, checked by nobody */
+export function sentAccessToken(request: Request): string | undefined {
+  const pieces = sessionCookies(request).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+  try {
+    const session: unknown = JSON.parse(Buffer.from(pieces.map(({ value }) => value).join('').replace(/^base64-/, ''), 'base64url').toString());
+    return isObject(session) && typeof session.access_token === 'string' ? session.access_token : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Whether the browser sent a sign-in along, a good one or not */
 export const hasSessionCookies = (request: Request): boolean => sessionCookies(request).length > 0;
 
@@ -225,7 +243,17 @@ export function keepSessionCookies(context: { cookies: AstroCookies; request: Re
   if (renewed) return;
   for (const { name, value } of sent) {
     if (context.cookies.get(name)?.value) continue;
-    context.cookies.set(name, value, { path: '/', sameSite: 'lax', httpOnly: true, secure: import.meta.env.PROD, maxAge: DEFAULT_COOKIE_OPTIONS.maxAge });
+    context.cookies.set(name, value, { path: '/', sameSite: 'lax', httpOnly: true, secure: import.meta.env.PROD, maxAge: sessionMaxAge(context.cookies) });
+  }
+}
+
+/** Gives the session cookies their full time again, also those this request has just renewed */
+export function extendSessionCookies(context: { cookies: AstroCookies; request: Request }): void {
+  const base = sessionCookies(context.request)[0]?.name.replace(/\.\d+$/, '');
+  if (!base) return;
+  for (const name of [base, ...Array.from({ length: 10 }, (_, index) => `${base}.${index}`)]) {
+    const value = context.cookies.get(name)?.value;
+    if (value) context.cookies.set(name, value, { path: '/', sameSite: 'lax', httpOnly: true, secure: import.meta.env.PROD, maxAge: sessionMaxAge(context.cookies) });
   }
 }
 

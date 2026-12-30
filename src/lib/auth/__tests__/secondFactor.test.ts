@@ -1,7 +1,7 @@
 /**
  * Signing in with a second factor, through the routes themselves: when the
- * browser gets its session, which code and which remembered device count, and
- * what ends a device. The database functions stand here in short; the real
+ * browser gets its session and how long it keeps it, which code and which
+ * remembered device count, and what ends a device. The database functions stand here in short; the real
  * ones are checked by scripts/db-roles.sql.
  */
 import { readdirSync, readFileSync } from 'node:fs';
@@ -37,6 +37,7 @@ const MIRA = vi.hoisted(() => ({ id: '0190a000-0000-7000-8000-000000000001', ema
 
 vi.mock('../../mail/send', () => ({ sendMail: async (mail: { to: string; text: string }) => { if (db.mailWorks) db.mails.push(mail); return db.mailWorks; } }));
 vi.mock('../../settings', () => ({ getSystemSettings: async () => ({ password_auth_allowed: true, auth_enabled: true }) }));
+vi.mock('../passwordHistory', () => ({ noteFirst: async () => undefined }));
 vi.mock('../profileFlags', () => ({ readProfileFlags: async () => ({ isAdmin: false, isBanned: false, mfaEnabled: false }), updateProfileAsServer: async () => true }));
 vi.mock('../guessLimit', () => ({ takeGuess: () => ({ refused: null, right: () => undefined, unchecked: () => undefined }), visitorOf: async () => ({ address: null, device: null }) }));
 vi.mock('../../supabase', () => {
@@ -369,53 +370,84 @@ describe('a code shown just now', () => {
   });
 });
 
-describe('a remembered device', () => {
-  const remembered = async (code = mailed) => {
-    const browser = new Browser();
-    await browser.logIn();
-    await browser.enter(code(), { remember: 'yes' });
-    browser.jar.delete('session');
-    return browser;
+describe('the device of an assistant', () => {
+  const assistant = { client: 'assistant' };
+  const remembered = async () => {
+    const first = new Browser();
+    await first.logIn({ ...assistant, device: '' });
+    return String((await first.enter(mailed(), { ...assistant, remember: 'yes' })).body.device);
   };
 
   it('needs the password alone for 30 days, only when the member asked for it', async () => {
-    const browser = await remembered();
-    expect(browser.options.get('realm_trusted')).toMatchObject({ httpOnly: true, secure: true, sameSite: 'lax', maxAge: 30 * 24 * 60 * 60 });
-    await browser.logIn();
-    expect([browser.signedIn, confirmedBy(), db.mails.length]).toEqual([true, 'mail-device', 1]);
+    const device = await remembered();
+    expect(device).toMatch(/^[\w-]{43}$/);
+    expect(Date.parse(String(db.tables.trusted_devices[0].expires_at)) - Date.now()).toBeGreaterThan(30 * 24 * 60 * 60 * 1000 - 60_000);
+    const next = new Browser();
+    await next.logIn({ ...assistant, device });
+    expect([next.signedIn, confirmedBy(), db.mails.length]).toEqual([true, 'mail-device', 1]);
 
     const other = new Browser();
-    await other.logIn();
-    await other.enter(mailed(), { remember: 'no' });
-    expect(other.jar.has('realm_trusted')).toBe(false);
+    await other.logIn({ ...assistant, device: '' });
+    expect((await other.enter(mailed(), assistant)).body).not.toHaveProperty('device');
   });
 
   it.each([
     ['30 days are over', () => void (db.tables.trusted_devices[0].expires_at = new Date(Date.now() - 1).toISOString())],
     ['the account forgot its devices', () => void forgetTrust(MIRA.id)],
     ['it showed another factor', () => void (db.factors = [APP])],
-    ['the secret belongs to an assistant', () => void (db.tables.trusted_devices[0].kind = 'assistant')],
     ['the secret belongs to another account', () => void (db.tables.trusted_devices[0].user_id = 'ben')],
   ])('is asked again when %s', async (_why, change) => {
-    const browser = await remembered();
+    const device = await remembered();
     change();
-    await browser.logIn();
+    const next = new Browser();
+    await next.logIn({ ...assistant, device });
+    expect(next.signedIn).toBe(false);
+  });
+
+  it('is nothing a browser can use', async () => {
+    const device = await remembered();
+    const page = new Browser();
+    await page.logIn({ device });
+    expect(page.signedIn).toBe(false);
+    expect((await page.enter(mailed(), { remember: 'yes' })).body).not.toHaveProperty('device');
+    expect(db.tables.trusted_devices).toHaveLength(1);
+  });
+});
+
+describe('staying signed in', () => {
+  const stays = () => db.tables.confirmed_sessions.at(-1)?.stays;
+
+  it('is the answer given with the password, and no without one', async () => {
+    const browser = new Browser();
+    await browser.logIn({ stay: 'yes' });
+    expect(browser.options.get('realm_stay')).toMatchObject({ httpOnly: true, secure: true, sameSite: 'lax', maxAge: 30 * 24 * 60 * 60 });
+    await browser.enter(mailed());
+    expect([browser.signedIn, stays()]).toEqual([true, true]);
+    for (const answered of [{}, { stay: '' }, { stay: 'no' }]) {
+      await browser.logIn(answered);
+      await browser.enter(mailed());
+      expect([browser.jar.has('realm_stay'), stays()]).toEqual([false, false]);
+    }
+  });
+
+  it('spares no code after signing out', async () => {
+    const browser = new Browser();
+    await browser.logIn({ stay: 'yes' });
+    await browser.enter(mailed());
+    await browser.post(logOut);
+    expect([...browser.jar.keys()]).toEqual(['realm_device']);
+    expect((await browser.logIn({ stay: 'yes' })).body.mfaRequired).toBe(true);
     expect(browser.signedIn).toBe(false);
   });
 
-  it('gives an assistant a secret of its own to keep', async () => {
-    const assistant = new Browser();
-    await assistant.logIn({ client: 'assistant', device: '' });
-    const { body } = await assistant.enter(mailed(), { client: 'assistant', remember: 'yes' });
-    expect(body.device).toMatch(/^[\w-]{43}$/);
-    expect(assistant.jar.has('realm_trusted')).toBe(false);
-    const next = new Browser();
-    await next.logIn({ client: 'assistant', device: body.device });
-    expect(next.signedIn).toBe(true);
-    const page = new Browser();
-    page.jar.set('realm_trusted', String(body.device));
-    await page.logIn();
-    expect(page.signedIn).toBe(false);
+  it('goes on when a signed-in member confirms once more', async () => {
+    db.factors = [APP];
+    const browser = new Browser();
+    await browser.logIn({ stay: 'yes' });
+    await browser.enter('123456');
+    await refuseWithoutFreshCode(browser.context(), 'app');
+    await browser.enter('123456');
+    expect(stays()).toBe(true);
   });
 });
 

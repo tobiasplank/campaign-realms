@@ -5,6 +5,7 @@ import { POST as forgot } from '../../../pages/api/auth/forgot';
 import { POST as register } from '../../../pages/api/auth/register';
 import { POST as resend } from '../../../pages/api/auth/resend';
 import { ANSWER_AFTER_MS, answerAfter } from '../sameAnswer';
+import { loadCommonWords } from '../passwordRules';
 
 vi.mock('../../supabase', () => ({ createSupabaseServiceClient: () => null }));
 vi.mock('../../settings', () => ({ getSystemSettings: async () => ({ auth_enabled: true, registration_open: true }) }));
@@ -18,16 +19,18 @@ async function ask(route: typeof register, outcome: Outcome, takes = 10) {
   const work = () => new Promise<Outcome>((resolve) => setTimeout(() => resolve(outcome), takes));
   const names = { select: () => names, ilike: () => names, maybeSingle: async () => ({ data: null, error: null }) };
   const supabase = { auth: { signUp: work, resetPasswordForEmail: work, resend: work }, from: () => names };
-  const body = route === register ? { email: 'mira@example.test', username: 'mira', password: 'long-enough', confirmPassword: 'long-enough', redirect: '', invite: '' } : { email: 'mira@example.test' };
+  const body = route === register ? { email: 'mira@example.test', username: 'mira', password: 'vR7#mq2Zt!wK', confirmPassword: 'vR7#mq2Zt!wK', redirect: '', invite: '' } : { email: 'mira@example.test' };
   const url = new URL('http://localhost/api/auth');
   const request = new Request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const start = Date.now();
-  const answer = Promise.resolve(route({ request, url, locals: { supabase, locale: 'en' } } as unknown as APIContext)).then(async (response) => ({ status: response.status, body: await response.text(), after: Date.now() - start }));
+  const answer = Promise.resolve(route({ request, url, cookies: { set: () => undefined, delete: () => undefined }, locals: { supabase, locale: 'en' } } as unknown as APIContext)).then(async (response) => ({ status: response.status, body: await response.text(), after: Date.now() - start }));
   await vi.runAllTimersAsync();
   return answer;
 }
 
 const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+// Loaded before the clock is ours
+await loadCommonWords();
 beforeEach(() => {
   vi.useFakeTimers();
   logged.mockClear();

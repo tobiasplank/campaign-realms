@@ -8,6 +8,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../../types/database.types';
 import { errorCode } from '../api/errors';
 import { isObject, isUuid } from '../validate';
+import type { SignInUse } from './staySignedIn';
 
 type ServiceClient = SupabaseClient<Database>;
 
@@ -19,7 +20,7 @@ const SHOWN: Record<'mail' | 'app', ReadonlySet<ConfirmedBy | null>> = { mail: n
 /** And for how long, no matter when the sign-in began */
 const FRESH_MS = 10 * 60 * 1000;
 
-/** The session a token belongs to. Only for tokens the sign-in service just gave or checked */
+/** The session a token belongs to. What it says counts only for tokens the sign-in service just gave or checked */
 export function sessionIdOf(accessToken: string | undefined): string | null {
   try {
     const claims: unknown = JSON.parse(Buffer.from(accessToken?.split('.')[1] ?? '', 'base64url').toString());
@@ -29,35 +30,52 @@ export function sessionIdOf(accessToken: string | undefined): string | null {
   }
 }
 
-/** Notes that the session has shown its second factor; false when that could not be stored */
-export async function confirmSession(service: ServiceClient | null, userId: string, accessToken: string | undefined, method: ConfirmedBy): Promise<boolean> {
+/** Notes that the session has shown its second factor, and whether it stays (staySignedIn.ts); false when that could not be stored */
+export async function confirmSession(service: ServiceClient | null, userId: string, accessToken: string | undefined, method: ConfirmedBy, stays: boolean): Promise<boolean> {
   const sessionId = sessionIdOf(accessToken);
   if (!service || !sessionId) return false;
-  const { error } = await service.from('confirmed_sessions').upsert({ session_id: sessionId, user_id: userId, method, confirmed_at: new Date().toISOString() });
+  const now = new Date().toISOString();
+  const { error } = await service.from('confirmed_sessions').upsert({ session_id: sessionId, user_id: userId, method, confirmed_at: now, stays, used_at: now });
   if (error) console.error('[auth] Noting the second factor failed:', errorCode(error));
   return !error;
 }
 
-async function readNote(service: ServiceClient | null, userId: string, accessToken: string | undefined): Promise<{ method: ConfirmedBy; at: number } | null | undefined> {
+export interface Confirmation {
+  method: ConfirmedBy;
+  at: number;
+  use: SignInUse;
+}
+
+/** The server's note on a session, null when there is none; undefined when nobody can say */
+export async function readConfirmation(service: ServiceClient | null, userId: string, accessToken: string | undefined): Promise<Confirmation | null | undefined> {
   const sessionId = sessionIdOf(accessToken);
   if (!service || !sessionId) return undefined;
-  const { data, error } = await service.from('confirmed_sessions').select('method, confirmed_at').eq('session_id', sessionId).eq('user_id', userId).maybeSingle();
+  const { data, error } = await service.from('confirmed_sessions').select('method, confirmed_at, stays, used_at').eq('session_id', sessionId).eq('user_id', userId).maybeSingle();
   if (error) {
     console.error('[auth] Reading the second factor failed:', errorCode(error));
     return undefined;
   }
   const method = METHODS.find((known) => known === data?.method);
-  return data && method ? { method, at: Date.parse(data.confirmed_at) } : null;
+  return data && method ? { method, at: Date.parse(data.confirmed_at), use: { sessionId, stays: data.stays, usedAt: Date.parse(data.used_at) } } : null;
 }
 
-/** How the session was confirmed, null when it wasn't; undefined when nobody can say */
-export async function readConfirmation(...asked: Parameters<typeof readNote>): Promise<ConfirmedBy | null | undefined> {
-  const note = await readNote(...asked);
-  return note ? note.method : note;
+/** Notes that the session ended only because it went unused; when that fails, open pages leave as with any other end */
+export async function noteRanOut(service: ServiceClient | null, sessionId: string): Promise<void> {
+  const answer = await service?.from('confirmed_sessions').update({ ran_out_at: new Date().toISOString() }).eq('session_id', sessionId).is('ran_out_at', null);
+  if (answer?.error) console.error('[auth] Noting an unused sign-in failed:', errorCode(answer.error));
 }
 
-/** Whether the session has shown a code of the account's factor in the last ten minutes; undefined when nobody can say */
-export async function hasFreshCode(service: ServiceClient | null, userId: string, accessToken: string | undefined, factor: 'mail' | 'app', now = Date.now()): Promise<boolean | undefined> {
-  const note = await readNote(service, userId, accessToken);
-  return note === undefined ? undefined : note !== null && SHOWN[factor].has(note.method) && note.at > now - FRESH_MS;
+/** Whether a session the sign-in service no longer knows ended only because it went unused. The token is not checked, so this decides nothing but what the page does */
+export async function hasRunOut(service: ServiceClient | null, accessToken: string | undefined): Promise<boolean> {
+  const sessionId = sessionIdOf(accessToken);
+  if (!service || !sessionId) return false;
+  const { data, error } = await service.from('confirmed_sessions').select('ran_out_at').eq('session_id', sessionId).maybeSingle();
+  if (error) console.error('[auth] Reading an ended sign-in failed:', errorCode(error));
+  return Boolean(data?.ran_out_at);
+}
+
+/** Whether the session has shown a code of the account's factor in the last ten minutes, or in `within`; undefined when nobody can say */
+export async function hasFreshCode(service: ServiceClient | null, userId: string, accessToken: string | undefined, factor: 'mail' | 'app', now = Date.now(), within = FRESH_MS): Promise<boolean | undefined> {
+  const note = await readConfirmation(service, userId, accessToken);
+  return note === undefined ? undefined : note !== null && SHOWN[factor].has(note.method) && note.at > now - within;
 }

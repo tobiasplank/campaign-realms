@@ -12,6 +12,7 @@ import { mailCodesPausedUntil } from './mailPause';
 import { hasMfaFactor, isConfirmed } from './mfaGate';
 import { askForCode, forgetSecret, openAttempt, ownSession, type AttemptProblem } from './signInAttempt';
 import { maskEmail } from './signInCode';
+import { wantsToStay } from './staySignedIn';
 import type { Factor } from './trustedDevices';
 
 export type CodeStep =
@@ -36,7 +37,7 @@ export async function codeStep(context: Pick<APIContext, 'cookies' | 'request' |
   const own = await ownSession(context);
   if (!own) return { leave: null, factor: 'mail', email: '', within, problem: 'tryLater' };
   const service = createSupabaseServiceClient();
-  if ((await mailCodesPausedUntil(service)) && (await confirmSession(service, own.user.id, own.tokens.access_token, 'pause'))) return { leave: back };
+  if ((await mailCodesPausedUntil(service)) && (await confirmSession(service, own.user.id, own.tokens.access_token, 'pause', wantsToStay(context)))) return { leave: back };
   const problem = await askForCode(context, own.user, own.tokens, 'mail', { confirms: true });
   return { leave: null, factor: 'mail', email: maskEmail(own.user.email ?? ''), within, problem };
 }

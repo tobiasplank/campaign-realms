@@ -2861,20 +2861,29 @@ export type Database = {
         Row: {
           confirmed_at: string
           method: string
+          ran_out_at: string | null
           session_id: string
+          stays: boolean
+          used_at: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
           confirmed_at?: string
           method: string
+          ran_out_at?: string | null
           session_id: string
+          stays?: boolean
+          used_at?: string
           user_id: string
         }
         Update: {
           confirmed_at?: string
           method?: string
+          ran_out_at?: string | null
           session_id?: string
+          stays?: boolean
+          used_at?: string
           user_id?: string
         }
         Relationships: []
@@ -3798,6 +3807,28 @@ export type Database = {
         }
         Relationships: []
       }
+      used_passwords: {
+        Row: {
+          created_at: string
+          digest: string
+          id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          digest: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          digest?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_catalog_index: {
         Row: {
           ciphertext: string
@@ -3833,6 +3864,7 @@ export type Database = {
         Row: {
           created_at: string | null
           encrypted_private_key: string
+          encrypted_used_passwords: string | null
           id: string
           kdf_iterations: number | null
           kdf_salt: string
@@ -3844,6 +3876,7 @@ export type Database = {
         Insert: {
           created_at?: string | null
           encrypted_private_key: string
+          encrypted_used_passwords?: string | null
           id?: string
           kdf_iterations?: number | null
           kdf_salt: string
@@ -3854,6 +3887,7 @@ export type Database = {
         Update: {
           created_at?: string | null
           encrypted_private_key?: string
+          encrypted_used_passwords?: string | null
           id?: string
           kdf_iterations?: number | null
           kdf_salt?: string
@@ -4433,6 +4467,18 @@ export type Database = {
         Args: { p_device_hash: string; p_user_id: string }
         Returns: string
       }
+      note_sign_in_use: {
+        Args: {
+          p_device_hash?: string
+          p_session_id: string
+          p_user_id: string
+        }
+        Returns: undefined
+      }
+      note_used_password: {
+        Args: { p_digest: string; p_first?: boolean; p_user_id: string }
+        Returns: undefined
+      }
       notify_advancement: {
         Args: {
           p_campaign_id: string
@@ -4854,18 +4900,24 @@ export type Database = {
         Returns: string
       }
       store_key_vaults: {
-        Args: { p_keys: Json; p_user_id: string; p_vaults: Json }
+        Args: {
+          p_confirmed?: boolean
+          p_keys: Json
+          p_used_passwords?: string
+          p_user_id: string
+          p_vaults: Json
+        }
         Returns: {
           added_signing_keys: boolean
           replaced: string[]
         }[]
       }
-      take_back_view_files: {
-        Args: { p_campaign_id: string; p_paths: string[] }
-        Returns: undefined
-      }
       take_back_sign_in_code: {
         Args: { p_code_hash: string; p_secret_hash: string }
+        Returns: undefined
+      }
+      take_back_view_files: {
+        Args: { p_campaign_id: string; p_paths: string[] }
         Returns: undefined
       }
       take_sign_in_try: {

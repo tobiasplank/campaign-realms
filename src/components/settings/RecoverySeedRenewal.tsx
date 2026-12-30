@@ -10,10 +10,15 @@ import { VaultSeedPanel } from '../identity/VaultForms';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/identity';
 import '../../i18n/parts/settings';
-import { loadIdentityState, renewRecoverySeed, type Identity } from '../../lib/crypto/identity';
+import { askFreshCode, goForCode } from '../../lib/auth/askFreshCode';
+import { IdentityError, loadIdentityState, type Identity } from '../../lib/crypto/identity';
+import { renewRecoverySeed } from '../../lib/crypto/vaultActions';
 import { forgetSeedUnconfirmed } from '../../lib/crypto/seedConfirmed';
 import { onIdentityUnlocked } from '../../lib/realtime/events';
+import { shownMessage } from '../../lib/ui/serverMessage';
 import { showToast } from '../../lib/ui/toast';
+
+const here = () => window.location.pathname + window.location.search;
 
 export default function RecoverySeedRenewal({ lang, userId }: { lang: Locale; userId: string }) {
   const dictionary = getTranslations(lang);
@@ -27,10 +32,12 @@ export default function RecoverySeedRenewal({ lang, userId }: { lang: Locale; us
   const renew = async (identity: Identity) => {
     setBusy(true);
     try {
-      setMnemonic(await renewRecoverySeed(identity));
+      // Without a code from the last minutes the page goes for one and comes back
+      if (await askFreshCode(userId, here())) setMnemonic(await renewRecoverySeed(identity));
     } catch (err) {
+      if (err instanceof IdentityError && err.code === 'code-needed') return goForCode(here());
       console.error('[vault] Renewing the recovery seed failed:', err);
-      showToast(t.renewSeedFailed, 'danger');
+      showToast(shownMessage(err, t.renewSeedFailed), 'danger');
     } finally {
       setBusy(false);
     }

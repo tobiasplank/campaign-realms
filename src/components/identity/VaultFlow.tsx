@@ -21,9 +21,9 @@ import { onIdentityUnlocked } from '../../lib/realtime/events';
 import type { AlertTone } from '../../lib/ui/alert';
 import { leadSentence } from '../../lib/ui/leadSentence';
 import { forgetUnlockRedirect } from '../../lib/ui/unlockStep';
-import { VaultCreateForm, VaultSeedPanel, VaultUnlockForm, type IdentityLabels } from './VaultForms';
+import { VaultCreateForm, VaultSeedPanel, VaultUnlockForm, type IdentityLabels, type NewVaultPassword } from './VaultForms';
 
-interface VaultFlowProps {
+interface VaultFlowProps extends NewVaultPassword {
   mode: 'onboarding' | 'unlock';
   userId: string;
   labels: IdentityLabels;
@@ -31,6 +31,8 @@ interface VaultFlowProps {
   redirect: string;
   /** Opened beside a page with unsaved work: close this tab instead of going on */
   ownTab?: boolean;
+  /** Back from the code page to the 12 words */
+  bySeed?: boolean;
 }
 
 type View =
@@ -47,7 +49,7 @@ type View =
 /** The step leaves no entry in the history, so "back" never leads into it */
 const go = (path: string) => window.location.replace(path);
 
-export default function VaultFlow({ mode, userId, labels, redirect, ownTab = false }: VaultFlowProps) {
+export default function VaultFlow({ mode, userId, labels, redirect, newPassword, about, ownTab = false, bySeed = false }: VaultFlowProps) {
   const [view, setView] = useState<View>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
@@ -164,7 +166,7 @@ export default function VaultFlow({ mode, userId, labels, redirect, ownTab = fal
   }
 
   if (view.kind === 'create') {
-    return <VaultCreateForm userId={userId} labels={labels} onCreated={(_identity, mnemonic) => (mnemonic ? setView({ kind: 'seed', mnemonic }) : void finish(true))} />;
+    return <VaultCreateForm userId={userId} labels={labels} newPassword={newPassword} about={about} onCreated={(_identity, mnemonic) => (mnemonic ? setView({ kind: 'seed', mnemonic }) : void finish(true))} />;
   }
 
   if (view.kind === 'seed') {
@@ -176,6 +178,9 @@ export default function VaultFlow({ mode, userId, labels, redirect, ownTab = fal
       userId={userId}
       state={view.state}
       labels={labels}
+      newPassword={newPassword}
+      about={about}
+      bySeed={bySeed}
       onUnlocked={() => void finish()}
       footer={
         !ownTab && (

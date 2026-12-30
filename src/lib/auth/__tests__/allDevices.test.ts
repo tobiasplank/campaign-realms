@@ -31,7 +31,8 @@ const client = {
 vi.mock('../../supabase', () => ({ createSupabaseServerClient: () => client, createSupabaseServiceClient: () => client, createSupabaseAnonClient: () => client }));
 vi.mock('../profileFlags', () => ({ readProfileFlags: async () => ({ mfaEnabled: false }), updateProfileAsServer: async () => true }));
 vi.mock('../trustedDevices', async (original) => ({ ...(await original<typeof import('../trustedDevices')>()), forgetTrust: async (id: string) => Boolean(done.push(`forget ${id}`)) }));
-vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), confirmSession: async () => true, readConfirmation: async () => 'mail', hasFreshCode: async () => true }));
+vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), confirmSession: async () => true, readConfirmation: async () => ({ method: 'mail', at: 0 }), hasFreshCode: async () => true }));
+vi.mock('../passwordHistory', () => ({ wasUsed: async () => false, noteUsed: async (_service: unknown, id: string) => void done.push(`note ${id}`), noteFirst: async () => undefined }));
 vi.mock('../devices', () => ({ noteSignIn: async () => undefined }));
 vi.mock('../../mail/security', () => ({ sendSecurityMail: async () => undefined }));
 vi.mock('../../audit', () => ({ logAdminAction: async () => undefined, getClientIp: () => null }));
@@ -61,13 +62,13 @@ const post = (body: object) =>
 
 describe('what ends every device of an account', () => {
   it('a new password from the settings', async () => {
-    const response = (await change(post({ currentPassword: 'the old password', newPassword: 'another password', confirmNewPassword: 'another password', totpCode: '' }))) as Response;
-    expect([response.status, done, closed]).toEqual([200, ['updateUser password', `forget ${USER}`], { reader: 2, other: 0 }]);
+    const response = (await change(post({ currentPassword: 'the old password', newPassword: 'vR7#mq2Zt!wK', confirmNewPassword: 'vR7#mq2Zt!wK', totpCode: '' }))) as Response;
+    expect([response.status, done, closed]).toEqual([200, ['updateUser password', `note ${USER}`, `forget ${USER}`], { reader: 2, other: 0 }]);
   });
 
   it('a new password after the link in the mail', async () => {
-    const response = (await reset(post({ password: 'another password', confirmPassword: 'another password' }))) as Response;
-    expect([response.status, done, closed]).toEqual([200, ['updateUser password', `forget ${USER}`], { reader: 2, other: 0 }]);
+    const response = (await reset(post({ password: 'vR7#mq2Zt!wK', confirmPassword: 'vR7#mq2Zt!wK' }))) as Response;
+    expect([response.status, done, closed]).toEqual([200, ['updateUser password', `note ${USER}`, `forget ${USER}`], { reader: 2, other: 0 }]);
   });
 
   it('a ban', async () => {
