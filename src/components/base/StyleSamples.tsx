@@ -14,6 +14,7 @@ import NumberStepper from './NumberStepper';
 import OptionCard from './OptionCard';
 import OrnamentRule from './OrnamentRule';
 import { LoadingNote, PlaceholderRows } from './Placeholder';
+import PictureRow from './PictureRow';
 import SearchField from './SearchField';
 import SegmentedControl from './SegmentedControl';
 import SelectField from './SelectField';
@@ -87,6 +88,10 @@ const S = {
   keep: 'Behalten',
   deleteFinal: 'Endgültig löschen',
   rowAsk: 'Ziel „Lampenöl besorgen“ entfernen?',
+  long: 'Schaden würfeln (1W8 + 1W6 + 4)',
+  kinds: 'Was möchtest du tun?',
+  rows: 'Zeilen mit Bild',
+  menu: 'Mehr',
   day: 'Donnerstag, 18. Dezember',
   waiting: 'Wartet auf Freigabe',
   current: 'Aktuell',
@@ -100,6 +105,16 @@ const TABS = [
   { id: 'done', label: 'Beendet' },
   { id: 'all', label: 'Alle' },
 ] as const;
+const KINDS = [
+  { id: 'attack', label: 'Angriff', icon: 'swords' },
+  { id: 'actions', label: 'Aktionen', icon: 'zap' },
+  { id: 'checks', label: 'Checks', icon: 'dices' },
+] as const;
+const ORDER = [
+  { name: 'Edda', detail: 'RK 16, konzentriert', at: 17 },
+  { name: 'Räuber 1', detail: 'RK 12, verlangsamt', at: 15 },
+  { name: 'Bero', detail: 'RK 14', at: 14 },
+];
 const FILTERS = [
   { value: 'all', label: 'Alle' },
   { value: 'mine', label: 'Meine' },
@@ -111,6 +126,7 @@ const PLACES = [
 
 export default function StyleSamples() {
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('open');
+  const [kind, setKind] = useState<(typeof KINDS)[number]['id']>('attack');
   const [filter, setFilter] = useState('all');
   const [title, setTitle] = useState<string>(S.titleValue);
   const [text, setText] = useState<string>(S.textValue);
@@ -142,6 +158,18 @@ export default function StyleSamples() {
         <div {...tabPanelProps('sg', tab, true)}>
           <SegmentedControl options={FILTERS} value={filter} onChange={setFilter} label={S.filterLabel} />
         </div>
+        <div className="grid max-w-3xl gap-8 md:grid-cols-2">
+          <div className="space-y-4">
+            <Tabs tabs={KINDS} value={kind} onChange={setKind} label={S.kinds} idPrefix="sk" stacked />
+            <Button variant="primary" className="w-full">{S.long}</Button>
+          </div>
+          <ul aria-label={S.rows} className="realm-surface realm-list-rule realm-picture-rows">
+            {ORDER.map(({ name, detail, at }) => (
+              <PictureRow key={name} lead={at} picture={<img src="/art/empty-characters-320.webp" alt="" className="realm-picture-rows__picture object-cover" />} name={name} detail={detail} current={at === 15} onOpen={() => undefined} end={<Button size="sm">{S.menu}</Button>} />
+            ))}
+          </ul>
+        </div>
+        <Button variant="primary" className="w-full">{S.long}</Button>
       </section>
 
       <section className="space-y-4">
