@@ -42,6 +42,8 @@ interface CockpitChatProps {
 /** Pixels from the end that still count as reading the newest message */
 const END_MARGIN = 48;
 
+const sizeOf = (element: HTMLElement) => `${element.clientHeight}/${element.scrollHeight}`;
+
 type StreamItem =
   | { kind: 'chat'; at: string; id: string; chat: ChatEntry }
   | { kind: 'roll'; at: string; id: string; roll: StreamRoll }
@@ -66,6 +68,8 @@ export default function CockpitChat({ lang, userId, campaignId, encounters, asks
     followsEnd.current = end;
     setAtEnd(end);
   }, []);
+  /** Size of the list the observer saw last: a scroll event ahead of it comes from the window or the lines, not from the reader */
+  const measured = useRef('');
   /** Height of the list before older lines were added above, to stay at the same line */
   const heightBefore = useRef<number | null>(null);
   /** Lines and tab drawn last */
@@ -130,6 +134,7 @@ export default function CockpitChat({ lang, userId, campaignId, encounters, asks
     const element = list.current;
     if (!loaded || !element) return;
     const observer = new ResizeObserver(() => {
+      measured.current = sizeOf(element);
       if (element.clientHeight > 0) setSeen(true);
       if (followsEnd.current) element.scrollTop = element.scrollHeight;
     });
@@ -200,7 +205,7 @@ export default function CockpitChat({ lang, userId, campaignId, encounters, asks
             tabIndex={0}
             onScroll={(event) => {
               const element = event.currentTarget;
-              follow(element.scrollHeight - element.scrollTop - element.clientHeight < END_MARGIN);
+              if (measured.current === sizeOf(element)) follow(element.scrollHeight - element.scrollTop - element.clientHeight < END_MARGIN);
             }}
           >
             {/* Older lines added while reading back are no news */}
