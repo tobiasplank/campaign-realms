@@ -2,13 +2,15 @@
  * "Keep me signed in", ticked where the password is typed: the sign-in then
  * lasts until this device has not been used for 30 days. Without it the
  * browser forgets it when it closes; some browsers bring such cookies back, so
- * the server ends it after 24 hours without use as well. Every use starts the
+ * the page asks whether it was closed (closedBrowser.ts), and the server ends it
+ * after 24 hours without use as well. Every use starts the
  * time anew (`confirmed_sessions`, migration 20261230115000_stay_signed_in.sql).
  *
  * The cookie only says what this browser asked for: before a sign-in the wish,
  * afterwards how long to keep its cookies. The database decides when it ends.
  * Server only.
  */
+import { createHash } from 'node:crypto';
 import type { APIContext } from 'astro';
 import { errorCode } from '../api/errors';
 import { createSupabaseServiceClient } from '../supabase';
@@ -39,6 +41,9 @@ export const forgetStay = ({ cookies }: Pick<APIContext, 'cookies'>): void => co
 
 /** Whether this browser stays signed in */
 export const wantsToStay = ({ cookies }: Pick<APIContext, 'cookies'>): boolean => cookies.has(STAY_COOKIE);
+
+/** Names a sign-in for the pages of this browser without giving its id away (closedBrowser.ts); none for one that outlasts the browser */
+export const endsWithBrowser = (use: SignInUse | undefined): string | undefined => (use && !use.stays ? createHash('sha256').update(use.sessionId).digest('hex').slice(0, 16) : undefined);
 
 /** Whether the sign-in has gone unused for too long */
 export const isUnused = ({ stays, usedAt }: SignInUse, now = Date.now()): boolean => !(now - usedAt < (stays ? STAY_MS : LEAVE_MS));
