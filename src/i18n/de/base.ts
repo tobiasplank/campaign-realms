@@ -18,6 +18,7 @@ export const texts: typeof english = {
     noMatches: "Nichts passt zu deiner Suche.",
     options: "Optionen",
     required: "Pflichtfeld",
+    showPassword: "Passwort anzeigen",
     back: "Zurück",
     backTo: "Zurück zu {page}",
     clearSearch: "Suche leeren",

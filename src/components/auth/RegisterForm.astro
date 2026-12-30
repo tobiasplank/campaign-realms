@@ -94,7 +94,8 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
 <div id="register-texts" data-messages={pageTexts} hidden></div>
 
 <script>
-    import { apiFetch } from '../../lib/api/request';
+  import { apiFetch } from '../../lib/api/request';
+  import { hideAlert, showAlert } from '../../lib/ui/alert';
   import { pageMessages } from '../../lib/ui/pageMessages';
 
   const texts = pageMessages('register-texts');
@@ -105,21 +106,8 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
   const submitBtn = document.getElementById('register-form-submit-btn') as HTMLButtonElement | null;
   const btnText = document.getElementById('register-form-btn-text');
   const btnLoading = document.getElementById('register-form-btn-loading');
-  const errorAlert = document.getElementById('register-form-error-alert');
-  const errorText = document.getElementById('register-form-error-text');
 
-  function showError(msgKey: string) {
-    if (errorAlert && errorText) {
-      errorText.textContent = texts[msgKey] ?? texts.unknownError;
-      errorAlert.classList.remove('hidden');
-    }
-  }
-
-  function hideError() {
-    if (errorAlert) {
-      errorAlert.classList.add('hidden');
-    }
-  }
+  const showError = (key: string) => showAlert('register-form-error-alert', texts[key] ?? texts.unknownError, 'danger');
 
   function setLoading(loading: boolean) {
     if (submitBtn) {
@@ -141,7 +129,7 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
   if (form) {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      hideError();
+      hideAlert('register-form-error-alert');
 
       const formData = new FormData(form);
       const email = formData.get('email')?.toString() || '';

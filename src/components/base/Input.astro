@@ -2,6 +2,9 @@
 /**
  * Base primitive ([ARCH-3]): labelled input with required/optional marker,
  * hint, error state and prefix icon. Same look as TextField (.realm-input).
+ * Passwords can be shown with the eye at their end. The slot `beside` stands at
+ * the end of the label row. Scripts show an error with `setFieldError`
+ * (src/lib/ui/fieldError.ts).
  */
 import Icon from './Icon.astro';
 const { t } = Astro.locals;
@@ -46,7 +49,7 @@ const {
 
 <div class="input-field space-y-1.5 w-full">
   {label && (
-    <div class="flex items-center justify-between">
+    <div class="flex items-center justify-between gap-3">
       <label for={id} class="realm-field-label">
         {label}
         {required && <span class="realm-text-accent ml-0.5" title={t('ui.required')}>*</span>}
@@ -54,6 +57,7 @@ const {
       {optional && !required && (
         <span class="text-2xs text-fg-faint font-sans">{optionalText}</span>
       )}
+      <slot name="beside" />
     </div>
   )}
 
@@ -78,21 +82,32 @@ const {
       aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
       class:list={[
         'realm-input realm-input--field',
-        { 'pl-10': Boolean(prefixIcon) },
+        { 'pl-10': Boolean(prefixIcon), 'realm-input--reveal': type === 'password' },
         className,
       ]}
       {...rest}
     />
+    {type === 'password' && (
+      <button type="button" class="realm-reveal" data-reveal={id} aria-label={t('ui.showPassword')} aria-pressed="false" disabled={disabled}>
+        <Icon name="eye" class="realm-reveal__hidden" />
+        <Icon name="eye-off" class="realm-reveal__shown" />
+      </button>
+    )}
   </div>
 
-  {error ? (
-    <p class="text-xs text-danger flex items-center gap-1.5 mt-1" id={`${id}-error`}>
-      <Icon name="alert-circle" class="shrink-0" />
-      <span>{error}</span>
-    </p>
-  ) : hint ? (
+  <p class="realm-field-error" id={`${id}-error`} hidden={!error}>
+    <Icon name="alert-circle" />
+    <span>{error}</span>
+  </p>
+  {!error && hint ? (
     <p class="text-2xs text-fg-muted mt-1" id={`${id}-hint`}>
       {hint}
     </p>
   ) : null}
 </div>
+
+<script>
+  import { watchReveals } from '../../lib/ui/reveal';
+
+  watchReveals();
+</script>

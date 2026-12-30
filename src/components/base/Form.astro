@@ -1,9 +1,10 @@
 ---
 /**
  * Base primitive ([ARCH-3]): form frame with header, error/success banners,
- * field slot, submit button with loading state and footer.
+ * field slot, submit button with loading state and footer. Scripts show the
+ * banners `<id>-error-alert` and `<id>-success-alert` with `showAlert`.
  */
-import Icon from './Icon.astro';
+import Alert from './Alert.astro';
 import type { HTMLAttributes } from 'astro/types';
 import Heading from './Heading.astro';
 import Button from './Button.astro';
@@ -44,15 +45,15 @@ const {
 
 <div class="space-y-6 w-full">
   {(title || subtitle || Astro.slots.has('header')) && (
-    <div class="space-y-1 text-center">
+    <div class="space-y-2">
       <slot name="header">
         {title && (
-          <Heading tagName="h2" tagSize="h2" class="font-bold">
+          <Heading tagName="h1">
             {title}
           </Heading>
         )}
         {subtitle && (
-          <p class="text-xs text-fg-muted font-sans mt-1">
+          <p class="text-fg-secondary">
             {subtitle}
           </p>
         )}
@@ -60,37 +61,9 @@ const {
     </div>
   )}
 
-  <!-- Error Alert Container -->
-  <div
-    id={`${id}-error-alert`}
-    class:list={[
-      'p-3.5 rounded-lg bg-danger-surface border border-danger-line text-danger text-xs flex items-start gap-2.5 shadow-md transition-all',
-      { 'hidden': !errorMessage },
-    ]}
-    role="alert"
-  >
-    <Icon name="warning" class="shrink-0 mt-0.5 text-base" />
-    <span id={`${id}-error-text`} class="leading-relaxed">
-      {errorMessage}
-    </span>
-  </div>
+  <Alert id={`${id}-error-alert`} tone="danger" hidden={!errorMessage}>{errorMessage}</Alert>
+  <Alert id={`${id}-success-alert`} tone="success" hidden={!successMessage}>{successMessage}</Alert>
 
-  <!-- Success Alert Container -->
-  <div
-    id={`${id}-success-alert`}
-    class:list={[
-      'form__success-alert p-3.5 rounded-lg text-xs flex items-start gap-2.5 shadow-md transition-all',
-      { 'hidden': !successMessage },
-    ]}
-    role="status"
-  >
-    <Icon name="check" class="form__success-icon shrink-0 mt-0.5 text-base" />
-    <span id={`${id}-success-text`} class="leading-relaxed">
-      {successMessage}
-    </span>
-  </div>
-
-  <!-- Form Body -->
   <form
     id={id}
     action={action}
@@ -103,7 +76,7 @@ const {
     {Astro.slots.has('actions') ? (
       <slot name="actions" />
     ) : submitText ? (
-      <div class="pt-2">
+      <div class="px-3 pt-2">
         <Button
           type="submit"
           id={`${id}-submit-btn`}
@@ -118,29 +91,16 @@ const {
     ) : null}
   </form>
 
-  <!-- Footer Section -->
   {Astro.slots.has('footer') ? (
     <slot name="footer" />
   ) : (footerText || footerLinkText) ? (
-    <div class="text-center text-xs text-fg-muted pt-3 border-t border-line-subtle">
+    <div class="flex flex-wrap items-center justify-center text-fg-secondary">
       <span>{footerText}</span>
       {footerLinkText && footerLinkHref && (
-        <Link href={footerLinkHref} variant="ghost" class="font-semibold ml-1">
+        <Link href={footerLinkHref}>
           {footerLinkText}
         </Link>
       )}
     </div>
   ) : null}
 </div>
-
-<style>
-  .form__success-alert {
-    background-color: var(--alert-success-bg);
-    border: 1px solid var(--alert-success-border);
-    color: var(--alert-success-text);
-  }
-
-  .form__success-icon {
-    color: var(--alert-success-icon);
-  }
-</style>
