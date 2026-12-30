@@ -1,6 +1,6 @@
 /**
  * What every campaign page carries besides its own content: the DM roles'
- * work in the background, the keys members hand on to newcomers, the pill of the running fight and the dialogs that
+ * work in the background, the keys members hand on to newcomers, the pill of the running fight, the rest of the group and the dialogs that
  * end a session and invite members. All of it loads after the page (fix plan
  * documentation/20261223_audit_2a_fixplan.md, S8): the work and the pill once
  * the page has nothing else to do, the dialogs when they are opened.
@@ -15,6 +15,7 @@ const DmWork = later(() => import('./DmWork'), { start: 'idle' });
 const ChestKeys = later(() => import('../distribution/ChestKeys'), { start: 'idle' });
 const UnreadDocuments = later(() => import('../../documents/UnreadDocuments'), { start: 'idle' });
 const OwnCharacters = later(() => import('./OwnCharacters'), { start: 'idle' });
+const GroupRest = later(() => import('../../rests/GroupRest'), { start: 'idle' });
 const FightPill = later(() => import('../../encounters/FightPill'), { start: 'idle' });
 const TablePill = later(() => import('../../presentation/TablePill'), { start: 'idle' });
 const ShowPicture = later(() => import('../../presentation/ShowPicture'), { start: 'event', event: SHOW_PICTURE_EVENT });
@@ -41,6 +42,9 @@ interface Props {
   invite?: { title: string; cover: InviteCoverData; canInviteDms: boolean };
 }
 
+/** The same list on every render */
+const NOBODY: NonNullable<Props['ownCharacters']> = [];
+
 export default function WorkspaceParts({ lang, userId, campaignId, isDm, modules, playersEnterXp, fightHref, tableHref, ownDocuments, ownCharacters, invite }: Props) {
   const own = { lang, userId, campaignId };
   return (
@@ -54,6 +58,7 @@ export default function WorkspaceParts({ lang, userId, campaignId, isDm, modules
       )}
       <ChestKeys userId={userId} campaignId={campaignId} isDm={isDm} />
       {ownCharacters && ownCharacters.length > 0 && <OwnCharacters {...own} characters={ownCharacters} fights={modules.encounters} />}
+      <GroupRest {...own} isDm={isDm} own={ownCharacters ?? NOBODY} fights={modules.encounters} />
       {fightHref && <FightPill {...own} fightHref={fightHref} />}
       {tableHref && !isDm && <TablePill {...own} tableHref={tableHref} />}
       {ownDocuments && <UnreadDocuments campaignId={campaignId} own={ownDocuments} />}

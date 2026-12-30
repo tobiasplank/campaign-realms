@@ -70,7 +70,7 @@ describe('waiting rests', () => {
     const gain = { hp: 0, dice: [], slots: 0, uses: [] };
     const rests = [
       stored('other', '2026-01-01T00:00:00Z', await sealRestPlan(keys, 'a', plan)),
-      stored('b', '2026-01-01T00:00:00Z', await sealRestGains(keys, 'b', 'mira', { v: 1, con: 0, short: gain, long: gain })),
+      stored('b', '2026-01-01T00:00:00Z', await sealRestGains(keys, 'b', 'mira', { v: 1, now: 5, max: 5, con: 0, short: gain, long: gain })),
       stored('d', '2026-01-01T00:00:00Z', await sealRestPlan(keysOf(1, 1), 'd', plan)),
     ];
     expect(await openWaitingRests('c', identity, rests)).toEqual([]);

@@ -9,7 +9,7 @@ import { join, posix, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(import.meta.dirname, '../..');
-const AREAS = ['play', 'sheet', 'sheet-phone', 'spellbook.late', 'fight', 'fight.late', 'fight-field.late', 'lobby.late', 'bottom-search', 'chase.late', 'campaign', 'dashboard', 'session-clock.late', 'increase.late', 'writing', 'collab.late', 'releases', 'releases.late', 'factions', 'maps', 'maps.late', 'map-drawing.late', 'map-fog.late', 'banners', 'auth', 'legal', 'admin', 'world', 'world.late', 'world-tree.late', 'materials', 'table', 'table.late'] as const;
+const AREAS = ['play', 'sheet', 'sheet-phone', 'spellbook.late', 'fight', 'fight.late', 'fight-field.late', 'lobby.late', 'bottom-search', 'chase.late', 'campaign', 'dashboard', 'session-clock.late', 'rest.late', 'increase.late', 'writing', 'collab.late', 'releases', 'releases.late', 'factions', 'maps', 'maps.late', 'map-drawing.late', 'map-fog.late', 'banners', 'auth', 'legal', 'admin', 'world', 'world.late', 'world-tree.late', 'materials', 'table', 'table.late'] as const;
 
 /** Shown only by components that bring the styles, so that a page doesn't carry them for a part that loads later */
 const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | readonly (typeof AREAS)[number][]; by: readonly string[]; /** Parts that stand only inside those of `by` */ inside?: readonly string[] }>> = {
@@ -55,6 +55,16 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   'components/maps/draw/Swatches.tsx': { area: 'map-drawing.late', by: ['components/maps/draw/DrawingDialog.tsx'], inside: ['components/maps/draw/DrawPanel.tsx'] },
   'components/maps/draw/ObjectFields.tsx': { area: 'map-drawing.late', by: [], inside: ['components/maps/draw/DrawPanel.tsx'] },
   'components/campaign/workspace/SessionProgress.tsx': { area: 'session-clock.late', by: ['components/campaign/workspace/SessionClock.tsx'] },
+  // The rest of the group stands in one window, which loads its styles with itself
+  'components/rests/RestPreparing.tsx': { area: 'rest.late', by: ['components/rests/RestWindow.tsx'] },
+  'components/rests/RestPassing.tsx': { area: 'rest.late', by: ['components/rests/RestWindow.tsx'] },
+  'components/rests/RestRecovery.tsx': { area: 'rest.late', by: ['components/rests/RestWindow.tsx'] },
+  'components/rests/RestRoster.tsx': { area: 'rest.late', by: ['components/rests/RestWindow.tsx'] },
+  'components/rests/TimeQuestion.tsx': { area: 'rest.late', by: ['components/rests/RestWindow.tsx'], inside: ['components/rests/RestPreparing.tsx'] },
+  'components/rests/DayBar.tsx': { area: 'rest.late', by: [], inside: ['components/rests/RestPreparing.tsx'] },
+  'components/rests/RestList.tsx': { area: 'rest.late', by: [], inside: ['components/rests/RestPreparing.tsx', 'components/rests/RestRoster.tsx'] },
+  'components/rests/RestSetting.tsx': { area: 'rest.late', by: [], inside: ['components/rests/RestPreparing.tsx'] },
+  'components/rests/HitPointRise.tsx': { area: 'rest.late', by: [], inside: ['components/rests/RestPassing.tsx', 'components/rests/RestRecovery.tsx'] },
   'components/world/WorldBranch.tsx': { area: 'world-tree.late', by: ['components/world/WorldTree.tsx'] },
   // The character sheet shows documents that load later
   'components/codex/Veil.tsx': {

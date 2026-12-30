@@ -5,7 +5,7 @@
     "assistant": "patch",
     "encounters": "patch",
     "realtime": "none",
-    "dashboard": "none"
+    "dashboard": "minor"
   },
   "summary": "The group rests together: a DM role sets how long, every sheet takes the rest over by itself, and the campaign calendar knows the time of day and feast days outside the week",
   "minClient": true,

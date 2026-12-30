@@ -3438,7 +3438,7 @@ begin
 end;
 $loot$;
 
--- The group rests together (20261230110000): DM roles lead it, each player answers for their own characters, an answer
+-- The group rests together (20261230120000): DM roles lead it, each player answers for their own characters, an answer
 -- counts for the terms it was given to, and a started rest waits for everyone it is for
 do $rests$
 declare

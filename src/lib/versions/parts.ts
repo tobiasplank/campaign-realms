@@ -282,6 +282,7 @@ export const PARTS = {
     paths: [
       'src/components/character/',
       'src/components/play/',
+      'src/components/rests/',
       'src/lib/campaign/advancementKinds.ts',
       'src/lib/campaign/advancementStore.ts',
       'src/lib/campaign/advancements.ts',
@@ -298,6 +299,7 @@ export const PARTS = {
       'src/pages/api/characters/',
       'src/pages/characters/',
       'src/styles/play.css',
+      'src/styles/rest.late.css',
       'src/styles/increase.late.css',
       'src/styles/sheet.css',
       'src/styles/sheet-phone.css',

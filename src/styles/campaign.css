@@ -86,7 +86,7 @@ svg.realm-crown * {
 }
 
 /* ==========================================================================
-   Time picking (src/components/campaign/workspace/SessionStartDialog.tsx):
+   Time picking (src/components/campaign/workspace/TimeFields.tsx):
    clock dial for a planned end, large digit fields for a timer
    ========================================================================== */
 .realm-clock {
@@ -94,17 +94,16 @@ svg.realm-crown * {
   width: min(100%, 16rem);
   aspect-ratio: 1;
   margin-inline: auto;
-  border-radius: 9999px;
-  background-color: var(--realm-bg-sunken);
-  border: 1px solid var(--realm-border-subtle);
+  border-radius: 48% 52% 51% 49% / 52% 49% 51% 48%;
+  background-color: color-mix(in srgb, var(--realm-ink) 11%, var(--realm-ground));
   touch-action: none;
   user-select: none;
   cursor: pointer;
-  outline: none;
 }
 
 .realm-clock:focus-visible {
-  box-shadow: 0 0 0 2px var(--realm-border-accent-strong);
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: 3px;
 }
 
 .realm-clock__mark {
@@ -116,22 +115,24 @@ svg.realm-crown * {
   width: 2.25rem;
   height: 2.25rem;
   transform: translate(-50%, -50%);
-  border-radius: 9999px;
-  color: var(--realm-text-primary);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
+  color: var(--realm-ink);
+  font-family: var(--font-serif);
+  font-size: 1.3125rem;
+  font-weight: 500;
+  font-variant-numeric: lining-nums tabular-nums;
   pointer-events: none;
 }
 
 .realm-clock__mark--inner {
   width: 1.875rem;
   height: 1.875rem;
-  color: var(--realm-text-muted);
+  color: var(--realm-ink-soft);
+  font-family: inherit;
   font-size: var(--text-2xs);
 }
 
 .realm-clock__mark[data-active="true"] {
-  color: var(--realm-text-heading);
+  color: color-mix(in srgb, var(--realm-gold-deep) 40%, black);
   font-weight: 700;
 }
 
@@ -139,10 +140,11 @@ svg.realm-crown * {
   position: absolute;
   left: 50%;
   bottom: 50%;
-  width: 2px;
-  margin-left: -1px;
+  width: 5px;
+  margin-left: -2.5px;
   transform-origin: bottom center;
-  background-color: var(--realm-border-accent-strong);
+  border-radius: 3px;
+  background-color: var(--realm-lamp);
   pointer-events: none;
 }
 
@@ -150,62 +152,57 @@ svg.realm-crown * {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 0.5rem;
-  height: 0.5rem;
+  width: 0.75rem;
+  height: 0.75rem;
   transform: translate(-50%, -50%);
   border-radius: 9999px;
-  background-color: var(--realm-border-accent-strong);
+  background-color: var(--realm-lamp);
   pointer-events: none;
 }
 
 .realm-clock__tip {
   position: absolute;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2.5rem;
+  height: 2.5rem;
   transform: translate(-50%, -50%);
-  border-radius: 9999px;
-  background-color: var(--realm-border-accent-glow);
-  border: 1px solid var(--realm-border-accent-strong);
+  border-radius: 47% 53% 52% 48% / 53% 48% 52% 47%;
+  background: var(--realm-oil), var(--realm-gold-light);
+  background-blend-mode: soft-light;
   pointer-events: none;
 }
 
 .realm-time-part {
-  min-width: 4.5rem;
-  padding: 0.25rem 0.5rem;
-  border-radius: 0.5rem;
-  border: 1px solid transparent;
-  color: var(--realm-text-secondary);
+  position: relative;
+  min-width: 5rem;
+  padding: 0.25rem 0.5rem 0.625rem;
+  color: var(--realm-ink);
   font-size: 2.5rem;
   line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-  transition: color 150ms, background-color 150ms, border-color 150ms;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
-.realm-time-part:hover {
-  color: var(--realm-text-primary);
+.realm-time-part[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0.5rem 0.125rem;
+  height: 8px;
+  background: var(--realm-lamp);
+  pointer-events: none;
+  mask: var(--realm-line-gold);
 }
 
-.realm-time-part[aria-pressed="true"] {
-  color: var(--realm-text-brand);
-  background-color: var(--realm-border-accent-glow);
-  border-color: var(--realm-border-accent-strong);
+.realm-time-part:focus-visible {
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: 3px;
 }
 
 .realm-input.realm-time-digits {
   width: 6rem;
   padding: 0.5rem;
   text-align: center;
-  font-size: 3rem;
+  font-size: 2.75rem;
   line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-
-.realm-time-divider {
-  align-self: stretch;
-  width: 2px;
-  margin-block: 0.75rem 2rem;
-  border-radius: 1px;
-  background-color: var(--realm-border-default);
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 /* ==========================================================================

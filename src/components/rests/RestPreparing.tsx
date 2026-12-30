@@ -1,0 +1,207 @@
+/**
+ * The window before the rest starts (RestWindow.tsx): DM roles set the time
+ * in the game, the length and who comes along; players see it change and say
+ * that they are ready.
+ */
+import { useState } from 'react';
+import Button from '../base/Button';
+import Checkbox from '../base/Checkbox';
+import Dialog from '../base/Dialog';
+import Icon from '../base/Icon';
+import SelectField from '../base/SelectField';
+import { usePartyData } from '../campaign/workspace/usePartyData';
+import { getTranslations } from '../../i18n';
+import '../../i18n/parts/base';
+import '../../i18n/parts/characters';
+import '../../i18n/parts/rests';
+import { DAY_MINUTES } from '../../lib/calendar';
+import { REST_MINUTES, addMinutes, dayPartOf, restOfLength, type GameMoment } from '../../lib/calendar/time';
+import { resting, type OpenRest } from '../../lib/rests/openRest';
+import { placeByDm, placeOwn } from '../../lib/rests/publish';
+import { RestChanged, sendRestAction } from '../../lib/rests/wire';
+import { formatMessage } from '../../lib/ui/format';
+import { showToast } from '../../lib/ui/toast';
+import DayBar, { useShownDay } from './DayBar';
+import RestList from './RestList';
+import RestSetting from './RestSetting';
+import { crossesMidnight, dateText, spanText, type RestDates } from './restTime';
+import type { RestWindowProps } from './RestWindow';
+import TimeQuestion from './TimeQuestion';
+import { useRestLead } from './useRestLead';
+import type { RestPerson } from './useRestPeople';
+
+interface RestPreparingProps extends Pick<RestWindowProps, 'lang' | 'campaignId' | 'keys' | 'identity' | 'isDm' | 'own' | 'onReload'> {
+  rest: OpenRest;
+  dates: RestDates;
+  people: readonly RestPerson[] | null;
+  open: boolean;
+  onMoment: (moment: GameMoment) => Promise<void>;
+  onFailed: (err: unknown) => void;
+  onClose: () => void;
+}
+
+export default function RestPreparing({ lang, campaignId, keys, identity, isDm, own, onReload, rest, dates, people, open, onMoment, onFailed, onClose }: RestPreparingProps) {
+  const dictionary = getTranslations(lang);
+  const t = dictionary.rests;
+  const lead = useRestLead({ campaignId, keys, rest, onFailed: (changed) => onFailed(changed ? new RestChanged() : new Error('revise')) });
+  const { plan } = lead;
+  const [asking, setAsking] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const parties = usePartyData(campaignId, identity, lang);
+  const [next, setNext] = useShownDay(crossesMidnight(plan));
+  const kind = restOfLength(plan.minutes);
+  const characters = resting(rest);
+  const ready = characters.filter(({ place }) => place !== 'waiting').length;
+  const mine = characters.filter(({ characterId }) => own.some(({ id }) => id === characterId));
+  const allReady = mine.length > 0 && mine.every(({ place }) => place === 'ready');
+  const reader = { campaignId, keys, identity };
+
+  const step = async (work: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await work();
+      await onReload();
+    } catch (err) {
+      onFailed(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const start = async () => {
+    setBusy(true);
+    try {
+      await lead.start();
+    } catch {
+      // useRestLead said so
+      setBusy(false);
+      return;
+    }
+    // The rest counts from here on; the clock follows it
+    const end = dates.calendar ? addMinutes(dates.calendar, plan.from, plan.minutes) : { date: plan.from.date, time: (plan.from.time + plan.minutes) % DAY_MINUTES };
+    await Promise.all([
+      onMoment(end).catch((err: unknown) => {
+        console.error('[rests] Moving the time in the game on failed:', err);
+        showToast(t.clockFailed, 'danger');
+      }),
+      onReload(),
+    ]);
+  };
+  const answer = async (time: number) => {
+    setBusy(true);
+    try {
+      const from = { date: plan.from.date, time };
+      await onMoment(from);
+      lead.change({ ...plan, from });
+      setAsking(false);
+    } catch (err) {
+      console.error('[rests] Saving the time in the game failed:', err);
+      showToast(t.ask.failed, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const shownFrom = next && dates.calendar ? addMinutes(dates.calendar, plan.from, DAY_MINUTES) : plan.from;
+  const title = dateText(dates, shownFrom) ?? (next ? t.nextDay : t.title);
+  const span = kind ? spanText(plan, dates, lang, t) : plan.minutes > REST_MINUTES.max ? t.tooLong : t.tooShort;
+  const partyOf = (characterId: string) => parties.memberships.some((membership) => membership.partyId === plan.party && membership.characterId === characterId && membership.status === 'active');
+  const all = people?.filter(({ id }) => !plan.party || partyOf(id)) ?? [];
+  const groups = parties.parties.filter((party) => parties.memberships.some((membership) => membership.partyId === party.id && membership.status === 'active'));
+
+  return (
+    <Dialog open={open} size="lg" title={title} description={next ? t.intoNextDay : t.dayParts[dayPartOf(plan.from.time)]} onClose={onClose} closeLabel={t.close}>
+      <div className="space-y-5">
+        <DayBar now={plan.from.time} minutes={asking || !kind ? 0 : plan.minutes} next={next} onDay={setNext} onChangeNow={isDm && !asking ? () => setAsking(true) : undefined} rest={kind ? `${t.kinds[kind]}: ${span}` : span} t={t} />
+        {asking ? (
+          <TimeQuestion time={plan.from.time} busy={busy} onAnswer={(time) => void answer(time)} onBack={() => setAsking(false)} t={t} />
+        ) : (
+          <div className={isDm ? 'grid gap-6 sm:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]' : 'mx-auto max-w-xl space-y-5'}>
+            <div className="space-y-4">
+              {isDm && <RestSetting from={plan.from.time} minutes={plan.minutes} onChange={(minutes) => lead.change({ ...plan, minutes })} t={t.setting} />}
+              <div className="realm-surface px-4 py-3 text-center" aria-live="polite">
+                <p className="font-serif text-2xl font-semibold text-heading">
+                  {kind && <Icon name={kind === 'long' ? 'moon-star' : 'hourglass'} className="mr-2 inline-block align-[-0.15em] text-gold" />}
+                  {t.kinds[kind ?? 'none']}
+                </p>
+                <p className="text-sm text-fg">{span}</p>
+              </div>
+              {isDm && kind === 'short' && plan.minutes > REST_MINUTES.min && <p className="text-2xs text-fg-muted">{t.houseRule}</p>}
+            </div>
+            <div className="min-w-0 space-y-3">
+              <h3 className="font-serif text-2xl font-medium text-heading">{t.brings}</h3>
+              <RestList characters={characters} people={people} minutes={plan.minutes} lang={lang} dictionary={dictionary} />
+              {isDm ? (
+                <>
+                  {adding && (
+                    <div className="realm-surface space-y-3 px-4 py-3">
+                      {groups.length > 1 && (
+                        <SelectField
+                          label={t.setting.party}
+                          value={plan.party ?? ''}
+                          options={[{ value: '', label: t.setting.everyone }, ...groups.map((party) => ({ value: party.id, label: parties.nameOf(party.name) }))]}
+                          onChange={(party) => {
+                            const { party: _before, ...rest } = plan;
+                            lead.change({ ...rest, ...(party ? { party } : {}) });
+                          }}
+                        />
+                      )}
+                      {all.map(({ id, card, record }) => (
+                        <Checkbox key={id} label={card?.name ?? t.unnamed} checked={characters.some(({ characterId }) => characterId === id)} onChange={(along) => void step(() => placeByDm(reader, rest, record, along))} />
+                      ))}
+                      <p className="text-2xs text-fg-muted">{t.addHint}</p>
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <Button variant="ghost" icon="user-plus" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+                      {adding ? t.addDone : t.add}
+                    </Button>
+                    <Button variant="primary" className="max-sm:w-full" busy={busy} disabled={!kind || characters.length === 0} onClick={() => void start()}>
+                      {characters.length === 0 ? t.startNobody : formatMessage(t.start, { ready, count: characters.length })}
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                mine.length > 0 && (
+                  <div className="flex flex-col items-center gap-1 text-center">
+                    {!allReady && (
+                      <Button variant="primary" className="w-full max-w-80" busy={busy} onClick={() => void step(async () => void (await Promise.all(mine.map(({ characterId }) => placeOwn(reader, rest, characterId, 'ready')))))}>
+                        {t.ready}
+                      </Button>
+                    )}
+                    <p className="text-sm text-fg-secondary">
+                      {allReady && `${t.isReady} `}
+                      {t.leads}
+                    </p>
+                    {allReady && (
+                      <Button variant="ghost" size="sm" busy={busy} onClick={() => void step(async () => void (await Promise.all(mine.map(({ characterId }) => placeOwn(reader, rest, characterId, 'waiting')))))}>
+                        {t.notReady}
+                      </Button>
+                    )}
+                  </div>
+                )
+              )}
+            </div>
+          </div>
+        )}
+        {isDm && !asking && (
+          <p className="text-center">
+            <Button
+              variant="danger"
+              size="sm"
+              disabled={busy}
+              onClick={() =>
+                void step(async () => {
+                  await sendRestAction(campaignId, { action: 'cancel', id: rest.id });
+                  onClose();
+                })
+              }
+            >
+              {t.cancel}
+            </Button>
+          </p>
+        )}
+      </div>
+    </Dialog>
+  );
+}

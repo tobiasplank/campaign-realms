@@ -2,8 +2,9 @@
  * What a rest brings a character, as the others of the group see it (plan
  * 20261229_plan_shared_rest.md). The owner's browser works it out for a Short
  * and a Long Rest alike, so a DM role can change the length without anybody
- * storing it again. Only gains leave the sheet, never its values: neither
- * hit points nor the maximum. The rules stand in `src/lib/play/state.ts`.
+ * storing it again. Besides the gains only hit points and their maximum leave
+ * the sheet, which the group sees of each other in a fight, too. The rules
+ * stand in `src/lib/play/state.ts`.
  */
 import { parseLocalizedText, type LocalizedText } from '../srd/content';
 import { currentHp, isDead, longRest, shortRest, spentHitDice, spentUses, type CharacterPlayState, type PlayLimits } from '../play/state';
@@ -26,6 +27,9 @@ export interface RestGains {
   trance?: true;
   /** No hit points: this character can't rest (SRD) */
   down?: true;
+  /** Hit points before the rest, and their maximum */
+  now: number;
+  max: number;
   /** What is added to a Hit Point Die */
   con: number;
   short: RestGain;
@@ -53,6 +57,8 @@ export function restGains(state: CharacterPlayState, limits: PlayLimits, trance:
     v: 1,
     ...(trance ? { trance } : {}),
     ...(canRest(state, limits) ? {} : { down: true }),
+    now: currentHp(state, limits),
+    max: limits.maxHp,
     con: limits.conModifier,
     short: between(shortRest(state, limits), limits.hitDice.map(({ die, count }) => ({ die, count: count - spent(die) }))),
     long: between(longRest(state, limits), limits.hitDice.map(({ die }) => ({ die, count: spent(die) }))),
@@ -85,9 +91,10 @@ function parseGain(value: unknown): RestGain | null {
 }
 
 export function parseRestGains(value: unknown): RestGains | null {
-  if (!isObject(value) || value.v !== 1 || !hasOnly(value, ['v', 'trance', 'down', 'con', 'short', 'long'])) return null;
+  if (!isObject(value) || value.v !== 1 || !hasOnly(value, ['v', 'trance', 'down', 'now', 'max', 'con', 'short', 'long'])) return null;
   if ((value.trance !== undefined && value.trance !== true) || (value.down !== undefined && value.down !== true) || !isInt(value.con, -10, 30)) return null;
+  if (!isInt(value.max, 0, LIMITS.count) || !isInt(value.now, 0, value.max)) return null;
   const [short, long] = [parseGain(value.short), parseGain(value.long)];
   if (!short || !long) return null;
-  return { v: 1, ...(value.trance ? { trance: true } : {}), ...(value.down ? { down: true } : {}), con: value.con, short, long };
+  return { v: 1, ...(value.trance ? { trance: true } : {}), ...(value.down ? { down: true } : {}), now: value.now, max: value.max, con: value.con, short, long };
 }
