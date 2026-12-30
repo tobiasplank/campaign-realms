@@ -24,6 +24,8 @@ if (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(REALM_URL).hostname)) 
   console.error('[mcp-e2e] REALM_URL must point at a server on this device.');
   process.exit(2);
 }
+/** Where the local stack keeps the mails it would send */
+const INBOX = 'http://127.0.0.1:54324';
 const need = (name) => {
   const value = process.env[name];
   if (!value) {
@@ -88,6 +90,20 @@ class Client {
   }
 }
 
+/** The code of the mail this sign-in caused, from the local stack's inbox (accounts with an authenticator app can't be used here) */
+async function mailedCode(since) {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const { messages } = await (await globalThis.fetch(`${INBOX}/api/v1/messages?limit=5`)).json();
+    for (const mail of messages.filter(({ Created }) => Date.parse(Created) >= since)) {
+      const { Text } = await (await globalThis.fetch(`${INBOX}/api/v1/message/${mail.ID}`)).json();
+      const code = /\b[2-9A-Z]{4}-[2-9A-Z]{4}\b/.exec(Text)?.[0];
+      if (code) return code;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error('no code in the local inbox; accounts with an authenticator app cannot be used');
+}
+
 /** Signs in through the connect page as a browser would: one form per step */
 async function signIn(client, account) {
   called.add('connect');
@@ -100,8 +116,9 @@ async function signIn(client, account) {
     if (!response.ok) throw new Error(`sign-in step answered ${response.status}`);
     return response.text();
   };
+  const since = Date.now();
   const page = await post({ identifier: account.identifier, password: account.password });
-  if (page.includes('one-time-code')) throw new Error('the test account has a second factor; use one without');
+  if (page.includes('one-time-code')) await post({ code: await mailedCode(since) });
   await post({ vault: account.vault });
   const done = await client.call('connect');
   if (!done.text.startsWith('Connected')) throw new Error('not connected after signing in');

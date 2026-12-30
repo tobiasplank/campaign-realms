@@ -104,7 +104,7 @@ export const texts = {
       reason: "You haven't been here for {days} days. {requester} would like to carry on your campaign \"{campaign}\" as its owner.",
       answer: "If you want to stay the owner, sign in by {date} and refuse. Otherwise the crown goes to {requester}, and you stay a DM.",
       button: "Go to the campaign",
-      footer: "You get this email because you own this campaign on CampaignRealms.",
+      footer: "You get this email because you own this campaign on Campaign Realms.",
     },
   },
   roles: {

@@ -491,7 +491,7 @@ export const texts: typeof english = {
       xpTotalHint: "Leer: die Summe der Gegner ({xp} EP).",
       difficulties: { trivial: "Trivial", low: "Niedrig", moderate: "Mittel", high: "Hoch", deadly: "Über Hoch" },
       difficultyLine: "{difficulty}: {xp} EP bei einem Budget von {low} (Niedrig), {moderate} (Mittel) und {high} (Hoch) für {count} Charaktere.",
-      difficultyOwnBand: "Trivial und Über Hoch sind Stufen von CampaignRealms (Hausregel); das SRD kennt Niedrig, Mittel und Hoch.",
+      difficultyOwnBand: "Trivial und Über Hoch sind Stufen von Campaign Realms (Hausregel); das SRD kennt Niedrig, Mittel und Hoch.",
       noCharacters: "Füge unserer Seite Charaktere hinzu, um die Schwierigkeit zu sehen.",
       reviewXp: "{xp} EP, Schwierigkeit {difficulty}",
     },

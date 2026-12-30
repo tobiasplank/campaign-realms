@@ -1,4 +1,4 @@
-# CampaignRealms
+# Campaign Realms
 
 A browser-based campaign manager and character builder for tabletop RPGs (D&D 5e, SRD 5.1 / 5.2 content only), with real-time multiplayer and end-to-end encrypted campaign data.
 

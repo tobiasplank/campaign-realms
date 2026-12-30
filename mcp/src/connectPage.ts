@@ -4,7 +4,8 @@
  * stdio and has no terminal, and credentials must never pass through the
  * model. So it serves a small page on 127.0.0.1 behind a one-time token:
  * the member signs in, confirms the second factor and unlocks the vault in
- * their own browser. Nothing is stored; the keys stay in this process.
+ * their own browser. The keys stay in this process; only a
+ * device the member had remembered is stored (deviceSecret.ts).
  *
  * Guards: loopback only, exact Host header (no DNS rebinding), a random
  * token in the path compared in constant time, an Origin check on posts,
@@ -38,6 +39,7 @@ interface PageState {
   message?: string;
   /** The account asks for a second factor, so the code is a step of its own */
   withCode?: boolean;
+  codeFrom?: Session['codeFrom'];
 }
 
 const seal = `<svg viewBox="${SEAL_VIEW_BOX}" width="48" height="48" aria-hidden="true">${sealBody(SEAL, { wax: 'var(--wax)', shade: 'var(--wax-shade)', shine: 'var(--wax-shine)', mark: 'var(--wax-mark)' })}</svg>`;
@@ -49,8 +51,17 @@ function documentOf(texts: Texts, lang: Locale, title: string, body: string): st
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(`${title} | ${texts.nav.brand}`)}</title>
 <style>${CONNECT_STYLE}</style></head>
 <body><div class="page"><figure class="scene"><figcaption>${escapeHtml(texts.auth.scenes['auth-tavern'])}</figcaption></figure>
-<div class="side"><div class="brand">${seal}${escapeHtml(texts.nav.wordmark)}</div>
+<div class="side"><div class="brand">${seal}${escapeHtml(texts.nav.brand)}</div>
 <main><h1>${escapeHtml(title)}</h1>${body}</main></div></div></body></html>`;
+}
+
+/** The reason in the page's language, for those that say more than "check your entries" */
+function reasonText({ auth: { errors, code } }: Texts, reason: string | null): string | undefined {
+  const known: Record<string, string> = {
+    tooManyPasswords: errors.tooManyPasswords, tooManyPasswordsAccount: errors.tooManyPasswordsAccount, tooManyCodes: errors.tooManyCodes, tooManyCodesAccount: errors.tooManyCodesAccount,
+    tooManyMails: errors.tooManyMails, codeMailFailed: errors.codeMailFailed, tryLater: errors.tryLater, spent: code.spent, gone: code.gone,
+  };
+  return reason && Object.hasOwn(known, reason) ? known[reason] : undefined;
 }
 
 const alertOf = (message: string | undefined): string => (message ? `<p role="alert">${escapeHtml(message)}</p>` : '');
@@ -59,7 +70,7 @@ const alertOf = (message: string | undefined): string => (message ? `<p role="al
 export const renderExpired = (texts: Texts, lang: Locale): string => documentOf(texts, lang, texts.assistant.connect.title, alertOf(texts.assistant.connect.expired));
 
 /** The form for the session's current step */
-export function renderPage(texts: Texts, { phase, action, lang, message, withCode = phase === 'second-factor' }: PageState): string {
+export function renderPage(texts: Texts, { phase, action, lang, message, codeFrom = 'app', withCode = phase === 'second-factor' }: PageState): string {
   const labels = texts.assistant.connect;
   const order: SessionPhase[] = withCode ? ['signed-out', 'second-factor', 'locked'] : ['signed-out', 'locked'];
   const names: Record<SessionPhase, string> = { 'signed-out': labels.steps.signIn, 'second-factor': labels.steps.code, locked: labels.steps.vault, ready: '' };
@@ -67,17 +78,28 @@ export function renderPage(texts: Texts, { phase, action, lang, message, withCod
   const steps = order
     .map((step, index) => `<li${index === now ? ' aria-current="step"' : index < now ? ' class="done"' : ''}><span>${index < now ? icon('check', 16) : index + 1}</span>${escapeHtml(names[step])}</li>`)
     .join('');
-  const field = (name: string, label: string, type: string, autocomplete: string, focus = false) =>
-    `<label>${escapeHtml(label)}<input name="${name}" type="${type}" autocomplete="${autocomplete}" required${focus ? ' autofocus' : ''}></label>`;
+  const field = (name: string, label: string, type: string, autocomplete: string, placeholder: string, more = '') =>
+    `<label>${escapeHtml(label)}<input name="${name}" type="${type}" autocomplete="${autocomplete}" placeholder="${escapeHtml(placeholder)}" required${more}></label>`;
+  // The same examples as in the app
+  const { login, mfaChallenge } = texts.auth;
+  const codeLook = ' autofocus class="code" autocapitalize="characters" spellcheck="false"';
   const form = (fields: string, button: string) => `<form method="post" action="${action}">${fields}<button type="submit">${escapeHtml(button)}</button></form>`;
   const why = (text: string) => `<section class="why"><h2>${escapeHtml(labels.whyHeading)}</h2><p>${escapeHtml(text)}</p></section>`;
   const page = (title: string, intro: string, rest: string) => documentOf(texts, lang, title, `<ol class="steps">${steps}</ol><p class="intro">${escapeHtml(intro)}</p>${alertOf(message)}${rest}`);
 
   if (phase === 'ready') return page(labels.doneTitle, labels.done, '');
   if (phase === 'second-factor')
-    return page(labels.title, labels.codeIntro, form(`${field('code', labels.code, 'text', 'one-time-code', true)}<p class="hint">${escapeHtml(labels.codeHint)}</p>`, labels.confirm) + why(labels.whyPassword));
-  if (phase === 'locked') return page(labels.title, labels.vaultIntro, form(field('vault', labels.vaultPassword, 'password', 'current-password', true), labels.unlock) + why(labels.whyVault));
-  return page(labels.title, labels.intro, form(field('identifier', labels.identifier, 'text', 'username', true) + field('password', labels.password, 'password', 'current-password'), labels.signIn) + why(labels.whyPassword));
+    return page(
+      labels.title,
+      codeFrom === 'mail' ? labels.mailIntro : labels.codeIntro,
+      form(
+        `${field('code', codeFrom === 'mail' ? labels.mailCode : labels.code, 'text', 'one-time-code', codeFrom === 'mail' ? mfaChallenge.recoveryPlaceholder : mfaChallenge.totpPlaceholder, codeLook)}<p class="hint">${escapeHtml(codeFrom === 'mail' ? mfaChallenge.notArrived : labels.codeHint)}</p>` +
+          `<label class="tick"><input name="remember" type="checkbox" value="yes"><span>${escapeHtml(mfaChallenge.remember)}<small>${escapeHtml(mfaChallenge.rememberHint)}</small></span></label>`,
+        labels.confirm,
+      ) + why(labels.whyPassword),
+    );
+  if (phase === 'locked') return page(labels.title, labels.vaultIntro, form(field('vault', labels.vaultPassword, 'password', 'current-password', login.passwordPlaceholder, ' autofocus'), labels.unlock) + why(labels.whyVault));
+  return page(labels.title, labels.intro, form(field('identifier', labels.identifier, 'text', 'username', login.identifierPlaceholder, ' autofocus') + field('password', labels.password, 'password', 'current-password', login.passwordPlaceholder), labels.signIn) + why(labels.whyPassword));
 }
 
 const sameToken = (given: string, token: string): boolean => {
@@ -130,7 +152,7 @@ export async function openConnectPage(session: Session): Promise<ConnectLink> {
     const path = `/${token}`;
     const page = (message?: string) => {
       if (session.phase === 'second-factor') withCode = true;
-      return renderPage(texts, { phase: session.phase, action: path, lang, message, withCode });
+      return renderPage(texts, { phase: session.phase, action: path, lang, message, withCode, codeFrom: session.codeFrom });
     };
     const hostOk = request.headers.host === `127.0.0.1:${port}`;
     const tokenOk = typeof request.url === 'string' && sameToken(request.url, path);
@@ -142,7 +164,7 @@ export async function openConnectPage(session: Session): Promise<ConnectLink> {
     const form = await readForm(request);
     try {
       if (!form) throw new Error('too large');
-      if (session.phase === 'second-factor') await session.secondFactor(form.get('code') ?? '');
+      if (session.phase === 'second-factor') await session.secondFactor(form.get('code') ?? '', form.get('remember') === 'yes');
       else if (session.phase === 'locked') await session.unlock(form.get('vault') ?? '');
       else if (session.phase === 'signed-out') {
         withCode = false;
@@ -151,11 +173,10 @@ export async function openConnectPage(session: Session): Promise<ConnectLink> {
       send(response, 200, page());
       if (session.phase === 'ready') setTimeout(() => server?.close(), 1000);
     } catch (err) {
-      if (err instanceof SessionError && err.code === 'wait') {
-        return send(response, 429, page(texts.auth.errors[session.phase === 'second-factor' ? 'tooManyCodes' : 'tooManyPasswords']));
-      }
+      const said = err instanceof SessionError ? reasonText(texts, err.reason) : undefined;
+      if (err instanceof SessionError && err.code === 'wait') return send(response, 429, page(said ?? texts.auth.errors.rateLimited));
       failures += 1;
-      send(response, 400, page(texts.assistant.connect.failed));
+      send(response, 400, page(said ?? texts.assistant.connect.failed));
     }
   };
 

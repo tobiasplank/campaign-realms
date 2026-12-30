@@ -1,6 +1,6 @@
 /**
  * Full-page vault steps:
- * - `onboarding` (/onboarding/vault): second step of the registration. Create
+ * - `onboarding` (/onboarding/vault): last step of the registration. Create
  *   the vault, store the recovery seed, then continue to the target.
  * - `unlock` (/login/unlock): step after login. Unlock the vault for this
  *   browser (or restore it with the seed), or continue without unlocking.
@@ -133,24 +133,12 @@ export default function VaultFlow({ mode, userId, labels, redirect, ownTab = fal
     );
   }
 
-  const step = mode === 'onboarding' && <p className="text-2xs font-semibold uppercase tracking-wide text-fg-muted">{labels.stepVault}</p>;
-
   if (view.kind === 'create') {
-    return (
-      <div className="space-y-3">
-        {step}
-        <VaultCreateForm userId={userId} labels={labels} onCreated={(_identity, mnemonic) => (mnemonic ? setView({ kind: 'seed', mnemonic }) : void finish(true))} />
-      </div>
-    );
+    return <VaultCreateForm userId={userId} labels={labels} onCreated={(_identity, mnemonic) => (mnemonic ? setView({ kind: 'seed', mnemonic }) : void finish(true))} />;
   }
 
   if (view.kind === 'seed') {
-    return (
-      <div className="space-y-3">
-        {step}
-        <VaultSeedPanel mnemonic={view.mnemonic} labels={labels} requireConfirm onDone={leave} />
-      </div>
-    );
+    return <VaultSeedPanel mnemonic={view.mnemonic} labels={labels} requireConfirm onDone={leave} />;
   }
 
   return (

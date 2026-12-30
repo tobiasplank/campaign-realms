@@ -176,6 +176,14 @@ export const texts = {
       maintenanceMsgPlaceholder: "e.g. Server migration in progress...",
       saveSettingsBtn: "Apply platform controls",
     },
+    mailCodes: {
+      heading: "Pause codes by email",
+      description: "Only for an emergency, when no emails arrive any more. Then the password is enough to sign in. Accounts with an authenticator app still need their code. It ends by itself after 24 hours and is written to the audit log.",
+      codeLabel: "Code from your authenticator app",
+      start: "Pause for 24 hours",
+      end: "Turn on again",
+      paused: "Codes by email are paused until {time}.",
+    },
     usersSection: {
       heading: "User account moderation",
       description: "Search accounts, inspect status, manage bans, and control administrator privileges.",

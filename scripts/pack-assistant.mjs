@@ -27,13 +27,13 @@ mkdirSync(out, { recursive: true });
 const manifest = {
   manifest_version: '0.3',
   name: 'campaign-realms',
-  display_name: 'CampaignRealms',
+  display_name: 'Campaign Realms',
   version,
-  description: 'Reads and writes your CampaignRealms campaigns with your own keys, on your device.',
+  description: 'Reads and writes your Campaign Realms campaigns with your own keys, on your device.',
   long_description:
-    'Moves notes and documents into a campaign (places, journal entries, quests, planning, codex), extends notes and drafts characters. It signs in through a local page on this device; passwords and keys never pass through the model. It serves a campaign only while the owner switched the assistant on and every member agreed. Part of CampaignRealms ' +
+    'Moves notes and documents into a campaign (places, journal entries, quests, planning, codex), extends notes and drafts characters. It signs in through a local page on this device; passwords and keys never pass through the model. It serves a campaign only while the owner switched the assistant on and every member agreed. Part of Campaign Realms ' +
     `${app}.`,
-  author: { name: 'CampaignRealms' },
+  author: { name: 'Campaign Realms' },
   homepage: 'https://campaign-realms.eu/assistant',
   privacy_policies: ['https://campaign-realms.eu/privacy#assistant'],
   server: {

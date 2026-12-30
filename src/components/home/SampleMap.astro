@@ -1,0 +1,39 @@
+---
+/**
+ * A look at a map for the start page (redesign, stage 1): the ground is a
+ * picture made of our own map pictures (public/maps), figures and names lie
+ * upon it, so they speak the page's language.
+ */
+import Icon from '../base/Icon.astro';
+import { artUrl } from '../../lib/art';
+import mapSmall from './pictures/map-840.avif?url';
+import mapLarge from './pictures/map-1680.avif?url';
+import mapSmallWebp from './pictures/map-840.webp?url';
+import mapLargeWebp from './pictures/map-1680.webp?url';
+const { t } = Astro.locals;
+
+const figures = [
+  { x: 24, y: 28, name: t('home.fights.edda'), art: artUrl('species-half-elf'), side: 'party' },
+  { x: 33.5, y: 41, name: t('home.fights.marn'), art: artUrl('species-dwarf'), side: 'party' },
+  { x: 47, y: 22, name: t('home.fights.leader'), art: artUrl('species-half-orc'), side: 'foe' },
+  { x: 60.5, y: 45, name: t('home.maps.bandit', { number: 1 }), art: artUrl('monster-humanoid'), side: 'foe' },
+  { x: 58, y: 66, name: t('home.maps.bandit', { number: 2 }), art: artUrl('monster-humanoid'), side: 'foe' },
+];
+---
+
+<div class="realm-home-map realm-painted-picture" role="img" aria-label={t('home.maps.picture')}>
+  <picture>
+    <source type="image/avif" srcset={`${mapSmall} 840w, ${mapLarge} 1680w`} sizes="(min-width: 64rem) 52rem, 140vw" />
+    <img src={mapSmallWebp} srcset={`${mapSmallWebp} 840w, ${mapLargeWebp} 1680w`} sizes="(min-width: 64rem) 52rem, 140vw" width="1680" height="960" alt="" loading="lazy" decoding="async" />
+  </picture>
+  {figures.map(({ x, y, name, art, side }) => (
+    <span class="realm-home-figure" data-side={side} style={`--x:${x / 100};--y:${y}%`}>
+      <img src={art} alt="" loading="lazy" decoding="async" />
+      <b>{name}</b>
+    </span>
+  ))}
+  <span class="realm-home-figure" data-side="place" style="--x:0.735;--y:75%">
+    <i><Icon name="map-pin" /></i>
+    <b>{t('home.maps.camp')}</b>
+  </span>
+</div>

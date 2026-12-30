@@ -4,6 +4,7 @@
  * confirmation mail and sends it again on request (phase 13).
  */
 import AuthLayout from '../../layouts/AuthLayout.astro';
+import SignUpSteps from '../../components/auth/SignUpSteps.astro';
 import IconBadge from '../../components/base/IconBadge.astro';
 import Heading from '../../components/base/Heading.astro';
 import Input from '../../components/base/Input.astro';
@@ -22,6 +23,7 @@ const strings = {
 ---
 
 <AuthLayout title={t('auth.confirm.title')}>
+  <SignUpSteps current="mail" />
   <div class="space-y-5" data-check-email data-redirect={redirect} data-strings={JSON.stringify(strings)}>
     <div class="flex flex-col items-center gap-3 text-center">
       <IconBadge icon="mail-check" tone="accent" />

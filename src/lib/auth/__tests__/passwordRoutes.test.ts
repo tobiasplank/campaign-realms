@@ -24,13 +24,20 @@ const server = vi.hoisted(() => ({
   done: [] as string[],
   mails: [] as string[],
   service: true,
+  level: 'aal2',
 }));
+const TOKEN = vi.hoisted(() => `a.${Buffer.from(JSON.stringify({ session_id: '0190a000-0000-7000-8000-0000000000aa' })).toString('base64url')}.c`);
+
 
 vi.mock('../../mail/security', () => ({ sendSecurityMail: async (_user: unknown, kind: string) => void server.mails.push(kind) }));
 // A device of its own for every request, so wrong codes of one test never count in another (guessLimit.test.ts)
 let devices = 0;
 vi.mock('../devices', () => ({ noteSignIn: async () => undefined, knownDevice: async () => `device ${(devices += 1)}` }));
 vi.mock('../../mfa/recoveryCodes', () => ({ hashRecoveryCode: async (code: string) => `hash of ${code}` }));
+
+vi.mock('../trustedDevices', async (original) => ({ ...(await original<typeof import('../trustedDevices')>()), forgetTrust: async () => Boolean(server.done.push('forget devices')) }));
+// Tested with the codes themselves (secondFactor.test.ts)
+vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), confirmSession: async () => true, readConfirmation: async () => 'mail', hasFreshCode: async () => true }));
 
 /** The answer of a step: its error, or what `run` gives */
 const step = vi.hoisted(() => <T,>(name: string, run: () => T) => {
@@ -69,11 +76,12 @@ vi.mock('../../supabase', () => {
   const session = {
     auth: {
       getUser: async () => ({ data: { user: USER }, error: null }),
+      getSession: async () => ({ data: { session: { access_token: TOKEN, refresh_token: 'r' } }, error: null }),
       verifyOtp: async () => step('sign in', () => ({})),
       signInWithPassword: async () => step('new session', () => ({})),
       signOut: async ({ scope }: { scope: string }) => step(`sign out ${scope}`, () => null),
       updateUser: async () => step('password', () => void (server.password = 'new')),
-      mfa: { challengeAndVerify: async () => step('code', () => ({})), listFactors: async () => step('own factors', () => ({ totp: server.factors.filter((factor) => factor.status === 'verified') })) },
+      mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: server.level }, error: null }), challengeAndVerify: async () => step('code', () => ({})), listFactors: async () => step('own factors', () => ({ totp: server.factors.filter((factor) => factor.status === 'verified') })) },
     },
   };
   return {
@@ -118,7 +126,7 @@ async function send(route: typeof complete, path: string, body: object) {
   const { createSupabaseServerClient } = await import('../../supabase');
   const url = new URL(path, 'https://realm.example');
   const request = new Request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  const context = { request, url, locals: { locale: 'en', t: (key: string) => key, supabase: createSupabaseServerClient({} as APIContext) } } as unknown as APIContext;
+  const context = { request, url, cookies: { get: () => undefined, has: () => false, set: () => undefined, delete: () => undefined }, locals: { locale: 'en', t: (key: string) => key, supabase: createSupabaseServerClient({} as APIContext) } } as unknown as APIContext;
   const response = await route(context);
   const answer = (await response.json()) as { error?: string; success?: boolean };
   return { status: response.status, error: answer.error };
@@ -132,7 +140,7 @@ const LATER_RESET = { status: 503, error: 'tryLater' };
 const LATER_SETTINGS = { status: 503, error: 'Something went wrong on the server. Please try again later.' };
 
 beforeEach(() => {
-  Object.assign(server, { down: '', lost: '', refused: {}, factors: [APP], flag: true, codeUnused: true, password: 'old', done: [], mails: [], service: true });
+  Object.assign(server, { down: '', lost: '', refused: {}, factors: [APP], flag: true, codeUnused: true, password: 'old', done: [], mails: [], service: true, level: 'aal2' });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => vi.restoreAllMocks());
@@ -297,7 +305,7 @@ describe('new login password in the settings', () => {
 
 describe('signing in with a recovery code', () => {
   const signIn = (code: string) => send(confirm, '/api/auth/mfa/challenge', { code, type: code === TOTP ? 'totp' : 'recovery' });
-  const LATER = { status: 503, error: LATER_SETTINGS.error };
+  const LATER = { status: 503, error: 'api.serverError' };
 
   it('takes the factor off', async () => {
     expect((await signIn(RECOVERY)).status).toBe(200);
@@ -318,7 +326,7 @@ describe('signing in with a recovery code', () => {
 
   it('refuses a used code, and never calls missing answers a wrong code', async () => {
     server.codeUnused = false;
-    expect(await signIn(RECOVERY)).toEqual({ status: 400, error: 'This recovery code is invalid or was already used.' });
+    expect(await signIn(RECOVERY)).toEqual({ status: 400, error: 'api.mfa.recoveryInvalid' });
     expect((await signIn(TOTP)).status).toBe(200);
     server.refused = { code: 422 };
     expect(await signIn(TOTP)).toEqual({ status: 400, error: 'api.mfa.codeInvalid' });
