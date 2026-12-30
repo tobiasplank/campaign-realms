@@ -308,7 +308,7 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
 
   const describe = (row: Row) => {
     if (!row.card) return undefined;
-    return row.card.classLabel ? formatMessage(t.group.classLevel, { class: row.card.classLabel, level: row.card.level }) : formatMessage(dictionary.characters.card.level, { level: row.card.level });
+    return row.card.classLabel ? formatMessage(t.group.classLevel, { class: row.card.classLabel.replaceAll('/', '/\u200b'), level: row.card.level }) : formatMessage(dictionary.characters.card.level, { level: row.card.level });
   };
   const picture = (row: Row, className: string) => <PortraitImage portrait={row.card?.portrait ?? null} art={row.card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name: nameOf(row) })} className={className} />;
   const actionMenu = (row: Row) => {

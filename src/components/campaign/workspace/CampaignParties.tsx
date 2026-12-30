@@ -63,13 +63,13 @@ export function PartyFilter({
       type="button"
       aria-pressed={value === id}
       onClick={() => onChange(id)}
-      className={`rounded-full border px-3 py-1 text-xs transition-colors ${value === id ? 'border-line-accent bg-surface-hover text-accent' : 'border-line-subtle text-fg-secondary hover:bg-surface-hover'}`}
+      className="realm-chip"
     >
       {label}
     </button>
   );
   return (
-    <div role="group" aria-label={labels.filterLabel} className="flex flex-wrap items-center gap-2">
+    <div role="group" aria-label={labels.filterLabel} className="flex flex-wrap items-center gap-x-2">
       {chip(null, labels.filterAll)}
       {data.parties.filter((party) => !cast || party.cast === cast).map((party) => chip(party.id, data.nameOf(party.name)))}
     </div>
