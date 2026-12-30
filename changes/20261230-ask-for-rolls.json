@@ -2,8 +2,11 @@
   "parts": {
     "streams": "minor",
     "encounters": "patch",
-    "character-sheet": "major"
+    "character-sheet": "major",
+    "assistant": "patch",
+    "dashboard": "patch"
   },
   "summary": "Ask several characters for a check at once from the cockpit, find it by typing, and see who made it; an asked skill check counts the character's own traits for that skill",
-  "minClient": true
+  "minClient": true,
+  "note": "20261230-ask-for-rolls"
 }

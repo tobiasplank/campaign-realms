@@ -162,3 +162,24 @@ body:has(.realm-turn-bar) .realm-bottom-search-host {
 .realm-field-fold__body {
   padding: 0.25rem 0.75rem 0.75rem;
 }
+
+/* Short marks on a card: level, Concentration, what it uses; gold for a free cast */
+.realm-card-mark {
+  padding: 0 0.375rem;
+  border: 1px solid var(--realm-border-control);
+  border-radius: 0.375rem;
+  color: var(--realm-text-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.realm-card-mark[data-gold='true'] {
+  border-color: var(--realm-text-gold);
+  color: var(--realm-text-gold);
+  font-weight: 600;
+}
+
+.realm-action-card.realm-action-card--acts {
+  align-items: flex-start;
+  cursor: default;
+}

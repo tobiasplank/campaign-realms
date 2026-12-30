@@ -1,0 +1,28 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "encounters",
+  "title": {
+    "en": "Find what you can do in a fight",
+    "de": "Im Kampf schneller finden, was geht"
+  },
+  "points": [
+    {
+      "en": "In a fight, attacks, spells, actions and checks now have a tab each, and one search finds them all.",
+      "de": "Im Kampf haben Angriffe, Zauber, Aktionen und Checks jetzt eigene Reiter, und eine Suche findet alles."
+    },
+    {
+      "en": "“Now” holds what you can use right away. “Later” holds what only fits another moment.",
+      "de": "Unter „Jetzt“ steht, was du sofort nutzen kannst, unter „Später“, was erst in einem anderen Moment passt."
+    },
+    {
+      "en": "You can look at everything before your turn and keep an action with its target for it.",
+      "de": "Du kannst schon vor deinem Zug alles ansehen und dir eine Aktion mit Ziel dafür vormerken."
+    },
+    {
+      "en": "Under “Read up” the app explains your weapons and the terms of the rules with your own numbers.",
+      "de": "Unter „Nachlesen“ erklärt dir die App deine Waffen und die Begriffe der Regeln mit deinen eigenen Werten."
+    }
+  ],
+  "art": "event-combat"
+}
