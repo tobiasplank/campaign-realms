@@ -3,6 +3,8 @@ import type { texts as english } from '../en/server';
 
 export const texts: typeof english = {
   nav: {
+    overview: "Übersicht",
+    places: "Bereiche",
     brand: "Campaign Realms",
     home: "Startseite",
     login: "Anmelden",
@@ -24,7 +26,7 @@ export const texts: typeof english = {
   },
   legal: {
     imprintTitle: "Impressum",
-    privacyTitle: "Datenschutzerklärung",
+    privacyTitle: "Datenschutz\u00ADerklärung",
     imprintOperator: "Angaben gemäß § 5 DDG",
     imprintVersion: "Version",
     imprintEditorial: "Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV",
@@ -32,6 +34,7 @@ export const texts: typeof english = {
     privacyControllerText: "Verantwortlich für die Verarbeitung personenbezogener Daten in Campaign Realms:",
     phone: "Telefon",
     email: "E-Mail",
+    contents: "Inhalt",
     updated: "Stand: {date}",
     contactMissing: "Die Kontaktdaten des Betreibers sind noch nicht eingerichtet (LEGAL_NAME und LEGAL_EMAIL in der Server-Umgebung).",
   },
@@ -761,7 +764,7 @@ export const texts: typeof english = {
       campaigns: "Alle Kampagnen",
       campaignsHint: "Und deine Charaktere",
       catalog: "Eigene Inhalte",
-      catalogHint: "Dein Katalog für alle Kampagnen",
+      catalogHint: "Aus allen deinen Kampagnen",
       news: "Neues",
       newsHint: "Was sich geändert hat, Versionen",
       newsMark: "neu",
@@ -881,7 +884,7 @@ export const texts: typeof english = {
     passwordChanged: {
       heading: "Dein Passwort wurde geändert",
       text: "Das Login-Passwort deines Campaign-Realms-Kontos ({email}) wurde soeben geändert. Dein Tresor-Passwort bleibt davon unberührt.",
-      more: "Warst du das nicht? Setze dein Passwort sofort über „Passwort vergessen“ zurück und melde dich bei deinem DM.",
+      more: "Warst du das nicht? Setze dein Passwort sofort über „Passwort vergessen“ zurück und schreib uns über das Impressum.",
       footer: "Du bekommst diese E-Mail, weil sich das Passwort deines Kontos geändert hat.",
     },
   },

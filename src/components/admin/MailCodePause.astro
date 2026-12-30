@@ -5,8 +5,6 @@
  */
 import Alert from '../base/Alert.astro';
 import Button from '../base/Button.astro';
-import Card from '../base/Card.astro';
-import Heading from '../base/Heading.astro';
 import CodeField from '../base/CodeField.astro';
 import { messagesAttribute } from '../../lib/ui/pageMessages';
 
@@ -17,15 +15,13 @@ interface Props {
 const { until } = Astro.props;
 const { t, locale } = Astro.locals;
 const at = until && new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Berlin' }).format(new Date(until));
-const texts = messagesAttribute({ failed: t('admin.messages.networkError') });
+const texts = messagesAttribute({ failed: t('admin.messages.settingsError') });
 ---
 
-<Card variant="default" padding="lg">
-  <form id="mail-codes-form" class="space-y-4" data-messages={texts} data-action={until ? 'end' : 'start'}>
-    <div class="space-y-1">
-      <Heading tagName="h2" tagSize="h3" variant="gold">{t('admin.mailCodes.heading')}</Heading>
-      <p class="text-xs text-fg-muted font-sans">{t('admin.mailCodes.description')}</p>
-    </div>
+<section class="mt-8 max-w-2xl">
+  <h2 class="mb-2 font-serif text-2xl text-heading">{t('admin.mailCodes.heading')}</h2>
+  <form id="mail-codes-form" class="realm-surface space-y-4 px-4 py-4" data-messages={texts} data-action={until ? 'end' : 'start'}>
+    <p class="text-sm text-fg-secondary">{t('admin.mailCodes.description')}</p>
     <Alert id="mail-codes-alert" hidden />
     {at ? (
       <Alert tone="warning">{t('admin.mailCodes.paused', { time: at })}</Alert>
@@ -34,13 +30,11 @@ const texts = messagesAttribute({ failed: t('admin.messages.networkError') });
         <CodeField id="mail-codes-code" shape="app" label={t('admin.mailCodes.codeLabel')} required />
       </div>
     )}
-    <div class="flex justify-end">
-      <Button type="submit" variant={until ? 'primary' : 'danger'} size="md" id="mail-codes-btn">
-        <span>{t(until ? 'admin.mailCodes.end' : 'admin.mailCodes.start')}</span>
-      </Button>
-    </div>
+    <Button type="submit" variant={until ? 'secondary' : 'danger'} size="md" id="mail-codes-btn">
+      <span>{t(until ? 'admin.mailCodes.end' : 'admin.mailCodes.start')}</span>
+    </Button>
   </form>
-</Card>
+</section>
 
 <script>
   import { apiFetch } from '../../lib/api/request';

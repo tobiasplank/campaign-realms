@@ -251,6 +251,7 @@ export const PARTS = {
       'src/lib/catalog/',
       'src/pages/api/catalog/',
       'src/pages/catalog.astro',
+      'src/styles/catalog.css',
       `${CAMPAIGN}/content/`,
       `${CAMPAIGN_API}/content/`,
       `${CAMPAIGN_API}/unlock-recipients.ts`,
@@ -396,6 +397,7 @@ export const PARTS = {
     nameKey: 'versions.parts.srd-content',
     paths: [
       'src/components/admin/AdminSrdContent.tsx',
+      'src/components/admin/SrdEntryEditor.tsx',
       'src/data/srd/',
       'src/data/srd-pictures/',
       'src/data/trinkets.json',
@@ -439,6 +441,7 @@ export const PARTS = {
     nameKey: 'versions.parts.accounts',
     paths: [
       'src/components/admin/',
+      'src/lib/admin/',
       'src/components/auth/',
       'src/data/common-passwords.json',
       'src/components/feedback/',
@@ -524,6 +527,7 @@ export const PARTS = {
       'src/lib/campaign/assistantGuide.ts',
       'src/lib/textImport/',
       'src/pages/assistant.astro',
+      'src/styles/assistant.css',
       `${CAMPAIGN_API}/assistant.ts`,
     ],
   },

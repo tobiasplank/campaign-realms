@@ -5,30 +5,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="supported-color-schemes" content="dark">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
 <title>Passwort zurücksetzen</title>
+<style>
+:root{color-scheme:light dark;supported-color-schemes:light dark}
+@media (prefers-color-scheme:dark){
+.t-ground{color:#0c140b!important}
+.g-ground{background-color:#0c140b!important}
+.t-card{color:#1c231a!important}
+.g-card{background-color:#1c231a!important}
+.t-code{color:#2a3025!important}
+.g-code{background-color:#2a3025!important}
+.t-ink{color:#f2eadb!important}
+.g-ink{background-color:#f2eadb!important}
+.t-soft{color:#bdc8bc!important}
+.g-soft{background-color:#bdc8bc!important}
+.t-gold{color:#e2b55c!important}
+.g-gold{background-color:#e2b55c!important}
+.t-action{color:#9fcb8c!important}
+.g-action{background-color:#9fcb8c!important}
+}
+[data-ogsc] .t-ground{color:#0c140b!important}
+[data-ogsc] .g-ground{background-color:#0c140b!important}
+[data-ogsc] .t-card{color:#1c231a!important}
+[data-ogsc] .g-card{background-color:#1c231a!important}
+[data-ogsc] .t-code{color:#2a3025!important}
+[data-ogsc] .g-code{background-color:#2a3025!important}
+[data-ogsc] .t-ink{color:#f2eadb!important}
+[data-ogsc] .g-ink{background-color:#f2eadb!important}
+[data-ogsc] .t-soft{color:#bdc8bc!important}
+[data-ogsc] .g-soft{background-color:#bdc8bc!important}
+[data-ogsc] .t-gold{color:#e2b55c!important}
+[data-ogsc] .g-gold{background-color:#e2b55c!important}
+[data-ogsc] .t-action{color:#9fcb8c!important}
+[data-ogsc] .g-action{background-color:#9fcb8c!important}
+</style>
 </head>
-<body bgcolor="#090d10" style="margin:0;padding:0;background-color:#090d10;">
+<body class="g-ground" bgcolor="#f2efdc" style="margin:0;padding:0;background-color:#f2efdc;">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Jemand hat für dein Campaign-Realms-Konto ein neues Login-Passwort angefordert.</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#090d10" style="background-color:#090d10;"><tr><td align="center" style="padding:32px 12px;">
+<table class="g-ground" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f2efdc" style="background-color:#f2efdc;"><tr><td align="center" style="padding:28px 12px 40px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
-<tr><td align="center" style="padding:0 0 18px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<tr><td align="center" style="padding:0 0 20px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
 <td style="padding:0 10px 0 0;"><img src="https://campaign-realms.eu/mail-seal.png" width="40" height="40" alt="" style="display:block;border:0;"></td>
-<td style="font-family:Alegreya, 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;font-size:24px;font-weight:700;color:#74c69d;">Campaign Realms</td>
+<td class="t-ink" style="font-family:'EB Garamond', Garamond, Georgia, 'Times New Roman', serif;font-size:21px;font-weight:700;color:#172616;">Campaign Realms</td>
 </tr></table></td></tr>
-<tr><td bgcolor="#0f1722" style="background-color:#0f1722;border:1px solid #29343f;border-top:3px solid #c5a059;border-radius:14px;padding:32px 28px;">
-<h1 style="margin:0 0 14px;font-family:'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;font-size:24px;font-weight:700;line-height:1.3;color:#f8fafc;">Passwort zurücksetzen</h1>
-<table role="presentation" width="72" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;"><tr><td height="2" bgcolor="#c5a059" style="height:2px;line-height:2px;font-size:0;background-color:#c5a059;">&nbsp;</td></tr></table>
-<p style="margin:0 0 16px;font-family:Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;line-height:1.6;color:#d2ddd5;">Jemand hat für dein Campaign-Realms-Konto ein neues Login-Passwort angefordert.</p>
-<p style="margin:0 0 16px;font-family:Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;line-height:1.6;color:#d2ddd5;">Dein Tresor-Passwort bleibt unverändert. Der Link ist 24 Stunden gültig.</p>
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;"><tr><td bgcolor="#2d6a4f" style="background-color:#2d6a4f;border:1px solid #40916c;border-radius:10px;">
-<a href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=recovery" style="display:inline-block;padding:13px 26px;font-family:Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;font-weight:600;line-height:1.3;color:#f8fafc;text-decoration:none;">Neues Passwort festlegen</a>
+<tr><td class="g-card" bgcolor="#e3e1ce" style="background-color:#e3e1ce;border-radius:12px;padding:26px 22px;">
+<h1 class="t-ink" style="margin:0 0 12px;font-family:'EB Garamond', Garamond, Georgia, 'Times New Roman', serif;font-size:24px;font-weight:700;line-height:1.25;color:#172616;">Passwort zurücksetzen</h1>
+<table role="presentation" width="72" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px;"><tr><td class="g-gold" height="2" bgcolor="#7c500e" style="height:2px;line-height:2px;font-size:0;background-color:#7c500e;">&nbsp;</td></tr></table>
+<p class="t-ink" style="margin:0 0 16px;font-family:'Alegreya Sans', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;line-height:1.55;color:#172616;">Jemand hat für dein Campaign-Realms-Konto ein neues Login-Passwort angefordert.</p>
+<p class="t-ink" style="margin:0 0 16px;font-family:'Alegreya Sans', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;line-height:1.55;color:#172616;">Dein Tresor-Passwort bleibt unverändert. Der Link ist 24 Stunden gültig.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 20px;"><tr><td bgcolor="#2c582b" style="background-color:#2c582b;border-radius:9px;">
+<a href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=recovery" style="display:inline-block;padding:14px 24px;font-family:'Alegreya Sans', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;font-weight:700;line-height:1.3;color:#fbf4e2;text-decoration:none;">Neues Passwort festlegen</a>
 </td></tr></table>
-<p style="margin:0 0 6px;font-family:Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;line-height:1.5;color:#a8b9ad;">Falls der Button nicht funktioniert, öffne diesen Link:</p>
-<p style="margin:0;font-family:Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;line-height:1.5;word-break:break-all;"><a href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=recovery" style="color:#74c69d;">{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=recovery</a></p>
+<p class="t-soft" style="margin:0 0 4px;font-family:'Alegreya Sans', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;line-height:1.5;color:#3a4e37;">Falls der Button nicht funktioniert, öffne diesen Link:</p>
+<p style="margin:0;font-family:'Alegreya Sans', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;line-height:1.5;word-break:break-all;"><a class="t-action" href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=recovery" style="color:#2f5f2c;">{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=recovery</a></p>
 </td></tr>
-<tr><td align="center" style="padding:20px 24px 0;font-family:Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;line-height:1.6;color:#a8b9ad;">Wenn du das nicht warst, kannst du diese E-Mail ignorieren.</td></tr>
+<tr><td class="t-soft" align="center" style="padding:20px 24px 0;font-family:'Alegreya Sans', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;line-height:1.5;color:#3a4e37;">Wenn du das nicht warst, kannst du diese E-Mail ignorieren.</td></tr>
 </table>
 </td></tr></table>
 </body>
@@ -39,30 +72,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="supported-color-schemes" content="dark">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
 <title>Reset your password</title>
+<style>
+:root{color-scheme:light dark;supported-color-schemes:light dark}
+@media (prefers-color-scheme:dark){
+.t-ground{color:#0c140b!important}
+.g-ground{background-color:#0c140b!important}
+.t-card{color:#1c231a!important}
+.g-card{background-color:#1c231a!important}
+.t-code{color:#2a3025!important}
+.g-code{background-color:#2a3025!important}
+.t-ink{color:#f2eadb!important}
+.g-ink{background-color:#f2eadb!important}
+.t-soft{color:#bdc8bc!important}
+.g-soft{background-color:#bdc8bc!important}
+.t-gold{color:#e2b55c!important}
+.g-gold{background-color:#e2b55c!important}
+.t-action{color:#9fcb8c!important}
+.g-action{background-color:#9fcb8c!important}
+}
+[data-ogsc] .t-ground{color:#0c140b!important}
+[data-ogsc] .g-ground{background-color:#0c140b!important}
+[data-ogsc] .t-card{color:#1c231a!important}
+[data-ogsc] .g-card{background-color:#1c231a!important}
+[data-ogsc] .t-code{color:#2a3025!important}
+[data-ogsc] .g-code{background-color:#2a3025!important}
+[data-ogsc] .t-ink{color:#f2eadb!important}
+[data-ogsc] .g-ink{background-color:#f2eadb!important}
+[data-ogsc] .t-soft{color:#bdc8bc!important}
+[data-ogsc] .g-soft{background-color:#bdc8bc!important}
+[data-ogsc] .t-gold{color:#e2b55c!important}
+[data-ogsc] .g-gold{background-color:#e2b55c!important}
+[data-ogsc] .t-action{color:#9fcb8c!important}
+[data-ogsc] .g-action{background-color:#9fcb8c!important}
+</style>
 </head>
-<body bgcolor="#090d10" style="margin:0;padding:0;background-color:#090d10;">
+<body class="g-ground" bgcolor="#f2efdc" style="margin:0;padding:0;background-color:#f2efdc;">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Someone requested a new login password for your Campaign Realms account.</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#090d10" style="background-color:#090d10;"><tr><td align="center" style="padding:32px 12px;">
+<table class="g-ground" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f2efdc" style="background-color:#f2efdc;"><tr><td align="center" style="padding:28px 12px 40px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
-<tr><td align="center" style="padding:0 0 18px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<tr><td align="center" style="padding:0 0 20px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
 <td style="padding:0 10px 0 0;"><img src="https://campaign-realms.eu/mail-seal.png" width="40" height="40" alt="" style="display:block;border:0;"></td>
-<td style="font-family:Alegreya, 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;font-size:24px;font-weight:700;color:#74c69d;">Campaign Realms</td>
+<td class="t-ink" style="font-family:'EB Garamond', Garamond, Georgia, 'Times New Roman', serif;font-size:21px;font-weight:700;color:#172616;">Campaign Realms</td>
 </tr></table></td></tr>
-<tr><td bgcolor="#0f1722" style="background-color:#0f1722;border:1px solid #29343f;border-top:3px solid #c5a059;border-radius:14px;padding:32px 28px;">
-<h1 style="margin:0 0 14px;font-family:'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;font-size:24px;font-weight:700;line-height:1.3;color:#f8fafc;">Reset your password</h1>
-<table role="presentation" width="72" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;"><tr><td height="2" bgcolor="#c5a059" style="height:2px;line-height:2px;font-size:0;background-color:#c5a059;">&nbsp;</td></tr></table>
-<p style="margin:0 0 16px;font-family:Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;line-height:1.6;color:#d2ddd5;">Someone requested a new login password for your Campaign Realms account.</p>
-<p style="margin:0 0 16px;font-family:Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;line-height:1.6;color:#d2ddd5;">Your vault password stays the same. The link is valid for 24 hours.</p>
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;"><tr><td bgcolor="#2d6a4f" style="background-color:#2d6a4f;border:1px solid #40916c;border-radius:10px;">
-<a href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=recovery" style="display:inline-block;padding:13px 26px;font-family:Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;font-weight:600;line-height:1.3;color:#f8fafc;text-decoration:none;">Set a new password</a>
+<tr><td class="g-card" bgcolor="#e3e1ce" style="background-color:#e3e1ce;border-radius:12px;padding:26px 22px;">
+<h1 class="t-ink" style="margin:0 0 12px;font-family:'EB Garamond', Garamond, Georgia, 'Times New Roman', serif;font-size:24px;font-weight:700;line-height:1.25;color:#172616;">Reset your password</h1>
+<table role="presentation" width="72" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px;"><tr><td class="g-gold" height="2" bgcolor="#7c500e" style="height:2px;line-height:2px;font-size:0;background-color:#7c500e;">&nbsp;</td></tr></table>
+<p class="t-ink" style="margin:0 0 16px;font-family:'Alegreya Sans', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;line-height:1.55;color:#172616;">Someone requested a new login password for your Campaign Realms account.</p>
+<p class="t-ink" style="margin:0 0 16px;font-family:'Alegreya Sans', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;line-height:1.55;color:#172616;">Your vault password stays the same. The link is valid for 24 hours.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 20px;"><tr><td bgcolor="#2c582b" style="background-color:#2c582b;border-radius:9px;">
+<a href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=recovery" style="display:inline-block;padding:14px 24px;font-family:'Alegreya Sans', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;font-weight:700;line-height:1.3;color:#fbf4e2;text-decoration:none;">Set a new password</a>
 </td></tr></table>
-<p style="margin:0 0 6px;font-family:Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;line-height:1.5;color:#a8b9ad;">If the button does not work, open this link:</p>
-<p style="margin:0;font-family:Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;line-height:1.5;word-break:break-all;"><a href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=recovery" style="color:#74c69d;">{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=recovery</a></p>
+<p class="t-soft" style="margin:0 0 4px;font-family:'Alegreya Sans', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;line-height:1.5;color:#3a4e37;">If the button does not work, open this link:</p>
+<p style="margin:0;font-family:'Alegreya Sans', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;line-height:1.5;word-break:break-all;"><a class="t-action" href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=recovery" style="color:#2f5f2c;">{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=recovery</a></p>
 </td></tr>
-<tr><td align="center" style="padding:20px 24px 0;font-family:Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;line-height:1.6;color:#a8b9ad;">If this was not you, you can ignore this email.</td></tr>
+<tr><td class="t-soft" align="center" style="padding:20px 24px 0;font-family:'Alegreya Sans', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;line-height:1.5;color:#3a4e37;">If this was not you, you can ignore this email.</td></tr>
 </table>
 </td></tr></table>
 </body>

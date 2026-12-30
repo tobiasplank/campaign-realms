@@ -13,7 +13,7 @@
 }
 
 .realm-term:focus-visible {
-  outline: 2px solid var(--realm-focus-ring);
+  outline: 2px solid var(--realm-border-accent-strong);
   outline-offset: 2px;
 }
 
@@ -69,7 +69,7 @@
 
 .realm-reading__item:focus-visible,
 .realm-check:focus-visible {
-  outline: 2px solid var(--realm-focus-ring);
+  outline: 2px solid var(--realm-border-accent-strong);
   outline-offset: 2px;
 }
 

@@ -46,7 +46,8 @@ const SHARED_WORDS = new Set(
    owner co dm session sessions
    alpha beta build
    english deutsch
-   roadmap one shots edda marn`
+   roadmap one shots edda marn
+   admin limits`
     .split(/\s+/)
     .filter(Boolean),
 );

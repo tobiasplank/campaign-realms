@@ -141,6 +141,7 @@ export const ICON_MANIFEST = {
   prone: 'realm:prone',
   package: 'lucide:package',
   settings: 'lucide:settings',
+  compass: 'lucide:compass',
   bell: 'lucide:bell',
   'bell-off': 'lucide:bell-off',
   mail: 'lucide:mail',
@@ -192,6 +193,7 @@ export const ICON_MANIFEST = {
   'hard-drive': 'lucide:hard-drive',
   layers: 'lucide:layers',
   folder: 'lucide:folder',
+  filter: 'lucide:list-filter',
   palette: 'lucide:palette',
   type: 'lucide:type',
   sun: 'lucide:sun',
@@ -250,4 +252,4 @@ export const ICON_MANIFEST = {
 /** Only on the maps page (src/components/maps/) */
 export const MAP_ICONS = ['bring-to-front', 'brush', 'door', 'eraser', 'grid-lines', 'lasso', 'mask', 'pointer', 'prone', 'redo', 'room', 'route', 'ruler', 'send-to-back', 'wall', 'waves'];
 /** Only in what the server renders (.astro), never in an island */
-export const SERVER_ICONS = ['emblem-map', 'emblem-shield', 'layout-dashboard', 'log-in', 'mail-check', 'palette', 'provider-discord', 'provider-github', 'provider-google'];
+export const SERVER_ICONS = ['compass', 'emblem-map', 'emblem-shield', 'layout-dashboard', 'log-in', 'mail-check', 'palette', 'provider-discord', 'provider-github', 'provider-google'];

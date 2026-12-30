@@ -1,6 +1,8 @@
 /** English texts of what only the server writes: pages without islands, answers, mails (the typed source, see ../en.ts). */
 export const texts = {
   nav: {
+    overview: "Overview",
+    places: "Places",
     brand: "Campaign Realms",
     home: "Home",
     login: "Sign in",
@@ -30,6 +32,7 @@ export const texts = {
     privacyControllerText: "Responsible for processing personal data in Campaign Realms:",
     phone: "Phone",
     email: "Email",
+    contents: "Contents",
     updated: "Last updated: {date}",
     contactMissing: "The operator's contact details are not configured yet (LEGAL_NAME and LEGAL_EMAIL in the server environment).",
   },
@@ -759,7 +762,7 @@ export const texts = {
       campaigns: "All campaigns",
       campaignsHint: "And your characters",
       catalog: "Your content",
-      catalogHint: "Your catalog for all campaigns",
+      catalogHint: "From all your campaigns",
       news: "What's new",
       newsHint: "What changed, versions",
       newsMark: "new",
@@ -879,7 +882,7 @@ export const texts = {
     passwordChanged: {
       heading: "Your password has been changed",
       text: "The login password of your Campaign Realms account ({email}) was just changed. Your vault password is not affected.",
-      more: "Was this not you? Reset your password right away with \"Forgot password\" and tell your game master.",
+      more: "Was this not you? Reset your password right away with \"Forgot password\" and write to us through the imprint.",
       footer: "You get this email because the password of your account changed.",
     },
   },
