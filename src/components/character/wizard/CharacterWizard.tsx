@@ -349,9 +349,21 @@ export function Editor({
   useEffect(() => {
     if (editing || forPlayer || !dirty || blocked.current) return;
     setSaveState((state) => (state.kind === 'saving' ? state : { kind: 'pending' }));
-    const wait = Math.max(AUTOSAVE_INTERVAL_MS - (Date.now() - lastSaveAt.current), 300);
-    const timer = window.setTimeout(() => void runSave(), wait);
-    return () => window.clearTimeout(timer);
+    let timer = 0;
+    let gone = false;
+    const waitFor = () => Math.max(AUTOSAVE_INTERVAL_MS - (Date.now() - lastSaveAt.current), 300);
+    const save = async () => {
+      // A save on its way does not hold this change: it gets one of its own afterwards
+      if (saving.current) {
+        await saving.current;
+        if (!gone) timer = window.setTimeout(() => void save(), waitFor());
+      } else void runSave();
+    };
+    timer = window.setTimeout(() => void save(), waitFor());
+    return () => {
+      gone = true;
+      window.clearTimeout(timer);
+    };
   }, [data, dirty, runSave, editing, forPlayer]);
 
   const stepProps: StepProps = { data, update, content, resolved, labels, t, dictionary, pictures, playerOnly: forPlayer?.playerOnly };

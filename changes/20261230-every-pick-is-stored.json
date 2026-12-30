@@ -1,0 +1,7 @@
+{
+  "parts": {
+    "character-wizard": "patch",
+    "character-sheet": "patch"
+  },
+  "summary": "Store every pick of a new character, also when two follow each other within a second"
+}
