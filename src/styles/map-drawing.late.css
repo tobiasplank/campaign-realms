@@ -133,13 +133,14 @@
 }
 
 /* The running fight stays one step away, but doesn't lie across the drawing */
-body:has(.realm-draw) .realm-fight-pill {
-  gap: 0.375rem;
-  padding: 0.25rem 0.25rem 0.25rem 0.75rem;
-}
+@media (max-width: 68.74rem) {
+  body:has(.realm-draw) .realm-live:not([data-stress]) {
+    width: auto;
+  }
 
-body:has(.realm-draw) .realm-fight-pill:not([data-stress]) > div {
-  display: none;
+  body:has(.realm-draw) .realm-live:not([data-stress]) .realm-live__go {
+    display: none;
+  }
 }
 
 /* A drag that starts beside a button marks no words */

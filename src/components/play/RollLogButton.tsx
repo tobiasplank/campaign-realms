@@ -1,21 +1,24 @@
 /**
- * Hexagonal button at the bottom left that opens the latest rolls of the
+ * The dice: a button that opens the latest rolls of the
  * signed-in user, plus a dice tray for free rolls: clicked dice stack into
  * an editable formula that is rolled with "Roll". The list lives on
  * this device only (src/lib/play/rollLog.ts), so it works with and without
  * a campaign. On the fight page (S3) free rolls also go to `onRoll`, which
  * sends them to the fight; DM roles may roll hidden. On campaign pages it
- * sits beside the navigation (`.realm-workspace` rules in global.css).
+ * stands in the header, on phones in the head of the chat (dicePlace.ts); on
+ * other pages it is a hexagon at the bottom left.
  */
 import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import FloatingActionButton from '../base/FloatingActionButton';
+import Icon from '../base/Icon';
 import { later } from '../base/Later';
 import { whenIdle } from '../../lib/ui/whenIdle';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/characters';
 import type { TranslationDictionary } from '../../i18n/en';
+import { useDicePlace } from './dicePlace';
 import type { RollEntry } from '../../lib/play/rollLog';
-import { formatMessage } from '../../lib/ui/format';
 import '../../styles/play.css';
 import '../../styles/campaign.css';
 
@@ -30,9 +33,11 @@ interface RollLogButtonProps {
   onRoll?: (entry: RollEntry, hidden: boolean) => void;
   /** DM roles in the fight: offer a hidden roll */
   hiddenRolls?: boolean;
+  /** The dice of every campaign page: they step back where the page has its own */
+  general?: boolean;
 }
 
-export default function RollLogButton({ userId, lang, dictionary: given, onRoll, hiddenRolls = false }: RollLogButtonProps) {
+export default function RollLogButton({ userId, lang, dictionary: given, onRoll, hiddenRolls = false, general = false }: RollLogButtonProps) {
   const dictionary = given ?? getTranslations(lang);
   const t = dictionary.characters.rolls;
   const [open, setOpen] = useState(false);
@@ -40,6 +45,7 @@ export default function RollLogButton({ userId, lang, dictionary: given, onRoll,
   const [hidden, setHidden] = useState(false);
   const panelId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const { place, taken } = useDicePlace(general);
 
   // The panel is there before the first click
   useEffect(() => whenIdle(RollLogPanel.preload), []);
@@ -56,32 +62,38 @@ export default function RollLogButton({ userId, lang, dictionary: given, onRoll,
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
+  if (taken || (general && !place)) return null;
+  const panel = open && (
+    <RollLogPanel
+      id={panelId}
+      userId={userId}
+      lang={lang}
+      dictionary={dictionary}
+      formula={formula}
+      onFormula={setFormula}
+      hidden={hidden}
+      onHidden={setHidden}
+      onClose={() => setOpen(false)}
+      onRoll={onRoll}
+      hiddenRolls={hiddenRolls}
+    />
+  );
+  const button = { 'aria-expanded': open, 'aria-controls': open ? panelId : undefined, onClick: () => setOpen((value) => !value) };
+  if (place) {
+    return createPortal(
+      <div className="realm-dice">
+        <button ref={buttonRef} type="button" className="realm-btn realm-btn--icon" aria-label={open ? t.close : t.open} title={t.open} {...button}>
+          <Icon name="dices" />
+        </button>
+        {panel && <div className="realm-dice__panel">{panel}</div>}
+      </div>,
+      place,
+    );
+  }
   return (
     <div className="realm-roll-log-anchor fixed left-5 z-40 flex flex-col items-start gap-3 print:hidden">
-      {open && (
-        <RollLogPanel
-          id={panelId}
-          userId={userId}
-          lang={lang}
-          dictionary={dictionary}
-          formula={formula}
-          onFormula={setFormula}
-          hidden={hidden}
-          onHidden={setHidden}
-          onClose={() => setOpen(false)}
-          onRoll={onRoll}
-          hiddenRolls={hiddenRolls}
-        />
-      )}
-      <FloatingActionButton
-        ref={buttonRef}
-        icon={open ? 'close' : 'dices'}
-        label={open ? t.close : formatMessage(t.open, {})}
-        title={t.open}
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        onClick={() => setOpen((value) => !value)}
-      />
+      {panel}
+      <FloatingActionButton ref={buttonRef} icon={open ? 'close' : 'dices'} label={open ? t.close : t.open} title={t.open} {...button} />
     </div>
   );
 }

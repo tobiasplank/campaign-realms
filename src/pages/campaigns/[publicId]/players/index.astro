@@ -10,6 +10,7 @@ import CampaignAreaLayout from '../../../../layouts/CampaignAreaLayout.astro';
 import ModuleHeader from '../../../../components/campaign/workspace/ModuleHeader.astro';
 import PlayerManagement from '../../../../components/campaign/players/PlayerManagement';
 import { DEFAULT_CAMPAIGN_MODULES } from '../../../../lib/campaign/modules';
+import { playersArea } from '../../../../lib/campaign/navigation';
 import { memberPage } from '../../../../lib/campaignContent/pages';
 import { canBringCharacters, isCampaignDm } from '../../../../lib/rbac';
 import Unread from '../../../../components/base/Unread.astro';
@@ -27,9 +28,9 @@ const isDm = isCampaignDm(page.role);
 const [players, rulesFiles] = await Promise.all([pageRead(Astro, () => loadCampaignPlayers(page.supabase, campaign.id)), pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS)]);
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('players.pageTitle')}`} current="players" width="wide">
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('players.pageTitle')}`} current={playersArea(Astro.url.searchParams.get('tab'))} width="wide">
   <div class="space-y-6">
-    <ModuleHeader area="players" title={t('players.heading')} intro={t(isDm ? 'players.intro' : 'players.introPlayer')} />
+    <ModuleHeader area="characters" title={t('players.heading')} intro={t(isDm ? 'players.intro' : 'players.introPlayer')} />
     {players ? <PlayerManagement
       client:only="react"
       lang={locale}

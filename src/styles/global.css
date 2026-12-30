@@ -1719,6 +1719,11 @@ body {
   max-width: 100rem;
 }
 
+/* The bar above begins where the page does */
+body:has(.realm-wizard-main--wide) .realm-navbar > div {
+  max-width: 100rem;
+}
+
 /* Default artwork (phase 6, base/Artwork.tsx). The paintings are neutral;
    `data-tint` (opaque images only) lays the theme accent over them */
 .realm-art {

@@ -56,10 +56,11 @@ describe('signing out', () => {
     const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((file) => /\.(astro|tsx?)$/.test(file) && !file.includes('__tests__') && !others.includes(file));
     const buttons = files.map((file) => ({ file, text: readFileSync(join(src, file), 'utf8') })).filter(({ text }) => text.includes('auth/logout'));
     expect(buttons.length).toBeGreaterThanOrEqual(3);
-    // Each is a plain form, and its own part watches it
+    // Each is a plain form, and its own part watches it, account menus with everything else they do
+    expect(readFileSync(join(src, 'lib/ui/accountActions.ts'), 'utf8')).toMatch(/export function startAccountActions\(\): void \{\n {2}watchSignOut\(\);/);
     for (const { file, text } of buttons) {
       expect([file, text.split('auth/logout').length - 1]).toEqual([file, text.split('<form action="/api/auth/logout" method="POST"').length - 1]);
-      expect([file, text.includes('watchSignOut();')]).toEqual([file, true]);
+      expect([file, /(watchSignOut|startAccountActions)\(\);/.test(text)]).toEqual([file, true]);
     }
   });
 });

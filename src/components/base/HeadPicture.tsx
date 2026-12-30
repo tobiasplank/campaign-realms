@@ -6,7 +6,9 @@
  * `realm-on-picture`.
  *
  * Every screen loads what it can show: a phone the square cut around the
- * motif, a wide screen up to 3840px. A slot without a painting draws nothing.
+ * motif, a wide screen up to 3840px. A page with a picture of its own (a
+ * portrait) marks it with `data-head-picture`, and the header lies upon it as
+ * upon this one (campaign-head.css). A slot without a painting draws nothing.
  */
 import { artFor, artPhoneSrcSet, artSrcSet, artUrl, type ArtId } from '../../lib/art';
 import '../../styles/head-picture.css';
@@ -26,7 +28,7 @@ export default function HeadPicture({ id, tall = false }: Props) {
   const phone = artPhoneSrcSet(id);
   const sizes = tall ? SIZES.tall : SIZES.low;
   return (
-    <div className="realm-head-picture" data-tall={tall || undefined} aria-hidden="true">
+    <div className="realm-head-picture" data-head-picture data-tall={tall || undefined} aria-hidden="true">
       <picture>
         {phone && <source media="(max-width: 480px)" type="image/avif" srcSet={phone} sizes={tall ? 'max(100vw, 430px)' : '100vw'} />}
         <source type="image/avif" srcSet={artSrcSet(id, 'avif')} sizes={sizes} />

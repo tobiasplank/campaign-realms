@@ -43,7 +43,7 @@ export const texts = {
     fromNow: "Counted from now.",
     savePlan: "Save",
     invalidPlannedEnd: "The planned end must lie in the future and at most 24 hours after the start.",
-    clock: { played: "Played so far", leftHours: "{hours}:{minutes} h left", leftMinutes: "{minutes} min left", over: "End reached", time: "Time of day", hours: "{hours}:{minutes} h", now: "{time}", show: "Show time played and time of day", hide: "Hide time played and time of day" },
+    clock: { headHours: "{hours} h {minutes} min left", headMinutes: "{minutes} min left", playedShort: "{time} played", playedHours: "{hours} h {minutes} min", minutes: "{minutes} min", played: "Played so far", leftHours: "{hours}:{minutes} h left", leftMinutes: "{minutes} min left", over: "End reached", time: "Time of day", hours: "{hours}:{minutes} h", now: "{time}", show: "Show time played and time of day", hide: "Hide time played and time of day" },
     barLabel: "Time left in the session",
     overdue: "Planned end reached ({time})",
     overdueToast: "The planned end of the session is reached.",
@@ -286,11 +286,11 @@ export const texts = {
   },
   dmWorkspace: {
     sidebar: {
-      title: "Session cockpit",
-      collapse: "Collapse cockpit",
-      expand: "Expand cockpit",
-      views: "Cockpit view",
-      viewChat: "Chat & rolls",
+      title: "At the table",
+      collapse: "Collapse \"At the table\"",
+      expand: "Open \"At the table\"",
+      views: "Chat or notes",
+      viewChat: "Chat and rolls",
       viewNotes: "Notes",
       tabs: {
         rolls: "Rolls only",

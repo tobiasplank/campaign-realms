@@ -2,14 +2,14 @@
  * The versioned parts of the application (plan
  * 20261221_plan_next_stage/01_versioning.md, section 2): what they are called
  * and which files belong to them. The pull request check reads this list to
- * find the parts a change touches; a campaign module or ribbon area without a
+ * find the parts a change touches; a campaign module without a
  * part fails `pnpm check`.
  *
  * The longest matching path decides, so a file or folder inside another
  * part's folder can be listed on its own. Paths ending with `/` are folders.
  * Only types are imported: the build scripts load this file with Node.
  */
-import type { CampaignModuleId, RibbonArea } from '../campaign/modules';
+import type { CampaignModuleId } from '../campaign/modules';
 
 /** Members see modules, areas and characters; core and tools only appear in the admin console (decision D9) */
 export const PART_GROUPS = ['modules', 'areas', 'characters', 'core', 'tools'] as const;
@@ -109,7 +109,7 @@ export const PARTS = {
   presentation: {
     group: 'modules',
     nameKey: 'versions.parts.presentation',
-    paths: ['src/components/presentation/', 'src/lib/presentation/', 'src/styles/materials.css', 'src/styles/table.css', 'src/styles/table.late.css', `${CAMPAIGN}/table.astro`, `${CAMPAIGN}/pictures.astro`, `${CAMPAIGN_API}/table-viewers.ts`, `${CAMPAIGN_API}/picture-files.ts`],
+    paths: ['src/components/presentation/', 'src/lib/presentation/', 'src/styles/table.css', 'src/styles/table.late.css', `${CAMPAIGN}/table.astro`, `${CAMPAIGN}/pictures.astro`, `${CAMPAIGN_API}/table-viewers.ts`, `${CAMPAIGN_API}/picture-files.ts`],
   },
   shops: {
     group: 'modules',
@@ -156,6 +156,7 @@ export const PARTS = {
       'src/pages/campaigns/new.astro',
       'src/pages/dashboard.astro',
       'src/styles/campaign.css',
+      'src/styles/campaign-head.css',
       'src/styles/session-clock.late.css',
       'src/styles/banners.css',
       `${CAMPAIGN}/index.astro`,
@@ -501,6 +502,7 @@ export const PARTS = {
       'src/lib/home/',
       'src/pages/index.astro',
       'src/styles/home.css',
+      'src/styles/head-picture.css',
       'src/styles/paint.css',
       'src/styles/paint/',
       'src/styles/themes.generated.css',
@@ -566,27 +568,6 @@ export const MODULE_PARTS: Record<CampaignModuleId, PartId | null> = {
   quests: 'quests',
   shops: 'shops',
   presentation: 'presentation',
-};
-
-/** Part of each area the ribbon links to; the settings wizard belongs to the campaign's own pages */
-export const AREA_PARTS: Record<RibbonArea, PartId> = {
-  overview: 'dashboard',
-  players: 'players',
-  logs: 'logs',
-  codex: 'codex',
-  encounters: 'encounters',
-  journal: 'journal',
-  world: 'world',
-  maps: 'maps',
-  planning: 'planning',
-  materials: 'dashboard',
-  table: 'presentation',
-  pictures: 'presentation',
-  quests: 'quests',
-  documents: 'documents',
-  shops: 'shops',
-  content: 'content',
-  settings: 'dashboard',
 };
 
 const OWNERS: readonly { path: string; owner: PartId | 'shared' }[] = [

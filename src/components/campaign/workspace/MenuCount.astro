@@ -1,0 +1,26 @@
+---
+/**
+ * MenuCount: how many items wait in an area of the campaign menu, or in all
+ * areas of a category together. Nothing at 0. The page may change it later
+ * (`tellCount`, campaignMenu.ts).
+ */
+import '../../../styles/campaign-head.css';
+import type { CampaignArea } from '../../../lib/campaign/modules';
+
+interface Props {
+  areas: readonly CampaignArea[];
+  counts: Partial<Record<CampaignArea, number>>;
+  /** "2 open" instead of the bare number */
+  long?: boolean;
+}
+
+const { areas, counts, long = false } = Astro.props;
+const { t } = Astro.locals;
+const template = t('campaignWorkspace.menu.count');
+const count = areas.reduce((sum, area) => sum + (counts[area] ?? 0), 0);
+const text = template.replace('{count}', String(count));
+---
+
+<span class="realm-menu-count" data-count-of={areas.join(' ')} data-count-text={template} hidden={count === 0}>
+  {long ? <span data-count-long>{text}</span> : <><span aria-hidden="true" data-count-short>{count > 99 ? '99+' : count}</span><span class="sr-only" data-count-long>{text}</span></>}
+</span>

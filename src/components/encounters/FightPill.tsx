@@ -1,12 +1,13 @@
 /**
- * The running fight as a floating pill at the bottom of every campaign page
- * (plan 20261219_plan_ui_feedback_round.md, 8.1): title, round, whose turn it
- * is and the way to the fight; stressed when an own character acts now or
- * next. Loads only once the vault is unlocked in this tab (it never asks for
- * it) and reloads on the encounter signals. Hidden per page for this tab.
+ * The running fight in the header of every campaign page, on phones as a
+ * strip above the bar (plan 20261230_plan_redesign_foundation.md): round,
+ * whether an own character acts, and the way to the fight; the whole of it is
+ * the link. Loads only once the vault is unlocked in this tab (it never asks for
+ * it) and reloads on the encounter signals. On phones it hides per page for this tab.
  * Paused fights have no pill; it comes back when the fight goes on.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Icon from '../base/Icon';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/encounters';
@@ -17,8 +18,9 @@ import { fightPill } from '../../lib/encounters/pill';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { useRunningFight } from '../../lib/encounters/useRunningFight';
 import { formatMessage } from '../../lib/ui/format';
+import { WIDE_WORKSPACE } from '../../lib/ui/media';
 import { useEncounterNotes } from './useEncounterNotes';
-import '../../styles/campaign.css';
+import '../../styles/campaign-head.css';
 
 const IDENTITY_CHECK_MS = 30_000;
 const hiddenKey = (path: string) => `realm:fight-pill-hidden:${path}`;
@@ -59,28 +61,28 @@ export default function FightPill({ lang, userId, campaignId, fightHref }: Props
 
   const pill = useMemo(() => (shown ? fightPill(withTitle(stateOf(shown), shown.encounter ? notes?.get(shown.encounter.id)?.note : undefined), shown.authority, userId, (type) => (type ? dictionary.run.unknownKinds[type] : dictionary.run.unknownCreature)) : null), [shown, notes, userId, dictionary]);
 
-  if (!pill || hidden) return null;
+  const [place] = useState(() => document.querySelector('[data-live]'));
+  if (!pill || (hidden && !(place && window.matchMedia(WIDE_WORKSPACE).matches))) return null;
   const hide = () => {
     window.sessionStorage.setItem(hiddenKey(window.location.pathname), '1');
     setHidden(true);
   };
-  const status = pill.ownEscape ? t.ownEscape : pill.closing ? t.closing : pill.ownTurn ? t.ownTurn : pill.ownNext ? t.ownNext : pill.turnName ? formatMessage(t.turn, { name: pill.turnName }) : null;
-
-  return (
-    <aside className="realm-fight-pill" data-stress={pill.ownTurn || pill.ownNext || pill.ownEscape || undefined} aria-label={t.label}>
-      <Icon name="swords" className="shrink-0 text-accent" />
-      <div className="min-w-0">
-        <p className="truncate text-sm font-semibold text-fg">{pill.title || dictionary.run.untitled}</p>
-        <p className="truncate text-2xs text-fg-secondary" aria-live="polite">
-          {[pill.round > 0 && formatMessage(t.round, { round: pill.round }), status].filter(Boolean).join(' · ')}
-        </p>
-      </div>
-      <a className="realm-btn realm-btn--primary realm-btn--sm shrink-0" href={fightHref}>
-        {dictionary.stage.join}
+  const round = pill.round > 0 ? formatMessage(t.round, { round: pill.round }) : t.running;
+  const own = pill.ownEscape ? t.ownEscape : pill.ownTurn ? t.yours : pill.ownNext ? t.ownNext : null;
+  const strip = (
+    <aside className="realm-live" data-fight data-stress={own ? '' : undefined} aria-label={t.label}>
+      <a className="realm-live__link" href={fightHref} title={[pill.title || dictionary.run.untitled, pill.closing ? t.closing : pill.turnName && formatMessage(t.turn, { name: pill.turnName })].filter(Boolean).join(': ')}>
+        <Icon name="swords" className="shrink-0" />
+        <span className="min-w-0 truncate" aria-live="polite">
+          <span className="realm-live__long">{own ?? formatMessage(t.fight, { round })}</span>
+          <span className="realm-live__short">{own ? t.ownShort : round}</span>
+        </span>
+        <span className="realm-live__go">{t.go}</span>
       </a>
-      <button type="button" className="realm-btn realm-btn--ghost realm-btn--sm shrink-0" aria-label={t.hide} title={t.hide} onClick={hide}>
+      <button type="button" className="realm-btn realm-btn--icon realm-live__hide shrink-0" aria-label={t.hide} title={t.hide} onClick={hide}>
         <Icon name="close" />
       </button>
     </aside>
   );
+  return place ? createPortal(strip, place) : strip;
 }

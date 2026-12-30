@@ -21,7 +21,7 @@ export interface MemberPage {
   publicId: string;
   role: CampaignRole;
   campaign: { id: string; title: string };
-  /** The whole campaign, for the workspace frame (ribbon, modules, banner) */
+  /** The whole campaign, for the workspace frame (menu, modules, banner) */
   workspace: Campaign;
 }
 
