@@ -113,8 +113,8 @@ export default function ComboboxField({
   };
 
   return (
-    <fieldset className={`space-y-2${className ? ` ${className}` : ''}`}>
-      <legend className="text-sm font-medium text-fg">{label}</legend>
+    <fieldset className={`space-y-1.5${className ? ` ${className}` : ''}`}>
+      <legend className="realm-field-label">{label}</legend>
       {!single && value.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {value.map((entry) => {
@@ -213,7 +213,7 @@ export default function ComboboxField({
           )}
         </div>
       )}
-      {hint && <p className="text-2xs text-fg-faint">{hint}</p>}
+      {hint && <p className="text-2xs text-fg-muted">{hint}</p>}
     </fieldset>
   );
 }

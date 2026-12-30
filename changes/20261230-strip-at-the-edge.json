@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "patch", "presentation": "patch" },
+  "summary": "Keep the strip of a fight or a shown picture at the lower edge on every page and its English text short enough for phones"
+}
