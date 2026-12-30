@@ -22,7 +22,7 @@ import type { Ability, Condition, Skill } from '../../lib/srd/schema';
 import type { TraitRollMode } from '../../lib/rules/srd521/grantEffects';
 import { pushRoll, type RollEntry, type RollKind } from '../../lib/play/rollLog';
 import type { RollFollowUp } from '../../lib/play/requests';
-import { showRoll } from '../../lib/play/rollCard';
+import { showRoll, type RollGroup } from '../../lib/play/rollCard';
 import { formatMessage } from '../../lib/ui/format';
 import { showActionToast, showRollToast } from '../../lib/ui/toast';
 import { keptDie, rerollRollOf, type RerollChoice } from '../../lib/play/rerolls';
@@ -44,8 +44,11 @@ export function rollDetail(entry: RollEntry, labels: RollLabels): string {
   return `${formatMessage(labels.detail, { dice, modifier }).trim()}${mode}`;
 }
 
-function announce(entry: RollEntry, labels: RollLabels, shared: boolean, note?: string, action?: { label: string; run: () => void }, again?: () => void): void {
-  if (showRoll({ entry, shared, ...(note ? { note } : {}), ...(action ? { action } : {}), ...(again ? { again } : {}) })) return;
+function announce(entry: RollEntry, labels: RollLabels, shared: boolean, note?: string, action?: { label: string; run: () => void }, again?: () => void, group?: RollGroup): void {
+  showRoll({ entry, shared, ...(note ? { note } : {}), ...(action ? { action } : {}), ...(again ? { again } : {}), ...(group ? { group } : {}) }, () => toastRoll(entry, labels, [group?.part, note].filter(Boolean).join(' · '), action));
+}
+
+function toastRoll(entry: RollEntry, labels: RollLabels, note: string, action?: { label: string; run: () => void }): void {
   const natural = entry.natural === 'critical' ? ` · ${labels.critical}` : entry.natural === 'fumble' ? ` · ${labels.fumble}` : '';
   const message = `${formatMessage(labels.result, { label: entry.label, total: entry.total })} (${rollDetail(entry, labels)})${natural}${note ? ` · ${note}` : ''}`;
   const tone = entry.natural === 'fumble' ? 'warning' : 'success';
@@ -82,8 +85,9 @@ export interface Roller {
   d20: (kind: RollKind, label: string, modifier: number, ability?: Ability, skill?: Skill, use?: RollUse) => RollEntry | null;
   /** Rolls dice or a fixed amount (`3` for an unarmed strike); null for an invalid formula */
   /** `percent`: share of the total that counts (worn weapons, phase L); rounded down, at least 1 */
+  /** `group`: one of several rolls that show together */
   /** `then`: what the owner's browser does with the result when the roll is asked of them (`heal`: heals by the total) */
-  formula: (kind: RollKind, label: string, formula: string, options?: { critical?: boolean; percent?: number; then?: RollFollowUp }) => RollEntry | null;
+  formula: (kind: RollKind, label: string, formula: string, options?: { critical?: boolean; percent?: number; then?: RollFollowUp; group?: RollGroup }) => RollEntry | null;
   /**
    * The rolls go to the owner as requests (DM roles on a player's sheet):
    * results never come back here, so controls whose outcome needs the
@@ -198,7 +202,7 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
   latest.current = d20;
 
   const formula = useCallback(
-    (kind: RollKind, label: string, text: string, options: { critical?: boolean; percent?: number } = {}) => {
+    (kind: RollKind, label: string, text: string, options: { critical?: boolean; percent?: number; group?: RollGroup } = {}) => {
       const parsed = parseDice(text);
       const percent = options.percent !== undefined && options.percent < 100 ? Math.max(0, options.percent) : null;
       const scaled = (total: number) => (percent === null ? total : Math.max(1, Math.floor((total * percent) / 100)));
@@ -243,12 +247,12 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
                   modifier: entry.modifier,
                   total: kept,
                 });
-                announce(again, labels, stream !== null, formatMessage(labels.rerollDamageNote, { old: entry.total, total, kept }));
+                announce(again, labels, stream !== null, formatMessage(labels.rerollDamageNote, { old: entry.total, total, kept }), undefined, undefined, options.group && { ...options.group, replaces: entry.id });
                 stream?.(sheetRollAnnouncement(again));
               },
             }
           : undefined;
-      announce(entry, labels, stream !== null, undefined, reroll);
+      announce(entry, labels, stream !== null, undefined, reroll, undefined, options.group);
       stream?.(sheetRollAnnouncement(entry));
       return entry;
     },

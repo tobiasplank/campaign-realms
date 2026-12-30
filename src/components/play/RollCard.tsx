@@ -5,7 +5,7 @@
  * points at it, touches it or has the focus in it. Loaded later; until then,
  * and behind open windows, rolls show as toasts (lib/play/rollCard.ts).
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -13,7 +13,8 @@ import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/rollCard';
 import { localDice } from '../../lib/play/dice';
-import { openRollList, registerRollCard, type ShownRoll } from '../../lib/play/rollCard';
+import type { RollEntry } from '../../lib/play/rollLog';
+import { joinRolls, openRollList, registerRollCard, type ShownRoll } from '../../lib/play/rollCard';
 import { formatMessage } from '../../lib/ui/format';
 import { PLACE_TOASTS } from '../../lib/ui/toast';
 import { rollDetail } from './useRoller';
@@ -27,24 +28,24 @@ const STAY_MS = 7000;
 export default function RollCard({ dictionary }: { dictionary: TranslationDictionary }) {
   const t = dictionary.rollCard;
   const labels = dictionary.characters.rolls;
-  const [shown, setShown] = useState<ShownRoll | null>(null);
+  const [shown, setShown] = useState<readonly ShownRoll[]>([]);
   const [held, setHeld] = useState(false);
   const card = useRef<HTMLElement>(null);
   const close = useCallback(() => {
-    setShown(null);
+    setShown([]);
     setHeld(false);
   }, []);
-  useEffect(() => registerRollCard(setShown), []);
+  useEffect(() => registerRollCard((roll) => setShown((before) => joinRolls(before, roll))), []);
   useEffect(() => {
-    if (!shown || held) return;
+    if (shown.length === 0 || held) return;
     const timer = window.setTimeout(close, STAY_MS);
     return () => window.clearTimeout(timer);
   }, [shown, held, close]);
   useEffect(() => {
-    if (shown) placeToasts();
+    if (shown.length > 0) placeToasts();
   }, [shown]);
   useEffect(() => {
-    if (!shown) return;
+    if (shown.length === 0) return;
     const onKey = (event: KeyboardEvent) => {
       // A window above it closes first
       if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('dialog:modal')) close();
@@ -53,24 +54,25 @@ export default function RollCard({ dictionary }: { dictionary: TranslationDictio
     return () => window.removeEventListener('keydown', onKey);
   }, [shown, close]);
 
-  const entry = shown?.entry;
-  const natural = entry?.natural === 'critical' ? labels.critical : entry?.natural === 'fumble' ? labels.fumble : null;
-  const dice = entry?.formula.replace(/\s*[+-]\s*\d+(?=$|\s)/, '');
-  const spoken = entry ? [formatMessage(labels.result, { label: entry.label, total: entry.total }), rollDetail(entry, labels), natural, shown.note].filter(Boolean).join(' · ') : '';
+  const label = shown[0]?.entry.label;
+  const naturalOf = ({ natural }: RollEntry) => (natural === 'critical' ? labels.critical : natural === 'fumble' ? labels.fumble : null);
+  const spoken = ({ entry, note, group }: ShownRoll) => [formatMessage(labels.result, { label: entry.label, total: entry.total }), group?.part, rollDetail(entry, labels), naturalOf(entry), note].filter(Boolean).join(' · ');
 
   return (
     <>
       {/* The words of a new roll; the card itself holds buttons and is no live region */}
       <p className="sr-only" role="status">
-        <span key={entry?.id}>{spoken}</span>
+        {shown.map((roll) => (
+          <span key={roll.entry.id}>{spoken(roll)} </span>
+        ))}
       </p>
-      {shown && entry && (
+      {label !== undefined && (
         <section
           ref={card}
           className="realm-roll-card"
           data-keep-clear
           onAnimationEnd={placeToasts}
-          aria-label={entry.label}
+          aria-label={label}
           onPointerEnter={() => setHeld(true)}
           onPointerDown={() => setHeld(true)}
           onPointerLeave={() => setHeld(card.current?.contains(document.activeElement) ?? false)}
@@ -78,53 +80,60 @@ export default function RollCard({ dictionary }: { dictionary: TranslationDictio
           onBlur={(event) => setHeld(event.currentTarget.contains(event.relatedTarget))}
         >
           <header className="flex items-start justify-between gap-3">
-            <h2 className="min-w-0 pt-1.5 font-serif text-xl leading-tight font-medium text-heading [overflow-wrap:anywhere]">{entry.label}</h2>
+            <h2 className="min-w-0 pt-1.5 font-serif text-xl leading-tight font-medium text-heading [overflow-wrap:anywhere]">{label}</h2>
             <Button icon="close" aria-label={dictionary.ui.close} onClick={close} />
           </header>
-          <div className="flex items-center gap-5">
-            <p className="realm-roll-card__total realm-num" data-natural={entry.natural} key={entry.id}>
-              {entry.total}
-            </p>
-            <div className="min-w-0 text-sm text-fg-secondary">
-              {entry.dice.length > 0 && (
-                <p>
-                  {localDice(dice ?? '', labels)}: <strong className="realm-num text-fg">{entry.dice.join(entry.formula.startsWith('1d20') ? ' | ' : ' + ')}</strong>
-                  {entry.mode !== 'normal' && ` (${labels[entry.mode]})`}
-                </p>
-              )}
-              {entry.modifier !== 0 && entry.dice.length > 0 && (
-                <p>
-                  {t.bonus}: <strong className="realm-num text-fg">{entry.modifier > 0 ? `+${entry.modifier}` : `\u2212${Math.abs(entry.modifier)}`}</strong>
-                </p>
-              )}
-              {natural && <p className={entry.natural === 'critical' ? 'font-semibold text-gold' : 'font-semibold text-danger'}>{natural}</p>}
-              {shown.note && <p className="text-xs">{shown.note}</p>}
+          {shown.map(({ entry, note, group }, index) => (
+            <div key={index} className="flex items-center gap-5">
+              <p className="realm-roll-card__total realm-num" data-natural={entry.natural} data-part={shown.length > 1 || undefined} key={entry.id}>
+                {entry.total}
+              </p>
+              <div className="min-w-0 text-sm text-fg-secondary">
+                {group?.part && <p className="font-semibold text-fg">{group.part}</p>}
+                {entry.dice.length > 0 && (
+                  <p>
+                    {localDice(entry.formula.replace(/\s*[+-]\s*\d+(?=$|\s)/, ''), labels)}: <strong className="realm-num text-fg">{entry.dice.join(entry.formula.startsWith('1d20') ? ' | ' : ' + ')}</strong>
+                    {entry.mode !== 'normal' && ` (${labels[entry.mode]})`}
+                  </p>
+                )}
+                {entry.modifier !== 0 && entry.dice.length > 0 && (
+                  <p>
+                    {t.bonus}: <strong className="realm-num text-fg">{entry.modifier > 0 ? `+${entry.modifier}` : `\u2212${Math.abs(entry.modifier)}`}</strong>
+                  </p>
+                )}
+                {naturalOf(entry) && <p className={entry.natural === 'critical' ? 'font-semibold text-gold' : 'font-semibold text-danger'}>{naturalOf(entry)}</p>}
+                {note && <p className="text-xs">{note}</p>}
+              </div>
             </div>
-          </div>
-          {shown.shared && (
+          ))}
+          {shown.some(({ shared }) => shared) && (
             <p className="flex items-center gap-2 text-xs text-fg-secondary">
               <Icon name="users" className="shrink-0" />
               {t.shared}
             </p>
           )}
           <div className="flex flex-wrap items-center gap-x-2">
-            {shown.action && (
-              <Button
-                icon="sparkles"
-                onClick={() => {
-                  const { action } = shown;
-                  close();
-                  action?.run();
-                }}
-              >
-                {shown.action.label}
-              </Button>
-            )}
-            {shown.again && (
-              <Button icon="rotate-ccw" onClick={shown.again}>
-                {t.again}
-              </Button>
-            )}
+            {shown.map(({ entry, action, group, again }) => (
+              <Fragment key={entry.id}>
+                {action && (
+                  <Button
+                    icon="sparkles"
+                    onClick={() => {
+                      // The others of its group stay, the new result takes its place
+                      if (shown.length === 1) close();
+                      action.run();
+                    }}
+                  >
+                    {group?.part ? `${group.part}: ${action.label}` : action.label}
+                  </Button>
+                )}
+                {again && (
+                  <Button icon="rotate-ccw" onClick={again}>
+                    {t.again}
+                  </Button>
+                )}
+              </Fragment>
+            ))}
             <Button
               icon="history"
               onClick={() => {

@@ -80,7 +80,12 @@ export default function SpellCasting({ entry, content, labels, dictionary, local
     if (!roller) return;
     const at = spellAt(facts, entry.level, level, characterLevel);
     if (at.damage.length > 0) {
-      for (const damage of together(at)) roller.formula('damage', formatMessage(critical ? t.card.criticalLabel : t.card.damageLabel, { spell: name }), withModifier(damage, modifier), { critical });
+      const parts = together(at);
+      const of = {};
+      for (const damage of parts) {
+        const group = parts.length > 1 ? { group: { of, part: damage.type ? dictionary.vocabulary.damageTypes[damage.type] : '' } } : {};
+        roller.formula('damage', formatMessage(critical ? t.card.criticalLabel : t.card.damageLabel, { spell: name }), withModifier(damage, modifier), { critical, ...group });
+      }
     } else if (at.heal) {
       roller.formula('dice', formatMessage(t.card.healingLabel, { spell: name }), at.heal.modifier ? `${at.heal.dice} + ${modifier}` : at.heal.dice);
     }
@@ -182,7 +187,7 @@ export default function SpellCasting({ entry, content, labels, dictionary, local
         </Button>
       )}
       {hit?.total != null && (
-        <p className="text-center text-xs text-fg-secondary" role="status">
+        <p className="text-center text-xs text-fg-secondary" role="status" data-keep-clear>
           {formatMessage(play.rolledAttack, { total: hit.total })}
         </p>
       )}
