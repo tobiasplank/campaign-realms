@@ -28,6 +28,7 @@ import {
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import { useWide } from './useWide';
 import AdminPlace from './AdminPlace';
+import '../../styles/admin.css';
 import { fetchWire, type ErrorFactory } from '../../lib/api/client';
 import { arr, int, looseObject, nullable, obj, raw, str, type Parser } from '../../lib/api/wire';
 
