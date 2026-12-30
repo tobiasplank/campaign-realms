@@ -7,7 +7,7 @@
  *   public/apple-touch-icon.png   home screen of iPhones and iPads
  *   public/app-icon-<edge>.png    home screen of other devices (app.webmanifest)
  *
- * What has no theme shows the default one, Deep Forest.
+ * What has no theme shows the default one, Warm Coal.
  *
  * Usage: pnpm brand
  */

@@ -30,6 +30,9 @@ describe('readUserPreferences', () => {
 describe('partialAppearance', () => {
   it('keeps only valid settings and maps legacy values', () => {
     expect(partialAppearance({ theme: 'crimson-dungeon', reducedMotion: 'true', colorMode: 'neon' })).toEqual({ theme: 'amethyst-sanctum', reducedMotion: true });
+    // The default of before was stored with every other setting, so it is no choice
+    expect(partialAppearance({ theme: 'deep-forest' })).toEqual({ theme: 'warm-coal' });
+    expect(partialAppearance({ theme: 'green-forest' })).toEqual({ theme: 'green-forest' });
     expect(partialAppearance('dark')).toEqual({});
     expect(partialAppearance({ headingFont: 'inter' })).toEqual({ fonts: 'plain' });
     expect(partialAppearance({ headingFont: 'inter', fonts: 'book' })).toEqual({ fonts: 'book' });
