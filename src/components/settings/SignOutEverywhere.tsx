@@ -4,7 +4,7 @@
  */
 import { useState } from 'react';
 import Button from '../base/Button';
-import Dialog from '../base/Dialog';
+import ConfirmDialog from '../base/ConfirmDialog';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
 import '../../i18n/parts/settings';
@@ -51,17 +51,9 @@ export default function SignOutEverywhere({ lang, userId, back, next = false }: 
       <Button variant={next ? 'primary' : 'danger'} icon={next ? undefined : 'log-out'} onClick={() => setAsking(true)}>
         {t.button}
       </Button>
-      <Dialog open={asking} title={t.question} closeLabel={dictionary.ui.close} size="sm" onClose={() => setAsking(false)}>
-        <p>{t.questionText}</p>
-        <div className="mt-6 flex flex-col items-center gap-1">
-          <Button variant="primary" className="w-full max-w-80" busy={busy} onClick={() => void signOut()}>
-            {t.button}
-          </Button>
-          <Button variant="ghost" onClick={() => setAsking(false)}>
-            {dictionary.ui.cancel}
-          </Button>
-        </div>
-      </Dialog>
+      <ConfirmDialog open={asking} title={t.question} label={t.button} keepLabel={dictionary.ui.cancel} closeLabel={dictionary.ui.close} busy={busy} onConfirm={() => void signOut()} onClose={() => setAsking(false)}>
+        {t.questionText}
+      </ConfirmDialog>
     </>
   );
 }
