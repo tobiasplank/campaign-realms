@@ -276,7 +276,7 @@ function Editor({ campaignId, identity, dictionary, lang }: { campaignId: string
           ))}
         </aside>
       </div>
-      <SettingsActions label={t.save} busy={busy} disabled={!changed} onSave={() => void save()} other={changed ? { label: actions.discard, onClick: discard, danger: true } : null} />
+      <SettingsActions label={t.save} short={dictionary.campaignWizard.settings.leaveSave} busy={busy} disabled={!changed} onSave={() => void save()} other={changed ? { label: actions.discard, onClick: discard, danger: true } : null} />
     </>
   );
 }

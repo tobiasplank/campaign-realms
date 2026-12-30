@@ -12,7 +12,7 @@ import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/imageUpload';
 import '../../../i18n/parts/campaignWizard';
-import { BANNER_PRESETS, artUrl, bannerPresetOf } from '../../../lib/art';
+import { artUrl, bannerPresetOf } from '../../../lib/art';
 import { campaignPath } from '../../../lib/campaign/invites';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { saveCampaign, validateCampaignBasics } from '../../../lib/campaign/wizard';
@@ -27,7 +27,7 @@ import ModuleRows from './ModuleRows';
 import RetentionFields from './RetentionFields';
 import RuleFolds from './RuleFolds';
 import StepSummary from './StepSummary';
-import { parseDraft, toInitialData, toPayload } from './form';
+import { draftBanner, parseDraft, toInitialData, toPayload } from './form';
 import type { CampaignFormData } from './types';
 import '../../../styles/campaign-setup.css';
 
@@ -65,8 +65,14 @@ export default function CampaignWizard({ lang, cancelHref, identity, draftKey }:
       return initial;
     }
   });
-  // Without a choice the campaign gets this one, so the preview shows what it will be
-  const [given] = useState(() => BANNER_PRESETS[Math.floor(Math.random() * BANNER_PRESETS.length)]);
+  // Without a choice the campaign gets this one, so the preview shows what it will be, also in a draft taken up again
+  const [given] = useState(() => {
+    try {
+      return draftBanner(window.localStorage.getItem(draftKey));
+    } catch {
+      return draftBanner(null);
+    }
+  });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [notice, setNotice] = useState<WizardNotice | null>(null);
   // Set after saving, so the draft isn't written again
@@ -76,12 +82,12 @@ export default function CampaignWizard({ lang, cancelHref, identity, draftKey }:
   useEffect(() => {
     if (isLeaving) return;
     try {
-      if (changed) window.localStorage.setItem(draftKey, JSON.stringify(data));
+      if (changed) window.localStorage.setItem(draftKey, JSON.stringify({ ...data, given }));
       else window.localStorage.removeItem(draftKey);
     } catch (err) {
       console.error('[campaign] Storing the draft failed:', err);
     }
-  }, [draftKey, data, changed, isLeaving]);
+  }, [draftKey, data, given, changed, isLeaving]);
 
   const update = (patch: Partial<CampaignFormData>) => {
     setNotice(null);

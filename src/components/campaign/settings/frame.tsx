@@ -54,6 +54,8 @@ export function useSettingsUnit(unit: SettingsUnit): void {
 
 interface SettingsActionsProps {
   label: string;
+  /** On narrow windows, where the title names the part */
+  short?: string;
   onSave: () => void;
   busy?: boolean;
   disabled?: boolean;
@@ -62,7 +64,7 @@ interface SettingsActionsProps {
 }
 
 /** The one main button of a part and the way back; nothing to save, no button */
-export function SettingsActions({ label, onSave, busy = false, disabled = false, other }: SettingsActionsProps) {
+export function SettingsActions({ label, short = label, onSave, busy = false, disabled = false, other }: SettingsActionsProps) {
   const { wide, slot } = useSettingsFrame();
   if (disabled && !busy) return null;
   const back = other && (
@@ -71,8 +73,8 @@ export function SettingsActions({ label, onSave, busy = false, disabled = false,
     </Button>
   );
   const save = (
-    <Button variant="primary" busy={busy} onClick={onSave}>
-      {label}
+    <Button variant="primary" busy={busy} onClick={onSave} aria-label={wide ? undefined : label}>
+      {wide ? label : short}
     </Button>
   );
   if (wide) return slot && createPortal(<>{back}{save}</>, slot);
