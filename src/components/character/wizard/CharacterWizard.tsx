@@ -21,7 +21,7 @@ import Toggle from '../../base/Toggle';
 import { wizardSearch } from '../../base/wizard/WizardSearch';
 import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
-import type { WizardStep } from '../../base/wizard/types';
+import type { WizardFailure, WizardStep } from '../../base/wizard/types';
 import CharacterSheetView, { AbilityGrid, CombatStats } from '../CharacterSheetView';
 import { createRulesLabels, type RulesLabels } from '../labels';
 import { StepDetails } from './StepDetails';
@@ -121,7 +121,7 @@ export function toSections(draft: CharacterDraft, labels: RulesLabels, resolved:
   return { card, sheet, story };
 }
 
-type SaveState = { kind: 'idle' | 'pending' | 'saving' | 'saved' } | { kind: 'failed'; message: string };
+type SaveState = { kind: 'idle' | 'pending' | 'saving' | 'saved' } | { kind: 'failed'; message: string; status: number };
 
 export interface Stored extends StoredDraft {
   publicId: string;
@@ -316,7 +316,7 @@ export function Editor({
       // A conflict means another tab wrote newer revisions; stop instead of overwriting.
       if (err instanceof CharacterApiError && err.status === 409) blocked.current = true;
       failure.current = new CharacterApiError(err instanceof CharacterApiError ? err.status : 500, message);
-      setSaveState({ kind: 'failed', message });
+      setSaveState({ kind: 'failed', message, status: failure.current.status });
     } finally {
       lastSaveAt.current = Date.now();
     }
@@ -500,10 +500,21 @@ export function Editor({
     if (path && path !== storedPortrait.current) void deletePortrait(path);
   };
 
+  /** Signing in happens in a tab of its own, so nothing typed is lost; back here it is saved at once */
+  const signInAndSave = () => {
+    window.open(`/login?redirect=${encodeURIComponent('/dashboard')}`, '_blank', 'noopener');
+    window.addEventListener('focus', () => void runSave(), { once: true });
+  };
+  const saveFailure = (): WizardFailure | null => {
+    if (saveState.kind !== 'failed') return null;
+    const message = formatMessage(t.autosave.failed, { error: saveState.message });
+    // After a conflict only loading the page again helps, as the message says
+    if (blocked.current) return { message };
+    return { message, action: saveState.status === 401 ? { label: t.autosave.signIn, onClick: signInAndSave } : { label: t.autosave.retry, onClick: () => void runSave() } };
+  };
+
   const statusText =
-    saveState.kind === 'failed'
-      ? formatMessage(t.autosave.failed, { error: saveState.message })
-      : (editing || forPlayer) && shownKind !== 'saving'
+    (editing || forPlayer) && shownKind !== 'saving'
         ? t.autosave[dirty ? 'editingChanged' : 'editing']
         : t.autosave[shownKind === 'idle' && dirty ? 'pending' : shownKind];
 
@@ -539,7 +550,8 @@ export function Editor({
     <Wizard
       title={forPlayer?.npc?.title ?? (initialStored ? t.editTitle : t.createTitle)}
       subtitle={forPlayer?.npc?.subtitle ?? (campaign ? formatMessage(t.campaignContext.subtitle, { campaign: campaign.title }) : t.subtitle)}
-      status={<span aria-live="polite" className={saveState.kind === 'failed' ? 'text-danger' : undefined}>{statusText}</span>}
+      status={statusText}
+      failure={saveFailure()}
       steps={steps}
       data={data}
       onUpdate={update}
