@@ -6,7 +6,7 @@
 
 /** Longest planned session, as the database allows */
 export const MAX_SESSION_MS = 24 * 60 * 60 * 1000;
-/** Steps for extending a running session, in minutes */
+/** Steps for extending a running session, in minutes: pages opened before "Change play time" (change entry 20261230-session-play-time) still send them */
 export const SESSION_EXTEND_STEPS = [15, 30] as const;
 
 export interface RunningSession {
@@ -48,10 +48,34 @@ export function playedParts(start: number, now: number): { hours: number; minute
   return { hours: Math.floor(total / 60), minutes: total % 60 };
 }
 
-/** Milliseconds until the time played or the time of day shows the next minute */
-export function nextClockChange(start: number, now: number): number {
+/** Milliseconds until the time played, the time of day or the time left shows the next minute */
+export function nextClockChange(start: number, now: number, end = 0): number {
   const untilMinute = (from: number) => 60000 - ((((now - from) % 60000) + 60000) % 60000);
-  return Math.min(untilMinute(start), untilMinute(0));
+  return Math.min(untilMinute(start), untilMinute(0), untilMinute(end));
+}
+
+/** Where the bar stands with reduced motion: twenty steps, full until the first is over and never empty before the end */
+export function barStep(remaining: number): number {
+  return Math.max(Math.ceil(remaining * 20 - 1e-9) / 20, 0);
+}
+
+/** Color of the bar at that share, as its animation shows it (session-clock.late.css) */
+export type BarTone = 'start' | 'mid' | 'end';
+export const barTone = (remaining: number): BarTone => (remaining > 0.5 ? 'start' : remaining > 0.15 ? 'mid' : 'end');
+
+/**
+ * Hour and minute "Change play time" starts with: the planned end, or once it
+ * passed or none is planned `ahead` minutes from now, up to a quarter hour.
+ */
+export function suggestedClock(plannedEndAt: string | null, now: number, ahead: number): { hour: number; minute: number } {
+  const planned = plannedEndAt ? Date.parse(plannedEndAt) : NaN;
+  if (planned > now) {
+    const end = new Date(planned);
+    return { hour: end.getHours(), minute: end.getMinutes() };
+  }
+  const later = new Date(now + ahead * 60000);
+  const rounded = Math.ceil((later.getHours() * 60 + later.getMinutes()) / 15) * 15;
+  return { hour: Math.floor(rounded / 60) % 24, minute: rounded % 60 };
 }
 
 /** New planned end after extending: from the planned end, or from now once it passed */
@@ -80,15 +104,20 @@ export function endFromTimer(hours: number, minutes: number, now: number): Date 
 /**
  * Planned end at a clock time in the browser's time zone. With a date
  * (YYYY-MM-DD) that day; without one the next time the clock shows it,
- * so 01:00 chosen in the evening means tonight after midnight.
+ * so 01:00 chosen in the evening means tonight after midnight. The minute of
+ * the end `planned` so far keeps it to the second: it may end in this minute.
  */
-export function endFromClock(date: string, hour: number, minute: number, now: number): Date | null {
+export function endFromClock(date: string, hour: number, minute: number, now: number, planned: string | null = null): Date | null {
   if (!Number.isInteger(hour) || !Number.isInteger(minute) || hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+  const kept = planned ? new Date(planned) : null;
+  const keeps = kept !== null && kept.getTime() > now && kept.getHours() === hour && kept.getMinutes() === minute;
+  if (keeps && !date) return kept;
   if (date) {
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
     if (!match) return null;
     const end = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), hour, minute);
-    return Number.isFinite(end.getTime()) ? end : null;
+    if (!Number.isFinite(end.getTime())) return null;
+    return keeps && kept.toDateString() === end.toDateString() ? kept : end;
   }
   const today = new Date(now);
   const end = new Date(today.getFullYear(), today.getMonth(), today.getDate(), hour, minute);

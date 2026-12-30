@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextClockChange, playedParts, endFromClock, endFromTimer, extendedEnd, remainingParts, timerState, validPlannedEnd, isDayOnly, isPastSession } from '../sessionTimer';
+import { barStep, barTone, suggestedClock, nextClockChange, playedParts, endFromClock, endFromTimer, extendedEnd, remainingParts, timerState, validPlannedEnd, isDayOnly, isPastSession } from '../sessionTimer';
 
 const START = '2026-12-12T18:00:00.000Z';
 const at = (iso: string) => Date.parse(iso);
@@ -38,6 +38,16 @@ describe('session timer', () => {
     expect(endFromClock('2026-12-14', 18, 15, now)?.getTime()).toBe(new Date(2026, 11, 14, 18, 15).getTime());
     expect(endFromClock('14.12.2026', 18, 15, now)).toBeNull();
     expect(endFromClock('', 24, 0, now)).toBeNull();
+  });
+
+  it('keeps the planned end when its minute has begun', () => {
+    const planned = new Date(2026, 11, 12, 22, 30, 40);
+    const now = new Date(2026, 11, 12, 22, 30, 10).getTime();
+    expect(endFromClock('', 22, 30, now, planned.toISOString())).toEqual(planned);
+    expect(endFromClock('2026-12-12', 22, 30, now, planned.toISOString())).toEqual(planned);
+    expect(endFromClock('2026-12-13', 22, 30, now, planned.toISOString())).toEqual(new Date(2026, 11, 13, 22, 30));
+    expect(endFromClock('', 22, 31, now, planned.toISOString())).toEqual(new Date(2026, 11, 12, 22, 31));
+    expect(endFromClock('', 22, 30, planned.getTime(), planned.toISOString())).toEqual(new Date(2026, 11, 13, 22, 30));
   });
 
   it('extends from the planned end, or from now once it passed', () => {
@@ -87,5 +97,23 @@ describe('time played', () => {
     expect(nextClockChange(start, start + 30000)).toBe(30000);
     expect(nextClockChange(start, start + 10000)).toBe(20000);
     expect(nextClockChange(start, start - 10000)).toBe(10000);
+  });
+
+  it('moves on with the minute of the planned end too', () => {
+    const start = at(START);
+    expect(nextClockChange(start, start + 10000, start + 3600000 + 15000)).toBe(5000);
+    expect(nextClockChange(start, start + 3600000 - 20, start + 3600000)).toBe(20);
+  });
+
+  it('empties the bar in twenty steps with reduced motion', () => {
+    expect([1, 0.96, 0.95, 0.5, 0.01, 0].map(barStep)).toEqual([1, 1, 0.95, 0.5, 0.05, 0]);
+    expect([1, 0.51, 0.5, 0.16, 0.15, 0].map(barTone)).toEqual(['start', 'start', 'mid', 'mid', 'end', 'end']);
+  });
+
+  it('starts the dialog with the planned end, else with a quarter hour ahead', () => {
+    const now = new Date(2026, 11, 12, 21, 50).getTime();
+    expect(suggestedClock(new Date(2026, 11, 12, 22, 37).toISOString(), now, 30)).toEqual({ hour: 22, minute: 37 });
+    expect(suggestedClock(new Date(2026, 11, 12, 21, 30).toISOString(), now, 30)).toEqual({ hour: 22, minute: 30 });
+    expect(suggestedClock(null, new Date(2026, 11, 12, 23, 50).getTime(), 30)).toEqual({ hour: 0, minute: 30 });
   });
 });

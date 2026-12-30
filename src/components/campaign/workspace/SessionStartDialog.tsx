@@ -1,10 +1,10 @@
 /**
  * SessionStartDialog: DM roles choose how a play session ends before it
- * starts (phase S). Opened by the "Start session" button of SessionControl
- * through the window event "open-session-start".
+ * starts (phase S), and change it while it runs ("Change play time", also to
+ * an earlier end). Opened through window events (campaignEvents.ts).
  *
  * - Until a time: optional date and a clock dial (hour, then minute).
- * - Timer: two large fields for hours and minutes (02 | 30 for 2.5 h).
+ * - For a while: two large fields for hours and minutes (02 | 30 for 2.5 h).
  * - Open end: no planned end; it can still be set while the session runs.
  *
  * Paused fights can go on with the session (plan
@@ -23,7 +23,7 @@ import SelectField from '../../base/SelectField';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/campaign';
 import '../../../i18n/parts/encounters';
-import { endFromClock, endFromTimer } from '../../../lib/campaign/sessionTimer';
+import { endFromClock, endFromTimer, remainingParts, suggestedClock, validPlannedEnd, type RunningSession } from '../../../lib/campaign/sessionTimer';
 import { formatMessage } from '../../../lib/ui/format';
 import { postSessionAction } from '../../../lib/campaign/sessionsClient';
 import { shownMessage } from '../../../lib/ui/serverMessage';
@@ -32,7 +32,7 @@ import { encounterErrorText, encounterErrorTone, loadRunningEncounter } from '..
 import { resumeEncounter } from '../../../lib/encounters/sending';
 import { loadEncounterTitles } from '../../../lib/encounters/titles';
 import { queueToast } from '../../../lib/ui/toast';
-import { OPEN_SESSION_START_EVENT } from '../../../lib/ui/campaignEvents';
+import { OPEN_SESSION_PLAN_EVENT, OPEN_SESSION_START_EVENT, SESSION_CHANGED_EVENT } from '../../../lib/ui/campaignEvents';
 import '../../../styles/campaign.css';
 
 type Mode = 'clock' | 'timer' | 'open';
@@ -44,6 +44,10 @@ interface Props {
   userId?: string;
   /** The fight page; missing while the encounters module is off */
   fightHref?: string;
+  /** The running session: the dialog changes its planned end instead of starting one */
+  running?: RunningSession;
+  /** The planned end of the running session is stored */
+  onChanged?: () => Promise<void>;
 }
 
 /** A paused fight the session can go on with */
@@ -55,7 +59,8 @@ interface Resumable {
 const pad = (value: number) => String(value).padStart(2, '0');
 /** Default timer length and default distance of the clock time from now */
 const DEFAULT_HOURS = 3;
-const ROUND_MINUTES = 15;
+/** Minutes from now a running session is offered when it has no end ahead */
+const MORE_MINUTES = 30;
 
 /** Position on the dial for a step out of `steps`, 0 at the top, clockwise; radius in percent of the dial */
 function dialPosition(step: number, steps: number, radius: number) {
@@ -181,7 +186,7 @@ const parseDigits = (raw: string, max: number): number | null => {
   return Math.min(Number(digits), max);
 };
 
-export default function SessionStartDialog({ campaignId, lang, userId, fightHref }: Props) {
+export default function SessionStartDialog({ campaignId, lang, userId, fightHref, running, onChanged }: Props) {
   const dictionary = getTranslations(lang);
   const t = dictionary.campaignSessions;
   const untitled = dictionary.encounters.run.untitled;
@@ -202,21 +207,34 @@ export default function SessionStartDialog({ campaignId, lang, userId, fightHref
   /** The fight to resume; empty for none */
   const [resume, setResume] = useState('');
 
+  const current = useRef(running);
+  useEffect(() => {
+    current.current = running;
+  });
+  const event = running ? OPEN_SESSION_PLAN_EVENT : OPEN_SESSION_START_EVENT;
+
   useEffect(() => {
     const show = () => {
-      // The clock starts at the default length from now, rounded up to a quarter hour
-      const start = new Date(Date.now() + DEFAULT_HOURS * 3600000);
-      const rounded = Math.ceil((start.getHours() * 60 + start.getMinutes()) / ROUND_MINUTES) * ROUND_MINUTES;
-      setClockHour(Math.floor(rounded / 60) % 24);
-      setClockMinute(rounded % 60);
+      const time = Date.now();
+      const session = current.current;
+      // Starts at the default length from now, or with the end the running session has
+      const clock = suggestedClock(session?.plannedEndAt ?? null, time, session ? MORE_MINUTES : DEFAULT_HOURS * 60);
+      setClockHour(clock.hour);
+      setClockMinute(clock.minute);
+      if (session) {
+        const left = remainingParts(session.plannedEndAt ? Math.max(Date.parse(session.plannedEndAt) - time, 0) : 0);
+        setMode('clock');
+        setHours(left.totalMinutes > 0 ? left.hours : 0);
+        setMinutes(left.totalMinutes > 0 ? left.minutes : MORE_MINUTES);
+      }
       setPart('hour');
       setError(null);
-      setNow(Date.now());
+      setNow(time);
       setOpen(true);
     };
-    window.addEventListener(OPEN_SESSION_START_EVENT, show);
-    return () => window.removeEventListener(OPEN_SESSION_START_EVENT, show);
-  }, []);
+    window.addEventListener(event, show);
+    return () => window.removeEventListener(event, show);
+  }, [event]);
 
   useEffect(() => {
     if (!open) return;
@@ -244,18 +262,38 @@ export default function SessionStartDialog({ campaignId, lang, userId, fightHref
   }, [open, userId, fightHref, campaignId, untitled]);
 
   const plannedEnd: Date | null | undefined =
-    mode === 'open' ? undefined : mode === 'timer' ? endFromTimer(hours ?? 0, minutes ?? 0, now) : endFromClock(date, clockHour, clockMinute, now);
+    mode === 'open' ? undefined : mode === 'timer' ? endFromTimer(hours ?? 0, minutes ?? 0, now) : endFromClock(date, clockHour, clockMinute, now, running?.plannedEndAt);
   const endText = plannedEnd
     ? new Intl.DateTimeFormat(lang, plannedEnd.toDateString() === new Date(now).toDateString() ? { timeStyle: 'short' } : { dateStyle: 'medium', timeStyle: 'short' }).format(plannedEnd)
     : '';
 
-  const start = async () => {
+  const shortTime = (iso: string) => new Intl.DateTimeFormat(lang, { timeStyle: 'short' }).format(new Date(iso));
+  const planText = running && (running.plannedEndAt ? formatMessage(t.changeIntro, { start: shortTime(running.startedAt), end: shortTime(running.plannedEndAt) }) : formatMessage(t.changeIntroOpen, { start: shortTime(running.startedAt) }));
+
+  const save = async () => {
     if (plannedEnd === null) {
       setError(mode === 'timer' ? t.invalidTimer : t.invalidPlannedEnd);
       return;
     }
+    if (running && plannedEnd && !validPlannedEnd(plannedEnd.toISOString(), Date.parse(running.startedAt), Date.now())) {
+      setError(t.invalidPlannedEnd);
+      return;
+    }
     setBusy(true);
     setError(null);
+    if (running) {
+      try {
+        await postSessionAction(campaignId, { action: 'plan', plannedEndAt: plannedEnd?.toISOString() ?? null });
+        setOpen(false);
+        window.dispatchEvent(new Event(SESSION_CHANGED_EVENT));
+        await onChanged?.();
+      } catch (err) {
+        console.error('[sessions] Changing the planned end failed:', err);
+        setError(shownMessage(err, t.networkError));
+      }
+      setBusy(false);
+      return;
+    }
     try {
       await postSessionAction(campaignId, { action: 'start', plannedEndAt: plannedEnd?.toISOString() });
       if (resume && fightHref) {
@@ -291,8 +329,8 @@ export default function SessionStartDialog({ campaignId, lang, userId, fightHref
       open={open}
       frame
       icon="clock"
-      title={t.startTitle}
-      description={t.startIntro}
+      title={running ? t.changePlan : t.startTitle}
+      description={running ? planText : t.startIntro}
       onClose={close}
       closeLabel={t.close}
       footer={
@@ -300,14 +338,14 @@ export default function SessionStartDialog({ campaignId, lang, userId, fightHref
           <Button variant="ghost" size="sm" onClick={close} disabled={busy}>
             {t.cancel}
           </Button>
-          <Button variant="primary" size="sm" icon="check" busy={busy} onClick={() => void start()}>
-            {t.confirm}
+          <Button variant="primary" size="sm" icon="check" busy={busy} onClick={() => void save()}>
+            {running ? t.savePlan : t.confirm}
           </Button>
         </>
       }
     >
       <div className="space-y-5">
-        <Artwork id="event-session" sizes="32rem" className="realm-event-art max-w-xs" brush />
+        {!running && <Artwork id="event-session" sizes="32rem" className="realm-event-art max-w-xs" brush />}
         <SegmentedControl<Mode>
           className="w-full [&>*]:flex-1"
           options={[
@@ -376,7 +414,8 @@ export default function SessionStartDialog({ campaignId, lang, userId, fightHref
               onChange={(value) => (part === 'hour' ? setClockHour(value) : setClockMinute(value))}
               onHourDone={() => setPart('minute')}
             />
-            <div className="space-y-1">
+            {/* A running session ends within a day of its start, so the time says it all */}
+            {!running && <div className="space-y-1">
               <label htmlFor={dateId} className="text-xs font-semibold text-fg-secondary">
                 {t.dateLabel}
               </label>
@@ -389,11 +428,12 @@ export default function SessionStartDialog({ campaignId, lang, userId, fightHref
                 )}
               </div>
               <p className="text-2xs text-fg-muted">{t.dateHint}</p>
-            </div>
+            </div>}
           </div>
         )}
 
         {mode === 'open' && <p className="text-sm text-fg-secondary">{t.openHint}</p>}
+        {mode === 'timer' && running && <p className="text-center text-2xs text-fg-muted">{t.fromNow}</p>}
 
         {plannedEnd && (
           <p className="flex items-center justify-center gap-1.5 text-sm text-fg-secondary">
