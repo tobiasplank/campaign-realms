@@ -1,6 +1,6 @@
 /**
  * "On the table" (plan 07b, step 1): what the DM shows, the same for
- * everyone. DM roles have the queue beside it, everyone the full screen and
+ * everyone. DM roles have the queue or an album beside it, everyone the full screen and
  * what was shown today.
  */
 import { useMemo, useState } from 'react';
@@ -9,19 +9,24 @@ import Button from '../base/Button';
 import EmptyArt from '../base/EmptyArt';
 import Icon from '../base/Icon';
 import { later } from '../base/Later';
+import SegmentedControl from '../base/SegmentedControl';
 import IdentityGate from '../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
 import '../../i18n/parts/identity';
 import '../../i18n/parts/presentation';
 import type { Identity } from '../../lib/crypto/identity';
+import { beside, NO_ALBUMS, sorted } from '../../lib/presentation/albums';
 import { nextInQueue, shownToday } from '../../lib/presentation/stage';
 import type { Opened, OpenPicture } from '../../lib/presentation/store';
 import { SHOW_PICTURE_EVENT } from '../../lib/ui/campaignEvents';
 import { formatMessage } from '../../lib/ui/format';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
+import AlbumBeside from './AlbumBeside';
+import { counted } from './counted';
 import HeaderPart from './HeaderPart';
-import QueueList from './QueueList';
+import { albumBesideTable, keepOpened } from './openedAlbum';
+import PictureList from './PictureList';
 import StageView from './StageView';
 import { FullTable } from './TableScreen';
 import { useActions } from './useActions';
@@ -118,7 +123,7 @@ function Table(props: Props & { identity: Identity }) {
         {shown ? (shown.line ? formatMessage(t.pictureAltLine, { line: shown.line }) : t.pictureAlt) : t.line.nothing}
       </p>
       {isDm ? (
-        <DmTable context={context} table={table} reload={reload} t={t} screenHref={props.screenHref} tools={tools}>
+        <DmTable context={context} table={table} reload={reload} t={t} lang={lang} screenHref={props.screenHref} tools={tools}>
           {view}
         </DmTable>
       ) : (
@@ -144,34 +149,100 @@ interface DmProps {
   table: LoadedTable;
   reload: () => Promise<void>;
   t: Texts;
+  lang: Locale;
   screenHref: string;
   tools: React.ReactNode;
   children: React.ReactNode;
 }
 
-function DmTable({ context, table, reload, t, screenHref, tools, children }: DmProps) {
+function DmTable({ context, table, reload, t, lang, screenHref, tools, children }: DmProps) {
   const { pictures, queue } = table;
   const actions = useActions(context, pictures, t, reload);
   const byId = useMemo(() => new Map(pictures.map((picture) => [picture.id, picture])), [pictures]);
   const waiting = queue.items.map((id) => byId.get(id)).filter((picture): picture is OpenPicture => picture !== undefined);
   const shownId = table.stage?.shown?.id ?? null;
   const next = byId.get(nextInQueue(queue, shownId, (id) => byId.has(id)) ?? '');
+
+  const [albumId, setAlbumId] = useState(() => albumBesideTable(context.campaignId));
+  const albums = useMemo(() => sorted(table.albums ?? NO_ALBUMS, pictures).albums.filter((entry) => entry.pictures.length > 0), [table.albums, pictures]);
+  const open = albums.find(({ album }) => album.id === albumId) ?? null;
+  const openAlbum = (id: string | null) => {
+    keepOpened(id, 'replace');
+    setAlbumId(id);
+  };
+  // After a pause with something else on the table, leafing goes on where it stopped
+  const [last, setLast] = useState<string | null>(null);
+  if (shownId !== last && open?.pictures.some(({ id }) => id === shownId)) setLast(shownId);
+  const around = open && beside(open.pictures.map(({ id }) => id), last);
+  const started = open !== null && open.pictures.some(({ id }) => id === last);
+  const leaf = (id: string | null) => {
+    const picture = byId.get(id ?? '');
+    if (picture && actions.busy === null) void actions.show(picture);
+  };
+
   return (
     <div className="realm-table-desk">
-      <section aria-labelledby="table-queue" className="realm-table-desk__queue">
-        <h2 id="table-queue" className="text-xs font-semibold uppercase tracking-wider text-fg-secondary">
-          {t.queue}
-        </h2>
-        <QueueList pictures={waiting} shownId={shownId} actions={actions} t={t} />
+      <section aria-labelledby={albums.length > 0 ? undefined : 'table-queue'} aria-label={albums.length > 0 ? t.album.beside : undefined} className="realm-table-desk__queue">
+        {albums.length > 0 ? (
+          <SegmentedControl
+            className="justify-self-start"
+            label={t.album.beside}
+            options={[
+              { value: 'queue', label: t.queue },
+              { value: 'album', label: t.album.label },
+            ]}
+            value={open ? 'album' : 'queue'}
+            onChange={(value) => openAlbum(value === 'album' ? (open ?? albums[0])?.album.id ?? null : null)}
+          />
+        ) : (
+          <h2 id="table-queue" className="text-xs font-semibold uppercase tracking-wider text-fg-secondary">
+            {t.queue}
+          </h2>
+        )}
+        {open ? (
+          <AlbumBeside albums={albums} open={open} onOpen={openAlbum} queue={queue} shownId={shownId} actions={actions} t={t} count={counted(t.gallery.count, open.pictures.length, lang)} />
+        ) : waiting.length === 0 ? (
+          <p className="text-xs text-fg-muted">{t.queueEmpty}</p>
+        ) : (
+          <PictureList
+            pictures={waiting}
+            shownId={shownId}
+            actions={actions}
+            t={t}
+            menu={(picture, index) => [
+              { id: 'up', label: t.up, icon: 'arrow-up', disabled: index === 0, onSelect: () => void actions.move(picture, -1) },
+              { id: 'down', label: t.down, icon: 'arrow-down', disabled: index === waiting.length - 1, onSelect: () => void actions.move(picture, 1) },
+              { id: 'unqueue', label: t.unqueue, icon: 'close', onSelect: () => void actions.unqueue(picture) },
+            ]}
+          />
+        )}
       </section>
       <div className="min-w-0 space-y-4">
         {children}
         <div className="flex flex-wrap items-center justify-center gap-2">
           <div className="realm-table-tools">
-            {next && (
-              <Button variant="secondary" size="sm" icon="arrow-right" busy={actions.busy === next.id} disabled={actions.busy !== null} onClick={() => void actions.show(next)}>
-                {t.next}
-              </Button>
+            {around ? (
+              started ? (
+                <>
+                  {/* Never disabled: a button that is loses the focus, and leafing goes on with the same key */}
+                  <Button variant="secondary" size="sm" icon="arrow-left" aria-disabled={around.previous === null || undefined} onClick={() => leaf(around.previous)}>
+                    {t.album.previous}
+                  </Button>
+                  <Button variant="secondary" size="sm" icon="arrow-right" aria-disabled={around.next === null || undefined} onClick={() => leaf(around.next)}>
+                    {t.album.next}
+                  </Button>
+                </>
+              ) : (
+                <Button variant="primary" size="sm" icon="eye" busy={actions.busy !== null} onClick={() => leaf(around.next)}>
+                  {t.album.first}
+                </Button>
+              )
+            ) : (
+              next && (
+                <Button variant="secondary" size="sm" icon="arrow-right" busy={actions.busy === next.id} disabled={actions.busy !== null} onClick={() => void actions.show(next)}>
+                  {t.next}
+                </Button>
+              )
             )}
             {shownId && (
               <Button variant="secondary" size="sm" icon="eye-off" busy={actions.busy === 'table'} disabled={actions.busy !== null} onClick={() => void actions.clear()}>

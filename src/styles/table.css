@@ -78,6 +78,17 @@
   border-color: var(--realm-border-accent-strong);
 }
 
+/* Whole words first; "anywhere" would let the narrow column break them */
+.realm-table-row__name {
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+
+.realm-table-tools .realm-btn[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.6;
+}
+
 .realm-table-row__show {
   display: flex;
   flex: 1;
@@ -394,5 +405,12 @@ button.realm-table-thumb[aria-pressed='true'] {
     order: 0;
     padding-right: 1rem;
     border-right: 1px solid var(--color-line-subtle);
+  }
+
+  /* A long album scrolls in its own place, the picture stays in sight */
+  .realm-table-list {
+    max-height: max(24rem, calc(100dvh - 22rem));
+    overflow-y: auto;
+    scrollbar-width: thin;
   }
 }

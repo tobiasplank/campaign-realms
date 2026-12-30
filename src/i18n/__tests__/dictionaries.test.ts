@@ -39,7 +39,7 @@ const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((mat
  */
 const SHARED_WORDS = new Set(
   `campaignrealms oval sand dashboard details problem feedback system google github online audits status administrator banner avatar timer minute journal quests
-   navigation int cha charisma religion neutral illusion expertise option name srd version initiative material ritual text monster mod bonus maximum normal
+   navigation album int cha charisma religion neutral illusion expertise option name srd version initiative material ritual text monster mod bonus maximum normal
    npc npcs alternative finesse aberration verbal deep forest frost ancient gold midnight realm amethyst sanctum cinzel eb garamond alegreya inter png jpeg webp max
    marker mb h fa optional reserve in ring original trivial temp bank info codex wiki person planet region register quest browser kg km
    chat encounter encounters streams claude desktop code linux macos windows

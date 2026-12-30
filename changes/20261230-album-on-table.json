@@ -1,0 +1,4 @@
+{
+  "parts": { "presentation": "minor" },
+  "summary": "Show an album on the table and leaf through it with Previous and Next; the hint for players is read out once"
+}
