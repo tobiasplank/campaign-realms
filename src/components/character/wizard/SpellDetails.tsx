@@ -24,7 +24,7 @@ export default function SpellDetails({ spell, labels, dictionary, caster, pictur
   return (
     <div className="space-y-4">
       <div className="flex items-start gap-4">
-        {picture && <span className="realm-spell-picture">{picture}</span>}
+        {picture && <span data-spell-picture="">{picture}</span>}
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-1 text-sm">
           {facts.map(([term, value]) => (
             <div key={term} className="contents">

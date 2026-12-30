@@ -46,6 +46,8 @@ import { repairPowerOf, type RepairSpell } from '../../../lib/items/care';
 import { useItemCareContext } from '../useItemCare';
 import SpellPreparePanel, { type PrepareSlot } from './SpellPreparePanel';
 import { compareSpells, emptySpellFilter, filterActive, matchesSpell, type SpellFilter } from './spellFilters';
+import '../../../styles/play.css';
+import '../../../styles/sheet.css';
 import styles from '../../../styles/spellbook.late.css?url';
 
 export { styles };

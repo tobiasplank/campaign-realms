@@ -36,7 +36,7 @@
 }
 
 /* No slot left: it keeps its place without its color */
-[data-spent] > .realm-spell-row .realm-sheet-hand__picture {
+[data-spent] > .realm-spell-row > :first-child {
   filter: grayscale(1);
   opacity: 0.6;
 }
@@ -60,7 +60,7 @@
   color: var(--realm-lamp);
 }
 
-.realm-spell-picture > * {
+[data-spell-picture] > * {
   width: 7rem;
   height: 7rem;
   border: 0;
@@ -69,7 +69,7 @@
 }
 
 @media (max-width: 39.9375rem) {
-  .realm-spell-picture > * {
+  [data-spell-picture] > * {
     width: 5.25rem;
     height: 5.25rem;
   }
