@@ -24,7 +24,6 @@ import QuestAcceptance from './QuestAcceptance';
 import QuestPaperView, { type PaperContent, type PaperLabels } from './QuestPaper';
 import { CharacterFace, cycle, useQuestFacts, type DetailsProps } from './questFacts';
 import { useArticles, usePicturedPlace } from './questPictures';
-import { STATUS_ICONS } from './statusIcons';
 import '../../i18n/parts/campaign';
 import '../../i18n/parts/codex';
 import '../../i18n/parts/items';
@@ -137,6 +136,7 @@ export default function QuestPage(props: QuestPageProps) {
   const seen = !released ? t.notReleasedHint : quest.visibility === 'party' ? t.visibleAll : quest.visibility === 'selected' && audience ? formatMessage(t.visibleTo, { names: audience }) : t.visibleDm;
   const { contractors, origin } = payload;
   const anyone = origin.worldId || origin.text || contractors.parties.length + contractors.characters.length + payload.involved.length > 0;
+  const placeLink = origin.worldId && <WorldLink graph={props.graph} id={origin.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared={quest.visibility !== 'gm'} unknown={t.unknown} />;
   return (
     <article className="space-y-6" data-own-head>
       {painting}
@@ -303,16 +303,16 @@ export default function QuestPage(props: QuestPageProps) {
             <section>
               <h2 className="realm-section-title">{p.people}</h2>
               <ul className="realm-surface realm-list-rule realm-picture-rows realm-quest-people">
-                {(origin.worldId || origin.text) && (
+                {(origin.text || placeLink) && (
                   <PictureRow
                     picture={<Sign icon="map-pin" />}
-                    name={
+                    name={origin.text || placeLink}
+                    detail={
                       <>
-                        {origin.worldId && <WorldLink graph={props.graph} id={origin.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared={quest.visibility !== 'gm'} unknown={t.unknown} />}
-                        {origin.text && <span className="block">{origin.text}</span>}
+                        {p.giver}
+                        {origin.text && placeLink && <span className="block">{placeLink}</span>}
                       </>
                     }
-                    detail={p.giver}
                   />
                 )}
                 {contractors.parties.map((id) => (

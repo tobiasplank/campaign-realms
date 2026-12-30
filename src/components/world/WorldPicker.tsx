@@ -62,7 +62,7 @@ function OpenLink(props: { graph: WorldGraph | null; id: string; labels: Labels;
   const type = props.types[item.payload.type];
   return (
     <>
-      <button type="button" className="realm-details-link inline-flex items-center gap-1" onClick={() => setOpen(true)}>
+      <button type="button" className="realm-details-link inline-flex items-center gap-1 text-left" onClick={() => setOpen(true)}>
         <Icon name="map-pin" />
         {crumb}
       </button>

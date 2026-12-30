@@ -42,6 +42,6 @@ export function usePicturedPlace(payload: QuestPayload, graph: WorldGraph | null
 export function QuestPicture({ payload, graph, articles, icon }: { payload: QuestPayload; graph: WorldGraph | null; articles: Articles; icon: IconName }) {
   const url = useQuestImage(payload.image);
   const place = usePicturedPlace(payload, graph, articles);
-  if (url) return <img src={url} alt="" decoding="async" className="realm-picture-rows__picture realm-picture-rows__picture--large object-cover" />;
-  return place ? <WorldPicture node={place} articles={articles} large /> : <QuestSign icon={icon} />;
+  if (url) return <img src={url} alt="" decoding="async" className="realm-picture-rows__picture object-cover" />;
+  return place ? <WorldPicture node={place} articles={articles} /> : <QuestSign icon={icon} />;
 }

@@ -294,7 +294,7 @@ export default function MentionTextEditor(props: MentionTextEditorProps) {
   const over = props.maxLength !== undefined && length > props.maxLength;
   return (
     <div className={`space-y-1.5 ${props.className ?? ''}`}>
-      <div className="flex items-end justify-between gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-x-2">
         <span id={labelId} className={props.hideLabel ? 'sr-only' : 'block text-xs font-medium text-fg-secondary'}>
           {props.label}
         </span>
@@ -311,7 +311,7 @@ export default function MentionTextEditor(props: MentionTextEditorProps) {
           )}
         </span>
       </div>
-      <div className="rounded-lg border border-line bg-surface-sunken focus-within:border-line-strong">
+      <div className="realm-mention-box">
         <SecretsContext.Provider value={props.secrets ?? null}>
           <EditorContent editor={editor} className={`realm-mention-editor text-sm text-fg ${props.compact ? 'realm-mention-editor--compact' : ''}`} />
         </SecretsContext.Provider>
@@ -362,7 +362,7 @@ export default function MentionTextEditor(props: MentionTextEditorProps) {
         ) : (
           <span />
         )}
-        {props.maxLength !== undefined && (
+        {props.maxLength !== undefined && props.value.length > props.maxLength * 0.8 && (
           <span className={`text-2xs ${over ? 'text-danger' : 'text-fg-faint'}`}>
             {length}/{props.maxLength}
           </span>

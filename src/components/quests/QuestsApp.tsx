@@ -136,7 +136,6 @@ interface QuestsAppProps {
 }
 
 type Dictionary = TranslationDictionary;
-type Labels = Dictionary['quests'];
 
 export interface NamedOption {
   id: string;
@@ -636,7 +635,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
       scope,
       paperOf: (quest: OpenQuest) => questPaperContent(quest, scope),
       summary: isDm
-        ? formatMessage(b.summaryDm, { bag: bag.length, offered: all.filter((quest) => quest.payload.status === 'offered').length, drafts: all.filter((quest) => quest.payload.status === 'draft').length })
+        ? formatMessage(all.filter((quest) => quest.payload.status === 'draft').length === 1 ? b.summaryDmOne : b.summaryDm, { bag: bag.length, offered: all.filter((quest) => quest.payload.status === 'offered').length, drafts: all.filter((quest) => quest.payload.status === 'draft').length })
         : formatMessage(offered === 1 ? b.summaryOne : b.summary, { bag: bag.length, offered }),
       noticeCount: (boardId: string) => onBoards.filter((quest) => boardOf(quest) === boardId).length,
     };

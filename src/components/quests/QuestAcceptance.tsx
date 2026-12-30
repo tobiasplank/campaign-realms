@@ -6,6 +6,7 @@
 import { useMemo, useState } from 'react';
 import Icon from '../base/Icon';
 import SelectField from '../base/SelectField';
+import { usePaper } from '../paper/context';
 import PaperButton, { PaperAsk } from '../paper/PaperButton';
 import type { NamedOption } from './QuestsApp';
 import '../../i18n/parts/quests';
@@ -34,6 +35,7 @@ export default function QuestAcceptance(props: {
   const { t, acceptance, isDm } = props;
   const a = t.acceptance;
   const [asking, setAsking] = useState(false);
+  const box = usePaper() ? 'rounded-md border border-line-subtle bg-surface-sunken p-3' : 'realm-surface p-3';
   const kind = questKindOf(props.quest.payload);
   // Parties the reader may accept for: their character leads it or is its deputy
   const leading = useMemo(() => {
@@ -53,7 +55,7 @@ export default function QuestAcceptance(props: {
       ? formatMessage(a.byParty, { party: props.nameOfParty(acceptance.partyId), character: acceptance.characterId ? props.nameOfCharacter(acceptance.characterId) : a.dm })
       : formatMessage(a.byCharacter, { character: acceptance.characterId ? props.nameOfCharacter(acceptance.characterId) : a.dm });
     return (
-      <div className="space-y-3 rounded-md border border-line-subtle bg-surface-sunken p-3">
+      <div className={`space-y-3 ${box}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="flex items-center gap-2 text-sm text-fg">
             <Icon name="handshake" className="text-accent" />
@@ -84,8 +86,8 @@ export default function QuestAcceptance(props: {
   }
 
   return (
-    <div className="space-y-2 rounded-md border border-line-subtle bg-surface-sunken p-3">
-      <p className="text-xs text-fg-secondary">{kind === 'single' ? a.singleHint : a.partyHint}</p>
+    <div className={`space-y-2 ${box}`}>
+      {choices.length + partyChoices.length > 0 && <p className="text-xs text-fg-secondary">{kind === 'single' ? a.singleHint : a.partyHint}</p>}
       {kind === 'single' && choices.length > 0 && (
         <div className="flex flex-wrap items-end gap-2">
           {choices.length > 1 && <SelectField label={a.character} value={character} onChange={setCharacter} options={choices.map((entry) => ({ value: entry.id, label: entry.name }))} />}
@@ -110,7 +112,7 @@ export default function QuestAcceptance(props: {
           </PaperButton>
         </div>
       )}
-      {((kind === 'single' && choices.length === 0) || (kind === 'party' && partyChoices.length === 0)) && <p className="text-2xs text-fg-muted">{(isDm ? null : playersUnread()) ?? (kind === 'single' ? a.noCharacter : a.noLead)}</p>}
+      {((kind === 'single' && choices.length === 0) || (kind === 'party' && partyChoices.length === 0)) && <p className="text-xs text-fg-secondary">{(isDm ? null : playersUnread()) ?? (kind === 'single' ? a.noCharacter : a.noLead)}</p>}
     </div>
   );
 }

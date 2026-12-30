@@ -199,8 +199,10 @@
 .realm-paper__acts .realm-action-menu__item--danger, .realm-paper__acts .realm-action-menu__item--danger:is(:hover, :focus-visible) { color: #7d141b; }
 
 /* A question with its answers, on paper and in plain lists */
-.realm-ask { display: grid; gap: 0.75rem; padding: 0.85rem 0.95rem; border: 1px solid var(--color-line); background: var(--color-surface-sunken); border-radius: 0.2rem; text-align: left; }
-.realm-ask--danger { border-color: var(--color-danger-line); background: var(--color-danger-surface); }
+.realm-ask { display: grid; gap: 0.75rem; padding: 0.85rem 0.95rem; border: 1px solid transparent; border-image: var(--realm-leaf) 24 fill / 24px / 0 stretch; text-align: left; }
+/* On a paper: a ruled field of its own ink */
+:where(.realm-paper, .realm-docs-envelope) .realm-ask { border-color: var(--color-line); border-image-source: none; background: var(--color-surface-sunken); border-radius: 0.2rem; }
+:where(.realm-paper, .realm-docs-envelope) .realm-ask--danger { border-color: var(--color-danger-line); background: var(--color-danger-surface); }
 .realm-ask__question { font: 600 1rem/1.4 var(--font-sans); color: var(--color-fg); }
 .realm-paper .realm-ask__question { font: 400 1.2rem/1.35 'IM Fell English', Georgia, serif; }
 .realm-paper .font-mono { font-family: inherit; }

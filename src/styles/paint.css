@@ -188,6 +188,18 @@
   color: var(--realm-ink-soft);
 }
 
+/* Rows whose own controls need room: on phones they stand below the words */
+@media (max-width: 639.98px) {
+  .realm-picture-rows--below > * {
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+  }
+
+  .realm-picture-rows--below .realm-picture-rows__link {
+    flex-basis: 100%;
+  }
+}
+
 @media (max-width: 639.98px) {
   .realm-picture-rows__picture--large {
     width: 4rem;
@@ -940,6 +952,24 @@ textarea.realm-input {
   min-height: 1.75rem;
   cursor: pointer;
   user-select: none;
+}
+
+/* Several of a short list: boxes on one surface, each row wide enough for a finger */
+.realm-check-list {
+  display: grid;
+  gap: 0 1.5rem;
+  padding: 0.25rem 0.75rem;
+}
+
+.realm-check-list > .realm-checkbox {
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+@media (min-width: 640px) {
+  .realm-check-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .realm-checkbox--disabled {

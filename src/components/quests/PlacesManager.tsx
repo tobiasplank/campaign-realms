@@ -147,7 +147,7 @@ export default function PlacesManager(props: PlacesManagerProps) {
           <p>{b.boardsHintDm}</p>
           {!recipients && <p className="text-fg-secondary">{b.noRecipients}</p>}
           {count > 0 && (
-            <ul className="realm-surface realm-list-rule realm-picture-rows">
+            <ul className="realm-surface realm-list-rule realm-picture-rows realm-picture-rows--below">
               {props.places.boards.map((board) => {
                 const { name, show } = board.payload;
                 const notices = props.noticeCount(board.id);
@@ -159,7 +159,7 @@ export default function PlacesManager(props: PlacesManagerProps) {
                       name={name}
                       detail={[place, notices === 1 ? b.noticesOne : formatMessage(b.notices, { count: notices }), formatMessage(b.sees, { names: seesLabel(board, boardPlaceOf(board, props.shops ?? [])) })].join(', ')}
                       end={
-                        <span className="flex items-center gap-1 max-sm:flex-col max-sm:items-end">
+                        <span className="flex items-center gap-1 max-sm:flex-1 max-sm:justify-between max-sm:pl-14">
                           <SelectField
                             label={formatMessage(b.showOf, { name })}
                             hideLabel

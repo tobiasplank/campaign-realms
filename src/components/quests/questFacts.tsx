@@ -10,6 +10,7 @@ import type { useWorldGraph } from '../world/useWorldGraph';
 import type { NamedOption, QuestContext } from './QuestsApp';
 import { originName } from './QuestBoards';
 import type { Locale } from '../../i18n';
+import '../../i18n/parts/campaign';
 import '../../i18n/parts/codex';
 import '../../i18n/parts/items';
 import '../../i18n/parts/quests';

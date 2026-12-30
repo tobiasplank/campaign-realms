@@ -171,7 +171,7 @@ button.realm-qp:focus-visible { outline: 2.5px solid var(--realm-lamp); outline-
 @media (min-width: 64rem) {
   .realm-quest-home { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 2.5rem; }
   .realm-quest-home > * { display: flex; flex-direction: column; }
-  .realm-quest-home :is(.realm-board, .realm-cloth) { flex: 1; }
+  .realm-quest-home :is(.realm-board, .realm-cloth):not(:has(.realm-cloth__empty)) { flex: 1; }
 }
 
 /* A quest as a page: text and objectives, reward and people, its paper */

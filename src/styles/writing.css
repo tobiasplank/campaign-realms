@@ -135,6 +135,19 @@
 }
 .realm-mention-wrap:hover .realm-mention-card,
 .realm-mention-wrap:focus-within .realm-mention-card { opacity: 1; transform: none; }
+/* The same surface and line as `.realm-input`; its line lights up while someone writes */
+.realm-mention-box {
+  border: 1px solid transparent;
+  border-image: var(--realm-leaf-field) 24 fill / 24px / 0 stretch;
+  --realm-field-line: var(--realm-ink-soft);
+  --realm-field-weight: 1px;
+  background:
+    linear-gradient(90deg, transparent 1%, var(--realm-field-line) 4%, var(--realm-field-line) 88%, transparent 99%) center bottom / 100% calc(var(--realm-field-weight) + 0.5px) no-repeat,
+    linear-gradient(90deg, transparent 5%, var(--realm-field-line) 12%, var(--realm-field-line) 58%, transparent 84%) center bottom / 100% calc(var(--realm-field-weight) * 2.6) no-repeat;
+  background-origin: border-box;
+}
+.realm-mention-box:focus-within { --realm-field-line: var(--realm-lamp); --realm-field-weight: 2px; }
+@media (forced-colors: active) { .realm-mention-box:focus-within { outline: 2px solid; } }
 .realm-mention-editor .ProseMirror { min-height: 8rem; outline: none; padding: 0.75rem 1rem; white-space: pre-wrap; }
 .realm-mention-editor--compact .ProseMirror { min-height: 3.5rem; }
 /* The field before its editor is there (MentionField.tsx), with the same measures */
