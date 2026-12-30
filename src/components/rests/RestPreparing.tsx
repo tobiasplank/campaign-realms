@@ -157,7 +157,7 @@ export default function RestPreparing({ lang, campaignId, keys, identity, isDm, 
                   {kind && <Icon name={kind === 'long' ? 'moon-star' : 'hourglass'} className="mr-2 inline-block align-[-0.15em] text-gold" />}
                   {t.kinds[kind ?? 'none']}
                 </p>
-                <p className="text-sm text-fg">{span}</p>
+                <p className="text-balance text-sm text-fg">{span}</p>
               </div>
               {isDm && kind === 'short' && plan.minutes > REST_MINUTES.min && <p className="text-2xs text-fg-muted">{t.houseRule}</p>}
               {isDm && since !== null && <p className="text-xs text-fg">{since < 1 ? t.tooSoonNow : formatMessage(t.tooSoon, { length: lengthText(since, lang) })}</p>}
@@ -181,18 +181,20 @@ export default function RestPreparing({ lang, campaignId, keys, identity, isDm, 
                           }}
                         />
                       )}
-                      {all.map(({ id, card, record }) => (
-                        <Checkbox key={id} label={card?.name ?? t.unnamed} checked={characters.some(({ characterId }) => characterId === id)} onChange={(along) => void step(() => placeByDm(reader, rest, record, along))} />
-                      ))}
+                      <div className="grid gap-x-5 gap-y-2 sm:grid-cols-2">
+                        {all.map(({ id, card, record }) => (
+                          <Checkbox key={id} label={card?.name ?? t.unnamed} checked={characters.some(({ characterId }) => characterId === id)} onChange={(along) => void step(() => placeByDm(reader, rest, record, along))} />
+                        ))}
+                        {companions.map(({ id, name }) => (
+                          <Checkbox
+                            key={id}
+                            label={formatMessage(t.npcs.one, { name: name ?? t.unnamed })}
+                            checked={!staying.has(id)}
+                            onChange={(rests) => setStaying((now) => new Set(rests ? [...now].filter((other) => other !== id) : [...now, id]))}
+                          />
+                        ))}
+                      </div>
                       <p className="text-2xs text-fg-muted">{t.addHint}</p>
-                      {companions.map(({ id, name }) => (
-                        <Checkbox
-                          key={id}
-                          label={formatMessage(t.npcs.one, { name: name ?? t.unnamed })}
-                          checked={!staying.has(id)}
-                          onChange={(rests) => setStaying((now) => new Set(rests ? [...now].filter((other) => other !== id) : [...now, id]))}
-                        />
-                      ))}
                     </div>
                   )}
                   <div className="flex flex-wrap items-center justify-between gap-3">

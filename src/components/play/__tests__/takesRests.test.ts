@@ -25,6 +25,7 @@ const server = vi.hoisted(() => ({
   fails: 0,
   asked: 0,
   signal: () => {},
+  changed: () => {},
 }));
 
 vi.mock('react', async (original) => ({ ...(await original<object>()), ...page.hooks }));
@@ -32,6 +33,7 @@ vi.mock('../../../lib/ui/toast', () => ({ showToast: () => undefined }));
 vi.mock('../../../lib/realtime/useRealtime', () => ({
   useRealtime: (_campaign: unknown, tables: readonly string[], reload: () => void) => {
     if (tables.includes('campaign_rests')) server.signal = reload;
+    else server.changed = reload;
   },
 }));
 vi.mock('../../../lib/play/requests', async (original) => ({
@@ -75,10 +77,12 @@ const long = (id: string, at: number): StartedRest => ({ id, at, minutes: 480 })
 
 let stored: { value: CharacterPlayState; revision: number };
 let failing: Error[] = [];
-let opened: { value: CharacterPlayState; handle: SectionHandle };
+/** `handle` null: nobody has played this character yet */
+let opened: { value: CharacterPlayState; handle: SectionHandle | null };
 let view: { play: PlayStateStore; idle: boolean; rested: boolean };
 
-const store = async (value: CharacterPlayState, handle: SectionHandle): Promise<SectionHandle> => {
+const store = async (value: CharacterPlayState, before: SectionHandle | null): Promise<SectionHandle> => {
+  const handle = before ?? { key, keyVersion: 1, revision: 0 };
   const failure = failing.shift();
   if (failure) throw failure;
   if (handle.revision !== stored.revision) throw new CharacterApiError(409, 'changed');
@@ -135,6 +139,22 @@ describe('a rest of the group', () => {
     await wait(3000);
     expect(stored.value).toMatchObject({ damage: 0, groupRest: { id: A, at: 1000 }, restWindow: { rest: 'long' } });
     expect([server.told, view.rested, view.idle]).toEqual([[[A]], true, true]);
+  });
+
+  it('counts for a character nobody has played yet', async () => {
+    stored = { value: emptyPlayState(), revision: 0 };
+    server.rests = [long(A, 1000)];
+    page.reset();
+    opened = { value: stored.value, handle: null };
+    render();
+    await wait(3000);
+    expect(stored).toMatchObject({ revision: 1, value: { groupRest: { id: A, at: 1000 } } });
+    expect([server.told, view.rested, view.idle]).toEqual([[[A]], true, true]);
+    // The state is there now, so changes of DM roles reach it
+    dmChanges('later', 5000, { damage: 4 });
+    server.changed();
+    await wait(3000);
+    expect(stored.value.damage).toBe(4);
   });
 
   it('reaches an open sheet', async () => {

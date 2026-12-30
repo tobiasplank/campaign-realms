@@ -70,7 +70,9 @@ export function useOwnerPlayRequests({
   /** Without it rests of the group go on waiting */
   rests?: RestTaker | null;
 }): { idle: boolean; /** No rest from before now can come any more: a fight may be booked on top */ rested: boolean } {
-  const active = enabled && link !== null && stateKey !== null;
+  // Whoever was never played has no state changes could be sealed for, but rests like everyone else
+  const active = enabled && link !== null && (stateKey !== null || rests !== null);
+  const keyed = stateKey !== null;
   const [run, setRun] = useState(0);
   /** Changes taken over, but not yet stored */
   const [applied, setApplied] = useState<string[]>([]);
@@ -102,7 +104,7 @@ export function useOwnerPlayRequests({
   const retry = useRef<{ timer: number | null; wait: number }>({ timer: null, wait: AGAIN_MS });
   const pass = useRef<() => Promise<void>>(async () => {});
   pass.current = async () => {
-    if (!active || !link || !stateKey) return;
+    if (!active || !link) return;
     if (running.current) {
       again.current = true;
       return;
@@ -116,7 +118,7 @@ export function useOwnerPlayRequests({
       const asksRests = taker !== null && restsDue.current;
       restsDue.current = restsDue.current && !asksRests;
       const [requests, waiting] = await Promise.all([
-        fetchPlayRequests(link.characterId),
+        stateKey ? fetchPlayRequests(link.characterId) : [],
         asksRests
           ? fetchWaitingRests(link.campaignId, link.characterId).catch((err: unknown) => {
               restsDue.current = true;
@@ -131,7 +133,7 @@ export function useOwnerPlayRequests({
       const fights = before && taker ? await before.loadStoppedFights(link.campaignId, link.characterId, taker.identity) : null;
       // All are opened first: from the state now to the changed one nothing may come between
       const opened: { id: string; at: number; body: PlayRequestBody | null }[] = [];
-      for (const item of stored) opened.push({ id: item.id, at: Date.parse(item.createdAt), body: await openPlayRequest(stateKey.key, link.characterId, stateKey.keyVersion, item) });
+      if (stateKey) for (const item of stored) opened.push({ id: item.id, at: Date.parse(item.createdAt), body: await openPlayRequest(stateKey.key, link.characterId, stateKey.keyVersion, item) });
       if (before && opened.some(({ body }) => body?.kind === 'change' && body.fight)) {
         const ends = await before.fightEnds(link.campaignId);
         for (const item of opened) if (item.body?.kind === 'change' && item.body.fight) item.at = Math.min(item.at, ends.get(item.body.fight) ?? item.at);
@@ -220,7 +222,7 @@ export function useOwnerPlayRequests({
     // A signal means the server is there again
     retry.current.wait = AGAIN_MS;
     void pass.current();
-  }, [active, run]);
+  }, [active, run, keyed]);
   useEffect(
     () => () => {
       if (retry.current.timer !== null) window.clearTimeout(retry.current.timer);

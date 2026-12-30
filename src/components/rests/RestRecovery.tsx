@@ -53,11 +53,13 @@ export default function RestRecovery(props: RestRecoveryProps) {
   const t = dictionary.rests;
   const name = person?.card?.name ?? t.unnamed;
   const kind = gains && restFor(gains, rest.plan.minutes);
-  const title = gains && !kind ? formatMessage(t.after.none, { character: name }) : (kind ?? restOfLength(rest.plan.minutes)) === 'long' ? t.after.long : t.after.short;
+  /** Without its gains the length alone tells */
+  const length = kind ?? restOfLength(rest.plan.minutes);
+  const title = gains && !kind ? formatMessage(t.after.none, { character: name }) : length === 'long' ? t.after.long : t.after.short;
   const { linked = null, play = null } = recovery ?? {};
   const holds = play !== null && play.state.groupRest?.id === rest.id;
   const dice = holds && play.state.groupRest?.dice === true;
-  const chooses = holds && play.state.restWindow !== undefined;
+  const chooses = holds && play.state.restWindow?.rest === length;
   return (
     <div className="mx-auto max-w-xl space-y-5">
       <div className="flex items-center gap-4">
@@ -175,7 +177,7 @@ function HitDice({ lang, userId, play, linked, name, onDone }: RestRecoveryProps
               onDone();
             }}
           >
-            {t.enough}
+            {canRoll ? t.enough : t.done}
           </Button>
       </div>
     </div>

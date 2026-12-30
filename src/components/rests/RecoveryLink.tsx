@@ -51,7 +51,7 @@ export default function RecoveryLink({ lang, campaignId, keys, identity, charact
   useEffect(() => {
     if (!ready) return;
     let active = true;
-    loadLinkedCharacter({ characterId, campaignId, identity, keys })
+    loadLinkedCharacter({ characterId, campaignId, identity, keys, fresh: true })
       .catch((err: unknown) => {
         console.error('[rests] Loading the character failed:', err);
         return null;
