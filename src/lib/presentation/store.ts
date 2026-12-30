@@ -9,11 +9,12 @@ import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, openC
 import { saveWithRetry } from '../campaignContent/library';
 import { uuidV7 } from '../crypto/campaignContent';
 import type { Identity } from '../crypto/identity';
+import { NO_ALBUMS, withoutPictures, type AlbumsPayload } from './albums';
 import { PICTURE_CONTENT, STAGE_CONTENT } from './kinds';
 import { fetchRunningSession } from '../campaign/sessionsClient';
 import { pieceOf, type ScenePicturePayload } from './piece';
 import { deletePictureFiles, uploadPicture } from './pictures';
-import { EMPTY_QUEUE, EMPTY_STAGE, queued, reworded, show, unqueued, withoutPiece, type StagePayload, type StageQueuePayload } from './stage';
+import { EMPTY_QUEUE, EMPTY_STAGE, onlyOnTable, queued, reworded, show, unqueued, withoutPiece, type StagePayload, type StageQueuePayload } from './stage';
 
 export interface Opened {
   campaignId: string;
@@ -63,10 +64,28 @@ async function openQueue({ campaignId, keys, identity }: Opened): Promise<Single
   return { payload: opened.value.payload, handle: opened.handle };
 }
 
-/** DM roles: the pictures, the newest first, and the queue */
-export async function loadPictures(context: Opened): Promise<{ pictures: OpenPicture[]; queue: StageQueuePayload; locked: number }> {
+async function openAlbums({ campaignId, keys, identity }: Opened): Promise<Single<AlbumsPayload>> {
+  const [record] = await fetchCampaignContent(campaignId, ['picture_albums']);
+  if (!record) return { payload: NO_ALBUMS, handle: null };
+  const opened = await openCampaignContent(PICTURE_CONTENT, record, keys, identity);
+  if (!opened.ok || opened.value.kind !== 'picture_albums') throw new StageUnreadableError(opened.ok ? 'damaged' : opened.reason);
+  return { payload: opened.value.payload, handle: opened.handle };
+}
+
+/** DM roles: which picture stands in which album; null when this browser can't read it, so the pictures still show */
+export async function loadAlbums(context: Opened): Promise<AlbumsPayload | null> {
+  try {
+    return (await openAlbums(context)).payload;
+  } catch (err) {
+    if (err instanceof StageUnreadableError) return null;
+    throw err;
+  }
+}
+
+/** DM roles: the pictures, the newest first, the queue and the albums */
+export async function loadPictures(context: Opened): Promise<{ pictures: OpenPicture[]; queue: StageQueuePayload; albums: AlbumsPayload | null; locked: number }> {
   const { campaignId, keys, identity } = context;
-  const [records, queue] = await Promise.all([fetchCampaignContent(campaignId, ['scene_picture']), openQueue(context)]);
+  const [records, queue, albums] = await Promise.all([fetchCampaignContent(campaignId, ['scene_picture']), openQueue(context), loadAlbums(context)]);
   const rows = await Promise.all(
     records.map(async (record): Promise<OpenPicture | null> => {
       const opened = await openCampaignContent(PICTURE_CONTENT, record, keys, identity);
@@ -74,7 +93,7 @@ export async function loadPictures(context: Opened): Promise<{ pictures: OpenPic
     }),
   );
   const pictures = rows.filter((row): row is OpenPicture => row !== null);
-  return { pictures, queue: queue.payload, locked: rows.length - pictures.length };
+  return { pictures, queue: queue.payload, albums, locked: rows.length - pictures.length };
 }
 
 const TRIES = 3;
@@ -110,19 +129,30 @@ export const changeQueue = (context: Opened, change: (queue: StageQueuePayload) 
     (payload, handle) => saveCampaignContent(PICTURE_CONTENT, { campaignId: context.campaignId, kind: 'stage_queue', visibility: 'gm', payload, ...target(handle) }, context.keys, context.identity),
   );
 
-/** Puts a stored picture on the table for everyone */
-export async function showPicture(context: Opened, id: string, payload: ScenePicturePayload): Promise<StagePayload> {
+export const changeAlbums = (context: Opened, change: (albums: AlbumsPayload) => AlbumsPayload): Promise<AlbumsPayload> =>
+  changed(
+    () => openAlbums(context),
+    change,
+    (payload, handle) => saveCampaignContent(PICTURE_CONTENT, { campaignId: context.campaignId, kind: 'picture_albums', visibility: 'gm', payload, ...target(handle) }, context.keys, context.identity),
+  );
+
+/** Puts a stored picture on the table for everyone; `once` may differ from how the picture is set */
+export async function showPicture(context: Opened, id: string, payload: ScenePicturePayload, once = payload.once ?? false): Promise<StagePayload> {
   const running = (await fetchRunningSession(context.campaignId))?.id ?? null;
   return changeStage(context, (stage) => {
     const now = new Date();
-    return show(stage, pieceOf(id, payload, now), running, now, payload.once);
+    return show(stage, pieceOf(id, payload, now), running, now, once);
   });
 }
 
-/** Puts a picture at the end of the queue; false when the queue is full */
-export async function enqueuePicture(context: Opened, id: string): Promise<boolean> {
-  return (await changeQueue(context, (queue) => queued(queue, id))).items.includes(id);
+/** Puts pictures at the end of the queue in one step; how many of them stand there now */
+export async function enqueuePictures(context: Opened, ids: readonly string[]): Promise<number> {
+  const { items } = await changeQueue(context, (queue) => ids.reduce(queued, queue));
+  return ids.filter((id) => items.includes(id)).length;
 }
+
+/** False when the queue is full */
+export const enqueuePicture = async (context: Opened, id: string): Promise<boolean> => (await enqueuePictures(context, [id])) === 1;
 
 /** Stores a picture; the words on the table follow in `keepPicture` */
 async function savePicture({ campaignId, keys, identity }: Opened, id: string, payload: ScenePicturePayload, previous: OpenPicture | null): Promise<OpenPicture> {
@@ -139,8 +169,10 @@ async function storedPicture({ campaignId, keys, identity }: Opened, id: string)
   return { id, payload: opened.value.payload, handle: opened.handle, updatedAt: record.updatedAt };
 }
 
-/** What a form for the words doesn't ask for stays as it is */
-const kindOf = (before: OpenPicture | null): Pick<ScenePicturePayload, 'name' | 'once'> => (before ? { ...(before.payload.name ? { name: before.payload.name } : {}), ...(before.payload.once ? { once: true } : {}) } : {});
+/** What a DM says about a picture */
+export type PictureWords = Pick<ScenePicturePayload, 'name' | 'line' | 'note' | 'once'>;
+
+const sameWords = (a: PictureWords, b: PictureWords): boolean => a.name === b.name && a.line === b.line && a.note === b.note && a.once === b.once;
 
 /** What a form knows about the picture it stores, kept from one try to the next */
 export interface KeptPicture {
@@ -162,7 +194,7 @@ export const keptFrom = (picture: OpenPicture): KeptPicture => ({ file: null, id
  * becomes two pictures. Files go only when their picture surely does not
  * exist; without an answer it may.
  */
-export async function keepPicture(context: Opened, file: Blob | null, words: Pick<ScenePicturePayload, 'line' | 'note'>, kept: { current: KeptPicture | null }): Promise<OpenPicture> {
+export async function keepPicture(context: Opened, file: Blob | null, words: PictureWords, kept: { current: KeptPicture | null }): Promise<OpenPicture> {
   let mine = kept.current?.file === file ? kept.current : null;
   const again = mine !== null;
   if (!mine) {
@@ -178,9 +210,9 @@ export async function keepPicture(context: Opened, file: Blob | null, words: Pic
   }
   const { image, preview } = mine.files;
   const before = mine.picture;
-  if (!before || before.payload.line !== words.line || before.payload.note !== words.note) {
+  if (!before || !sameWords(before.payload, words)) {
     try {
-      mine.picture = await savePicture(context, mine.id, { v: 1, image, preview, ...kindOf(before), ...words }, before);
+      mine.picture = await savePicture(context, mine.id, { v: 1, image, preview, ...words }, before);
       mine.unsure = false;
     } catch (err) {
       const taken = err instanceof ContentRequestError && err.taken;
@@ -195,14 +227,25 @@ export async function keepPicture(context: Opened, file: Blob | null, words: Pic
   const stored = mine.picture;
   if (!stored) throw new Error('nothing stored');
   // An earlier try or the form for words may have a picture that lies on the table already
-  if (again) await changeStage(context, (stage) => reworded(stage, stored.id, words.line));
+  if (again) await changeStage(context, (stage) => {
+      const next = reworded(stage, stored.id, words.line);
+      return words.once ? onlyOnTable(next, stored.id) : next;
+    });
   return stored;
 }
 
-/** Takes the picture off the table first, so nobody looks at a file that is gone; the files go last */
-export async function deletePicture(context: Opened, picture: Pick<OpenPicture, 'id' | 'payload'>): Promise<void> {
-  await changeStage(context, (stage) => withoutPiece(stage, picture.id));
-  await changeQueue(context, (queue) => unqueued(queue, picture.id));
-  await deleteCampaignContent(context.campaignId, picture.id);
-  await deletePictureFiles(picture.payload);
+/**
+ * Takes pictures off the table first, so nobody looks at a file that is gone,
+ * then out of queue and albums; the files go last. Stops at the first that
+ * can't be deleted; those before it are gone.
+ */
+export async function deletePictures(context: Opened, pictures: readonly Pick<OpenPicture, 'id' | 'payload'>[]): Promise<void> {
+  const ids = pictures.map(({ id }) => id);
+  await changeStage(context, (stage) => ids.reduce(withoutPiece, stage));
+  await changeQueue(context, (queue) => ids.reduce(unqueued, queue));
+  await changeAlbums(context, (albums) => withoutPictures(albums, ids));
+  for (const { id, payload } of pictures) {
+    await saveWithRetry(() => deleteCampaignContent(context.campaignId, id));
+    await deletePictureFiles(payload);
+  }
 }

@@ -107,12 +107,18 @@ async function loadGrants(supabase: ServerClient, campaignId: string, ids: reado
   return parts.some((part) => part === null) ? null : parts.flatMap((part) => part ?? []);
 }
 
+/**
+ * Kinds an outline names only when asked for them. Pages opened before a kind existed refuse an answer
+ * that names it, and with it everything they do by the outline; nothing follows these kinds there.
+ * Every new kind goes in here (outline.test.ts).
+ */
+export const KINDS_ON_REQUEST: readonly CampaignContentKind[] = ['npc_secret', 'picture_albums'];
+
 /** Kind, visibility and pending key change of every row the caller may read (RLS). With `kinds` the database checks the rights of those rows only. */
 export async function loadContentOutline(supabase: ServerClient, campaignId: string, kinds: readonly CampaignContentKind[] = []): Promise<Pick<ContentRecord, 'id' | 'kind' | 'visibility' | 'rekeyRequired'>[] | null> {
   const rows = await allPages('campaign-content', (from, to) => {
     const query = supabase.from('campaign_content').select('id, kind, visibility, rekey_required').eq('campaign_id', campaignId);
-    // Pages opened before a kind existed refuse an outline that names it, and nothing on them follows this one: it comes only when asked for
-    return (kinds.length > 0 ? query.in('kind', [...kinds]) : query.neq('kind', 'npc_secret')).order('id').range(from, to);
+    return (kinds.length > 0 ? query.in('kind', [...kinds]) : query.not('kind', 'in', `(${KINDS_ON_REQUEST.join(',')})`)).order('id').range(from, to);
   });
   return (
     rows?.flatMap((row) => {

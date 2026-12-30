@@ -4,6 +4,7 @@
  * nothing else.
  */
 import { strict, type ContentKinds } from '../campaignContent/registry';
+import { parseAlbums } from './albums';
 import { parseScenePicture } from './piece';
 import { parseStage, parseStageQueue } from './stage';
 
@@ -14,4 +15,5 @@ export const STAGE_CONTENT = {
 export const PICTURE_CONTENT = {
   scene_picture: strict(parseScenePicture),
   stage_queue: strict(parseStageQueue),
+  picture_albums: strict(parseAlbums),
 } as const satisfies ContentKinds;

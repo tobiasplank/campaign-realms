@@ -14,11 +14,10 @@ export const PICTURE_LIMITS = {
   line: 200,
   note: 2000,
   /** Long side of the picture and of its preview, in pixels */
-  edge: 2560,
+  edge: 2048,
   previewEdge: 480,
-  /** What the browser aims for, and what it never sends */
-  goodBytes: 1024 * 1024,
-  bytes: 3 * 1024 * 1024,
+  /** What the browser aims for: pictures share the campaign's room with everything else */
+  goodBytes: 600 * 1024,
 } as const;
 
 /** A file of a picture; its words stand in the line, so it carries no text of its own */

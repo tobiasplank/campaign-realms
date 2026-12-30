@@ -1,0 +1,10 @@
+{
+  "parts": {
+    "character-sheet": "minor",
+    "inventory": "minor",
+    "logs": "patch",
+    "players": "patch"
+  },
+  "summary": "Pick up half of the ammunition shot in a fight from the character sheet",
+  "note": "20261230-pick-up-arrows"
+}

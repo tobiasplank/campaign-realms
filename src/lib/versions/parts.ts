@@ -108,7 +108,7 @@ export const PARTS = {
   presentation: {
     group: 'modules',
     nameKey: 'versions.parts.presentation',
-    paths: ['src/components/presentation/', 'src/lib/presentation/', 'src/styles/materials.css', 'src/styles/table.css', 'src/styles/table.late.css', `${CAMPAIGN}/table.astro`, `${CAMPAIGN}/pictures.astro`, `${CAMPAIGN_API}/table-viewers.ts`],
+    paths: ['src/components/presentation/', 'src/lib/presentation/', 'src/styles/materials.css', 'src/styles/table.css', 'src/styles/table.late.css', `${CAMPAIGN}/table.astro`, `${CAMPAIGN}/pictures.astro`, `${CAMPAIGN_API}/table-viewers.ts`, `${CAMPAIGN_API}/picture-files.ts`],
   },
   shops: {
     group: 'modules',

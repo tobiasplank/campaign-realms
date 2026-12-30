@@ -27,7 +27,7 @@ declare
   -- Functions that write inventory entries of characters only, never of a party
   character_entry_writers constant text[] := array[
     'decide_item_request', 'insert_trade_pair', 'record_character_trade', 'record_own_condition_change', 'record_own_inventory_exchange',
-    'record_own_inventory_gift', 'record_own_inventory_text', 'record_own_inventory_use', 'request_item', 'request_shop_trade'
+    'record_own_inventory_gift', 'record_own_inventory_recovery', 'record_own_inventory_text', 'record_own_inventory_use', 'request_item', 'request_shop_trade'
   ];
   problems text[] := '{}';
   item record;

@@ -503,6 +503,8 @@ begin
   perform pg_temp.expect('another player for this character', pg_temp.try_as('player2', v_write), '42501');
   perform pg_temp.expect('a DM in the player''s name', pg_temp.try_as('dm', v_write), '42501');
   perform pg_temp.expect('a stranger', pg_temp.try_as('stranger', v_write), '42501');
+  perform pg_temp.expect('a player picks up ammunition', pg_temp.try_as('player', replace(v_write, 'record_own_inventory_text', 'record_own_inventory_recovery')), 'ok');
+  perform pg_temp.expect('another player for this character', pg_temp.try_as('player2', replace(v_write, 'record_own_inventory_text', 'record_own_inventory_recovery')), '42501');
   perform public.reserve_media(v_player, 'campaign-assets-secure', v_player || '/a.bin', 1048576, v_camp);
   begin
     perform public.reserve_media(v_player, 'campaign-assets-secure', v_player || '/b.bin', 1048577, v_camp);
@@ -1444,7 +1446,7 @@ begin
   select count(*) into v_logs from public.campaign_logs where campaign_id = v_camp;
   v_insert := $q$insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
     values (gen_random_uuid(), %L, %L, %L, %L, 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01')$q$;
-  foreach v_kind in array array['scene_picture', 'stage', 'stage_queue'] loop
+  foreach v_kind in array array['scene_picture', 'stage', 'stage_queue', 'picture_albums'] loop
     begin
       execute format(v_insert, v_camp, v_owner, v_kind, case v_kind when 'stage' then 'gm' else 'party' end);
       raise exception '% is stored with the wrong readers', v_kind;
@@ -1455,7 +1457,7 @@ begin
     perform pg_temp.expect('a player reads ' || v_kind, pg_temp.try_as('player', format('select id from public.campaign_content where campaign_id = %L and kind = %L', v_camp, v_kind)), case v_kind when 'stage' then 'ok' else 'nothing' end);
     perform pg_temp.expect('a player deletes ' || v_kind, pg_temp.try_as('player', format('delete from public.campaign_content where campaign_id = %L and kind = %L', v_camp, v_kind)), 'nothing');
   end loop;
-  foreach v_kind in array array['stage', 'stage_queue'] loop
+  foreach v_kind in array array['stage', 'stage_queue', 'picture_albums'] loop
     begin
       execute format(v_insert, v_camp, v_owner, v_kind, case v_kind when 'stage' then 'party' else 'gm' end);
       raise exception 'A campaign has two rows of %', v_kind;

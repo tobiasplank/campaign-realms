@@ -1,0 +1,24 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "character-sheet",
+  "title": {
+    "en": "Pick up arrows after a fight",
+    "de": "Pfeile nach dem Kampf einsammeln"
+  },
+  "points": [
+    {
+      "en": "After a fight, your character sheet shows above your weapons how many arrows or bolts you have shot.",
+      "de": "Nach einem Kampf steht auf dem Charakterbogen über deinen Waffen, wie viele Pfeile oder Bolzen du verschossen hast."
+    },
+    {
+      "en": "One press puts half of them back into your inventory, as the rules say for a search of one minute.",
+      "de": "Mit einem Knopfdruck kommt die Hälfte zurück in dein Inventar, so wie es die Regeln für eine Minute Suchen vorsehen."
+    },
+    {
+      "en": "If you leave them, the hint goes away until you shoot again.",
+      "de": "Lässt du sie liegen, verschwindet der Hinweis, bis du wieder schießt."
+    }
+  ],
+  "art": "empty-encounters"
+}
