@@ -19,7 +19,7 @@ export const texts = {
       noneHint: "Without a silver crown, any DM can ask for the gold one once the owner hasn't been here for {days} days.",
       give: "Give",
       change: "Change",
-      takeBack: "Take back",
+      takeBack: "Take back the silver crown",
       noDms: "There is no other DM yet. The crowns can only go to a DM.",
     },
     pass: {

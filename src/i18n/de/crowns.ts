@@ -21,7 +21,7 @@ export const texts: typeof english = {
       noneHint: "Ohne silberne Krone kann jeder DM um die goldene bitten, wenn der Owner {days} Tage nicht da war.",
       give: "Vergeben",
       change: "Ändern",
-      takeBack: "Zurücknehmen",
+      takeBack: "Silberne Krone zurücknehmen",
       noDms: "Es gibt noch keinen anderen DM. Kronen können nur an DMs gehen.",
     },
     pass: {

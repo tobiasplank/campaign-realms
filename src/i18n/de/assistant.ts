@@ -105,11 +105,11 @@ export const texts: typeof english = {
       privacy: "Datenschutzerklärung",
     },
     settings: {
-      heading: "Assistent (eigene KI-Agenten)",
       intro: "Mitglieder verbinden einen eigenen KI-Agenten auf ihrem eigenen Gerät. Er hilft beim Schreiben und spielt nie mit. Die Zustimmung erklärt, was er wohin sendet.",
       toggle: "Assistent einschalten",
       toggleHint: "Mitglieder können ihren eigenen KI-Agenten an diese Kampagne anbinden, sobald alle zugestimmt haben. Ausschalten entfernt alle Zustimmungen.",
       agreements: "Zustimmungen",
+      agreedCount: "{agreed} von {total}",
       agreedState: "Zugestimmt",
       openState: "Noch offen",
       saved: "Einstellung zum Assistenten gespeichert.",

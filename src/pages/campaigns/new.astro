@@ -25,6 +25,6 @@ if (Astro.locals.user?.isAdmin) {
 const locale = Astro.locals.locale || resolveLocale(Astro);
 ---
 
-<WizardLayout picture="place-map-table" title={`${t('campaignWizard.createTitle')} | ${t('nav.brand')}`}>
+<WizardLayout picture="place-game-table" title={`${t('campaignWizard.createTitle')} | ${t('nav.brand')}`}>
   <CampaignCreateWizard client:only="react" lang={locale} userId={currentUser.id} cancelHref="/dashboard" />
 </WizardLayout>

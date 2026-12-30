@@ -26,7 +26,7 @@ import styles from '../../../styles/map-drawing.late.css?url';
 import { later } from '../../base/Later';
 import type { MapAccess } from '../OpenMapPage';
 import type { MapItem } from '../MapsApp';
-import { useWide } from '../useWide';
+import { useWide } from '../../../lib/ui/useWide';
 import DrawCanvas, { CELL, endTyping } from './DrawCanvas';
 import DrawPanel from './DrawPanel';
 import { useDrawing, useSaver } from './useDrawing';
