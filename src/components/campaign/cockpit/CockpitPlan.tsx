@@ -18,6 +18,7 @@ import { planHeadings } from '../../../lib/planning/doc';
 import { sortEntries, type PlanEntryPayload } from '../../../lib/planning/entry';
 import { loadPlanning, savePlanEntry, type OpenPlanEntry, type OpenPlanFolder } from '../../../lib/planning/store';
 import { fetchRunningSession } from '../../../lib/campaign/sessionsClient';
+import '../../../styles/campaign.css';
 
 interface CockpitPlanProps {
   userId: string;

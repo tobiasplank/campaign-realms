@@ -38,6 +38,7 @@ import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import { fetchWikiRecipients, type WikiRecipients } from '../../lib/wiki/store';
 import { loadWhereabouts, saveWhereabouts, type OpenWhereabouts, type WorldGraph } from '../../lib/world';
 import { withCharacterPlace, withPartyPlace, type WhereaboutsPayload } from '../../lib/world/whereabouts';
+import '../../styles/campaign.css';
 
 interface WhereaboutsEditorProps {
   campaignId: string;

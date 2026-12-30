@@ -533,7 +533,6 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
         await Promise.all([markLogsRead(campaignId, { all: true }), markWikiNewsRead()]);
         setReadIds(new Set());
         setEntries([]);
-        setHasMore(false);
         setSince(new Date().toISOString());
       },
       t.since.allRead,

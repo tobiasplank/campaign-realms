@@ -10,6 +10,7 @@ import { nameStateOf } from '../../../lib/campaign/nameState';
 import { playersUnread } from '../../../lib/campaign/playersUnread';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import { AcceptButton, NameHint } from '../workspace/AcceptButton';
+import '../../../styles/dashboard.css';
 
 interface RequestAnswerProps {
   characterId: string;

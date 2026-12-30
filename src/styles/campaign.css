@@ -894,3 +894,38 @@ svg.realm-crown * {
     margin-left: 3.25rem;
   }
 }
+
+/* An entry of the plan: its box and the way to it */
+.realm-plan-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  padding: 0.5rem 0.375rem 0.5rem 1rem;
+}
+
+.realm-plan-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Who is where: a line that opens what can be set */
+.realm-where-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.5rem 1rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.realm-where-row:hover {
+  color: var(--realm-action-hover);
+}
+
+.realm-where-row:focus-visible {
+  outline: 2px solid var(--realm-border-accent-strong);
+  outline-offset: -2px;
+}
