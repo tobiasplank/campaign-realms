@@ -67,24 +67,34 @@ export default function TablePill({ lang, userId, campaignId, tableHref }: Props
   useEffect(() => void load(), [load]);
   useRealtime(campaignId, TABLES, () => void load(), { enabled: identity !== null, throttleMs: 1000 });
 
-  if (!shown || hidden === markOf(shown)) return null;
+  const told = shown && hidden !== markOf(shown);
+  // Said once: the words stay the same while the DM leafs through an album
+  const spoken = (
+    <p className="sr-only" aria-live="polite">
+      {told ? t.text : ''}
+    </p>
+  );
+  if (!told) return spoken;
   const hide = () => {
     window.sessionStorage.setItem(HIDDEN_KEY, markOf(shown));
     setHidden(markOf(shown));
   };
   return (
-    <aside className="realm-fight-pill" data-table aria-label={t.label}>
-      <Icon name="eye" className="shrink-0 text-accent" />
-      <div className="min-w-0" aria-live="polite">
-        <p className="text-sm font-semibold leading-snug text-fg">{t.text}</p>
-        {shown.line && <p className="truncate text-2xs text-fg-secondary">{shown.line}</p>}
-      </div>
-      <a className="realm-btn realm-btn--primary realm-btn--sm shrink-0" href={tableHref}>
-        {t.open}
-      </a>
-      <button type="button" className="realm-btn realm-btn--ghost realm-btn--sm shrink-0" aria-label={t.hide} title={t.hide} onClick={hide}>
-        <Icon name="close" />
-      </button>
-    </aside>
+    <>
+      {spoken}
+      <aside className="realm-fight-pill" data-table aria-label={t.label}>
+        <Icon name="eye" className="shrink-0 text-accent" />
+        <div className="min-w-0">
+          <p className="text-sm font-semibold leading-snug text-fg">{t.text}</p>
+          {shown.line && <p className="truncate text-2xs text-fg-secondary">{shown.line}</p>}
+        </div>
+        <a className="realm-btn realm-btn--primary realm-btn--sm shrink-0" href={tableHref}>
+          {t.open}
+        </a>
+        <button type="button" className="realm-btn realm-btn--ghost realm-btn--sm shrink-0" aria-label={t.hide} title={t.hide} onClick={hide}>
+          <Icon name="close" />
+        </button>
+      </aside>
+    </>
   );
 }

@@ -22,6 +22,6 @@ if (!modules.presentation || !isCampaignDm(role)) return Astro.redirect(campaign
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('campaignWorkspace.ribbon.pictures')} current="pictures" width="wide">
   <div class="space-y-6">
     <MaterialsHeader tab="pictures" publicId={publicId} modules={modules} isDm />
-    <PicturesApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} />
+    <PicturesApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} tableHref={`${campaignPath(publicId)}/table`} />
   </div>
 </CampaignAreaLayout>
