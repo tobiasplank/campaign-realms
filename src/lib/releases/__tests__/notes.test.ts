@@ -24,7 +24,7 @@ import {
   type ReleaseNote,
 } from '../notes';
 import { parseWire } from '../../api/wire';
-import { releaseDialogWire } from '../wire';
+import { releaseDialogWire } from '../dialogWire';
 
 const text = (en: string, de = `${en} (de)`) => ({ en, de });
 const raw = (overrides: Record<string, unknown> = {}) => ({
