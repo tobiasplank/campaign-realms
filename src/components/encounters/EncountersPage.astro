@@ -22,6 +22,7 @@ import { SOURCE_PARTS } from '../../lib/srd/rulesFiles';
 import { monstersAddress, pageRulesFiles } from '../../lib/srd/rulesFilesServer';
 import { parseEncounterSettings } from '../../lib/encounters/settings';
 import { campaignPursuitRules } from '../../lib/encounters/pursuitRules';
+import '../../styles/fight.css';
 import { runningFightPath } from '../../lib/campaign/paths';
 
 interface Props {
@@ -57,7 +58,7 @@ const titleKey = fight ? 'encounters.stage.pageTitle' : historyView ? 'encounter
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t(titleKey)} current="encounters" width={fight ? 'stage' : isDm ? 'wide' : 'default'}>
-  <div class:list={[fight ? 'space-y-3' : 'space-y-6']}>
+  <div class:list={[fight ? 'realm-fight-page space-y-3' : 'space-y-6']}>
     {
       fight ? (
         <>

@@ -30,3 +30,5 @@ export function preloadViews(view: 'list' | 'fight' | 'history', isDm: boolean):
 export const PausedFights = later(() => import('./PausedFights'));
 /** The cards of ended fights below the list */
 export const RecentFights = later(() => import('./RecentFights'), { start: 'idle' });
+/** What a player's characters were given after a fight */
+export const EndLoot = later(() => import('./EndLoot'));

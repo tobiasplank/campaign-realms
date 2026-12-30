@@ -6,8 +6,8 @@
  * who is away. Creatures save by themselves (useFightAutomation.ts).
  */
 import { useEffect, useState } from 'react';
-import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
+import '../../i18n/parts/base';
 import '../../i18n/parts/chase';
 import type { GrabAbility } from '../../lib/encounters/events';
 import { betterAbility, grabMods, GRAB_ABILITIES, grabSave } from '../../lib/encounters/grabbing';
@@ -54,7 +54,6 @@ export default function GrabSaves({ fight }: { fight: Fight }) {
     const mods = modsOf(open);
     const chosen = ability ?? betterAbility(mods);
     const done = open.outcome === 'success' || open.outcome === 'resisted' ? open.outcome : null;
-    const symbol = dictionary.characters.rolls.dieSymbol;
     return (
       <Dialog
         open
@@ -74,13 +73,12 @@ export default function GrabSaves({ fight }: { fight: Fight }) {
         }
       >
         <div className="space-y-4 text-center" aria-live="polite">
-          <div key={done ? 'rolled' : 'open'} className="realm-initiative-die mx-auto" data-rolled={done ? 'true' : undefined} aria-hidden="true">
-            <b>{done ? open.save?.natural : '?'}</b>
-            <span>{open.mode === 'normal' ? `${symbol}20` : `2${symbol}20`}</span>
-          </div>
           {done ? (
             <>
-              <p className="font-serif text-2xl font-semibold text-heading">{t.resultTitle[done][open.way]}</p>
+              <p className="realm-initiative-value" aria-hidden="true">
+                {open.save?.total}
+              </p>
+              <p className="realm-fight-heading realm-fight-heading--action">{t.resultTitle[done][open.way]}</p>
               <p className="text-sm text-fg-secondary">{formatMessage(t.resultText, { total: open.save?.total ?? 0, dc: open.dc })}</p>
               {done === 'success' && open.way === 'hold' && <p className="text-sm text-warning">{t.heldHint}</p>}
             </>

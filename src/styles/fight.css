@@ -145,6 +145,15 @@
     margin-top: -5.5rem;
   }
 
+  .realm-encounters .realm-encounter-summary__close {
+    top: 3.75rem;
+  }
+
+  .realm-encounters__ways[data-below] {
+    justify-content: flex-start;
+    margin-top: 0;
+  }
+
   .realm-encounters__now:has(> :nth-child(2)) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: end;
@@ -243,6 +252,53 @@
 @media (min-width: 40rem) {
   .realm-stage {
     padding-bottom: 4.5rem;
+  }
+}
+
+/* The fight page without its stage (paused, over, loading, not readable): below the header and as wide as other pages */
+.realm-fight-page:not(:has(.realm-fight-head, .realm-encounter-summary)) {
+  max-width: 82.5rem;
+  margin-inline: auto;
+  padding: 4rem 0.25rem 2rem;
+}
+
+/* How it ended stands upon the page's painting: only as wide as other pages, and the way out below the header */
+.realm-fight-page:has(.realm-encounter-summary) {
+  max-width: 82.5rem;
+  margin-inline: auto;
+}
+
+.realm-fight-page .realm-encounter-summary__close {
+  top: 3.75rem;
+}
+
+.realm-encounters .realm-encounter-summary__close {
+  top: 2.75rem;
+}
+
+.realm-fight-page .realm-fight-stale {
+  margin-top: 3rem;
+}
+
+@media (min-width: 64rem) {
+  .realm-fight-page:not(:has(.realm-fight-head, .realm-encounter-summary)) {
+    padding: 8rem 2rem 2rem;
+  }
+
+  .realm-fight-page:has(.realm-encounter-summary) {
+    padding-inline: 2rem;
+  }
+
+  .realm-fight-page .realm-encounter-summary__close {
+    top: 5rem;
+  }
+
+  .realm-fight-page .realm-fight-stale {
+    margin-top: 5rem;
+  }
+
+  .realm-fight-page .realm-fight-stale ~ * .realm-fight-head {
+    margin-top: 0;
   }
 }
 
@@ -530,7 +586,7 @@
 /* Small words upon the bright part of a painting: a dense glow of the ground, and on wide pages, where the words stand
    in the middle of it, the painting itself is quieter */
 .realm-fight-strip__name,
-:is(.realm-fight-head__ways, .realm-fight-head__everyone, .realm-fight-head__quit, .realm-encounters__ways) > .realm-btn:not(.realm-btn--primary) {
+:is(.realm-fight-head__ways, .realm-fight-head__everyone, .realm-fight-head__quit, .realm-encounters__ways:not([data-below])) > .realm-btn:not(.realm-btn--primary) {
   text-shadow: 0 0 2px var(--realm-ground), 0 0 5px var(--realm-ground), 0 0 9px var(--realm-ground), 0 0 14px var(--realm-ground), 0 0 20px var(--realm-ground);
 }
 
@@ -546,7 +602,7 @@
 }
 
 @media (min-width: 64rem) {
-  body:has(.realm-fight-head, .realm-encounters__ways) {
+  body:has(.realm-fight-page, .realm-encounters__ways) {
     --realm-head-strength: 0.5;
   }
 }
@@ -880,7 +936,7 @@
 /* Small actions in two columns on one surface */
 .realm-fight-pairs {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   padding: 0.375rem 0.5rem;
 }
 
@@ -897,7 +953,7 @@
   cursor: pointer;
 }
 
-.realm-fight-pairs > button > :first-child {
+.realm-fight-pairs > button > svg:first-child {
   flex-shrink: 0;
   font-size: 1.25rem;
   color: var(--realm-ink-soft);

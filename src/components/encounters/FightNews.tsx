@@ -50,6 +50,7 @@ export default function FightNews({ fight: { dictionary, lang, state, you, nameO
             {action.roll && <b className="block text-2xs">{action.roll.total}</b>}
             {action.records.map((record) => (
               <span key={record.target} className="block text-2xs text-fg-secondary">
+                {action.records.length > 1 && `${called(record.target)}: `}
                 {record.kind === 'attack' && `${record.total}, `}
                 <b className={toneOf(record)}>{resultText(record, dictionary)}</b>
               </span>

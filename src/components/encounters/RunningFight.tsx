@@ -12,7 +12,7 @@ import { cardSides } from '../../lib/encounters/card';
 import { encounterErrorText, encounterErrorTone } from '../../lib/encounters/client';
 import { pauseEncounter } from '../../lib/encounters/sending';
 import { fightPill } from '../../lib/encounters/pill';
-import { nextTurn, type Authority, type EncounterState } from '../../lib/encounters/state';
+import { turnAfter, type Authority, type EncounterState } from '../../lib/encounters/state';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import FightRow, { againstText, FIGHT_LIST } from './FightRow';
@@ -38,7 +38,7 @@ export default function RunningFight({ dictionary, campaignId, userId, encounter
   const t = dictionary.encounters;
   const pill = fightPill(state, authority, userId);
   const sides = cardSides(state.combatants);
-  const following = pill?.closing ? null : nextTurn(state);
+  const following = pill?.closing ? null : turnAfter(state);
   const next = following && following.pid !== state.turn ? state.combatants.find((item) => item.pid === following.pid) : undefined;
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);

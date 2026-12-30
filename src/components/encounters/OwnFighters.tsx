@@ -14,6 +14,7 @@ import { formatMessage } from '../../lib/ui/format';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
 import type { Fight } from './fightActions';
+import { outLabel } from './ComeBack';
 import HpStroke from './HpStroke';
 import TurnNote from './TurnNote';
 import '../../styles/fight.css';
@@ -55,12 +56,13 @@ export default function OwnFighters({ fight, wide, economyOf, onOpen }: OwnFight
 }
 
 function OwnValues({ fight, item, named, wide, onOpen }: { fight: Fight; item: Combatant; named: boolean; wide: boolean; onOpen: () => void }) {
-  const { dictionary, t, lang, pcArmor, busy, concentrationSave, deathSave } = fight;
+  const { dictionary, t, lang, state, pcArmor, busy, concentrationSave, deathSave } = fight;
   const names = dictionary.vocabulary.conditions;
   const status = dictionary.encounters.status;
   const armor = item.characterId ? pcArmor.get(item.characterId) : undefined;
   const marks = [
     ...(item.pc?.dead ? [t.dead] : item.pc?.dying ? [t.dying] : []),
+    ...(item.away ? [outLabel(dictionary, state, item.pid)] : []),
     ...(item.gaveUp ? [t.gaveUp] : []),
     ...item.conditions.map((condition) => names[condition]),
     ...(item.concentrating ? [t.track.concentrating] : []),

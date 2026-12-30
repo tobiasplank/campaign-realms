@@ -464,20 +464,25 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
     }
 
     const toStart = prepared.find((item) => item.id === starting);
-    return (
-      <div className="realm-encounters">
-      <div className="realm-encounters__ways realm-on-picture">
+    // After a fight its end stands where the title does, and the ways below it
+    const ways = (
+      <div className={`realm-encounters__ways ${summary ? '' : 'realm-on-picture'}`} data-below={summary ? true : undefined}>
         <Button icon="footprints" disabled={live !== null} onClick={() => setEditing({ quick: true, pursuit: true })}>
           {t.quickPursuit}
         </Button>
         <Button icon="swords" disabled={live !== null} onClick={() => setEditing({ quick: true })}>
           {t.quickEncounter}
         </Button>
-        <Button variant="primary" onClick={() => setEditing({ id: null })}>
+        <Button variant={summary ? undefined : 'primary'} icon={summary ? 'plus' : undefined} onClick={() => setEditing({ id: null })}>
           {t.newEncounter}
         </Button>
       </div>
+    );
+    return (
+      <div className="realm-encounters">
+      {!summary && ways}
       {summary}
+      {summary && ways}
       {(banner || pausedFights) && (
         <div className="realm-encounters__now">
           {banner}

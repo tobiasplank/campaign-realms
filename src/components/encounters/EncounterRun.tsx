@@ -262,7 +262,8 @@ export default function EncounterRun(props: EncounterRunProps) {
 
   /** The one combatant whose Action, Bonus Action and Reaction the head shows a player */
   const headed = isDm || partly || state.ended || state.round === 0 ? null : current && mine(current) ? current : ownInFight.length === 1 ? ownInFight[0] : null;
-  const economyOf = (item: Combatant) => (
+  const economyOf = (item: Combatant) =>
+    item.away || item.pc?.dying || item.pc?.dead ? null : (
     <FightEconomy dictionary={dictionary} state={state} item={item} speed={item.characterId ? pcSpeed.get(item.characterId) : undefined} exhaustion={fight.exhaustionNow(item)} />
   );
   const head = (wide: boolean) => (
@@ -350,12 +351,19 @@ export default function EncounterRun(props: EncounterRunProps) {
     </>
   );
 
+  // One main button at a time: open saving throws of the creatures and the end of a decided fight come first
+  const savesFirst = isDm && fight.owedMonsterSaves.length > 0;
+  /** Every character of this player lies on the ground: nothing to choose, only the death saving throw */
+  const down = !isDm && ownInFight.length > 0 && ownInFight.every((item) => item.pc?.dying || item.pc?.dead);
+  const dying = isDm ? current?.pc?.dying === true : down && ownInFight.some((item) => item.pc?.dying);
+  /** Every character of this player got away, was caught or left */
+  const out = !isDm && ownInFight.length > 0 && ownInFight.every((item) => item.away);
   const endTurn = (primary: boolean) => (
-    <Button variant={primary ? 'primary' : undefined} fullWidth busy={busy === 'turn'} disabled={!fight.course || busy !== null} onClick={advance}>
+    <Button variant={primary && !savesFirst && !showDecided && !dying ? 'primary' : undefined} fullWidth busy={busy === 'turn'} disabled={!fight.course || busy !== null} onClick={advance}>
       {!state.turn ? t.startFight : t.endTurn}
     </Button>
   );
-  const fights = !state.ended && state.combatants.length > 1 && !partly && (isDm || myTurn || ownInFight.length > 0);
+  const fights = !state.ended && state.combatants.length > 1 && !partly && (isDm || myTurn || ownInFight.length > 0) && !down && !out;
   const now = (records: ComponentProps<typeof FightNow>['records']) => current && !state.ended && <FightNow fight={fight} current={current} economy={isDm ? economyOf(current) : null} records={records} onOpen={setDetail} />;
   const hiddenToggle = isDm && fight.onHiddenRolls && !state.ended && (
     <div className="realm-surface realm-fight-switches">
@@ -374,6 +382,8 @@ export default function EncounterRun(props: EncounterRunProps) {
           idle: now(turnLines),
           foot: wide && fight.mayEnd ? endTurn : undefined,
         })}
+      {!isDm && dying && !state.ended && !partly && <p className="text-sm text-fg-secondary">{t.own.dying}</p>}
+      {out && !state.ended && !partly && <p className="text-sm text-fg-secondary">{t.own.out}</p>}
       {hiddenToggle}
       {wide && !fights && fight.mayEnd && endTurn(true)}
       {!wide && fight.mayEnd && <div className="realm-turn-bar">{endTurn(true)}</div>}

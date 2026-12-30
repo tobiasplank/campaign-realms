@@ -369,6 +369,7 @@ export const PARTS = {
       'src/lib/campaign/distributionSending.ts',
       'src/lib/campaign/distributionUnread.ts',
       'src/lib/campaign/freeTextRule.ts',
+      'src/lib/campaign/handedOut.ts',
       'src/lib/campaign/inventory.ts',
       'src/lib/campaign/inventory.worker.ts',
       'src/lib/campaign/inventoryOpen.ts',
