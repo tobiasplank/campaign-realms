@@ -130,10 +130,10 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'stage',
   /** The order pictures are to be shown in (plan 07b, one row, DM roles only) */
   'stage_queue',
-  /** What only DM roles note about an NPC (plan NPCs like characters, phase 1) */
-  'npc_secret',
   /** Which picture stands in which album (plan 20261229_plan_picture_albums.md, one row, DM roles only) */
   'picture_albums',
+  /** What only DM roles note about an NPC (plan NPCs like characters, phase 1) */
+  'npc_secret',
   /** What DM roles allow on a character's sheet although the check reports it; id = the character's id (DM roles write, read by them and its player) */
   'sheet_allowance',
 ] as const;
