@@ -142,6 +142,12 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
     const unknown = dictionary.codex.audience.unknown;
     return [...parties.map((id) => formatMessage(t.giveDialog.storage, { name: names.parties.get(id) ?? unknown })), ...characters.map((id) => names.characters.get(id) ?? unknown)];
   };
+  const heldBy = (document: OpenDocument): string | null => {
+    const [party] = recipients && !npcHolder(document) ? holdersOf(document, recipients).parties : [];
+    if (party) return formatMessage(t.state.chest, { name: names.parties.get(party) ?? dictionary.codex.audience.unknown });
+    const holders = nameOfHolders(document);
+    return holders.length > 0 ? formatMessage(t.state.with, { names: listed(holders) }) : null;
+  };
   const listed = (values: string[]) => new Intl.ListFormat(lang).format(values);
 
   const edit = (document: OpenDocument) => {
@@ -387,7 +393,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
           query={query}
           onQuery={setQuery}
           matches={(document) => matchesSearch(texts.get(document.id) ?? '', query)}
-          holdersOf={nameOfHolders}
+          heldBy={heldBy}
           personName={personName}
           actionsOf={actionsOf}
           stepText={stepText}

@@ -71,6 +71,11 @@ describe('lists of documents', () => {
     expect(matchesSearch(searchText({ ...open(), secret: null, inside: { state: 'sealed' } }, 'Letter', nameOf), 'dearest')).toBe(false);
   });
 
+  it('finds no words for a player that must be deciphered', () => {
+    expect(matchesSearch(searchText({ ...open(), secret: null }, 'Letter', nameOf), 'lighthouse')).toBe(false);
+    expect(matchesSearch(searchText({ ...open(), secret: null }, 'Letter', nameOf), 'dearest')).toBe(true);
+  });
+
   it('names a party when exactly its players hold the document', () => {
     const recipients = {
       characters: [{ characterId: 'mira', ownerId: 'u1' }, { characterId: 'bram', ownerId: 'u2' }, { characterId: 'tolin', ownerId: 'u3' }],

@@ -110,7 +110,7 @@ export const texts = {
       broken: "Seal broken",
       brokenBy: "Seal broken by {name}",
     },
-    state: { dmOnly: "Only for the Dungeon Master", nobody: "nobody yet", burnt: "burnt", passages: "with hidden passages", player: "written by {name}" },
+    state: { dmOnly: "DMs only", nobody: "With nobody yet", with: "With {names}", chest: "In the chest of {name}", burnt: "burnt", passages: "with hidden passages", player: "written by {name}" },
     plain: {
       show: "Plain text",
       hide: "Show the paper",
@@ -269,7 +269,7 @@ export const texts = {
       sealBroken: "The seal is already broken. Changing its color doesn't close it again.",
       reading: "Reading",
       puzzle: "Must be deciphered",
-      puzzleHint: "Turns \"Plain text\" off for the players. You can allow it for single characters again, for example for someone with a screen reader. This is an aid for play, not a protection: use a hidden passage for real secrets.",
+      puzzleHint: "Turns \"Plain text\" off for the players. You can allow it for single characters again, for example for someone with a screen reader. Single words can then no longer be read at all. This is an aid for play, not a protection: use a hidden passage for real secrets.",
       plainFor: "Plain text allowed for",
       passages: "Hidden passages",
       passagesNone: "None yet. Select in the text what only some may read.",

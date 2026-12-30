@@ -7,6 +7,7 @@
 import type { ReactNode } from 'react';
 import WaxSeal from '../base/WaxSeal';
 import Icon from '../base/Icon';
+import HardWriting from './HardWriting';
 import OutsidePaper from './OutsidePaper';
 import { MentionText } from '../mentions/mentions';
 import QuestPaperView, { paperHash, useQuestImage, type PaperLabels } from '../quests/QuestPaper';
@@ -178,17 +179,7 @@ export function DocumentInk({ outside, inside, page, dictionary }: WritingProps)
         </header>
       )}
       {text &&
-        (inside.puzzle ? (
-          <div className="realm-ink-hard__page">
-            <MentionText text={text} className="realm-paper__text" />
-            {/* The other side of the sheet shines through; the same words, so it gives nothing away */}
-            <div className="realm-ink-hard__through" aria-hidden="true" inert>
-              <MentionText text={text} className="realm-paper__text" />
-            </div>
-          </div>
-        ) : (
-          <MentionText text={text} className="realm-paper__text" />
-        ))}
+        (inside.puzzle ? <HardWriting text={text} /> : <MentionText text={text} className="realm-paper__text" />)}
       {last && inside.lines && <Lines lines={inside.lines} sum={inside.sum} dictionary={dictionary} />}
       {last && inside.sign && <p className="realm-paper__sign">{inside.sign}</p>}
       {last && inside.signatures && (

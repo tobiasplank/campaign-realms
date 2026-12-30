@@ -112,7 +112,7 @@ export const texts: typeof en = {
       broken: "Siegel gebrochen",
       brokenBy: "Siegel gebrochen von {name}",
     },
-    state: { dmOnly: "Nur für DMs", nobody: "noch niemand", burnt: "verbrannt", passages: "mit verborgenen Stellen", player: "geschrieben von {name}" },
+    state: { dmOnly: "Nur DMs", nobody: "Noch bei niemandem", with: "Bei {names}", chest: "In der Truhe von {name}", burnt: "verbrannt", passages: "mit verborgenen Stellen", player: "geschrieben von {name}" },
     plain: {
       show: "Klartext",
       hide: "Papier zeigen",
@@ -271,7 +271,7 @@ export const texts: typeof en = {
       sealBroken: "Das Siegel ist bereits gebrochen. Eine andere Farbe verschließt es nicht wieder.",
       reading: "Lesen",
       puzzle: "Muss entziffert werden",
-      puzzleHint: "Schaltet „Klartext“ für die Spieler aus. Du kannst es für einzelne Charaktere wieder erlauben, zum Beispiel für jemanden mit Bildschirmleser. Das ist eine Spielhilfe, kein Schutz: Nutze für echte Geheimnisse eine verborgene Stelle.",
+      puzzleHint: "Schaltet „Klartext“ für die Spieler aus. Du kannst es für einzelne Charaktere wieder erlauben, zum Beispiel für jemanden mit Bildschirmleser. Einzelne Wörter sind dann gar nicht mehr zu lesen. Das ist eine Spielhilfe, kein Schutz: Nutze für echte Geheimnisse eine verborgene Stelle.",
       plainFor: "Klartext erlaubt für",
       passages: "Verborgene Stellen",
       passagesNone: "Noch keine. Markiere im Text, was nur manche lesen sollen.",

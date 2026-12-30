@@ -19,7 +19,9 @@ export const bareCell = (size: MapSize): number => BARE_CELL * inkScale(size);
 /** Several on one spot stand smaller around it, side by side within a little more than their cell: all can be seen and counted, and none seems to stand in another cell */
 const SHARED = 1.25;
 /** Smaller than this part of itself none is drawn; a larger crowd takes more room instead */
-const SMALLEST = 0.5;
+const SMALLEST = 0.36;
+/** From this many on one stands in the middle of the others, so that all stay larger */
+const MIDDLE = 6;
 /** Between the middles of two neighbours, in parts of their drawn width */
 const BESIDE = 1.03;
 /** Nearer than this they count as on one spot; those in cells of their own never do */
@@ -46,15 +48,54 @@ export function apart<T extends Point>(figures: readonly T[], widthOf: (figure: 
       continue;
     }
     const cell = Math.min(...here.map(widthOf));
+    const middle = here.length >= MIDDLE;
+    const around = here.length - (middle ? 1 : 0);
     /** From the spot to the middle of each, for figures of width 1 */
-    const ring = BESIDE / (2 * Math.sin(Math.PI / here.length));
+    const ring = Math.max(middle ? BESIDE : 0, BESIDE / (2 * Math.sin(Math.PI / around)));
     const width = cell * Math.max(SMALLEST, SHARED / (2 * ring + 1));
     here.forEach((figure, index) => {
-      const turn = (2 * Math.PI * index) / here.length - Math.PI / 2;
-      drawn.set(figure, { x: x + width * ring * Math.cos(turn), y: y + width * ring * Math.sin(turn), width });
+      const turn = (2 * Math.PI * index) / around - Math.PI / 2;
+      const far = middle && index === around ? 0 : width * ring;
+      drawn.set(figure, { x: x + far * Math.cos(turn), y: y + far * Math.sin(turn), width });
     });
   }
+  separate([...drawn.values()]);
   return drawn;
+}
+
+/** Rounds of pushing; a few are enough for the crowds of a fight */
+const ROUNDS = 24;
+
+/** Neighbours of different spots that would cover each other move apart, none further than half its width: without a grid figures stand anywhere */
+function separate(figures: DrawnFigure[]): void {
+  const from = figures.map(({ x, y }) => ({ x, y }));
+  for (let round = 0; round < ROUNDS; round++) {
+    let moved = false;
+    figures.forEach((one, index) => {
+      for (let next = index + 1; next < figures.length; next++) {
+        const other = figures[next];
+        const [dx, dy] = [other.x - one.x, other.y - one.y];
+        const far = Math.hypot(dx, dy);
+        const over = (one.width + other.width) / 2 - far;
+        // A small one lies on a large one as it stands there; the hair's breadth keeps cells of a grid still
+        if (over <= one.width * 0.01 || far === 0 || Math.max(one.width, other.width) > 1.9 * Math.min(one.width, other.width)) continue;
+        one.x -= (dx / far) * (over / 2);
+        one.y -= (dy / far) * (over / 2);
+        other.x += (dx / far) * (over / 2);
+        other.y += (dy / far) * (over / 2);
+        moved = true;
+      }
+    });
+    figures.forEach((figure, index) => {
+      const start = from[index];
+      const far = Math.hypot(figure.x - start.x, figure.y - start.y);
+      const most = figure.width / 2;
+      if (far <= most) return;
+      figure.x = start.x + ((figure.x - start.x) * most) / far;
+      figure.y = start.y + ((figure.y - start.y) * most) / far;
+    });
+    if (!moved) return;
+  }
 }
 
 /** A figure and its name as the screen shows them, in CSS pixels */

@@ -134,9 +134,9 @@
 .realm-ink--green { --ink: #2a5130; }
 .realm-paper__sheet [class*='realm-ink--'] :is(h2, .realm-paper__text, .realm-paper__sign, .realm-receipt-row, .realm-paper-signs b) { color: var(--ink); }
 
-/* Must be deciphered: a cramped hand in fading ink, stains, and the other side of the sheet shines through */
+/* Must be deciphered: a cramped hand in fading ink, words that are gone, stains, and other lines shining through */
 [data-paper] .realm-paper__scroll .realm-ink-hard .realm-paper__text {
-  font-family: 'Homemade Apple', cursive; font-style: normal; font-weight: 400; font-size: 0.9375rem; line-height: 1.62;
+  font-family: 'Homemade Apple', cursive; font-style: normal; font-weight: 400; font-size: 0.9375rem; line-height: 1.7;
   letter-spacing: -0.1em; word-spacing: 0.06em; text-align: left; transform: skewX(-9deg);
 }
 .realm-ink-hard__page { position: relative; padding-block: 0.4rem; }
@@ -153,7 +153,10 @@
     linear-gradient(#000, #000);
   mask-composite: intersect;
 }
-.realm-ink-hard__through { position: absolute; inset: 0.9rem 0 0; overflow: hidden; opacity: 0.46; transform: scaleX(-1); user-select: none; }
+/* A word that is gone: rubbed paper, wide as its number says */
+.realm-ink-hard__gone { display: inline-block; height: 0.9em; margin-inline: 0.1em; vertical-align: -0.1em; border-radius: 45% 55% 50% 40%; background: radial-gradient(ellipse at 45% 55%, rgba(95, 60, 22, 0.24), transparent 72%); }
+.realm-ink-hard__struck { text-decoration: line-through 0.14em; text-decoration-skip-ink: none; }
+.realm-ink-hard__through { position: absolute; inset: 0.9rem 0 0; overflow: hidden; opacity: 0.34; transform: scaleX(-1); user-select: none; }
 
 /* Later pages have no title that keeps clear of the close button */
 .realm-paper-later { padding-top: 2.4rem; }
@@ -244,8 +247,6 @@
 .realm-docs-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.25rem 1rem; }
 .realm-docs-heading { font-family: var(--font-serif); font-size: 1.5rem; font-weight: 500; line-height: 1.25; color: var(--realm-ink); }
 .realm-docs-desk { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 1.5rem 2rem; }
-/* What sticks to the bottom measures from the end of what scrolls, which is above the phone's bar */
-.realm-docs-desk > * { --realm-bottom-search-rest: 0.5rem; }
 .realm-docs-name { font-family: var(--font-sans); font-size: var(--text-sm); }
 .realm-docs-folder { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 3.125rem; padding: 0.375rem 1rem; text-align: left; color: var(--realm-ink); cursor: pointer; }
 .realm-docs-folder:hover { color: var(--realm-action); }
@@ -291,7 +292,8 @@
 .realm-docs-editor__more:not(:has(> :not([hidden]))) { display: none; }
 .realm-docs-preview { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 1rem; min-width: 0; }
 .realm-docs-preview > .realm-docs-heading { justify-self: start; }
-.realm-docs-save { position: sticky; z-index: 20; bottom: 0.5rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.25rem 0.75rem; padding: 0.625rem 1rem; isolation: isolate; }
+/* Measured from the end of what scrolls, which is above the phone's bar */
+.realm-docs-save { --realm-bar-rest: 0.5rem; position: sticky; z-index: 20; bottom: var(--realm-bar-rest); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.25rem 0.75rem; padding: 0.625rem 1rem; isolation: isolate; }
 .realm-docs-save::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--realm-bg-panel); clip-path: var(--realm-cut-panel); }
 
 @media (min-width: 64rem) {
@@ -302,15 +304,19 @@
 }
 @media (max-width: 39.99rem) {
   .realm-docs-save .realm-btn--ghost .realm-icon { display: none; }
-  .realm-docs-save { column-gap: 0.25rem; padding-inline: 0.75rem; }
-  .realm-docs-save .realm-btn--ghost { padding-inline: 0.375rem; }
-  .realm-docs-save .realm-btn--primary { padding-inline: 1.125rem; }
+  /* Dense ground down to the phone's bar: no half lines shine through */
+  .realm-docs-save::before { inset: -0.75rem -1rem calc(-1 * var(--realm-bar-rest)); background: linear-gradient(transparent, var(--realm-ground) 0.75rem); clip-path: none; }
+  .realm-docs-desk .realm-tabs { flex-wrap: wrap; row-gap: 0; }
+  /* Too small to read there; the list says it */
+  .realm-docs-lying .realm-qp__badge { display: none; }
+  .realm-empty-stage .realm-empty-stage__art { width: min(100%, 15rem); }
+  .realm-docs-save { column-gap: 0.25rem; padding: 0.25rem 0; }
+  .realm-docs-save .realm-btn--ghost { padding-inline: 0; margin-right: 0.75rem; }
+  .realm-docs-save .realm-btn--primary { padding-inline: 0.875rem; }
   .realm-picture-actions:has(> .realm-docs-head) { flex: 1 1 100%; }
   .realm-docs-head > *, .realm-docs-head .realm-btn--primary { width: 100%; }
 }
 @media (max-width: 68.74rem) {
-  .realm-workspace:has([data-live] > aside) .realm-docs-desk > * { --realm-bottom-search-rest: 4.625rem; }
-  .realm-workspace:has([data-live] > aside) .realm-docs-save { bottom: 4.625rem; }
-  .realm-workspace:has([data-live] > aside + aside) .realm-docs-desk > * { --realm-bottom-search-rest: 8.375rem; }
-  .realm-workspace:has([data-live] > aside + aside) .realm-docs-save { bottom: 8.375rem; }
+  .realm-workspace:has([data-live] > aside) .realm-docs-save { --realm-bar-rest: 4.625rem; }
+  .realm-workspace:has([data-live] > aside + aside) .realm-docs-save { --realm-bar-rest: 8.375rem; }
 }

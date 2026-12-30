@@ -7,10 +7,10 @@
  */
 import { useEffect, useState } from 'react';
 import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
-import BottomSearch from '../base/BottomSearch';
 import Button from '../base/Button';
 import ConfirmBar from '../base/ConfirmBar';
 import Icon, { type IconName } from '../base/Icon';
+import SearchField from '../base/SearchField';
 import Tabs, { tabPanelProps } from '../base/Tabs';
 import Tag from '../base/Tag';
 import { ActionLine } from './DocumentActions';
@@ -28,7 +28,6 @@ import { npcHolder } from '../../lib/documents/place';
 import { compareLabels } from '../../lib/ui/collate';
 import { formatMessage } from '../../lib/ui/format';
 import { isObject } from '../../lib/validate';
-import '../../styles/bottom-search.css';
 
 interface DocumentListProps {
   documents: readonly OpenDocument[];
@@ -45,7 +44,8 @@ interface DocumentListProps {
   query: string;
   onQuery: (query: string) => void;
   matches: (document: OpenDocument) => boolean;
-  holdersOf: (document: OpenDocument) => string[];
+  /** "With Mira"; null while nobody holds it */
+  heldBy: (document: OpenDocument) => string | null;
   personName: (userId: string) => string;
   actionsOf: (document: OpenDocument) => PaperActions;
   /** What a member did with it last; null when a Dungeon Master handed it out */
@@ -225,8 +225,8 @@ export default function DocumentList(props: DocumentListProps) {
   return (
     <div className="realm-docs-desk" data-folders={isDm || undefined}>
       {roomy && isDm && folderRows(places)}
-      <div className="realm-bottom-search-host min-w-0" data-searching={query.trim() !== '' || undefined}>
-        <BottomSearch label={isDm ? t.searchAll : t.search} value={query} onChange={props.onQuery} clearLabel={t.clearSearch} />
+      <div className="min-w-0 space-y-3">
+        <SearchField label={isDm ? t.searchAll : t.search} hideLabel placeholder={isDm ? t.searchAll : t.search} value={query} onChange={props.onQuery} clearLabel={t.clearSearch} />
         {place !== 'templates' && <Tabs idPrefix={TABS} label={t.filterLabel} value={filter} onChange={setFilter} tabs={filters.map((id) => ({ id, label: t.filters[id] }))} />}
         {place === 'templates' ? (
           <div className="space-y-4">{list}</div>
@@ -259,9 +259,13 @@ function Beside({ document, dictionary, names, actionsOf, stepText, busy, onOpen
     <>
       <StillDocument document={document} names={names} dictionary={dictionary} />
       <ActionLine {...actions} name={nameOfPaper(document, dictionary)} dictionary={dictionary} busy={busy}>
-        <Button variant="ghost" size="sm" icon={document.inside.state === 'sealed' ? 'mail' : 'maximize'} onClick={() => onOpen(document.id)}>
-          {document.inside.state === 'sealed' ? t.actions.open : t.enlarge}
-        </Button>
+        {document.inside.state === 'sealed' ? (
+          <Button variant="ghost" size="sm" icon="mail" onClick={() => onOpen(document.id)}>
+            {t.actions.open}
+          </Button>
+        ) : (
+          <Button variant="ghost" size="sm" icon="maximize" aria-label={t.enlarge} title={t.enlarge} onClick={() => onOpen(document.id)} />
+        )}
       </ActionLine>
       {(last || hint) && <p className="text-center text-xs text-fg-secondary">{last || hint}</p>}
     </>
@@ -275,14 +279,13 @@ interface RowProps extends DocumentListProps {
   roomy: boolean;
 }
 
-function Row({ document, dictionary, isDm, holdersOf, personName, actionsOf, isNew, busy, onOpen, onBeside, byPlayer, current, roomy }: RowProps) {
+function Row({ document, dictionary, isDm, heldBy, personName, actionsOf, isNew, busy, onOpen, onBeside, byPlayer, current, roomy }: RowProps) {
   const t = dictionary.documents;
   const [asking, setAsking] = useState(false);
   const { payload, inside, seal, record } = document;
   const text = inside.state === 'open' ? inside.row.payload : null;
   const name = nameOfPaper(document, dictionary);
   const isTemplate = Boolean(document.secret?.payload.template);
-  const holders = isDm && !isTemplate ? holdersOf(document) : [];
   const burnt = document.place?.payload.step === 'burnt';
   const { main, share, menu, ending, origin } = actionsOf(document);
   const about = [
@@ -292,7 +295,7 @@ function Row({ document, dictionary, isDm, holdersOf, personName, actionsOf, isN
     seal && payload.seal && (isWhole(seal) ? t.seal.whole : t.seal.broken),
     isDm && inside.state === 'open' && inside.fragments.length > 0 && t.state.passages,
     byPlayer && record.creatorId && formatMessage(t.state.player, { name: personName(record.creatorId) }),
-    isDm && !isTemplate && (holders.join(', ') || (burnt ? t.state.burnt : record.visibility === 'gm' ? t.state.dmOnly : t.state.nobody)),
+    isDm && !isTemplate && (heldBy(document) ?? (burnt ? t.state.burnt : record.visibility === 'gm' ? t.state.dmOnly : t.state.nobody)),
     origin,
   ]
     .filter(Boolean)

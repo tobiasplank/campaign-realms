@@ -99,6 +99,15 @@ export function sorted<T extends Named>({ albums }: AlbumsPayload, pictures: rea
   return { albums: placed, loose: pictures.filter(({ id }) => !inAlbums.has(id)) };
 }
 
+/**
+ * What stands before and after a picture of an album, for leafing through it.
+ * `at` is the picture shown now; the first comes next when it is none of them.
+ */
+export function beside(ids: readonly string[], at: string | null): { previous: string | null; next: string | null } {
+  const index = at === null ? -1 : ids.indexOf(at);
+  return { previous: ids[index - 1] ?? null, next: ids[index + 1] ?? null };
+}
+
 /** Albums by their name; pictures by name, line and note. Every word has to be there. */
 export function searched<T extends Named>({ albums, loose }: Sorted<T>, query: string): { albums: Sorted<T>['albums']; pictures: T[] } {
   const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);

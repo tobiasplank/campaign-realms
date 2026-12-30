@@ -170,7 +170,8 @@ button.realm-table-thumb[aria-pressed='true']::after {
   position: sticky;
   z-index: 30;
   /* From the end of what scrolls, which is above the phone's bar */
-  bottom: 0.5rem;
+  --realm-bar-rest: 0.5rem;
+  bottom: var(--realm-bar-rest);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -186,10 +187,6 @@ button.realm-table-thumb[aria-pressed='true']::after {
   z-index: -1;
   background: var(--realm-bg-panel);
   clip-path: var(--realm-cut-panel);
-}
-
-.realm-collection__acts {
-  display: contents;
 }
 
 .realm-table-gallery__open,
@@ -311,36 +308,49 @@ button.realm-table-thumb[aria-pressed='true']::after {
 }
 
 @media (max-width: 39.99rem) {
-  /* A second screen stands beside a computer */
-  .realm-table-tv {
-    display: none;
-  }
-
-  /* The way on stays in reach below queue and pictures */
+  /* The way on stays in reach below queue and pictures, on dense ground down to the phone's bar */
   .realm-table-next {
+    --realm-bar-rest: 0.5rem;
     position: fixed;
     z-index: 20;
-    right: 1rem;
-    bottom: calc(0.5rem + var(--realm-bottom-inset));
-    left: 1rem;
+    right: 0;
+    bottom: var(--realm-bottom-inset);
+    left: 0;
     max-width: none;
+    padding: 0.75rem 1rem var(--realm-bar-rest);
+    background: linear-gradient(transparent, var(--realm-ground) 0.75rem);
+  }
+
+  .realm-table-next > .realm-btn {
+    width: 100%;
   }
 
   .realm-table-desk:has(.realm-table-next) {
     padding-bottom: 3.5rem;
   }
 
-  .realm-collection__acts {
-    display: flex;
-    flex: 1 0 100%;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
+  /* Three pictures beside each other leave no room next to the box that chooses */
+  .realm-table-card__once {
+    top: auto;
+    bottom: 0.375rem;
+    left: 0.375rem;
   }
 
-  .realm-collection__acts > .realm-btn--primary {
-    flex: 1 0 100%;
-    order: 1;
+  /* One flat line under the pictures; nothing shines through below it */
+  .realm-collection__bar {
+    flex-wrap: nowrap;
+    padding: 0.25rem 0;
+  }
+
+  .realm-collection__bar::before {
+    inset: -0.75rem -1rem calc(-1 * var(--realm-bar-rest));
+    background: linear-gradient(transparent, var(--realm-ground) 0.75rem);
+    clip-path: none;
+  }
+
+  /* The only button of an empty list stands above the strip of a fight */
+  .realm-empty-stage .realm-empty-stage__art {
+    width: min(100%, 15rem);
   }
 }
 
@@ -360,7 +370,7 @@ button.realm-table-thumb[aria-pressed='true']::after {
 
 .realm-picture-space [data-part='other'],
 .realm-picture-space__parts [data-part='other']::before {
-  background: var(--realm-lamp);
+  background: var(--realm-ink-soft);
 }
 
 .realm-picture-space__parts li::before {
@@ -458,19 +468,11 @@ button.realm-table-thumb[aria-pressed='true']::after {
 
 /* The strip of a running fight stands above the phone's bar (campaign-head.css): what stays in reach goes above it */
 @media (max-width: 68.74rem) {
-  .realm-workspace:has([data-live] > aside) .realm-collection__bar {
-    bottom: 4.625rem;
+  .realm-workspace:has([data-live] > aside) :is(.realm-collection__bar, .realm-table-next) {
+    --realm-bar-rest: 4.625rem;
   }
 
-  .realm-workspace:has([data-live] > aside + aside) .realm-collection__bar {
-    bottom: 8.375rem;
-  }
-
-  .realm-workspace:has([data-live] > aside) .realm-table-next {
-    bottom: calc(4.625rem + var(--realm-bottom-inset));
-  }
-
-  .realm-workspace:has([data-live] > aside + aside) .realm-table-next {
-    bottom: calc(8.375rem + var(--realm-bottom-inset));
+  .realm-workspace:has([data-live] > aside + aside) :is(.realm-collection__bar, .realm-table-next) {
+    --realm-bar-rest: 8.375rem;
   }
 }

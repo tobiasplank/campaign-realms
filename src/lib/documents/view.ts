@@ -26,13 +26,14 @@ export function plainPage(text: string, passages: ReadonlyMap<string, string>, n
     .join('');
 }
 
-/** Title, texts and what stands outside, in small letters */
+/** Title, texts and what stands outside, in small letters. Finding words of a page that must be deciphered would read it for the player. */
 export function searchText(document: OpenDocument, kindName: string, nameOf: (ref: string) => string): string {
   const parts = [document.payload.cover, kindName];
   if (document.inside.state === 'open') {
     const { payload } = document.inside.row;
     const passages = passagesOf(document.inside.fragments);
-    parts.push(payload.title, ...payload.pages.map((page) => plainPage(page, passages, nameOf)), payload.sign ?? '', ...(payload.lines ?? []).map((line) => line.text), ...(payload.signatures ?? []).flatMap((entry) => [entry.name, entry.role]));
+    const pages = payload.puzzle && !document.secret ? [] : payload.pages;
+    parts.push(payload.title, ...pages.map((page) => plainPage(page, passages, nameOf)), payload.sign ?? '', ...(payload.lines ?? []).map((line) => line.text), ...(payload.signatures ?? []).flatMap((entry) => [entry.name, entry.role]));
   }
   if (document.secret) parts.push(document.secret.payload.notes, document.secret.payload.folder);
   return parts.join(' ').toLowerCase();

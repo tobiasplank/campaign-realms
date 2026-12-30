@@ -104,6 +104,15 @@ describe('figures on the page', () => {
     for (const [index, one] of drawn.entries()) for (const other of drawn.slice(index + 1)) expect(Math.hypot(one.x - other.x, one.y - other.y)).toBeGreaterThan(one.width);
   });
 
+  it('moves neighbours apart that would cover each other, and leaves those in cells of their own', () => {
+    const near = [figure('a', 0), figure('b', 70), figure('c', 130)];
+    const drawn = [...apart(near, () => 100).values()];
+    for (const [index, one] of drawn.entries()) for (const other of drawn.slice(index + 1)) expect(Math.hypot(one.x - other.x, one.y - other.y)).toBeGreaterThan(95);
+    drawn.forEach((one, index) => expect(Math.abs(one.x - near[index].x)).toBeLessThanOrEqual(50));
+    const cells = [figure('a', 0), figure('b', 100), figure('c', 200)];
+    expect([...apart(cells, () => 100).values()].map(({ x }) => x)).toEqual([0, 100, 200]);
+  });
+
   it('asks a view whether a place lies in sight', () => {
     const mask = { left: 2, top: 1, columns: 2, rows: 1, open: Uint8Array.from([1, 0]) };
     const at = (column: number, row: number) => inView(mask, { x: column * 8 + 1, y: row * 8 + 1 });

@@ -329,8 +329,9 @@ function MentionDetails({ target, directory, onClose }: { target: MentionTarget;
   );
 }
 
-/** A plain text with mentions as chips; line breaks kept */
-export function MentionText({ text, className }: { text: string; className?: string }) {
+/** A plain text with mentions as chips; line breaks kept. `inline`: within a paragraph of the caller */
+export function MentionText({ text, className, inline = false }: { text: string; className?: string; inline?: boolean }) {
+  if (inline) return <MentionSegments text={text} />;
   return (
     <p className={`whitespace-pre-line ${className ?? ''}`}>
       <MentionSegments text={text} />
@@ -392,6 +393,41 @@ function VeilSegment({ id }: { id: string }) {
   }
   if (scope.hints && id in scope.hints) return <Veil size={2} block={false} seed={id} hint={scope.hints[id] || undefined} label={scope.veilLabel} />;
   return null;
+}
+
+type ReadablePart = { text: string } | { veil: string } | null;
+
+/**
+ * A text in the words its reader has, for writing that shows no chips (papers
+ * that must be deciphered): names for mentions, open passages, and the token
+ * of a veil that carries a hint. `null` is a name or passage that is not theirs.
+ */
+export function useReadableParts(text: string): readonly ReadablePart[] {
+  const directory = useMentions();
+  const scope = useContext(VeilContext);
+  const parts = useMemo(() => {
+    const nameOf = (ref: string): ReadablePart => {
+      const name = directory?.resolve(ref)?.name;
+      return name === undefined ? null : { text: name };
+    };
+    return splitMentions(text).flatMap((segment): ReadablePart[] => {
+      if (!('ref' in segment)) return [segment];
+      if (!segment.ref.startsWith('veil:')) return [nameOf(segment.ref)];
+      const id = segment.ref.slice('veil:'.length);
+      const passage = scope?.passages.get(id);
+      if (passage !== undefined) return splitMentions(passage).map((part) => ('ref' in part ? nameOf(part.ref) : part));
+      return scope?.hints && id in scope.hints ? [{ veil: segment.ref }] : [];
+    });
+  }, [text, directory, scope]);
+  const wants = (prefix: string) => parts.includes(null) && splitMentions(text).some((segment) => 'ref' in segment && segment.ref.startsWith(prefix));
+  const needsSrd = wants('srd:') && directory?.srdState === 'idle';
+  const needsNpcs = wants('character:') && directory?.npcState === 'idle';
+  const { loadSrd, loadNpcs } = directory ?? {};
+  useEffect(() => {
+    if (needsSrd) loadSrd?.();
+    if (needsNpcs) loadNpcs?.();
+  }, [needsSrd, needsNpcs, loadSrd, loadNpcs]);
+  return parts;
 }
 
 // ---------------------------------------------------------------------------

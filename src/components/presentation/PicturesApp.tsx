@@ -181,6 +181,9 @@ function Gallery({ context, table, reload, lang }: { context: Opened; table: Loa
     </Button>
   );
   const none = waiting || selection.length === 0;
+  const chooseAll = () => setChosen(new Set(inView.map(({ id }) => id)));
+  const enqueueChosen = () => void actions.enqueue(selection).then(nobody);
+  const moveChosen = () => setNaming({ moving: selection });
   const picked = pictures.find(({ id }) => id === edited);
   const count = counted(t.gallery.count, pictures.length, lang);
   return (
@@ -320,30 +323,49 @@ function Gallery({ context, table, reload, lang }: { context: Opened; table: Loa
                 <p className="mr-auto text-sm font-semibold" aria-live="polite">
                   {counted(t.gallery.selected, selection.length, lang)}
                 </p>
-                {selection.length < inView.length && (
-                  <Button variant="ghost" size="sm" onClick={() => setChosen(new Set(inView.map(({ id }) => id)))}>
-                    {t.gallery.selectAll}
-                  </Button>
-                )}
-                <Button variant="ghost" size="sm" onClick={nobody}>
-                  {t.gallery.selectNone}
-                </Button>
-                <span className="realm-collection__acts">
-                  <Button variant={wide ? 'ghost' : 'primary'} size={wide ? 'sm' : 'md'} icon={wide ? 'eye' : undefined} disabled={none} onClick={() => void showAll(selection)}>
-                    {t.gallery.toTable}
-                  </Button>
-                  <Button variant="ghost" size="sm" icon="plus" disabled={none} onClick={() => void actions.enqueue(selection).then(nobody)}>
-                    {t.enqueue}
-                  </Button>
-                  {table.albums && (
-                    <Button variant="ghost" size="sm" icon="folder" disabled={none} onClick={() => setNaming({ moving: selection })}>
-                      {t.gallery.moveShort}
+                {wide ? (
+                  <>
+                    {selection.length < inView.length && (
+                      <Button variant="ghost" size="sm" onClick={chooseAll}>
+                        {t.gallery.selectAll}
+                      </Button>
+                    )}
+                    <Button variant="ghost" size="sm" onClick={nobody}>
+                      {t.gallery.selectNone}
                     </Button>
-                  )}
-                  <Button variant="danger" size="sm" busy={actions.busy === 'many'} disabled={none} onClick={() => askRemove(selection)}>
-                    {t.remove}
-                  </Button>
-                </span>
+                    <Button variant="ghost" size="sm" icon="eye" disabled={none} onClick={() => void showAll(selection)}>
+                      {t.gallery.toTable}
+                    </Button>
+                    <Button variant="ghost" size="sm" icon="plus" disabled={none} onClick={enqueueChosen}>
+                      {t.enqueue}
+                    </Button>
+                    {table.albums && (
+                      <Button variant="ghost" size="sm" icon="folder" disabled={none} onClick={moveChosen}>
+                        {t.gallery.moveShort}
+                      </Button>
+                    )}
+                    <Button variant="danger" size="sm" busy={actions.busy === 'many'} disabled={none} onClick={() => askRemove(selection)}>
+                      {t.remove}
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button variant="primary" size="sm" disabled={none} onClick={() => void showAll(selection)}>
+                      {t.gallery.toTable}
+                    </Button>
+                    <ActionMenu
+                      label={t.gallery.bar}
+                      busy={actions.busy === 'many'}
+                      items={[
+                        ...(selection.length < inView.length ? [{ id: 'all', label: t.gallery.selectAll, icon: 'check' as const, onSelect: chooseAll }] : []),
+                        { id: 'none', label: t.gallery.selectNone, icon: 'close', onSelect: nobody },
+                        { id: 'enqueue', label: t.enqueue, icon: 'plus', disabled: none, onSelect: enqueueChosen },
+                        ...(table.albums ? [{ id: 'move', label: t.gallery.moveShort, icon: 'folder' as const, disabled: none, onSelect: moveChosen }] : []),
+                        { id: 'remove', label: t.remove, icon: 'trash', tone: 'danger', separated: true, disabled: none, onSelect: () => askRemove(selection) },
+                      ]}
+                    />
+                  </>
+                )}
               </div>
             )}
           </div>

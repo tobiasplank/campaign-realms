@@ -8,6 +8,8 @@ import Alert from '../base/Alert';
 import Button from '../base/Button';
 import EmptyArt from '../base/EmptyArt';
 import Icon from '../base/Icon';
+import SelectField from '../base/SelectField';
+import Tabs, { tabPanelProps } from '../base/Tabs';
 import { later } from '../base/Later';
 import IdentityGate from '../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../i18n';
@@ -15,10 +17,11 @@ import '../../i18n/parts/base';
 import '../../i18n/parts/identity';
 import '../../i18n/parts/presentation';
 import type { Identity } from '../../lib/crypto/identity';
-import { titleOf } from '../../lib/presentation/albums';
+import { beside, NO_ALBUMS, sorted, titleOf } from '../../lib/presentation/albums';
 import { nextInQueue, shownToday } from '../../lib/presentation/stage';
 import type { Opened, OpenPicture } from '../../lib/presentation/store';
 import { SHOW_PICTURE_EVENT } from '../../lib/ui/campaignEvents';
+import { counted } from '../../lib/ui/counted';
 import { formatMessage } from '../../lib/ui/format';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import HeaderPart from '../campaign/workspace/HeaderPart';
@@ -121,7 +124,7 @@ function Table(props: Props & { identity: Identity }) {
         {shown ? (shown.line ? formatMessage(t.pictureAltLine, { line: shown.line }) : t.pictureAlt) : t.line.nothing}
       </p>
       {isDm ? (
-        <DmTable context={context} table={table} reload={reload} t={t} picturesHref={props.picturesHref} tools={!wide && tools} today={before} onShowPicture={showPicture}>
+        <DmTable context={context} table={table} reload={reload} t={t} lang={lang} picturesHref={props.picturesHref} tools={!wide && tools} today={before} onShowPicture={showPicture}>
           {view}
         </DmTable>
       ) : (
@@ -151,6 +154,7 @@ interface DmProps {
   table: LoadedTable;
   reload: () => Promise<void>;
   t: Texts;
+  lang: Locale;
   picturesHref: string;
   /** Screens, on phones; wide windows have them in the head of the page */
   tools: React.ReactNode;
@@ -159,15 +163,29 @@ interface DmProps {
   children: React.ReactNode;
 }
 
-function DmTable({ context, table, reload, t, picturesHref, tools, today, onShowPicture, children }: DmProps) {
+const TABS = 'table-beside';
+/** Pictures without an album */
+const LOOSE = 'loose';
+
+function DmTable({ context, table, reload, t, lang, picturesHref, tools, today, onShowPicture, children }: DmProps) {
   const { pictures, queue } = table;
   const actions = useActions(context, pictures, t, reload);
   const byId = useMemo(() => new Map(pictures.map((picture) => [picture.id, picture])), [pictures]);
   const waiting = queue.items.map((id) => byId.get(id)).filter((picture): picture is OpenPicture => picture !== undefined);
   const shownId = table.stage?.shown?.id ?? null;
   const at = waiting.findIndex(({ id }) => id === shownId);
-  const next = byId.get(nextInQueue(queue, shownId, (id) => byId.has(id)) ?? '');
-  const previous = at > 0 ? waiting[at - 1] : undefined;
+  const [side, setSide] = useState<'queue' | 'album'>('queue');
+  const [albumId, setAlbumId] = useState<string | null>(null);
+  const albums = useMemo(() => {
+    const { albums: named, loose } = sorted(table.albums ?? NO_ALBUMS, pictures);
+    return [...named.map(({ album, pictures: inside }) => ({ id: album.id, name: album.name, pictures: inside })), { id: LOOSE, name: t.gallery.loose, pictures: loose }].filter((album) => album.pictures.length > 0);
+  }, [table.albums, pictures, t]);
+  // The one the picture on the table comes from, until another is chosen
+  const album = side === 'album' ? (albums.find(({ id }) => id === albumId) ?? albums.find((entry) => entry.pictures.some(({ id }) => id === shownId)) ?? albums[0]) : undefined;
+  const around = album && beside(album.pictures.map(({ id }) => id), shownId);
+  const next = byId.get((around ? around.next : nextInQueue(queue, shownId, (id) => byId.has(id))) ?? '');
+  const previous = around ? byId.get(around.previous ?? '') : at > 0 ? waiting[at - 1] : undefined;
+  const inAlbum = album ? album.pictures.findIndex(({ id }) => id === shownId) : -1;
   const name = next && titleOf(next.payload);
   const busy = actions.busy !== null;
   return (
@@ -186,9 +204,11 @@ function DmTable({ context, table, reload, t, picturesHref, tools, today, onShow
             </Button>
           )}
           {next && (
-            <Button variant="primary" className="realm-table-next" busy={actions.busy === next.id} disabled={busy} onClick={() => void actions.show(next)}>
-              <span className="line-clamp-1 wrap-anywhere">{name ? formatMessage(t.showNext, { line: name }) : t.next}</span>
-            </Button>
+            <span className="realm-table-next">
+              <Button variant="primary" busy={actions.busy === next.id} disabled={busy} onClick={() => void actions.show(next)}>
+                <span className="line-clamp-1 wrap-anywhere">{name ? formatMessage(t.showNext, { line: name }) : t.next}</span>
+              </Button>
+            </span>
           )}
           <Button variant={next ? 'ghost' : 'primary'} icon={next ? 'image' : undefined} onClick={onShowPicture}>
             {t.dialog.title}
@@ -196,13 +216,60 @@ function DmTable({ context, table, reload, t, picturesHref, tools, today, onShow
         </div>
         {tools && <div className="realm-table-tools">{tools}</div>}
       </div>
-      <section aria-labelledby="table-queue" className="realm-table-desk__queue">
-        <h2 id="table-queue" className="realm-table-heading">
-          {t.queue}
-        </h2>
-        <QueueList pictures={waiting} shownId={shownId} nextId={next?.id ?? null} actions={actions} t={t} />
+      <section aria-labelledby={albums.length > 0 ? undefined : 'table-queue'} aria-label={albums.length > 0 ? t.beside : undefined} className="realm-table-desk__queue">
+        {albums.length > 0 ? (
+          <Tabs
+            idPrefix={TABS}
+            label={t.beside}
+            value={side}
+            onChange={setSide}
+            tabs={[
+              { id: 'queue', label: t.queue },
+              { id: 'album', label: t.album },
+            ]}
+          />
+        ) : (
+          <h2 id="table-queue" className="realm-table-heading">
+            {t.queue}
+          </h2>
+        )}
+        <div {...(albums.length > 0 ? tabPanelProps(TABS, side, true) : {})} className="space-y-3">
+          {album ? (
+            <>
+              <SelectField label={t.album} hideLabel value={album.id} onChange={setAlbumId} options={albums.map(({ id, name: label }) => ({ value: id, label }))} />
+              <p className="text-xs text-fg-secondary">{inAlbum < 0 ? counted(t.gallery.count, album.pictures.length, lang) : formatMessage(t.albumAt, { at: inAlbum + 1, total: album.pictures.length })}</p>
+              <QueueList
+                pictures={album.pictures}
+                shownId={shownId}
+                nextId={next?.id ?? null}
+                actions={actions}
+                t={t}
+                menu={(picture) => [
+                  queue.items.includes(picture.id)
+                    ? { id: 'unqueue', label: t.unqueue, icon: 'close', onSelect: () => void actions.unqueue(picture) }
+                    : { id: 'enqueue', label: t.enqueue, icon: 'plus', onSelect: () => void actions.enqueue([picture]) },
+                ]}
+              />
+            </>
+          ) : waiting.length === 0 ? (
+            <p className="text-sm text-fg-secondary">{t.queueEmpty}</p>
+          ) : (
+            <QueueList
+              pictures={waiting}
+              shownId={shownId}
+              nextId={next?.id ?? null}
+              actions={actions}
+              t={t}
+              menu={(picture, index) => [
+                { id: 'up', label: t.up, icon: 'arrow-up', disabled: index === 0, onSelect: () => void actions.move(picture, -1) },
+                { id: 'down', label: t.down, icon: 'arrow-down', disabled: index === waiting.length - 1, onSelect: () => void actions.move(picture, 1) },
+                { id: 'unqueue', label: t.unqueue, icon: 'close', onSelect: () => void actions.unqueue(picture) },
+              ]}
+            />
+          )}
+        </div>
         <div className="flex flex-wrap gap-x-4">
-          {at > 0 && (
+          {!album && at > 0 && (
             <Button variant="ghost" size="sm" icon="rotate-ccw" disabled={busy} onClick={() => void actions.show(waiting[0])}>
               {t.fromStart}
             </Button>

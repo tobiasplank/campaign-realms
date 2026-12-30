@@ -124,3 +124,10 @@
 .realm-map-draft:focus-visible {
   outline: 2.5px solid var(--realm-lamp);
 }
+
+/* The only button of an empty list stands above the strip of a fight */
+@media (max-width: 39.99rem) {
+  .realm-empty-stage .realm-empty-stage__art {
+    width: min(100%, 15rem);
+  }
+}
