@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextClockChange, playedParts, endFromClock, endFromTimer, extendedEnd, remainingParts, timerState, validPlannedEnd, isDayOnly, isPastSession } from '../sessionTimer';
+import { barStep, barTone, suggestedClock, nextClockChange, playedParts, endFromClock, endFromTimer, extendedEnd, remainingParts, timerState, validPlannedEnd, isDayOnly, isPastSession } from '../sessionTimer';
 
 const START = '2026-12-12T18:00:00.000Z';
 const at = (iso: string) => Date.parse(iso);
@@ -87,5 +87,23 @@ describe('time played', () => {
     expect(nextClockChange(start, start + 30000)).toBe(30000);
     expect(nextClockChange(start, start + 10000)).toBe(20000);
     expect(nextClockChange(start, start - 10000)).toBe(10000);
+  });
+
+  it('moves on with the minute of the planned end too', () => {
+    const start = at(START);
+    expect(nextClockChange(start, start + 10000, start + 3600000 + 15000)).toBe(5000);
+    expect(nextClockChange(start, start + 3600000 - 20, start + 3600000)).toBe(20);
+  });
+
+  it('empties the bar in twenty steps with reduced motion', () => {
+    expect([1, 0.96, 0.95, 0.5, 0.01, 0].map(barStep)).toEqual([1, 1, 0.95, 0.5, 0.05, 0]);
+    expect([1, 0.51, 0.5, 0.16, 0.15, 0].map(barTone)).toEqual(['start', 'start', 'mid', 'mid', 'end', 'end']);
+  });
+
+  it('starts the dialog with the planned end, else with a quarter hour ahead', () => {
+    const now = new Date(2026, 11, 12, 21, 50).getTime();
+    expect(suggestedClock(new Date(2026, 11, 12, 22, 37).toISOString(), now, 30)).toEqual({ hour: 22, minute: 37 });
+    expect(suggestedClock(new Date(2026, 11, 12, 21, 30).toISOString(), now, 30)).toEqual({ hour: 22, minute: 30 });
+    expect(suggestedClock(null, new Date(2026, 11, 12, 23, 50).getTime(), 30)).toEqual({ hour: 0, minute: 30 });
   });
 });

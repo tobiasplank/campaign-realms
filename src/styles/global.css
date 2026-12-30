@@ -548,7 +548,7 @@
 
     /* Session timer bar under the navbar: theme color while plenty of time is left,
        then amber from half the time, red for the last 15 percent */
-    --realm-session-bar-start: #c5a059;
+    --realm-session-bar-start: #6fae7f;
     --realm-session-bar-mid: #e0a43a;
     --realm-session-bar-end: #c0503a;
     --realm-session-bar-track: rgba(2, 6, 23, 0.35);
@@ -642,7 +642,7 @@
 
     /* Session timer bar under the navbar: theme color while plenty of time is left,
        then amber from half the time, red for the last 15 percent */
-    --realm-session-bar-start: #93c5fd;
+    --realm-session-bar-start: #5fbf95;
     --realm-session-bar-mid: #fcd34d;
     --realm-session-bar-end: #f87171;
     --realm-session-bar-track: rgba(2, 6, 23, 0.35);
@@ -737,7 +737,7 @@
 
     /* Session timer bar under the navbar: theme color while plenty of time is left,
        then amber from half the time, red for the last 15 percent */
-    --realm-session-bar-start: #9d84c7;
+    --realm-session-bar-start: #6fb58c;
     --realm-session-bar-mid: #e6c27a;
     --realm-session-bar-end: #d9705f;
     --realm-session-bar-track: rgba(2, 6, 23, 0.35);
@@ -919,7 +919,10 @@
     --tag-success-color: var(--realm-status-success-text);
 
     --brand-badge-shadow: 0 3px 10px rgba(40, 32, 18, 0.22);
-    --realm-session-bar-track: rgba(40, 32, 18, 0.1);
+    --realm-session-bar-start: #2f7a55;
+    --realm-session-bar-mid: #a8720f;
+    --realm-session-bar-end: #b23a2a;
+    --realm-session-bar-track: rgba(40, 32, 18, 0.16);
 
     /* Veils: brighter spots and a softer edge on parchment */
     --realm-veil-border: color-mix(in srgb, var(--realm-text-primary) 12%, transparent);
@@ -3208,15 +3211,6 @@ textarea.realm-input {
   50% { background-position: 100% 40%; }
   100% { background-position: 30% 100%; }
 }
-@keyframes realm-session-bar {
-  0% { transform: scaleX(1); background: var(--realm-session-bar-start); }
-  45% { background: var(--realm-session-bar-start); }
-  55% { background: var(--realm-session-bar-mid); }
-  80% { background: var(--realm-session-bar-mid); }
-  88% { background: var(--realm-session-bar-end); }
-  100% { transform: scaleX(0); background: var(--realm-session-bar-end); }
-}
-
 /* Split button (SplitButton.tsx): main action plus a narrow arrow menu */
 .realm-split-button {
   display: flex;

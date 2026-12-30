@@ -1092,42 +1092,6 @@ svg.realm-crown * {
   line-height: var(--text-xs--line-height);
 }
 
-/* --------------------------------------------------------------------------
-   Session timer bar (phase S): full width under the navbar, shrinks from
-   right to left between start and planned end. The browser runs one CSS
-   animation over the planned duration with a negative delay for the time
-   already gone, so no script updates it every second. Colors follow the
-   remaining share: theme color, amber from half the time, red for the last
-   15 percent. With reduced motion it moves in steps of one minute.
-   -------------------------------------------------------------------------- */
-.realm-session-bar {
-  position: relative;
-  height: 4px;
-  flex-shrink: 0;
-  overflow: hidden;
-  background: var(--realm-session-bar-track);
-}
-.realm-session-bar__fill {
-  position: absolute;
-  inset: 0;
-  transform-origin: left;
-  background: var(--realm-session-bar-start);
-  animation: realm-session-bar var(--realm-session-duration, 1s) linear var(--realm-session-delay, 0s) 1 both;
-}
-.realm-session-bar[data-overdue="true"] .realm-session-bar__fill {
-  transform: none;
-  background: var(--realm-session-bar-end);
-  animation: realm-session-overdue 2.4s ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .realm-session-bar__fill {
-    animation-timing-function: steps(var(--realm-session-minutes, 60), end);
-  }
-  .realm-session-bar[data-overdue="true"] .realm-session-bar__fill {
-    animation: none;
-  }
-}
-
 .realm-die {
   display: inline-flex;
   align-items: center;
@@ -1386,10 +1350,6 @@ svg.realm-crown * {
 .realm-art.realm-campaign-fallback {
   position: absolute;
   inset: 0;
-}
-@keyframes realm-session-overdue {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.45; }
 }
 @keyframes realm-entry-in {
   from { opacity: 0; transform: translateY(-0.4rem); }

@@ -1,16 +1,19 @@
 /**
- * How long the running session lasts and what time it is, for every member on
+ * How long the running session lasts, how much time is left and what time it
+ * is, with the bar at the top of the page (SessionProgress.tsx), for every member on
  * all campaign pages and on the sheets of characters in it (plan 20261221_plan_next_stage/02_interface_polish.md):
- * in the middle of the header on wide windows, below the session bar on
+ * in the middle of the header on wide windows, in a row below it on
  * narrow ones, where it folds away. The device remembers that it is folded.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from '../../base/Icon';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/campaign';
-import { nextClockChange, playedParts } from '../../../lib/campaign/sessionTimer';
+import { playedParts, remainingParts, timerState, type RunningSession } from '../../../lib/campaign/sessionTimer';
 import { formatMessage } from '../../../lib/ui/format';
+import SessionProgress from './SessionProgress';
+import { useSessionNow } from './useSessionNow';
 import styles from '../../../styles/session-clock.late.css?url';
 
 export { styles };
@@ -36,35 +39,32 @@ function useFolded(): [boolean, (folded: boolean) => void] {
   return [folded, change];
 }
 
-export default function SessionClock({ lang, startedAt }: { lang: Locale; startedAt: string }) {
+export default function SessionClock({ lang, session: { startedAt, plannedEndAt } }: { lang: Locale; session: RunningSession }) {
   const t = getTranslations(lang).campaignSessions;
-  const start = Date.parse(startedAt);
-  const [now, setNow] = useState(() => Date.now());
+  const now = useSessionNow(startedAt, plannedEndAt);
   const [folded, setFolded] = useFolded();
   /** The header's place; the page's layout renders it before this island */
   const [slot] = useState(() => document.querySelector('[data-session-clock]'));
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => setNow(Date.now()), nextClockChange(start, now));
-    return () => window.clearTimeout(timer);
-  }, [start, now]);
-  // Timers of a hidden tab or a sleeping device come late
-  useEffect(() => {
-    const seen = () => document.visibilityState === 'visible' && setNow(Date.now());
-    document.addEventListener('visibilitychange', seen);
-    return () => document.removeEventListener('visibilitychange', seen);
-  }, []);
-
   const timeFormat = useMemo(() => new Intl.DateTimeFormat(lang, { timeStyle: 'short' }), [lang]);
-  const played = playedParts(start, now);
+  const two = (minutes: number) => String(minutes).padStart(2, '0');
+  const played = playedParts(Date.parse(startedAt), now);
+  const state = plannedEndAt ? timerState(startedAt, plannedEndAt, now) : null;
+  const left = state && remainingParts(state.remainingMs);
+  const leftText = !left ? '' : state.overdue ? t.clock.over : left.hours > 0 ? formatMessage(t.clock.leftHours, { hours: left.hours, minutes: two(left.minutes) }) : formatMessage(t.clock.leftMinutes, { minutes: left.minutes });
   const values = (
     <>
-      <span className="flex items-center gap-1.5 font-semibold text-accent" title={t.clock.played}>
+      <span className="realm-session-clock__played flex items-center gap-1.5 text-fg-secondary" title={t.clock.played}>
         <Icon name="hourglass" className="shrink-0" />
         <span className="sr-only">{t.clock.played}: </span>
-        {formatMessage(t.clock.hours, { hours: played.hours, minutes: String(played.minutes).padStart(2, '0') })}
+        {formatMessage(t.clock.hours, { hours: played.hours, minutes: two(played.minutes) })}
       </span>
-      <span className="h-4 w-px bg-line" aria-hidden="true" />
+      {state && plannedEndAt && (
+        <span className={`flex items-center gap-1.5 font-semibold ${state.overdue ? 'text-danger' : 'text-accent'}`} title={formatMessage(t.plannedEnd, { time: timeFormat.format(new Date(plannedEndAt)) })}>
+          <Icon name="flag" className="shrink-0" />
+          {leftText}
+        </span>
+      )}
       <span className="flex items-center gap-1.5 text-fg" title={t.clock.time}>
         <Icon name="clock" className="shrink-0" />
         <span className="sr-only">{t.clock.time}: </span>
@@ -75,6 +75,7 @@ export default function SessionClock({ lang, startedAt }: { lang: Locale; starte
 
   return (
     <>
+      {state && plannedEndAt && <SessionProgress startedAt={startedAt} plannedEndAt={plannedEndAt} state={state} label={t.barLabel} text={leftText} />}
       {slot && createPortal(<div className="realm-session-clock">{values}</div>, slot)}
       <div className="realm-session-fold" data-folded={folded || undefined}>
         {!folded && <div className="realm-session-clock">{values}</div>}

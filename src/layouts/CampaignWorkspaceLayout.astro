@@ -109,7 +109,7 @@ const links: AreaLinks = {
 const playersAttention = playersHref && campaign.id && isCampaignDm(userRole) ? await countPlayerAttention(createSupabaseServerClient(Astro), campaign.id).catch(() => 0) : 0;
 // Players see at the menu entry how many documents they have not opened yet
 const ownDocuments = modules.handouts && campaign.id && user && !isCampaignDm(userRole) ? await ownDocumentIds(createSupabaseServerClient(Astro), campaign.id, user.id) : undefined;
-// Running play session with its planned end: the timer bar under the navbar (phase S)
+// Running play session with its planned end: the bar at the top of the page (phase S)
 let runningSession: RunningSession | null = null;
 // The campaign's unit system for every measure on its pages
 let units: UnitSystem | undefined;
@@ -178,7 +178,7 @@ if (campaign.id) {
         <div class="h-4 w-px bg-line shrink-0 hidden sm:block" />
 
         <div class="flex items-center gap-2 min-w-0">
-          <span class="text-fg-faint text-xs hidden md:inline">{t('nav.dashboard')} /</span>
+          <span data-crumb class="text-fg-faint text-xs hidden md:inline">{t('nav.dashboard')} /</span>
           <h1 class="text-sm font-serif font-bold tracking-wide truncate min-w-0 max-w-xs sm:max-w-md text-heading">
             {campaignTitle}
           </h1>
@@ -233,7 +233,7 @@ if (campaign.id) {
     {campaign.id && (
       <SessionFold />
       <SessionTimer client:only="react" lang={locale} campaignId={campaign.id} isDm={isCampaignDm(userRole)} initial={runningSession}>
-        {runningSession && <SessionRoom slot="fallback" session={runningSession} />}
+        {runningSession && <SessionRoom slot="fallback" />}
       </SessionTimer>
     )}
 

@@ -3,16 +3,14 @@
  * SessionControl: DMs start and end play sessions
  * (plan section 8.8). In "keep last N sessions" mode, message retention
  * counts these sessions. Phase S: "Start session" opens SessionStartDialog
- * (until a time, timer or open end); "+15 / +30 min" and "open end" while it
- * runs. "End session" goes through SessionEndDialog, which knows about a
- * running fight. The timer bar under the navbar shows it to every member.
+ * (until a time, for a while or open end), "Change play time" the same dialog
+ * while it runs (SessionBar.tsx). "End session" goes through SessionEndDialog, which knows about a
+ * running fight. The bar at the top of the page shows it to every member.
  */
 import { type Locale } from '../../../i18n';
-import Alert from '../../base/Alert.astro';
 import Button from '../../base/Button.astro';
 import Icon from '../../base/Icon.astro';
 import SessionStart from './SessionStart';
-import { SESSION_EXTEND_STEPS } from '../../../lib/campaign/sessionTimer';
 const { t } = Astro.locals;
 
 interface Props {
@@ -26,7 +24,7 @@ interface Props {
   inline?: boolean;
   /** The fight page, where a resumed fight goes on; missing while the module is off */
   fightHref?: string;
-  /** DM roles start, extend and end sessions; players see the same status line without buttons */
+  /** DM roles start, plan and end sessions; players see the same status line without buttons */
   canControl?: boolean;
 }
 
@@ -52,7 +50,6 @@ const plannedText = running && plannedEndAt ? t('campaignSessions.plannedEnd', {
   data-text-running={t('campaignSessions.runningSince', { time: '{time}' })}
   data-text-idle={t('campaignSessions.noSession')}
   data-text-planned={t('campaignSessions.plannedEnd', { time: '{time}' })}
-  data-network-error={t('campaignSessions.networkError')}
 >
   <p class="text-xs text-fg-muted flex items-center gap-1.5">
     <Icon name="clock" />
@@ -63,16 +60,9 @@ const plannedText = running && plannedEndAt ? t('campaignSessions.plannedEnd', {
   <!-- Second line: the actions (DM roles only) -->
   {canControl && (
     <div class:list={['flex flex-wrap items-center gap-2', inline ? 'justify-end' : 'justify-center']}>
-      {SESSION_EXTEND_STEPS.map((minutes) => (
-        <span data-when="running" hidden={!running}>
-          <Button variant="ghost" size="sm" data-session-extend={String(minutes)}>
-            {t('campaignSessions.extend', { minutes })}
-          </Button>
-        </span>
-      ))}
-      <span data-when="planned" hidden={!(running && plannedEndAt)}>
-        <Button variant="ghost" size="sm" data-session-clear>
-          {t('campaignSessions.clearPlan')}
+      <span data-when="running" hidden={!running}>
+        <Button variant="ghost" size="sm" data-session-action="plan">
+          {t('campaignSessions.changePlan')}
         </Button>
       </span>
       <span data-when="running" hidden={!running}>
@@ -87,23 +77,22 @@ const plannedText = running && plannedEndAt ? t('campaignSessions.plannedEnd', {
       </span>
     </div>
   )}
-  {canControl && <Alert id="session-control-alert" hidden />}
   {canControl && <SessionStart client:load campaignId={campaignId} lang={locale} userId={Astro.locals.user?.id} fightHref={fightHref} />}
 </div>
 
 <script>
-  import { showAlert } from '../../../lib/ui/alert';
-  import { setButtonBusy } from '../../../lib/ui/button';
+  import { OPEN_SESSION_END_EVENT, OPEN_SESSION_PLAN_EVENT, OPEN_SESSION_START_EVENT, SESSION_CHANGED_EVENT } from '../../../lib/ui/campaignEvents';
   import { formatMessage } from '../../../lib/ui/format';
   import { subscribeRealtime } from '../../../lib/realtime/client';
-  import { fetchRunningSession, postSessionAction } from '../../../lib/campaign/sessionsClient';
+  import { fetchRunningSession } from '../../../lib/campaign/sessionsClient';
   import type { RunningSession } from '../../../lib/campaign/sessionTimer';
-  import { ServerMessageError } from '../../../lib/ui/serverMessage';
 
   type Session = Pick<RunningSession, 'startedAt' | 'plannedEndAt'>;
 
+  /** The dialogs behind the buttons: starting and planning ask for the end (SessionStartDialog), ending for a running fight (SessionEndDialog) */
+  const DIALOGS: Record<string, string> = { start: OPEN_SESSION_START_EVENT, plan: OPEN_SESSION_PLAN_EVENT, end: OPEN_SESSION_END_EVENT };
+
   document.querySelectorAll<HTMLElement>('[data-session-control]').forEach((root) => {
-    const alert = root.querySelector<HTMLElement>('#session-control-alert');
     const campaignId = root.dataset.campaignId ?? '';
     const timeFormat = new Intl.DateTimeFormat(root.dataset.locale, { timeStyle: 'short' });
     const time = (iso: string) => timeFormat.format(new Date(iso));
@@ -119,7 +108,7 @@ const plannedText = running && plannedEndAt ? t('campaignSessions.plannedEnd', {
       }
       root.querySelectorAll<HTMLElement>('[data-when]').forEach((element) => {
         const when = element.dataset.when;
-        element.hidden = when === 'idle' ? session !== null : when === 'running' ? session === null : !session?.plannedEndAt;
+        element.hidden = when === 'idle' ? session !== null : session === null;
       });
       root.dataset.runningSince = session?.startedAt ?? '';
       root.dataset.plannedEnd = session?.plannedEndAt ?? '';
@@ -134,32 +123,10 @@ const plannedText = running && plannedEndAt ? t('campaignSessions.plannedEnd', {
     };
     // Any member's start, end or new plan; after a reconnect too (signal null)
     subscribeRealtime(campaignId, { tables: ['campaign_sessions'], onChange: () => void refresh() });
-
-    const send = async (button: HTMLButtonElement, body: Record<string, unknown>) => {
-      setButtonBusy(button, true);
-      try {
-        await postSessionAction(campaignId, body);
-        await refresh();
-      } catch (err) {
-        console.error('[sessions] Changing the session failed:', err);
-        showAlert(alert, err instanceof ServerMessageError && err.message ? err.message : (root.dataset.networkError ?? ''), 'danger');
-      }
-      setButtonBusy(button, false);
-    };
+    window.addEventListener(SESSION_CHANGED_EVENT, () => void refresh());
 
     root.querySelectorAll<HTMLButtonElement>('[data-session-action]').forEach((button) =>
-      button.addEventListener('click', () => {
-        // Starting asks for the planned end first (SessionStartDialog)
-        if (button.dataset.sessionAction === 'start') window.dispatchEvent(new Event('open-session-start'));
-        // Ending pauses a running fight or ends it (SessionEndDialog in the workspace layout)
-        else window.dispatchEvent(new Event('open-session-end'));
-      }),
-    );
-    root.querySelectorAll<HTMLButtonElement>('[data-session-extend]').forEach((button) =>
-      button.addEventListener('click', () => void send(button, { action: 'plan', extendMinutes: Number(button.dataset.sessionExtend) })),
-    );
-    root.querySelector<HTMLButtonElement>('[data-session-clear]')?.addEventListener('click', (event) =>
-      void send(event.currentTarget as HTMLButtonElement, { action: 'plan', plannedEndAt: null }),
+      button.addEventListener('click', () => window.dispatchEvent(new Event(DIALOGS[button.dataset.sessionAction ?? ''] ?? OPEN_SESSION_START_EVENT))),
     );
   });
 </script>

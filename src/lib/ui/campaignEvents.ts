@@ -4,6 +4,10 @@
  * (src/components/base/Later.tsx).
  */
 export const OPEN_SESSION_START_EVENT = 'open-session-start';
+/** Another planned end for the running session (SessionBar.tsx holds the dialog) */
+export const OPEN_SESSION_PLAN_EVENT = 'open-session-plan';
+/** This page changed the session: what shows it reads it again without waiting for the live signal */
+export const SESSION_CHANGED_EVENT = 'campaign-session-changed';
 export const OPEN_SESSION_END_EVENT = 'open-session-end';
 export const SHOW_PICTURE_EVENT = 'show-picture';
 export const OPEN_INVITES_EVENT = 'open-campaign-invites';
