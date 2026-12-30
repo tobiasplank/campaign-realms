@@ -632,8 +632,8 @@ button.realm-pip:hover::before {
   --hp-gold: #b5812a;
   --hp-ink: #fff3e6;
   /* The gold keeps room for its number, wherever it stands */
-  --hp-gold-width: max(var(--hp-temp), 5.25rem);
-  --hp-gold-end: min(100%, max(calc(var(--hp-mark) + var(--hp-gold-width)), 13.5rem));
+  --hp-gold-width: max(var(--hp-temp), 6.5rem);
+  --hp-gold-end: min(100%, max(calc(var(--hp-mark) + var(--hp-gold-width)), 14.75rem));
   position: relative;
   height: 3.125rem;
   color: var(--hp-ink);
@@ -682,8 +682,9 @@ button.realm-pip:hover::before {
 
 .realm-hp-bar__layer--temp {
   --hp-end: var(--hp-gold-end);
-  /* Darker as far as the light value may reach over it, bright under its own dark number */
-  background: var(--realm-oil), linear-gradient(90deg, #74500f 8rem, var(--hp-gold) 11rem);
+  /* Darker as far as the light value reaches over it (its digits and the word between), bright under its own dark number */
+  --hp-gold-from: calc(30px + 5.5rem + var(--hp-digits) * 0.75rem);
+  background: var(--realm-oil), linear-gradient(90deg, #74500f var(--hp-gold-from), var(--hp-gold) calc(var(--hp-gold-from) + 2rem));
 }
 
 .realm-hp-bar__text,
@@ -707,7 +708,7 @@ button.realm-pip:hover::before {
 .realm-hp-bar__temp {
   justify-content: flex-end;
   width: var(--hp-gold-end);
-  padding-right: max(2.75rem, 12%);
+  padding-right: max(4rem, 16%);
   font-size: 1.3125rem;
   color: #140e03;
   text-shadow: none;
@@ -863,3 +864,20 @@ button.realm-pip:hover::before {
 .realm-coin-disc.realm-coin--electrum { color: #cfc37c; }
 .realm-coin-disc.realm-coin--gold { color: #d9a93c; }
 .realm-coin-disc.realm-coin--platinum { color: #d5dee3; }
+
+/* Hit Dice in the window of a rest (RestDialog.tsx): rolled ones with their number, the others still to take */
+.realm-rest-die {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.25rem;
+  border-image: var(--realm-leaf) 24 fill / 14px / 0 round;
+  font-size: var(--text-sm);
+  color: var(--realm-ink-soft);
+}
+
+.realm-rest-die[data-rolled] {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: var(--realm-lamp);
+}

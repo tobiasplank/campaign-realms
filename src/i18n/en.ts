@@ -29,6 +29,7 @@ import { texts as checkpoints } from './en/checkpoints';
 import { texts as sheetSearch } from './en/sheetSearch';
 import { texts as sheetSearchWords } from './en/sheetSearchWords';
 import { texts as levelUpMoment } from './en/levelUpMoment';
+import { texts as rest } from './en/rest';
 import { texts as restChoices } from './en/restChoices';
 import { texts as wearers } from './en/wearers';
 import { texts as handover } from './en/handover';
@@ -98,6 +99,7 @@ export const en = {
   ...sheetSearch,
   ...sheetSearchWords,
   ...levelUpMoment,
+  ...rest,
   ...restChoices,
   ...wearers,
   ...handover,

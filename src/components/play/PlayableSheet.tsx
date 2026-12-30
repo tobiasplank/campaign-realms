@@ -33,12 +33,11 @@ import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
 import { wornFromState } from '../../lib/play/equipment';
 import { sheetContextOf } from '../../lib/items/carried';
 import { resolveBuild } from '../../lib/rules/srd521/choices';
-import { scrollBehavior } from '../../lib/ui/motion';
 import RestQuestion from './RestQuestion';
 import { restSwapSlots, withRestChoices } from '../../lib/rules/srd521/restChoices';
 import type { RestKind } from '../../lib/srd/schema';
 import { dailyNeeds } from '../../lib/items/load';
-import { closeRestWindow, currentHp, emptyPlayState, heal, isDead, keepCompanions, openRestWindow, openedPlayState, parsePlayState, playLimits, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
+import { closeRestWindow, currentHp, emptyPlayState, heal, isDead, keepCompanions, openRestWindow, openedPlayState, parsePlayState, playLimits, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState, type PlayLimits, type RestWindow } from '../../lib/play/state';
 import { speedWithConditions } from '../../lib/play/conditions';
 import PlayPanel from './PlayPanel';
 import { RollModeSwitch } from './playParts';
@@ -58,9 +57,6 @@ import { useOwnerPlayRequests, type PlayRequestLink } from './usePlayRequests';
 import type { RollAsk } from '../../lib/play/requests';
 
 // Loaded when they are shown (fix plan S8)
-/** Brings the open choices after a rest into view; opening them again would count their changes from the start */
-const showRestChoices = () => document.getElementById('rest-choices-heading')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
-
 const RestChoicesPanel = later(() => import('./RestChoicesPanel'), { spinner: true });
 const EncounterLink = later(() => import('../encounters/EncounterLink'));
 const AskedRolls = later(() => import('./AskedRolls'));
@@ -344,7 +340,14 @@ export function PlayableSheet({
   const [restCount, setRestCount] = useState(0);
   // A rest only asks, in one quiet line; the choices open when the player wants to change something
   const [restAsk, setRestAsk] = useState<RestKind | null>(null);
+  // The picks at that rest: closing the choices and opening them again doesn't start their limits anew
+  const [restSince, setRestSince] = useState<RestWindow>();
   const askRest = (rest: RestKind) => {
+    setRestOpen(null);
+    setRestAsk(rest);
+    setRestSince({ rest, ...(play.state.restChoices ? { before: play.state.restChoices } : {}) });
+  };
+  const hideRest = (rest: RestKind) => {
     setRestOpen(null);
     setRestAsk(rest);
   };
@@ -365,7 +368,8 @@ export function PlayableSheet({
   };
   const afterRest = (rest: RestKind, state: CharacterPlayState) => ((spellsAfterRest || restsForPlayer) && restSwaps[rest] ? openRestWindow(state, rest) : state);
   // The spellbook changes nothing itself then: until the player has answered it leads to the choices
-  const restOnly = !spellsAfterRest ? null : { open: shown ? showRestChoices : asked && restSwaps[asked] ? () => openRest(asked) : null };
+  const restTurn = shown ?? asked;
+  const restOnly = !spellsAfterRest ? null : { open: restTurn && restSwaps[restTurn] ? () => openRest(restTurn) : null };
   const playProps = { state: play.state, limits, onChange: play.update };
   const speed = speedWithConditions(sheet.speed, conditions.active, conditions.exhaustion);
   // Whom items made "only for" someone meet here (house rule)
@@ -405,6 +409,18 @@ export function PlayableSheet({
         afterRest={afterRest}
         onLongRest={restSwaps.long ? () => askRest('long') : undefined}
         onShortRest={restSwaps.short ? () => askRest('short') : undefined}
+        restChoices={(rest, close) => {
+          const about = build && restSwaps[rest];
+          return about
+            ? {
+                about,
+                open: () => {
+                  close();
+                  openRest(rest);
+                },
+              }
+            : null;
+        }}
         correctsDeath={session.correctsDeath}
         dayNeeds={{ ...dailyNeeds(sheet.size), conSave: sheet.abilities.con.save }}
       />
@@ -444,7 +460,7 @@ export function PlayableSheet({
       )}
       {shown && build && (
         // A new rest starts a new panel: its limits count from the picks at that rest
-        <RestChoicesPanel key={`${shown}-${restCount}-${JSON.stringify(waits)}`} rest={shown} since={waits} build={build} state={play.state} onChange={play.update} onClose={answered} content={content} labels={labels} dictionary={dictionary} />
+        <RestChoicesPanel key={`${shown}-${restCount}-${JSON.stringify(waits)}`} rest={shown} since={waits ?? restSince} build={build} state={play.state} onChange={play.update} onClose={answered} onHide={() => hideRest(shown)} content={content} labels={labels} dictionary={dictionary} />
       )}
       <CharacterSheetTabs
         sheet={sheet}

@@ -29,6 +29,7 @@ import { texts as checkpoints } from './de/checkpoints';
 import { texts as sheetSearch } from './de/sheetSearch';
 import { texts as sheetSearchWords } from './de/sheetSearchWords';
 import { texts as levelUpMoment } from './de/levelUpMoment';
+import { texts as rest } from './de/rest';
 import { texts as restChoices } from './de/restChoices';
 import { texts as wearers } from './de/wearers';
 import { texts as handover } from './de/handover';
@@ -98,6 +99,7 @@ export const de: TranslationDictionary = {
   ...sheetSearch,
   ...sheetSearchWords,
   ...levelUpMoment,
+  ...rest,
   ...restChoices,
   ...wearers,
   ...handover,
