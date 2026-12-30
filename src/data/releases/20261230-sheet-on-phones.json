@@ -3,8 +3,8 @@
   "highlight": false,
   "area": "character-sheet",
   "title": {
-    "en": "Character sheet on phones",
-    "de": "Charakterbogen am Handy"
+    "en": "Character sheet and ways back",
+    "de": "Charakterbogen und Wege zurück"
   },
   "points": [
     {
@@ -20,8 +20,8 @@
       "de": "Die Knöpfe für die kurze und die lange Rast sind größer und lassen sich leichter drücken."
     },
     {
-      "en": "A link at the top left of every page leads you back to where you came from.",
-      "de": "Oben links auf jeder Seite führt dich ein Link dorthin zurück, wo du hergekommen bist."
+      "en": "Pages with a back link now lead you to where you came from.",
+      "de": "Seiten mit einem Zurück-Link führen dich jetzt dorthin, wo du hergekommen bist."
     }
   ],
   "art": "empty-characters"
