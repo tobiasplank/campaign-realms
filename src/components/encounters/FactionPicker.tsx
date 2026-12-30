@@ -9,8 +9,8 @@ import { useEffect, useMemo, useState } from 'react';
 import Button from '../base/Button';
 import Dialog from '../base/Dialog';
 import Icon from '../base/Icon';
+import PictureRow from '../base/PictureRow';
 import SearchField from '../base/SearchField';
-import Tag from '../base/Tag';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/codex';
@@ -100,7 +100,7 @@ export default function FactionPicker(props: FactionPickerProps) {
       // A picture players may not see yet stays out of a faction they know
       ...(picture && (picture.open || hidden) ? { image: picture.image } : {}),
     };
-    return { source, hidden, tone: FACTION_TONES[index % FACTION_TONES.length], sub: [types[node.payload.type] ?? node.payload.type, above.join(' › ')].filter(Boolean).join(' · ') };
+    return { source, hidden, tone: FACTION_TONES[index % FACTION_TONES.length], sub: [types[node.payload.type] ?? node.payload.type, above.join(' › ')].filter(Boolean).join(', ') };
   });
 
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -121,38 +121,27 @@ export default function FactionPicker(props: FactionPickerProps) {
       ...(party.picture ? { image: { path: party.picture.path, key: party.picture.key, width: party.picture.width, height: party.picture.height } } : {}),
     };
     const texts = pc ? p.characters : p.npcs;
-    return [{ source, hidden: false, tone: FACTION_TONES[index % FACTION_TONES.length], sub: [formatMessage(count === 1 ? texts.one : texts.many, { count }), becomesOurs(factions, source) && !present.has(source.ref) ? p.becomesOurs : ''].filter(Boolean).join(' · ') }];
+    return [{ source, hidden: false, tone: FACTION_TONES[index % FACTION_TONES.length], sub: [formatMessage(count === 1 ? texts.one : texts.many, { count }), becomesOurs(factions, source) && !present.has(source.ref) ? p.becomesOurs : ''].filter(Boolean).join(', ') }];
   });
 
   const section = (title: string, rows: typeof world, empty: string) => (
     <section className="space-y-2" aria-label={title}>
-      <h3 className="font-serif text-sm font-semibold text-fg-secondary">{title}</h3>
+      <h3 className="realm-fight-heading">{title}</h3>
       {rows.length === 0 ? (
-        <p className="text-xs text-fg-muted">{query.trim() ? p.none : empty}</p>
+        <p className="text-sm text-fg-secondary">{query.trim() ? p.none : empty}</p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="realm-surface realm-list-rule realm-picture-rows">
           {rows.map(({ source, hidden, tone, sub }) => {
             const taken = present.has(source.ref);
             return (
-              <li key={source.ref}>
-                <button type="button" className="realm-tile flex w-full items-center gap-3 px-3 py-2 text-left disabled:opacity-60" disabled={taken} onClick={() => onPick(source)}>
-                  <FactionBadge faction={{ tone, symbol: source.symbol, ...(source.image ? { image: source.image } : {}) }} size="lg" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block break-words text-sm font-semibold text-fg">{source.name}</span>
-                    <span className="block break-words text-2xs text-fg-muted">{sub}</span>
-                  </span>
-                  {taken ? (
-                    <Tag>{p.present}</Tag>
-                  ) : (
-                    hidden && (
-                      <Tag variant="warning">
-                        <Icon name="eye-off" />
-                        {p.dmOnly}
-                      </Tag>
-                    )
-                  )}
-                </button>
-              </li>
+              <PictureRow
+                key={source.ref}
+                picture={<FactionBadge faction={{ tone, symbol: source.symbol, ...(source.image ? { image: source.image } : {}) }} size="lg" />}
+                name={source.name}
+                detail={[sub, taken ? p.present : hidden ? p.dmOnly : ''].filter(Boolean).join(', ')}
+                onOpen={taken ? undefined : () => onPick(source)}
+                end={!taken && <Icon name="plus" className="shrink-0 text-accent" />}
+              />
             );
           })}
         </ul>
@@ -164,17 +153,14 @@ export default function FactionPicker(props: FactionPickerProps) {
     <Dialog
       open
       size="lg"
-      icon="flag"
       title={t.add}
       description={p.description}
       onClose={onClose}
       closeLabel={dictionary.ui.close}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
-            {t.cancel}
-          </Button>
-          <Button variant="secondary" icon="plus" onClick={onCreate}>
+          <Button onClick={onClose}>{t.cancel}</Button>
+          <Button variant="primary" onClick={onCreate}>
             {t.create}
           </Button>
         </>
@@ -184,10 +170,7 @@ export default function FactionPicker(props: FactionPickerProps) {
         <SearchField label={p.search} value={query} onChange={setQuery} placeholder={p.search} clearLabel={dictionary.ui.clearSearch} hideLabel />
         {section(p.world, world, p.noWorld)}
         {section(p.parties, groups, dictionary.encounters.sourceEmpty.party)}
-        <p className="flex gap-2 text-2xs text-fg-muted">
-          <Icon name="info" className="mt-0.5 shrink-0" />
-          <span>{p.hint}</span>
-        </p>
+        <p className="text-xs text-fg-secondary">{p.hint}</p>
       </div>
     </Dialog>
   );

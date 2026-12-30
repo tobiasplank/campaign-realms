@@ -48,6 +48,7 @@ export const PARTS = {
       'src/components/encounters/',
       'src/lib/encounters/',
       'src/styles/chase.late.css',
+      'src/styles/encounter-plan.late.css',
       'src/styles/fight.css',
       'src/styles/fight.late.css',
       'src/styles/fight-field.late.css',

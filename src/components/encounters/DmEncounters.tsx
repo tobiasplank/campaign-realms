@@ -135,7 +135,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   const { hiddenRolls, reactionSeconds, pursuitRules, changeHiddenRolls } = useFightSettings(props.campaignId, props, t.settings.failed);
   const { countXp, prepareLoot } = useFightLoot(allProps, keys, loot.load);
   const participants = useParticipants(allProps, sources, parties, sheets);
-  const { options, nameOf, partyMembers, details, levelsOf, seatsOf } = participants;
+  const { options, nameOf, partyMembers, faceOf, details, levelsOf, seatsOf } = participants;
   const { start, addToRunning, adding, imagesFor, creatures } = useEncounterStart(allProps, { keys, prepared, sources, parties, running, graph, sheets, loadSheets, participants, setBusy, onStarted: () => setStarting(null) });
 
   // `?start=<id>` (from the planning module) opens the start dialog of a prepared encounter once
@@ -384,7 +384,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           onLoot={(state, result) => openLoot(withTitle(state, notes?.get(live.encounter.id)?.note), { id: live.encounter.id, known: null }, result)}
           countXp={countXp}
           mapButton={props.maps && <PutOnMap lang={props.lang} campaignId={props.campaignId} publicId={props.campaignPublicId} userId={props.userId} identity={identity} />}
-          addPanel={<ParticipantPicker t={t} ui={dictionary.ui} editionLabel={dictionary.srdEntry.edition51} options={options} taken={taken} locked={running.failed || adding} onAdd={(option) => void addToRunning(option)} />}
+          addPanel={<ParticipantPicker dictionary={dictionary} imagesFor={imagesFor} portraits={portraits} faceOf={faceOf} options={options} taken={taken} locked={running.failed || adding} onAdd={(option) => void addToRunning(option)} />}
         />
         </>
       );
@@ -433,6 +433,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           seatsOf={seatsOf}
           imagesFor={imagesFor}
           portraits={portraits}
+          faceOf={faceOf}
           busy={busy}
           cancelHref={window.location.pathname}
           onSubmit={(payload, surprised) => void (quick ? startFight(payload, surprised) : save(payload))}

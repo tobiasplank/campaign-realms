@@ -4,21 +4,6 @@
    20261223_audit_2a_fixplan.md, S6). Loaded after global.css, so a rule here
    wins over an equally strong one there. */
 
-.realm-camp {
-  border: 1px solid var(--realm-border-subtle);
-  border-left: 4px solid var(--realm-side-neutral);
-  border-radius: 0.75rem;
-  background: var(--realm-bg-card);
-}
-
-.realm-camp[data-camp='friend'] {
-  border-left-color: var(--realm-side-friend);
-}
-
-.realm-camp[data-camp='foe'] {
-  border-left-color: var(--realm-side-foe);
-}
-
 /* Encounter pictures (plan 20261215_plan_encounter_gui.md, G1; redesign, stage
    7): portraits with a brushed edge, defeated combatants are greyed out. The
    side is named in text beside the picture ([A11Y-3]). */
