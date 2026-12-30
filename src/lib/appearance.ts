@@ -102,6 +102,11 @@ const ALLOWED_VALUES: Record<Exclude<AppearanceKey, 'reducedMotion' | 'ownBase' 
   menuOrder: MENU_ORDERS,
 };
 
+/** Who had chosen the plain headings before fonts became pairs keeps a plain look */
+const PLAIN_HEADINGS = ['inter', 'sans'];
+const HEADING_COOKIE = 'realm-font';
+const formerFonts = (headingFont: unknown): FontPair | undefined => (typeof headingFont === 'string' && PLAIN_HEADINGS.includes(headingFont) ? 'plain' : undefined);
+
 function parseValue<K extends AppearanceKey>(key: K, raw: unknown): AppearanceSettings[K] | undefined {
   if (key === 'reducedMotion') {
     if (raw === true || raw === 'true') return true as AppearanceSettings[K];
@@ -144,6 +149,8 @@ export function partialAppearance(input: unknown): Partial<AppearanceSettings> {
     const value = parseValue(key, input[key]);
     if (value !== undefined) result[key] = value;
   }
+  const plain = result.fonts === undefined ? formerFonts(input.headingFont) : undefined;
+  if (plain) result.fonts = plain;
   return result as Partial<AppearanceSettings>;
 }
 
@@ -152,6 +159,7 @@ function readCookies(cookies: AstroCookies): Partial<Record<AppearanceKey, unkno
   for (const [key, field] of Object.entries(APPEARANCE_FIELDS) as [AppearanceKey, { storageKey: string }][]) {
     values[key] = cookies.get(field.storageKey)?.value;
   }
+  values.fonts ??= formerFonts(cookies.get(HEADING_COOKIE)?.value);
   return values;
 }
 

@@ -159,13 +159,14 @@
     /* Sunken surfaces (inputs, wells, image placeholders) */
     --realm-bg-sunken: var(--realm-well);
 
-    /* Status colors (theme-independent so meaning stays recognizable) */
-    --realm-status-success-text: #6ee7b7;
-    --realm-status-success-bg: rgba(6, 78, 59, 0.3);
-    --realm-status-success-border: rgba(5, 150, 105, 0.45);
-    --realm-status-warning-text: #fcd34d;
-    --realm-status-warning-bg: rgba(120, 53, 15, 0.25);
-    --realm-status-warning-border: rgba(180, 83, 9, 0.5);
+    /* Status colors: the same hues in every theme, light enough for its surfaces (themeColors.ts).
+       The share in a hint's ground is HINT_SHARE there */
+    --realm-status-success-text: var(--realm-success);
+    --realm-status-success-bg: color-mix(in srgb, var(--realm-success) 12%, transparent);
+    --realm-status-success-border: color-mix(in srgb, var(--realm-success) 50%, transparent);
+    --realm-status-warning-text: var(--realm-warning);
+    --realm-status-warning-bg: color-mix(in srgb, var(--realm-warning) 12%, transparent);
+    --realm-status-warning-border: color-mix(in srgb, var(--realm-warning) 50%, transparent);
     /* Food and water bars: full (theme), half (yellow), empty (red) */
     --realm-need-full: var(--realm-text-accent);
     --realm-need-half: var(--realm-status-warning-text);
@@ -183,9 +184,9 @@
     --realm-rarity-artifact: #c9694f;
 
     /* Something planned, not a warning: the tag "Prepared" on fights */
-    --realm-status-info-text: #8fb8e8;
-    --realm-status-info-bg: rgba(59, 111, 176, 0.18);
-    --realm-status-info-border: rgba(107, 155, 209, 0.55);
+    --realm-status-info-text: var(--realm-info);
+    --realm-status-info-bg: color-mix(in srgb, var(--realm-info) 12%, transparent);
+    --realm-status-info-border: color-mix(in srgb, var(--realm-info) 55%, transparent);
     /* A fight on hold: white in both modes */
     --realm-status-hold-text: #ffffff;
     --realm-status-hold-bg: rgba(255, 255, 255, 0.08);
@@ -201,7 +202,7 @@
     --realm-faction-ivory: #e3dcc6;
     --realm-faction-on: #14171a;
     --realm-status-danger-text: var(--realm-danger);
-    --realm-status-danger-bg: color-mix(in srgb, var(--realm-danger-line) 16%, transparent);
+    --realm-status-danger-bg: color-mix(in srgb, var(--realm-danger) 12%, transparent);
     --realm-status-danger-border: color-mix(in srgb, var(--realm-danger-line) 60%, transparent);
 
     /* Selection */
@@ -386,19 +387,9 @@
     --realm-bg-panel: color-mix(in srgb, #fffaf0 45%, var(--realm-ground));
     --realm-overlay-backdrop: rgba(40, 32, 18, 0.42);
     --realm-dropdown-shadow: 0 18px 36px -12px rgba(40, 32, 18, 0.34);
-    --realm-status-danger-bg: color-mix(in srgb, var(--realm-danger-line) 11%, transparent);
 
     --realm-crown-gold: #77540f;
     --realm-crown-silver: #56616b;
-    --realm-status-success-text: #17603f;
-    --realm-status-success-bg: rgba(29, 115, 80, 0.1);
-    --realm-status-success-border: rgba(29, 115, 80, 0.35);
-    --realm-status-warning-text: #8a5005;
-    --realm-status-warning-bg: rgba(196, 128, 18, 0.12);
-    --realm-status-warning-border: rgba(170, 105, 10, 0.4);
-    --realm-status-info-text: #2f5f9e;
-    --realm-status-info-bg: rgba(59, 111, 176, 0.1);
-    --realm-status-info-border: rgba(59, 111, 176, 0.5);
     --realm-status-hold-text: #2b2a26;
     --realm-status-hold-bg: #ffffff;
     --realm-status-hold-border: #8b8577;

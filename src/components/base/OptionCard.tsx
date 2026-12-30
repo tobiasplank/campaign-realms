@@ -6,6 +6,7 @@
  */
 import type { ReactNode } from 'react';
 import Icon, { type IconName } from './Icon';
+import { chooseByArrow } from '../../lib/ui/choice-group';
 
 interface OptionCardProps {
   title: string;
@@ -50,12 +51,12 @@ export default function OptionCard({
 }: OptionCardProps) {
   const body = (
     <>
-      <span className={`flex items-start justify-between gap-2 w-full ${media && badge ? 'flex-wrap' : ''}`}>
-        <span className="flex items-center gap-2 min-w-0">
-          {icon && <Icon name={icon} className="text-accent text-lg" />}
-          <span className={`min-w-0 font-serif font-bold text-sm text-fg ${media ? 'break-words' : 'truncate'}`}>{title}</span>
+      <span className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1 w-full">
+        <span className="flex items-start gap-2 min-w-0">
+          {icon && <Icon name={icon} className="mt-0.5 shrink-0 text-accent text-lg" />}
+          <span className="min-w-0 font-serif font-bold text-sm text-fg break-words">{title}</span>
         </span>
-        <span className={`flex items-center gap-1.5 ${media ? 'min-w-0 max-w-full' : 'shrink-0'}`}>
+        <span className="flex items-center gap-1.5 min-w-0 max-w-full">
           {activeLabel && <span className="realm-option-card__active">{activeLabel}</span>}
           {origin && <span className="realm-option-card__origin">{origin}</span>}
           {badge && <span className="realm-option-card__badge">{badge}</span>}
@@ -79,6 +80,7 @@ export default function OptionCard({
       aria-checked={checked ? 'true' : 'false'}
       disabled={disabled}
       onClick={onSelect}
+      onKeyDown={role === 'radio' ? chooseByArrow : undefined}
       className={className ? `realm-option-card group ${className}` : 'realm-option-card group'}
       data-media={media ? 'true' : undefined}
     >

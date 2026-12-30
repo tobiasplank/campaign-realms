@@ -41,7 +41,7 @@ const QUESTS = [
 ---
 
 <Layout title={T.title} footer={false} settingsModal={false}>
-  {own && <style is:inline slot="head" set:html={own} />}
+  {own && <style is:inline set:html={own} />}
   <main class="mx-auto w-full max-w-6xl px-5 py-10 space-y-12 sm:px-12" data-styleguide data-own={own ? '' : undefined}>
     <header class="space-y-3">
       <h1 class="text-5xl font-medium">{T.title}</h1>

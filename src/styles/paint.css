@@ -23,6 +23,9 @@
 
 @layer components {
   /* In a layer, so `absolute`, `sticky` and `fixed` of a caller win */
+  .realm-surface,
+  .realm-frame,
+  .realm-character-card,
   .realm-btn,
   .realm-tab,
   .realm-chosen,
@@ -462,7 +465,12 @@
 
 /* The circle stands before the words; beside a picture at the other end */
 .realm-option-card:not([data-media]) {
-  padding-left: 3.5rem;
+  padding-left: 3.25rem;
+}
+
+/* A choice stands beside the next one only where both can be read: the circle takes room of the words */
+.grid:is([role="radiogroup"], [role="group"], ul, ol):has(> .realm-option-card, > * > .realm-option-card) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
 }
 
 .realm-option-card:not([data-media]) .realm-option-card__check {
@@ -478,6 +486,22 @@
 .realm-option-card[aria-checked="true"] .realm-option-card__check {
   border-color: var(--realm-lamp);
   background: radial-gradient(circle, var(--realm-lamp) 42%, transparent 46%);
+}
+
+/* Several of many: a box with a check, as Checkbox */
+.realm-option-card[role="checkbox"] .realm-option-card__check {
+  padding: 0.125rem;
+  border-radius: 0.4rem 0.3rem 0.45rem 0.35rem;
+  stroke-width: 3;
+  color: var(--realm-lamp);
+}
+
+.realm-option-card[role="checkbox"][aria-checked="true"] .realm-option-card__check {
+  background: none;
+}
+
+.realm-option-card[role="checkbox"][aria-checked="true"] .realm-option-card__check > * {
+  display: inline;
 }
 
 /* --- Fields ---------------------------------------------------------------- */
@@ -619,7 +643,7 @@ textarea.realm-input {
   inset: 0;
   border: 1px solid transparent;
   border-radius: 1.05rem 0.95rem 1.1rem 1rem;
-  background: color-mix(in srgb, var(--realm-ink) 26%, var(--realm-ground));
+  background: var(--realm-switch-off);
   transition: background-color 160ms;
 }
 
@@ -640,6 +664,7 @@ textarea.realm-input {
 }
 
 .toggle-input:checked + .toggle-track {
+  border-color: var(--realm-edge);
   background: var(--realm-switch-on);
 }
 
