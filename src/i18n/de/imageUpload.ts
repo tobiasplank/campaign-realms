@@ -3,10 +3,6 @@ import type { texts as english } from '../en/imageUpload';
 
 export const texts: typeof english = {
   imageUpload: {
-    prompt: "Bild hierher ziehen oder zum Auswählen klicken",
-    formats: "PNG, JPEG, WebP, max. {width}x{height}",
-    compressing: "Optimiere WebP...",
-    optimized: "Optimiertes WebP bereit",
     remove: "Bild entfernen",
     previewAlt: "Bildvorschau",
     invalidImage: "Nur Bilddateien (JPEG, PNG, WebP) werden unterstützt.",
