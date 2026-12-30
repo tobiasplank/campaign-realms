@@ -1747,7 +1747,7 @@ begin
 end
 $test$;
 
--- Notes of DM roles about an NPC, and the story of a character that became one (20261229160000)
+-- Notes of DM roles about an NPC, and the story of a character that became one (20261230100000)
 do $test$
 declare
   v_camp uuid;
