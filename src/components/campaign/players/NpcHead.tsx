@@ -77,7 +77,7 @@ export default function NpcHead({
       name={name}
       nameAction={
         actions && (
-          <button type="button" className="ml-2 inline-grid size-7 place-items-center rounded align-middle text-base text-fg-muted hover:text-accent" aria-label={p.rename} title={p.rename} onClick={() => setRenaming(true)}>
+          <button type="button" className="ml-2 inline-grid h-7 w-7 place-items-center rounded align-middle text-base text-fg-muted hover:text-accent" aria-label={p.rename} title={p.rename} onClick={() => setRenaming(true)}>
             <Icon name="pencil" />
           </button>
         )
