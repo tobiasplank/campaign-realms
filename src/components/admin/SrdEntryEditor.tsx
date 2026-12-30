@@ -20,6 +20,7 @@ import { statBlockChoices } from '../content/wizard/statBlockRefs';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/admin';
 import '../../i18n/parts/base';
+import '../../i18n/parts/imageUpload';
 import { formatMessage } from '../../lib/ui/format';
 import { showFailure, showToast } from '../../lib/ui/toast';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
