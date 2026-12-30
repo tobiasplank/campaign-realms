@@ -110,7 +110,7 @@ export default function AskedRolls({ userId, asks, onTake, roller, onHeal, chara
   if (!ask) return null;
   const { roll } = ask;
   const rollNow = () => {
-    if (roll.type === 'd20') roller.d20(roll.kind, roll.label, roll.modifier, roll.ability, undefined, ask.id);
+    if (roll.type === 'd20') roller.d20(roll.kind, roll.label, roll.modifier, roll.ability, roll.skill, ask.id);
     else {
       const entry = roller.formula(roll.kind, roll.label, roll.formula, { ...(roll.critical ? { critical: true } : {}), ...(roll.percent !== undefined ? { percent: roll.percent } : {}) });
       if (entry && roll.then === 'heal') onHeal(entry.total);

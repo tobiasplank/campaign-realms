@@ -45,9 +45,10 @@ const link = { campaignId: 'c', characterId: 'bram' };
 const stateKey = { key: new Uint8Array(32), keyVersion: 1 };
 const rolled: string[] = [];
 const healed: number[] = [];
-/** Request ids the rolls named */
+/** Request ids and skills the rolls named */
 const answered: unknown[] = [];
-const roller = { d20: (...[, label, , , , ask]: unknown[]) => void (rolled.push(String(label)), answered.push(ask)), formula: (_kind: string, label: string) => (rolled.push(label), { total: 7 }) } as unknown as Roller;
+const skills: unknown[] = [];
+const roller = { d20: (...[, label, , , skill, ask]: unknown[]) => void (rolled.push(String(label)), skills.push(skill), answered.push(ask)), formula: (_kind: string, label: string) => (rolled.push(label), { total: 7 }) } as unknown as Roller;
 type Shown = Parameters<typeof RollAskDialog>[0];
 let dialog: Shown | null = null;
 const render = () =>
@@ -81,7 +82,7 @@ beforeEach(async () => {
   Object.assign(ui, { occupied: false, said: [] });
   ui.hints.clear();
   ui.closed.clear();
-  rolled.length = healed.length = answered.length = announced.length = 0;
+  rolled.length = healed.length = answered.length = skills.length = announced.length = 0;
   render();
   await settle();
 });
@@ -102,6 +103,14 @@ describe('rolls a DM role asks for', () => {
     await settle();
     expect([rolled, dialog?.roll.label, server.requests.map(({ id }) => id)]).toEqual([['Stealth'], 'Arcana', ['Arcana']]);
     expect(answered).toEqual(['Stealth']);
+  });
+
+  it('name their skill, so Advantage from a trait on it counts', async () => {
+    ask('Heimlichkeit', { type: 'd20', kind: 'skill', label: 'Heimlichkeit', modifier: 5, ability: 'dex', skill: 'stealth' });
+    await signal();
+    dialog?.onRoll();
+    await settle();
+    expect(skills).toEqual(['stealth']);
   });
 
   it('are not rolled here when another window was faster', async () => {

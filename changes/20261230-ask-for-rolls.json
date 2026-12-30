@@ -2,7 +2,8 @@
   "parts": {
     "streams": "minor",
     "encounters": "patch",
-    "character-sheet": "patch"
+    "character-sheet": "major"
   },
-  "summary": "Ask several characters for a check at once from the cockpit, find it by typing, and see who made it"
+  "summary": "Ask several characters for a check at once from the cockpit, find it by typing, and see who made it; an asked skill check counts the character's own traits for that skill",
+  "minClient": true
 }

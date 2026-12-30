@@ -16,7 +16,7 @@ import { arr, bool, int, looseObject, obj, oneOf, record, str, type Parser } fro
 import { bytesToUtf8, utf8ToBytes } from '../crypto/encoding';
 import { unpadPlaintext } from '../crypto/padding';
 import type { HandedOver } from '../encounters/handedEffects';
-import { ABILITIES, type Ability } from '../srd/vocabulary';
+import { ABILITIES, SKILLS, type Ability, type Skill } from '../srd/vocabulary';
 import { ROLL_KINDS, type RollKind } from './rollLog';
 import { parsePlayState, type CharacterPlayState } from './state';
 
@@ -28,7 +28,7 @@ export type RollFollowUp = (typeof ROLL_FOLLOW_UPS)[number];
 
 /** A roll a DM role asks the player to make, as the sheet computed it */
 export type RollAsk =
-  | { type: 'd20'; kind: RollKind; label: string; modifier: number; ability?: Ability }
+  | { type: 'd20'; kind: RollKind; label: string; modifier: number; ability?: Ability; /** Of a skill check: the player's own traits may give Advantage on it */ skill?: Skill }
   | { type: 'formula'; kind: RollKind; label: string; formula: string; critical?: boolean; percent?: number; then?: RollFollowUp };
 
 /** Top-level keys of the play state that changed; null removes a key */
@@ -141,14 +141,16 @@ export function applyPlayPatch(state: CharacterPlayState, patch: PlayPatch, merg
 export function parseRollAsk(value: unknown): RollAsk | null {
   if (!isObject(value)) return null;
   const v = value;
-  if (!hasOnly(v, v.type === 'd20' ? ['type', 'kind', 'label', 'modifier', 'ability'] : ['type', 'kind', 'label', 'formula', 'critical', 'percent', 'then'])) return null;
+  if (!hasOnly(v, v.type === 'd20' ? ['type', 'kind', 'label', 'modifier', 'ability', 'skill'] : ['type', 'kind', 'label', 'formula', 'critical', 'percent', 'then'])) return null;
   if (!(ROLL_KINDS as readonly unknown[]).includes(v.kind)) return null;
   if (typeof v.label !== 'string' || v.label.length === 0 || v.label.length > MAX_LABEL) return null;
   const kind = v.kind as RollKind;
   if (v.type === 'd20') {
     if (typeof v.modifier !== 'number' || !Number.isInteger(v.modifier) || Math.abs(v.modifier) > 100) return null;
     if (v.ability !== undefined && !(ABILITIES as readonly unknown[]).includes(v.ability)) return null;
-    return { type: 'd20', kind, label: v.label, modifier: v.modifier, ...(v.ability ? { ability: v.ability as Ability } : {}) };
+    const skill = SKILLS.find((item) => item === v.skill);
+    if (v.skill !== undefined && (!skill || kind !== 'skill')) return null;
+    return { type: 'd20', kind, label: v.label, modifier: v.modifier, ...(v.ability ? { ability: v.ability as Ability } : {}), ...(skill ? { skill } : {}) };
   }
   if (v.type === 'formula') {
     if (typeof v.formula !== 'string' || !FORMULA.test(v.formula)) return null;

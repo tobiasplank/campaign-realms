@@ -28,6 +28,8 @@ export const texts = {
     waiting: "waiting",
     made: "succeeded",
     missed: "failed",
+    madeOf: "{made} of {count} succeeded",
+    allAnswered: "all done",
     missedBy: 'failed ({reasons})',
     noRoll: "no roll",
     declined: 'declined',

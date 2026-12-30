@@ -53,7 +53,7 @@ export type AskAnswer =
 const CHECK_KEYS: ReadonlySet<string> = new Set([...SKILLS.map((skill) => `skill:${skill}`), ...ABILITIES.flatMap((ability) => [`check:${ability}`, `save:${ability}`])]);
 
 /** The roll as the sheet of the asked character makes it; null where its value is not known */
-export const askOf = (entry: CheckEntry, label: string): RollAsk | null => (entry.modifier === null ? null : { type: 'd20', kind: entry.kind, label, modifier: entry.modifier, ability: entry.ability });
+export const askOf = (entry: CheckEntry, label: string): RollAsk | null => (entry.modifier === null ? null : { type: 'd20', kind: entry.kind, label, modifier: entry.modifier, ability: entry.ability, ...(entry.skill ? { skill: entry.skill } : {}) });
 
 /**
  * What came of one asked roll. Only messages that name the request count, so

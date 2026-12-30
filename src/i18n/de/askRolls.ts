@@ -30,6 +30,8 @@ export const texts: typeof english = {
     waiting: "wartet",
     made: "geschafft",
     missed: "nicht geschafft",
+    madeOf: "{made} von {count} geschafft",
+    allAnswered: "alle fertig",
     missedBy: "nicht geschafft ({reasons})",
     noRoll: "kein Wurf",
     declined: "abgelehnt",
