@@ -269,12 +269,12 @@ export default function PursuitTurn({ fight, current, acts, wide, finish, more, 
   };
   const runCards = (
     <>
-      <ActionCard radio icon="zap" label={t.sprint} detail={sprintDetail('action', t.sprintDetail)} pressed={chosen === 'action'} disabled={!possible.action} onClick={() => setMove('action')} />
-      <ActionCard radio icon="footprints" label={t.walk} detail={reason ?? (turn.acted ? feet(turn.feet) : formatMessage(you ? t.walkDetail : t.walkDetailOther, { distance: feet(turn.feet) }))} pressed={chosen === 'walk'} disabled={!possible.walk} onClick={() => setMove('walk')} />
+      <ActionCard radio icon="footprints" label={t.sprint} detail={sprintDetail('action', t.sprintDetail)} pressed={chosen === 'action'} disabled={!possible.action} onClick={() => setMove('action')} />
+      <ActionCard radio icon="arrow-right" label={t.walk} detail={reason ?? (turn.acted ? feet(turn.feet) : formatMessage(you ? t.walkDetail : t.walkDetailOther, { distance: feet(turn.feet) }))} pressed={chosen === 'walk'} disabled={!possible.walk} onClick={() => setMove('walk')} />
       {quick && !held && (
         <>
-          <ActionCard radio icon="zap" label={t.bonusSprint} detail={sprintDetail('bonus', t.bonusSprintDetail)} pressed={chosen === 'bonus'} disabled={!possible.bonus} onClick={() => setMove('bonus')} />
-          <ActionCard radio icon="zap" label={t.doubleSprint} detail={sprintDetail('both', t.doubleSprintDetail)} pressed={chosen === 'both'} disabled={!possible.both} onClick={() => setMove('both')} />
+          <ActionCard radio icon="footprints" label={t.bonusSprint} detail={sprintDetail('bonus', t.bonusSprintDetail)} pressed={chosen === 'bonus'} disabled={!possible.bonus} onClick={() => setMove('bonus')} />
+          <ActionCard radio icon="footprints" label={t.doubleSprint} detail={sprintDetail('both', t.doubleSprintDetail)} pressed={chosen === 'both'} disabled={!possible.both} onClick={() => setMove('both')} />
         </>
       )}
     </>

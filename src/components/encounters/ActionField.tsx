@@ -64,7 +64,7 @@ interface ActionFieldProps {
   reading: ReactNode;
 }
 
-const ICONS: Record<FieldCategory, IconName> = { attacks: 'swords', spells: 'wand', actions: 'zap', checks: 'dices' };
+const ICONS: Record<FieldCategory, IconName> = { attacks: 'swords', spells: 'wand', actions: 'slot-gloves', checks: 'dices' };
 /** So many spells stand open before the rest waits behind a button, once there are more than SHOW_ALL_FROM */
 const FIRST_SPELLS = 6;
 const SHOW_ALL_FROM = 8;

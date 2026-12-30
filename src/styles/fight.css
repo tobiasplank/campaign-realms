@@ -59,9 +59,11 @@
   flex: 1 0 100%;
 }
 
+/* A calm ground while a picture loads or where none comes */
 .realm-fight-picture {
   position: relative;
   overflow: hidden;
+  background: color-mix(in srgb, var(--realm-ink) 12%, transparent);
 }
 
 .realm-fight-picture img {
@@ -82,7 +84,6 @@
   width: 100%;
   height: 100%;
   padding: 0.5rem;
-  background: color-mix(in srgb, var(--realm-ink) 12%, transparent);
   color: var(--realm-ink-dim);
 }
 

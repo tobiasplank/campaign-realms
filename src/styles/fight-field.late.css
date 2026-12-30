@@ -22,7 +22,7 @@
   }
 
   /* First the damage of the hit, then anything else */
-  .realm-stage:has([data-damage-due]) .realm-bottom-search {
+  .realm-stage:has([data-damage-due]) [data-away] {
     display: none;
   }
 

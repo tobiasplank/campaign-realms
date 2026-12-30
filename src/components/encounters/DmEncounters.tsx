@@ -469,7 +469,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         <Button icon="footprints" disabled={live !== null} onClick={() => setEditing({ quick: true, pursuit: true })}>
           {t.quickPursuit}
         </Button>
-        <Button icon="zap" disabled={live !== null} onClick={() => setEditing({ quick: true })}>
+        <Button icon="swords" disabled={live !== null} onClick={() => setEditing({ quick: true })}>
           {t.quickEncounter}
         </Button>
         <Button variant="primary" onClick={() => setEditing({ id: null })}>

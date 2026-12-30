@@ -12,6 +12,13 @@
   }
 }
 
+/* The edge of the other fight pages, in line with the logo */
+@media (min-width: 68.75rem) {
+  .realm-chase {
+    padding-inline-start: 2rem;
+  }
+}
+
 /* No search shares its line here */
 .realm-chase .realm-turn-bar {
   --realm-turn-lead: 0%;
