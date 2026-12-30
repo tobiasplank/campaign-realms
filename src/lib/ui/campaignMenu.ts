@@ -139,7 +139,11 @@ export function startCampaignHeader(): void {
       if (toggle === opened() && relatedTarget instanceof Node && !toggle.parentElement?.contains(relatedTarget)) close();
     });
     panelOf(toggle)?.addEventListener('click', (event) => {
-      if (event.target instanceof Element && event.target.closest('a, button')) close();
+      const entry = event.target instanceof Element && event.target.closest('a, button');
+      if (!entry) return;
+      const closed = close();
+      // A dialog gives the focus back to what had it, and the entry is hidden by then
+      if (entry instanceof HTMLButtonElement && entry.type === 'button') closed?.focus();
     });
   }
   document.addEventListener('pointerdown', (event) => {

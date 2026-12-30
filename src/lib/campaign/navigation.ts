@@ -43,14 +43,14 @@ const CATEGORIES: readonly { id: MenuCategoryId; dm: readonly CampaignArea[]; pl
   { id: 'play', dm: ['encounters', 'table', 'maps', 'pictures'], player: ['encounters', 'table', 'maps'] },
   { id: 'adventure', dm: ['quests', 'journal', 'documents', 'shops', 'planning'], player: ['quests', 'journal', 'documents', 'shops'] },
   { id: 'world', dm: ['world', 'codex', 'calendar'], player: ['world', 'codex', 'calendar'] },
-  { id: 'group', dm: ['character', 'characters', 'npcs', 'distribution', 'members', 'logs'], player: ['characters', 'npcs', 'members', 'logs'] },
+  { id: 'group', dm: ['character', 'characters', 'npcs', 'distribution', 'members', 'logs'], player: ['characters', 'npcs', 'distribution', 'members', 'logs'] },
   { id: 'lead', dm: ['content', 'settings'], player: [] },
 ];
 
 /** The phone's bar shows the first of these the member may open; what is opened often moves forward (menuUse.ts) */
 const BAR_START: Record<'dm' | 'player', readonly CampaignArea[]> = {
   dm: ['overview', 'encounters', 'maps', 'quests', 'documents', 'characters', 'world', 'planning', 'codex', 'journal', 'table', 'shops', 'npcs', 'distribution', 'character', 'content', 'calendar', 'pictures', 'members', 'logs', 'settings'],
-  player: ['overview', 'character', 'encounters', 'documents', 'quests', 'journal', 'maps', 'table', 'shops', 'codex', 'world', 'characters', 'npcs', 'calendar', 'members', 'logs'],
+  player: ['overview', 'character', 'encounters', 'documents', 'quests', 'journal', 'maps', 'table', 'shops', 'codex', 'world', 'characters', 'npcs', 'calendar', 'distribution', 'members', 'logs'],
 };
 
 /** Places of the bar between its menu button and the chat */
@@ -86,6 +86,8 @@ interface MenuOf {
   isDm: boolean;
   /** May change the campaign's settings */
   canManage: boolean;
+  /** Players: the parties they lead, whose storage they hand out from */
+  ledParties?: readonly string[];
   /** Public ids of the reader's own characters in the campaign */
   characters: readonly string[];
 }
@@ -94,9 +96,15 @@ interface MenuOf {
 export const areaPath = (publicId: string, area: Exclude<CampaignArea, 'character'>): string => `${campaignPath(publicId)}${AREA_PATHS[area] ?? `/${area}`}`;
 
 /** The categories with what the member may open; empty ones are left out. One with a single entry is that entry's link */
-export function menuCategories({ publicId, modules, isDm, canManage, characters }: MenuOf): MenuCategory[] {
+export function menuCategories({ publicId, modules, isDm, canManage, ledParties = [], characters }: MenuOf): MenuCategory[] {
   const entries = (area: CampaignArea): MenuEntry[] => {
     if (area === 'character') return characters.map((id) => ({ area, key: `character-${id}`, href: characterPath(id) }));
+    if (area === 'distribution' && !isDm) {
+      if (ledParties.length === 0) return [];
+      // With several parties the choice is made at their storages
+      const page = areaPath(publicId, 'characters');
+      return [{ area, key: area, href: ledParties.length === 1 ? `${page}/distribute?party=${ledParties[0]}` : page }];
+    }
     const needed = AREA_MODULES[area];
     if ((needed && !modules[needed]) || (area === 'settings' && !canManage)) return [];
     return [{ area, key: area, href: areaPath(publicId, area) }];
@@ -116,12 +124,15 @@ export function playersArea(tab: string | null): CampaignArea {
   return tab === 'npcs' || tab === 'distribution' ? tab : 'characters';
 }
 
+/** Areas of the player management, which counts by itself what waits */
+export const PLAYER_AREAS: readonly CampaignArea[] = ['characters', 'npcs', 'members'];
+
 type Translate = (key: string) => string;
 
 /** Name of an entry; own characters are named in the browser, which alone can read their sheets (MenuNames.tsx) */
 export const entryName = (t: Translate, { area }: MenuEntry): string => t(area === 'character' ? 'campaignWorkspace.menu.ownCharacter' : `campaignWorkspace.menu.areas.${area}`);
 
-const PLAYER_HINTS: readonly CampaignArea[] = ['table', 'characters', 'logs'];
+const PLAYER_HINTS: readonly CampaignArea[] = ['table', 'characters', 'distribution', 'logs'];
 
 /** One line below the name, in the header's panels */
 export const entryHint = (t: Translate, { area }: MenuEntry, isDm: boolean): string => t(`campaignWorkspace.menu.${!isDm && PLAYER_HINTS.includes(area) ? 'hintsPlayer' : 'hints'}.${area}`);

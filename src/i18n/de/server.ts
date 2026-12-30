@@ -656,6 +656,7 @@ export const texts: typeof english = {
       hintsPlayer: {
         table: "Was der DM euch zeigt",
         characters: "Alle, die mitspielen",
+        distribution: "Aus der Truhe deiner Gruppe",
         logs: "Was dich betrifft",
       },
     },
