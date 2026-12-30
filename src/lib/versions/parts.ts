@@ -123,7 +123,9 @@ export const PARTS = {
     paths: [
       'src/components/campaign/CampaignCard.astro',
       'src/components/campaign/dashboard/',
+      'src/components/dashboard/',
       'src/styles/dashboard.css',
+      'src/styles/start.css',
       'src/components/campaign/welcome/',
       'src/components/campaign/wizard/',
       'src/components/campaign/workspace/',
@@ -139,6 +141,8 @@ export const PARTS = {
       'src/lib/campaign/shortName.ts',
       'src/lib/campaign/sessionLines.ts',
       'src/lib/campaign/offers.ts',
+      'src/lib/campaign/judgedSheets.ts',
+      'src/lib/campaign/openItems.ts',
       'src/lib/campaign/offersServer.ts',
       'src/lib/campaign/paths.ts',
       'src/lib/campaign/menuUse.ts',

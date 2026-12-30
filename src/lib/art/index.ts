@@ -64,11 +64,12 @@ export function bannerPresetOf(url: string | null | undefined): BannerPreset | n
 }
 
 /**
- * The painted banner of a campaign without a cover (`campaigns.fallback_banner`,
- * picked by the database when the campaign is created); null for a painting
- * this release doesn't have
+ * The painted landscape of a campaign without a cover (`campaigns.fallback_banner`,
+ * picked by the database when the campaign is created), the same one in every
+ * view. A painting this release doesn't have becomes one it has, always the same.
  */
-export const campaignBanner = (id: string | null | undefined): BannerPreset | null => BANNER_PRESETS.find((preset) => preset === id) ?? null;
+export const campaignBanner = (id: string): BannerPreset =>
+  BANNER_PRESETS.find((preset) => preset === id) ?? BANNER_PRESETS[[...id].reduce((sum, char) => (sum * 31 + (char.codePointAt(0) ?? 0)) % 9973, 7) % BANNER_PRESETS.length];
 
 /** The painted picture of an SRD class or species (`class-<slug>`, `species-<slug>`); campaign content has none */
 export function entryArt(kind: 'class' | 'species', ref: string): ArtId | null {

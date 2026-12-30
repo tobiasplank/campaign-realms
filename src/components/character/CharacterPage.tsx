@@ -493,7 +493,11 @@ function View({
       )}
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
       {opened.damaged && !liveRecord.handoverFrom && <Alert tone="danger">{t.card.damaged}</Alert>}
-      {opened.rollback && <Alert tone="warning">{t.card.rollback}</Alert>}
+      {opened.rollback && (
+        <Alert tone="warning" title={t.card.rollbackTitle} action={<a className="realm-btn realm-btn--sm" href={characterCheckpointsPath(record.publicId)}>{t.card.rollbackCheck}</a>}>
+          {t.card.rollback}
+        </Alert>
+      )}
       {needsConform && (
         <Alert tone="warning">
           <span className="flex flex-wrap items-center justify-between gap-3">

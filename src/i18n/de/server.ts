@@ -43,6 +43,7 @@ export const texts: typeof english = {
     reload: "Neu laden",
     campaigns: "Deine Kampagnen konnten gerade nicht geladen werden.",
     characters: "Deine Charaktere konnten gerade nicht geladen werden.",
+    waiting: "Ob etwas auf dich wartet, konnte gerade nicht vollständig geladen werden.",
     journals: "Deine Tagebücher aus früheren Kampagnen konnten gerade nicht geladen werden.",
     players: "Die Mitglieder und Charaktere der Kampagne konnten gerade nicht geladen werden.",
     campaignCharacters: "Die Charaktere der Kampagne konnten gerade nicht geladen werden.",

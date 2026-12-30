@@ -41,6 +41,7 @@ export const texts = {
     reload: "Reload",
     campaigns: "Your campaigns could not be loaded just now.",
     characters: "Your characters could not be loaded just now.",
+    waiting: "What waits for you could not be loaded completely just now.",
     journals: "Your journals from former campaigns could not be loaded just now.",
     players: "The members and characters of the campaign could not be loaded just now.",
     campaignCharacters: "The characters of the campaign could not be loaded just now.",

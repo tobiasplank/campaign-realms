@@ -117,7 +117,7 @@ export const texts: typeof english = {
     left: {
       heading: "Journale verlassener Kampagnen",
       subtitle: "Dein privates Journal bleibt nach dem Verlassen einer Kampagne 30 Tage hier.",
-      meta: "{entries} Einträge, lesbar bis {date} (noch {days} Tage)",
+      meta: "Lesbar bis {date}, Tage übrig: {days}, Einträge: {entries}",
       read: "Lesen",
       close: "Schließen",
       export: "Exportieren",
@@ -126,6 +126,7 @@ export const texts: typeof english = {
       deleted: "Journal gelöscht.",
       deleteFailed: "Das Journal konnte nicht gelöscht werden.",
       loadFailed: "Das Journal konnte nicht geöffnet werden.",
+      partFailed: "Beim Öffnen ist die Verbindung abgebrochen. Lade die Seite neu und versuche es noch einmal.",
       noEntries: "Keine Einträge.",
       empty: "Keine Journale mehr.",
       reference: "(Kampagnenverweis)",

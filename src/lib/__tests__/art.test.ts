@@ -41,10 +41,11 @@ describe('default artwork', () => {
 
   it('takes only painted banners from the stored fallback of a campaign', () => {
     for (const preset of BANNER_PRESETS) expect(campaignBanner(preset)).toBe(preset);
-    expect(campaignBanner('banner-volcano')).toBeNull();
-    expect(campaignBanner('empty-invite')).toBeNull();
-    expect(campaignBanner('')).toBeNull();
-    expect(campaignBanner(null)).toBeNull();
+    // One this release doesn't have: a landscape all the same, and always the same one
+    for (const id of ['banner-volcano', 'empty-invite', '']) {
+      expect(BANNER_PRESETS).toContain(campaignBanner(id));
+      expect(campaignBanner(id)).toBe(campaignBanner(id));
+    }
   });
 
   it('lists every width of a painted picture, versioned, and nothing for an empty slot', () => {

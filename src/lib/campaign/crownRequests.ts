@@ -8,7 +8,7 @@ import type { createSupabaseServerClient } from '../supabase';
 import { logApiError } from '../api/errors';
 import type { OwnerCrownRequest } from './crowns';
 
-export async function loadOwnerCrownRequests(supabase: ReturnType<typeof createSupabaseServerClient>, owned: readonly { id: string; title: string }[]): Promise<OwnerCrownRequest[]> {
+export async function loadOwnerCrownRequests(supabase: ReturnType<typeof createSupabaseServerClient>, owned: readonly { id: string; title: string }[]): Promise<OwnerCrownRequest[] | null> {
   if (owned.length === 0) return [];
   const { data, error } = await supabase
     .from('campaign_crown_requests')
@@ -16,8 +16,11 @@ export async function loadOwnerCrownRequests(supabase: ReturnType<typeof createS
     .in('campaign_id', owned.map((campaign) => campaign.id))
     .is('ended_at', null)
     .not('mailed_at', 'is', null);
-  if (error) logApiError('crowns', 'Loading the requests failed', error);
-  if (!data?.length) return [];
+  if (error) {
+    logApiError('crowns', 'Loading the requests failed', error);
+    return null;
+  }
+  if (data.length === 0) return [];
   const { data: people, error: unnamed } = await supabase.from('profiles').select('id, display_name, username').in('id', data.map((row) => row.requester_id));
   // Without a name the owner can keep the crown, but not hand it over
   if (unnamed) logApiError('crowns', 'Loading the names failed', unnamed);

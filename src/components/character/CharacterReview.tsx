@@ -593,7 +593,9 @@ function Review({
 
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
       {(opened.card.ok ? opened.card.rollback : false) || (opened.sheet.ok && opened.sheet.rollback) ? (
-        <Alert tone="warning">{dictionary.characters.card.rollback}</Alert>
+        <Alert tone="warning" title={dictionary.characters.card.rollbackTitle}>
+          {dictionary.characters.card.rollbackReview}
+        </Alert>
       ) : null}
       {/* A damaged sheet is named where it would stand */}
       {[opened.card, opened.story].some((section) => !section.ok && section.reason === 'damaged') && (

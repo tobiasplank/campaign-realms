@@ -2,7 +2,8 @@
  * Private journals of campaigns the member left (phase J2): readable,
  * exportable and deletable for LEFT_JOURNAL_DAYS after leaving. The key is
  * derived from the member's own identity, so the browser still opens them
- * without any campaign key.
+ * without any campaign key. The page after signing in loads this file only
+ * once a journal is opened; its dates come from `leftDays.ts`.
  */
 import type { Identity } from '../crypto/identity';
 import type { LeftJournalSummary } from '../../pages/api/journal/left';
@@ -10,22 +11,9 @@ import { openPrivateEntries, privateJournalRowWire, type OpenPrivateEntry } from
 import { fetchWire, type ErrorFactory } from '../api/client';
 import { arr, looseObject, raw, type Parser } from '../api/wire';
 import type { ExportDocument, ExportEntry } from './export';
+import { replaceMentions } from '../mentions';
 
 export type { LeftJournalSummary };
-
-export const LEFT_JOURNAL_DAYS = 30;
-
-const DAY_MS = 86_400_000;
-
-/** When the nightly job deletes the journal */
-export function readableUntil(leftAt: string): Date {
-  return new Date(new Date(leftAt).getTime() + LEFT_JOURNAL_DAYS * DAY_MS);
-}
-
-/** Whole days left before deletion, never below 0 */
-export function daysLeft(leftAt: string, now: Date): number {
-  return Math.max(0, Math.ceil((readableUntil(leftAt).getTime() - now.getTime()) / DAY_MS));
-}
 
 export interface LeftExportLabels {
   title: string;
@@ -33,6 +21,14 @@ export interface LeftExportLabels {
   heading: string;
   untitled: string;
   commentsHeading: string;
+}
+
+/** SRD mentions keep a readable slug; campaign references become a placeholder */
+export function plainText(text: string, unknown: string): string {
+  return replaceMentions(text, (ref) => {
+    const srd = /^srd:[a-z]+:([a-z0-9-]+)$/.exec(ref);
+    return srd ? srd[1].replace(/-/g, ' ') : unknown;
+  });
 }
 
 /**
