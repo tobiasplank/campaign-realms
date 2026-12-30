@@ -3,12 +3,15 @@
  * WizardLayout: page shell for every wizard (campaign creation and
  * settings, character creation). Navbar on top, wizard island below. What
  * the slot "clock" holds stands between them and may use the middle of the
- * navbar (SessionClock.tsx).
+ * navbar (SessionClock.tsx). A wizard puts its own bar into the navbar.
  */
 import Layout from './Layout.astro';
+import HeadPicture from '../components/base/HeadPicture';
 import AppNavbar from '../components/base/AppNavbar.astro';
 import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
+import type { ArtId } from '../lib/art';
 import type { UnitSystem } from '../lib/ui/units';
+import '../styles/wizard.css';
 
 interface Props {
   title: string;
@@ -16,14 +19,17 @@ interface Props {
   units?: UnitSystem;
   /** Wider page (character wizard: class cards with emblems) */
   wide?: boolean;
+  /** Painting behind the top of the page */
+  picture?: ArtId;
 }
 
-const { title, units, wide = false } = Astro.props;
+const { title, units, wide = false, picture } = Astro.props;
 const user = Astro.locals.user;
 ---
 
 <Layout title={title} units={units}>
-  <div class="min-h-screen flex flex-col">
+  <div class="realm-wizard-page min-h-screen flex flex-col">
+    {picture && <HeadPicture id={picture} />}
     <AppNavbar sticky brandHref="/dashboard">
       {Astro.slots.has('clock') && <div slot="middle" class="hidden" data-session-clock></div>}
       {user && <ProfileDropdown user={user} />}
@@ -36,3 +42,11 @@ const user = Astro.locals.user;
     </main>
   </div>
 </Layout>
+
+<script>
+  // Upon a painting the bar has no ground of its own until something scrolls under it (wizard.css)
+  const navbar = document.querySelector('.realm-wizard-page .realm-navbar');
+  const follow = () => navbar?.toggleAttribute('data-scrolled', window.scrollY > 8);
+  follow();
+  window.addEventListener('scroll', follow, { passive: true });
+</script>

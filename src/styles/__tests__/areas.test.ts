@@ -9,7 +9,7 @@ import { join, posix, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(import.meta.dirname, '../..');
-const AREAS = ['play', 'sheet', 'sheet-phone', 'spellbook.late', 'fight', 'fight.late', 'fight-field.late', 'lobby.late', 'encounter-plan.late', 'bottom-search', 'chase.late', 'campaign', 'dashboard', 'session-clock.late', 'increase.late', 'writing', 'collab.late', 'releases', 'releases.late', 'factions', 'maps', 'maps.late', 'map-drawing.late', 'map-fog.late', 'banners', 'auth', 'legal', 'admin', 'world', 'world.late', 'world-tree.late', 'campaign-head', 'table', 'table.late', 'words'] as const;
+const AREAS = ['play', 'sheet', 'sheet-phone', 'spellbook.late', 'fight', 'fight.late', 'fight-field.late', 'lobby.late', 'encounter-plan.late', 'bottom-search', 'chase.late', 'campaign', 'dashboard', 'session-clock.late', 'increase.late', 'writing', 'collab.late', 'releases', 'releases.late', 'factions', 'maps', 'maps.late', 'map-drawing.late', 'map-fog.late', 'banners', 'auth', 'legal', 'admin', 'world', 'world.late', 'world-tree.late', 'campaign-head', 'wizard', 'table', 'table.late', 'words'] as const;
 
 /** Shown only by components that bring the styles, so that a page doesn't carry them for a part that loads later */
 const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | readonly (typeof AREAS)[number][]; by: readonly string[]; /** Parts that stand only inside those of `by` */ inside?: readonly string[] }>> = {

@@ -1,6 +1,6 @@
 /**
  * Search within the current wizard step (character wizard): a field above
- * the step filters its options with the word rules of the sheet search
+ * the step (beside its title) filters its options with the word rules of the sheet search
  * (`textsMatch`) and never changes the step. Ctrl+F (Cmd+F) focuses it; a
  * second Ctrl+F in the field opens the browser search. Steps filter their
  * lists with `useWizardFilter` or wrap single options in `WizardSearchHit`.
@@ -8,6 +8,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import SearchField from '../SearchField';
 import { textsMatch } from '../../../lib/sheetSearch/search';
+import '../../../styles/wizard.css';
 
 export interface WizardSearchLabels {
   label: string;
@@ -39,12 +40,12 @@ export function WizardSearchAll({ children }: { children: ReactNode }) {
   return <WizardSearchContext.Provider value={ALL}>{children}</WizardSearchContext.Provider>;
 }
 
-export function WizardSearchProvider({ query, children }: { query: string; children: ReactNode }) {
+function WizardSearchProvider({ query, children }: { query: string; children: ReactNode }) {
   const value = useMemo<WizardFilter>(() => (query.trim() ? { active: true, matches: (texts) => textsMatch(query, texts) } : ALL), [query]);
   return <WizardSearchContext.Provider value={value}>{children}</WizardSearchContext.Provider>;
 }
 
-export function WizardSearchField({ value, onChange, labels }: { value: string; onChange: (value: string) => void; labels: WizardSearchLabels }) {
+function WizardSearchField({ value, onChange, labels }: { value: string; onChange: (value: string) => void; labels: WizardSearchLabels }) {
   const input = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -58,8 +59,11 @@ export function WizardSearchField({ value, onChange, labels }: { value: string; 
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   return (
-    <div className="mb-5">
+    <div className="realm-wizard-head__search">
       <SearchField label={labels.label} hideLabel value={value} onChange={onChange} placeholder={labels.placeholder} clearLabel={labels.clearLabel} inputRef={input} />
     </div>
   );
 }
+
+/** What a searching wizard hands to `Wizard`, so the others load none of it */
+export const wizardSearch = (labels: WizardSearchLabels) => ({ labels, Field: WizardSearchField, Provider: WizardSearchProvider });

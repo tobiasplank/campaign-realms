@@ -392,8 +392,8 @@ export default function EncounterWizard(props: EncounterWizardProps) {
   return (
     <Wizard<WizardData>
       title={mode === 'quick' ? t.quickTitle : props.editing ? t.editTitle : t.newTitle}
+      subject={mode === 'quick' ? undefined : data.name.trim() || undefined}
       subtitle={mode === 'quick' ? w.quickSubtitle : w.subtitle}
-      icon="swords"
       steps={steps}
       data={data}
       onUpdate={update}
