@@ -11,6 +11,7 @@ import '../../i18n/parts/world';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import type { WorldNode } from '../../lib/world';
+import '../../styles/campaign.css';
 import '../../styles/world.css';
 
 /** Rows shown before "Show all" */
@@ -47,7 +48,7 @@ export default function WorldAside({ loose, articles, dictionary, selected, isDm
     <div className="realm-world-aside">
       {loose.length > 0 && (
         <section aria-label={t.looseFolder}>
-          <h2 className="realm-world-section">
+          <h2 className="realm-section-title">
             {t.loose} <span>{loose.length}</span>
           </h2>
           {isDm && <p className="mb-3 text-2xs text-fg-secondary">{t.looseHint}</p>}
@@ -74,7 +75,7 @@ export default function WorldAside({ loose, articles, dictionary, selected, isDm
       )}
       {takeOver && (
         <section>
-          <h2 className="realm-world-section">{t.importHeading}</h2>
+          <h2 className="realm-section-title">{t.importHeading}</h2>
           <Button variant="ghost" icon="book-open" className="-ml-2 text-left" busy={takeOver.busy} onClick={takeOver.run} title={t.importHint}>
             {formatMessage(takeOver.count === 1 ? t.importOne : t.importCount, { count: takeOver.count })}
           </Button>

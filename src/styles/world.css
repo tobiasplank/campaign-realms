@@ -2,39 +2,6 @@
    20261230_plan_redesign_foundation.md): its frame, and the folders with
    their lines. The entry beside them: world.late.css */
 
-/* An entry, a form and the folders of a wide window write their own title upon the painting */
-body:has(.realm-world[data-entry-open="true"]) .realm-module-header {
-  display: none;
-}
-
-/* An entry shows its own picture there */
-body:has(.realm-world [data-head-picture]) [data-head-picture]:not(.realm-world *) {
-  display: none;
-}
-
-.realm-world[data-entry-open="true"] {
-  margin-top: 4.5rem;
-}
-
-.realm-world-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem 1.5rem;
-}
-
-.realm-world-top > .realm-world-search {
-  flex: 1 1 100%;
-}
-
-/* What a search found hangs below its field */
-.realm-world-search {
-  position: relative;
-  z-index: 20;
-  isolation: isolate;
-  min-width: 0;
-}
-
 .realm-world-bar {
   display: flex;
   flex-wrap: wrap;
@@ -55,7 +22,7 @@ body:has(.realm-world [data-head-picture]) [data-head-picture]:not(.realm-world 
   }
 }
 
-/* Wide enough: search and button stand beside the title, upon the painting */
+/* Wide enough: the folders stand beside the entry, which writes the title */
 @media (min-width: 64rem) {
   body:has(.realm-world[data-view="folders"]) .realm-module-header {
     display: none;
@@ -64,42 +31,6 @@ body:has(.realm-world [data-head-picture]) [data-head-picture]:not(.realm-world 
   .realm-world[data-view="folders"] {
     margin-top: 5rem;
   }
-
-  .realm-world-top {
-    flex-wrap: nowrap;
-    justify-content: flex-end;
-    width: fit-content;
-    max-width: 58%;
-    margin: -5.5rem 0 1.5rem auto;
-  }
-
-  .realm-world-top > .realm-world-search {
-    flex: 0 1 21rem;
-  }
-
-  /* Upon the painting the field needs a ground of its own */
-  .realm-world-top > .realm-world-search::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset: 1px;
-    background: color-mix(in srgb, var(--realm-ground) 78%, transparent);
-    mask: var(--realm-picture-edge);
-  }
-}
-
-/* Phones: at hand however long the list is; what runs below it fades out */
-.realm-world-new {
-  position: sticky;
-  z-index: 5;
-  bottom: 0;
-  padding: 1.75rem 0 0.5rem;
-  background: linear-gradient(transparent, var(--realm-ground) 1.5rem);
-  pointer-events: none;
-}
-
-.realm-world-new > * {
-  pointer-events: auto;
 }
 
 /* Where everybody is, and beside it what can be set for the chosen one */
@@ -128,25 +59,6 @@ body:has(.realm-world [data-head-picture]) [data-head-picture]:not(.realm-world 
   .realm-where-save {
     grid-column: 1;
   }
-}
-
-.realm-world-section {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 0.5rem;
-  font-family: var(--font-serif);
-  font-size: 1.6875rem;
-  font-weight: 500;
-  line-height: 1.2;
-  color: var(--realm-ink);
-}
-
-.realm-world-section > span {
-  font-family: var(--realm-font-numeric);
-  font-size: var(--text-sm);
-  color: var(--realm-ink-soft);
 }
 
 .realm-world-aside {

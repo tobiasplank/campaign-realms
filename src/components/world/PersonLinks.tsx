@@ -14,6 +14,7 @@ import { formatMessage } from '../../lib/ui/format';
 import type { SourceOption } from '../../lib/encounters/sources';
 import { loadWorldSecrets, type OpenWorldSecret } from '../../lib/world';
 import type { StatBlockLink, WorldSecretPayload } from '../../lib/world/secret';
+import '../../styles/campaign.css';
 import '../../styles/world.css';
 
 type Labels = TranslationDictionary['world']['combat'];
@@ -82,7 +83,7 @@ export function PersonLinkFields(props: {
   if (statKey && !data.statBlocks.some((option) => `${option.source}:${option.ref}` === statKey)) statOptions.push({ value: statKey, label: labels.missing });
   return (
     <fieldset className="space-y-3">
-      <legend className="realm-world-section">{labels.legend}</legend>
+      <legend className="realm-section-title">{labels.legend}</legend>
       <p className="text-2xs text-fg-muted">{labels.hint}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <SelectField label={labels.npc} value={value.npcId ?? ''} options={npcOptions} onChange={(npcId) => props.onChange({ ...value, npcId: npcId || null })} />

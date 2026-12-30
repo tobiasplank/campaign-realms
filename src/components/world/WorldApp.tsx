@@ -361,7 +361,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
 
   if (placing && keys)
     return (
-      <div className="realm-world space-y-6" data-entry-open="true">
+      <div className="realm-world space-y-6" data-own-head>
         <header className="realm-on-picture space-y-2">
           <Button variant="ghost" size="sm" icon="arrow-left" className="-ml-2" onClick={() => setPlacing(false)}>
             {t.back}
@@ -398,8 +398,8 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   if (view === 'tree')
     return (
       <div className="realm-world space-y-4" data-view="tree">
-        <div className="realm-world-top">
-          <div className="realm-world-search">
+        <div className="realm-module-top">
+          <div className="realm-module-search">
             {search}
             {query.trim() && !found && graph && <WorldFound {...entries} results={results} graph={graph} onSelect={setFound} empty={t.nothingFound} />}
             <p role="status" className="sr-only">
@@ -421,12 +421,12 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
           <WorldTree tree={tree} graph={graph} folders={folders} articles={articles} dictionary={dictionary} found={found} last={last} onOpen={openFromTree} tools={tools} aside={aside} beside={loose.length > 0 || takeOver !== null} />
         )}
         {graph && tree.length === 0 && <p className="text-fg-secondary">{t.nothingFound}</p>}
-        {newEntry('realm-world-new lg:hidden')}
+        {newEntry('realm-module-new lg:hidden')}
       </div>
     );
   const entryOpen = node !== null || editing !== null;
   return (
-      <div className="realm-world realm-world-split" data-view="folders" data-entry-open={entryOpen}>
+      <div className="realm-world realm-world-split" data-view="folders" data-entry-open={entryOpen} data-own-head={entryOpen || undefined}>
         <section ref={list} className="realm-world-list scroll-mt-24 space-y-4" aria-label={t.listLabel}>
           {wide && viewSwitch}
           {search}
@@ -449,7 +449,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
                   )}
                 </div>
               )}
-              {newEntry('realm-world-new lg:hidden')}
+              {newEntry('realm-module-new lg:hidden')}
             </div>
           )}
         </section>

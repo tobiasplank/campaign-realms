@@ -1011,6 +1011,55 @@ textarea.realm-input {
   color: var(--realm-ink-soft);
 }
 
+/* One choice among a few rows (ChoiceRows.tsx) */
+.realm-choice-rows > label {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.625rem 0.75rem;
+  cursor: pointer;
+}
+
+.realm-choice-rows > [data-disabled] {
+  cursor: not-allowed;
+}
+
+.realm-choice-rows > [data-disabled] > * {
+  opacity: 0.6;
+}
+
+.realm-choice-rows__circle {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--realm-ink-dim);
+  border-radius: 50%;
+}
+
+.realm-choice-rows > label:hover .realm-choice-rows__circle {
+  border-color: var(--realm-ink);
+}
+
+.realm-choice-rows > label > :checked + .realm-choice-rows__circle {
+  border-color: var(--realm-lamp);
+}
+
+.realm-choice-rows > label > :checked + .realm-choice-rows__circle::after {
+  content: "";
+  width: 0.75rem;
+  height: 0.75rem;
+  /* Drawn as a border, so forced colors keep it */
+  border: 0.375rem solid var(--realm-lamp);
+  border-radius: 50%;
+}
+
+.realm-choice-rows > label > :focus-visible + .realm-choice-rows__circle {
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: 3px;
+}
+
 /* --- Panels over the page: menus, lists of a combobox, dialogs, drawers ----- */
 /* The paint lies on a layer of its own, because clip-path would also cut the
    ring of the focus and the shadow */

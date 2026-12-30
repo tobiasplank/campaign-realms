@@ -56,7 +56,7 @@ function Tiles<T>({ items, title, all: allLabel, tile }: { items: readonly T[]; 
   if (items.length === 0) return null;
   return (
     <section>
-      <h2 className="realm-world-section">
+      <h2 className="realm-section-title">
         {title}
         {all || items.length <= SHOWN ? (
           <span>{items.length}</span>
@@ -229,7 +229,7 @@ export default function WorldEntry(props: {
       {confirmation.bar(node.id)}
       {props.links && secret && (secret.payload.npcId || secret.payload.statBlock) && (
         <section>
-          <h2 className="realm-world-section">
+          <h2 className="realm-section-title">
             {dictionary.world.combat.legend} <span>{t.gmOnlyShort}</span>
           </h2>
           <PersonLinkSummary labels={dictionary.world.combat} data={props.links} secret={secret} />
