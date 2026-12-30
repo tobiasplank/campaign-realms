@@ -362,7 +362,6 @@ export const texts: typeof english = {
       received: "Dieser Charakter gehört jetzt dir. Kopiere dir erst, was du hier geschrieben hast und noch brauchst.",
       openOwn: "Meinen Charakter öffnen",
       ownerOnly: "Nur {name} kann diesen Charakter ändern.",
-      alreadyApproved: "Bereits freigegeben.",
       heading: "Spieler-Charaktere",
       text: "Charaktere dieser Kampagne. Öffne einen, um seinen Bogen zu sehen.",
       empty: "Dieser Kampagne ist noch kein Charakter beigetreten.",
@@ -380,6 +379,7 @@ export const texts: typeof english = {
       },
       rulesHeading: "Regelprüfung",
       rulesOk: "Keine Regelverstöße gefunden.",
+      rulesOkShort: "keine Regelverstöße",
       proposalSent: "Ein Vorschlag wartet auf die Antwort des Spielers.",
       proposalDraft: "Ein angefangener Vorschlag wurde noch nicht gesendet.",
       proposalOpen: "Vorschlag ansehen",
@@ -404,7 +404,6 @@ export const texts: typeof english = {
       add: "Charakter hinzufügen",
       release: "Aus Kampagne entfernen",
       releaseConfirm: "Wirklich entfernen?",
-      releaseOwn: "Deinen eigenen Charakter entfernst du im Dashboard unter „Deine Charaktere“.",
       releaseFailed: "Der Charakter konnte nicht aus der Kampagne entfernt werden.",
       fields: {
         level: "Stufe",

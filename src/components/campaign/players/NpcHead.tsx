@@ -88,7 +88,7 @@ export default function NpcHead({
         )
       }
       naming={actions && renaming ? <NameFields names={names} onRename={actions.onRename} onClose={() => setRenaming(false)} dictionary={dictionary} /> : undefined}
-      subtitle={[names.role, about].filter(Boolean).join(', ')}
+      subtitle={[about === names.role || about.startsWith(`${names.role}, `) ? '' : names.role, about].filter(Boolean).join(', ')}
       parts={parts}
       dictionary={dictionary}
       actions={

@@ -11,7 +11,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { withRules } from '../base/withRules';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
+import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
 import ConfirmButton from '../base/ConfirmButton';
+import { useConfirmation } from '../base/ConfirmBar';
 import Icon from '../base/Icon';
 import BackLink from '../base/BackLink';
 import IdentityGate from '../identity/IdentityGate';
@@ -409,6 +411,7 @@ function Review({
   const companions = sheetValue?.companions ?? [];
   const creatureName = useCreatureNames(companions.length > 0 || (changes ?? []).some((change) => change.field === 'companion') || isDm, lang);
   const [assigning, setAssigning] = useState(false);
+  const confirmation = useConfirmation(dictionary.ui.cancel);
   const closeAssign = useCallback(() => setAssigning(false), []);
 
   if (failed && !opened) return <SheetClosed state="failed" onRetry={retry} dictionary={dictionary} />;
@@ -469,37 +472,44 @@ function Review({
     }
   };
 
+  // What the rules check of a DM role says: nothing of it stands there while there is nothing to do
+  const checkedWell = isDm && sheetValue !== null && points.length === 0 && !waits?.companions.length && !waits?.renew;
+  const settledApproval = ownerIsDm || (approval !== null && (approved || (approval.settled && !approval.renew)));
+  const approvalToRead = approval !== null && !settledApproval && approval.state.kind !== 'unread';
+  const rulesToRead = isDm && sheetValue !== null && !(checkedWell && allowed.length === 0 && (ownerIsDm || approved || hints.length + needsApproval.length === 0));
+
   // DM roles get their actions in place of the owner's; other members see the owner's greyed out
+  const approveLabel = violations > 0 ? t.approveWithIssues : t.approve;
+  const owned = record.owner.id === identity.userId;
+  // It counts as it is; approving it all the same stays possible
+  const approvable = canApprove && approval?.settled === true && missing === 0;
+  const menu: ActionMenuItem[] = [
+    ...(approvable ? [{ id: 'approve', label: approveLabel, icon: 'shield-check' as const, disabled: busy, onSelect: () => void approve() }] : []),
+    // Handed over while this page stays open: the owner removes it on the dashboard
+    ...(owned ? [] : [{ id: 'release', label: t.release, icon: 'log-out' as const, tone: 'danger' as const, separated: approvable, disabled: busy, onSelect: () => confirmation.ask({ key: 'release', text: t.releaseConfirm, label: t.release, run: release }) }]),
+  ];
   const actions = isDm ? (
     <>
-      {!ownerIsDm && missing > 0 && canApprove && (
-        <ConfirmButton variant="secondary" size="sm" icon="shield-check" className="justify-center" busy={busy} confirmLabel={formatMessage(t.approveOpenConfirm, { count: missing })} onConfirm={approve}>
+      {canApprove && missing > 0 && (
+        <ConfirmButton variant="secondary" size="sm" icon="shield-check" className="realm-sheet-head__whole" busy={busy} confirmLabel={formatMessage(t.approveOpenConfirm, { count: missing })} onConfirm={approve}>
           {busy ? t.approving : t.approveOpen}
         </ConfirmButton>
       )}
-      {!ownerIsDm && !(missing > 0 && canApprove) && (
-        <Button
-          variant={violations > 0 || approval?.settled ? 'secondary' : 'primary'}
-          size="sm"
-          icon="shield-check"
-          className="justify-center"
-          busy={busy}
-          disabled={!canApprove || busy}
-          title={record.status !== 'complete' ? t.notComplete : approved ? t.alreadyApproved : undefined}
-          onClick={() => void approve()}
-        >
-          {busy ? t.approving : violations > 0 ? t.approveWithIssues : t.approve}
+      {canApprove && missing === 0 && !approval?.settled && (
+        <Button variant={violations > 0 ? 'secondary' : 'primary'} size="sm" icon="shield-check" className="realm-sheet-head__whole" busy={busy} onClick={() => void approve()}>
+          {busy ? t.approving : approveLabel}
         </Button>
       )}
       {/* The same button and wizard as the player's */}
       {record.status === 'complete' && !record.handoverPending && (
         <OwnerActions dictionary={dictionary} complete editHref={campaignCharacterEditPath(campaignPublicId, record.publicId)} />
       )}
-      {/* Handed over while this page stays open: the owner removes it on the dashboard */}
-      <ConfirmButton variant="ghost" size="sm" icon="log-out" className="justify-center" confirmLabel={t.releaseConfirm} busy={busy} disabled={busy || record.owner.id === identity.userId} onConfirm={release}>
-        {t.release}
-      </ConfirmButton>
-      {record.owner.id === identity.userId && <p className="text-2xs text-fg-muted">{t.releaseOwn}</p>}
+      {menu.length > 0 && (
+        <div className="realm-sheet-head__menu">
+          <ActionMenu label={formatMessage(dictionary.characters.card.menu, { name })} items={menu} busy={busy} />
+        </div>
+      )}
+      {confirmation.bar('release')}
     </>
   ) : (
     <OwnerActions dictionary={dictionary} complete={record.status === 'complete'} lockedReason={formatMessage(t.ownerOnly, { name: record.owner.name })} />
@@ -573,6 +583,8 @@ function Review({
         {record.status !== 'complete' && <Tag variant="warning">{dictionary.characters.card.draft}</Tag>}
         {isDm && record.status !== 'complete' && <p className="text-2xs text-fg-muted">{t.notComplete}</p>}
         <p className="text-xs text-fg-muted">{formatMessage(t.playedBy, { name: ownerName })}</p>
+        {/* Nothing to do: one line instead of the boxes above the sheet */}
+        {ownerIsDm ? isDm && <NoApprovalNeeded dictionary={dictionary} /> : approval && settledApproval && <ApprovalLine need={approval} also={checkedWell && allowed.length === 0 ? t.rulesOkShort : undefined} dictionary={dictionary} lang={lang} />}
       </CharacterHeader>
   );
   const notices = (
@@ -593,37 +605,30 @@ function Review({
       )}
 
       {/* What DM roles check before approving: approval state with changes and the rules */}
-      {(isDm || ownerIsDm || approval) && (
-        <div className="grid items-start gap-4 lg:grid-cols-2">
-          {ownerIsDm ? (
-            <section className="p-5 rounded-xl border border-line realm-surface space-y-3">
-              <h2 className="font-serif font-bold text-heading">{dictionary.characters.approval.heading}</h2>
-              <NoApprovalNeeded dictionary={dictionary} />
+      {(approvalToRead || rulesToRead) && (
+        <div className={`grid items-start gap-4${approvalToRead && rulesToRead ? ' lg:grid-cols-2' : ''}`}>
+          {approvalToRead && (
+            <section className="realm-surface space-y-3 px-5 py-4">
+              <h2 className="font-serif text-lg font-medium text-heading">{dictionary.characters.approval.heading}</h2>
+              <ApprovalLine need={approval} dictionary={dictionary} lang={lang} />
+              {approval.state.kind === 'changed' && (
+                <div className="space-y-2">
+                  <h3 className="text-xs font-semibold text-fg-muted">{t.diffHeading}</h3>
+                  {changes === null ? (
+                    <p className="text-xs text-fg-muted">{t.diffUnavailable}</p>
+                  ) : changes.length === 0 || resolved === null ? (
+                    <p className="text-xs text-fg-muted">{t.noChanges}</p>
+                  ) : (
+                    <ChangeList changes={changes} resolved={resolved} labels={labels} dictionary={dictionary} content={content} creatureName={creatureName} />
+                  )}
+                </div>
+              )}
             </section>
-          ) : (
-            approval && (
-              <section className="p-5 rounded-xl border border-line realm-surface space-y-3">
-                <h2 className="font-serif font-bold text-heading">{dictionary.characters.approval.heading}</h2>
-                <ApprovalLine need={approval} dictionary={dictionary} lang={lang} />
-                {approval.state.kind === 'changed' && (
-                  <div className="space-y-2">
-                    <h3 className="text-xs font-semibold text-fg-muted">{t.diffHeading}</h3>
-                    {changes === null ? (
-                      <p className="text-xs text-fg-muted">{t.diffUnavailable}</p>
-                    ) : changes.length === 0 || resolved === null ? (
-                      <p className="text-xs text-fg-muted">{t.noChanges}</p>
-                    ) : (
-                      <ChangeList changes={changes} resolved={resolved} labels={labels} dictionary={dictionary} content={content} creatureName={creatureName} />
-                    )}
-                  </div>
-                )}
-              </section>
-            )
           )}
 
-          {sheetValue && isDm && (
-            <section className="p-5 rounded-xl border border-line realm-surface space-y-3">
-              <h2 className="font-serif font-bold text-heading">{t.rulesHeading}</h2>
+          {rulesToRead && (
+            <section className="realm-surface space-y-3 px-5 py-4">
+              <h2 className="font-serif text-lg font-medium text-heading">{t.rulesHeading}</h2>
               {needsApproval.length > 0 && (
                 <Alert tone="info">{formatMessage(t.needsApproval, { names: needsApproval.map((entry) => labels.text(entry.name)).join(', ') })}</Alert>
               )}
@@ -638,7 +643,7 @@ function Review({
                   {hint}
                 </Alert>
               ))}
-              {points.length === 0 && !waits?.companions.length && !waits?.renew && <Alert tone="success">{t.rulesOk}</Alert>}
+              {checkedWell && <Alert tone="success">{t.rulesOk}</Alert>}
               {resolved && points.length + allowed.length > 0 && (
                 <RulePoints
                   points={points}

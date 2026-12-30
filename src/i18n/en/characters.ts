@@ -360,7 +360,6 @@ export const texts = {
       received: "This character is yours now. First copy what you have written here and still need.",
       openOwn: "Open my character",
       ownerOnly: "Only {name} can change this character.",
-      alreadyApproved: "Already approved.",
       heading: "Player characters",
       text: "Characters of this campaign. Open one to see its sheet.",
       empty: "No character has joined this campaign yet.",
@@ -378,6 +377,7 @@ export const texts = {
       },
       rulesHeading: "Rules check",
       rulesOk: "No rule violations found.",
+      rulesOkShort: "no rule violations",
       proposalSent: "A proposal waits for the player's answer.",
       proposalDraft: "A started proposal hasn't been sent yet.",
       proposalOpen: "View proposal",
@@ -402,7 +402,6 @@ export const texts = {
       add: "Add character",
       release: "Remove from campaign",
       releaseConfirm: "Really remove?",
-      releaseOwn: "You remove your own character on the dashboard, under “Your Characters”.",
       releaseFailed: "The character could not be removed from the campaign.",
       fields: {
         level: "Level",
