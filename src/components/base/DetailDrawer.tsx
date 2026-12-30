@@ -90,7 +90,7 @@ export default function DetailDrawer({ open, title, subtitle, note, picture, onC
           <div className="flex min-w-0 items-center gap-3">
             {picture}
             <div className="min-w-0">
-              <h2 id={titleId} className="break-words font-serif text-lg font-bold text-heading hyphens-auto">
+              <h2 id={titleId} className="realm-drawer__title">
                 {title}
               </h2>
               {note}
