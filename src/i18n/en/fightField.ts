@@ -23,6 +23,7 @@ export const texts = {
       planOf: "Plan for {name}",
       noPlan: "Note here what you want to do next.",
       dying: "Three successes, and you are stable. On your turn you only roll the death saving throw.",
+      skipSave: "End without the death saving throw?",
       dyingTitle: "You are dying",
       dyingNamed: "{name} is dying",
       successes: "Successes",

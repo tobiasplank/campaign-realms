@@ -11,7 +11,7 @@ import { DEFAULT_PURSUIT_RULES as rules, roundRules } from '../pursuitRules';
 import { defaultRoles } from '../pursuitSetup';
 import { deriveState } from '../state';
 import { summarize } from '../summary';
-import { figureNumbers, hidingLine, layoutTrack, trackFigures } from '../trackView';
+import { figureNumbers, hidingLine, layoutTrack, lineBeside, trackFigures } from '../trackView';
 
 const DM = 'dm-user';
 const PLAYER = 'player-user';
@@ -62,6 +62,15 @@ describe('figures on the track', () => {
     expect(layout.spots.map((spot) => spot.feet)).toEqual([0, 5, 90]);
     // A close race does not fill the whole width
     expect(layoutTrack([5, 0], 500, 100).places[1].x).toBeGreaterThan(350);
+  });
+
+  it('leaves out the words a line would touch', () => {
+    const size = { width: 100, height: 140 };
+    const layout = { places: [{ x: 50, lane: 0 }, { x: 200, lane: 1 }], lanes: 2 };
+    expect(lineBeside(layout, 400, size)).toEqual([{ top: 0, height: 280 }]);
+    // In the lower row down to the ground, in the upper row only beside the words
+    expect(lineBeside(layout, 104, size)).toEqual([{ top: 0, height: 190 }]);
+    expect(lineBeside(layout, 200, size)).toEqual([{ top: 0, height: 50 }, { top: 140, height: 140 }]);
   });
 
   it('draws the line behind which a quarry may hide', () => {

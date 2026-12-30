@@ -14,6 +14,7 @@
 import { useEffect, useMemo, useState, type ComponentProps } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
+import ConfirmButton from '../base/ConfirmButton';
 import DetailDrawer from '../base/DetailDrawer';
 import Icon from '../base/Icon';
 import { later } from '../base/Later';
@@ -362,8 +363,12 @@ export default function EncounterRun(props: EncounterRunProps) {
   const throwFirst = dying && !!current && !hasThrown(state, current.pid);
   /** Every character of this player got away, was caught or left */
   const out = !isDm && ownInFight.length > 0 && ownInFight.every((item) => item.away);
-  const endTurn = (primary: boolean) => (
-    <Button variant={primary && !savesFirst && !showDecided && !throwFirst ? 'primary' : undefined} fullWidth busy={busy === 'turn'} disabled={!fight.course || busy !== null} onClick={advance}>
+  const endTurn = (primary: boolean) => throwFirst ? (
+    <ConfirmButton variant="secondary" size="md" className="w-full" confirmLabel={dictionary.fightField.own.skipSave} busy={busy === 'turn'} disabled={!fight.course || busy !== null} onConfirm={advance}>
+      {t.endTurn}
+    </ConfirmButton>
+  ) : (
+    <Button variant={primary && !savesFirst && !showDecided ? 'primary' : undefined} fullWidth busy={busy === 'turn'} disabled={!fight.course || busy !== null} onClick={advance}>
       {!state.turn ? t.startFight : t.endTurn}
     </Button>
   );

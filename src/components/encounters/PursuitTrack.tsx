@@ -19,7 +19,7 @@ import type { Surroundings } from '../../lib/encounters/events';
 import { huntersOf } from '../../lib/encounters/pursuitState';
 import type { FightReader } from '../../lib/encounters/reader';
 import type { EncounterState, TrackRunner } from '../../lib/encounters/state';
-import { figureNumbers, hidingLine, layoutTrack, trackFigures, type TrackFigure } from '../../lib/encounters/trackView';
+import { figureNumbers, hidingLine, layoutTrack, lineBeside, trackFigures, type TrackFigure } from '../../lib/encounters/trackView';
 import { artPicturePath } from '../../lib/srd/pictureKinds';
 import { useSrdPicture } from '../../lib/srd/useSrdPicture';
 import { formatMessage } from '../../lib/ui/format';
@@ -147,7 +147,9 @@ export default function PursuitTrack({ dictionary, lang, state, portraits, you, 
           <>
             {hidingAt !== null && hidingAt >= 0 && (
               <>
-                <div className="realm-chase-hiding" style={{ left: hidingAt, height: ground }} />
+                {lineBeside(layout, hidingAt, size).map(({ top, height }) => (
+                  <div key={top} className="realm-chase-hiding" style={{ left: hidingAt, top, height }} />
+                ))}
                 <p className="realm-chase-hiding__name realm-on-picture" style={{ top: ground + 14, ...(hidingAt > HIDING_NAME ? { right: Math.max(width - hidingAt - HIDING_NAME / 2, DIRECTION) } : { left: 0 }) }}>
                   {formatMessage(t.hiding, { distance: feet(track.rules.escapeFeet) })}
                   <span className="sr-only">. {t.hidingHint}</span>

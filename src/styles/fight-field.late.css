@@ -13,7 +13,7 @@
   }
 
   /* Its ground lies below the search */
-  .realm-turn-bar {
+  .realm-stage:has([data-searching]) .realm-turn-bar {
     z-index: 28;
     /* Its share of the line, seen from the button */
     --realm-turn-lead: 78.6%;

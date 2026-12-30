@@ -267,9 +267,9 @@
   padding: 4rem 0.25rem 2rem;
 }
 
-/* How it ended stands upon the page's painting: only as wide as other pages, and the way out below the header */
+/* How it ended stands upon the page's painting: hardly wider than other pages, so it begins below the logo, and the way out below the header */
 .realm-fight-page:has(.realm-encounter-summary) {
-  max-width: 82.5rem;
+  max-width: 85rem;
   margin-inline: auto;
 }
 
@@ -908,12 +908,6 @@
     position: absolute;
     inset: 0;
     background: linear-gradient(color-mix(in srgb, var(--realm-ground) 78%, transparent) 22%, transparent 50%);
-  }
-
-  .realm-stage:has(.realm-dying) .realm-turn-bar {
-    --realm-turn-lead: 0%;
-
-    margin-inline-start: 0;
   }
 }
 

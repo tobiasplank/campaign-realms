@@ -25,6 +25,7 @@ export const texts: typeof english = {
       planOf: "Plan für {name}",
       noPlan: "Notier dir hier, was du als Nächstes vorhast.",
       dying: "Drei Erfolge, und du bist stabil. In deinem Zug würfelst du nur den Todesrettungswurf.",
+      skipSave: "Ohne Todesrettungswurf beenden?",
       dyingTitle: "Du liegst im Sterben",
       dyingNamed: "{name} liegt im Sterben",
       successes: "Erfolge",

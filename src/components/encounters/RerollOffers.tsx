@@ -90,7 +90,9 @@ export default function RerollOffers({ dictionary, lang, records, combatants, mi
     if (!play || !spendReroll(play.state, play.limits, trait)) return;
     const die = rng(20);
     const stored = await onSend(eventOf(offer, die, trait.keep === 'choose' ? 'open' : keptDie(trait.keep, offer.whose, offer.old, die)));
-    if (stored) play.update((now) => spendReroll(now, play.limits, trait) ?? now);
+    if (!stored) return;
+    play.update((now) => spendReroll(now, play.limits, trait) ?? now);
+    play.storeNow();
   };
 
   const label = ({ pid, record, roll, whose, old }: Offer) => say(roll === 'save' ? t.save : whose === 'against' ? t.against : t.own, { name: pid, target: record.target, attacker: record.pid }, { action: record.name, die: old });
