@@ -127,6 +127,7 @@ export const texts = {
       scopeOneText: "The template \"{template}\" stays as it is.",
       scopeBoth: "In the campaign content too",
       scopeBothText: "The template \"{template}\" gets the same values as {name}.",
+      scopeOpen: "Players can look at this template and will see the new values too.",
       scopeOther: "{names} was made from it too, stays the same, and you get a hint there.",
       scopeOthers: "{names} were made from it too, stay the same, and you get a hint there.",
       scopeMoved: "The template was changed since {name} got these values. Those changes are lost.",

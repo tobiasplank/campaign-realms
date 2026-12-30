@@ -129,6 +129,7 @@ export const texts: typeof english = {
       scopeOneText: "Die Vorlage „{template}“ bleibt, wie sie ist.",
       scopeBoth: "Auch in den Kampagneninhalten",
       scopeBothText: "Die Vorlage „{template}“ bekommt dieselben Werte wie {name}.",
+      scopeOpen: "Spieler können diese Vorlage ansehen und sehen dann auch die neuen Werte.",
       scopeOther: "Auch {names} ist daraus entstanden, bleibt gleich, und du bekommst dort einen Hinweis.",
       scopeOthers: "Auch {names} sind daraus entstanden, bleiben gleich, und du bekommst dort einen Hinweis.",
       scopeMoved: "Die Vorlage wurde geändert, seit {name} diese Werte bekommen hat. Diese Änderungen gehen verloren.",
