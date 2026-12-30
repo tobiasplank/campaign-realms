@@ -51,7 +51,8 @@ export default function NewCodes({ lang, labels, shared }: { lang: Locale; label
       />
     );
   return (
-    <div>
+    <div className="space-y-4">
+      <p>{t.intro}</p>
       <Alert tone="warning">{t.warning}</Alert>
       <CodeNote text={error} />
       <div className="realm-settings__ways">

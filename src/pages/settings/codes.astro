@@ -11,6 +11,6 @@ if (!user.mfaEnabled) return Astro.redirect('/settings/sign-in');
 const texts = getTranslations(locale);
 ---
 
-<SettingsLayout area="signIn" title={t('settings.codes.title')} intro={t('settings.codes.intro')}>
+<SettingsLayout area="signIn" title={t('settings.codes.title')}>
   <NewCodes client:load lang={locale} labels={texts.auth.codeChoice} shared={codeChoiceTexts(texts).shared} />
 </SettingsLayout>
