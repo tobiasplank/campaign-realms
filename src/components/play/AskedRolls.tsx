@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/asks';
-import { unrolledAnnouncement } from '../../lib/campaign/rollStream';
+import { unrolledAnnouncement } from '../../lib/campaign/rollAnnounce';
 import { closedOffers, rememberClosed } from '../../lib/campaign/closedOffers';
 import { formatMessage } from '../../lib/ui/format';
 import { setNeedsYou } from '../../lib/ui/needsYou';

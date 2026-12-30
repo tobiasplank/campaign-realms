@@ -254,6 +254,7 @@ export const PARTS = {
       'src/components/play/useRollLog.ts',
       'src/lib/campaign/chat.ts',
       'src/lib/campaign/messages.ts',
+      'src/lib/campaign/rollAnnounce.ts',
       'src/lib/campaign/rollStream.ts',
       'src/lib/play/askPeople.ts',
       'src/lib/play/askedChecks.ts',

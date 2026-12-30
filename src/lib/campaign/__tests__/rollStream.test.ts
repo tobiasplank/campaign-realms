@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { castAnnouncement, diceFormula, parseRollMessage, rollTotal, ROLL_MESSAGE_VERSION, sheetRollAnnouncement, showsInStream } from '../rollStream';
+import { castAnnouncement, diceFormula, sheetRollAnnouncement } from '../rollAnnounce';
+import { parseRollMessage, rollTotal, ROLL_MESSAGE_VERSION, showsInStream } from '../rollStream';
 
 const roll = { v: ROLL_MESSAGE_VERSION, characterName: 'Mira', occasion: { kind: 'hit-points', level: 3 }, formula: '1d8', groups: [[6]] };
 

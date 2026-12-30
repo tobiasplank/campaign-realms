@@ -11,16 +11,19 @@
  * `total`, `mode`, `natural`) and occasions, so older rolls keep parsing.
  * The answer to a roll a DM role asked for names the request (`ask`).
  *
+ * Making and sending them stands in `rollAnnounce.ts`: every campaign page
+ * reads the stream, few roll.
+ *
  * The server only sees sender, campaign, time, size and key version.
  */
 import { fetchWire, type ErrorFactory } from '../api/client';
 import { arr, int, looseObject, obj, str } from '../api/wire';
 import { CONDITIONS, type Condition } from '../srd/vocabulary';
 import { hasOnly, isObject, isUuid } from '../validate';
-import { encryptCampaignMessage, decryptCampaignMessage } from '../crypto/campaignCrypto';
+import { decryptCampaignMessage } from '../crypto/campaignCrypto';
 import type { Identity } from '../crypto/identity';
 import { ensureCampaignKeys } from './keys';
-import { ROLL_KINDS, type RollEntry, type RollKind } from '../play/rollLog';
+import { ROLL_KINDS, type RollKind } from '../play/rollLog';
 
 export const ROLL_MESSAGE_VERSION = 1;
 /** Latest rolls the stream shows */
@@ -102,11 +105,12 @@ export const fetchStreamMessages = (campaignId: string, type: 'chat' | 'roll' | 
 
 const MAX_GROUPS = 20;
 const MAX_DICE = 40;
-const MAX_TEXT = 200;
+/** Names and labels of a message */
+export const ROLL_TEXT_MAX = 200;
 const isDie = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 100;
 const isLevel = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 20;
 
-const isText = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= MAX_TEXT;
+const isText = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= ROLL_TEXT_MAX;
 const isSpellLevel = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 9;
 /** Sheet totals and modifiers stay in a range any roll reaches */
 const isAmount = (value: unknown): value is number => Number.isInteger(value) && Math.abs(value as number) <= 10000;
@@ -160,18 +164,18 @@ function parseOccasion(value: unknown): RollOccasion | null {
 }
 
 /** A cast and an asked roll nobody rolled come without dice and formula */
-const withoutDice = ({ kind }: RollOccasion) => kind === 'cast' || kind === 'unrolled';
+export const withoutDice = ({ kind }: RollOccasion) => kind === 'cast' || kind === 'unrolled';
 
 /** Validates decrypted content; null when it isn't a roll of this version */
 export function parseRollMessage(value: unknown): RollMessage | null {
   if (!isObject(value) || !hasOnly(value, ['v', 'characterName', 'occasion', 'formula', 'groups', 'modifier', 'total', 'mode', 'natural', 'ask'])) return null;
   const { v, characterName, occasion, formula, groups, modifier, total, mode, natural, ask } = value;
-  if (v !== ROLL_MESSAGE_VERSION || typeof characterName !== 'string' || characterName.length > MAX_TEXT) return null;
+  if (v !== ROLL_MESSAGE_VERSION || typeof characterName !== 'string' || characterName.length > ROLL_TEXT_MAX) return null;
   const parsedOccasion = parseOccasion(occasion);
   if (!parsedOccasion || !Array.isArray(groups) || groups.length > MAX_GROUPS) return null;
   const cast = withoutDice(parsedOccasion);
   // A cast has neither dice nor formula; a roll needs both (sheet rolls of a fixed amount have one empty group)
-  if (cast ? formula !== '' || groups.length > 0 : typeof formula !== 'string' || formula.length === 0 || formula.length > MAX_TEXT || !/^[0-9d+\- ×%]+$/.test(formula)) return null;
+  if (cast ? formula !== '' || groups.length > 0 : typeof formula !== 'string' || formula.length === 0 || formula.length > ROLL_TEXT_MAX || !/^[0-9d+\- ×%]+$/.test(formula)) return null;
   if (!cast && groups.length === 0) return null;
   const sheet = parsedOccasion.kind === 'sheet';
   if (!groups.every((group) => Array.isArray(group) && group.length <= MAX_DICE && (group.length > 0 || sheet) && group.every(isDie))) return null;
@@ -196,51 +200,8 @@ export function parseRollMessage(value: unknown): RollMessage | null {
   };
 }
 
-/** The stream announcement of a roll made on the playable sheet */
-export function sheetRollAnnouncement(entry: RollEntry, ask?: string): RollAnnouncement {
-  return {
-    occasion: { kind: 'sheet', roll: entry.kind, label: entry.label.slice(0, MAX_TEXT) || entry.kind },
-    formula: entry.formula,
-    dice: entry.dice,
-    modifier: entry.modifier,
-    total: entry.total,
-    ...(entry.mode !== 'normal' ? { mode: entry.mode } : {}),
-    ...(entry.natural ? { natural: entry.natural } : {}),
-    ...(ask ? { ask } : {}),
-  };
-}
-
-/** The answer to an asked roll without dice: conditions fail it (`fails`), or the player declined it */
-export const unrolledAnnouncement = (ask: string, label: string, fails?: Condition[]): RollAnnouncement => ({
-  occasion: { kind: 'unrolled', label: label.slice(0, MAX_TEXT), ...(fails ? { fails } : {}) },
-  formula: '',
-  dice: [],
-  ask,
-});
-
 /** What the stream shows: that somebody declined a roll is for whoever asked for it */
 export const showsInStream = ({ occasion }: Pick<RollMessage, 'occasion'>): boolean => occasion.kind !== 'unrolled' || occasion.fails !== undefined;
-
-/** The stream announcement of a cast spell (no dice) */
-export const castAnnouncement = (spell: string, level: number, repair?: CastRepair): RollAnnouncement => ({
-  occasion: {
-    kind: 'cast',
-    spell: spell.slice(0, MAX_TEXT),
-    level,
-    ...(repair
-      ? { repair: { character: repair.character.slice(0, MAX_TEXT), item: repair.item.slice(0, MAX_TEXT), ...(repair.caster ? { caster: repair.caster.slice(0, MAX_TEXT) } : {}) } }
-      : {}),
-  },
-  formula: '',
-  dice: [],
-});
-
-/** Dice notation of a list of dice: [8, 8, 6] becomes `2d8+1d6` */
-export function diceFormula(dice: readonly number[]): string {
-  const counts = new Map<number, number>();
-  for (const die of dice) counts.set(die, (counts.get(die) ?? 0) + 1);
-  return [...counts].map(([die, count]) => `${count}d${die}`).join('+');
-}
 
 /** The roll's result: the sheet's total, or the sum of the dice */
 export const rollTotal = (roll: Pick<RollMessage, 'groups' | 'total'>): number => roll.total ?? roll.groups.flat().reduce((sum, value) => sum + value, 0);
@@ -253,30 +214,6 @@ export class RollStreamError extends Error {
     super(message);
     this.name = 'RollStreamError';
   }
-}
-
-/** Encrypts the roll with the current campaign key and sends it */
-export async function sendRoll(campaignId: string, identity: Identity, characterName: string, roll: RollAnnouncement): Promise<void> {
-  const keys = await ensureCampaignKeys(campaignId, identity);
-  const campaignKey = keys.keys.campaign;
-  if (!campaignKey) throw new RollStreamError(409, 'campaign key missing');
-  const cast = withoutDice(roll.occasion);
-  const groups = cast ? [] : ((roll.dice.length > 0 && Array.isArray(roll.dice[0]) ? roll.dice : [roll.dice]) as number[][]);
-  const message: RollMessage = {
-    v: ROLL_MESSAGE_VERSION,
-    characterName: characterName.slice(0, MAX_TEXT),
-    occasion: roll.occasion,
-    formula: roll.formula,
-    groups,
-    ...(roll.modifier !== undefined ? { modifier: roll.modifier } : {}),
-    ...(roll.total !== undefined ? { total: roll.total } : {}),
-    ...(roll.mode ? { mode: roll.mode } : {}),
-    ...(roll.natural ? { natural: roll.natural } : {}),
-    ...(roll.ask ? { ask: roll.ask } : {}),
-  };
-  if (!parseRollMessage(message)) throw new RollStreamError(400, 'invalid roll');
-  const { ciphertext, iv } = await encryptCampaignMessage(campaignKey.key, message);
-  await postStreamMessage(campaignId, { type: 'roll', keyVersion: campaignKey.version, iv, ciphertext }, (status, text) => new RollStreamError(status, text ?? 'send failed'));
 }
 
 /**

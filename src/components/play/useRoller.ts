@@ -26,7 +26,7 @@ import { formatMessage } from '../../lib/ui/format';
 import { showActionToast, showRollToast } from '../../lib/ui/toast';
 import { keptDie, rerollRollOf, type RerollChoice } from '../../lib/play/rerolls';
 import type { RerollRoll } from '../../lib/srd/schema';
-import { sheetRollAnnouncement, unrolledAnnouncement } from '../../lib/campaign/rollStream';
+import { sheetRollAnnouncement, unrolledAnnouncement } from '../../lib/campaign/rollAnnounce';
 import { useRollStream } from './RollStream';
 
 type RollLabels = TranslationDictionary['characters']['rolls'];
