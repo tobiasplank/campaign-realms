@@ -10,14 +10,17 @@
  */
 import { useLayoutEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import ActionMenu from '../ActionMenu';
 import Button from '../Button';
 import Icon from '../Icon';
+import { later } from '../Later';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
 import { groupPosition, wizardEntries } from './groups';
 import type { WizardState } from './useWizard';
 import '../../../styles/wizard.css';
+
+/** Only editing something that can be deleted needs it */
+const ActionMenu = later(() => import('../ActionMenu'));
 
 interface WizardBarProps<TData> {
   wizard: WizardState<TData>;
