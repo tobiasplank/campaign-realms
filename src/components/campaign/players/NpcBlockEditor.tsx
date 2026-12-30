@@ -305,7 +305,7 @@ function Editor(props: NpcBlockEditorProps & { identity: Identity; dictionary: T
       console.error('[npc stat block] Looking for other NPCs failed:', err instanceof Error ? err.name : 'unknown');
       return [];
     });
-    return { template: localize(found.name, lang), changed: templateChanged(base, { print }), others, print };
+    return { template: localize(found.name, lang), changed: templateChanged(base, { print }), open: found.visibility !== 'gm', others, print };
   };
 
   /** `both`: the answer of the question */

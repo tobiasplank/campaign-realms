@@ -5,7 +5,7 @@
  * from it keep their values and are told on their page.
  */
 import type { CampaignKeys } from '../campaign/keys';
-import { saveCampaignContent } from '../campaignContent/client';
+import { fetchCampaignContent, openCampaignContent, saveCampaignContent } from '../campaignContent/client';
 import { LIBRARY_CONTENT } from '../campaignContent/kinds';
 import { loadCampaignLibrary, saveWithRetry } from '../campaignContent/library';
 import type { Identity } from '../crypto/identity';
@@ -15,7 +15,8 @@ import { withoutUses } from './blockUses';
 import { valuesPrint } from './given';
 import { npcsWithBase } from './secretStore';
 import { parseNpcStatBlockSheet } from './statBlock';
-import { baseOf, campaignTemplate } from './template';
+import type { NpcBase } from './secret';
+import { baseOf, campaignTemplate, changedTemplate, type TemplateLibrary } from './template';
 import type { NpcListResponse } from './wire';
 
 /** Somebody changed or deleted the creature since it was shown */
@@ -40,6 +41,21 @@ export async function saveTemplate(campaignId: string, ref: string, values: Mons
   const payload = { ...entry.payload, data: found.kind === 'commoner' ? { ...entry.payload.data, statBlock: data } : data };
   await saveWithRetry(() => saveCampaignContent(LIBRARY_CONTENT, { campaignId, kind: entry.kind, visibility: entry.handle.visibility, payload, previous: entry.handle }, keys, identity));
   return print;
+}
+
+/** `changedTemplate` while the page stays open: only the creature is opened, not the whole library */
+export async function changedNow(campaignId: string, base: NpcBase, keys: CampaignKeys, identity: Identity): Promise<Awaited<ReturnType<typeof changedTemplate>>> {
+  const records = await fetchCampaignContent(campaignId, ['creature', 'commoner']);
+  const entries: TemplateLibrary['entries'][number][] = [];
+  // A commoner has its name in a row of its own
+  for (let id: unknown = base.ref.slice('campaign:'.length); typeof id === 'string'; ) {
+    const record = records.find((row) => row.id === id);
+    const opened = record && (await openCampaignContent(LIBRARY_CONTENT, record, keys, identity));
+    if (!opened?.ok || (opened.value.kind !== 'creature' && opened.value.kind !== 'commoner')) break;
+    entries.push({ id: record!.id, kind: opened.value.kind, visibility: record!.visibility, payload: opened.value.payload });
+    id = entries.length === 1 ? opened.value.payload.data.profile : undefined;
+  }
+  return changedTemplate(base, { entries });
 }
 
 /** Names of the other NPCs that still have values of this creature; one that can't be read is left out */

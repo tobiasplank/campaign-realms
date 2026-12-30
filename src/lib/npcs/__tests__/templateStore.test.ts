@@ -6,12 +6,16 @@ import { parseContentData } from '../../srd/schema';
 import { allResting } from '../blockUses';
 import { valuesPrint } from '../given';
 import type { NpcBase } from '../secret';
-import { npcsLike, saveTemplate, TemplateMoved } from '../templateStore';
+import { changedNow, npcsLike, saveTemplate, TemplateMoved } from '../templateStore';
 import type { NpcListResponse } from '../wire';
 
-const server = vi.hoisted(() => ({ entries: [] as unknown[], saved: [] as { kind: string; visibility: string; payload: { name: unknown; data: Record<string, unknown> } }[], bases: [] as { npcId: string; base: unknown }[], assigned: {} as Record<string, string> }));
+const server = vi.hoisted(() => ({ entries: [] as unknown[], saved: [] as { kind: string; visibility: string; payload: { name: unknown; data: Record<string, unknown> } }[], bases: [] as { npcId: string; base: unknown }[], assigned: {} as Record<string, string>, opened: 0 }));
 vi.mock('../../campaignContent/library', () => ({ loadCampaignLibrary: async () => ({ entries: server.entries }), saveWithRetry: (save: () => unknown) => save() }));
-vi.mock('../../campaignContent/client', () => ({ saveCampaignContent: async (_: unknown, input: (typeof server.saved)[number]) => void server.saved.push(input) }));
+vi.mock('../../campaignContent/client', () => ({
+  fetchCampaignContent: async () => server.entries,
+  openCampaignContent: async (_: unknown, { kind, payload }: { kind: string; payload: unknown }) => (server.opened++, { ok: true, value: { kind, payload } }),
+  saveCampaignContent: async (_: unknown, input: (typeof server.saved)[number]) => void server.saved.push(input),
+}));
 vi.mock('../secretStore', () => ({ npcsWithBase: async () => server.bases }));
 vi.mock('../client', () => ({
   openNpcSection: async ({ id }: { id: string }) => ({ ok: true, value: { name: `NPC ${id}` } }),
@@ -27,7 +31,7 @@ const store = (data: unknown, kind = 'creature') => (server.entries = [{ id: ID,
 const next = { ...captain, armorClass: 17 };
 const save = async (shown = captain) => saveTemplate('c', ref, next, await valuesPrint(shown), keys, dm);
 
-beforeEach(() => Object.assign(server, { entries: [], saved: [], bases: [], assigned: {} }));
+beforeEach(() => Object.assign(server, { entries: [], saved: [], bases: [], assigned: {}, opened: 0 }));
 
 describe('writing values back to the creature', () => {
   it('replaces its values and nothing else', async () => {
@@ -72,4 +76,25 @@ it('names the other NPCs that still have its values', async () => {
   server.assigned = { a: 'a1', b: 'b2', d: 'd1' };
   const list = { records: ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, settings: { combat: 'statblock' } })) } as unknown as NpcListResponse;
   expect(await npcsLike('c', ref, 'd', list, keys, dm)).toEqual(['NPC a']);
+});
+
+describe('the creature of an open page', () => {
+  const base = async (): Promise<NpcBase> => ({ assigned: 'a1', ref, print: await valuesPrint(captain) });
+
+  it('is opened alone, and says what changed', async () => {
+    store(next);
+    server.entries.push({ id: 'other', kind: 'creature', payload: { name: {}, data: captain } });
+    expect(await changedNow('c', await base(), keys, dm)).toEqual({ name: { de: 'Hauptmann' }, print: await valuesPrint(next) });
+    expect(server.opened).toBe(1);
+    store(captain);
+    expect(await changedNow('c', await base(), keys, dm)).toBeNull();
+    server.entries = [];
+    expect(await changedNow('c', await base(), keys, dm)).toBeNull();
+  });
+
+  it('has its name in the profile of a commoner', async () => {
+    store({ part: 'gm', profile: 'p', statBlock: next }, 'commoner');
+    server.entries.push({ id: 'p', kind: 'commoner', payload: { name: { de: 'Hauke' }, data: { part: 'profile' } } });
+    expect(await changedNow('c', await base(), keys, dm)).toMatchObject({ name: { de: 'Hauke' } });
+  });
 });

@@ -285,6 +285,7 @@ export const texts = {
     notEnough: "Not enough coins: {characters}. Nothing was taken.",
     notEnoughFor: "Not enough to take",
     storageShort: "The chest doesn't hold enough: {what}",
+    npcsShort: "The NPCs no longer carry some of it. Handed out too much: {what}. Take it out of the distribution and save again.",
     done: "Distribution saved.",
     bookingQuestFailed: "The distribution is saved, but the reward parts could not be marked as handed out. Mark them in the quest.",
     bookingShopFailed: "The distribution is saved, but the shop could not be emptied. Set its stock and cash to 0 by hand, or the goods will be handed out again the next time you plunder it.",

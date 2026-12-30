@@ -71,6 +71,7 @@ export interface NpcPageProps {
 }
 
 const LIVE = ['campaign_npcs', 'characters', 'character_key_grants'] as const;
+const CONTENT = ['campaign_content'] as const;
 
 interface Opened<T> {
   value: T;
@@ -128,6 +129,16 @@ function Inner(props: InnerProps) {
   const [run, setRun] = useState(0);
   const reload = useCallback(() => setRun((value) => value + 1), []);
   useRealtime(campaignId, LIVE, reload, { throttleMs: 1500 });
+  // The creature alone is looked at again: content changes often, and mostly somewhere else
+  const template = loaded?.template ?? null;
+  const lookAtTemplate = () => {
+    if (!loaded || !template) return;
+    import('../../../lib/npcs/templateStore')
+      .then(({ changedNow }) => changedNow(campaignId, template.base, loaded.keys, identity))
+      .then((changed) => setLoaded((now) => (now?.template?.base === template.base ? { ...now, template: { base: template.base, changed } } : now)))
+      .catch((err: unknown) => console.error('[npc] Checking the creature again failed:', err instanceof Error ? err.name : 'unknown'));
+  };
+  useRealtime(campaignId, CONTENT, lookAtTemplate, { throttleMs: 5000, enabled: template?.base.ref.startsWith('campaign:') === true });
 
   useEffect(() => {
     let active = true;

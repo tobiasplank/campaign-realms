@@ -8,6 +8,7 @@ import { canonicalJson } from '../catalog/model';
 import type { CampaignLibrary } from '../campaignContent/library';
 import { loadStatBlock } from '../companions/creatures';
 import type { LocalizedText } from '../srd/content';
+import type { CampaignContentVisibility } from '../../types/database.types';
 import { MONSTER_SECTIONS, type CommonerGmData, type MonsterData } from '../srd/schema';
 import { keepUses, withoutUses } from './blockUses';
 import { copyOf, valuesPrint, type GivenValues, type StatBlockCopy } from './given';
@@ -25,11 +26,16 @@ export interface NpcTemplate {
   print: string;
 }
 
+/** What of the campaign content is needed to find a creature */
+export interface TemplateLibrary {
+  entries: readonly Pick<CampaignLibrary['entries'][number], 'id' | 'kind' | 'visibility' | 'payload'>[];
+}
+
 const SRD = 'srd:';
 const CAMPAIGN = 'campaign:';
 
 /** Null when the creature is gone or nobody can read it: the NPC's values stay, there is only nothing to go back to */
-export async function loadTemplate(ref: string, library: Pick<CampaignLibrary, 'entries'>): Promise<NpcTemplate | null> {
+export async function loadTemplate(ref: string, library: TemplateLibrary): Promise<NpcTemplate | null> {
   const found = ref.startsWith(SRD) ? await srdTemplate(ref.slice(SRD.length)) : campaignTemplate(ref, library);
   if (!found) return null;
   const copy = await copyOf(ref, found.name, found.data);
@@ -44,14 +50,14 @@ async function srdTemplate(slug: string): Promise<Found | null> {
 }
 
 /** Only SRD creatures and commoners noted without their id have none */
-export function campaignTemplate(ref: string, { entries }: Pick<CampaignLibrary, 'entries'>): (Found & { id: string }) | null {
+export function campaignTemplate(ref: string, { entries }: TemplateLibrary): (Found & { id: string; visibility: CampaignContentVisibility }) | null {
   if (!ref.startsWith(CAMPAIGN)) return null;
   const id = ref.slice(CAMPAIGN.length);
   const entry = entries.find((other) => other.id === id);
-  if (entry?.kind === 'creature' && validMonster(entry.payload.data)) return { id, kind: 'creature', name: entry.payload.name, data: entry.payload.data };
+  if (entry?.kind === 'creature' && validMonster(entry.payload.data)) return { id, visibility: entry.visibility, kind: 'creature', name: entry.payload.name, data: entry.payload.data };
   if (entry?.kind !== 'commoner' || entry.payload.data.part !== 'gm') return null;
   const { statBlock, profile } = entry.payload.data as unknown as CommonerGmData;
-  return statBlock && validMonster(statBlock) ? { id, kind: 'commoner', name: entries.find((other) => other.id === profile)?.payload.name ?? entry.payload.name, data: statBlock } : null;
+  return statBlock && validMonster(statBlock) ? { id, visibility: entry.visibility, kind: 'commoner', name: entries.find((other) => other.id === profile)?.payload.name ?? entry.payload.name, data: statBlock } : null;
 }
 
 /** The note counts only beside the values it was written for */
@@ -61,7 +67,7 @@ export const baseOf = (sheet: Pick<NpcStatBlockSheet, 'assigned'>, base: NpcBase
 export const templateChanged = (base: NpcBase, template: Pick<NpcTemplate, 'print'>): boolean => base.print !== undefined && base.print !== template.print;
 
 /** The creature of the campaign when it changed since. SRD creatures change only with a release, so the page doesn't load them to ask */
-export async function changedTemplate(base: NpcBase, library: Pick<CampaignLibrary, 'entries'>): Promise<Pick<NpcTemplate, 'name' | 'print'> | null> {
+export async function changedTemplate(base: NpcBase, library: TemplateLibrary): Promise<Pick<NpcTemplate, 'name' | 'print'> | null> {
   const found = campaignTemplate(base.ref, library);
   if (!found) return null;
   const print = await valuesPrint(found.data);

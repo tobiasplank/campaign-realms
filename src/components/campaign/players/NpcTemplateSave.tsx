@@ -17,13 +17,15 @@ export interface TemplateChoice {
   template: string;
   /** It changed since the NPC got its values */
   changed: boolean;
+  /** Players can look at the creature in the campaign content */
+  open: boolean;
   /** Names of the other NPCs made from it */
   others: string[];
 }
 
 export default function NpcTemplateSave({
   name,
-  choice: { template, changed, others },
+  choice: { template, changed, open, others },
   busy,
   onSave,
   onClose,
@@ -43,6 +45,7 @@ export default function NpcTemplateSave({
   const names = new Intl.ListFormat(lang, { type: 'conjunction' }).format(others);
   const effects = [
     formatMessage(t.scopeBothText, { template, name }),
+    open && t.scopeOpen,
     others.length > 0 && formatMessage(others.length === 1 ? t.scopeOther : t.scopeOthers, { names }),
   ].filter(Boolean);
   return (

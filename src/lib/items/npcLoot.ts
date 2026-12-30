@@ -100,3 +100,72 @@ export function takenFromNpcs(held: readonly NpcHoldings[], offered: TransferLin
     return items.length > 0 || Object.keys(coins[index]).length > 0 ? [{ npcId: npc.npcId, coins: coins[index], items }] : [];
   });
 }
+
+/** The NPCs' part of the loot as their inventories stand now */
+export interface NpcsLeft {
+  held: NpcHoldings[];
+  offered: TransferLine;
+  /** What is handed out although it left their inventories meanwhile */
+  missing: TransferLine;
+}
+
+/**
+ * Someone may take from an NPC while its things are being shared out. What
+ * is gone (`now` against `before`) is no loot any more, so handing it out
+ * would make a second one; what an NPC got since stays with it.
+ */
+export function stillWithNpcs(before: readonly NpcHoldings[], now: readonly NpcHoldings[], offered: TransferLine, given: TransferLine, book: CurrencyBook): NpcsLeft {
+  const goneItems = new Map<string, number>();
+  const goneCoins = new Map<string, number>();
+  const held = before.map((npc): NpcHoldings => {
+    const current = now.find(({ npcId }) => npcId === npc.npcId) ?? { npcId: npc.npcId, items: [], coins: {} };
+    const open = counted(npc.items);
+    const items = current.items.flatMap((item) => {
+      const count = Math.min(item.quantity, open.get(kindOf(item)) ?? 0);
+      open.set(kindOf(item), (open.get(kindOf(item)) ?? 0) - count);
+      return count > 0 ? [piecesOf(item, count)] : [];
+    });
+    for (const [kind, count] of open) if (count > 0) goneItems.set(kind, (goneItems.get(kind) ?? 0) + count);
+
+    const worth = valuesOf(current.coins, book);
+    const coins: Purse = {};
+    for (const [id, value] of valuesOf(npc.coins, book)) {
+      const own = Object.entries(npc.coins).filter(([key]) => splitCoinKey(key)?.currencyId === id);
+      const there = Object.entries(current.coins).filter(([key]) => splitCoinKey(key)?.currencyId === id);
+      // Changed into other coins they are still there
+      Object.assign(coins, Object.fromEntries(own.every(([key, count]) => (current.coins[key] ?? 0) >= count) ? own : there));
+      const gone = value - (worth.get(id) ?? 0);
+      if (gone > 0) goneCoins.set(id, (goneCoins.get(id) ?? 0) + gone);
+    }
+    return { npcId: npc.npcId, items, coins };
+  });
+
+  const [goes, goesValue, offeredValue] = [counted(given.items), valuesOf(given.coins, book), valuesOf(offered.coins, book)];
+  const lost = new Map(goneItems);
+  const offeredItems = offered.items.flatMap((item) => {
+    const less = Math.min(item.quantity, lost.get(kindOf(item)) ?? 0);
+    lost.set(kindOf(item), (lost.get(kindOf(item)) ?? 0) - less);
+    return item.quantity > less ? [piecesOf(item, item.quantity - less)] : [];
+  });
+  const there = counted(offeredItems);
+  const named = new Map(given.items.map((item) => [kindOf(item), item]));
+  const items = [...goneItems.keys()].flatMap((kind) => {
+    const [item, over] = [named.get(kind), (goes.get(kind) ?? 0) - (there.get(kind) ?? 0)];
+    return item && over > 0 ? [piecesOf(item, over)] : [];
+  });
+
+  let offeredCoins = offered.coins;
+  const coins: Purse = {};
+  for (const [id, gone] of goneCoins) {
+    const currency = currencyOf(book, id);
+    if (!currency) continue;
+    const left = Math.max(0, (offeredValue.get(id) ?? 0) - gone);
+    offeredCoins = { ...Object.fromEntries(Object.entries(offeredCoins).filter(([key]) => splitCoinKey(key)?.currencyId !== id)), ...largestCoins(left, currency) };
+    const over = (goesValue.get(id) ?? 0) - left;
+    if (over <= 0) continue;
+    // In the coins that are handed out, where they fit
+    const named = takeFromPurse(given.coins, largestCoins(over, currency), book) ?? {};
+    Object.assign(coins, Object.values(named).every((count) => count < 0) ? Object.fromEntries(Object.entries(named).map(([key, count]) => [key, -count])) : largestCoins(over, currency));
+  }
+  return { held, offered: { items: offeredItems, coins: offeredCoins }, missing: { items, coins } };
+}
