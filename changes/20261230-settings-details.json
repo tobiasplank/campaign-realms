@@ -1,4 +1,4 @@
 {
   "parts": { "accounts": "patch", "journal": "patch", "design-system": "patch" },
-  "summary": "Keep a waiting mail address on the profile after a reload, note connected providers in the history and read it well on phones, and say recovery codes everywhere"
+  "summary": "Keep a waiting mail address on the profile and let another one replace it, note connected providers in the history and show the time of day there, and say recovery codes everywhere"
 }

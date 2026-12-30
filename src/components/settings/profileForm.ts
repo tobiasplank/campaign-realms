@@ -92,6 +92,16 @@ export function setupProfileForm(): void {
     });
   });
 
+  document.getElementById('profile-other')?.addEventListener('click', () => {
+    form.hidden = false;
+    if (back) back.hidden = true;
+    // Saving is the form's button again
+    document.getElementById('profile-again')?.classList.replace('realm-btn--primary', 'realm-btn--ghost');
+    const email = field('email');
+    email?.focus();
+    email?.select();
+  });
+
   document.getElementById('profile-again')?.addEventListener('click', (event) => {
     void run(event.currentTarget as HTMLElement, 'profile-pending-alert', async () => {
       const asked = againField?.hidden === false;

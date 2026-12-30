@@ -32,6 +32,8 @@ export const texts: typeof english = {
         current: "Bisherige Adresse, gilt noch",
         next: "Neue Adresse, gilt noch nicht",
         again: "Links erneut senden",
+        passwordHint: "Nur nötig, um die Links erneut zu senden.",
+        other: "Andere Adresse eingeben",
         sending: "Wird gesendet …",
         sent: "Die Links sind noch einmal unterwegs.",
         back: "Zurück zum Profil",

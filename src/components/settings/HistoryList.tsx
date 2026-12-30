@@ -6,7 +6,7 @@ import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/settings';
 import type { AccountEventKind } from '../../lib/auth/accountEvents';
 import type { HistoryEntry } from '../../lib/auth/historyWords';
-import { dayWords, momentWords } from '../../lib/ui/when';
+import { dayTimeWords, momentWords } from '../../lib/ui/when';
 
 const ICONS: Record<AccountEventKind, IconName> = {
   newDevice: 'user',
@@ -28,7 +28,7 @@ interface HistoryListProps {
   lang: Locale;
   entries: readonly HistoryEntry[];
   now: string;
-  /** With the time of day */
+  /** Every day as a date */
   full?: boolean;
   /** Where all of them are */
   allHref?: string;
@@ -46,7 +46,7 @@ export default function HistoryList({ lang, entries, now, full = false, allHref 
             <span className="realm-settings-rows__detail">{where}</span>
           </span>
           <span className="realm-settings-rows__end">
-            <When at={at} now={now} words={(date, today, zone) => (full ? momentWords(date, lang, zone) : dayWords(date, today, lang, zone))} />
+            <When at={at} now={now} words={(date, today, zone) => (full ? momentWords(date, lang, zone) : dayTimeWords(date, today, lang, zone))} />
           </span>
         </li>
       ))}

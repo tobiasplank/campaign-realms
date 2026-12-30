@@ -30,6 +30,8 @@ export const texts = {
         current: "Address until now, still counts",
         next: "New address, doesn't count yet",
         again: "Send the links again",
+        passwordHint: "Only needed to send the links again.",
+        other: "Enter another address",
         sending: "Sending…",
         sent: "The links are on their way again.",
         back: "Back to the profile",

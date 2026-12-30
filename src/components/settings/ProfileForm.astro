@@ -2,7 +2,8 @@
 /**
  * Name, username and mail address (api/user/profile.ts). A new address asks
  * for the password and counts once both links are opened: until then the page
- * says so in place of the form, after a reload below it.
+ * says so in place of the form, after a reload below it. Another address
+ * replaces the waiting one, whose links then no longer count.
  */
 import Alert from '../base/Alert.astro';
 import Button from '../base/Button.astro';
@@ -53,11 +54,12 @@ const texts = messagesAttribute({ ...settings.profile.errors, saved: settings.pr
     </li>
   </ul>
   <div id="profile-again-field" class="mt-4" hidden={!pendingEmail}>
-    <Input id="profile-again-password" name="againPassword" type="password" label={t('settings.profile.password')} hint={t('settings.profile.passwordHint')} autocomplete="current-password" />
+    <Input id="profile-again-password" name="againPassword" type="password" label={t('settings.profile.password')} hint={t('settings.profile.pending.passwordHint')} autocomplete="current-password" />
   </div>
   <Alert id="profile-pending-alert" class="mt-4" hidden />
   <div class="realm-settings__ways">
     <Button id="profile-again" variant={pendingEmail ? 'ghost' : 'primary'} loadingLabel={t('settings.profile.pending.sending')}>{t('settings.profile.pending.again')}</Button>
+    <Button id="profile-other" variant="ghost">{t('settings.profile.pending.other')}</Button>
     <a id="profile-back" href="/settings/profile" class="realm-btn realm-btn--ghost" hidden={!!pendingEmail}>{t('settings.profile.pending.back')}</a>
   </div>
 </section>
