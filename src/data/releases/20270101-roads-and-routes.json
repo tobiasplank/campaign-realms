@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "maps",
+  "title": {
+    "de": "Wege und Routen auf Karten",
+    "en": "Roads and routes on maps"
+  },
+  "points": [
+    {
+      "de": "Auf einer Karte findest du unter „Wege“ jetzt „Route planen“. Du wählst Start und Ziel und siehst, wie weit es ist und wie viele Tage ihr unterwegs seid.",
+      "en": "On a map you now find “Plan a route” under “Roads”. You choose start and destination and see how far it is and how many days you travel."
+    },
+    {
+      "de": "Als DM zeichnest du unter „Wege“ Straßen, Pfade, Flüsse und Seewege ein. Straßen und Flüsse aus einer selbst gezeichneten Karte sind schon da.",
+      "en": "As a DM you draw roads, paths, rivers and sea routes under “Roads”. Roads and rivers of a map you drew yourself are already there."
+    },
+    {
+      "de": "Ihr könnt zu Fuß, mit Pferd oder Wagen, mit Schiffen oder mit dem Luftschiff reisen. Die Zeiten richten sich nach dem Reisemittel und dem Gelände.",
+      "en": "You can travel on foot, by horse or wagon, by ship or by airship. The times depend on the means of travel and the terrain."
+    },
+    {
+      "de": "Als DM kannst du eigene Reisemittel anlegen, zum Beispiel einen Greif, und entscheiden, ob Spieler sie auswählen können.",
+      "en": "As a DM you can add your own means of travel, for example a griffon, and decide whether players can choose them."
+    }
+  ],
+  "details": {
+    "de": "Damit die App Zeiten berechnen kann, braucht die Karte einen Maßstab. Du legst ihn als DM unter „Karte“ bei „Raster und Maßstab“ fest.\n\nZeichnest du eine Karte selbst, wählst du beim Zeichnen einer Straße oder eines Flusses vorher mit „Für Reisen nutzen“, ob man darauf reisen kann. Bei Stadtplänen ist das zunächst ausgeschaltet.\n\nEinen Weg kannst du nur für DMs sichtbar machen. Spieler sehen ihn dann auch beim Planen nicht. Ist er auf dem Bild gemalt, bleibt er dort zu sehen.\n\nEigene Reisemittel legst du beim Planen einer Route unter „Unterwegs“ an. Du gibst an, ob es an Land, auf dem Wasser oder durch die Luft geht, wie schnell es ist und wie viele Stunden am Tag es unterwegs ist. Sie gelten für alle Karten der Kampagne und sind als Homebrew gekennzeichnet. Eine geplante Route siehst nur du, sie wird nicht gespeichert.",
+    "en": "The app needs a scale on the map to work out times. As a DM you set it under “Map” in “Grid and scale”.\n\nIf you draw a map yourself, you choose with “Use for travelling” before you draw a road or a river whether people can travel on it. For town maps this is switched off at first.\n\nYou can make a road visible only for DMs. Players then don't see it while planning either. If it is painted in the picture, it stays visible there.\n\nYou add your own means of travel while planning a route under “Travelling”. You say whether it goes over land, on water or through the air, how fast it is and how many hours a day it travels. They count for all maps of the campaign and are marked as homebrew. Only you see a route you plan, it is not saved."
+  },
+  "image": {
+    "en": "/releases/20270101-roads-and-routes/route-en.webp",
+    "de": "/releases/20270101-roads-and-routes/route-de.webp"
+  },
+  "alt": {
+    "de": "Eine Küstenkarte mit einer roten Route von Salzhafen über Grauhafen nach Hohenfels, daneben Entfernung, Dauer und das Reisemittel „Zu Fuß“",
+    "en": "A map of a coast with a red route from Salzhafen through Grauhafen to Hohenfels, next to it distance, duration and the means of travel “On foot”"
+  }
+}

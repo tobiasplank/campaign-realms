@@ -17,7 +17,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import { unitSystemFor } from '../../../lib/ui/units';
 import { MapPanel } from '../MapPage';
-import { milesText } from './roadTexts';
+import { dayText } from './roadTexts';
 import type { MeansOfCampaign } from './useMeans';
 
 interface MeansFormProps {
@@ -89,7 +89,7 @@ export default function MeansForm({ lang, own, stored, onDone, onClose }: MeansF
         </div>
         {fits && (
           <p className="text-fg-secondary" role="status">
-            {formatMessage(t.perDay, { length: milesText(speed * hours, lang) })}
+            {formatMessage(t.perDay, { length: dayText(speed * hours, lang) })}
           </p>
         )}
         <div className="realm-surface realm-list-rule px-4">

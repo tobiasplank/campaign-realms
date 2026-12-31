@@ -203,7 +203,7 @@ export default function RoutePanel({ lang, roads: tool, own: ownMeans, scale, on
               {t.means}
             </p>
             <div className="realm-surface px-4">
-              <MapRow icon="footprints" title={typeof means === 'string' ? t.meansOf[means] : formatMessage(t.homebrew, { name: means.name })} line={meansDetail(means, trip.pace, lang)} onClick={() => setMode({ kind: 'plan', picking: null, page: 'means' })} />
+              <MapRow icon={flies(means) ? mapIcon('bird') : floats(means) ? mapIcon('waves') : 'footprints'} title={typeof means === 'string' ? t.meansOf[means] : formatMessage(t.homebrew, { name: means.name })} line={meansDetail(means, trip.pace, lang)} onClick={() => setMode({ kind: 'plan', picking: null, page: 'means' })} />
             </div>
             {meansHint && <p className="text-2xs text-fg-muted">{meansHint}</p>}
           </div>

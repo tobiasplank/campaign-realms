@@ -1,4 +1,5 @@
 /** The column of the tool "Roads" (plan 10): the list, one road, or a route. Loaded when it is opened. */
+import { useLayoutEffect, useRef } from 'react';
 import type { Locale } from '../../../i18n';
 import type { MapScale } from '../../../lib/maps/network/route';
 import type { MapAccess } from '../OpenMapPage';
@@ -29,9 +30,16 @@ export default function RoadsSide({ lang, access, roads, scale, drawn, busy, onS
   const stored = own.all.find(({ means }) => means.id === edited);
   const id = mode?.kind === 'road' || mode?.kind === 'course' ? mode.id : null;
   const line = id === null ? undefined : roads.roads.lines.find((one) => one.id === id);
+  // Each of them begins at its top; on phones the sheet would stay where the last one was left. Before a route scrolls to its answer.
+  const root = useRef<HTMLDivElement>(null);
+  const shown = `${mode?.kind} ${id} ${JSON.stringify(page)}`;
+  useLayoutEffect(() => {
+    // In braces: newer browsers answer a scroll with a promise, which React would call as its clean-up
+    root.current?.closest('[data-map-side]')?.scrollTo(0, 0);
+  }, [shown]);
   return (
     // While a road is set point by point the column only shows where it leads back to
-    <div inert={roads.busy}>
+    <div ref={root} inert={roads.busy}>
       {page && (edited === null || stored) ? (
         <MeansForm
           key={edited}

@@ -26,10 +26,13 @@ export function timeText(time: number, lang: Locale): string {
   return formatMessage(whole === 0 ? minutes : rest === 0 ? hours : hoursMinutes, { hours: number.format(whole), minutes: rest });
 }
 
+/** The way of a whole day, which nobody counts to the hundred metres */
+export const dayText = (miles: number, lang: Locale): string => (miles < 10 ? milesText(miles, lang) : formatLength(miles, { value: 1, unit: 'mi' }, lang, 0));
+
 /** How far somebody comes with it; `pace` counts for those who walk or ride */
 export function meansDetail(means: Means, pace: Pace, lang: Locale): string {
   const t = getTranslations(lang).mapRoads.route;
-  if (typeof means !== 'string') return formatMessage(t.ownDetail[means.way], { length: milesText(means.speed * means.hours, lang) });
+  if (typeof means !== 'string') return formatMessage(t.ownDetail[means.way], { length: dayText(means.speed * means.hours, lang) });
   const vessel = vesselOf(means);
-  return vessel ? formatMessage(t.perHour, { length: milesText(VESSEL_SPEED[vessel], lang) }) : formatMessage(t.perDay, { length: milesText(PACE_RULES[pace].milesPerDay, lang) });
+  return vessel ? formatMessage(t.perHour, { length: milesText(VESSEL_SPEED[vessel], lang) }) : formatMessage(t.perDay, { length: dayText(PACE_RULES[pace].milesPerDay, lang) });
 }
