@@ -48,7 +48,7 @@ export default function PartyPictureField({ value, onChange, disabled, dictionar
   return (
     <div className="space-y-2">
       <div>
-        <span className="block text-sm font-medium text-fg">{t.picture}</span>
+        <span className="realm-field-label">{t.picture}</span>
         <p className="text-2xs text-fg-muted">{t.pictureHint}</p>
       </div>
       {url && (
@@ -56,7 +56,7 @@ export default function PartyPictureField({ value, onChange, disabled, dictionar
       )}
       <div className="flex flex-wrap gap-2">
         <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" tabIndex={-1} aria-hidden="true" onChange={(event) => void choose(event.target.files?.[0])} />
-        <Button variant="secondary" size="sm" icon="image" disabled={disabled} onClick={() => input.current?.click()}>
+        <Button variant="ghost" size="sm" icon="image" disabled={disabled} onClick={() => input.current?.click()}>
           {has ? t.pictureReplace : t.pictureAdd}
         </Button>
         {has && (

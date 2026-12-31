@@ -12,6 +12,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import { showFailure, showToast } from '../../../lib/ui/toast';
 import { CrownAnswerDialog } from './CrownAnswer';
 import { CrownMark, type CrownKind } from './CrownTag';
+import '../../../styles/party.css';
 
 interface CrownNoticeProps {
   campaignId: string;
@@ -64,21 +65,21 @@ export default function CrownNotice({ campaignId, campaignTitle, userId, crowns,
       <div className="max-w-xs space-y-1">
         <div className="flex gap-1" aria-hidden="true">
           {Array.from({ length: of }, (_, index) => (
-            <span key={index} className={`h-1 flex-1 rounded-full ${index < day ? 'bg-gold' : 'bg-line'}`} />
+            <span key={index} className={`h-1 flex-1 ${index < day ? 'bg-gold' : 'bg-line'}`} />
           ))}
         </div>
-        <p className="text-2xs text-fg-muted">{formatMessage(t.day, { day, of })}</p>
+        <p className="text-2xs text-fg-secondary">{formatMessage(t.day, { day, of })}</p>
       </div>
     );
     if (answer) {
       action = (
-        <Button size="sm" variant="primary" icon="crown" onClick={() => setAnswering(true)}>
+        <Button variant="primary" onClick={() => setAnswering(true)}>
           {t.answer}
         </Button>
       );
     } else if (mine) {
       action = (
-        <Button size="sm" variant="secondary" busy={busy} onClick={() => void run(() => endCrownRequest(campaignId), t.withdrawn)}>
+        <Button size="sm" variant="ghost" busy={busy} onClick={() => void run(() => endCrownRequest(campaignId), t.withdrawn)}>
           {t.withdraw}
         </Button>
       );
@@ -90,7 +91,7 @@ export default function CrownNotice({ campaignId, campaignTitle, userId, crowns,
     text = !notice.ask ? formatMessage(t.silverWaits, { deputy: nameOf(crowns.deputyId ?? '') }) : formatMessage(notice.by === 'deputy' ? t.askSilver : t.askGold, values);
     if (notice.ask) {
       action = (
-        <Button size="sm" variant="primary" icon="crown" busy={busy} onClick={() => void run(() => requestCrown(campaignId), formatMessage(t.asked, { name: owner }))}>
+        <Button variant="primary" busy={busy} onClick={() => void run(() => requestCrown(campaignId), formatMessage(t.asked, { name: owner }))}>
           {notice.by === 'deputy' ? t.takeOver : t.ask}
         </Button>
       );
@@ -98,12 +99,12 @@ export default function CrownNotice({ campaignId, campaignTitle, userId, crowns,
   }
 
   return (
-    <section className="flex gap-3 rounded-xl border border-line-gold bg-surface p-4" aria-label={title}>
+    <section className="realm-crown-notice" aria-label={title}>
       <CrownMark kind={kind} className="mt-0.5 text-xl" />
       <div className="min-w-0 space-y-3">
         <div className="space-y-1">
-          <h3 className="font-serif text-base font-bold text-heading">{title}</h3>
-          <p className="max-w-2xl text-sm text-fg-secondary">{text}</p>
+          <h2 className="text-base font-semibold">{title}</h2>
+          <p className="max-w-2xl text-sm">{text}</p>
         </div>
         {progress}
         {action}

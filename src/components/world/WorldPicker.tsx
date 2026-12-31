@@ -90,31 +90,25 @@ interface WorldPickerProps {
   create?: { campaignId: string; keys: CampaignKeys; identity: Identity; onCreated: () => Promise<void> };
 }
 
-export default function WorldPicker(props: WorldPickerProps) {
+/** The places to choose from: a search, the register as a list, and for DM roles a new one */
+export function WorldChoice(props: Omit<WorldPickerProps, 'label'>) {
   const { labels, graph } = props;
-  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
 
   const results = useMemo(() => (graph && query.trim() ? searchWorld(graph, query, props.kind) : []), [graph, query, props.kind]);
   const tree = useMemo(() => (graph ? worldTree(graph, props.kind) : []), [graph, props.kind]);
 
-  const choose = (id: string | null) => {
-    props.onChange(id);
-    setOpen(false);
-    setQuery('');
-  };
-
   const row = (id: string, title: string, depth: number) => (
     <li key={id}>
       <button
         type="button"
-        className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-surface-hover ${props.value === id ? 'text-accent' : 'text-fg'}`}
+        className={`flex min-h-11 w-full items-center gap-2 px-2 text-left hover:text-accent ${props.value === id ? 'text-accent' : 'text-fg'}`}
         style={{ paddingLeft: `${0.5 + depth * 1.25}rem` }}
-        onClick={() => choose(id)}
+        onClick={() => props.onChange(id)}
       >
-        <Icon name={props.value === id ? 'check' : 'map-pin'} className="text-fg-muted" />
-        <span className="truncate">{title}</span>
+        <Icon name={props.value === id ? 'check' : 'map-pin'} className="shrink-0 text-fg-muted" />
+        <span className="min-w-0 break-words">{title}</span>
       </button>
     </li>
   );
@@ -122,8 +116,54 @@ export default function WorldPicker(props: WorldPickerProps) {
     nodes.flatMap((node) => [row(node.node.id, node.node.payload.title, depth), ...renderTree(node.children, depth + 1)]);
 
   return (
+    <div className="space-y-2">
+      <SearchField label={labels.search} value={query} onChange={setQuery} placeholder={labels.searchShort} clearLabel={labels.clearSearch} hideLabel />
+      {!graph ? (
+        <p className="text-xs text-fg-muted">{labels.loading}</p>
+      ) : (
+        <ul className="max-h-64 overflow-y-auto">
+          {query.trim() ? results.map((item) => row(item.id, worldPath(graph, item.id).map((node) => node.payload.title).join(' › '), 0)) : renderTree(tree, 0)}
+        </ul>
+      )}
+      {graph && (query.trim() ? results.length === 0 : tree.length === 0) && <p className="text-xs text-fg-muted">{labels.empty}</p>}
+      {props.create && !creating && (
+        <Button size="sm" variant="ghost" icon="plus" onClick={() => setCreating(true)}>
+          {props.value ? labels.createHere : labels.create}
+        </Button>
+      )}
+      {props.create && creating && (
+        <CreateNode
+          labels={labels}
+          types={props.types}
+          kind={props.kind}
+          parentId={props.value}
+          graph={graph}
+          initialTitle={query}
+          onCancel={() => setCreating(false)}
+          onCreate={async (input) => {
+            const id = await createWorldNode({ campaignId: props.create!.campaignId, ...input }, props.create!.keys, props.create!.identity);
+            await props.create!.onCreated();
+            setCreating(false);
+            props.onChange(id);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+export default function WorldPicker({ label, ...props }: WorldPickerProps) {
+  const { labels, graph } = props;
+  const [open, setOpen] = useState(false);
+
+  const choose = (id: string | null) => {
+    props.onChange(id);
+    setOpen(false);
+  };
+
+  return (
     <div className="space-y-1.5">
-      <span className="block text-sm font-medium text-fg">{props.label}</span>
+      <span className="block text-sm font-medium text-fg">{label}</span>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="realm-input flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
           <Icon name="map-pin" className="text-fg-muted" />
@@ -136,38 +176,8 @@ export default function WorldPicker(props: WorldPickerProps) {
         )}
       </div>
       {open && (
-        <div className="space-y-2 rounded-lg border border-line bg-surface-sunken p-3">
-          <SearchField label={labels.search} value={query} onChange={setQuery} placeholder={labels.search} clearLabel={labels.clearSearch} hideLabel />
-          {!graph ? (
-            <p className="text-xs text-fg-muted">{labels.loading}</p>
-          ) : (
-            <ul className="max-h-64 overflow-y-auto">
-              {query.trim() ? results.map((item) => row(item.id, worldPath(graph, item.id).map((node) => node.payload.title).join(' › '), 0)) : renderTree(tree, 0)}
-            </ul>
-          )}
-          {graph && (query.trim() ? results.length === 0 : tree.length === 0) && <p className="text-xs text-fg-muted">{labels.empty}</p>}
-          {props.create && !creating && (
-            <Button size="sm" variant="ghost" icon="plus" onClick={() => setCreating(true)}>
-              {props.value ? labels.createHere : labels.create}
-            </Button>
-          )}
-          {props.create && creating && (
-            <CreateNode
-              labels={labels}
-              types={props.types}
-              kind={props.kind}
-              parentId={props.value}
-              graph={graph}
-              initialTitle={query}
-              onCancel={() => setCreating(false)}
-              onCreate={async (input) => {
-                const id = await createWorldNode({ campaignId: props.create!.campaignId, ...input }, props.create!.keys, props.create!.identity);
-                await props.create!.onCreated();
-                setCreating(false);
-                choose(id);
-              }}
-            />
-          )}
+        <div className="realm-surface p-3">
+          <WorldChoice {...props} onChange={choose} />
         </div>
       )}
     </div>

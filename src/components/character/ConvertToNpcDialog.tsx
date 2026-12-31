@@ -10,6 +10,7 @@ import Button from '../base/Button';
 import Dialog from '../base/Dialog';
 import Icon, { type IconName } from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
 import '../../i18n/parts/toNpc';
 import type { Identity } from '../../lib/crypto/identity';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
@@ -128,17 +129,8 @@ export default function ConvertToNpcDialog({ target, onClose, identity, campaign
       title={formatMessage(t.title, { character: target?.name ?? '' })}
       description={t.text}
       onClose={close}
-      closeLabel={t.cancel}
-      footer={
-        <>
-          <Button variant="ghost" size="sm" onClick={close} disabled={busy}>
-            {t.cancel}
-          </Button>
-          <Button variant="primary" size="sm" icon="user" busy={busy} disabled={busy || check.state !== 'free'} onClick={() => void confirm()}>
-            {t.confirm}
-          </Button>
-        </>
-      }
+      closeLabel={dictionary.ui.close}
+      size="sm"
     >
       {check.state === 'loading' && <Icon name="loader" className="animate-spin text-fg-faint" />}
       {check.state === 'failed' && <Alert tone="danger">{check.text}</Alert>}
@@ -166,6 +158,16 @@ export default function ConvertToNpcDialog({ target, onClose, identity, campaign
           {error && <Alert tone="danger">{error}</Alert>}
         </div>
       )}
+      <div className="flex flex-col items-center gap-1 pt-5 pb-3">
+        {(check.state === 'free' || check.state === 'loading') && (
+          <Button variant="primary" className="w-full max-w-80" busy={busy} disabled={busy || check.state !== 'free'} onClick={() => void confirm()}>
+            {t.confirm}
+          </Button>
+        )}
+        <Button variant="ghost" onClick={close} disabled={busy}>
+          {t.cancel}
+        </Button>
+      </div>
     </Dialog>
   );
 }

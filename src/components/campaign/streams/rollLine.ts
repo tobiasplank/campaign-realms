@@ -8,7 +8,7 @@ import '../../../i18n/parts/rollStream';
 import '../../../i18n/parts/characters';
 import { rollTotal, type StreamRoll } from '../../../lib/campaign/rollStream';
 import { formatMessage } from '../../../lib/ui/format';
-import { localDice } from '../../../lib/play/dice';
+import { formatModifier, localDice, parseDice } from '../../../lib/play/dice';
 
 /** What the entry is about: the wizard occasion, the sheet's label or the cast spell */
 export function occasionText(roll: StreamRoll, t: TranslationDictionary['rollStream']): string {
@@ -78,6 +78,12 @@ function droppedIndex(dice: readonly number[], drop: 'lowest' | 'highest'): numb
   return index;
 }
 
+/** The bonus of a roll whose formula names only the dice, so that dice and result add up for the reader */
+function missingBonus(roll: StreamRoll): string {
+  const dice = parseDice(roll.formula);
+  return roll.modifier && dice?.modifier === 0 ? formatModifier(roll.modifier) : '';
+}
+
 export function rollView(roll: StreamRoll, dictionary: TranslationDictionary): RollView {
   const labels = dictionary.characters.rolls;
   const title = occasionText(roll, dictionary.rollStream);
@@ -95,12 +101,13 @@ export function rollView(roll: StreamRoll, dictionary: TranslationDictionary): R
   }
   const group = roll.groups[0] ?? [];
   if (occasion.kind === 'sheet') {
+    const bonus = missingBonus(roll);
     const twoD20 = roll.formula.startsWith('1d20') && group.length === 2 && roll.mode !== undefined;
     const drop = twoD20 ? droppedIndex(group, roll.mode === 'advantage' ? 'lowest' : 'highest') : -1;
     return {
       ...base,
       marks: [roll.mode ? labels[roll.mode] : null, roll.natural ? labels[roll.natural] : null].filter((mark): mark is string => Boolean(mark)),
-      formula,
+      formula: formula + bonus,
       dice: group.map((value, index) => ({ value, dropped: index === drop })),
       result: String(rollTotal(roll)),
       natural: roll.natural ?? null,

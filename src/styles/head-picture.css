@@ -24,6 +24,12 @@
   opacity: var(--realm-head-strength, 1);
 }
 
+/* A place by day and by night: one painting for each mode */
+:root[data-mode="light"] .realm-head-picture [data-art-mode="dark"],
+:root:not([data-mode="light"]) .realm-head-picture [data-art-mode="light"] {
+  display: none;
+}
+
 /* By day dark script loses more to the painting than light script does at night */
 :root[data-mode="light"] .realm-head-picture img {
   opacity: var(--realm-head-strength, 0.85);
@@ -90,6 +96,12 @@
 
   .realm-head-picture img {
     object-position: 50% 45%;
+  }
+
+  /* The camp by night: its fire burns in the left half, where the title stands. It moves right of it, the wood behind the title fades */
+  .realm-head-picture[data-tall] [data-art-mode="dark"] img {
+    margin-left: 24%;
+    mask: linear-gradient(90deg, transparent, #000 22%);
   }
 
   /* The menu and the row above the content read upon the veil, down there from 14rem on.

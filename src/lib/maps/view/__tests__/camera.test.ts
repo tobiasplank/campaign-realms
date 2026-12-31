@@ -116,9 +116,15 @@ describe('camera', () => {
 
     it('starts at a point at the top, large enough to read', () => {
       const start = startView(tree, { ...screen, rim: 40 });
-      expect(start.scale).toBe(0.75);
+      expect(start.scale).toBe(0.9);
       close(toScreen(start, { x: 1500, y: 0 }), { x: 500, y: 40 });
       expect(startView({ ...tree, width: 900, height: 700, opensAt: { x: 450, y: 0 } }, screen).scale).toBe(1);
+    });
+
+    it('starts as large as the width allows, however far it reaches down', () => {
+      const tall = { width: 800, height: 5000, scaleMax: 1.5, fitMax: 1.25, opensAt: { x: 400, y: 0 } };
+      expect(startView(tall, screen).scale).toBe(1.25);
+      expect(startView({ ...tall, width: 960 }, screen).scale).toBeCloseTo(screen.width / 960);
     });
 
     it('comes nearer to a card shown too small to read', () => {

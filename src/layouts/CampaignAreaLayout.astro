@@ -17,14 +17,16 @@ interface Props {
   /** Name of the area for the browser tab */
   title: string;
   current?: CampaignArea;
+  /** See CampaignWorkspaceLayout */
+  countsItself?: boolean;
   /** 'wide' for tables and editors; 'default' for reading width; 'stage' for the running fight (full width, little padding) */
   width?: 'default' | 'wide' | 'stage';
 }
 
-const { campaign, userRole, locale, title, current, width = 'default' } = Astro.props;
+const { campaign, userRole, locale, title, current, countsItself, width = 'default' } = Astro.props;
 ---
 
-<CampaignWorkspaceLayout campaign={campaign} userRole={userRole} locale={locale} current={current} pageTitle={title} sidebarCollapsed>
+<CampaignWorkspaceLayout campaign={campaign} userRole={userRole} locale={locale} current={current} pageTitle={title} countsItself={countsItself} sidebarCollapsed>
   <!-- relative: absolutely positioned content (hidden inputs, popovers) stays in this scroll area -->
   <div class="relative isolate h-full w-full overflow-y-auto select-text">
     <div data-area-width={width} class:list={['mx-auto w-full', width === 'stage' ? 'px-3 py-3 sm:px-4 sm:py-4' : 'px-5 sm:px-6 lg:px-12 py-6 sm:py-8', width === 'wide' ? 'max-w-360' : width === 'stage' ? 'max-w-none' : 'max-w-5xl']}>

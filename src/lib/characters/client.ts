@@ -541,6 +541,6 @@ export function fetchCampaignCharacterLists(campaignId: string): Promise<Campaig
   return request(
     `/api/campaigns/${campaignId}/characters`,
     { method: 'GET' },
-    looseObject({ own: arr(characterRecordWire), ownApprovals: record(arr(approvalRecordWire)), others: arr(campaignCharacterRecordWire) }, { approvalsUnread: trueWire }),
+    looseObject({ own: arr(characterRecordWire), ownApprovals: record(arr(approvalRecordWire)), others: arr(campaignCharacterRecordWire) }, { approvalsUnread: trueWire, untouched: arr(str) }),
   );
 }

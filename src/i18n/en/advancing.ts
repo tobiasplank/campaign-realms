@@ -29,7 +29,7 @@ export const texts = {
     rollAgain: "Roll again",
     rollsNeeded: "Roll the dice to see the new scores.",
     openTitle: "Something is still open afterwards",
-    openChoices: "You make these choices in the character wizard next:",
+    openChoices: "You make these choices next, while editing:",
     copy: "Keep the original as a copy",
     copyHint: "Outside the campaign",
     checkpoint: "A checkpoint is made first.",

@@ -8,13 +8,14 @@ import Action from '../../../components/base/Action.astro';
 import CampaignWorkspaceLayout from '../../../layouts/CampaignWorkspaceLayout.astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import { resolveLocale } from '../../../i18n';
-import { canBringCharacters, canManageCampaign, isCampaignDm } from '../../../lib/rbac';
+import { canBringCharacters, canManageCampaign, hasCampaignRight, isCampaignDm } from '../../../lib/rbac';
 import CampaignBanner from '../../../components/campaign/workspace/CampaignBanner.astro';
 import { campaignBanner } from '../../../lib/art';
 import CampaignKeyStatus from '../../../components/campaign/workspace/CampaignKeyStatus';
 import CampaignStreams from '../../../components/campaign/streams/CampaignStreams';
 import CampaignCharacters from '../../../components/campaign/workspace/CampaignCharacters';
 import CampaignNpcs from '../../../components/campaign/workspace/CampaignNpcs';
+import SessionToday from '../../../components/campaign/dashboard/SessionToday';
 import CampaignDashboard from '../../../components/campaign/dashboard/CampaignDashboard';
 import { AssistantCard } from '../../../components/campaign/assistant/AssistantParts';
 import Unread from '../../../components/base/Unread.astro';
@@ -27,9 +28,10 @@ import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
 import { toCampaign } from '../../../lib/campaign/campaign';
 import { campaignRoleOf } from '../../../lib/campaign/roles';
 import { parseCampaignModules } from '../../../lib/campaign/modules';
+import { areaPath } from '../../../lib/campaign/navigation';
 import { parseCharacterRules } from '../../../lib/campaign/rules';
 import type { CampaignRole } from '../../../types/database.types';
-import '../../../styles/campaign.css';
+import '../../../styles/dashboard.css';
 const { t } = Astro.locals;
 
 // Browser URLs use the compact public_id; the UUID stays internal.
@@ -66,8 +68,8 @@ if (!campaign) {
 }
 
 const campaignId = campaign.id;
-const codexOn = parseCampaignModules(campaign.modules).codex;
-const encountersOn = parseCampaignModules(campaign.modules).encounters;
+const modules = parseCampaignModules(campaign.modules);
+const { codex: codexOn, encounters: encountersOn } = modules;
 
 // Retrieve User Role in this Campaign
 const { data: member, error: memberError } = await db
@@ -97,6 +99,8 @@ const isDm = isCampaignDm(userRole);
 
 // Running play session: every member sees it, DM roles start and end it
 const runningSession = await loadRunningSession(db, campaignId);
+// The painted button of DM roles leads to a fight that runs already
+const fights = isDm && encountersOn ? ((await partRead(async () => await db.from('campaign_encounters').select('id').eq('campaign_id', campaignId).eq('status', 'running').limit(1)))?.value.data?.length ?? 0) > 0 : false;
 
 // Characters of the campaign (RLS client: only readable sections). Own
 // characters come with their owner grants, the others with campaign grants.
@@ -115,7 +119,22 @@ const { members, records } = players?.value ?? nobody;
 // server renders their first state (placeholders) in their place (S3).
 const common = { lang: locale, userId: currentUser.id, campaignId, campaignPublicId: campaign.public_id, isDm };
 const dashboardProps = { ...common, codex: codexOn, encounters: encountersOn, members, records, advancement: characterRules };
-const characterProps = lists && { ...common, canBring, ...lists.value, advancement: characterRules };
+const characterProps = lists && { ...common, canBring, ...lists.value, advancement: characterRules, members, session: runningSession };
+// Places of the characters are kept for the modules that go by place
+const whereabouts = modules.quests || modules.shops;
+const todayProps = {
+  lang: locale,
+  userId: currentUser.id,
+  campaignId,
+  session: runningSession,
+  planningHref: modules.planning ? areaPath(campaign.public_id, 'planning') : undefined,
+  whereabouts,
+  calendarHref: areaPath(campaign.public_id, 'calendar'),
+};
+// What a player does first: open the sheet, finish the draft or get a character
+const playable = lists?.value.own.filter((record) => record.reserveCampaignId !== campaignId) ?? [];
+const first = playable.find((record) => record.status === 'complete') ?? playable[0];
+const ownStart = isDm || !canBring || isAdmin || !lists ? undefined : first ? { kind: first.status === 'complete' ? ('sheet' as const) : ('draft' as const), publicId: first.publicId } : { kind: 'none' as const, campaignPublicId: campaign.public_id };
 const streamProps = { lang: locale, userId: currentUser.id, campaignId, encounters: encountersOn };
 ---
 
@@ -125,80 +144,73 @@ const streamProps = { lang: locale, userId: currentUser.id, campaignId, encounte
   user={user}
   locale={locale}
   current="overview"
+  sidebarCollapsed={runningSession === null}
+  countsItself
 >
-  {/* The frames' ornaments reach past the cards; they never make the page scroll sideways */}
-  <div class="h-full w-full flex flex-col p-4 sm:p-6 overflow-hidden overflow-y-auto">
-    <!-- Banner: image strip, title, description (opens the overview) and the running session -->
-    <CampaignBanner
-      title={campaign.title}
-      description={campaign.description}
-      imageUrl={campaign.thumbnail_url ? toAssetProxyUrl(campaign.thumbnail_url) : null}
-      crop={parseImageCrops(campaign.thumbnail_crops, CAMPAIGN_IMAGE_USES).banner}
-      fallback={campaign.thumbnail_url ? null : campaignBanner(campaign.fallback_banner)}
-      isDm={isDm}
-      campaignId={campaignId}
-      runningSession={runningSession && { started_at: runningSession.startedAt, planned_end_at: runningSession.plannedEndAt }}
-      locale={locale}
-      fightHref={encountersOn ? `${campaignPath(campaign.public_id)}/fight` : undefined}
-    />
+  <div class="relative isolate h-full w-full overflow-y-auto select-text">
+    <div data-area-width="wide" class="mx-auto w-full max-w-360 px-5 pb-10 sm:px-6 lg:px-12">
+      <!-- Head: title, what is going on and the actions upon the campaign's cover -->
+      <CampaignBanner
+        title={campaign.title}
+        description={campaign.description}
+        imageUrl={campaign.thumbnail_url ? toAssetProxyUrl(campaign.thumbnail_url) : null}
+        crop={parseImageCrops(campaign.thumbnail_crops, CAMPAIGN_IMAGE_USES).banner}
+        fallback={campaign.thumbnail_url ? null : campaignBanner(campaign.fallback_banner)}
+        isDm={isDm}
+        canInvite={hasCampaignRight(userRole, 'manage_members')}
+        campaignId={campaignId}
+        userId={isAdmin ? undefined : currentUser.id}
+        runningSession={runningSession && { started_at: runningSession.startedAt, planned_end_at: runningSession.plannedEndAt }}
+        locale={locale}
+        fightHref={encountersOn ? `${campaignPath(campaign.public_id)}/fight` : undefined}
+        fights={fights}
+        encountersHref={encountersOn ? areaPath(campaign.public_id, 'encounters') : undefined}
+        own={ownStart}
+        characterIds={!whereabouts ? [] : first && !isDm ? [first.id] : records.map((record) => record.id)}
+        guest={userRole === 'guest'}
+      />
 
-    <!-- Campaign keys: created, checked and handed on in the browser -->
-    {!isAdmin && <CampaignKeyStatus client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} campaignPublicId={campaign.public_id} />}
+      <div class="space-y-4 not-empty:mb-8">
+        <!-- Campaign keys: created, checked and handed on in the browser -->
+        {!isAdmin && <CampaignKeyStatus client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} campaignPublicId={campaign.public_id} />}
 
-    <!-- Assistant: asks for the member's agreement while it is switched on (plan 20261215_plan_claude_mcp_server.md, M0) -->
-    {!isAdmin && <AssistantCard client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} members={members.map((member) => ({ id: member.id, name: member.name }))} />}
+        <!-- Assistant: asks for the member's agreement while it is switched on (plan 20261215_plan_claude_mcp_server.md, M0) -->
+        {!isAdmin && <AssistantCard client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} members={members.map((member) => ({ id: member.id, name: member.name }))} />}
 
-    <!-- Dashboard: what needs the member and what changed since the last visit -->
-    {!players && <div class="mb-6"><Unread players title={t('unread.players')} /></div>}
-    {!isAdmin && (
-      <CampaignDashboard client:only="react" {...dashboardProps}>
-        <CampaignDashboard slot="fallback" {...dashboardProps} />
-      </CampaignDashboard>
-    )}
-    {/* Also here: on slow lines the browser paints this part before the rest of the page arrived */}
-    {!isAdmin && <KeptHeights />}
+        {!players && <Unread players title={t('unread.players')} />}
+        {!characterProps && <Unread title={t('unread.campaignCharacters')} />}
+        {isAdmin && canManage && (
+          <Action href={`${campaignPath(campaign.public_id)}/settings`} variant="primary" size="sm" icon="settings" label={t('campaignWorkspace.topBar.openSettings')} />
+        )}
+      </div>
 
-    {!isAdmin && (
-      <div class="@container mb-6">
-        <div class="grid grid-cols-1 gap-6 @3xl:grid-cols-2">
-          {characterProps ? (
-            <CampaignCharacters client:only="react" {...characterProps}>
-              <CampaignCharacters slot="fallback" {...characterProps} />
-            </CampaignCharacters>
-          ) : (
-            <Unread title={t('unread.campaignCharacters')} />
-          )}
-          <div class="realm-npc-cell">
+      {!isAdmin && (
+        <div class="realm-overview" data-overview data-runs={runningSession !== null}>
+          <!-- The zones stand in the order a phone shows them; wide pages place them beside each other (dashboard.css) -->
+          <div class="realm-overview__zones">
+            {characterProps && (
+              <CampaignCharacters client:only="react" {...characterProps}>
+                <CampaignCharacters slot="fallback" {...characterProps} />
+              </CampaignCharacters>
+            )}
+            <CampaignDashboard client:only="react" {...dashboardProps}>
+              <CampaignDashboard slot="fallback" {...dashboardProps} />
+            </CampaignDashboard>
+            {/* Also here: on slow lines the browser paints this part before the rest of the page arrived */}
+            <KeptHeights />
+            {isDm && <SessionToday client:only="react" {...todayProps} />}
+            <CampaignStreams client:only="react" {...streamProps}>
+              <CampaignStreams slot="fallback" {...streamProps} />
+            </CampaignStreams>
             <CampaignNpcs client:only="react" {...common}>
               <CampaignNpcs slot="fallback" {...common} />
             </CampaignNpcs>
           </div>
         </div>
-      </div>
-    )}
+      )}
 
-    <!-- Streams side by side: chat, dice stream, running encounter; "See all" opens the cockpit -->
-    {!isAdmin && (
-      <CampaignStreams client:only="react" {...streamProps}>
-        <CampaignStreams slot="fallback" {...streamProps} />
-      </CampaignStreams>
-    )}
-
-    <!-- Placeholders take the heights of the last visit before the first paint -->
-    <KeptHeights />
-
-    <!-- Key fingerprints: compare once to rule out swapped keys (phase 12) -->
-
-    {isAdmin && canManage && (
-      <div class="flex items-center gap-3">
-        <Action
-          href={`${campaignPath(campaign.public_id)}/settings`}
-          variant="primary"
-          size="sm"
-          icon="settings"
-          label={t('campaignWorkspace.topBar.openSettings')}
-        />
-      </div>
-    )}
+      <!-- Placeholders take the heights of the last visit before the first paint -->
+      <KeptHeights />
+    </div>
   </div>
 </CampaignWorkspaceLayout>

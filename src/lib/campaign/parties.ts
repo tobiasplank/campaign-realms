@@ -121,6 +121,15 @@ export function forgetParty(manifest: RulesetManifest, partyId: string): Ruleset
   return changed ? { ...manifest, characterOptions } : manifest;
 }
 
+/**
+ * The memberships a player's page shows: of everyone they know by name, and of
+ * the others they travel with only those in the parties of their own characters.
+ */
+export function knownMemberships(memberships: readonly PartyMembership[], { named, own }: { named: ReadonlySet<string>; own: ReadonlySet<string> }): PartyMembership[] {
+  const parties = new Set(memberships.filter((row) => row.status === 'active' && own.has(row.characterId)).map((row) => row.partyId));
+  return memberships.filter((row) => named.has(row.characterId) || parties.has(row.partyId));
+}
+
 /** Who is in which party; islands of a page share one load */
 export async function fetchMemberships(campaignId: string): Promise<PartyMembership[]> {
   const load = shared(`memberships:${campaignId}`, { campaignId, tables: ['campaign_party_members', 'campaign_members', 'characters', 'campaign_content'] }, () =>
@@ -151,6 +160,23 @@ export async function leaveParty(campaignId: string, partyId: string, characterI
 /** Parties of a character; `activeOnly` leaves out open requests (unlocks only count accepted memberships) */
 export function partiesOf(characterId: string, memberships: readonly PartyMembership[], activeOnly = false): string[] {
   return memberships.filter((row) => row.characterId === characterId && (!activeOnly || row.status === 'active')).map((row) => row.partyId);
+}
+
+/**
+ * Whom the parties of one cast don't hold: who is in no party at all, and who
+ * is only in parties of the other cast, with these parties. Together with the
+ * members of the cast's own parties that is everyone.
+ */
+export function outsideParties<P extends { id: string; cast: PartyCast }>(ids: readonly string[], parties: readonly P[], memberships: readonly PartyMembership[], cast: PartyCast): { loose: string[]; elsewhere: { id: string; parties: P[] }[] } {
+  const loose: string[] = [];
+  const elsewhere: { id: string; parties: P[] }[] = [];
+  for (const id of ids) {
+    const own = partiesOf(id, memberships, true);
+    const held = parties.filter((party) => own.includes(party.id));
+    if (held.length === 0) loose.push(id);
+    else if (held.every((party) => party.cast !== cast)) elsewhere.push({ id, parties: held });
+  }
+  return { loose, elsewhere };
 }
 
 /** Character ids in a party (accepted memberships) */

@@ -2,22 +2,29 @@
  * The world register as a family tree (plan
  * documentation/20261224_plan_world_tree.md, phase 3): where every card and
  * every line stands. Entries with something inside stand side by side below
- * the one they lie in; places with nothing inside and the bundles of persons
- * and organizations hang below each other beside them. Pure; lengths are
+ * the one they lie in, also a few with nothing inside; many places with
+ * nothing inside and the bundles of persons and organizations hang below each
+ * other beside them. Pure; lengths are
  * pixels at a zoom of 100 %.
  */
 import { bundleId, sortedFolders, topFolders, type BundleKind } from './folders';
 import type { WorldTreeNode } from './index';
 
-export const CARD = { width: 236, height: 120 } as const;
+/** A picture with the name and the type below it. `picture`: where a line from the side meets it */
+export const CARD = { width: 236, height: 190, picture: 58 } as const;
+/** The circle that opens and closes an entry hangs below its card */
+export const FOLD = 28;
 /** Between cards beside each other, between two levels, and from a rail to what hangs on it */
-const GAP = { x: 22, level: 60, row: 12, hang: 20, roots: 80 } as const;
+const GAP = { x: 30, level: 92, row: 22, hang: 24, roots: 80 } as const;
 /** Radius of the corners of the lines */
-const BEND = 8;
-const BUNDLE_HEIGHT = 74;
-export const TILE = { width: 206, height: 50, gap: 6, top: 44, rim: 12 } as const;
+const BEND = 12;
+/** A closed bundle: a strip of faces, the name below it */
+const BUNDLE = { height: 116, picture: 34 } as const;
+export const TILE = { width: 232, height: 58, gap: 6, top: 56, rim: 16 } as const;
 /** Height of a column before the next one starts */
-const COLUMN_HEIGHT = 7 * (CARD.height + GAP.row);
+const COLUMN_HEIGHT = 5 * (CARD.height + GAP.row);
+/** So few below an entry stand beside each other; more hang on rails */
+const BESIDE_MAX = 4;
 
 interface Placed {
   x: number;
@@ -61,6 +68,8 @@ type Hanging = { entry: WorldTreeNode } | { bundle: Omit<BundleCard, 'x' | 'y'> 
 /** What stands below an open entry */
 interface Below {
   branches: WorldTreeNode[];
+  /** A few with nothing inside: beside the branches, each on a line of its own */
+  beside: Hanging[];
   columns: { items: Hanging[]; width: number }[];
   /** A single column alone: it hangs right below the entry */
   alone: boolean;
@@ -75,7 +84,7 @@ function bundleOf(parent: string, kind: BundleKind, entries: WorldTreeNode[], op
   // One alone needs no bundle around it
   if (entries.length === 1) return [{ entry: entries[0] }];
   const id = bundleId(parent, kind);
-  if (!open.has(id)) return [{ bundle: { id, kind, entries, width: CARD.width, height: BUNDLE_HEIGHT, columns: 0, open: false } }];
+  if (!open.has(id)) return [{ bundle: { id, kind, entries, width: CARD.width, height: BUNDLE.height, columns: 0, open: false } }];
   const columns = entries.length > 4 ? 4 : 2;
   const rows = Math.ceil(entries.length / columns);
   return [
@@ -102,6 +111,8 @@ function belowOf(entry: WorldTreeNode, open: ReadonlySet<string>): Below {
     ...bundleOf(entry.node.id, 'person', person.filter(empty), open),
     ...place.filter(empty).map((item) => ({ entry: item })),
   ];
+  const branches = [...place, ...group, ...person].filter(holds);
+  if (branches.length + items.length <= BESIDE_MAX) return { branches, beside: items, columns: [], alone: false };
   const columns: Below['columns'] = [];
   let height = 0;
   for (const item of items) {
@@ -115,8 +126,7 @@ function belowOf(entry: WorldTreeNode, open: ReadonlySet<string>): Below {
       height = heightOf(item) + GAP.row;
     }
   }
-  const branches = [...place, ...group, ...person].filter(holds);
-  return { branches, columns, alone: branches.length === 0 && columns.length === 1 };
+  return { branches, beside: [], columns, alone: branches.length === 0 && columns.length === 1 };
 }
 
 /** The entries of the tree, and those that belong to nothing and hold nothing: they stand beside it */
@@ -145,14 +155,14 @@ export function layoutTree(roots: readonly WorldTreeNode[], open: ReadonlySet<st
     if (entry.children.length === 0 || !open.has(entry.node.id)) return { entry, width: CARD.width, below: null, branches: [] };
     const below = belowOf(entry, open);
     const branches = below.branches.map(size);
-    const widths = [...branches.map((branch) => branch.width), ...below.columns.map((column) => column.width + GAP.hang)];
+    const widths = [...branches.map((branch) => branch.width), ...below.beside.map(widthOf), ...below.columns.map((column) => column.width + GAP.hang)];
     const width = widths.reduce((sum, item) => sum + item + GAP.x, -GAP.x) + (below.alone ? GAP.x : 0);
     return { entry, width: Math.max(CARD.width, width), below, branches };
   };
 
   const card = (entry: WorldTreeNode, x: number, y: number, isOpen: boolean) => {
     cards.push({ entry, x, y, inside: countInside(entry), open: isOpen });
-    height = Math.max(height, y + CARD.height);
+    height = Math.max(height, y + CARD.height + (entry.children.length > 0 ? FOLD : 0));
   };
 
   /** Returns the middle of the card */
@@ -160,36 +170,42 @@ export function layoutTree(roots: readonly WorldTreeNode[], open: ReadonlySet<st
     const middle = below?.alone ? left + CARD.width / 2 : left + width / 2;
     card(entry, middle - CARD.width / 2, y, below !== null);
     if (!below) return middle;
-    const foot = y + CARD.height;
-    const bus = foot + GAP.level / 2 + 4;
-    const top = foot + GAP.level;
-    /** From the card along the bus down to `x` */
+    /** Below the circle that closes it */
+    const foot = y + CARD.height + FOLD - 1;
+    const top = y + CARD.height + GAP.level;
+    /** Swings from the card over to `x`, as drawn by hand */
     const down = (x: number) => {
-      const side = Math.sign(x - middle);
-      if (Math.abs(x - middle) < 2 * BEND) return `M${middle} ${foot}V${bus - BEND}C${middle} ${bus} ${x} ${bus} ${x} ${bus + BEND}`;
-      return `M${middle} ${foot}V${bus - BEND}Q${middle} ${bus} ${middle + side * BEND} ${bus}H${x - side * BEND}Q${x} ${bus} ${x} ${bus + BEND}`;
+      if (Math.abs(x - middle) < 1) return `M${middle} ${foot}V${top}`;
+      const drop = top - foot;
+      return `M${middle} ${foot}C${middle} ${foot + drop * 0.6} ${x} ${foot + drop * 0.25} ${x} ${top}`;
     };
     const from = entry.node.id;
-    const needed = [...branches.map((branch) => branch.width), ...below.columns.map((column) => column.width + GAP.hang)].reduce((sum, item) => sum + item + GAP.x, -GAP.x);
+    const hang = (item: Hanging, x: number, itemY: number, d: string) => {
+      if ('entry' in item) card(item.entry, x, itemY, false);
+      else {
+        bundles.push({ ...item.bundle, x, y: itemY });
+        height = Math.max(height, itemY + item.bundle.height);
+      }
+      lines.push({ from, to: 'entry' in item ? item.entry.node.id : item.bundle.id, d });
+    };
+    const needed = [...branches.map((branch) => branch.width), ...below.beside.map(widthOf), ...below.columns.map((column) => column.width + GAP.hang)].reduce((sum, item) => sum + item + GAP.x, -GAP.x);
     let at = below.alone ? left + GAP.x : left + (width - needed) / 2;
     for (const branch of branches) {
-      const x = place(branch, at, top);
-      lines.push({ from, to: branch.entry.node.id, d: Math.abs(x - middle) < 1 ? `M${middle} ${foot}V${top}` : `${down(x)}V${top}` });
+      lines.push({ from, to: branch.entry.node.id, d: down(place(branch, at, top)) });
       at += branch.width + GAP.x;
     }
+    for (const item of below.beside) {
+      hang(item, at, top, down(at + widthOf(item) / 2));
+      at += widthOf(item) + GAP.x;
+    }
     for (const column of below.columns) {
-      const rail = below.alone ? at : at + 6;
-      const start = below.alone ? `M${rail} ${foot}` : down(rail);
+      const start = down(at);
       let next = top;
       for (const item of column.items) {
-        const x = at + GAP.hang;
-        if ('entry' in item) card(item.entry, x, next, false);
-        else bundles.push({ ...item.bundle, x, y: next });
-        const beside = next + Math.min(CARD.height, heightOf(item)) / 2;
-        lines.push({ from, to: 'entry' in item ? item.entry.node.id : item.bundle.id, d: `${start}V${beside - BEND}Q${rail} ${beside} ${rail + BEND} ${beside}H${x}` });
+        const beside = next + ('entry' in item ? CARD.picture : item.bundle.open ? TILE.top / 2 : BUNDLE.picture);
+        hang(item, at + GAP.hang, next, `${start}V${beside - BEND}Q${at} ${beside} ${at + BEND} ${beside}H${at + GAP.hang}`);
         next += heightOf(item) + GAP.row;
       }
-      height = Math.max(height, next - GAP.row);
       at += column.width + GAP.hang + GAP.x;
     }
     return middle;
@@ -209,7 +225,7 @@ export function pointOf({ cards, bundles }: TreeLayout, id: string): Placed | nu
   const card = cards.find((item) => item.entry.node.id === id);
   if (card) return { x: card.x + CARD.width / 2, y: card.y + CARD.height / 2 };
   for (const bundle of bundles) {
-    if (bundle.id === id) return { x: bundle.x + bundle.width / 2, y: bundle.y + BUNDLE_HEIGHT / 2 };
+    if (bundle.id === id) return { x: bundle.x + bundle.width / 2, y: bundle.y + (bundle.open ? TILE.top : BUNDLE.height) / 2 };
     const index = bundle.open ? bundle.entries.findIndex((entry) => entry.node.id === id) : -1;
     if (index < 0) continue;
     const [column, row] = [index % bundle.columns, Math.floor(index / bundle.columns)];

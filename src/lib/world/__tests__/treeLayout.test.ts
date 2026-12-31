@@ -93,9 +93,18 @@ describe('the world register as a family tree', () => {
     expect(open.height).toBeGreaterThan(layout.bundles[0].height);
   });
 
+  it('puts a few places beside each other, each below a line of its own', () => {
+    const layout = layoutTree(treeOf([node('land', 'region'), ...many(3, 'village', 'village', 'land')]).roots, new Set(['land']));
+    const [land, ...villages] = layout.cards;
+    expect(new Set(villages.map((item) => item.y)).size).toBe(1);
+    expect(villages[1].x).toBe(land.x);
+    layout.lines.forEach((line, index) => expect(line.d.endsWith(` ${villages[index].x + CARD.width / 2} ${villages[index].y}`) || line.d.endsWith(`V${villages[index].y}`)).toBe(true));
+    expect(overlaps(layout)).toEqual([]);
+  });
+
   it('starts another column when many places lie in one', () => {
     const layout = layoutTree(treeOf([node('land', 'region'), ...many(20, 'village', 'village', 'land')]).roots, new Set(['land']));
-    expect(new Set(layout.cards.slice(1).map((item) => item.x)).size).toBe(3);
+    expect(new Set(layout.cards.slice(1).map((item) => item.x)).size).toBe(4);
     expect(overlaps(layout)).toEqual([]);
   });
 

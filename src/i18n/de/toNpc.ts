@@ -3,9 +3,7 @@ import type { texts as english } from '../en/toNpc';
 
 export const texts: typeof english = {
   toNpc: {
-    menu: "In NPC umwandeln",
-    menuHint: "Der Charakter wechselt für immer auf die Seite der NPCs.",
-    title: "{character} in einen NPC umwandeln",
+    title: "{character} wird ein NPC",
     text: "Der Charakter bleibt derselbe, gehört aber nicht mehr zu den Spielercharakteren.",
     stays: "Das bleibt",
     staysSheet: "Bogen, Inventar und Porträt",
@@ -19,8 +17,8 @@ export const texts: typeof english = {
     goesShares: "Freigaben, Sicherungspunkte und offene Vorschläge",
     goesVotes: "Stimmen für die Anführung, eine gewählte Anführung und die Stellvertretung",
     final: "Das lässt sich nicht rückgängig machen.",
-    confirm: "In NPC umwandeln",
     cancel: "Abbrechen",
+    confirm: "In NPC umwandeln",
     done: "{character} ist jetzt ein NPC.",
     failed: "Der Charakter konnte nicht umgewandelt werden.",
     damaged: "Ein Teil des Charakters lässt sich nicht lesen. Er kann deshalb nicht umgewandelt werden.",

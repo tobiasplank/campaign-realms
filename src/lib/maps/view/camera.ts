@@ -21,7 +21,7 @@ export interface CameraSize extends MapSize {
 }
 
 /** Smallest scale at the start when `opensAt` is given */
-const START_SCALE = 0.75;
+const START_SCALE = 0.9;
 
 const most = (size: CameraSize): number => size.scaleMax ?? SCALE_MAX;
 
@@ -65,7 +65,8 @@ const fillScale = (size: CameraSize, screen: Screen): number => Math.min(most(si
 export function startView(size: CameraSize, screen: Screen): MapView {
   const { width, height, rim } = screen;
   if (size.opensAt) {
-    const scale = Math.max(fitScale(size, screen), START_SCALE);
+    // As large as its width allows: what is below comes by dragging
+    const scale = Math.max(fitScale(size, screen), START_SCALE, Math.min(size.fitMax ?? 1, width / size.width));
     return holdView(size, { x: size.opensAt.x - width / scale / 2, y: size.opensAt.y - (rim ?? 0) / scale, scale, width, height, rim });
   }
   const scale = fillScale(size, screen);

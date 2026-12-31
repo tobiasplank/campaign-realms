@@ -9,7 +9,9 @@ import type { CampaignLibrary } from '../campaignContent/library';
 import { srdKey } from '../campaignContent/resolve';
 import { loadStatBlock, type MonsterIndexEntry } from '../companions/creatures';
 import type { Identity } from '../crypto/identity';
+import type { PortraitRef } from '../rules/srd521/parse';
 import { localize } from '../srd/content';
+import type { SrdImage } from '../srd/overrides';
 import { validateContentData, type CommonerGmData, type MonsterData } from '../srd/schema';
 import { withoutUses } from './blockUses';
 import { openNpcSection, openNpcSectionWith } from './client';
@@ -17,6 +19,13 @@ import { copyOf, givenValues, linkedValues, type GivenValues, type StatBlockCopy
 import { loadNpcBase } from './secretStore';
 import { parseNpcStatBlockSheet, type StatBlockSource } from './statBlock';
 import type { NpcListResponse, NpcRecord } from './wire';
+
+/** What stands before its name: an NPC's portrait, else the picture of an SRD entry, else what stands for the creature type */
+export interface CandidatePicture {
+  portrait?: PortraitRef | null;
+  srd?: SrdImage;
+  creatureType: string | null;
+}
 
 /** A stat block an NPC can copy */
 export interface Candidate {
@@ -26,6 +35,7 @@ export interface Candidate {
   /** Every name the search matches */
   names: string[];
   challengeRating: number | null;
+  picture: CandidatePicture;
   /** Null when it can't be read; its attacks are linked with their items */
   load: () => Promise<StatBlockCopy | null>;
 }
@@ -45,6 +55,7 @@ export async function campaignCandidates(record: Pick<NpcRecord, 'id'> | null, l
         label: localize(entry.payload.name, lang),
         names: Object.values(entry.payload.name),
         challengeRating: data.challengeRating,
+        picture: { creatureType: data.creatureType },
         load: () => copyOf(`campaign:${entry.id}`, entry.payload.name, data),
       });
     }
@@ -59,6 +70,7 @@ export async function campaignCandidates(record: Pick<NpcRecord, 'id'> | null, l
         label: localize(name, lang),
         names: Object.values(name),
         challengeRating: statBlock.challengeRating,
+        picture: { creatureType: statBlock.creatureType },
         load: () => copyOf(`campaign:${entry.id}`, name, statBlock),
       });
     }
@@ -70,7 +82,7 @@ export async function campaignCandidates(record: Pick<NpcRecord, 'id'> | null, l
         openNpcSection(other, 'card', list, keys, identity).catch(() => null),
         openNpcSectionWith(other, 'sheet', parseNpcStatBlockSheet, list, keys, identity).catch(() => null),
       ]);
-      return sheet?.ok ? { id: other.id, campaignId: other.campaignId, npc: card?.ok ? card.value.name : '', sheet: sheet.value } : null;
+      return sheet?.ok ? { id: other.id, campaignId: other.campaignId, npc: card?.ok ? card.value.name : '', portrait: card?.ok ? card.value.portrait : null, sheet: sheet.value } : null;
     }),
   );
   for (const entry of opened) {
@@ -83,6 +95,7 @@ export async function campaignCandidates(record: Pick<NpcRecord, 'id'> | null, l
       label: entry.npc ? `${entry.npc} (${blockName})` : blockName,
       names: [entry.npc, ...Object.values(sheet.name)].filter(Boolean),
       challengeRating: sheet.statBlock.challengeRating,
+      picture: { portrait: entry.portrait, creatureType: sheet.statBlock.creatureType },
       load: async () => {
         // What a DM linked or took away at the other NPC stays so
         const own = withoutUses(sheet.statBlock);
@@ -110,6 +123,7 @@ export function srdCandidates(index: readonly MonsterIndexEntry[], library: Camp
       label: localize(entry.name, lang),
       names: Object.values(entry.name),
       challengeRating: entry.challengeRating,
+      picture: { ...(entry.image ? { srd: entry.image } : {}), creatureType: entry.creatureType },
       load: async () => {
         const block = await loadStatBlock(entry.slug);
         return block ? copyOf(`srd:${entry.slug}`, block.name, block.data) : null;

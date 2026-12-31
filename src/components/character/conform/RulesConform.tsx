@@ -64,11 +64,11 @@ import type { CharacterRecord } from '../../../lib/characters/wire';
 import type { ContentSource, RulesContent } from '../../../lib/rules/srd521/content';
 import { conformBuild, type ConformDecisions, type Conflict } from '../../../lib/rules/srd521/conform';
 import { deriveCharacterSheet } from '../../../lib/rules/srd521/derive';
-import { resolveBuild } from '../../../lib/rules/srd521/choices';
+import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import { collectReferences } from '../../../lib/rules/srd521/references';
-import { freePlacesAsHints } from '../../../lib/rules/srd521/problems';
+import { freePlacesAsHints, slotOfPath } from '../../../lib/rules/srd521/problems';
 import { isComplete, validateResolved } from '../../../lib/rules/srd521/validate';
-import type { CharacterBuild } from '../../../lib/rules/srd521/types';
+import type { CharacterBuild, Issue } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
 import { queueToast } from '../../../lib/ui/toast';
 import '../../../styles/conform.css';
@@ -99,6 +99,15 @@ type ConformLabels = TranslationDictionary['conform'];
 
 const classLine = (build: CharacterBuild, content: RulesContent, labels: RulesLabels) =>
   labels.classes(resolveBuild(build, content).classes.map((cls) => ({ ref: cls.entry.ref, level: cls.level })));
+
+/** A choice goes by its name; what is wrong with it stands below, unless it only waits */
+function openLines(issues: readonly Issue[], resolved: ResolvedBuild, labels: RulesLabels): { choice: string | null; text: string | null }[] {
+  const lines = issues.map((issue) => {
+    const slot = slotOfPath(resolved.slots, issue.path);
+    return { choice: slot ? labels.slotTitle(slot) : null, text: slot && issue.severity === 'incomplete' ? null : labels.issue(issue) };
+  });
+  return [...new Map(lines.map((line) => [`${line.choice}|${line.text}`, line])).values()];
+}
 
 interface ReasonProps {
   conflict: Conflict;
@@ -223,6 +232,7 @@ function Editor({
   const issues = freePlacesAsHints(withoutAllowed(validateResolved(resolved, content, options), resolved, allowed), resolved, content);
   const complete = isComplete(issues);
   const open = issues.filter((issue) => issue.severity !== 'warning');
+  const todos = openLines(open, resolved, labels);
   const name = opened.card.value.name || dictionary.characters.card.unnamed;
 
   const submit = async () => {
@@ -279,6 +289,11 @@ function Editor({
       <div className="space-y-6">
         <WizardStepHeader title={formatMessage(joining ? t.joinTitle : t.changeTitle, inCampaign)} description={formatMessage(joining ? t.joinText : t.changeText, inCampaign)} />
         <div className="realm-conform">
+          <div className="realm-conform__reasons">
+            {result.conflicts.map((conflict) => (
+              <Reason key={conflict.kind} conflict={conflict} decisions={decisions} onChange={update} outcome={outcome} level={after.level} labels={labels} dictionary={dictionary} />
+            ))}
+          </div>
           <Comparison
             rows={rows}
             picture={picture}
@@ -286,19 +301,17 @@ function Editor({
             after={{ title: t.adjusted, caption: formatMessage(joining ? t.adjustedJoin : t.adjustedChange, { campaign: campaign.title }), line: classLine(result.build, content, labels) }}
             t={t}
           />
-          <div className="min-w-0 space-y-6">
-            {result.conflicts.map((conflict) => (
-              <Reason key={conflict.kind} conflict={conflict} decisions={decisions} onChange={update} outcome={outcome} level={after.level} labels={labels} dictionary={dictionary} />
-            ))}
-          </div>
         </div>
         {allowedUnknown && open.some(({ severity }) => severity === 'error') && <Alert tone="warning">{dictionary.characters.fixes.allowedUnknown}</Alert>}
         {!complete && result.ready && (
           <Alert tone="info" title={t.openTitle}>
             <span className="block">{t.openChoices}</span>
             <ul className="mt-1 list-disc pl-5">
-              {[...new Set(open.map((issue) => labels.issue(issue)))].map((text) => (
-                <li key={text}>{text}</li>
+              {todos.map(({ choice, text }) => (
+                <li key={`${choice}|${text}`}>
+                  {choice && <strong className="font-semibold">{choice}</strong>}
+                  {text && <span className={choice ? 'block text-xs' : undefined}>{text}</span>}
+                </li>
               ))}
             </ul>
           </Alert>

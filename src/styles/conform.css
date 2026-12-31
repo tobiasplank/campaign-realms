@@ -13,6 +13,16 @@
   .realm-wizard:not([data-narrow]) .realm-conform {
     grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
   }
+
+  .realm-wizard:not([data-narrow]) .realm-conform__reasons {
+    grid-area: 1 / 2;
+  }
+}
+
+.realm-conform__reasons {
+  display: grid;
+  gap: 1.5rem;
+  min-width: 0;
 }
 
 .realm-conform__cards {

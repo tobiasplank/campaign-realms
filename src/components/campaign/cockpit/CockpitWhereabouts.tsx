@@ -22,15 +22,17 @@ interface CockpitWhereaboutsProps {
   userId: string;
   campaignId: string;
   lang: Locale;
+  /** On the campaign's overview: lines that say who is where, without a box of their own */
+  page?: boolean;
 }
 
 type Access = { kind: 'idle' } | { kind: 'locked' } | { kind: 'failed' } | { kind: 'ready'; identity: Identity };
 
-export default function CockpitWhereabouts({ userId, campaignId, lang }: CockpitWhereaboutsProps) {
+export default function CockpitWhereabouts({ userId, campaignId, lang, page = false }: CockpitWhereaboutsProps) {
   const dictionary = getTranslations(lang);
   const t = dictionary.world.whereabouts;
   const panelId = useId();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(page);
   const [access, setAccess] = useState<Access>({ kind: 'idle' });
 
   const unlock = useCallback(async () => {
@@ -54,24 +56,30 @@ export default function CockpitWhereabouts({ userId, campaignId, lang }: Cockpit
     return onIdentityUnlocked(() => void unlock());
   }, [open, access.kind, unlock]);
 
+  const content = (
+    <>
+      {access.kind === 'locked' && <p className="px-4 py-3 text-fg-muted">{t.locked}</p>}
+      {access.kind === 'failed' && <Alert tone="danger">{t.loadFailed}</Alert>}
+      {access.kind === 'ready' && <Panel campaignId={campaignId} lang={lang} dictionary={dictionary} identity={access.identity} />}
+    </>
+  );
+  if (page) return content;
   return (
     <div className="space-y-2">
       <button
         type="button"
-        className="realm-surface flex w-full items-center gap-2 rounded-lg border border-line-subtle px-3 py-2 text-left text-xs font-medium text-fg-secondary transition hover:border-line-gold hover:text-fg"
+        className="realm-surface flex w-full min-h-11 items-center gap-2 px-3 text-left"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((value) => !value)}
       >
-        <Icon name="map-pin" className="text-gold" />
+        <Icon name="map-pin" className="text-fg-secondary" />
         <span className="flex-1">{dictionary.dmWorkspace.sidebar.places}</span>
         <Icon name={open ? 'chevron-up' : 'chevron-down'} />
       </button>
       {open && (
-        <div id={panelId} className="rounded-lg border border-line-subtle bg-surface-sunken p-3">
-          {access.kind === 'locked' && <p className="text-xs text-fg-muted">{t.locked}</p>}
-          {access.kind === 'failed' && <Alert tone="danger">{t.loadFailed}</Alert>}
-          {access.kind === 'ready' && <Panel campaignId={campaignId} lang={lang} dictionary={dictionary} identity={access.identity} />}
+        <div id={panelId} className="realm-surface realm-list-rule">
+          {content}
         </div>
       )}
     </div>
@@ -82,5 +90,5 @@ function Panel({ campaignId, lang, dictionary, identity }: { campaignId: string;
   const { keys, failed } = useCampaignKeys(campaignId, identity);
   const world = useWorldGraph(campaignId, keys, identity, lang);
   if (failed) return <Alert tone="danger">{dictionary.world.whereabouts.loadFailed}</Alert>;
-  return keys && <WhereaboutsEditor compact campaignId={campaignId} lang={lang} dictionary={dictionary} keys={keys} identity={identity} graph={world.graph} reloadGraph={world.reload} />;
+  return keys && <WhereaboutsEditor rows campaignId={campaignId} lang={lang} dictionary={dictionary} keys={keys} identity={identity} graph={world.graph} reloadGraph={world.reload} />;
 }

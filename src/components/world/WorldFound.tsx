@@ -10,5 +10,9 @@ import styles from '../../styles/world-tree.late.css?url';
 export { styles };
 
 export default function WorldFound({ empty, ...list }: ComponentProps<typeof WorldResults> & { empty: string }) {
-  return <div className="realm-world-found">{list.results.length > 0 ? <WorldResults {...list} /> : <p className="p-2 text-xs text-fg-muted">{empty}</p>}</div>;
+  return (
+    <div className="realm-world-found realm-panel">
+      <div>{list.results.length > 0 ? <WorldResults {...list} /> : <p>{empty}</p>}</div>
+    </div>
+  );
 }

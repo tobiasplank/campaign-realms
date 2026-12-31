@@ -31,7 +31,7 @@ export const texts: typeof english = {
     rollAgain: "Neu würfeln",
     rollsNeeded: "Würfle, um die neuen Werte zu sehen.",
     openTitle: "Danach ist noch etwas offen",
-    openChoices: "Du triffst diese Entscheidungen gleich im Charakter-Wizard:",
+    openChoices: "Du triffst diese Entscheidungen gleich beim Bearbeiten:",
     copy: "Original als Kopie behalten",
     copyHint: "Außerhalb der Kampagne",
     checkpoint: "Vorher wird ein Sicherungspunkt angelegt.",

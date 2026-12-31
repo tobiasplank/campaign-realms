@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { forgetParty, membersOf, partiesOf, type PartyMembership } from '../parties';
+import { forgetParty, knownMemberships, membersOf, outsideParties, partiesOf, type PartyMembership } from '../parties';
 import { emptyRulesetManifest } from '../../campaignContent/payload';
 
 const row = (partyId: string, characterId: string, status: PartyMembership['status'] = 'active'): PartyMembership => ({ partyId, characterId, status, createdAt: '2026-12-04T00:00:00Z' });
@@ -15,6 +15,22 @@ describe('party memberships', () => {
   it('counts only accepted members of a party', () => {
     expect([...membersOf('p1', rows)].sort()).toEqual(['c1', 'c2']);
     expect(membersOf('p2', rows).size).toBe(0);
+  });
+
+  it('shows whom the reader knows, and strangers only in the parties of own characters', () => {
+    const stranger = [row('p1', 'n1'), row('p2', 'n1'), row('p3', 'n1')];
+    const named = new Set(['c1', 'c2']);
+    expect(knownMemberships([...rows, ...stranger], { named, own: new Set(['c1']) })).toEqual([...rows, stranger[0]]);
+    expect(knownMemberships([...rows, ...stranger], { named, own: new Set() })).toEqual(rows);
+  });
+
+  it('names everyone the parties of one cast do not hold, once', () => {
+    const pc = { id: 'p1', cast: 'pc' as const };
+    const npc = { id: 'p2', cast: 'npc' as const };
+    const members = [row('p1', 'travels'), row('p1', 'both'), row('p2', 'both'), row('p2', 'home'), row('p2', 'asks', 'requested'), row('gone', 'lost')];
+    const ids = ['travels', 'both', 'home', 'asks', 'lost', 'alone'];
+    expect(outsideParties(ids, [pc, npc], members, 'npc')).toEqual({ loose: ['asks', 'lost', 'alone'], elsewhere: [{ id: 'travels', parties: [pc] }] });
+    expect(outsideParties(ids, [pc, npc], members, 'pc')).toEqual({ loose: ['asks', 'lost', 'alone'], elsewhere: [{ id: 'home', parties: [npc] }] });
   });
 });
 

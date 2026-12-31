@@ -29,8 +29,6 @@ export interface Difference {
   gained?: string[];
 }
 
-const NONE = '-';
-
 /** What a change does to the derived sheet */
 export function sheetDifferences(before: CharacterSheet, after: CharacterSheet, labels: RulesLabels, dictionary: TranslationDictionary): Difference[] {
   const t = dictionary.proposals.fields;
@@ -42,7 +40,7 @@ export function sheetDifferences(before: CharacterSheet, after: CharacterSheet, 
   const addList = (label: string, a: string[], b: string[]) => {
     const lost = a.filter((name) => !b.includes(name));
     const gained = b.filter((name) => !a.includes(name));
-    if (lost.length + gained.length > 0) result.push({ label, before: a.join(', ') || NONE, after: b.join(', ') || NONE, lost, gained });
+    if (lost.length + gained.length > 0) result.push({ label, before: a.join(', ') || t.none, after: b.join(', ') || t.none, lost, gained });
   };
   const entries = (kind: ContentKind, refs: readonly string[]) => list(refs.map((ref) => labels.entry(kind, ref)));
 
@@ -65,7 +63,7 @@ export function sheetDifferences(before: CharacterSheet, after: CharacterSheet, 
   addList(dictionary.characters.view.armor, list(words('armor', before.proficiencies.armor)), list(words('armor', after.proficiencies.armor)));
   addList(t.languages, entries('language', before.proficiencies.languages), entries('language', after.proficiencies.languages));
   addList(t.tools, entries('item', before.proficiencies.tools), entries('item', after.proficiencies.tools));
-  add(t.spellSaveDc, before.spellcasting?.saveDc ?? NONE, after.spellcasting?.saveDc ?? NONE);
+  add(t.spellSaveDc, before.spellcasting?.saveDc ?? t.noSaveDc, after.spellcasting?.saveDc ?? t.noSaveDc);
   const spells = (sheet: CharacterSheet) =>
     entries('spell', sheet.spellcastingClasses.flatMap((info) => [...info.knownCantrips, ...info.preparedList, ...(info.spellbook ?? [])]));
   addList(t.spells, spells(before), spells(after));
