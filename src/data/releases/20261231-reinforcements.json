@@ -1,5 +1,6 @@
 {
   "audience": "all",
+  "highlight": true,
   "area": "encounters",
   "title": {
     "en": "Reinforcements join a fight later",
