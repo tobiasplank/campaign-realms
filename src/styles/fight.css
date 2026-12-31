@@ -446,8 +446,27 @@
   grid-area: 1 / 2;
 }
 
+/* A DM role's ways are written out here: they go below the title when it would have less than a few words' room beside them */
 .realm-fight-head[data-wide]:not(:has(> .realm-fight-strip)) {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
   min-height: 9rem;
+
+  > .realm-fight-head__words {
+    flex: 99 1 16rem;
+  }
+
+  /* Their words begin where the title does; in a line of their own the quiet of the painting reaches its end */
+  > .realm-fight-head__ways {
+    flex-grow: 1;
+    justify-content: flex-start;
+    margin-inline-start: -0.75rem;
+  }
+
+  > :is(.realm-fight-head__quit, .realm-fight-head__everyone) {
+    flex-basis: 100%;
+  }
 }
 
 .realm-fight-head__words {
@@ -470,6 +489,13 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.25rem 1.25rem;
+}
+
+/* Closer on tablets, so that the usual five have one line */
+@media (max-width: 68.74rem) {
+  .realm-fight-head[data-wide] > .realm-fight-head__ways {
+    column-gap: 0;
+  }
 }
 
 .realm-fight-head__map:empty {

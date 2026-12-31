@@ -35,6 +35,14 @@
   margin-inline-start: 0;
 }
 
+/* The bar sticks within what holds it: in the turn alone it would lie below the fold as long as the track fills the window.
+   So one page is one column here, and the bar stays in view from its top on */
+.realm-chase > div:has(> .realm-chase-columns > * > .realm-turn-bar),
+.realm-chase-columns:has(> * > .realm-turn-bar),
+.realm-chase-columns > :has(> .realm-turn-bar) {
+  display: contents;
+}
+
 /* The surroundings begin at the top of the page, over the painting of all fights, and end below the ground they run
    on. Not positioned against the track: like HeadPicture they lie behind the whole page */
 /* As much ground over the painting as names and dots need on the brightest and darkest of them */
