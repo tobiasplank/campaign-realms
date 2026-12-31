@@ -841,7 +841,7 @@ export const texts: typeof english = {
         fey: "Unbekanntes Feenwesen",
         fiend: "Unbekannter Unhold",
         giant: "Unbekannter Riese",
-        humanoid: "Unbekannter Humanoide",
+        humanoid: "Unbekannter Humanoider",
         monstrosity: "Unbekannte Monstrosität",
         ooze: "Unbekannter Schlick",
         plant: "Unbekannte Pflanze",
