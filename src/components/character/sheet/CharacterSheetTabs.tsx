@@ -51,7 +51,7 @@ import AbilitiesTab from './AbilitiesTab';
 import type { InventoryLedgerView } from '../useInventoryLedger';
 import { SheetSearchContext } from './searchContext';
 import { BriefValues, type SheetBrief } from '../SheetLayout';
-import { useStuck } from './useStuck';
+import { useStuck } from '../../../lib/ui/useStuck';
 import type { CompanionEdit } from './CompanionsTab';
 import { companionSearchNames, useMonsterIndex } from './useCreatureNames';
 import type { Companion } from '../../../lib/rules/srd521/companions';

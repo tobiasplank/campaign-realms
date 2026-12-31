@@ -308,9 +308,45 @@ body:has([data-own-head] [data-head-picture]) [data-head-picture]:not([data-own-
   margin-top: 4.5rem;
 }
 
+/* The head of a shop inside its form: the form made the room */
+[data-own-head] [data-own-head] {
+  margin-top: 0;
+}
+
 /* It takes the focus when it opens, so readers of screens begin there */
 .realm-module-header__title[tabindex="-1"]:focus {
   outline: none;
+}
+
+/* The way out and "Save" above a long form (FormTop.tsx); once the title has scrolled away they stand on ground of their own */
+.realm-form-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+
+:has(+ .realm-form-top) {
+  margin-bottom: 0;
+}
+
+/* Low screens (sideways, large text) need the room */
+@media (min-height: 30rem) {
+  .realm-form-top {
+    position: sticky;
+    z-index: 21;
+    top: calc(var(--realm-head-over, 0px) + var(--realm-top-inset));
+  }
+
+  .realm-form-top[data-stuck]::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -1.5rem -1rem -1rem;
+    background: linear-gradient(var(--realm-ground) calc(100% - 1rem), transparent);
+    pointer-events: none;
+  }
 }
 
 /* Search and main button of an area */

@@ -1,0 +1,18 @@
+{
+  "parts": {
+    "quests": "major",
+    "assistant": "patch",
+    "design-system": "minor",
+    "documents": "patch",
+    "codex": "patch",
+    "journal": "patch",
+    "shops": "patch",
+    "dashboard": "none",
+    "character-sheet": "none"
+  },
+  "summary": "Stamp ended quests over their paper, show members outside the audience the title of a veiled quest, end quests in three ways, and save long forms from the top",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases can't read quests and veils that say the title may be shown",
+  "reason": "The styles of the form head stand in the file of the campaign pages, and the sheet takes the check for a stuck bar from its new place"
+}

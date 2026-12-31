@@ -14,7 +14,7 @@
  *   poster, letter, note), an optional picture shown as ink on the paper,
  *   and the board it hangs on (`board.ts`; missing or null:
  *   handed over directly, like a letter).
- * - How a quest ends (plan 20261221_plan_next_stage/02, 6.3): five endings,
+ * - How a quest ends (plan 20261221_plan_next_stage/02, 6.3): three endings,
  *   each with its own mark on the paper and one optional sentence by a DM.
  *   A passed deadline never ends a quest by itself (`deadlinePassed`).
  */
@@ -27,19 +27,20 @@ import { readAiMark, type AiMarked } from '../campaignContent/aiMark';
 
 export const QUEST_VERSION = 1;
 
-export const QUEST_STATUSES = ['draft', 'offered', 'active', 'completed', 'failed', 'abandoned', 'void', 'expired'] as const;
+export const QUEST_STATUSES = ['draft', 'offered', 'active', 'completed', 'failed', 'abandoned'] as const;
 export type QuestStatus = (typeof QUEST_STATUSES)[number];
 
 /** Statuses players see as "open" on a quest board */
 export const OPEN_QUEST_STATUSES: readonly QuestStatus[] = ['offered', 'active'];
 
-/**
- * How a quest can end: done, tried and not managed, dropped by the group,
- * no longer valid (`void`), or waited too long (`expired`).
- */
-export const QUEST_ENDINGS = ['completed', 'failed', 'abandoned', 'void', 'expired'] as const satisfies readonly QuestStatus[];
+/** How a quest can end: done, not managed in time or at all, or dropped */
+export const QUEST_ENDINGS = ['completed', 'failed', 'abandoned'] as const satisfies readonly QuestStatus[];
 export type QuestEnding = (typeof QUEST_ENDINGS)[number];
 export const questEnding = (status: QuestStatus): QuestEnding | null => QUEST_ENDINGS.find((ending) => ending === status) ?? null;
+
+/** Two endings there were until 2026-12-31 are read as the ones closest to them; the sentence that says what happened stays */
+const FORMER_ENDINGS: ReadonlyMap<unknown, QuestEnding> = new Map([['void', 'abandoned'], ['expired', 'failed']]);
+const parseStatus = (value: unknown): QuestStatus | null => QUEST_STATUSES.find((status) => status === value) ?? FORMER_ENDINGS.get(value) ?? null;
 
 export const OBJECTIVE_STATES = ['open', 'done', 'failed'] as const;
 export type ObjectiveState = (typeof OBJECTIVE_STATES)[number];
@@ -153,8 +154,12 @@ export interface QuestPayload {
    * that isn't released (draft) is stored for DM roles only.
    */
   share?: 'party' | 'selected';
-  /** Members outside the audience see a veil with this hint (null: nothing) */
-  veil?: { hint: string } | null;
+  /**
+   * Members outside the audience see a veil with this hint (null: nothing).
+   * `titled`: also the title. Only the editor sets it, where the switch says
+   * so; quests veiled before that keep their title to themselves until then.
+   */
+  veil?: { hint: string; titled?: true } | null;
   /** Hints of veiled passages in the text (src/lib/textFragments) */
   veils?: VeilHints;
   /** Advance: paid when the quest is accepted */
@@ -204,6 +209,8 @@ export interface QuestVeilPayload {
   category: string;
   kind: QuestKind;
   hint: string;
+  /** Missing on veils from before the title stood on them */
+  title?: string;
   /** Only charters say what they are (a sealed roll); every other paper is a sealed letter */
   paper?: 'charter';
 }
@@ -328,7 +335,8 @@ export function parseQuest(value: unknown): QuestPayload | null {
   const summary = text(value.summary, QUEST_LIMITS.summary);
   const body = text(value.text, QUEST_LIMITS.text);
   if (!title || summary === null || body === null) return null;
-  if (!(QUEST_STATUSES as readonly unknown[]).includes(value.status)) return null;
+  const status = parseStatus(value.status);
+  if (!status) return null;
   if (!isObject(value.origin) || !hasOnly(value.origin, ['worldId', 'text'])) return null;
   const originText = text(value.origin.text, QUEST_LIMITS.originText);
   const worldId = value.origin.worldId;
@@ -345,12 +353,12 @@ export function parseQuest(value: unknown): QuestPayload | null {
   if (value.kind !== undefined && !(QUEST_KINDS as readonly unknown[]).includes(value.kind)) return null;
   if (value.category !== undefined && (typeof value.category !== 'string' || !CATEGORY_ID.test(value.category))) return null;
   if (value.share !== undefined && value.share !== 'party' && value.share !== 'selected') return null;
-  let veil: { hint: string } | null | undefined;
+  let veil: QuestPayload['veil'];
   if (value.veil !== undefined && value.veil !== null) {
-    if (!isObject(value.veil) || !hasOnly(value.veil, ['hint'])) return null;
+    if (!isObject(value.veil) || !hasOnly(value.veil, ['hint', 'titled']) || (value.veil.titled !== undefined && value.veil.titled !== true)) return null;
     const hint = text(value.veil.hint, QUEST_LIMITS.veilHint);
     if (hint === null) return null;
-    veil = { hint };
+    veil = { hint, ...(value.veil.titled ? { titled: true as const } : {}) };
   }
   const veils = value.veils === undefined ? undefined : parseVeilHints(value.veils);
   if (value.veils !== undefined && !veils) return null;
@@ -369,7 +377,7 @@ export function parseQuest(value: unknown): QuestPayload | null {
     title,
     summary,
     text: body,
-    status: value.status as QuestStatus,
+    status,
     origin: { worldId: worldId === null ? null : (worldId as string).toLowerCase(), text: originText },
     contractors: { parties, characters },
     involved,
@@ -429,12 +437,14 @@ export function parseQuestSecret(value: unknown): QuestSecretPayload | null {
 }
 
 export function parseQuestVeil(value: unknown): QuestVeilPayload | null {
-  if (!isObject(value) || value.v !== QUEST_VERSION || !hasOnly(value, ['v', 'questId', 'category', 'kind', 'hint', 'paper'])) return null;
+  if (!isObject(value) || value.v !== QUEST_VERSION || !hasOnly(value, ['v', 'questId', 'category', 'kind', 'hint', 'title', 'paper'])) return null;
   const hint = text(value.hint, QUEST_LIMITS.veilHint);
   if (typeof value.questId !== 'string' || !UUID.test(value.questId) || typeof value.category !== 'string' || !CATEGORY_ID.test(value.category) || hint === null) return null;
   if (!(QUEST_KINDS as readonly unknown[]).includes(value.kind)) return null;
   if (value.paper !== undefined && value.paper !== 'charter') return null;
-  return { v: QUEST_VERSION, questId: value.questId.toLowerCase(), category: value.category, kind: value.kind as QuestKind, hint, ...(value.paper === 'charter' ? { paper: 'charter' as const } : {}) };
+  const title = value.title === undefined ? undefined : text(value.title, QUEST_LIMITS.title);
+  if (title === null || title === '') return null;
+  return { v: QUEST_VERSION, questId: value.questId.toLowerCase(), category: value.category, kind: value.kind as QuestKind, hint, ...(title ? { title } : {}), ...(value.paper === 'charter' ? { paper: 'charter' as const } : {}) };
 }
 
 export function parseQuestSettings(value: unknown): QuestSettingsPayload | null {
@@ -536,8 +546,24 @@ export function deadlinePassed(quest: Pick<QuestPayload, 'status' | 'deadline'>,
 /** The status a reopened quest gets: running when someone accepted it, on offer otherwise */
 export const reopenedStatus = (accepted: boolean): QuestStatus => (accepted ? 'active' : 'offered');
 
-/** Whether the veil of a quest stays up: notices of void and expired quests leave the board, sealed ones too */
-export const keepsVeil = (status: QuestStatus): boolean => status !== 'void' && status !== 'expired';
+/** What members outside the audience of a quest get to read: its title and the hint, nothing else */
+export const questVeil = (questId: string, quest: Pick<QuestPayload, 'title' | 'category' | 'kind' | 'paper'>, veil: NonNullable<QuestPayload['veil']>): QuestVeilPayload => ({
+  v: QUEST_VERSION,
+  questId,
+  category: quest.category ?? MAIN_CATEGORY,
+  kind: questKindOf(quest),
+  hint: veil.hint,
+  ...(veil.titled ? { title: quest.title } : {}),
+  ...(questPaperOf(quest) === 'charter' ? { paper: 'charter' as const } : {}),
+});
+
+/**
+ * Whether a save puts the veil up or leaves it there. An ended quest keeps
+ * the veil it has; one whose veil was taken down when it ended (void and
+ * expired quests lost theirs) doesn't get it back by itself.
+ */
+export const showsVeil = (status: QuestStatus, before: { status: QuestStatus; veil: boolean; row: boolean } | null): boolean =>
+  !(questEnding(status) && before && questEnding(before.status) && before.veil && !before.row);
 
 /** "Main quest", not "Main quests": categories are named as lists are, one quest by itself says it in the singular; names a campaign chose stay */
 export function categoryOfOne(name: string, texts: { categories: { main: string; side: string }; page: { categories: { main: string; side: string } } }): string {

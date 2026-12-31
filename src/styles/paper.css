@@ -272,6 +272,7 @@
 .realm-paper__face--back i { width: 9rem; height: 0.8rem; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%208%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20d%3D%22M1%205C20%202%2034%206%2055%204s40-2%2064%201%22%20fill%3D%22none%22%20stroke%3D%22%233b2a17%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20vector-effect%3D%22non-scaling-stroke%22%2F%3E%3C%2Fsvg%3E") center / 100% 100% no-repeat; }
 .realm-paper__face--back i:last-child { width: 6rem; margin-left: 2rem; }
 .realm-paper__sealtext { margin-top: 1.1rem; color: #f3e6c4; font: italic 400 1.1rem/1.45 'IM Fell English', Georgia, serif; }
+.realm-paper__sealtitle { margin-bottom: 0.375rem; font-size: 1.375rem; line-height: 1.2; overflow-wrap: anywhere; }
 .realm-paper__sealhint { margin-top: 0.5rem; }
 .realm-paper__roll { position: relative; height: 2.3rem; margin-top: 1.6rem; }
 .realm-paper__strip { position: absolute; inset: 0.2rem 0.9rem; background: linear-gradient(#a58a57, #ecdcb1 40% 60%, #a58a57); }
@@ -296,18 +297,12 @@
 .realm-mark__note { max-width: 19em; font: italic 400 1.05em/1.4 'IM Fell English', Georgia, serif; color: #2b1d0e; }
 .realm-mark--completed .realm-mark__stamp { color: #1d5a2b; transform: rotate(-7deg); }
 .realm-mark--failed .realm-mark__stamp { color: #8e1b22; transform: rotate(-5deg); }
-.realm-mark--void .realm-mark__stamp { color: #454545; transform: rotate(9deg) translateX(0.4em); }
 .realm-mark--abandoned .realm-mark__stamp { border: 0; mask: none; font: 600 2.2em/1 'Caveat', cursive; letter-spacing: 0; color: #3a2415; transform: rotate(-4deg); }
-.realm-mark--expired .realm-mark__stamp { border-width: 1px 0; border-style: solid; border-radius: 0; mask: none; font-size: 1.45em; font-style: italic; color: #6b4a14; }
 .realm-mark-cross { position: absolute; z-index: 1; inset: 0 2%; width: 96%; height: 100%; pointer-events: none; }
 .realm-mark-cross path { fill: #3a2415; opacity: 0.6; }
 .realm-mark-tear { position: absolute; z-index: 3; top: -0.3%; right: -0.4%; width: 9.5%; height: 40%; pointer-events: none; }
 .realm-mark-tear__edge { fill: #fbf2d8; }
 .realm-mark-tear__gap { fill: #160d06; }
-.realm-mark-old { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 42%, rgba(176, 118, 20, 0.42) 82%, rgba(120, 72, 8, 0.72) 108%); }
-[data-end='expired'] .realm-mark-old { opacity: 1; }
-[data-end='expired'] .realm-ink { opacity: 0.78; }
-[data-end='void'] .realm-ink { opacity: 0.82; }
 [data-end] .realm-paper__kicker { color: #4a2c08; }
 [data-end='expired'] .realm-paper__kicker { color: #331c03; }
 [data-end='expired'] .realm-paper__sheet h3 { color: #4a1a08; }

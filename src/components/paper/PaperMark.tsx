@@ -1,7 +1,6 @@
 /**
  * How a quest ended, on its paper (plan 20261221_plan_next_stage/02, 6.3):
- * green stamp, red stamp with a tear, crossed out by hand, crooked grey
- * stamp, or faded ink on yellowed paper. The mark always carries its word.
+ * green stamp, red stamp with a tear, or crossed out by hand. The mark always carries its word.
  * The paper around it names the ending in `data-end`; `data-mark` lets the
  * mark wait for the opening ('wait') and come down once ('play').
  */

@@ -47,7 +47,6 @@ button.realm-qp:focus-visible { outline: 2.5px solid var(--realm-lamp); outline-
 }
 .realm-qp--charter .realm-qp__nail { background: radial-gradient(circle at 35% 30%, #ff9b9b, #c0262e 45%, #5e0d11); }
 .realm-qp--letter .realm-qp__nail { left: 1em; margin: 0; }
-.realm-qp--sealed .realm-qp__nail { left: auto; right: 1em; margin: 0; }
 .realm-qp--lying .realm-qp__nail { display: none; }
 .realm-qp--lying { filter: drop-shadow(0 0.6em 0.5em rgba(0, 0, 0, 0.5)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)); }
 .realm-qp__kicker { font-family: 'IM Fell English SC', Georgia, serif; font-size: 0.94em; letter-spacing: 0.04em; color: #70491c; text-align: center; }
@@ -64,11 +63,13 @@ button.realm-qp:focus-visible { outline: 2.5px solid var(--realm-lamp); outline-
 .realm-qp__progress i.is-on { background: #7a5524; }
 .realm-qp__seal { position: absolute; width: 2.9em; height: 2.9em; z-index: 2; }
 .realm-qp__seal svg { width: 100%; height: 100%; display: block; }
-/* Ended quests: the marks of paper.css in small */
-.realm-qp .realm-mark { margin-top: 0.7em; }
-.realm-qp .realm-mark__stamp { font-size: 1.4em; }
-.realm-qp .realm-mark--abandoned .realm-mark__stamp { font-size: 1.8em; }
-.realm-qp .realm-mark--expired .realm-mark__stamp { font-size: 1.2em; }
+/* Ended quests: the marks of paper.css in small, stamped over what stands at the foot of the sheet */
+.realm-qp .realm-mark { position: absolute; inset: auto 0.4em 0.7em; z-index: 3; margin: 0; pointer-events: none; }
+/* The words below it fade, so the stamp stays readable */
+.realm-qp .realm-mark__stamp { font-size: 1.4em; background: color-mix(in srgb, var(--paper) 80%, transparent); }
+.realm-qp .realm-mark--abandoned .realm-mark__stamp { padding-block: 0; background: none; font-size: 1.8em; text-shadow: 0 0 0.12em var(--paper), 0 0 0.25em var(--paper), 0 0 0.4em var(--paper); }
+.realm-qp--note .realm-mark__stamp { padding-inline: 0.4em; font-size: 1em; letter-spacing: 0; }
+.realm-qp--note .realm-mark--abandoned .realm-mark__stamp { font-size: 1.4em; }
 /* What one should know before opening it: new, a draft, for whom, until when */
 .realm-qp__tag {
   position: absolute; right: -0.4em; bottom: -0.75rem; z-index: 4;
@@ -119,7 +120,10 @@ button.realm-qp:focus-visible { outline: 2.5px solid var(--realm-lamp); outline-
 .realm-qp__envelope { position: relative; aspect-ratio: 3 / 2; background: #e4d6b4; }
 .realm-qp__envelope b { position: absolute; inset: 0; }
 .realm-qp__envelope .realm-qp__seal, .realm-qp__roll .realm-qp__seal { left: 50%; top: 62%; margin: -1.45em; }
-.realm-qp--sealed .realm-qp__body { padding: 0.5em 0.6em 0.6em; background: #e9dfc6; text-align: center; font-style: italic; }
+.realm-qp--sealed .realm-qp__body { padding: 0.5em 0.6em 0.9em; background: #e9dfc6; text-align: center; font-style: italic; }
+.realm-qp--sealed .realm-qp__title { margin: 0; padding: 0.5em 0.6em 0.7em; background: #e9dfc6; font-size: 1.2em; }
+.realm-qp--sealed .realm-qp__title:not(:last-child) { padding-bottom: 0.4em; }
+.realm-qp--sealed .realm-qp__title + .realm-qp__body { padding-top: 0; }
 .realm-qp__roll { position: relative; height: 3.4em; margin-bottom: 0.9em; }
 .realm-qp__roll::before { content: ''; position: absolute; inset: 0.75em 0.5em; background: linear-gradient(#a58a57, #ecdcb1 40% 60%, #a58a57); }
 .realm-qp__roll i { position: absolute; left: 0; right: 0; height: 0.8em; border-radius: 0.4em; background: linear-gradient(180deg, rgba(255, 220, 160, 0.35), transparent 35%, rgba(0, 0, 0, 0.35)), linear-gradient(90deg, #3a210c, #7a4a22 8%, #8d5a2b 50%, #7a4a22 92%, #3a210c); }
@@ -140,6 +144,7 @@ button.realm-qp:focus-visible { outline: 2.5px solid var(--realm-lamp); outline-
 .realm-board__empty, .realm-cloth__empty { padding: 3em 1.5em; text-align: center; font-family: 'IM Fell English', Georgia, serif; font-size: 1.1em; color: #ecdcb1; }
 /* One paper alone on its piece of board (preview) */
 .realm-board--single { display: grid; place-items: center; }
+.realm-board--low { min-height: 0; }
 
 /* The quest bag: a cloth in the colour of the theme */
 .realm-cloth {
@@ -163,6 +168,7 @@ button.realm-qp:focus-visible { outline: 2.5px solid var(--realm-lamp); outline-
   .realm-board__papers .realm-qp--charter, .realm-cloth__papers .realm-qp--charter { --qp-w: 11.2em; }
   .realm-board__papers .realm-qp--note, .realm-cloth__papers .realm-qp--note { --qp-w: 8em; }
   .realm-qp__sheet { padding-inline: 0.85em; }
+  :is(.realm-board__papers, .realm-cloth__papers) .realm-qp:not(.realm-qp--note) .realm-mark:not(.realm-mark--abandoned) .realm-mark__stamp { padding-inline: 0.4em; font-size: 1.1em; letter-spacing: 0.02em; }
 }
 
 /* In a list, where there is no picture */

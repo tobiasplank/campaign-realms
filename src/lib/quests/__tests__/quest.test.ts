@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { categoryOfOne, deadlinePassed, keepsVeil, parseQuestVeil, questEnding, reopenedStatus, shownStatus, daysLeft, hasReward, parseQuest, parseReward, sumRewards, parseQuestSecret, questLogStatus, type QuestPayload } from '../quest';
+import { categoryOfOne, deadlinePassed, questVeil, showsVeil, parseQuestVeil, questEnding, reopenedStatus, shownStatus, daysLeft, hasReward, parseQuest, parseReward, sumRewards, parseQuestSecret, questLogStatus, type QuestPayload } from '../quest';
 import { questBoard, rewardCharacters, type OpenQuest } from '..';
 
 const A = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
@@ -124,16 +124,20 @@ describe('helpers', () => {
 describe('how a quest ends', () => {
   const calendar = { months: [{ name: 'One', days: 30 }, { name: 'Two', days: 30 }], current: { year: 1, month: 0, day: 11 } };
 
-  it('knows five endings', () => {
-    expect((['draft', 'offered', 'active', 'completed', 'failed', 'abandoned', 'void', 'expired'] as const).map(questEnding)).toEqual([null, null, null, 'completed', 'failed', 'abandoned', 'void', 'expired']);
-    expect(questLogStatus('active', 'void')).toBe('void');
-    expect(questLogStatus('offered', 'expired')).toBe('expired');
+  it('knows three endings', () => {
+    expect((['draft', 'offered', 'active', 'completed', 'failed', 'abandoned'] as const).map(questEnding)).toEqual([null, null, null, 'completed', 'failed', 'abandoned']);
+    expect(questLogStatus('active', 'failed')).toBe('failed');
+  });
+
+  it('reads the two endings of before as the closest ones, with their sentence', () => {
+    expect(parseQuest({ ...quest(), status: 'void', endNote: 'The client withdrew.' })).toMatchObject({ status: 'abandoned', endNote: 'The client withdrew.' });
+    expect(parseQuest({ ...quest(), status: 'expired', endNote: ' The village helped itself. ' })).toMatchObject({ status: 'failed', endNote: 'The village helped itself.' });
+    expect(parseQuest({ ...quest(), status: 'lost' })).toBeNull();
   });
 
   it('keeps one sentence of the DM and rejects a too long one', () => {
-    expect(parseQuest(quest({ status: 'expired', endNote: ' The village helped itself. ' }))?.endNote).toBe('The village helped itself.');
-    expect(parseQuest(quest({ status: 'void', endNote: '' }))).not.toHaveProperty('endNote');
-    expect(parseQuest(quest({ status: 'void', endNote: 'x'.repeat(301) }))).toBeNull();
+    expect(parseQuest(quest({ status: 'abandoned', endNote: '' }))).not.toHaveProperty('endNote');
+    expect(parseQuest(quest({ status: 'abandoned', endNote: 'x'.repeat(301) }))).toBeNull();
     expect(parseQuest({ ...quest(), endNote: 1 })).toBeNull();
   });
 
@@ -153,9 +157,30 @@ describe('how a quest ends', () => {
     expect([shownStatus('offered', true), shownStatus('offered', false), shownStatus('completed', true)]).toEqual(['active', 'offered', 'completed']);
   });
 
-  it('reopens accepted quests as running and takes veils of void and expired ones down', () => {
+  it('reopens accepted quests as running', () => {
     expect([reopenedStatus(true), reopenedStatus(false)]).toEqual(['active', 'offered']);
-    expect((['offered', 'completed', 'void', 'expired'] as const).map(keepsVeil)).toEqual([true, true, false, false]);
+  });
+
+  it('keeps the veil of an ended quest, but brings none back that was taken down with it', () => {
+    const before = { status: 'failed', veil: true, row: false } as const;
+    expect(showsVeil('failed', before)).toBe(false);
+    expect(showsVeil('failed', { ...before, row: true })).toBe(true);
+    expect(showsVeil('failed', { ...before, status: 'active' })).toBe(true);
+    expect(showsVeil('failed', { ...before, veil: false })).toBe(true);
+    expect(showsVeil('offered', before)).toBe(true);
+    expect(showsVeil('completed', null)).toBe(true);
+  });
+
+  it('tells members outside the audience the hint, and the title only where the editor said so', () => {
+    const secretive = quest({ title: 'The silent mill', summary: 'Nobody has seen the miller', paper: 'charter' });
+    const old = questVeil(A, secretive, { hint: 'The mill' });
+    expect(old).toEqual({ v: 1, questId: A, category: 'main', kind: 'party', hint: 'The mill', paper: 'charter' });
+    expect(questVeil(A, secretive, { hint: '', titled: true })).toEqual({ ...old, hint: '', title: 'The silent mill' });
+    expect(parseQuestVeil(old)).toEqual(old);
+    expect(parseQuestVeil({ ...old, title: 'The silent mill' })?.title).toBe('The silent mill');
+    expect([parseQuestVeil({ ...old, title: ' ' }), parseQuestVeil({ ...old, title: 1 }), parseQuestVeil({ ...old, summary: 'x' })]).toEqual([null, null, null]);
+    expect(parseQuest({ ...quest(), veil: { hint: '', titled: true } })?.veil).toEqual({ hint: '', titled: true });
+    expect(parseQuest({ ...quest(), veil: { hint: '', titled: false } })).toBeNull();
   });
 
   it('reads the ignored deadline and the charter of a veil, nothing else', () => {

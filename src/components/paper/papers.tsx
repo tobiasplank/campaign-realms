@@ -35,7 +35,6 @@ function Sheet({ paper, close, edge, wear, children, over, frame }: PaperProps &
         {frame}
         <div className="realm-paper__scroll">{children}</div>
         {wear && <i className={`realm-wear realm-wear--${wear}`} aria-hidden="true" />}
-        <i className="realm-mark-old" aria-hidden="true" />
       </div>
       {edge}
       {over}

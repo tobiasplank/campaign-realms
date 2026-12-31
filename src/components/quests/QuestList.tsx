@@ -101,7 +101,7 @@ export default function QuestList(props: QuestListProps) {
     />
   );
   const veil = (entry: VeiledQuest) => (
-    <PictureRow key={entry.id} picture={<QuestSign icon="eye-off" />} name={t.veiledQuest} detail={entry.payload.hint || undefined} onOpen={() => props.onOpen(entry.questId)} end={<Icon name="chevron-right" className="text-fg-secondary" />} />
+    <PictureRow key={entry.id} picture={<QuestSign icon="eye-off" />} name={entry.payload.title ?? t.veiledQuest} detail={[entry.payload.title && t.veiledQuest, entry.payload.hint].filter(Boolean).join(' · ') || undefined} onOpen={() => props.onOpen(entry.questId)} end={<Icon name="chevron-right" className="text-fg-secondary" />} />
   );
   const rows = (children: React.ReactNode) => <ul className="realm-surface realm-list-rule realm-picture-rows">{children}</ul>;
 

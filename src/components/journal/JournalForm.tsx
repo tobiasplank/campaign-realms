@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
+import FormHead from '../base/FormHead';
 import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
@@ -165,13 +166,7 @@ export default function JournalForm(props: {
         void submit();
       }}
     >
-      <header className="realm-on-picture space-y-1">
-        <Button type="button" variant="ghost" size="sm" icon="arrow-left" className="-ml-2" onClick={props.onCancel} disabled={busy}>
-          {t.form.cancel}
-        </Button>
-        <h1 ref={top} tabIndex={-1} className="realm-module-header__title">{heading}</h1>
-        <p>{props.subtitle}</p>
-      </header>
+      <FormHead ref={top} title={heading} about={props.subtitle} cancel={t.form.cancel} save={t.form.save} busy={busy} onCancel={props.onCancel} />
       <div className="max-w-3xl space-y-6">
         {error && <Alert tone="danger">{error}</Alert>}
         {editing.kind !== 'report' && <TextField label={t.form.title} value={title} onChange={setTitle} maxLength={JOURNAL_LIMITS.title} required={editing.kind === 'party'} />}

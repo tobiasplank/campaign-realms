@@ -34,7 +34,7 @@ import '../../i18n/parts/world';
 import { AREA_PICTURES } from '../../lib/campaign/modules';
 import { formatGameDate } from '../../lib/calendar';
 import type { Identity } from '../../lib/crypto/identity';
-import { MAIN_CATEGORY, categoryOfOne, QUEST_ENDINGS, QUEST_LIMITS, deadlinePassed, hasReward, keepsVeil, questEnding, shownStatus, type QuestEnding, type QuestObjective } from '../../lib/quests/quest';
+import { MAIN_CATEGORY, categoryOfOne, QUEST_ENDINGS, QUEST_LIMITS, deadlinePassed, hasReward, questEnding, shownStatus, type QuestEnding, type QuestObjective } from '../../lib/quests/quest';
 import { formatMessage } from '../../lib/ui/format';
 import { parseWorldRef, type WorldNode } from '../../lib/world';
 import '../../styles/campaign.css';
@@ -230,7 +230,7 @@ export default function QuestPage(props: QuestPageProps) {
       {confirmation.bar(quest.id)}
       {isDm && !released && unnamed && <p className="text-fg-secondary">{unnamed}</p>}
       {isDm && props.calendar && deadlinePassed(payload, quest.secret?.payload ?? null, props.calendar) && (
-        <DeadlineOffer text={t.deadlinePassed.passed} calendar={props.calendar} dictionary={dictionary} busy={busy} onExpire={(sentence) => props.onEnd('expired', sentence)} onExtend={props.onExtend} onIgnore={props.onIgnoreDeadline} />
+        <DeadlineOffer text={t.deadlinePassed.passed} calendar={props.calendar} dictionary={dictionary} busy={busy} onFail={(sentence) => props.onEnd('failed', sentence)} onExtend={props.onExtend} onIgnore={props.onIgnoreDeadline} />
       )}
       {note !== null && (
         <form
@@ -412,7 +412,7 @@ export default function QuestPage(props: QuestPageProps) {
             {isDm && (
               <p className="mt-4 text-center text-2xs text-fg-secondary">
                 {seen}
-                {released && payload.veil && keepsVeil(payload.status) ? ` ${t.veiledForOthers}` : ''}
+                {released && quest.veilRow ? ` ${t.veiledForOthers}` : ''}
               </p>
             )}
           </div>
