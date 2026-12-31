@@ -52,7 +52,7 @@ export const texts = {
       title: "Items",
       add: "Add item",
       change: "Change {item}",
-      uses: { bring: "To bring", given: "Given along", clue: "Clue" },
+      uses: { bring: "To bring", given: "Given along" },
       hiddenBy: {
         objective: "{use}, DMs only until the objective is revealed",
         gone: "{use}, DMs only, its objective was deleted",
@@ -76,7 +76,7 @@ export const texts = {
       done: "Done",
       doneOf: "{goal}: done",
       form: {
-        hint: "What the quest needs, what you give along or what helps. Nothing is ticked off or taken away by itself.",
+        hint: "What the quest needs and what you give along. Nothing is ticked off or taken away by itself.",
         addTitle: "Item of the quest",
         item: "Item",
         ordinary: "Every piece of it counts, ordinary ones too. If only a certain one is to count, create an item of your own for it.",

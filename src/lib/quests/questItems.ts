@@ -1,6 +1,6 @@
 /**
  * Items a quest is about (plan 20261221_plan_next_stage/07, phase 3b): what to
- * bring, what was given along, what is a clue. The quest names the items, never
+ * bring and what was given along. The quest names the items, never
  * the other way round: whoever carries an item reads its entry, and must not
  * learn from it that a quest exists.
  *
@@ -21,7 +21,7 @@ import { contentKey, parseContentRef } from '../srd/content';
 import { isInt, isObject, isOneOf, isUuid, hasOnly } from '../validate';
 import type { VisibilityOf } from '../world/links';
 
-export const QUEST_ITEM_USES = ['bring', 'given', 'clue'] as const;
+export const QUEST_ITEM_USES = ['bring', 'given'] as const;
 export type QuestItemUse = (typeof QUEST_ITEM_USES)[number];
 
 export const QUEST_ITEM_LIMITS = { items: 20, need: 10_000 } as const;

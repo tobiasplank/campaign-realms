@@ -54,7 +54,7 @@ export const texts: typeof english = {
       title: "Gegenstände",
       add: "Gegenstand hinzufügen",
       change: "{item} ändern",
-      uses: { bring: "Mitbringen", given: "Mitgegeben", clue: "Hinweis" },
+      uses: { bring: "Mitbringen", given: "Mitgegeben" },
       hiddenBy: {
         objective: "{use}, nur DMs, bis das Ziel offen ist",
         gone: "{use}, nur DMs, sein Ziel ist gelöscht",
@@ -78,7 +78,7 @@ export const texts: typeof english = {
       done: "Erledigt",
       doneOf: "{goal}: erledigt",
       form: {
-        hint: "Was die Quest braucht, was du mitgibst oder was weiterhilft. Nichts wird von allein abgehakt oder weggenommen.",
+        hint: "Was die Quest braucht und was du mitgibst. Nichts wird von allein abgehakt oder weggenommen.",
         addTitle: "Gegenstand der Quest",
         item: "Gegenstand",
         ordinary: "Gezählt wird jedes Stück davon, auch ein gewöhnliches. Soll nur ein bestimmtes zählen, leg dafür einen eigenen Gegenstand an.",

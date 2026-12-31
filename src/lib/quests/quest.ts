@@ -176,7 +176,7 @@ export interface QuestPayload {
   place?: string;
   /** Ended quests: one sentence of a DM role on what happened, shown under the mark */
   endNote?: string;
-  /** What to bring, what was given along and what is a clue, as far as readers may know (`questItems.ts`) */
+  /** What to bring and what was given along, as far as readers may know (`questItems.ts`) */
   items?: QuestItem[];
 }
 

@@ -143,7 +143,7 @@
     }
   },
   {
-    "name": "items to bring and a clue without its number",
+    "name": "items to bring and one given along without its number",
     "value": {
       "v": 1,
       "title": "The silent mill",
@@ -191,7 +191,7 @@
         {
           "id": "00000000-0000-7000-8000-000000000062",
           "ref": "srd:item:torch",
-          "use": "clue"
+          "use": "given"
         }
       ]
     }

@@ -14,7 +14,7 @@ describe('lines of a quest', () => {
   it('are read strictly', () => {
     const good = { id: id(10), ref: crown, use: 'bring', need: 5, objective: id(20), keep: true };
     expect(parseQuestItems([good])).toEqual([good]);
-    for (const bad of [{ ...good, hidden: true }, { ...good, need: 0 }, { ...good, need: 1.5 }, { ...good, need: 10_001 }, { ...good, keep: false }, { ...good, use: 'sell' }, { ...good, ref: 'srd:spell:fire-bolt' }, { ...good, ref: `campaign:${CROWN}` }, { ...good, objective: 'x' }, { ...good, name: 'Crown' }, null]) expect(parseQuestItems([bad])).toBeNull();
+    for (const bad of [{ ...good, hidden: true }, { ...good, need: 0 }, { ...good, need: 1.5 }, { ...good, need: 10_001 }, { ...good, keep: false }, { ...good, use: 'clue' }, { ...good, ref: 'srd:spell:fire-bolt' }, { ...good, ref: `campaign:${CROWN}` }, { ...good, objective: 'x' }, { ...good, name: 'Crown' }, null]) expect(parseQuestItems([bad])).toBeNull();
     expect(parseQuestItems([good, good])).toBeNull();
     expect(parseQuestItems(Array.from({ length: 21 }, (_, n) => ({ ...good, id: id(n) })))).toBeNull();
     expect(parseQuestNeeds({ [id(10)]: 3 })).toEqual({ [id(10)]: 3 });
@@ -86,7 +86,7 @@ describe('counting', () => {
     const objectives = [{ id: id(20), state: 'open' }, { id: id(21), state: 'open' }, { id: id(22), state: 'done' }];
     const items = [line(10, teeth, { need: 5, objective: id(20) }), line(11, crown, { objective: id(20) }), line(12, teeth, { need: 50, objective: id(21) }), line(13, crown, { objective: id(22) })];
     expect(readyObjectives(objectives, items, holders)).toEqual([id(20)]);
-    expect(readyObjectives(objectives, [line(10, crown, { use: 'clue', objective: id(20) })], holders)).toEqual([]);
+    expect(readyObjectives(objectives, [line(10, crown, { use: 'given', objective: id(20) })], holders)).toEqual([]);
   });
 
   it('hands over no more than needed, piece by piece with its condition', () => {
@@ -119,7 +119,7 @@ describe('a protected item', () => {
   });
 
   it('names each quest once, those that need it first', () => {
-    const signs = signsOf(of([quest(30, [{ use: 'given' }]), quest(31, [{ use: 'clue' }, { use: 'bring' }, { use: 'given' }])]));
+    const signs = signsOf(of([quest(30, [{ use: 'given' }]), quest(31, [{ use: 'given' }, { use: 'bring' }, { use: 'given' }])]));
     expect(signs).toEqual([{ questId: id(31), title: 'Quest 31', needed: true }, { questId: id(30), title: 'Quest 30', needed: false }]);
   });
 
