@@ -422,14 +422,25 @@ body:has([data-head-picture]) .realm-wizard[data-narrow] .realm-wizard__body {
 }
 
 .realm-wizard-page:has(.realm-wizard) .realm-navbar {
-  border-bottom-color: transparent;
-  background: linear-gradient(var(--realm-ground) 60%, transparent);
+  border-bottom: 0;
+  background: none;
   box-shadow: none;
   backdrop-filter: none;
 }
 
-.realm-wizard-page[data-upon-picture]:not([data-scrolled]):has(.realm-wizard) .realm-navbar {
-  background: none;
+/* Its ground runs out below it, as under the header of a campaign (campaign-head.css) */
+.realm-wizard-page:has(.realm-wizard) .realm-navbar::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -1rem;
+  z-index: -1;
+  background: linear-gradient(var(--realm-ground) 70%, transparent);
+  transition: opacity 150ms;
+  pointer-events: none;
+}
+
+.realm-wizard-page[data-upon-picture]:not([data-scrolled]):has(.realm-wizard) .realm-navbar::before {
+  opacity: 0;
 }
 
 /* What the bar says stands on the page's ground, which runs out below it */
