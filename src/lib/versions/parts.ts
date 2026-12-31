@@ -345,7 +345,7 @@ export const PARTS = {
       'src/pages/characters/[publicId]/conform.astro',
       'src/pages/characters/[publicId]/edit.astro',
       'src/pages/characters/[publicId]/level-up.astro',
-      'src/styles/level-up.late.css',
+      'src/styles/level-up.css', 'src/styles/level-up.late.css',
       'src/pages/characters/new.astro',
       'src/pages/characters/premade.astro',
     ],

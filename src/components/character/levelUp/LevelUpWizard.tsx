@@ -1,10 +1,10 @@
 /**
  * Level-up wizard (/characters/<public_id>/level-up, plan
- * 20261206_plan_level_up.md, section 5): leads through every new level one
- * after the other: the class that gains the level (with multiclassing),
- * what the level brings (features and values before and after), hit points
- * (fixed value or a roll) and the choices the level opens. The summary
- * saves the build as a new revision of the sheet and updates the card.
+ * 20261206_plan_level_up.md, section 5; redesign, step 17): at most five steps,
+ * however many levels are gained: the classes that gain them (with
+ * multiclassing) and what they bring, hit points (fixed value or a roll), the
+ * choices they open, what may be replaced, and the summary. It saves the
+ * build as a new revision of the sheet and updates the card.
  *
  * The decisions live in a `LevelUpPlan`; the build is always derived from
  * the stored build plus the plan (`applyLevelUp`), so going back and
@@ -13,81 +13,71 @@
  */
 import { withRules } from '../../base/withRules';
 import { apiFetch } from '../../../lib/api/request';
-import { EntryNotice } from '../../content/SrdNotice';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import Alert from '../../base/Alert';
-import Artwork from '../../base/Artwork';
-import DetailDrawer from '../../base/DetailDrawer';
 import BackLink from '../../base/BackLink';
 import Icon from '../../base/Icon';
-import NumberStepper from '../../base/NumberStepper';
-import OptionCard from '../../base/OptionCard';
-import RulesText from '../../base/RulesText';
-import SegmentedControl from '../../base/SegmentedControl';
+import { later } from '../../base/Later';
 import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
+import { wizardSearch } from '../../base/wizard/WizardSearch';
 import type { WizardStep } from '../../base/wizard/types';
 import IdentityGate from '../../identity/IdentityGate';
+import PortraitImage from '../PortraitImage';
 import CampaignRulesGate from '../CampaignRulesGate';
 import EditGate from '../EditGate';
 import EditHold from '../EditHold';
 import { LoadFailed } from '../SheetClosed';
 import { useAllowances } from '../useAllowances';
 import { withoutAllowed } from '../../../lib/characters/allowances';
-import { AbilityGrid, CombatStats } from '../CharacterSheetView';
-import { sheetDifferences } from '../proposalText';
 import ChoiceSlots from '../wizard/ChoiceSlots';
+import { ChoiceHead } from '../wizard/choice';
 import { useOptionPictures } from '../wizard/optionPictures';
 import { isSlotOpen } from '../../../lib/characters/wizardChecklist';
-import { rollDie } from '../wizard/StepContent';
-import { RollStreamProvider, useRollStream } from '../../play/RollStream';
+import { RollStreamProvider } from '../../play/RollStream';
 import type { CharacterDraft, StepProps } from '../wizard/types';
-import { createRulesLabels, featureDescription, featureName, type RulesLabels } from '../labels';
+import { createRulesLabels } from '../labels';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/advancing';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/rollStream';
-import '../../../i18n/parts/characters';
 import '../../../i18n/parts/checkpoints';
 import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/identity';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CharacterRecord } from '../../../lib/characters/wire';
-import { CharacterApiError, createCheckpoint, openOwnSection, saveSection, saveSectionWithLog, type SectionHandle, type SectionValues } from '../../../lib/characters/client';
+import { CharacterApiError, openOwnSection, type SectionHandle, type SectionValues } from '../../../lib/characters/client';
 import { reportSheetSave } from '../logReport';
 import { characterPath } from '../../../lib/characters/paths';
-import {
-  applyLevelUp,
-  changesBetween,
-  earnedLevel,
-  levelUpClassChoices,
-  levelUpSwapSlots,
-  withoutSwaps,
-  type Advancement,
-  type LevelUpChanges,
-  type LevelUpHitPoints,
-  type LevelUpPlan,
-  type LevelUpValue,
-} from '../../../lib/rules/srd521/advancement';
-import { arr, int, obj, parseWire, record, str, type Parser } from '../../../lib/api/wire';
-import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
-import { refKey, withCurrentRefs, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
-import { deriveFromResolved } from '../../../lib/rules/srd521/derive';
-import { averageHitDie, laterLevelDice, levelHitPoints } from '../../../lib/rules/srd521/hitPoints';
+import { changesBetween, earnedLevel, levelUpHitPointsDone, netSwaps, withoutSwaps, type Advancement, type LevelUpPlan } from '../../../lib/rules/srd521/advancement';
+import { resolveBuild } from '../../../lib/rules/srd521/choices';
+import { withCurrentRefs, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
 import { collectReferences } from '../../../lib/rules/srd521/references';
-import { freePlacesAsHints } from '../../../lib/rules/srd521/problems';
+import { freePlacesAsHints, slotOfPath } from '../../../lib/rules/srd521/problems';
 import { preparedSpellSlots } from '../../../lib/rules/srd521/restChoices';
 import { isComplete, MAX_LEVEL, validateResolved, type RulesOptions } from '../../../lib/rules/srd521/validate';
-import type { CharacterBuild, ChoiceSlot, DerivedFeature } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
 import { queueToast } from '../../../lib/ui/toast';
 import type { PlayerAdvancement } from '../../../lib/campaign/rules';
 import { useAdvancement } from '../../play/useAdvancement';
-import SwapStep, { swapIncomplete } from './SwapStep';
+import { GainRows, ValueRows } from './GainList';
+import { newGains, valueChanges } from './gains';
+import HitPointsStep from './HitPointsStep';
+import LevelStep from './LevelStep';
+import { fitPlan, levelsOf, loadStoredData, storageKey, type LevelUpData } from './plan';
+import { levelUpSaving } from './saving';
+import SwapStep, { swapIncomplete, swapSlotsOf } from './SwapStep';
+import type LevelUpDoneView from './LevelUpDone';
 import type { CharacterStanding } from '../../../lib/campaign/advancements';
-import '../../../styles/sheet.css';
+import '../../../styles/level-up.css';
+
+/** The celebration once everything is saved; without it a toast on the sheet says so */
+const LevelUpDone = later<ComponentProps<typeof LevelUpDoneView> & { onFailed: () => void }>(() => import('./LevelUpDone'), { failed: (props) => props.onFailed() });
+
+/** As many values stand beside the steps; the summary has them all */
+const ASIDE_MAX = 8;
 
 /** Campaign rules the level up follows */
 export interface LevelUpCampaign {
@@ -106,65 +96,12 @@ interface LevelUpWizardProps {
   campaign: LevelUpCampaign | null;
 }
 
-/** What the wizard edits: how many levels and the decisions for each */
-interface LevelUpData {
-  count: number;
-  plan: LevelUpPlan;
-}
-
 interface Opened {
   card: { value: SectionValues['card']; handle: SectionHandle };
   sheet: { value: SectionValues['sheet']; handle: SectionHandle };
 }
 
-const storageKey = (record: CharacterRecord, revision: number) => `realm-level-up:${record.id}:${revision}`;
-
-const hitPointChoice: Parser<LevelUpHitPoints> = (value, path) => (value === null || value === 'fixed' ? value : int(value, path));
-
-/** The plan stored for this tab; a stale or edited one reads as none */
-const parseStoredData = obj({
-  count: int,
-  plan: obj(
-    { classes: arr(str), hitPoints: arr(hitPointChoice), choices: record(arr(str)) },
-    { swaps: arr(obj({ level: int, slot: str, remove: str, add: str })) },
-  ),
-});
-
-function loadStoredData(key: string): LevelUpData | null {
-  try {
-    const raw = window.sessionStorage.getItem(key);
-    if (!raw) return null;
-    const value: unknown = JSON.parse(raw);
-    return parseWire(parseStoredData, value);
-  } catch {
-    return null;
-  }
-}
-
-/** Fills the plan up to `count` levels: new levels go to the class of the level before */
-function fitPlan(plan: LevelUpPlan, count: number, base: CharacterBuild): LevelUpPlan {
-  const classes = plan.classes.slice(0, count);
-  const hitPoints = plan.hitPoints.slice(0, count);
-  while (classes.length < count) {
-    classes.push(classes[classes.length - 1] ?? base.levelOrder?.[base.levelOrder.length - 1] ?? (base.class as string));
-    hitPoints.push(null);
-  }
-  const swaps = plan.swaps?.filter((swap) => swap.level < count);
-  return { ...plan, classes, hitPoints, ...(swaps ? { swaps } : {}) };
-}
-
 const sameList = (a: readonly string[] | undefined, b: readonly string[] | undefined) => JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
-
-/** One new level: the builds before and after it and what it brings */
-interface LevelInfo {
-  level: number;
-  index: number;
-  before: CharacterBuild;
-  after: CharacterBuild;
-  resolvedBefore: ResolvedBuild;
-  resolvedAfter: ResolvedBuild;
-  changes: LevelUpChanges;
-}
 
 function Editor({
   record,
@@ -202,8 +139,11 @@ function Editor({
   });
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<WizardNotice | null>(null);
-  const [detail, setDetail] = useState<DerivedFeature | null>(null);
+  /** Saved: the celebration stands over the wizard */
+  const [done, setDone] = useState(false);
   const saved = useRef(false);
+  // Remembers what is stored, for a second try
+  const [save] = useState(() => levelUpSaving(record.id, opened, identity));
 
   useEffect(() => {
     if (!saved.current) window.sessionStorage.setItem(key, JSON.stringify(data));
@@ -212,29 +152,19 @@ function Editor({
   const update = (patch: Partial<LevelUpData>) => setData((current) => ({ ...current, ...patch }));
   const setPlan = (plan: LevelUpPlan) => setData((current) => ({ ...current, plan }));
 
-  // The build after each new level, with the picks the plan has so far
-  const levels = useMemo<LevelInfo[]>(() => {
-    const result: LevelInfo[] = [];
-    let before = base;
-    let resolvedBefore = resolveBuild(base, content);
-    for (let index = 0; index < data.count; index++) {
-      const after = applyLevelUp(base, data.plan, index + 1, content);
-      if (after.level !== base.level + index + 1) break;
-      const resolvedAfter = resolveBuild(after, content);
-      result.push({ level: after.level, index, before, after, resolvedBefore, resolvedAfter, changes: changesBetween(resolvedBefore, resolvedAfter, content) });
-      before = after;
-      resolvedBefore = resolvedAfter;
-    }
-    return result;
-  }, [base, data, content]);
-
-  const final = levels[levels.length - 1]?.after ?? base;
-  const finalResolved = levels[levels.length - 1]?.resolvedAfter ?? resolveBuild(base, content);
-  const sheetBefore = useMemo(() => deriveFromResolved(resolveBuild(base, content), content), [base, content]);
-  const sheetAfter = useMemo(() => deriveFromResolved(finalResolved, content), [finalResolved, content]);
+  const levels = useMemo(() => levelsOf(base, data, content), [base, data, content]);
+  const resolvedBase = useMemo(() => resolveBuild(base, content), [base, content]);
+  const last = levels.at(-1);
+  const final = last?.after ?? base;
+  const finalResolved = last?.resolvedAfter ?? resolvedBase;
+  const texts = useMemo(() => ({ content, labels, dictionary }), [content, labels, dictionary]);
+  // In a campaign the character may carry other weapons by now than it started with
+  const values = useMemo(() => valueChanges(resolvedBase, finalResolved, texts, !record.campaignId), [resolvedBase, finalResolved, texts, record.campaignId]);
   const rulesOptions = useMemo<RulesOptions>(() => ({ maxLevel: earned, ...(campaign ? { homebrew: campaign.homebrew, multiclass: campaign.multiclass } : {}) }), [earned, campaign]);
   const { points: allowed, unknown: allowedUnknown } = useAllowances();
   const issues = useMemo(() => freePlacesAsHints(withoutAllowed(validateResolved(finalResolved, content, rulesOptions), finalResolved, allowed), finalResolved, content), [finalResolved, content, rulesOptions, allowed]);
+
+  const pictured = useOptionPictures();
 
   if (available === 0) {
     return (
@@ -245,213 +175,181 @@ function Editor({
     );
   }
 
-  const name = opened.card.value.name;
-  const newSlots = (info: LevelInfo): ChoiceSlot[] => info.changes.slots.map((entry) => entry.slot);
-  const openIn = (info: LevelInfo) => {
-    // Places among prepared spells may stay free
-    const prepared = preparedSpellSlots(info.resolvedAfter, content);
-    return newSlots(info).some((slot) => !prepared.has(slot.id) && isSlotOpen(slot, info.resolvedAfter.picks));
-  };
+  const { name, portrait, art } = opened.card.value;
+  /** What the new levels ask for, all at once: the picks stand in the last build */
+  const slots = changesBetween(resolvedBase, finalResolved, content).slots;
+  // Places among prepared spells may stay free
+  const prepared = preparedSpellSlots(finalResolved, content);
+  const open = slots.filter(({ slot }) => !prepared.has(slot.id) && isSlotOpen(slot, finalResolved.picks)).length;
+  // Replacements that took effect: the replacement is picked in the final build
+  const swaps = netSwaps(data.plan, levels.length, finalResolved).flatMap((swap) => {
+    const slot = finalResolved.slots.find((candidate) => candidate.id === swap.slot);
+    return slot ? [{ ...swap, slot }] : [];
+  });
+  const gains = newGains(resolvedBase, finalResolved, texts, new Set(swaps.map(({ add }) => add)));
 
-  /** Picks of enlarged slots made before the level (with the level's replacement): they stay */
-  const keptIn = (info: LevelInfo): Map<string, Set<string>> => {
-    const kept = new Map<string, Set<string>>();
-    for (const { slot, isNew } of info.changes.slots) {
-      if (isNew) continue;
-      const picks = new Set(info.resolvedBefore.picks.get(slot.id) ?? []);
-      const swap = data.plan.swaps?.find((entry) => entry.level === info.index && entry.slot === slot.id && entry.add);
-      if (swap && picks.has(swap.remove) && (info.resolvedAfter.picks.get(slot.id) ?? []).includes(swap.add)) {
-        picks.delete(swap.remove);
-        picks.add(swap.add);
-      }
-      kept.set(slot.id, picks);
-    }
-    return kept;
-  };
-  const swapSlots = (info: LevelInfo) => levelUpSwapSlots(info.resolvedBefore, info.resolvedAfter, data.plan.classes[info.index]);
-
-  /** Step props for the choice slots of one level: picks go into the plan (before replacements) */
-  const slotProps = (info: LevelInfo): StepProps => {
-    const draft: CharacterDraft = { build: info.after, notes: '', name, portrait: null, story: {} as CharacterDraft['story'], references: references ?? {} };
-    return {
-      data: draft,
-      update: (patch) => {
-        if (!patch.build) return;
-        const ids = new Set(info.resolvedAfter.slots.map((slot) => slot.id));
-        const choices = Object.fromEntries(Object.entries(data.plan.choices).filter(([id]) => !ids.has(id)));
-        for (const [id, shown] of Object.entries(patch.build.choices)) {
-          const picks = withoutSwaps(data.plan, id, shown);
-          if (ids.has(id) && !sameList(picks, base.choices[id])) choices[id] = picks;
-        }
-        setPlan({ ...data.plan, choices });
-      },
-      content,
-      resolved: info.resolvedAfter,
-      labels,
-      t: dictionary.characterWizard,
-      dictionary,
-    };
-  };
-
-  const steps: WizardStep<LevelUpData>[] = [];
-  if (available > 1) {
-    steps.push({
-      key: 'levels',
-      label: t.steps.levels,
-      render: () => (
-        <div className="space-y-6">
-          <WizardStepHeader title={t.levelsStep.title} description={formatMessage(t.levelsStep.text, { count: available })} />
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface px-4 py-3">
-            <div>
-              <span className="block text-sm font-semibold text-fg">{t.levelsStep.label}</span>
-              <span className="block text-2xs text-fg-muted">{formatMessage(t.levelsStep.result, { from: base.level, to: base.level + data.count })}</span>
-            </div>
-            <NumberStepper
-              value={data.count}
-              min={1}
-              max={available}
-              onChange={(count) => update({ count, plan: fitPlan(data.plan, count, base) })}
-              label={t.levelsStep.label}
-              decreaseLabel={t.levelsStep.decrease}
-              increaseLabel={t.levelsStep.increase}
-            />
-          </div>
-        </div>
-      ),
-    });
+  /** Picks of enlarged slots made before the level up, with what replaces them: they stay */
+  const kept = new Map<string, Set<string>>();
+  for (const { slot, isNew } of slots) {
+    if (isNew) continue;
+    const picks = new Set(resolvedBase.picks.get(slot.id) ?? []);
+    for (const swap of swaps) if (swap.slot.id === slot.id && picks.delete(swap.remove)) picks.add(swap.add);
+    kept.set(slot.id, picks);
   }
 
-  for (const info of levels) {
-    const stepKey = `level-${info.level}`;
-    const children: WizardStep<LevelUpData>[] = [
-      {
-        key: `${stepKey}-hit-points`,
-        label: t.steps.hitPoints,
-        validate: (current) => (current.plan.hitPoints[info.index] == null ? t.validation.hitPointsRequired : null),
-        render: () => <HitPointsStep info={info} plan={data.plan} onChange={setPlan} content={content} t={t} labels={labels} />,
-      },
-    ];
-    if (info.changes.slots.length > 0) {
-      children.push({
-        key: `${stepKey}-choices`,
-        label: t.steps.choices,
-        validate: () => (openIn(info) ? t.validation.choicesOpen : null),
-        render: () => (
-          <div className="space-y-6">
-            <WizardStepHeader title={t.choicesStep.title} description={formatMessage(t.choicesStep.text, { level: info.level })} />
-            <ChoiceSlots {...slotProps(info)} slots={newSlots(info)} kept={keptIn(info)} />
-          </div>
-        ),
-      });
-    }
-    const replaceable = swapSlots(info);
-    if (replaceable.length > 0) {
-      children.push({
-        key: `${stepKey}-swap`,
-        label: t.steps.swap,
-        validate: (current) => (swapIncomplete(current.plan, info.index) ? t.validation.swapIncomplete : null),
-        render: () => (
-          <SwapStep
-            index={info.index}
-            level={info.level}
-            slots={replaceable}
-            resolved={info.resolvedAfter}
-            plan={data.plan}
-            onChange={setPlan}
-            content={content}
-            labels={labels}
-            dictionary={dictionary}
-          />
-        ),
-      });
-    }
-    steps.push({
-      key: stepKey,
-      label: formatMessage(t.steps.level, { level: info.level }),
-      children,
+  /** Step props of the choice slots: picks go into the plan (before replacements) */
+  const draft: CharacterDraft = { build: final, notes: '', name, portrait: portrait ?? null, story: {} as CharacterDraft['story'], references: references ?? {} };
+  const slotProps: StepProps = {
+    data: draft,
+    update: (patch) => {
+      if (!patch.build) return;
+      const ids = new Set(finalResolved.slots.map((slot) => slot.id));
+      const choices = Object.fromEntries(Object.entries(data.plan.choices).filter(([id]) => !ids.has(id)));
+      for (const [id, shown] of Object.entries(patch.build.choices)) {
+        const picks = withoutSwaps(data.plan, id, shown);
+        if (ids.has(id) && !sameList(picks, base.choices[id])) choices[id] = picks;
+      }
+      setPlan({ ...data.plan, choices });
+    },
+    content,
+    resolved: finalResolved,
+    labels,
+    t: dictionary.characterWizard,
+    dictionary,
+  };
+
+  const steps: WizardStep<LevelUpData>[] = [
+    {
+      key: 'level',
+      label: data.count > 1 ? t.steps.levels : formatMessage(t.steps.level, { level: final.level }),
+      noSearch: true,
       render: () => (
         <LevelStep
-          info={info}
+          name={name}
+          levels={levels}
+          available={available}
+          onCount={(count) => update({ count, plan: fitPlan(data.plan, count, base) })}
           plan={data.plan}
           onChange={setPlan}
-          content={content}
           multiclass={multiclass}
+          inCampaign={campaign !== null}
+          problems={issues.filter(({ code }) => code.startsWith('multiclass.')).map((issue) => labels.issue(issue))}
+          values={values}
+          features={gains.filter(({ feature }) => feature)}
+          content={content}
           labels={labels}
-          t={t}
-          onDetail={setDetail}
           dictionary={dictionary}
+          pictured={pictured}
         />
+      ),
+    },
+    {
+      key: 'hit-points',
+      label: t.steps.hitPoints,
+      noSearch: true,
+      validate: ({ plan, count }) => (levelUpHitPointsDone(plan, count) ? null : t.validation.hitPointsRequired),
+      render: () => <HitPointsStep levels={levels} plan={data.plan} onChange={setPlan} content={content} t={t.hitPointsStep} labels={labels} />,
+    },
+  ];
+  if (slots.length > 0) {
+    steps.push({
+      key: 'choices',
+      label: t.steps.choices,
+      validate: () => (open > 0 ? t.validation.choicesOpen : null),
+      render: () => (
+        <>
+          <WizardStepHeader title={t.choicesStep.title} description={t.choicesStep.text} />
+          <ChoiceSlots {...slotProps} slots={slots.map(({ slot }) => slot)} kept={kept} />
+        </>
       ),
     });
   }
+  if (levels.some((info) => swapSlotsOf(info, data.plan).length > 0)) {
+    steps.push({
+      key: 'swap',
+      label: t.steps.swap,
+      noSearch: true,
+      validate: ({ plan }) => (swapIncomplete(plan) ? t.validation.swapIncomplete : null),
+      render: () => <SwapStep levels={levels} plan={data.plan} onChange={setPlan} content={content} labels={labels} dictionary={dictionary} />,
+    });
+  }
 
-  const differences = sheetDifferences(sheetBefore, sheetAfter, labels, dictionary);
   const blocking = issues.filter((issue) => issue.severity !== 'warning');
-  // Replacements that took effect: the replacement is picked in the final build
-  const swapped = (data.plan.swaps ?? []).flatMap((swap) => {
-    const slot = finalResolved.slots.find((candidate) => candidate.id === swap.slot);
-    if (!slot || swap.level >= levels.length || !swap.add || !(finalResolved.picks.get(slot.id) ?? []).includes(swap.add)) return [];
-    return [formatMessage(t.summaryStep.swapLine, { add: labels.pick(slot, swap.add, finalResolved), remove: labels.pick(slot, swap.remove, finalResolved) })];
-  });
+  /** What is open or wrong, with the choice it is about */
+  const issueText = (issue: (typeof issues)[number]) => {
+    const slot = slotOfPath(finalResolved.slots, issue.path ?? '');
+    if (!slot) return labels.issue(issue);
+    const { title } = labels.slotParts(slot);
+    return issue.severity === 'incomplete' ? formatMessage(t.summaryStep.issueOpen, { title }) : formatMessage(t.summaryStep.issueOf, { title, text: labels.issue(issue) });
+  };
   steps.push({
     key: 'summary',
     label: t.steps.summary,
-    hideAside: true,
+    noSearch: true,
     validate: () => (isComplete(issues) ? null : t.validation.incomplete),
     render: () => (
-      <div className="space-y-6">
-        <WizardStepHeader title={t.summaryStep.title} description={t.summaryStep.text} />
-        {/* The new level as a moment (plan 20261220 phase 8): a painting above what changes */}
-        <Artwork id="event-level-up" sizes="(min-width: 48rem) 36rem, 100vw" className="realm-event-art max-w-xl" brush />
+      <div className="realm-level-step">
+        <WizardStepHeader title={formatMessage(t.summaryStep.title, { name, level: final.level })} description={record.campaignId ? t.summaryStep.textCampaign : t.summaryStep.text} />
         {blocking.length > 0 && (
           <section className="space-y-2" aria-label={t.summaryStep.issuesTitle}>
-            <h3 className="text-sm font-semibold text-fg">{t.summaryStep.issuesTitle}</h3>
+            <ChoiceHead title={t.summaryStep.issuesTitle} />
             {blocking.map((issue, index) => (
               <Alert key={`${issue.code}|${issue.path}|${index}`} tone="warning">
-                {labels.issue(issue)}
+                {issueText(issue)}
               </Alert>
             ))}
           </section>
         )}
-        <ValuesTable rows={differences} t={t} title={t.summaryStep.changesTitle} />
-        {swapped.length > 0 && (
-          <section className="space-y-2" aria-label={t.summaryStep.swapsTitle}>
-            <h3 className="text-sm font-semibold text-fg">{t.summaryStep.swapsTitle}</h3>
-            <ul className="space-y-1">
-              {swapped.map((line) => (
-                <li key={line} className="flex items-center gap-2 text-sm text-fg">
-                  <Icon name="swap" className="text-fg-faint" />
-                  {line}
+        <section className="space-y-3" aria-label={t.summaryStep.changesTitle}>
+          <ChoiceHead title={t.summaryStep.changesTitle} />
+          <ValueRows rows={values} t={t} />
+        </section>
+        {gains.length > 0 && (
+          <section className="space-y-3" aria-label={t.summaryStep.newTitle}>
+            <ChoiceHead title={t.summaryStep.newTitle} />
+            <GainRows gains={gains} content={content} labels={labels} dictionary={dictionary} pictured={pictured} />
+          </section>
+        )}
+        {swaps.length > 0 && (
+          <section className="space-y-3" aria-label={t.summaryStep.swapsTitle}>
+            <ChoiceHead title={t.summaryStep.swapsTitle} />
+            <ul className="realm-surface realm-list-rule realm-level-gains">
+              {swaps.map(({ slot, add, remove }) => (
+                <li key={`${slot.id}|${add}`}>
+                  <span className="realm-level-gains__row">
+                    <Icon name="swap" className="text-fg-secondary" />
+                    {formatMessage(t.summaryStep.swapLine, { add: labels.pick(slot, add, finalResolved), remove: labels.pick(slot, remove, finalResolved) })}
+                  </span>
                 </li>
               ))}
             </ul>
           </section>
         )}
-        <FeatureList features={levels.flatMap((info) => info.changes.features)} content={content} labels={labels} title={t.summaryStep.featuresTitle} empty={null} onDetail={setDetail} dictionary={dictionary} />
       </div>
     ),
   });
 
+  const toSheet = () => window.location.assign(characterPath(record.publicId));
+
   const submit = async () => {
     setSubmitting(true);
     setNotice(null);
+    LevelUpDone.preload();
     try {
       const sheet: SectionValues['sheet'] = { ...opened.sheet.value, build: final };
       const collected = collectReferences(final, content, references ?? {});
       if (Object.keys(collected).length > 0) sheet.references = collected;
       else delete sheet.references;
-      // The state before the level up stays restorable: without its checkpoint nothing is stored
-      await createCheckpoint(record.id, 'level_up');
-      const { logId } = await saveSectionWithLog(record.id, 'sheet', sheet, opened.sheet.handle, identity);
-      if (campaign && record.campaignId === campaign.id) {
-        await reportSheetSave({ campaignId: campaign.id, logId, identity, characterName: name, before: opened.sheet.value, after: sheet, content, labels, dictionary, options: rulesOptions, conform: null, allowed });
-      }
       const card: SectionValues['card'] = {
         ...opened.card.value,
         level: final.level,
         classLabel: labels.classes(finalResolved.classes.map((cls) => ({ ref: cls.entry.ref, level: cls.level }))),
       };
-      await saveSection(record.id, 'card', card, opened.card.handle, identity);
+      await save({ sheet, card }, async ({ logId, before, after }) => {
+        if (campaign && record.campaignId === campaign.id) {
+          await reportSheetSave({ campaignId: campaign.id, logId, identity, characterName: name, before, after, content, labels, dictionary, options: rulesOptions, conform: null, allowed });
+        }
+      });
       // DM roles hear that the character waits for approval; failing only costs the notification
       if (record.campaignId) {
         await apiFetch(`/api/characters/${record.id}/leveled`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch((err) =>
@@ -460,8 +358,7 @@ function Editor({
       }
       saved.current = true;
       window.sessionStorage.removeItem(key);
-      queueToast(formatMessage(t.saved, { name, level: final.level }));
-      window.location.assign(characterPath(record.publicId));
+      setDone(true);
     } catch (err) {
       console.error('[characters] Saving the level up failed:', err);
       setNotice({ tone: 'danger', message: err instanceof CharacterApiError && err.status !== 500 ? err.message : t.saveFailed });
@@ -469,18 +366,19 @@ function Editor({
     }
   };
 
-  const aside = (
+  const classes = labels.classes(finalResolved.classes.map((cls) => ({ ref: cls.entry.ref, level: cls.level })));
+  const picture = <PortraitImage portrait={portrait ?? null} art={art} alt="" className="realm-art realm-level-face" />;
+  const aside = (plain: boolean) => (
     <div className="space-y-4">
-      <div>
-        <span className="block font-serif font-bold text-heading truncate">{name}</span>
-        <span className="block text-2xs text-fg-muted">
-          {[labels.classes(finalResolved.classes.map((cls) => ({ ref: cls.entry.ref, level: cls.level }))), formatMessage(dictionary.characterWizard.preview.level, { level: final.level })]
-            .filter(Boolean)
-            .join(' · ')}
-        </span>
+      <div className="realm-sofar__picture" aria-hidden="true">
+        {picture}
       </div>
-      <AbilityGrid sheet={sheetAfter} labels={labels} />
-      <CombatStats sheet={sheetAfter} labels={labels} dictionary={dictionary} />
+      <div>
+        <p className="font-serif text-2xl leading-tight font-medium break-words text-heading">{name}</p>
+        <p className="text-sm text-fg-secondary">{formatMessage(t.becomes, { from: base.level, to: final.level })}</p>
+      </div>
+      {!plain && <ValueRows rows={values.slice(0, ASIDE_MAX)} t={t} />}
+      {!plain && values.length > ASIDE_MAX && <p className="text-xs text-fg-secondary">{formatMessage(t.levelStep.more, { count: values.length - ASIDE_MAX })}</p>}
     </div>
   );
 
@@ -488,7 +386,7 @@ function Editor({
     <RollStreamProvider campaignId={record.campaignId} identity={identity} characterName={name} labels={dictionary.rollStream}>
       <Wizard
         title={t.title}
-        subtitle={formatMessage(t.subtitle, { name, from: base.level, to: final.level })}
+        status={t.status}
         steps={steps}
         data={data}
         onUpdate={update}
@@ -500,238 +398,34 @@ function Editor({
         cancelHref={characterPath(record.publicId)}
         isDirty={false}
         notice={notice}
+        search={wizardSearch(dictionary.characterWizard.search)}
         contentTop={allowedUnknown && issues.some(({ severity }) => severity === 'error') ? <Alert tone="warning" className="mb-4">{dictionary.characters.fixes.allowedUnknown}</Alert> : null}
-        aside={aside}
+        // The first step and the summary show the same values themselves
+        aside={(step) => aside(step === 'level' || step === 'summary')}
+        asidePlain
+        headPicture={picture}
       />
-      {detail && (
-        <DetailDrawer open title={featureName(detail, content, labels)} onClose={() => setDetail(null)} closeLabel={dictionary.ui.close}>
-          <div className="space-y-4">
-            <RulesText text={featureDescription(detail, content, labels)} />
-            <EntryNotice dictionary={dictionary} entry={{ ref: content.resolve(detail.source, detail.ref) ?? detail.ref, modified: content.get(detail.source, detail.ref)?.modified, ai: content.get(detail.source, detail.ref)?.ai }} />
-          </div>
-        </DetailDrawer>
+      {done && (
+        <LevelUpDone
+          name={name}
+          portrait={portrait ?? null}
+          art={art}
+          line={[labels.text(finalResolved.species?.name), classes].filter(Boolean).join(', ')}
+          from={base.level}
+          to={final.level}
+          values={values}
+          gains={gains}
+          content={content}
+          pictured={pictured}
+          lang={lang}
+          onClose={toSheet}
+          onFailed={() => {
+            queueToast(formatMessage(t.saved, { name, level: final.level }));
+            toSheet();
+          }}
+        />
       )}
     </RollStreamProvider>
-  );
-}
-
-type LevelUpLabels = TranslationDictionary['levelUp'];
-
-/** Class choice (with multiclassing), new features and changed values of one level */
-function LevelStep({
-  info,
-  plan,
-  onChange,
-  content,
-  multiclass,
-  labels,
-  t,
-  onDetail,
-  dictionary,
-}: {
-  info: LevelInfo;
-  plan: LevelUpPlan;
-  onChange: (plan: LevelUpPlan) => void;
-  content: RulesContent;
-  multiclass: boolean;
-  dictionary: TranslationDictionary;
-  labels: RulesLabels;
-  t: LevelUpLabels;
-  onDetail: (feature: DerivedFeature) => void;
-}) {
-  const choices = levelUpClassChoices(info.before, content, multiclass);
-  const current = plan.classes[info.index];
-  const levelsOf = (ref: string) => info.resolvedBefore.classes.find((cls) => refKey(cls.ref) === refKey(ref))?.level ?? 0;
-  const select = (ref: string) => {
-    if (ref === current) return;
-    // Later levels and the hit points of this level depend on the class
-    const hitPoints = plan.hitPoints.map((value, index) => (index === info.index ? null : value));
-    const swaps = plan.swaps?.filter((swap) => swap.level !== info.index);
-    onChange({ ...plan, classes: plan.classes.map((value, index) => (index === info.index ? ref : value)), hitPoints, ...(swaps ? { swaps } : {}) });
-  };
-  return (
-    <div className="space-y-6">
-      <WizardStepHeader title={formatMessage(t.levelStep.title, { level: info.level })} description={t.levelStep.text} />
-      {choices.length > 1 && (
-        <section className="space-y-3" aria-label={t.levelStep.classTitle}>
-          <div>
-            <h3 className="text-sm font-semibold text-fg">{t.levelStep.classTitle}</h3>
-            <p className="text-xs text-fg-muted">{t.levelStep.classText}</p>
-          </div>
-          <div role="radiogroup" aria-label={t.levelStep.classTitle} className="realm-option-grid">
-            {choices.map((ref) => {
-              const entry = content.get('class', ref);
-              if (!entry) return null;
-              const levels = levelsOf(ref);
-              return (
-                <OptionCard
-                  key={ref}
-                  title={labels.text(entry.name)}
-                  origin={labels.origin(ref)}
-                  checked={refKey(current) === refKey(ref)}
-                  onSelect={() => select(ref)}
-                  badge={levels === 0 ? t.levelStep.newClass : undefined}
-                  description={formatMessage(t.levelStep.classLevel, { level: levels + 1 })}
-                />
-              );
-            })}
-          </div>
-        </section>
-      )}
-      <FeatureList features={info.changes.features} content={content} labels={labels} title={t.levelStep.featuresTitle} empty={t.levelStep.noFeatures} onDetail={onDetail} dictionary={dictionary} />
-      <ValuesTable rows={info.changes.values.flatMap((value) => valueRow(value, info, labels, t))} t={t} title={t.levelStep.valuesTitle} />
-    </div>
-  );
-}
-
-function valueRow(value: LevelUpValue, info: LevelInfo, labels: RulesLabels, t: LevelUpLabels) {
-  const none = t.levelStep.none;
-  switch (value.kind) {
-    case 'max-hp':
-    case 'hit-dice':
-      return [{ label: t.levelStep.values[value.kind], before: String(value.before), after: String(value.after) }];
-    case 'proficiency-bonus':
-      return [{ label: t.levelStep.values[value.kind], before: labels.modifier(value.before), after: labels.modifier(value.after) }];
-    case 'spell-slots':
-      return [{ label: t.levelStep.values['spell-slots'], before: value.before.join(' / ') || none, after: value.after.join(' / ') || none }];
-    case 'pact-slots': {
-      const text = (slots: { count: number; level: number } | null) => (slots ? formatMessage(t.levelStep.pactValue, slots) : none);
-      return [{ label: t.levelStep.values['pact-slots'], before: text(value.before), after: text(value.after) }];
-    }
-    case 'counter': {
-      const counter = info.resolvedAfter.classes.flatMap((cls) => cls.entry.data.counters ?? []).find((entry) => entry.key === value.key);
-      if (!counter) return [];
-      return [{ label: labels.text(counter.name), before: value.before === null ? none : String(value.before), after: String(value.after) }];
-    }
-  }
-}
-
-function ValuesTable({ rows, t, title }: { rows: { label: string; before: string; after: string }[]; t: LevelUpLabels; title: string }) {
-  if (rows.length === 0) return null;
-  return (
-    <section className="space-y-2" aria-label={title}>
-      <h3 className="text-sm font-semibold text-fg">{title}</h3>
-      <table className="w-full text-xs">
-        <thead>
-          <tr className="text-left text-fg-muted">
-            <th className="font-medium py-1">{t.levelStep.value}</th>
-            <th className="font-medium py-1">{t.levelStep.before}</th>
-            <th className="font-medium py-1">{t.levelStep.after}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.label} className="border-t border-line-subtle">
-              <td className="py-1.5 pr-2 text-fg-secondary">{row.label}</td>
-              <td className="py-1.5 pr-2 text-fg-muted">{row.before}</td>
-              <td className="py-1.5 font-semibold text-fg">{row.after}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
-  );
-}
-
-function FeatureList({
-  features,
-  content,
-  labels,
-  title,
-  empty,
-  onDetail,
-  dictionary,
-}: {
-  features: DerivedFeature[];
-  content: RulesContent;
-  labels: RulesLabels;
-  title: string;
-  empty: string | null;
-  onDetail: (feature: DerivedFeature) => void;
-  dictionary: TranslationDictionary;
-}) {
-  if (features.length === 0 && empty === null) return null;
-  return (
-    <section className="space-y-2" aria-label={title}>
-      <h3 className="text-sm font-semibold text-fg">{title}</h3>
-      {features.length === 0 ? (
-        <p className="text-xs text-fg-muted">{empty}</p>
-      ) : (
-        <ul className="space-y-2">
-          {features.map((feature) => (
-            <li key={`${feature.source}|${feature.ref}|${feature.key}|${feature.level}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line-subtle bg-surface px-3 py-2">
-              <span className="text-sm text-fg">{featureName(feature, content, labels)}</span>
-              {featureDescription(feature, content, labels) && (
-                <button type="button" className="realm-details-link" onClick={() => onDetail(feature)}>
-                  <Icon name="info" />
-                  {dictionary.ui.details}
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-/** Fixed value or a roll of the level's hit die; a roll counts once made */
-function HitPointsStep({
-  info,
-  plan,
-  onChange,
-  content,
-  t,
-  labels,
-}: {
-  info: LevelInfo;
-  plan: LevelUpPlan;
-  onChange: (plan: LevelUpPlan) => void;
-  content: RulesContent;
-  t: LevelUpLabels;
-  labels: RulesLabels;
-}) {
-  const s = t.hitPointsStep;
-  const dice = laterLevelDice(info.resolvedAfter);
-  const die = dice[info.level - 2] ?? 0;
-  const sheet = useMemo(() => deriveFromResolved(info.resolvedAfter, content), [info, content]);
-  const modifier = sheet.abilities.con.modifier;
-  const value = plan.hitPoints[info.index] ?? null;
-  const set = (next: LevelUpPlan['hitPoints'][number]) => onChange({ ...plan, hitPoints: plan.hitPoints.map((entry, index) => (index === info.index ? next : entry)) });
-  const rolled = typeof value === 'number';
-  const stream = useRollStream();
-  const roll = () => {
-    const result = rollDie(die);
-    set(result);
-    stream?.({ occasion: { kind: 'hit-points', level: info.level }, formula: `1d${die}`, dice: [result] });
-  };
-  const gain = value === null ? null : levelHitPoints(die, value, modifier);
-  return (
-    <div className="space-y-6">
-      <WizardStepHeader title={s.title} description={formatMessage(s.text, { die, modifier: labels.modifier(modifier) })} />
-      <SegmentedControl<'fixed' | 'roll' | null>
-        label={s.title}
-        value={value === null ? null : rolled ? 'roll' : 'fixed'}
-        onChange={(choice) => {
-          if (rolled) return;
-          if (choice === 'fixed') set('fixed');
-          else roll();
-        }}
-        options={[
-          { value: 'fixed', label: `${s.fixed}: ${averageHitDie(die)}` },
-          { value: 'roll', label: formatMessage(s.rollButton, { die }) },
-        ]}
-      />
-      {value === null && <p className="text-xs text-fg-muted">{s.choose}</p>}
-      {rolled && (
-        <p className="flex items-center gap-2 text-sm text-fg">
-          <Icon name="dices" />
-          {formatMessage(s.rolled, { value })}
-          <span className="text-2xs text-fg-muted">{s.locked}</span>
-        </p>
-      )}
-      {gain !== null && <p className="text-sm font-semibold text-fg">{formatMessage(s.gain, { value: gain, max: sheet.hitPoints.max })}</p>}
-    </div>
   );
 }
 
