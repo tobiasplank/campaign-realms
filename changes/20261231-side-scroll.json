@@ -1,0 +1,4 @@
+{
+  "parts": { "dashboard": "patch", "encounters": "patch" },
+  "summary": "Pages of a campaign no longer slide sideways, and names in the order of a fight break at syllables on narrow computers"
+}
