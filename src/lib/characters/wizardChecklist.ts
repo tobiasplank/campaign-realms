@@ -86,15 +86,18 @@ export interface ChecklistItem {
   task: ChecklistTask;
   state: ChecklistState;
   selector: string | null;
-  /** Something is chosen, but this is wrong with it */
-  issue?: Issue;
+  /** Everything that is wrong with what is chosen; a choice that is only missing says so by its task */
+  issues?: readonly Issue[];
 }
 
 /** What the engine reports about one task */
 interface Claim {
-  open: Issue | undefined;
+  open: readonly Issue[];
   warning: boolean;
 }
+
+/** Nothing is wrong yet, the choice only waits to be made */
+const onlyMissing = (issue: Issue) => issue.severity === 'incomplete' && issue.code !== 'content.former';
 
 const STEP_ORDER: readonly ChecklistStep[] = ['class', 'subclass', 'class-options', 'spells', 'origin', 'species', 'languages', 'abilities', 'details'];
 
@@ -111,10 +114,13 @@ export function wizardChecklist(resolved: ResolvedBuild, issues: readonly Issue[
   const claim = (match: (issue: Issue) => boolean): Claim => {
     const hits = issues.filter(match);
     hits.forEach((issue) => covered.add(issue));
-    return { open: hits.find((issue) => open.includes(issue)), warning: hits.some((issue) => warnings.includes(issue)) };
+    return { open: hits.filter((issue) => open.includes(issue)), warning: hits.some((issue) => warnings.includes(issue)) };
   };
-  const stateOf = (done: boolean, claimed: Claim): Pick<ChecklistItem, 'state' | 'issue'> =>
-    done && claimed.open ? { state: 'open', issue: claimed.open } : { state: !done ? 'open' : claimed.warning ? 'warning' : 'done' };
+  const stateOf = (done: boolean, claimed: Claim): Pick<ChecklistItem, 'state' | 'issues'> => {
+    const wrong = done ? claimed.open : claimed.open.filter((issue) => !onlyMissing(issue));
+    if (wrong.length > 0) return { state: 'open', issues: wrong };
+    return { state: !done ? 'open' : claimed.warning ? 'warning' : 'done' };
+  };
   const items: ChecklistItem[] = [];
 
   items.push({ id: 'class', step: 'class', task: { kind: 'class' }, ...stateOf(!!build.class, claim((issue) => issue.path === 'class' || isClassLevel(issue))), selector: null });

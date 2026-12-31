@@ -219,7 +219,11 @@ export function BuildIssues({
                 <Icon name="circle" className="shrink-0 text-warning" />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-fg hyphens-auto break-words">{taskText(task, labels, dictionary)}</p>
-                  {task.issue && <p className="text-xs text-fg">{labels.issue(task.issue)}</p>}
+                  {[...new Set(task.issues?.map(labels.issue))].map((message) => (
+                    <p key={message} className="text-xs text-fg">
+                      {message}
+                    </p>
+                  ))}
                   <p className="text-xs text-fg-secondary">{formatMessage(t.inStep, { step: stepLabels.get(task.step) ?? task.step })}</p>
                 </div>
                 <Button size="sm" onClick={() => openTask(task, goTo)}>

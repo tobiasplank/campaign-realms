@@ -59,10 +59,20 @@ describe('the character wizard checklist (S5)', () => {
     const build = fighterBuild();
     const picks = [...(build.choices['class.skills'] ?? [])];
     const wrong = checklistOf({ ...build, choices: { ...build.choices, 'class.skills': [...picks.slice(0, -1), 'athletics'] } }).items;
-    expect(wrong.find((item) => item.id === 'slot:class.skills')).toMatchObject({ state: 'open', issue: { path: expect.stringMatching(/^class\.skills/) } });
+    expect(wrong.find((item) => item.id === 'slot:class.skills')).toMatchObject({ state: 'open', issues: [{ path: expect.stringMatching(/^class\.skills/) }] });
     const missing = checklistOf({ ...build, choices: { ...build.choices, 'class.skills': [] } }).items.find((item) => item.id === 'slot:class.skills');
     expect(missing).toMatchObject({ state: 'open' });
-    expect(missing?.issue).toBeUndefined();
+    expect(missing?.issues).toBeUndefined();
+  });
+
+  it('says everything that is wrong with one choice, also while a place is still free', () => {
+    const codes = (build: CharacterBuild, id: string) => checklistOf(build).items.find((item) => item.id === id)?.issues?.map((issue) => issue.code);
+    const build = fighterBuild();
+    const fighter = ref('class', 'fighter');
+    expect(codes({ ...build, multiclass: [{ class: fighter, level: 0 }] }, 'class')).toEqual(expect.arrayContaining(['multiclass.duplicate', 'multiclass.level-invalid']));
+    const skills = (picks: string[]) => codes({ ...build, choices: { ...build.choices, 'class.skills': picks } }, 'slot:class.skills');
+    expect(skills(['arcana', 'arcana'])).toEqual(expect.arrayContaining(['choice.duplicate', 'choice.invalid']));
+    expect(skills(['arcana'])).toEqual(['choice.invalid']);
   });
 
   it('links to the step and the single choice, and reads only such an anchor back', () => {

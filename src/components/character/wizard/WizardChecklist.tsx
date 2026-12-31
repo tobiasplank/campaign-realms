@@ -36,15 +36,21 @@ export function taskText({ task }: WizardTask, labels: RulesLabels, dictionary: 
   return dictionary.characterWizard.checklist.tasks[task.kind];
 }
 
-/** What is left to do, in step order; the same words for the same step stand once, wherever they are listed or counted */
+/**
+ * What is left to do, in step order; the same words for the same step stand
+ * once, wherever they are listed or counted, with everything that is wrong
+ * with any of them
+ */
 export function leftTasks(items: readonly WizardTask[], labels: RulesLabels, dictionary: TranslationDictionary): WizardTask[] {
-  const seen = new Set<string>();
-  return items.filter((item) => {
+  const left = new Map<string, WizardTask>();
+  for (const item of items) {
+    if (item.state === 'done') continue;
     const key = `${item.step}|${item.state}|${taskText(item, labels, dictionary)}`;
-    if (item.state === 'done' || seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+    const same = left.get(key);
+    if (!same) left.set(key, item);
+    else if (item.issues) left.set(key, { ...same, issues: [...(same.issues ?? []), ...item.issues] });
+  }
+  return [...left.values()];
 }
 
 export default function OpenTasks({ items, stepLabels, labels, dictionary, goTo }: ChecklistProps) {
