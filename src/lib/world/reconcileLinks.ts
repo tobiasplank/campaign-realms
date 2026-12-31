@@ -8,13 +8,15 @@
  * entries whose links stand in the wrong place, every write names the version
  * it read, and a second run finds nothing to do. Who reads a target comes
  * from the outline, so a target that can't be opened is never mistaken for
- * a deleted one; a target without a row is left alone.
+ * a deleted one; a target without a row is left alone. An entry nobody
+ * decided on yet is not only kept from naming its hidden article, it closes
+ * with it (`followsArticle`).
  */
 import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
 import { ContentRequestError, fetchContentOutline, type ContentOutline } from '../campaignContent/client';
 import { contentVisibility, openWorldNodes, type WorldNode } from './index';
-import { isScattered, storeWorldNode } from './saving';
+import { closeWithArticle, followsArticle, isScattered, storeWorldNode } from './saving';
 import { ownWritesDone } from './ownWrites';
 import { digestOf, settledStates } from './settled';
 import { LINK_FIELDS, NO_LINKS, sameLinks, splitLinks, stillNamed, type OnHiding, type SplitLinks, type VisibilityOf } from './links';
@@ -77,7 +79,7 @@ async function runOnce(campaignId: string, keys: CampaignKeys, identity: Identit
   const nothing: LinksRun = { stored: 0, failed: [] };
   const outline = await fetchContentOutline(campaignId);
   const shown = outline.some((row) => row.kind === 'world' && row.visibility !== 'gm');
-  const hidden = outline.some((row) => row.kind === 'world_secret' || (row.visibility === 'gm' && (row.kind === 'world' || row.kind === 'wiki')));
+  const hidden = outline.some((row) => row.kind === 'world_secret' || (row.visibility === 'gm' && row.kind === 'world') || (row.visibility !== 'party' && row.kind === 'wiki'));
   if (!shown || !hidden) return nothing;
   const state = await digestOf(stateOf(outline));
   if (settledState.matches(campaignId, state)) return nothing;
@@ -87,7 +89,8 @@ async function runOnce(campaignId: string, keys: CampaignKeys, identity: Identit
   // Hidden links these keys don't open yet: nobody knows whose they are, so nothing moves
   if (!whole) return nothing;
   const known = new Map(outline.map((row) => [row.id, row.visibility]));
-  if (misplacedLinks(nodes, (id) => known.get(id)).length === 0) {
+  const isWrong = (visibilityOf: VisibilityOf) => misplacedLinks(nodes, visibilityOf).length > 0 || nodes.some((node) => followsArticle(node, visibilityOf));
+  if (!isWrong((id) => known.get(id))) {
     // An entry that did not open may still name something hidden: look again next time
     if (complete) settledState.set(campaignId, state);
     return nothing;
@@ -95,12 +98,14 @@ async function runOnce(campaignId: string, keys: CampaignKeys, identity: Identit
   // The shared outline may be a minute old; before anything is written, ask again
   const fresh = await contentVisibility(campaignId);
   const run: LinksRun = { stored: 0, failed: [] };
-  const wrong = misplacedLinks(nodes, (id) => fresh.get(id));
-  onHiding?.(wrong.flatMap(({ node, split }) => (node.visibility !== 'gm' && stillNamed(LINK_FIELDS, split.hidden, node.stored) ? [node.payload.title] : [])));
-  for (const { node, split } of wrong) {
+  const undecided = nodes.filter((node) => followsArticle(node, (id) => fresh.get(id)));
+  const wrong = misplacedLinks(nodes, (id) => fresh.get(id)).filter(({ node }) => !undecided.includes(node));
+  onHiding?.([...undecided.map(({ payload }) => payload.title), ...wrong.flatMap(({ node, split }) => (node.visibility !== 'gm' && stillNamed(LINK_FIELDS, split.hidden, node.stored) ? [node.payload.title] : []))]);
+  for (const { node, split } of [...undecided.map((node) => ({ node, split: null })), ...wrong]) {
     if (fresh.get(node.id) !== node.visibility) continue;
     try {
-      await storeWorldNode(campaignId, node.id, node.visibility === 'gm' ? 'gm' : 'party', node.payload, split, node, keys, identity);
+      if (split) await storeWorldNode(campaignId, node.id, node.visibility === 'gm' ? 'gm' : 'party', node.payload, split, node, keys, identity);
+      else await closeWithArticle(campaignId, node, keys, identity);
       run.stored++;
     } catch (err) {
       // One entry never keeps the others from being brought in line

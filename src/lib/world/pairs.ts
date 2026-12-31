@@ -208,7 +208,7 @@ const forgetArticle = (campaignId: string, node: WorldNode, keys: CampaignKeys, 
 /**
  * Before only the article of an entry is deleted: noted first, so no page
  * makes another entry in between, then the entry names it no longer. An entry
- * that still names a missing article was never decided on (`leftOpen`).
+ * that still names a missing article was never decided on (`followsArticle`).
  */
 export async function letGo(campaignId: string, node: WorldNode, keys: CampaignKeys, identity: Identity): Promise<void> {
   if (node.payload.wikiId) await leaveArticle(campaignId, node.payload.wikiId, keys, identity);

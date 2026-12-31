@@ -9,6 +9,7 @@ import { ContentRequestError, deleteCampaignContent, saveCampaignContent, type C
 import { saveWithRetry } from '../campaignContent/library';
 import { uuidV7 } from '../crypto/campaignContent';
 import type { Identity } from '../crypto/identity';
+import { isKeyedRowId } from '../crypto/rowId';
 import { mergeWhereabouts, NO_PLACES, samePlaces, sameWhereabouts, splitWhereabouts, whereaboutsRowId, type HiddenPlaces, type SplitWhereabouts } from './hiddenWhereabouts';
 import { contentVisibility, HiddenLinksError, linksOf, WorldNodeError, type LinksRow, type OpenWhereabouts, type OpenWorldLinks, type OpenWorldSecret, type SaveWorldOptions, type WorldNode, type WorldNodeInput } from './index';
 import { WORLD_CONTENT } from './kinds';
@@ -50,6 +51,29 @@ const writeLinks = async (campaignId: string, worldId: string, links: NodeLinks,
 async function emptyOthers(campaignId: string, worldId: string, links: OpenWorldLinks, keys: CampaignKeys, identity: Identity): Promise<void> {
   for (const row of links.others) if (!sameLinks(row, NO_LINKS)) await writeRow(campaignId, worldId, NO_LINKS, row, keys, identity);
 }
+
+/**
+ * An entry a run made for its article (together.ts) that members still read
+ * while they don't read the article any more, or not all of them: the article
+ * changed at the very moment the entry was made. No DM decided that, so it
+ * becomes one for DM roles, whichever page finds it. Where a DM opens an entry
+ * of such an article, the save puts the link into the row for DM roles, so a
+ * link that stands in the entry itself tells the two apart. An article for
+ * some players or one that is gone leaves it there: then only an entry nobody
+ * stored again counts. Silent runs therefore save with `silent`, and who
+ * deletes only the article takes it from the entry first (`letGo`).
+ */
+export function followsArticle({ id, visibility, handle, stored }: WorldNode, visibilityOf: VisibilityOf): boolean {
+  if (visibility !== 'party' || !stored?.wikiId || !isKeyedRowId(id)) return false;
+  const readers = visibilityOf(stored.wikiId);
+  return readers === 'gm' || (readers !== 'party' && handle?.revision === 1);
+}
+
+/** Such an entry with its ties, for DM roles from now on */
+export const closeWithArticle = (campaignId: string, node: WorldNode, keys: CampaignKeys, identity: Identity): Promise<string> => {
+  const { title, type, parentId, summary, wikiId } = node.payload;
+  return saveWorldNode({ campaignId, title, type, parentId, summary, wikiId, visibility: 'gm' }, node, keys, identity);
+};
 
 /** The entry alone, as it is to be stored */
 const storeEntry = (campaignId: string, id: string, visibility: 'party' | 'gm', payload: WorldNodePayload, previous: WorldNode | null, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> =>
@@ -132,7 +156,8 @@ export const canSaveLocked = (input: WorldNodeInput, previous: WorldNode | null,
  * Creates a node, or stores a new version of `previous` (DM roles). Returns
  * its id. Links to what players can't read go into a row for DM roles.
  */
-export async function saveWorldNode(input: WorldNodeInput, previous: WorldNode | null, keys: CampaignKeys, identity: Identity, options: SaveWorldOptions = {}): Promise<string> {
+export async function saveWorldNode(entered: WorldNodeInput, previous: WorldNode | null, keys: CampaignKeys, identity: Identity, options: SaveWorldOptions = {}): Promise<string> {
+  let input = entered;
   const title = input.title.trim();
   const summary = (input.summary ?? '').trim();
   if (!title || title.length > WORLD_LIMITS.title || summary.length > WORLD_LIMITS.summary) throw new WorldNodeError('invalid');
@@ -142,6 +167,7 @@ export async function saveWorldNode(input: WorldNodeInput, previous: WorldNode |
     const known = await contentVisibility(input.campaignId);
     readers = (target) => known.get(target);
   }
+  if (options.silent && previous && readers && followsArticle(previous, readers)) input = { ...input, visibility: 'gm' };
   const plan = planSave(input, id, previous, readers ?? (() => undefined), options);
   const { ties, splitOfTies, links, split } = plan;
   // No form knows these yet (plan 20261224_plan_world_tree.md, phase 4): what the entry holds stays

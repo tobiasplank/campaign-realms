@@ -11,6 +11,9 @@ import type { WikiLinks } from '../../wiki/entry';
 import { deleteWorldNode, loadWorldNodes, saveWorldNode, type WorldNode } from '..';
 import { hintKey, NO_NOTES, notesPayload, parseWorldNotes, type WorldNotes } from '../notes';
 import { letGo } from '../pairs';
+import { reconcileWorldLinks } from '../reconcileLinks';
+import { reconcileWorldTies } from '../reconcileTies';
+import { settledStates } from '../settled';
 import { bringTogether, changeNotes, entryIdOf } from '../together';
 import { NO_TIES, type WorldTies } from '../ties';
 
@@ -284,6 +287,40 @@ describe('while another DM goes on', () => {
       expect(ofKind('world').map((row) => [row.visibility, row.revision])).toEqual([['gm', 2]]);
       expect((await run())?.changed).toBe(false);
     }
+  });
+
+  it('is put right by whichever run comes first, on every page', async () => {
+    // The wiki and the register run `bringTogether` beside the automat, all other pages only the automat
+    const links = () => reconcileWorldLinks('c', keys, me);
+    const ties = () => reconcileWorldTies('c', keys, me);
+    for (const visibility of ['gm', 'selected'])
+      for (const order of [[run, links, ties], [links, ties, run], [ties, links, run], [links, ties], [ties, links], [run]]) {
+        server.rows = [];
+        for (const use of ['world-links', 'world-ties']) settledStates(use).set('c', null);
+        article(LAND, 'region', 'The coast');
+        article(GUARD, 'military', 'Harbour guard', { locatedIn: LAND });
+        await run();
+        set(GUARD, { visibility });
+        for (const step of order) await step();
+        const guard = (await nodes()).get('Harbour guard');
+        expect(guard?.visibility).toBe('gm');
+        expect(guard?.payload.wikiId).toBe(GUARD);
+        server.dm = false;
+        expect(JSON.stringify(await loadWorldNodes('c', playerKeys, me))).not.toContain(guard?.id);
+        server.dm = true;
+        expect(ofKind('world_ties').filter((row) => row.visibility !== 'gm')).toEqual([]);
+      }
+  });
+
+  it('and leaves an entry open that a DM opened again', async () => {
+    article(GUARD, 'military', 'Harbour guard');
+    await run();
+    set(GUARD, { visibility: 'gm' });
+    await reconcileWorldLinks('c', keys, me);
+    const node = (await nodes()).get('Harbour guard')!;
+    await saveWorldNode({ campaignId: 'c', ...node.payload, visibility: 'party' }, node, keys, me);
+    for (const step of [() => reconcileWorldLinks('c', keys, me), () => reconcileWorldTies('c', keys, me), run, () => reconcileWorldLinks('c', keys, me)]) await step();
+    expect((await nodes()).get('Harbour guard')?.visibility).toBe('party');
   });
 
   it('also after a change of the DM key', async () => {

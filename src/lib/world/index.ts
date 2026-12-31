@@ -327,6 +327,8 @@ export interface SaveWorldOptions {
   visibilityOf?: VisibilityOf;
   /** For writers who may not change rows of hidden links (the assistant): such a save fails with `HiddenLinksError` before anything is written */
   rowLocked?: boolean;
+  /** For writers no DM asked for: an entry nobody decided on yet closes with its article instead (`followsArticle`) */
+  silent?: boolean;
   /**
    * Which ranks of an organization only DM roles know of (`hiddenRanks`).
    * Without it those that were apart so far, and all of one that is opened:

@@ -17,7 +17,7 @@ import { saveWithRetry } from '../campaignContent/library';
 import type { CampaignContentVisibility } from '../../types/database.types';
 import { uuidV7 } from '../crypto/campaignContent';
 import type { Identity } from '../crypto/identity';
-import { isKeyedRowId, keyedRowId } from '../crypto/rowId';
+import { keyedRowId } from '../crypto/rowId';
 import type { WikiRelation } from '../wiki/entry';
 import { WIKI_CONTENT } from '../wiki/kinds';
 import { loadWiki, type OpenWikiItem } from '../wiki/store';
@@ -29,7 +29,7 @@ import { WORLD_CONTENT } from './kinds';
 import { isWorldNotes } from './links';
 import { mergeNotes, NO_NOTES, notesIn, notesPayload, notesRowId, pruneNotes, sameNotes, type WorldNotes } from './notes';
 import { writeKeyedRow } from './rows';
-import { deleteWorldNode, saveWorldNode } from './saving';
+import { closeWithArticle, deleteWorldNode, followsArticle, saveWorldNode } from './saving';
 import type { WorldTies } from './ties';
 import { keptFrom, linksToStore, type LinkWords } from './stored';
 
@@ -200,21 +200,15 @@ function toClear({ items, graph, notes }: Loaded, readersOf: Watch['readersOf'])
   });
 }
 
-/**
- * Entries a run made for an article that got fewer readers, or went, while
- * the page closed: every later run finds them by their id. Whoever saved one
- * since (a new version) decided who reads it, so it stays as it is; and who
- * deletes only the article takes it from the entry first (`letGo`).
- */
-const leftOpen = ({ graph }: Loaded, readersOf: Watch['readersOf']): WorldNode[] =>
-  graph.nodes.filter(({ id, visibility, handle, payload: { wikiId } }) => visibility === 'party' && wikiId !== null && handle?.revision === 1 && isKeyedRowId(id) && readersOf(wikiId) !== 'party');
+/** Entries another run made for an article that got fewer readers, or went, while the page closed */
+const leftOpen = ({ graph }: Loaded, readersOf: Watch['readersOf']): WorldNode[] => graph.nodes.filter((node) => followsArticle(node, readersOf));
 
 /** They are for DM roles from now on. One without an article is not deleted: a DM decides that. */
 async function closeLeftOpen({ campaignId, watch, keys, identity }: Run, nodes: readonly WorldNode[]): Promise<void> {
   for (const node of nodes) {
     await watch.ask();
     try {
-      await saveWorldNode({ ...inputOf(campaignId, node), visibility: 'gm' }, node, keys, identity);
+      await closeWithArticle(campaignId, node, keys, identity);
       watch.wrote(node.id, 'gm');
     } catch (err) {
       // Changed or closed by another DM at this moment
@@ -320,7 +314,7 @@ async function carryOut({ campaignId, watch, keys, identity }: Run, plan: Togeth
       watch.wrote(entry.id, entry.visibility);
     }
   for (const { node, article, parentId, ties } of plan.fill)
-    if (await write(article.id, () => saveWorldNode({ ...inputOf(campaignId, node), ...(parentId ? { parentId } : {}), ...(ties ? { ties } : {}) }, node, keys, identity, { visibilityOf }))) watch.wrote(node.id, node.visibility);
+    if (await write(article.id, () => saveWorldNode({ ...inputOf(campaignId, node), ...(parentId ? { parentId } : {}), ...(ties ? { ties } : {}) }, node, keys, identity, { visibilityOf, silent: true }))) watch.wrote(node.id, node.visibility);
   return lost;
 }
 
@@ -349,13 +343,13 @@ async function putRight({ campaignId, state: { graph }, watch, keys, identity }:
       for (const twin of twins) {
         for (const other of graph.nodes) {
           const next = instead(other, twin.id, first.id);
-          if (next && !twins.includes(other)) await saveWorldNode({ ...inputOf(campaignId, other), ...next }, other, keys, identity);
+          if (next && !twins.includes(other)) await saveWorldNode({ ...inputOf(campaignId, other), ...next }, other, keys, identity, { silent: true });
         }
         await deleteWorldNode(campaignId, twin).catch(unlessGone);
       }
       // Several entries changed: the rest is looked at as things are then
       return true;
-    } else await saveWorldNode({ ...inputOf(campaignId, node), visibility: 'gm' }, node, keys, identity).then(() => watch.wrote(id, 'gm'));
+    } else await closeWithArticle(campaignId, node, keys, identity).then(() => watch.wrote(id, 'gm'));
   }
   return changed;
 }
