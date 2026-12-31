@@ -281,6 +281,29 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr);
 }
 
+/* Three columns that just fit: the names of the order get what the rest of their rows can spare */
+@media (max-width: 84rem) {
+  .realm-stage__columns[data-order] {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.2fr) minmax(0, 1fr);
+    column-gap: 1.5rem;
+  }
+
+  .realm-stage__columns[data-order] > :first-child {
+    & .realm-picture-rows > *,
+    & .realm-picture-rows__link {
+      gap: 0.5rem;
+    }
+
+    & .realm-picture-rows__name {
+      font-size: 1.1875rem;
+    }
+
+    & .realm-fight-hp {
+      width: 5.25rem;
+    }
+  }
+}
+
 .realm-action-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1030,7 +1053,7 @@
   color: var(--realm-ink-soft);
 }
 
-:is(.realm-fights, .realm-fight-row) .realm-picture-rows__name {
+:is(.realm-fights, .realm-fight-row, .realm-stage) .realm-picture-rows__name {
   hyphens: auto;
   /* "Handschuh-macher", never "Handschuhma-cher" */
   hyphenate-limit-chars: 10 4 5;
