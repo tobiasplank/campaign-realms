@@ -23,6 +23,7 @@ import { resolveLocale } from '../i18n';
 import { logApiError } from '../lib/api/errors';
 import { campaignBanner } from '../lib/art';
 import { toAssetProxyUrl } from '../lib/assets';
+import { smallCover } from '../lib/images/coverFiles';
 import { adminRequest } from '../lib/auth/admin';
 import { campaignApprovalMode, sheetRulesMark } from '../lib/campaign/approvalMode';
 import { loadOwnerCrownRequests } from '../lib/campaign/crownRequests';
@@ -77,7 +78,7 @@ async function loadCampaigns(userId: string): Promise<CampaignCardData[] | null>
       publicId: c.public_id,
       name: c.title,
       description: c.description,
-      thumbnailUrl: toAssetProxyUrl(c.thumbnail_url),
+      thumbnailUrl: smallCover(toAssetProxyUrl(c.thumbnail_url)),
       thumbnailCrop: parseCampaignCrops(c.thumbnail_crops).card ?? null,
       banner: campaignBanner(c.fallback_banner),
       role,

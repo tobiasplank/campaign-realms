@@ -23,17 +23,15 @@ export interface CompressedImageResult {
   compressionRatio: number;
 }
 
-export interface DualVariantResult {
-  full: CompressedImageResult;
-  thumbnail: CompressedImageResult;
-}
+type Size = { width: number; height: number };
 
-/** Standard preset for campaign hero thumbnails (16:9, max 1280x720, quality 0.82) */
-export const CAMPAIGN_THUMBNAIL_PRESET: CompressionOptions = {
-  maxWidth: 1280,
-  maxHeight: 720,
-  quality: 0.82,
-};
+/** The small file of a campaign's cover, for phones and cards */
+export const SMALL_COVER: Size = { width: 1280, height: 720 };
+/** Bounds of the large one, for wide windows; the next is tried while the file is too large to upload */
+export const COVER_SIZES: readonly Size[] = [{ width: 2560, height: 1920 }, { width: 1920, height: 1440 }, { width: 1600, height: 1200 }, SMALL_COVER];
+/** What the bucket and the upload route take per file */
+export const COVER_BYTES_MAX = 1024 * 1024;
+const COVER_QUALITY = 0.82;
 
 /** Standard preset for character avatars and player tokens (1:1 square, max 512x512, quality 0.82) */
 export const CHARACTER_AVATAR_PRESET: CompressionOptions = {
@@ -47,13 +45,6 @@ export const MAP_HIGH_RES_PRESET: CompressionOptions = {
   maxWidth: 2560,
   maxHeight: 1440,
   quality: 0.82,
-};
-
-/** Lightweight preview preset for quick list items and grid thumbnails (16:9, max 400x225, quality 0.80) */
-export const PREVIEW_THUMBNAIL_PRESET: CompressionOptions = {
-  maxWidth: 400,
-  maxHeight: 225,
-  quality: 0.80,
 };
 
 /**
@@ -219,82 +210,32 @@ export async function compressCropToWebP(file: File, crop: ImageCrop, maxWidth: 
   return new File([blob], `crop.${blob.type === 'image/webp' ? 'webp' : 'jpg'}`, { type: blob.type, lastModified: Date.now() });
 }
 
-/**
- * Generates dual WebP image variants (Full HD / target dimension + lightweight thumbnail)
- * as specified in Planning 004 pipeline architecture.
- */
-export async function compressWithDualVariants(
-  file: File,
-  mainOptions: CompressionOptions = CAMPAIGN_THUMBNAIL_PRESET,
-  thumbnailOptions: CompressionOptions = PREVIEW_THUMBNAIL_PRESET
-): Promise<DualVariantResult> {
+/** The sizes a cover may get, from the largest on; each once, never larger than the picture */
+export function coverSteps(width: number, height: number): Size[] {
+  const sizes = COVER_SIZES.map((bound) => calculateTargetDimensions(width, height, bound.width, bound.height));
+  return sizes.filter((size, index) => index === 0 || size.width < sizes[index - 1].width || size.height < sizes[index - 1].height);
+}
+
+/** The largest of the sizes whose file can be uploaded, otherwise the smallest */
+export async function fitCover(steps: readonly Size[], draw: (size: Size) => Promise<Blob>): Promise<{ blob: Blob; size: Size }> {
+  for (const size of steps.slice(0, -1)) {
+    const blob = await draw(size);
+    if (blob.size <= COVER_BYTES_MAX) return { blob, size };
+  }
+  const size = steps[steps.length - 1];
+  return { blob: await draw(size), size };
+}
+
+/** The files of a campaign's cover (coverFiles.ts); `small` is missing where the picture itself is no larger */
+export async function compressCover(file: File): Promise<{ full: File; small: File | null }> {
   if (!isImageFile(file)) {
     throw new Error('Provided file is not a supported image format.');
   }
-
   const { sourceImage, originalWidth, originalHeight } = await loadSourceImage(file);
-
-  // 1. Full variant
-  const fullDim = calculateTargetDimensions(
-    originalWidth,
-    originalHeight,
-    mainOptions.maxWidth ?? 1280,
-    mainOptions.maxHeight ?? 720
-  );
-  const fullBlob = await renderCanvasToBlob(
-    sourceImage,
-    fullDim.width,
-    fullDim.height,
-    mainOptions.quality ?? 0.82
-  );
-  const fullExt = fullBlob.type === 'image/webp' ? '.webp' : '.jpg';
-  const baseName = file.name.replace(/\.[^.]+$/, '');
-  const fullFile = new File([fullBlob], `${baseName}${fullExt}`, {
-    type: fullBlob.type,
-    lastModified: Date.now(),
-  });
-  const fullResult: CompressedImageResult = {
-    blob: fullBlob,
-    file: fullFile,
-    previewUrl: URL.createObjectURL(fullBlob),
-    width: fullDim.width,
-    height: fullDim.height,
-    originalSize: file.size,
-    compressedSize: fullBlob.size,
-    compressionRatio: file.size > 0 ? Math.round((1 - fullBlob.size / file.size) * 100) : 0,
-  };
-
-  // 2. Thumbnail variant
-  const thumbDim = calculateTargetDimensions(
-    originalWidth,
-    originalHeight,
-    thumbnailOptions.maxWidth ?? 400,
-    thumbnailOptions.maxHeight ?? 225
-  );
-  const thumbBlob = await renderCanvasToBlob(
-    sourceImage,
-    thumbDim.width,
-    thumbDim.height,
-    thumbnailOptions.quality ?? 0.80
-  );
-  const thumbExt = thumbBlob.type === 'image/webp' ? '.webp' : '.jpg';
-  const thumbFile = new File([thumbBlob], `${baseName}-thumb${thumbExt}`, {
-    type: thumbBlob.type,
-    lastModified: Date.now(),
-  });
-  const thumbResult: CompressedImageResult = {
-    blob: thumbBlob,
-    file: thumbFile,
-    previewUrl: URL.createObjectURL(thumbBlob),
-    width: thumbDim.width,
-    height: thumbDim.height,
-    originalSize: file.size,
-    compressedSize: thumbBlob.size,
-    compressionRatio: file.size > 0 ? Math.round((1 - thumbBlob.size / file.size) * 100) : 0,
-  };
-
-  return {
-    full: fullResult,
-    thumbnail: thumbResult,
-  };
+  const draw = (size: Size) => renderCanvasToBlob(sourceImage, size.width, size.height, COVER_QUALITY);
+  const steps = coverSteps(originalWidth, originalHeight);
+  const { blob, size } = await fitCover(steps, draw);
+  const smallest = steps[steps.length - 1];
+  const asFile = (data: Blob) => new File([data], `cover.${data.type === 'image/webp' ? 'webp' : 'jpg'}`, { type: data.type });
+  return { full: asFile(blob), small: size === smallest ? null : asFile(await draw(smallest)) };
 }
