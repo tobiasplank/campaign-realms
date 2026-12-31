@@ -13,21 +13,24 @@ import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
 import HeadPicture from '../components/base/HeadPicture';
 import type { ArtId } from '../lib/art';
 import type { UnitSystem } from '../lib/ui/units';
+import type { SupplyRules } from '../lib/campaign/supplyRules';
 import '../styles/wizard.css';
 
 interface Props {
   title: string;
   /** The campaign's unit system on pages of a campaign character */
   units?: UnitSystem;
+  /** Which supplies that campaign keeps track of */
+  supplies?: { campaignId: string; rules: SupplyRules };
   /** A painting behind the navbar and the top of the page (character sheets, assistants): the dice stand in the navbar, and the page is as wide as in a campaign */
   picture?: ArtId;
 }
 
-const { title, units, picture } = Astro.props;
+const { title, units, supplies, picture } = Astro.props;
 const user = Astro.locals.user;
 ---
 
-<Layout title={title} units={units}>
+<Layout title={title} units={units} supplies={supplies}>
   <div class="realm-wizard-page min-h-dvh flex flex-col" data-upon-picture={picture ?? (Astro.slots.has('picture') || undefined)}>
     {picture && <div data-soft-picture><HeadPicture id={picture} /></div>}
     <slot name="picture" />

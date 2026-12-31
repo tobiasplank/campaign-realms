@@ -68,6 +68,8 @@ export const texts = {
       concentration: "The spell lasts only while you concentrate on it. That works with one spell at a time. If you get hurt, it can end.",
       ritual: "If you take 10 minutes longer, the spell costs no spell slot. In a fight that takes too long.",
     },
+    /** Instead of the text about ammunition, where the campaign keeps no track of it */
+    uncounted: "This weapon needs arrows or bolts. In this campaign you never run out of them.",
     own: {
       label: "For you:",
       weapons: "{weapons}.",

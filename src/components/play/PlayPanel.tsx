@@ -72,6 +72,7 @@ interface PlayPanelProps {
   /** The reader may correct a death (no Dungeon Master above them; S0, B1) */
   correctsDeath?: boolean;
   /** Food and water a day needs and the Constitution save bonus: the Long Rest ends the day (plan 20261220, 4.3) */
+  /** Missing where the campaign keeps no track of provisions */
   dayNeeds?: { food: number; water: number; conSave: number };
   /** A stat block: its rests are its own, it has no hit dice and makes no death saves */
   creature?: { shortRest: () => void; longRest: () => void };

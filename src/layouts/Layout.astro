@@ -6,6 +6,7 @@
 import BaseDocument from './BaseDocument.astro';
 import SiteFooter from '../components/navigation/SiteFooter.astro';
 import type { UnitSystem } from '../lib/ui/units';
+import type { SupplyRules } from '../lib/campaign/supplyRules';
 
 interface Props {
   title?: string;
@@ -13,12 +14,14 @@ interface Props {
   footer?: boolean;
   /** The campaign's unit system on pages of a campaign character */
   units?: UnitSystem;
+  /** Which supplies that campaign keeps track of */
+  supplies?: { campaignId: string; rules: SupplyRules };
 }
 
-const { title = 'Campaign Realms', footer = true, units } = Astro.props;
+const { title = 'Campaign Realms', footer = true, units, supplies } = Astro.props;
 ---
 
-<BaseDocument title={title} bodyClass="min-h-dvh flex flex-col font-sans" units={units}>
+<BaseDocument title={title} bodyClass="min-h-dvh flex flex-col font-sans" units={units} supplies={supplies}>
   <slot name="head" slot="head" />
   <slot />
   {footer && <SiteFooter />}

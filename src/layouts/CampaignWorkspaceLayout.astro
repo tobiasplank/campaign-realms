@@ -37,6 +37,7 @@ import { areaPath, menuCategories } from '../lib/campaign/navigation';
 import type { UnitSystem } from '../lib/ui/units';
 import { logApiError } from '../lib/api/errors';
 import { countsAtOnce, parseCharacterRules } from '../lib/campaign/rules';
+import { supplyRules, type SupplyRules } from '../lib/campaign/supplyRules';
 import { campaignUnitSystem } from '../lib/campaign/units';
 import { assistantEnabled } from '../lib/campaign/assistant';
 import '../styles/play.css';
@@ -86,6 +87,7 @@ const ownDocuments = modules.handouts && campaign.id && user && !isDm ? await ow
 let runningSession: RunningSession | null = null;
 // The campaign's unit system for every measure on its pages
 let units: UnitSystem | undefined;
+let supplies: { campaignId: string; rules: SupplyRules } | undefined;
 // The assistant's symbol asks for the agreements only where it is switched on
 let assistantOn = false;
 // Own characters: the browser takes over what DM roles change on them, `waits` and `changes` what they changed before; `rolls`: they asked for one
@@ -124,6 +126,7 @@ if (campaign.id) {
   ownCharacters = (own?.data ?? []).map((row) => ({ id: row.id, publicId: row.public_id, waits: Array.isArray(row.character_edits) ? row.character_edits.length > 0 : row.character_edits !== null, changes: row.character_play_requests.some(({ kind }) => kind === 'change') || row.campaign_rest_characters.some((rest) => rest.taken_at === null && rest.campaign_rests.status === 'started'), rolls: row.character_play_requests.some(({ kind }) => kind === 'roll') }));
   runningSession = running;
   units = campaignUnitSystem(settings?.module_settings);
+  supplies = { campaignId: campaign.id, rules: supplyRules(settings?.module_settings) };
   playersEnterXp = settings !== null && countsAtOnce(parseCharacterRules(settings.character_rules), { kind: 'xp' });
   assistantOn = assistantEnabled(settings?.module_settings) && !user?.isAdmin;
   if (settings) {
@@ -143,6 +146,7 @@ const menu = { categories, isDm, current, counts: { characters: playersAttention
   title={pageTitle ? `${pageTitle} | ${campaignTitle}` : `${campaignTitle} | ${boardTitle}`}
   lang={locale}
   units={units}
+  supplies={supplies}
   htmlClass="h-full overflow-hidden"
   bodyClass="realm-workspace h-dvh w-full overflow-hidden flex flex-col font-sans select-none bg-canvas text-heading"
 >

@@ -1,0 +1,4 @@
+{
+  "parts": { "dashboard": "minor", "character-sheet": "minor", "players": "patch" },
+  "summary": "Let a campaign turn off using up ammunition and provisions"
+}

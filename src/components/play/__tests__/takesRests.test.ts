@@ -24,6 +24,9 @@ const server = vi.hoisted(() => ({
   /** How often asking for the rests fails */
   fails: 0,
   asked: 0,
+  /** Whether the campaign keeps track of provisions, and how often asking for it fails */
+  food: true,
+  rulesFail: 0,
   signal: () => {},
   changed: () => {},
 }));
@@ -53,10 +56,16 @@ vi.mock('../../../lib/rests/wire', () => ({
     server.rests = server.rests.filter((item) => !ids.includes(item.id));
   },
 }));
+vi.mock('../../../lib/campaign/supplyRulesPage', () => ({
+  loadSupplies: async () => {
+    if (server.rulesFail-- > 0) throw new Error('down');
+    return { ammunition: true, food: server.food };
+  },
+}));
 vi.mock('../../../lib/rests/waiting', async (original) => ({
   ...(await original<object>()),
   openWaitingRests: async (_campaign: unknown, _identity: unknown, rests: StartedRest[]) => rests,
-  restFacts: () => ({ trance: false, needs: { food: 1, water: 1, conSave: 0 }, chooses: { short: false, long: true } }),
+  restFacts: (_character: unknown, supplies: { food: boolean }) => ({ trance: false, needs: supplies.food ? { food: 1, water: 1, conSave: 0 } : null, chooses: { short: false, long: true } }),
 }));
 vi.mock('../../../lib/rests/fightsBefore', () => ({
   fightEnds: async () => new Map([['fight', 1200]]),
@@ -119,7 +128,7 @@ beforeEach(() => {
   vi.stubGlobal('window', Object.assign(new EventTarget(), { setTimeout, clearTimeout, localStorage }));
   vi.stubGlobal('document', fakeDocument());
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  Object.assign(server, { requests: [], rests: [], told: [], fights: [], fails: 0, asked: 0 });
+  Object.assign(server, { requests: [], rests: [], told: [], fights: [], fails: 0, asked: 0, food: true, rulesFail: 0 });
   server.bodies.clear();
   failing = [];
   stored = { value: { ...emptyPlayState(), damage: 12 }, revision: 3 };
@@ -132,6 +141,31 @@ afterEach(() => {
 });
 
 describe('a rest of the group', () => {
+  it('makes hungry only where the campaign keeps track of provisions when it is booked', async () => {
+    const hungry = { ...emptyPlayState(), damage: 12, sustenance: { food: 0, water: 0, fasting: 6 } };
+    stored = { value: hungry, revision: 3 };
+    server.rests = [long(A, 1000)];
+    open();
+    await wait(3000);
+    expect(stored.value.exhaustion).toBeGreaterThan(0);
+
+    stored = { value: hungry, revision: 3 };
+    Object.assign(server, { rests: [long(B, 2000)], food: false });
+    open();
+    await wait(3000);
+    expect(stored.value).toMatchObject({ damage: 0, groupRest: { id: B } });
+    expect(stored.value.exhaustion).toBeUndefined();
+  });
+
+  it('waits while the rules can not be read', async () => {
+    Object.assign(server, { rests: [long(A, 1000)], rulesFail: 1 });
+    open();
+    await wait(1000);
+    expect([stored.value.damage, view.rested]).toEqual([12, false]);
+    await wait(5000);
+    expect([stored.value.damage, view.rested, server.told]).toEqual([0, true, [[A]]]);
+  });
+
   it('that began while the player was away is taken over once', async () => {
     server.rests = [long(A, 1000)];
     open();
