@@ -25,7 +25,7 @@ import { formatMessage } from '../../lib/ui/format';
 import { scrollBehavior } from '../../lib/ui/motion';
 import { showToast, showUndoToast } from '../../lib/ui/toast';
 import { saveCalendar, type OpenCalendar } from '../../lib/calendar/store';
-import { addDays, addMonths, defaultCalendar, formatGameDate, formatGameDay, isValidDate, monthGrid, shortWeekdays, type CalendarPayload, type GameDate } from '../../lib/calendar';
+import { addDays, addMonths, addWeek, defaultCalendar, formatGameDate, formatGameDay, isValidDate, monthGrid, shortWeekdays, type CalendarPayload, type GameDate } from '../../lib/calendar';
 import '../../styles/campaign.css';
 import '../../styles/world.css';
 
@@ -46,7 +46,7 @@ const sameDate = (a: GameDate, b: GameDate) => a.year === b.year && a.month === 
 export default function CalendarPanel(props: CalendarPanelProps) {
   const dictionary = getTranslations(props.lang);
   const t = dictionary.calendar;
-  const { calendar, setCalendar } = useCalendar(props.campaignId, props.keys, props.identity);
+  const { calendar, clock, setClock } = useCalendar(props.campaignId, props.keys, props.identity);
   const [form, setForm] = useState<{ initial: CalendarPayload; previous: OpenCalendar | null } | null>(null);
   const [picked, setPicked] = useState<GameDate | null>(null);
   const [busy, setBusy] = useState(false);
@@ -59,7 +59,7 @@ export default function CalendarPanel(props: CalendarPanelProps) {
   const store = async (payload: CalendarPayload, previous: OpenCalendar | null) => {
     setBusy(true);
     try {
-      setCalendar(await saveCalendar(props.campaignId, payload, previous, props.keys, props.identity));
+      setClock(await saveCalendar(props.campaignId, payload, previous, props.keys, props.identity));
       return true;
     } catch (err) {
       console.error('[calendar] Saving the calendar failed:', err);
@@ -82,7 +82,9 @@ export default function CalendarPanel(props: CalendarPanelProps) {
             busy={busy}
             onCancel={unsaved.leave}
             onSave={async (payload) => {
-              if (!(await store(payload, form.previous))) return;
+              // The time of day stays, also when the row held nothing else before
+              const time = form.previous?.payload.time;
+              if (!(await store({ ...payload, ...(time !== undefined ? { time } : {}) }, form.previous))) return;
               setForm(null);
               setPicked(null);
               showToast(t.saved);
@@ -102,7 +104,7 @@ export default function CalendarPanel(props: CalendarPanelProps) {
         title={t.emptyTitle}
         action={
           props.isDm && (
-            <Button variant="primary" onClick={() => setForm({ initial: defaultCalendar(props.lang), previous: null })}>
+            <Button variant="primary" onClick={() => setForm({ initial: defaultCalendar(props.lang), previous: clock ?? null })}>
               {t.setUp}
             </Button>
           )
@@ -132,7 +134,7 @@ export default function CalendarPanel(props: CalendarPanelProps) {
   };
   const steps: { icon: IconName; name: string; date: GameDate; undo: boolean }[] = [
     { icon: 'chevron-right', name: t.nextDay, date: addDays(payload, current, 1), undo: false },
-    ...(payload.weekdays.length > 0 ? [{ icon: 'chevrons-right' as const, name: t.nextWeek, date: addDays(payload, current, payload.weekdays.length), undo: true }] : []),
+    ...(payload.weekdays.length > 0 ? [{ icon: 'chevrons-right' as const, name: t.nextWeek, date: addWeek(payload, current), undo: true }] : []),
     { icon: 'calendar', name: t.nextMonth, date: addMonths(payload, current, 1), undo: true },
     { icon: 'chevron-left', name: t.previousDay, date: addDays(payload, current, -1), undo: false },
   ];
@@ -212,7 +214,7 @@ function MonthView({ calendar, labels: t, picked, onPick }: { calendar: Calendar
         <Button variant="ghost" icon="chevron-right" onClick={() => step(1)} aria-label={t.nextMonthView} />
       </div>
       <table ref={table}>
-        {calendar.weekdays.length > 0 && (
+        {calendar.weekdays.length > 0 && !calendar.months[month].outsideWeek && (
           <thead>
             <tr>
               {calendar.weekdays.map((weekday, index) => (

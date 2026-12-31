@@ -18,6 +18,7 @@ import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Button from '../base/Button';
 import ChoiceRows from '../base/ChoiceRows';
+import Icon from '../base/Icon';
 import SearchField from '../base/SearchField';
 import TableTools, { type TableLabels } from '../base/TableTools';
 import TextField from '../base/TextField';
@@ -218,6 +219,7 @@ export default function WikiTextEditor({ initial, onChange, entries, labels, tab
       if (doc) changeRef.current(doc);
     },
   });
+  const secretHint = secrets?.t.secrets.hint.split('{icon}') ?? [];
   const onSecret = secrets ? () => setPicker('secret') : undefined;
 
   if (!editor) return <div className="realm-input min-h-64" />;
@@ -241,8 +243,18 @@ export default function WikiTextEditor({ initial, onChange, entries, labels, tab
       {picker === 'wiki' && <WikiLinkPicker editor={editor} entries={entries} labels={labels} clearLabel={clearLabel} onClose={() => setPicker(null)} />}
       {picker === 'link' && <LinkInput editor={editor} labels={labels} onClose={() => setPicker(null)} />}
       <div className="space-y-1 text-2xs text-fg-secondary">
-        <p>{labels.shortcuts}</p>
-        {secrets && <p>{secrets.t.secrets.hint}</p>}
+        {secrets && (
+          <p>
+            {/* The tool shows only its sign, so the sentence shows it too */}
+            {secretHint[0]}
+            <Icon name="eye-off" className="inline align-text-bottom" />
+            {secretHint[1]}
+          </p>
+        )}
+        <details>
+          <summary className="realm-text-fold">{labels.shortcutsShow}</summary>
+          <p>{labels.shortcuts}</p>
+        </details>
       </div>
     </div>
   );

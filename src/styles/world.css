@@ -312,8 +312,19 @@
 }
 
 .realm-month td > button[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--realm-lamp) 24%, transparent);
-  clip-path: var(--realm-cut-sheet);
+  position: relative;
+  isolation: isolate;
+  color: inherit;
+}
+
+/* The same stroke that marks a chosen row of a list */
+.realm-month td > button[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0.125rem;
+  z-index: -1;
+  background: color-mix(in srgb, var(--realm-lamp) 30%, transparent);
+  mask: var(--realm-stroke);
 }
 
 .realm-month td > :focus-visible {
@@ -340,6 +351,11 @@
 .realm-calendar-rows__name {
   flex: 1 1 9rem;
   min-width: 0;
+}
+
+/* Phones: a line of its own below the name */
+.realm-calendar-rows__week {
+  flex: 0 1 auto;
 }
 
 @media (min-width: 64rem) {

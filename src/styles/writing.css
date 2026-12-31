@@ -125,6 +125,8 @@
 .realm-codex-lead > p { min-width: 0; max-width: 44rem; overflow-wrap: anywhere; hyphens: auto; }
 .realm-codex-portrait { flex: none; width: min(8.75rem, 34vw); aspect-ratio: 1; height: auto; mask: var(--realm-picture-edge); }
 aside > .realm-codex-portrait { width: 13rem; }
+/* A line of help that opens on a press */
+.realm-text-fold { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 700; color: var(--realm-action); cursor: pointer; }
 .realm-codex-contents { margin-top: -0.75rem; }
 .realm-codex-contents[open] > summary > .realm-icon { rotate: 180deg; }
 .realm-codex-contents > summary { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; font-weight: 700; color: var(--realm-action); cursor: pointer; }
@@ -138,7 +140,9 @@ aside > .realm-codex-portrait { width: 13rem; }
 :is(.realm-codex-relation b, .realm-codex-regard)[data-tone="good"] { font-weight: 600; color: var(--realm-text-gold); }
 :is(.realm-codex-relation b, .realm-codex-regard)[data-tone="bad"] { font-weight: 600; color: var(--realm-status-danger-text); }
 /* A picture of the entry on its sheet, as large as it is or the page allows */
-.realm-codex-picture { width: fit-content; max-width: 100%; margin: 0; padding: 0.5rem; background: url("./paint/paperl.webp"); clip-path: var(--realm-cut-panel); }
+.realm-codex-picture { width: fit-content; max-width: 100%; margin: 0; padding: 0.5rem; background: linear-gradient(var(--realm-codex-dusk, transparent) 0 0), url("./paint/paperl.webp"); clip-path: var(--realm-cut-panel); }
+/* Its paper margin lies in the dusk by night */
+:root:not([data-mode="light"]) .realm-codex-picture { --realm-codex-dusk: color-mix(in srgb, var(--realm-ground) 55%, transparent); }
 
 /* The choice of a painted landscape */
 .realm-plan-pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.75rem; }

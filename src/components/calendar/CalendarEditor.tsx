@@ -5,13 +5,14 @@
  */
 import { useState, type ReactNode } from 'react';
 import Button from '../base/Button';
+import Checkbox from '../base/Checkbox';
 import FormPage from '../base/FormPage';
 import NumberField from '../base/NumberField';
 import SelectField from '../base/SelectField';
 import Tabs, { tabPanelProps } from '../base/Tabs';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
-import { CALENDAR_LIMITS, clampDate, isValidDate, parseCalendar, type CalendarPayload } from '../../lib/calendar';
+import { CALENDAR_LIMITS, clampDate, isValidDate, parseCalendar, type CalendarMonth, type CalendarPayload } from '../../lib/calendar';
 import { formatMessage } from '../../lib/ui/format';
 import '../../styles/campaign.css';
 import '../../styles/world.css';
@@ -37,7 +38,7 @@ function moved<T>(list: readonly T[], index: number, delta: -1 | 1): T[] {
 export default function CalendarEditor({ initial, labels: t, busy, onCancel, onSave }: CalendarEditorProps) {
   const [part, setPart] = useState<Part>('months');
   // Rows keep their fields when they move
-  const [months, setMonths] = useState(() => initial.months.map((month, key) => ({ ...month, key })));
+  const [months, setMonths] = useState<(CalendarMonth & { key: number })[]>(() => initial.months.map((month, key) => ({ ...month, key })));
   const [weekdays, setWeekdays] = useState(() => initial.weekdays.map((name, key) => ({ name, key })));
   const [yearLabel, setYearLabel] = useState(initial.yearLabel);
   const [firstWeekday, setFirstWeekday] = useState(initial.firstWeekday);
@@ -51,7 +52,7 @@ export default function CalendarEditor({ initial, labels: t, busy, onCancel, onS
   const submit = async () => {
     const draft = {
       v: 1 as const,
-      months: months.map((month) => ({ name: month.name.trim(), days: month.days })),
+      months: months.map(({ name, days, outsideWeek }) => ({ name: name.trim(), days, ...(outsideWeek ? { outsideWeek } : {}) })),
       weekdays: weekdays.map((weekday) => weekday.name.trim()),
       yearLabel: yearLabel.trim(),
       firstWeekday: Math.min(firstWeekday, Math.max(0, weekdays.length - 1)),
@@ -104,6 +105,7 @@ export default function CalendarEditor({ initial, labels: t, busy, onCancel, onS
                 <>
                   <TextField hideLabel className="realm-calendar-rows__name" label={formatMessage(t.monthName, { number: index + 1 })} value={month.name} onChange={(name) => setMonths((list) => list.map((item) => (item.key === month.key ? { ...item, name } : item)))} maxLength={CALENDAR_LIMITS.name} />
                   <NumberField hideLabel className="w-28 shrink-0" label={formatMessage(t.daysOf, { name: monthName(index) })} unit={t.daysUnit} value={month.days} min={1} max={CALENDAR_LIMITS.daysPerMonth} onChange={(days) => days !== null && setMonths((list) => list.map((item) => (item.key === month.key ? { ...item, days } : item)))} />
+                  {weekdays.length > 0 && <Checkbox className="realm-calendar-rows__week" label={t.outsideWeek} checked={month.outsideWeek ?? false} onChange={(on) => setMonths((list) => list.map((item) => (item.key === month.key ? { ...item, outsideWeek: on ? true : undefined } : item)))} />}
                 </>,
                 index,
                 months.length,
@@ -120,6 +122,7 @@ export default function CalendarEditor({ initial, labels: t, busy, onCancel, onS
               </Button>
             </div>
           )}
+          {weekdays.length > 0 && <p className="text-fg-secondary">{t.outsideWeekHint}</p>}
         </div>
         <section className="space-y-3">
           <h2 className="realm-section-title">{t.yearTitle}</h2>

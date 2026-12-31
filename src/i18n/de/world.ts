@@ -171,6 +171,8 @@ export const texts: typeof english = {
     monthFallback: "Monat {number}",
     days: "Tage",
     addMonth: "Monat hinzufügen",
+    outsideWeek: "Zählt nicht zur Woche",
+    outsideWeekHint: "Für Festtage zwischen zwei Monaten: Sie haben keinen Wochentag, und danach geht die Woche weiter, wo sie aufgehört hat.",
     weekdays: "Wochentage",
     weekdaysHint: "Leer lassen für einen Kalender ohne Wochen.",
     weekdayName: "Wochentag {number}",

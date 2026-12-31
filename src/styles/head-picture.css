@@ -85,6 +85,22 @@
   }
 }
 
+/* Phones, pages with a way back above their title: the words begin higher, so the painting grows quiet sooner */
+@media (max-width: 799.98px) {
+  :root:has(.realm-on-picture > [class*="btn--ghost"]:first-child, .realm-split__back) .realm-head-picture:not([data-tall])::after {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--realm-head-veil) 68%, transparent) 0,
+      color-mix(in srgb, var(--realm-head-veil) 12%, transparent) 15%,
+      color-mix(in srgb, var(--realm-head-veil) 30%, transparent) 22%,
+      color-mix(in srgb, var(--realm-head-veil) 84%, transparent) 33%,
+      color-mix(in srgb, var(--realm-head-veil) 84%, transparent) 55%,
+      color-mix(in srgb, var(--realm-head-veil) 88%, transparent) 66%,
+      var(--realm-head-veil) 97%
+    );
+  }
+}
+
 /* Their bar lies upon the painting too, until the page scrolls under it (WizardLayout.astro) */
 [data-upon-picture]:not([data-scrolled]):has([data-clear-motif]) .realm-navbar {
   border-color: transparent;
