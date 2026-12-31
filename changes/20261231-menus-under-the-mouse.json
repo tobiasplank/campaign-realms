@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "minor" },
+  "summary": "The menus of the header open as soon as the mouse rests on them, a click keeps one open"
+}

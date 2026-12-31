@@ -21,14 +21,11 @@ export interface ImageCrop {
  * Uses of an image and their aspect ratios (width / height). `portrait`: the
  * upright character portrait in the middle of the paper doll; `note`: the
  * screenshot of a release note, cut before the upload; `party`: the band on
- * top of an adventuring party's card
+ * top of an adventuring party's card; `head` and `phone`: the campaign's
+ * cover on its overview, whose frame follows the window (campaignCrops.ts)
  */
-export const IMAGE_USE_ASPECTS = { banner: 8, card: 16 / 9, avatar: 1, portrait: 3 / 4, note: 16 / 10, party: 3 } as const;
+export const IMAGE_USE_ASPECTS = { head: 1440 / 520, phone: 390 / 430, card: 16 / 9, avatar: 1, portrait: 3 / 4, note: 16 / 10, party: 3 } as const;
 export type ImageUse = keyof typeof IMAGE_USE_ASPECTS;
-
-/** Uses of the campaign image (`campaigns.thumbnail_crops`) */
-export const CAMPAIGN_IMAGE_USES = ['banner', 'card'] as const satisfies readonly ImageUse[];
-export type CampaignImageUse = (typeof CAMPAIGN_IMAGE_USES)[number];
 
 export type ImageCrops<U extends ImageUse = ImageUse> = Partial<Record<U, ImageCrop>>;
 

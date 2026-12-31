@@ -36,6 +36,93 @@
   overflow-wrap: anywhere;
 }
 
+/* A map: as large as the picture would be, moved within its box; on the whole screen it fills everything above the name */
+.realm-table-map {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  width: 100%;
+  text-align: center;
+}
+
+.realm-table-map__place {
+  position: relative;
+  width: min(100%, (100dvh - var(--table-map-rest, 24rem)) * var(--map-ratio));
+  min-width: min(100%, 18rem);
+  min-height: 13rem;
+  max-height: max(13rem, 100dvh - var(--table-map-rest, 24rem));
+  margin-inline: auto;
+  aspect-ratio: var(--map-ratio);
+}
+
+.realm-table-map[data-preview] .realm-table-map__place {
+  width: min(100%, (100dvh - 27rem) * var(--map-ratio));
+}
+
+/* It lies on the table, not on a sheet of its own page */
+.realm-table-map__place > div {
+  position: absolute;
+  inset: 0;
+  background: none;
+  clip-path: none;
+}
+
+/* A part of the map reaches to the edge of its box: torn, not cut */
+.realm-table-map__place > div > :first-child {
+  inset: 0;
+  clip-path: var(--realm-cut-panel);
+}
+
+.realm-table-map__place > div > :first-child::after {
+  content: none;
+}
+
+.realm-table-map__place > [data-still] > :first-child {
+  pointer-events: none;
+}
+
+.realm-table-map__back {
+  top: 0.75rem;
+  left: 0.75rem;
+}
+
+/* No bar of the map's own page lies below the buttons here */
+.realm-table-map .realm-map-corner {
+  right: 0.75rem;
+  bottom: 0.75rem;
+}
+
+/* The line about choosing a part stands below it */
+.realm-table-map[data-aim] {
+  --table-map-rest: 26.5rem;
+}
+
+.realm-table-map figcaption {
+  color: var(--realm-ink);
+  font-family: var(--font-serif);
+  font-size: 1.375rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.realm-table-map[data-full] {
+  position: absolute;
+  inset: 0;
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding: 1rem 1rem calc(1.75rem + var(--name-size) * 1.3);
+}
+
+.realm-table-map[data-full] .realm-table-map__place {
+  width: 100%;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: auto;
+}
+
+.realm-table-map[data-full] figcaption {
+  font-size: clamp(1.375rem, 2.4vw, 2.5rem);
+}
+
 /* The wooden sign (TableSign.tsx): boards cut out of our notice board (scripts/cut-boards.mjs), every measure
    in em. Its colors are those of wood and rope, the same by day and by night. */
 .realm-sign {

@@ -6,6 +6,7 @@
 import { noteUnread } from '../characters/server';
 import { campaignBanner } from '../art';
 import { toAssetProxyUrl } from '../assets';
+import { smallCover } from '../images/coverFiles';
 import { campaignRoleOf } from '../campaign/roles';
 import { hasCampaignRight } from '../rbac';
 import type { createSupabaseServerClient } from '../supabase';
@@ -30,7 +31,7 @@ export async function loadCatalogCampaigns(supabase: ServerClient, userId: strin
     const role = campaignRoleOf(row.owner_id, userId, memberRows?.find((member) => member.campaign_id === row.id)?.role);
     // Guests hold no content keys
     if (!role || !hasCampaignRight(role, 'play')) continue;
-    const cover = toAssetProxyUrl(row.thumbnail_url);
+    const cover = smallCover(toAssetProxyUrl(row.thumbnail_url));
     const painting = campaignBanner(row.fallback_banner);
     campaigns.push({ id: row.id, publicId: row.public_id, title: row.title, role, picture: cover ? { cover } : painting && { painting } });
   }

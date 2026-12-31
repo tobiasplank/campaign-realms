@@ -5,7 +5,7 @@
  */
 import type { APIRoute } from 'astro';
 import { bannerPresetOf } from '../../../../lib/art';
-import { CAMPAIGN_IMAGE_USES, cropsToJson, parseImageCrops } from '../../../../lib/images/crop';
+import { campaignCropsToJson, parseCampaignCrops } from '../../../../lib/images/campaignCrops';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { canManageCampaign, hasCampaignRight } from '../../../../lib/rbac';
 import type { CampaignRole, TablesUpdate } from '../../../../types/database.types';
@@ -273,7 +273,7 @@ export const PATCH: APIRoute = async (context) => {
       }
     }
     if (body.thumbnail_crops !== undefined) {
-      updates.thumbnail_crops = cropsToJson(parseImageCrops(body.thumbnail_crops, CAMPAIGN_IMAGE_USES));
+      updates.thumbnail_crops = campaignCropsToJson(parseCampaignCrops(body.thumbnail_crops));
     }
 
     if (body.message_retention !== undefined) {

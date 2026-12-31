@@ -1,0 +1,4 @@
+{
+  "parts": { "accounts": "patch", "players": "patch", "design-system": "patch" },
+  "summary": "Mails are dark from the start and light only where the mail program asks for it, their surface, line and button stand out more, and they arrive whatever an account has stored about its look"
+}

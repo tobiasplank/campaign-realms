@@ -48,7 +48,7 @@ interface PaperFieldsProps {
   onNewBoard?: () => void;
   /** Text of the paper as it stands in the form */
   preview: Omit<PaperContent, 'paper' | 'image'>;
-  /** Members outside the audience see a sealed paper */
+  /** Members outside the audience see a sealed paper with this status */
   veiled: boolean;
 }
 

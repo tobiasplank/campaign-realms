@@ -20,6 +20,22 @@
   pointer-events: none;
 }
 
+/* A larger preview stands beside the picture, on phones below it, so both stay in view while the frame moves */
+.realm-crop-stage--sampled > img {
+  max-height: clamp(11rem, 26dvh, 22rem);
+}
+
+.realm-crop-beside {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+@media (min-width: 640px) {
+  .realm-crop-stage--sampled {
+    max-width: calc(50% - 0.5rem);
+  }
+}
+
 .realm-crop-frame {
   position: absolute;
   border: 2px solid var(--realm-border-accent-strong);
@@ -61,4 +77,45 @@
 .realm-settings-crop .realm-crop-frame,
 .realm-settings-crop .realm-crop-handle {
   border-radius: 0;
+}
+
+/* The head of a campaign's overview, drawn small (CampaignCropEditor.tsx) */
+.realm-crop-sample {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  background: var(--realm-ground);
+}
+
+.realm-crop-sample--phone {
+  width: min(100%, 13rem);
+}
+
+.realm-crop-sample__head {
+  position: absolute;
+  inset: 0 auto auto 0;
+  isolation: isolate;
+  transform-origin: 0 0;
+}
+
+/* Where the overview has it, in the sizes of CampaignBanner */
+.realm-crop-sample__title {
+  position: absolute;
+  top: 9.25rem;
+  left: max(3rem, 50% - 43.5rem);
+  width: 52rem;
+  color: var(--realm-ink);
+  font-family: var(--font-serif);
+  font-size: 4.125rem;
+  font-weight: 500;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+
+.realm-crop-sample--phone .realm-crop-sample__title {
+  top: 7.125rem;
+  right: 1.25rem;
+  left: 1.25rem;
+  width: auto;
+  font-size: 2.375rem;
 }

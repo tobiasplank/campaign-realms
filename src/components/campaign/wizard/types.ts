@@ -3,7 +3,7 @@
  */
 import type { CampaignModules } from '../../../types/database.types';
 import type { TranslationDictionary } from '../../../i18n/en';
-import type { ImageCrops } from '../../../lib/images/crop';
+import type { CampaignCrops } from '../../../lib/images/campaignCrops';
 import type { MessageRetention } from '../../../lib/campaign/messages';
 import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
 import type { ApprovalMode } from '../../../lib/campaign/approvalMode';
@@ -15,7 +15,7 @@ import type { JournalModuleSettings } from '../../../lib/journal/entry';
 export interface CampaignPictureValue {
   url: string;
   /** Visible part per use, as fractions of the uploaded image */
-  crops?: ImageCrops;
+  crops?: CampaignCrops;
 }
 
 export interface CampaignFormData {

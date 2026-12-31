@@ -11,7 +11,8 @@ import DmWidgetSidebar from '../components/campaign/workspace/DmWidgetSidebar.as
 import type { InviteCoverData } from '../components/campaign/invites/InviteCover';
 import { campaignBanner } from '../lib/art';
 import { toAssetProxyUrl } from '../lib/assets';
-import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../lib/images/crop';
+import { smallCover } from '../lib/images/coverFiles';
+import { parseCampaignCrops } from '../lib/images/campaignCrops';
 import CrownAnswer from '../components/campaign/crowns/CrownAnswer';
 import { loadOwnerCrownRequests } from '../lib/campaign/crownRequests';
 import SessionTimer from '../components/campaign/workspace/SessionTimer';
@@ -127,8 +128,8 @@ if (campaign.id) {
   assistantOn = assistantEnabled(settings?.module_settings) && !user?.isAdmin;
   if (settings) {
     inviteCover = {
-      src: toAssetProxyUrl(settings.thumbnail_url),
-      crop: parseImageCrops(settings.thumbnail_crops, CAMPAIGN_IMAGE_USES).card ?? null,
+      src: smallCover(toAssetProxyUrl(settings.thumbnail_url)),
+      crop: parseCampaignCrops(settings.thumbnail_crops).card ?? null,
       banner: campaignBanner(settings.fallback_banner),
     };
   }

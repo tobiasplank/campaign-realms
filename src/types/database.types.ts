@@ -3,7 +3,7 @@
  * (roles, kinds, visibilities) with their `to*` helpers ([CODE-3]).
  */
 import type { Json } from './supabase.generated';
-import type { CampaignImageUse, ImageCrops } from '../lib/images/crop';
+import type { CampaignCrops } from '../lib/images/campaignCrops';
 import type { CampaignCharacterRules } from '../lib/campaign/rules';
 export type { Json };
 
@@ -190,7 +190,7 @@ export interface Campaign {
   languages: string[];
   thumbnail_url?: string | null;
   /** Crops of the image per use (phase F8) */
-  thumbnail_crops: ImageCrops<CampaignImageUse>;
+  thumbnail_crops: CampaignCrops;
   /** Painted banner shown without an image; narrow with campaignBanner */
   fallback_banner: string;
   message_retention_mode: MessageRetentionMode;
@@ -228,7 +228,7 @@ export interface CampaignInvite {
 export interface CampaignInvitePreview {
   campaign_title: string;
   campaign_thumbnail_url: string | null;
-  /** Raw crops; narrow with parseImageCrops */
+  /** Raw crops; narrow with parseCampaignCrops */
   campaign_thumbnail_crops: Json;
   /** Painted banner shown without a cover; narrow with campaignBanner */
   campaign_fallback_banner: string;

@@ -78,7 +78,7 @@ export function contrast(a: string, b: string): number {
 }
 
 /** `share` of `over` on `under`, as color-mix in global.css does for surfaces */
-const mixHex = (over: string, under: string, share: number): string =>
+export const mixHex = (over: string, under: string, share: number): string =>
   `#${[1, 3, 5].map((i) => Math.round(parseInt(over.slice(i, i + 2), 16) * share + parseInt(under.slice(i, i + 2), 16) * (1 - share)).toString(16).padStart(2, '0')).join('')}`;
 
 /** Moves lightness by `step` until the color keeps `min` against every ground */

@@ -75,6 +75,7 @@ import type { ScenePicturePayload, StagePiece } from '../presentation/piece';
 import type { Album, AlbumsPayload } from '../presentation/albums';
 import type { Allowance, SheetAllowance } from '../characters/allowances';
 import type { PaperPiece, PaperWriting } from '../presentation/paper';
+import type { MapPiece } from '../presentation/mapPiece';
 import type { StagePayload, StageQueuePayload } from '../presentation/stage';
 import type { QuestBoardPayload } from '../quests/board';
 import type { BoardPlacePayload } from '../quests/boardPlace';
@@ -173,7 +174,7 @@ interface OptionalFields {
   document_secret: OptionalKeys<DocumentSecretPayload>;
   document_place: OptionalKeys<DocumentPlacePayload>;
   scene_picture: OptionalKeys<ScenePicturePayload>;
-  stage: OptionalKeys<StagePayload> | Inside<'shown', StagePiece | PaperPiece> | Inside<'shown.writing', PaperWriting> | Inside<'today[]', StagePiece>;
+  stage: OptionalKeys<StagePayload> | Inside<'shown', StagePiece | PaperPiece | MapPiece> | Inside<'shown.writing', PaperWriting> | Inside<'today[]', StagePiece>;
   stage_queue: OptionalKeys<StageQueuePayload>;
   picture_albums: OptionalKeys<AlbumsPayload> | Inside<'albums[]', Album>;
   sheet_allowance: OptionalKeys<SheetAllowance> | Inside<'points[]', Allowance>;
@@ -328,7 +329,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
 
   // The table and the pictures of scenes
   scene_picture: { part: 'presentation', file: 'src/lib/presentation/piece.ts', writes: 1, reads: [1], changed: { entry: '20261229-table-hint-on-sheet' }, optional: { name: true, line: true, note: true, once: true } },
-  stage: { part: 'presentation', file: 'src/lib/presentation/stage.ts', writes: 1, reads: [1], changed: { entry: '20261231-present-papers' }, optional: { 'shown.line': true, 'shown.wear': true, 'shown.seal': true, 'shown.broken': true, 'shown.cover': true, 'shown.writing.kicker': true, 'shown.writing.sign': true, 'shown.writing.signatures': true, 'shown.writing.lines': true, 'shown.writing.sum': true, 'shown.writing.image': true, 'shown.writing.hand': true, 'shown.writing.ink': true, 'shown.writing.puzzle': true, 'shown.writing.copy': true, 'shown.writing.goals': true, 'shown.writing.reward': true, 'today[].line': true } },
+  stage: { part: 'presentation', file: 'src/lib/presentation/stage.ts', writes: 1, reads: [1], changed: { entry: '20261231-present-maps' }, optional: { 'shown.line': true, 'shown.title': true, 'shown.places': true, 'shown.part': true, 'shown.wear': true, 'shown.seal': true, 'shown.broken': true, 'shown.cover': true, 'shown.writing.kicker': true, 'shown.writing.sign': true, 'shown.writing.signatures': true, 'shown.writing.lines': true, 'shown.writing.sum': true, 'shown.writing.image': true, 'shown.writing.hand': true, 'shown.writing.ink': true, 'shown.writing.puzzle': true, 'shown.writing.copy': true, 'shown.writing.goals': true, 'shown.writing.reward': true, 'today[].line': true } },
   stage_queue: { part: 'presentation', file: 'src/lib/presentation/stage.ts', writes: 1, reads: [1], changed: { entry: '20261227-table' }, optional: {} },
   picture_albums: { part: 'presentation', file: 'src/lib/presentation/albums.ts', writes: 1, reads: [1], changed: { entry: '20261230-picture-albums' }, optional: {} },
 

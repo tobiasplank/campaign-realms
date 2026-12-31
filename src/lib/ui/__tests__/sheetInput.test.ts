@@ -153,6 +153,47 @@ describe('what was entered in a sheet', () => {
     }
   });
 
+  describe('in a control without a field', () => {
+    beforeEach(() => void vi.stubGlobal('Element', FakeElement));
+    afterEach(() => void vi.unstubAllGlobals());
+    const build = () => {
+      const crop = new FakeElement(['[data-choice]'], { attributes: { 'data-choice': '[null]' } });
+      const frame = new FakeElement(['div']);
+      frame.parentElement = crop;
+      return { crop, frame, ...watch([crop, main()]) };
+    };
+
+    it('is what was drawn or moved by keys, without any input event', () => {
+      for (const [first, then] of [['pointerdown', 'pointermove'], ['focusin', 'keydown']]) {
+        const { crop, frame, sheet, input } = build();
+        sheet.fire(first, { target: frame });
+        sheet.fire(then, { target: frame });
+        expect(input.isChanged()).toBe(false);
+        crop.attributes['data-choice'] = '[{"x":0.2}]';
+        expect(input.isChanged()).toBe(true);
+        crop.attributes['data-choice'] = '[null]';
+        expect(input.isChanged()).toBe(false);
+      }
+    });
+
+    it('is nothing that changed by itself while the sheet was only opened and drawn', () => {
+      const { crop, sheet, input } = build();
+      sheet.fire('focusin', { target: sheet.grip });
+      sheet.fire('pointerdown', { target: sheet.grip });
+      crop.attributes['data-choice'] = '[{"x":0.2}]';
+      sheet.fire('pointermove', { target: sheet.grip });
+      expect(input.isChanged()).toBe(false);
+    });
+  });
+
+  it('is no button that only changes the view', () => {
+    const tab = new FakeElement(['[role="radio"]', 'button'], { attributes: { 'aria-checked': 'false' } });
+    tab.parentElement = new FakeElement(['[data-switches-view]']);
+    const { sheet, input } = watch([tab, main()]);
+    enter(sheet, () => (tab.attributes['aria-checked'] = 'true'));
+    expect(input.isChanged()).toBe(false);
+  });
+
   it('leaves the fields of a window over it to that window', () => {
     const over = new FakeElement(['dialog']);
     const field = text();

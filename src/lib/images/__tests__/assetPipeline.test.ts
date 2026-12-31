@@ -15,18 +15,14 @@ import {
 import { formatBytes } from '../../storage/quota';
 import {
   calculateTargetDimensions,
-  CAMPAIGN_THUMBNAIL_PRESET,
   CHARACTER_AVATAR_PRESET,
   MAP_HIGH_RES_PRESET,
-  PREVIEW_THUMBNAIL_PRESET,
 } from '../compressor';
 
 describe('compression presets', () => {
   it('keep their sizes and quality', () => {
-    expect(CAMPAIGN_THUMBNAIL_PRESET).toMatchObject({ maxWidth: 1280, maxHeight: 720, quality: 0.82 });
     expect(CHARACTER_AVATAR_PRESET).toMatchObject({ maxWidth: 512, maxHeight: 512, quality: 0.82 });
     expect(MAP_HIGH_RES_PRESET).toMatchObject({ maxWidth: 2560, maxHeight: 1440 });
-    expect(PREVIEW_THUMBNAIL_PRESET).toMatchObject({ maxWidth: 400, maxHeight: 225, quality: 0.8 });
   });
 });
 

@@ -48,7 +48,7 @@ export default function BasicFields({ data, update, t, labels, closeLabel, campa
   };
 
   const picture = (
-    <CampaignPicture value={data.thumbnail} onChange={(thumbnail) => update({ thumbnail })} t={t} labels={labels} closeLabel={closeLabel} campaignId={campaignId} given={given} large={campaignId !== undefined} />
+    <CampaignPicture value={data.thumbnail} onChange={(thumbnail) => update({ thumbnail })} t={t} labels={labels} closeLabel={closeLabel} campaignId={campaignId} given={given} title={data.title.trim()} large={campaignId !== undefined} />
   );
 
   return (

@@ -4,6 +4,31 @@
   --realm-head-veil: var(--realm-ground);
   /* `--realm-head-strength` on `body`: a page whose words stand in the middle of the painting makes it quieter */
 
+  --realm-head-shade-phone: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--realm-head-veil) 72%, transparent) 0,
+    color-mix(in srgb, var(--realm-head-veil) 14%, transparent) 20%,
+    color-mix(in srgb, var(--realm-head-veil) 66%, transparent) 38%,
+    color-mix(in srgb, var(--realm-head-veil) 78%, transparent) 52%,
+    color-mix(in srgb, var(--realm-head-veil) 88%, transparent) 66%,
+    var(--realm-head-veil) 97%
+  );
+  /* The menu and the row above the content read upon the veil, down there from 14rem on.
+     The title stands left on the calm part, the motif stays clear on the right */
+  --realm-head-shade-wide:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--realm-head-veil) 80%, transparent) 0,
+      color-mix(in srgb, var(--realm-head-veil) 62%, transparent) 3.5rem,
+      color-mix(in srgb, var(--realm-head-veil) 12%, transparent) 7.5rem,
+      color-mix(in srgb, var(--realm-head-veil) 12%, transparent) 46%,
+      color-mix(in srgb, var(--realm-head-veil) 70%, transparent) 62%,
+      color-mix(in srgb, var(--realm-head-veil) 86%, transparent) 82%,
+      var(--realm-head-veil) 98%
+    ),
+    linear-gradient(90deg, color-mix(in srgb, var(--realm-head-veil) 88%, transparent) 0, color-mix(in srgb, var(--realm-head-veil) 76%, transparent) 32%, transparent 64%);
+  --realm-head-shade: var(--realm-head-shade-phone);
+
   position: absolute;
   z-index: -1;
   inset: 0 0 auto;
@@ -39,15 +64,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--realm-head-veil) 72%, transparent) 0,
-    color-mix(in srgb, var(--realm-head-veil) 14%, transparent) 20%,
-    color-mix(in srgb, var(--realm-head-veil) 66%, transparent) 38%,
-    color-mix(in srgb, var(--realm-head-veil) 78%, transparent) 52%,
-    color-mix(in srgb, var(--realm-head-veil) 88%, transparent) 66%,
-    var(--realm-head-veil) 97%
-  );
+  background: var(--realm-head-shade);
 }
 
 /* Phones by night: the painting is dark itself. It stays a picture and only
@@ -185,21 +202,46 @@
     mask: linear-gradient(90deg, transparent, #000 22%);
   }
 
-  /* The menu and the row above the content read upon the veil, down there from 14rem on.
-     The title stands left on the calm part, the motif stays clear on the right */
-  .realm-head-picture::after {
-    background:
-      linear-gradient(
-        180deg,
-        color-mix(in srgb, var(--realm-head-veil) 80%, transparent) 0,
-        color-mix(in srgb, var(--realm-head-veil) 62%, transparent) 3.5rem,
-        color-mix(in srgb, var(--realm-head-veil) 12%, transparent) 7.5rem,
-        color-mix(in srgb, var(--realm-head-veil) 12%, transparent) 46%,
-        color-mix(in srgb, var(--realm-head-veil) 70%, transparent) 62%,
-        color-mix(in srgb, var(--realm-head-veil) 86%, transparent) 82%,
-        var(--realm-head-veil) 98%
-      ),
-      linear-gradient(90deg, color-mix(in srgb, var(--realm-head-veil) 88%, transparent) 0, color-mix(in srgb, var(--realm-head-veil) 76%, transparent) 32%, transparent 64%);
+  .realm-head-picture {
+    --realm-head-shade: var(--realm-head-shade-wide);
+  }
+}
+
+/* A part of the picture was chosen (headCut in src/lib/images/campaignCrops.ts,
+   which calculates the same for the editor): the whole part shows, with more of
+   the picture around it where the window has another format, and the picture
+   always fills the head. All sizes count in widths of the picture. */
+.realm-head-picture[data-cut] {
+  container-type: size;
+}
+
+.realm-head-picture[data-cut~="phone"] img {
+  --cut-size: max(min(100cqw / var(--cut-w), 100cqh / var(--cut-h)), 100cqw, 100cqh / var(--cut-tall));
+  --cut-w: var(--phone-w);
+  --cut-h: var(--phone-h);
+  --cut-x: var(--phone-x);
+  --cut-y: var(--phone-y);
+
+  position: absolute;
+  top: clamp(100cqh - var(--cut-size) * var(--cut-tall), 50cqh - var(--cut-y) * var(--cut-size) * var(--cut-tall), 0px);
+  left: clamp(100cqw - var(--cut-size), 50cqw - var(--cut-x) * var(--cut-size), 0px);
+  width: var(--cut-size);
+  max-width: none;
+  height: calc(var(--cut-size) * var(--cut-tall));
+}
+
+@media (min-width: 800px) {
+  .realm-head-picture[data-cut="phone"] img {
+    position: static;
+    width: 100%;
+    height: 100%;
+  }
+
+  .realm-head-picture[data-cut~="head"] img {
+    --cut-w: var(--head-w);
+    --cut-h: var(--head-h);
+    --cut-x: var(--head-x);
+    --cut-y: var(--head-y);
   }
 }
 

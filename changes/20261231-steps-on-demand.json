@@ -1,0 +1,4 @@
+{
+  "parts": { "character-wizard": "patch" },
+  "summary": "The editor of characters and NPCs loads the steps for parties and sharing only when they are needed, so its page is lighter."
+}

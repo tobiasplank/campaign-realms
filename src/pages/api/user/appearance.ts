@@ -15,6 +15,7 @@ import {
 } from '../../../lib/appearance';
 import { errorCode, logApiError } from '../../../lib/api/errors';
 import { readJsonObject } from '../../../lib/http';
+import { ownMailColors } from '../../../lib/mail/colors';
 import { readUserPreferences } from '../../../lib/preferences';
 
 const APPEARANCE_KEYS = Object.keys(APPEARANCE_FIELDS) as AppearanceKey[];
@@ -65,7 +66,12 @@ export const POST: APIRoute = async (context) => {
     // (GoTrue merges the given keys into user_metadata).
     if (user && !authError) {
       const { error } = await supabase.auth.updateUser({
-        data: { theme: appearance.theme, appearance: { ...appearance, updatedAt: new Date().toISOString() } },
+        data: {
+          theme: appearance.theme,
+          appearance: { ...appearance, updatedAt: new Date().toISOString() },
+          // The sign-in service's mails can't compute them (src/lib/mail/authTemplates.ts); null takes them out again
+          mailColors: appearance.theme === 'own' ? ownMailColors(appearance) : null,
+        },
       });
       if (error) {
         logApiError('Appearance API', 'Saving to the account failed', error);
