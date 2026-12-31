@@ -1,0 +1,5 @@
+{
+  "parts": { "quests": "major" },
+  "summary": "A quest can name the items it is about, and keeps those from players that they are not to know of",
+  "minClient": true
+}

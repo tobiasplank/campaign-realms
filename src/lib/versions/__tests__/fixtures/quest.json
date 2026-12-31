@@ -141,5 +141,59 @@
       "share": "party",
       "paper": "charter"
     }
+  },
+  {
+    "name": "items to bring and a clue without its number",
+    "value": {
+      "v": 1,
+      "title": "The silent mill",
+      "summary": "Nobody has seen the miller for days.",
+      "text": "Find out what happened at the mill.",
+      "status": "active",
+      "origin": {
+        "worldId": null,
+        "text": "Notice at the well"
+      },
+      "contractors": {
+        "parties": [],
+        "characters": []
+      },
+      "involved": [],
+      "objectives": [
+        {
+          "id": "00000000-0000-7000-8000-000000000011",
+          "text": "Reach the mill",
+          "state": "open"
+        }
+      ],
+      "reward": {
+        "xp": 0,
+        "coins": {},
+        "items": [],
+        "text": ""
+      },
+      "deadline": {
+        "year": 1204,
+        "month": 3,
+        "day": 12
+      },
+      "share": "party",
+      "paper": "charter",
+      "items": [
+        {
+          "id": "00000000-0000-7000-8000-000000000061",
+          "ref": "campaign:00000000-0000-7000-8000-000000000071@2",
+          "use": "bring",
+          "need": 5,
+          "objective": "00000000-0000-7000-8000-000000000011",
+          "keep": true
+        },
+        {
+          "id": "00000000-0000-7000-8000-000000000062",
+          "ref": "srd:item:torch",
+          "use": "clue"
+        }
+      ]
+    }
   }
 ]

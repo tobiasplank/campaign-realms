@@ -23,6 +23,7 @@ import { isAudienceKey } from '../wiki/doc';
 import { parseVeilHints, type VeilHints } from '../textFragments/fragment';
 import { STANDARD_CURRENCY, coinKey } from '../campaign/currency';
 import { isObject, UUID } from '../validate';
+import { parseQuestItems, parseQuestNeeds, parseSecretQuestItems, type QuestItem, type QuestItemSecrets } from './questItems';
 import { readAiMark, type AiMarked } from '../campaignContent/aiMark';
 
 export const QUEST_VERSION = 1;
@@ -175,12 +176,14 @@ export interface QuestPayload {
   place?: string;
   /** Ended quests: one sentence of a DM role on what happened, shown under the mark */
   endNote?: string;
+  /** What to bring, what was given along and what is a clue, as far as readers may know (`questItems.ts`) */
+  items?: QuestItem[];
 }
 
 /** Reward parts already handed out: 'advance', objective ids, 'final' */
 export type PaidPart = string;
 
-export interface QuestSecretPayload {
+export interface QuestSecretPayload extends QuestItemSecrets {
   v: 1;
   questId: string;
   notes: string;
@@ -304,7 +307,7 @@ function parseDate(value: unknown): GameDate | null | undefined {
   return { year: year as number, month: month as number, day: day as number };
 }
 
-const QUEST_KEYS = ['v', 'title', 'summary', 'text', 'status', 'origin', 'contractors', 'involved', 'objectives', 'reward', 'deadline', 'audience', 'kind', 'category', 'share', 'veil', 'veils', 'advance', 'ai', 'paper', 'image', 'board', 'place', 'endNote'];
+const QUEST_KEYS = ['v', 'title', 'summary', 'text', 'status', 'origin', 'contractors', 'involved', 'objectives', 'reward', 'deadline', 'audience', 'kind', 'category', 'share', 'veil', 'veils', 'advance', 'ai', 'paper', 'image', 'board', 'place', 'endNote', 'items'];
 
 /** Paths the asset upload hands out: folders and a file name, no dots at the start */
 const ASSET_PATH = /^[A-Za-z0-9_-][A-Za-z0-9_./-]{0,255}$/;
@@ -366,6 +369,8 @@ export function parseQuest(value: unknown): QuestPayload | null {
   if (value.place !== undefined && !isAudienceKey(value.place)) return null;
   const endNote = value.endNote === undefined ? '' : text(value.endNote, QUEST_LIMITS.endNote);
   if (endNote === null) return null;
+  const items = value.items === undefined ? [] : parseQuestItems(value.items);
+  if (!items) return null;
   return {
     v: QUEST_VERSION,
     title,
@@ -391,6 +396,7 @@ export function parseQuest(value: unknown): QuestPayload | null {
     ...(value.board !== undefined ? { board: value.board === null ? null : (value.board as string).toLowerCase() } : {}),
     ...(value.place !== undefined ? { place: value.place as string } : {}),
     ...(endNote ? { endNote } : {}),
+    ...(items.length > 0 ? { items } : {}),
   };
 }
 
@@ -413,7 +419,7 @@ function parseHiddenLinks(value: unknown): HiddenQuestLinks | null {
 }
 
 export function parseQuestSecret(value: unknown): QuestSecretPayload | null {
-  if (!isObject(value) || value.v !== QUEST_VERSION || !hasOnly(value, ['v', 'questId', 'notes', 'objectives', 'paid', 'ignoredDeadline', 'links'])) return null;
+  if (!isObject(value) || value.v !== QUEST_VERSION || !hasOnly(value, ['v', 'questId', 'notes', 'objectives', 'paid', 'ignoredDeadline', 'links', 'items', 'needs'])) return null;
   const notes = text(value.notes, QUEST_LIMITS.notes);
   const objectives = parseObjectives(value.objectives);
   if (typeof value.questId !== 'string' || !UUID.test(value.questId) || notes === null || !objectives) return null;
@@ -426,8 +432,10 @@ export function parseQuestSecret(value: unknown): QuestSecretPayload | null {
   const ignored = value.ignoredDeadline === undefined ? undefined : parseDate(value.ignoredDeadline);
   if (value.ignoredDeadline !== undefined && !ignored) return null;
   const links = value.links === undefined ? {} : parseHiddenLinks(value.links);
-  if (!links) return null;
-  return { v: QUEST_VERSION, questId: value.questId.toLowerCase(), notes, objectives, ...(paid && paid.length > 0 ? { paid } : {}), ...(ignored ? { ignoredDeadline: ignored } : {}), ...(Object.keys(links).length > 0 ? { links } : {}) };
+  const items = value.items === undefined ? [] : parseSecretQuestItems(value.items);
+  const needs = value.needs === undefined ? {} : parseQuestNeeds(value.needs);
+  if (!links || !items || !needs) return null;
+  return { v: QUEST_VERSION, questId: value.questId.toLowerCase(), notes, objectives, ...(paid && paid.length > 0 ? { paid } : {}), ...(ignored ? { ignoredDeadline: ignored } : {}), ...(Object.keys(links).length > 0 ? { links } : {}), ...(items.length > 0 ? { items } : {}), ...(Object.keys(needs).length > 0 ? { needs } : {}) };
 }
 
 export function parseQuestVeil(value: unknown): QuestVeilPayload | null {

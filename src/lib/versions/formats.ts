@@ -79,6 +79,7 @@ import type { MapPiece } from '../presentation/mapPiece';
 import type { StagePayload, StageQueuePayload } from '../presentation/stage';
 import type { QuestBoardPayload } from '../quests/board';
 import type { BoardPlacePayload } from '../quests/boardPlace';
+import type { QuestItem, SecretQuestItem } from '../quests/questItems';
 import type { QuestObjective, QuestPayload, QuestReward, QuestSecretPayload, QuestSettingsPayload, QuestVeilPayload } from '../quests/quest';
 import type { CharacterCardSection, CharacterSheetSection, CharacterStorySection, PortraitRef } from '../rules/srd521/parse';
 import type { BuildChange, DmProposal, PlayerAnswers, ProposalItem } from '../rules/srd521/proposals';
@@ -165,8 +166,8 @@ interface OptionalFields {
   map_view_state: OptionalKeys<MapViewPayload> | Inside<'grid', MapGridSettings> | Inside<'files[]', ViewFile> | Inside<'places[]', MapPlace>;
   text_item_notes: OptionalKeys<TextItemNotes> | Inside<'prepared[]', PreparedText> | Inside<'left[]', LeftText>;
   item_conditions: OptionalKeys<ConditionSettings> | Inside<'stages[]', ConditionStage> | Inside<'repair', RepairRules>;
-  quest: OptionalKeys<QuestPayload> | Inside<'objectives[]', QuestObjective> | RewardFields<'reward'>;
-  quest_secret: OptionalKeys<QuestSecretPayload | BoardPlacePayload>;
+  quest: OptionalKeys<QuestPayload> | Inside<'objectives[]', QuestObjective> | RewardFields<'reward'> | Inside<'items[]', QuestItem>;
+  quest_secret: OptionalKeys<QuestSecretPayload | BoardPlacePayload> | Inside<'items[]', SecretQuestItem>;
   quest_veil: OptionalKeys<QuestVeilPayload>;
   quest_settings: OptionalKeys<QuestSettingsPayload>;
   quest_board: OptionalKeys<QuestBoardPayload>;
@@ -316,8 +317,8 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   map_figure_move: { part: 'maps', file: 'src/lib/maps/figures/copy.ts', writes: 1, reads: [1], changed: { entry: '20261227-map-figures' }, optional: {} },
 
   // Quests
-  quest: { ...v1('quests', 'src/lib/quests/quest.ts', '0.30.0-alpha'), changed: { entry: '20261222-quest-papers' }, optional: { ai: true, category: true, kind: true, audience: true, veil: true, image: true, veils: true, share: true, advance: true, paper: true, board: true, place: true, endNote: true, 'objectives[].reward': true, 'reward.share': true, 'reward.items[].condition': true } },
-  quest_secret: { ...v1('quests', 'src/lib/quests/quest.ts', '0.17.0-alpha'), changed: { entry: '20261225-hidden-quest-links' }, optional: { paid: true, ignoredDeadline: true, links: true, worldId: true } },
+  quest: { ...v1('quests', 'src/lib/quests/quest.ts', '0.30.0-alpha'), changed: { entry: '20261231-quest-items' }, optional: { items: true, 'items[].need': true, 'items[].objective': true, 'items[].keep': true, ai: true, category: true, kind: true, audience: true, veil: true, image: true, veils: true, share: true, advance: true, paper: true, board: true, place: true, endNote: true, 'objectives[].reward': true, 'reward.share': true, 'reward.items[].condition': true } },
+  quest_secret: { ...v1('quests', 'src/lib/quests/quest.ts', '0.17.0-alpha'), changed: { entry: '20261231-quest-items' }, optional: { items: true, needs: true, 'items[].need': true, 'items[].objective': true, 'items[].keep': true, 'items[].hidden': true, paid: true, ignoredDeadline: true, links: true, worldId: true } },
   quest_veil: { ...v1('quests', 'src/lib/quests/quest.ts', '0.14.0-alpha'), changed: { entry: '20261222-quest-papers' }, optional: { paper: true } },
   quest_settings: { ...v1('quests', 'src/lib/quests/quest.ts', '0.14.0-alpha'), optional: {} },
   quest_board: { ...v1('quests', 'src/lib/quests/board.ts', '0.30.0-alpha'), changed: { entry: '20261224-boards-without-shops' }, optional: { audience: true, shopId: true } },
