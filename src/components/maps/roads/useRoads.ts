@@ -7,7 +7,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Pace, Terrain } from '../../../lib/rules/srd521/travel';
 import type { Point } from '../../../lib/maps/grid';
 import type { MapMarks } from '../../../lib/maps/marks';
-import type { Means } from '../../../lib/maps/network/plan';
 import { isWaterway, ROAD_LIMITS, tooManyRoads, type MapRoads, type RoadKind, type RoadLine } from '../../../lib/maps/network/roads';
 import type { Route } from '../../../lib/maps/network/route';
 import { snapped } from '../../../lib/maps/network/snap';
@@ -23,7 +22,7 @@ export type RoadMode =
   | { kind: 'road'; id: string }
   | { kind: 'draw'; line: RoadKind; secret: boolean; points: Point[] }
   | { kind: 'course'; id: string; points: Point[]; /** The bend that can be taken away */ picked: number | null }
-  | { kind: 'plan'; picking: Picking | null };
+  | { kind: 'plan'; picking: Picking | null; /** The choice of what to travel by, or the form for own means (`edit`: which, null for new ones) */ page?: 'means' | { edit: string | null } };
 
 type Course = Extract<RoadMode, { kind: 'course' }>;
 /** The course without the bend that is picked; two points always stay */
@@ -33,7 +32,8 @@ export interface Trip {
   from: Stop | null;
   to: Stop | null;
   via: (Stop | null)[];
-  means: Means;
+  /** One of `MEANS`, or the id of means the campaign made up */
+  means: string;
   pace: Pace;
   avoidWater: boolean;
   avoidHidden: boolean;
@@ -166,7 +166,8 @@ export function useRoads({ marks: { roads }, places, save, saving, onFull, messa
     /** One step back; false when nothing of this tool is open any more */
     back: (): boolean => {
       if (mode === null || mode.kind === 'list') return false;
-      if (mode.kind === 'plan' && mode.picking !== null) {
+      if (mode.kind === 'plan' && mode.page) setMode({ kind: 'plan', picking: null, ...(mode.page === 'means' ? {} : { page: 'means' }) });
+      else if (mode.kind === 'plan' && mode.picking !== null) {
         if (mode.picking === 'own') change({ own: [] });
         setMode({ kind: 'plan', picking: null });
       } else setMode(mode.kind === 'course' ? { kind: 'road', id: mode.id } : { kind: 'list', picked: null });

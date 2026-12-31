@@ -8,24 +8,41 @@ import { VESSELS, type Pace, type Terrain, type Vessel } from '../../rules/srd52
 import { closestOn, crossingsOf, JOIN, withoutBridges } from './graph';
 import { isWaterway, type RoadBridge, type RoadLine } from './roads';
 import { findRoutes, joinRoutes, ownWay, roadmapOf, speedOn, type MapScale, type Route, type RouteWishes, type TravelMode } from './route';
+import type { OwnMeans } from '../travel/means';
 import { USUAL_DAY, type TravelDay } from '../travel/schedule';
 import type { Point } from '../grid';
 
 /** `mount`: with horse or wagon; over a whole day the SRD knows no difference to walking */
 export const MEANS = ['foot', 'mount', ...VESSELS] as const;
-export type Means = (typeof MEANS)[number];
+export type SrdMeans = (typeof MEANS)[number];
+/** What a group travels by: one of the SRD or one the campaign made up */
+export type Means = SrdMeans | OwnMeans;
 
-export const vesselOf = (means: Means): Vessel | undefined => (means === 'foot' || means === 'mount' ? undefined : means);
+const isOwn = (means: Means): means is OwnMeans => typeof means !== 'string';
+export const vesselOf = (means: Means): Vessel | undefined => (isOwn(means) || means === 'foot' || means === 'mount' ? undefined : means);
 export const modeOf = (means: Means, pace: Pace): TravelMode => {
   const vessel = vesselOf(means);
+  if (isOwn(means)) return { pace, own: means };
   return { pace, ...(vessel ? { vessel } : {}) };
 };
 
+/** Goes straight to the goal and needs no road */
+export const flies = (means: Means): boolean => (isOwn(means) ? means.way === 'air' : means === 'airship');
+/** Travels by water, and on land on foot */
+export const floats = (means: Means): boolean => (isOwn(means) ? means.way === 'water' : vesselOf(means) !== undefined && !flies(means));
+/** The pace says how fast somebody walks: means of one's own have a speed of theirs */
+export const hasPace = (means: Means): boolean => !flies(means) && (!isOwn(means) || floats(means));
+
 /** Ships have a crew that sails on while others sleep */
-const SHIPS: readonly Means[] = ['sailing_ship', 'warship', 'longship', 'galley', 'airship'];
+const SHIPS: readonly SrdMeans[] = ['sailing_ship', 'warship', 'longship', 'galley', 'airship'];
 const DAY_AND_NIGHT: TravelDay = { travel: 24 * 60, pause: 0 };
 /** A ship goes on through the night when no part of the way leads over land */
-export const dayOf = ({ sections }: Route, means: Means): TravelDay => (means === 'airship' || (SHIPS.includes(means) && sections.every(({ kind }) => kind !== null && isWaterway(kind))) ? DAY_AND_NIGHT : USUAL_DAY);
+export function dayOf({ sections }: Route, means: Means): TravelDay {
+  const afloat = sections.every(({ kind }) => kind !== null && isWaterway(kind));
+  // Whoever leaves the boat walks, and walkers need their night
+  if (isOwn(means)) return means.way === 'water' && !afloat ? USUAL_DAY : { travel: means.hours * 60, pause: 0 };
+  return means === 'airship' || (SHIPS.includes(means) && afloat) ? DAY_AND_NIGHT : USUAL_DAY;
+}
 
 /** The lines in groups that hang together */
 function networksOf(lines: readonly RoadLine[], bridges: readonly RoadBridge[]): RoadLine[][] {
@@ -61,7 +78,7 @@ const OTHERS = 2;
 export function planJourney({ lines, bridges, stops, scale, means, pace, avoid }: Journey): Route[] {
   const mode = modeOf(means, pace);
   if (stops.length < 2) return [];
-  if (means === 'airship') return [ownWay(stops, 'grassland', scale, mode)];
+  if (flies(means)) return [ownWay(stops, 'grassland', scale, mode)];
   const open = lines.filter((line) => !(avoid?.water && isWaterway(line.kind)) && !(line.terrain && avoid?.terrains?.includes(line.terrain)) && !avoid?.lines?.includes(line.id) && (speedOn(line, false, mode) !== null || speedOn(line, true, mode) !== null));
   // Where each network is reached; the one that lies closest to all stops first
   const networks = networksOf(open, bridges)
@@ -73,7 +90,8 @@ export function planJourney({ lines, bridges, stops, scale, means, pace, avoid }
       return { network, reached, away: reached.reduce((sum, { away }) => sum + away, 0) };
     })
     .sort((a, b) => a.away - b.away);
-  const walking: TravelMode = { pace };
+  // Beside the roads, too, except with what only floats
+  const walking: TravelMode = isOwn(means) && means.way === 'land' ? mode : { pace };
   for (const { network, reached } of networks) {
     const points = reached.map(({ point }) => point);
     const roadmap = roadmapOf(network, bridges, points, scale, mode);

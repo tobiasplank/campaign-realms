@@ -372,7 +372,7 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
       onClose={closePanel}
     />
   ) : panel === 'roads' ? (
-    <RoadsSide lang={lang} roads={roads} scale={grid && cell ? { grid, cell } : null} drawn={drawing !== null} busy={saving} onScale={isDm && open ? () => void openGrid() : undefined} onClose={closePanel} />
+    <RoadsSide lang={lang} access={access} roads={roads} scale={grid && cell ? { grid, cell } : null} drawn={drawing !== null} busy={saving} onScale={isDm && open ? () => void openGrid() : undefined} onClose={closePanel} />
   ) : panel === 'map' && open ? (
     <ThisMapPanel lang={lang} title={item.title} folder={item.folder} seenBy={shownTo} scale={scale ?? (grid ? t.grid.noScale : t.open.noGrid)} busy={saving} onAudience={() => setDialog('audience')} onEdit={() => setDialog('edit')} onGrid={() => void openGrid()} onDraw={drawing?.open} onClose={closePanel} />
   ) : null;

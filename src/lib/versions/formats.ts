@@ -61,6 +61,7 @@ import type { MapViewPayload, ViewFile, ViewHead } from '../maps/fog/view';
 import type { StampedSettings } from '../maps/drawing/settings';
 import type { NpcBase, NpcSecretPayload } from '../npcs/secret';
 import type { RoadLine, RoadsPart } from '../maps/network/roads';
+import type { TravelMeans } from '../maps/travel/means';
 import type { MapFog, MapGridSettings, MapLink, MapPayload, MapPlace, MapSecretPayload } from '../maps/map';
 import type { CockpitNotesPayload, JournalCommentPayload, JournalEntryPayload, JournalPrivatePayload } from '../journal/entry';
 import type { NpcStatBlockPlay, NpcStatBlockSheet } from '../npcs/statBlock';
@@ -161,6 +162,7 @@ interface OptionalFields {
   map_view: OptionalKeys<ViewHead>;
   map_fog: OptionalKeys<FogPayload>;
   map_board: OptionalKeys<BoardHead>;
+  travel_means: OptionalKeys<TravelMeans>;
   map_figures: Inside<'figures[]', Figure>;
   map_figures_seen: Inside<'figures[]', SeenFigure>;
   map_figure_move: never;
@@ -310,6 +312,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   // What a group's players see, in campaign_map_views
   map_view_state: { part: 'maps', file: 'src/lib/maps/fog/view.ts', writes: 1, reads: [1], changed: { entry: '20261227-map-grid' }, optional: { 'places[].ownMap': true, 'grid.stretch': true, 'grid.dashed': true, 'grid.exact': true } },
   map_board: { part: 'maps', file: 'src/lib/maps/figures/head.ts', writes: 1, reads: [1], changed: { entry: '20261227-map-figures' }, optional: {} },
+  travel_means: { part: 'maps', file: 'src/lib/maps/travel/means.ts', writes: 1, reads: [1], changed: { entry: '20270101-own-means-of-travel' }, optional: { slowed: true } },
   // All figures of a map, in campaign_map_boards
   map_figures: { part: 'maps', file: 'src/lib/maps/figures/board.ts', writes: 1, reads: [1], changed: { entry: '20261228-map-fight' }, optional: { 'figures[].kept': true, 'figures[].lost': true, 'figures[].npc': true } },
   // What a group's players see of them, in campaign_map_figures

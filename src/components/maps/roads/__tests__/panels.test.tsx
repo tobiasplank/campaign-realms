@@ -2,8 +2,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { NO_ROADS, type RoadLine } from '../../../../lib/maps/network/roads';
 import type { MapScale } from '../../../../lib/maps/network/route';
+import type { StoredMeans } from '../../../../lib/maps/travel/meansStore';
+import MeansForm from '../MeansForm';
+import MeansPanel from '../MeansPanel';
 import RoadList from '../RoadList';
 import RoutePanel from '../RoutePanel';
+import type { MeansOfCampaign } from '../useMeans';
 import type { Roads, Trip } from '../useRoads';
 
 const SCALE: MapScale = { grid: { shape: 'square', size: 10, originX: 0, originY: 0 }, cell: { value: 1, unit: 'mi' } };
@@ -36,7 +40,8 @@ const tool = (change: Partial<Roads>): Roads => ({
   finish: () => Promise.resolve(),
   ...change,
 });
-const route = (change: Partial<Roads>, scale: MapScale | null = SCALE) => renderToStaticMarkup(<RoutePanel lang="en" roads={tool(change)} scale={scale} onClose={nothing} />);
+const griffon: StoredMeans = { means: { v: 1, id: 'g', name: 'Griffon', way: 'air', speed: 8, hours: 8 }, shared: false, handle: { id: 'g', campaignId: 'c', kind: 'travel_means', visibility: 'gm', key: new Uint8Array(), keyVersion: 1, revision: 1 }, rekeyRequired: false };
+const route = (change: Partial<Roads>, scale: MapScale | null = SCALE, own: StoredMeans[] = []) => renderToStaticMarkup(<RoutePanel lang="en" roads={tool(change)} own={own} scale={scale} onClose={nothing} />);
 const chosen = { trip: { ...trip, from: { nodeId: 'a' }, to: { nodeId: 'b' } }, stops: [places[0], places[1]] };
 
 describe('planning a route', () => {
@@ -61,6 +66,43 @@ describe('planning a route', () => {
 
   it('says so when no road leads there', () => {
     expect(route({ ...chosen, roads: NO_ROADS })).toContain('No road on this map connects these places');
+  });
+});
+
+describe('means of travel of the campaign', () => {
+  const own = (all: StoredMeans[]): MeansOfCampaign => ({ all, failed: false, reload: () => Promise.resolve(), save: () => Promise.resolve(''), remove: () => Promise.resolve() });
+  const panel = (all: StoredMeans[], change: Partial<Roads> = {}) => renderToStaticMarkup(<MeansPanel lang="en" roads={tool(change)} own={own(all)} onClose={nothing} />);
+
+  it('are marked as homebrew and planned with', () => {
+    const html = route({ ...chosen, trip: { ...chosen.trip, means: 'g' } }, SCALE, [griffon]);
+    expect(html).toContain('Griffon (Homebrew)');
+    expect(html).toContain('48 mi., 6 hr, in one day');
+    // Nothing a walker chooses
+    expect(html).not.toContain('Travel pace');
+  });
+
+  it('give way to walking as soon as a DM takes them back', () => {
+    const html = route({ ...chosen, trip: { ...chosen.trip, means: 'g' } });
+    expect(html).toContain('On foot');
+    expect(html).toContain('16 hr, 2 days with 1 camp');
+    expect(panel([], { trip: { ...trip, means: 'g' } })).toMatch(/checked=""[^>]*\/><span[^>]*><\/span><span[^>]*><span[^>]*>On foot/);
+  });
+
+  it('leave no trace for players while there are none for them', () => {
+    const html = panel([]);
+    expect(html).not.toMatch(/homebrew|own means|only for DMs/i);
+    expect(html).not.toContain('Add your own');
+    const dm = panel([griffon], { canEdit: true, trip: { ...trip, means: 'g' } });
+    expect(dm).toContain('Through the air, 64 mi. in one day, only for DMs');
+    expect(dm).toContain('Edit Griffon');
+    expect(panel([{ ...griffon, shared: true }])).toContain('Own means of travel (Homebrew)');
+  });
+
+  it('are not for players until a DM says so', () => {
+    const form = (stored: StoredMeans | null) => renderToStaticMarkup(<MeansForm lang="en" own={own([])} stored={stored} onDone={nothing} onClose={nothing} />);
+    expect(form(null)).toContain('Only DMs see it.');
+    expect(form({ ...griffon, shared: true })).toContain('Everyone in the campaign sees it.');
+    expect(form(griffon)).toContain('This takes you 64 mi. in one day.');
   });
 });
 

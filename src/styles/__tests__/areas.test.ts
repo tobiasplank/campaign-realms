@@ -43,7 +43,7 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   'components/maps/MapPage.tsx': {
     area: 'maps.late',
     by: ['components/maps/OpenMapPage.tsx', 'components/maps/draw/DrawPage.tsx', 'components/maps/fog/FogPage.tsx'],
-    inside: ['GridPanel', 'PlaceWindow', 'PlacesPanel', 'ThisMapPanel', 'figures/FigurePanel', 'figures/FigureWindow', 'roads/RoadList', 'roads/RoadPanel', 'roads/RoutePanel'].map((name) => `components/maps/${name}.tsx`),
+    inside: ['GridPanel', 'PlaceWindow', 'PlacesPanel', 'ThisMapPanel', 'figures/FigurePanel', 'figures/FigureWindow', 'roads/MeansForm', 'roads/MeansPanel', 'roads/RoadList', 'roads/RoadPanel', 'roads/RoutePanel'].map((name) => `components/maps/${name}.tsx`),
   },
   'components/maps/MapView.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx', 'components/maps/fog/FogPage.tsx'], inside: ['components/maps/PlacesPanel.tsx'] },
   'components/maps/PlaceWindow.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },

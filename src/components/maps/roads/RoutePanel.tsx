@@ -10,22 +10,25 @@ import SelectField from '../../base/SelectField';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapRoads';
 import { mapIcon } from '../../../lib/icons/maps';
-import { PACES, TERRAINS, VESSEL_SPEED } from '../../../lib/rules/srd521/travel';
-import { dayOf, MEANS, modeOf, namesAlong, planJourney, terrainsOf, vesselOf, type Means } from '../../../lib/maps/network/plan';
+import { PACES, TERRAINS } from '../../../lib/rules/srd521/travel';
+import { dayOf, flies, floats, hasPace, MEANS, modeOf, namesAlong, planJourney, terrainsOf, type Means } from '../../../lib/maps/network/plan';
 import { isWaterway } from '../../../lib/maps/network/roads';
 import { milesAlong, ownWay, type MapScale, type Route } from '../../../lib/maps/network/route';
+import type { StoredMeans } from '../../../lib/maps/travel/meansStore';
 import { layOut } from '../../../lib/maps/travel/schedule';
 import { compareLabels } from '../../../lib/ui/collate';
 import { formatMessage } from '../../../lib/ui/format';
 import { scrollBehavior } from '../../../lib/ui/motion';
 import { useWide } from '../../../lib/ui/useWide';
 import { MapPanel, MapRow } from '../MapPage';
-import { milesText, roadName, timeText } from './roadTexts';
+import { meansDetail, milesText, roadName, timeText } from './roadTexts';
 import type { Picking, Roads, Stop } from './useRoads';
 
 interface RoutePanelProps {
   lang: Locale;
   roads: Roads;
+  /** Means of travel the campaign made up, as far as the reader knows them */
+  own: readonly StoredMeans[];
   scale: MapScale | null;
   /** Opens the grid and scale of the map (DM roles) */
   onScale?: () => void;
@@ -39,7 +42,7 @@ const MOST_NIGHTS_NAMED = 1;
 /** A way this much longer than the straight line is worth a word */
 const DETOUR = 1.4;
 
-export default function RoutePanel({ lang, roads: tool, scale, onScale, onClose }: RoutePanelProps) {
+export default function RoutePanel({ lang, roads: tool, own: ownMeans, scale, onScale, onClose }: RoutePanelProps) {
   const all = getTranslations(lang).mapRoads;
   const t = all.route;
   const noteId = useId();
@@ -48,16 +51,18 @@ export default function RoutePanel({ lang, roads: tool, scale, onScale, onClose 
   const [wanted, setWanted] = useState('0');
   const water = lines.some(({ kind }) => isWaterway(kind));
   const terrains = useMemo(() => TERRAINS.filter((terrain) => terrainsOf(lines).includes(terrain)), [lines]);
-  const mode = modeOf(trip.means, trip.pace);
+  // Means that were deleted or taken back are gone from the plan, too
+  const means: Means = ownMeans.find((one) => one.means.id === trip.means)?.means ?? MEANS.find((one) => one === trip.means) ?? 'foot';
+  const mode = modeOf(means, trip.pace);
 
   const spots = stops.filter((stop) => stop !== null);
   const complete = stops[0] !== null && stops.at(-1) !== null;
   const same = complete && spots.length === 2 && spots[0].x === spots[1].x && spots[0].y === spots[1].y;
-  const asked = JSON.stringify([spots.map(({ x, y }) => [x, y]), complete, trip]);
+  const asked = JSON.stringify([spots.map(({ x, y }) => [x, y]), complete, trip, means]);
   const routes = useMemo((): { route: Route; own: boolean }[] => {
     if (!scale) return [];
     const avoid = { water: trip.avoidWater, terrains: trip.avoid, lines: trip.avoidHidden ? [...hidden] : [] };
-    const found = complete && !same ? planJourney({ lines, bridges, stops: spots, scale, means: trip.means, pace: trip.pace, avoid }) : [];
+    const found = complete && !same ? planJourney({ lines, bridges, stops: spots, scale, means, pace: trip.pace, avoid }) : [];
     const own = trip.own.length > 1 ? [ownWay(trip.own, trip.ownTerrain, scale, mode)] : [];
     return [...found.map((route) => ({ route, own: false })), ...own.map((route) => ({ route, own: true }))];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `asked` stands for the trip and its spots, which are new objects at every render
@@ -83,12 +88,12 @@ export default function RoutePanel({ lang, roads: tool, scale, onScale, onClose 
   const nameOf = (id: string) => lines.find((line) => line.id === id)?.name;
   const titleOf = ({ route, own }: { route: Route; own: boolean }, index: number): string => {
     if (own) return t.ownWay;
-    if (trip.means === 'airship') return t.straight;
+    if (flies(means)) return t.straight;
     const names = namesAlong(route, nameOf);
     return names.length > 0 ? new Intl.ListFormat(lang).format(names) : formatMessage(t.way, { number: index + 1 });
   };
   const daysOf = (route: Route): string => {
-    const day = dayOf(route, trip.means);
+    const day = dayOf(route, means);
     const nights = layOut(route.minutes, day).length - 1;
     if (nights === 0) return t.oneDay;
     if (day.travel === 24 * 60) return t.nonstop;
@@ -111,18 +116,16 @@ export default function RoutePanel({ lang, roads: tool, scale, onScale, onClose 
       onChange={(value) => (value === MAP ? setMode({ kind: 'plan', picking: at }) : value !== NONE && value !== SPOT && setStop(at, { nodeId: value }))}
     />
   );
-  const vessel = vesselOf(trip.means);
-  const perHour = vessel && milesText(VESSEL_SPEED[vessel], lang);
-  const means: Means[] = MEANS.filter((one) => water || vesselOf(one) === undefined || one === 'airship');
-  const meansHint = trip.means === 'mount' ? t.mountHint : trip.means === 'airship' ? formatMessage(t.airHint, { length: perHour ?? '' }) : perHour ? formatMessage(t.vesselHint, { length: perHour }) : undefined;
+  const meansHint = means === 'mount' ? t.mountHint : flies(means) ? t.airHint : floats(means) ? t.vesselHint : undefined;
   const now = routes[chosen];
   // Straight between spots the reader sees, so it tells of no hidden road
-  const straight = scale && complete && !same && !vessel && trip.own.length < 2 ? milesAlong(scale, spots) : null;
+  const straight = scale && complete && !same && !floats(means) && trip.own.length < 2 ? milesAlong(scale, spots) : null;
   const detour = straight !== null && straight > 0 && now && !now.own && now.route.miles >= straight * DETOUR;
   const drawOwn = () => {
     change({ own: [] });
     setMode({ kind: 'plan', picking: 'own' });
   };
+  const hoursADay = now ? dayOf(now.route, means).travel / 60 : 24;
   return (
     <MapPanel title={t.title} closeLabel={all.close} onClose={onClose} id="route">
       <Button variant="ghost" size="sm" icon="arrow-left" className="self-start justify-self-start" onClick={() => setMode({ kind: 'list', picked: null })}>
@@ -172,7 +175,7 @@ export default function RoutePanel({ lang, roads: tool, scale, onScale, onClose 
                 value={now.own ? 'own' : String(chosen)}
                 onChange={setWanted}
                 options={routes.map((entry, index) => ({ value: entry.own ? 'own' : String(index), label: titleOf(entry, index), detail: detailOf(entry.route) }))}
-                hint={dayOf(now.route, trip.means).travel === 480 ? t.dayHint : undefined}
+                hint={hoursADay < 24 ? formatMessage(t.dayHint, { hours: new Intl.NumberFormat(lang).format(hoursADay) }) : undefined}
               />
               <p className="sr-only" role="status">
                 {detailOf(now.route)}
@@ -195,18 +198,26 @@ export default function RoutePanel({ lang, roads: tool, scale, onScale, onClose 
               <p>{t.noneHint}</p>
             </Alert>
           )}
-          <SelectField label={t.means} value={trip.means} options={means.map((one) => ({ value: one, label: t.meansOf[one] }))} hint={meansHint} onChange={(next) => change({ means: next })} />
-          {trip.means !== 'airship' && (
+          <div className="space-y-1.5" role="group" aria-labelledby={`${noteId}-means`}>
+            <p id={`${noteId}-means`} className="realm-field-label">
+              {t.means}
+            </p>
+            <div className="realm-surface px-4">
+              <MapRow icon="footprints" title={typeof means === 'string' ? t.meansOf[means] : formatMessage(t.homebrew, { name: means.name })} line={meansDetail(means, trip.pace, lang)} onClick={() => setMode({ kind: 'plan', picking: null, page: 'means' })} />
+            </div>
+            {meansHint && <p className="text-2xs text-fg-muted">{meansHint}</p>}
+          </div>
+          {hasPace(means) && (
             <div className="space-y-1.5">
               <SegmentedControl label={t.pace} value={trip.pace} onChange={(pace) => change({ pace })} options={PACES.map((pace) => ({ value: pace, label: t.paces[pace] }))} />
               <p className="text-2xs text-fg-muted">{t.paceHint[trip.pace]}</p>
             </div>
           )}
-          {trip.means !== 'airship' && ((water && vessel) || terrains.length > 1 || (canEdit && hidden.size > 0)) && (
+          {!flies(means) && ((water && floats(means)) || terrains.length > 1 || (canEdit && hidden.size > 0)) && (
             <fieldset>
               <legend className="realm-field-label mb-1.5">{t.avoid}</legend>
               <div className="realm-surface flex flex-wrap gap-x-6 gap-y-2 px-4 py-3">
-                {water && vessel && <Checkbox label={t.avoidWater} checked={trip.avoidWater} onChange={(avoidWater) => change({ avoidWater })} />}
+                {water && floats(means) && <Checkbox label={t.avoidWater} checked={trip.avoidWater} onChange={(avoidWater) => change({ avoidWater })} />}
                 {terrains.length > 1 && terrains.map((terrain) => <Checkbox key={terrain} label={all.terrains[terrain]} checked={trip.avoid.includes(terrain)} onChange={(on) => change({ avoid: on ? [...trip.avoid, terrain] : trip.avoid.filter((one) => one !== terrain) })} />)}
                 {canEdit && hidden.size > 0 && <Checkbox label={t.avoidHidden} checked={trip.avoidHidden} onChange={(avoidHidden) => change({ avoidHidden })} />}
               </div>
@@ -240,7 +251,7 @@ export default function RoutePanel({ lang, roads: tool, scale, onScale, onClose 
             <p id={noteId} className="text-2xs text-fg-muted">
               {t.ownHint}
             </p>
-            {trip.own.length > 1 && trip.means !== 'airship' && <SelectField label={t.ownTerrain} value={trip.ownTerrain} options={TERRAINS.map((terrain) => ({ value: terrain, label: all.terrains[terrain] }))} onChange={(ownTerrain) => change({ ownTerrain })} />}
+            {trip.own.length > 1 && !flies(means) && <SelectField label={t.ownTerrain} value={trip.ownTerrain} options={TERRAINS.map((terrain) => ({ value: terrain, label: all.terrains[terrain] }))} onChange={(ownTerrain) => change({ ownTerrain })} />}
           </div>
         </>
       )}

@@ -7,6 +7,7 @@
 import { paceIn, paceMilesPerHour, specialMilesPerHour, vesselMilesPerHour, type GroupPace, type Terrain, type Vessel } from '../../rules/srd521/travel';
 import { straightCells, type MapGrid, type Point } from '../grid';
 import type { CellScale } from '../measure';
+import { meansSpeedIn, type TravelMeans } from '../travel/means';
 import { buildGraph, type Edge, type Graph } from './graph';
 import { isWaterway, type RoadBridge, type RoadKind, type RoadLine } from './roads';
 
@@ -27,6 +28,8 @@ export interface TravelMode extends GroupPace {
   /** Without one, waterways are closed */
   vessel?: Vessel;
   headwind?: boolean;
+  /** Means the campaign made up; the pace is then only for those who walk */
+  own?: Pick<TravelMeans, 'way' | 'speed' | 'slowed'>;
   /** Speed in feet of a group that travels by magic and minds no terrain */
   special?: number;
 }
@@ -34,7 +37,13 @@ export interface TravelMode extends GroupPace {
 /** Miles per hour on a line in its direction or against it; null where the group can't go */
 export function speedOn({ kind, terrain, current }: Pick<RoadLine, 'kind' | 'terrain' | 'current'>, against: boolean, mode: TravelMode): number | null {
   if (mode.special) return specialMilesPerHour(mode.special, mode.pace);
+  if (mode.own?.way === 'air') return mode.own.speed;
   if (mode.vessel === 'airship') return vesselMilesPerHour('airship');
+  if (mode.own?.way === 'water' && isWaterway(kind)) {
+    const speed = mode.own.speed + (current ?? 0) * (against ? -1 : 1);
+    return speed > 0 ? speed : null;
+  }
+  if (mode.own?.way === 'land') return terrain && !isWaterway(kind) ? meansSpeedIn(mode.own, terrain, kind === 'road') : null;
   if (isWaterway(kind)) return mode.vessel ? vesselMilesPerHour(mode.vessel, { current: (current ?? 0) * (against ? -1 : 1), headwind: mode.headwind }) : null;
   return terrain ? paceMilesPerHour(paceIn(terrain, kind === 'road', mode)) : null;
 }

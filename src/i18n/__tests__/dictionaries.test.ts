@@ -48,7 +48,8 @@ const SHARED_WORDS = new Set(
    english deutsch
    roadmap one shots edda marn
    admin limits
-   theme orange`
+   theme orange
+   land homebrew`
     .split(/\s+/)
     .filter(Boolean),
 );
