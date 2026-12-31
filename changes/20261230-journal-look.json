@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "journal": "minor",
+    "world": "patch",
+    "design-system": "patch"
+  },
+  "summary": "Read the journal beside its list, write on a page of its own and find every session with its report and entries"
+}

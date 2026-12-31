@@ -70,7 +70,8 @@ import { campaignPath, textBoardPath } from '../../../lib/campaign/invites';
 import { fetchWire } from '../../../lib/api/client';
 import { arr, looseObject, nullable, raw, str } from '../../../lib/api/wire';
 import AttentionRow from './AttentionRow';
-import OverviewZone, { PLACE } from './OverviewZone';
+import OverviewZone from './OverviewZone';
+import { PLACE } from './overviewPlaces';
 import '../../../styles/dashboard.css';
 
 const RequestAnswer = later(() => import('./RequestAnswer'));
@@ -94,7 +95,7 @@ interface CampaignDashboardProps {
 
 const OwnNeeds = later(() => import('./OwnNeeds'));
 
-const ATTENTION_TABLES = ['campaign_party_members', 'characters', 'character_approvals', 'character_proposals', 'campaign_messages', 'campaign_content', 'campaign_inventory_entries'] as const;
+const ATTENTION_TABLES = ['campaigns', 'campaign_party_members', 'characters', 'character_approvals', 'character_proposals', 'campaign_messages', 'campaign_content', 'campaign_inventory_entries'] as const;
 const LOG_TABLES = ['campaign_logs'] as const;
 /** Titles of new wiki entries named in the dashboard row */
 const WIKI_TITLES_SHOWN = 3;
@@ -207,6 +208,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   /** Null while the cards are read */
   const [cardsRead, setCardsRead] = useState<boolean | null>(null);
   const [attention, setAttention] = useState<CampaignAttention | null>(null);
+  const [sheetRules, setSheetRules] = useState('');
   const [presence, setPresence] = useState<Map<string, string> | null>(null);
   const [waiting, setWaiting] = useState<AttentionCharacter[]>([]);
   const [attentionFailed, setAttentionFailed] = useState(false);
@@ -268,6 +270,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
       .then((result) => {
         if (!active) return;
         setAttention(result.attention);
+        setSheetRules(result.rules);
         setPresence(isDm ? new Map(result.presence.map((row) => [row.userId, row.seenAt])) : null);
         setWaiting(result.waiting);
         setAttentionFailed(false);
@@ -351,7 +354,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
         if (!active) return;
         setStillApproved(held);
         // The server can't judge the sheets for the menu's badge; here they are counted
-        if (isDm) tellWaiting(campaignId, attention, attention.unapproved.filter((item) => !held.has(item.characterId)).length);
+        if (isDm) tellWaiting(campaignId, { attention, rules: sheetRules }, attention.unapproved.filter((item) => !held.has(item.characterId)).length);
       })
       .catch((err) => {
         console.warn('[dashboard] Checking approvals failed:', err);
@@ -360,7 +363,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
     return () => {
       active = false;
     };
-  }, [attention, waiting, campaignId, identity, records, isDm]);
+  }, [attention, sheetRules, waiting, campaignId, identity, records, isDm]);
 
   // Only a browser with the keys can tell answers worth reading from a plain yes, which the latest changes name anyway
   useEffect(() => {

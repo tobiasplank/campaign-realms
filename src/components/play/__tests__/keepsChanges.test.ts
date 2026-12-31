@@ -140,6 +140,23 @@ afterEach(() => {
 });
 
 describe('what a DM role changed on an open sheet', () => {
+  it('stores a use at once when asked', async () => {
+    open();
+    await wait(3000);
+    change({ spentSlots: [1, 0, 0, 0, 0, 0, 0, 0, 0] });
+    await wait(100);
+    expect(stored.value.spentSlots[0]).toBe(0);
+    view.play.storeNow();
+    await wait(100);
+    expect(stored.value.spentSlots[0]).toBe(1);
+    expect(warns()).toBe(false);
+    // Nothing waits: nothing is stored again
+    const { revision } = stored;
+    view.play.storeNow();
+    await wait(3000);
+    expect(stored.revision).toBe(revision);
+  });
+
   it('is stored, and its request goes', async () => {
     dmChanges('a', { damage: 5 });
     await wait(3000);

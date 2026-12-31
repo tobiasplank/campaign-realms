@@ -85,6 +85,10 @@ export const texts = {
       target: "{attacker} rolls {amount} damage against you.",
       attackerTarget: "You roll {amount} damage against yourself.",
     },
+    rerollOpen: {
+      other: "{name} re-rolls the d20: {old} or {die}.",
+      name: "You re-roll the d20: {old} or {die}.",
+    },
     reroll: {
       other: "{name} re-rolls the d20 from {old} to {die} and keeps {kept}.",
       name: "You re-roll the d20 from {old} to {die} and keep {kept}.",

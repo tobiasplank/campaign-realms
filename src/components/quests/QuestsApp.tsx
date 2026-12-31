@@ -10,28 +10,30 @@
 import { withRules } from '../base/withRules';
 import { later } from '../base/Later';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
-import Icon from '../base/Icon';
+import { LoadingNote } from '../base/Placeholder';
 import SearchField from '../base/SearchField';
 import SegmentedControl from '../base/SegmentedControl';
-import Tag from '../base/Tag';
 import { SheetLinkProvider } from '../character/SheetLink';
 import IdentityGate from '../identity/IdentityGate';
+import { useBackStep } from '../base/useBackStep';
+import { useUnsaved } from '../base/useUnsaved';
 import { useWorldGraph } from '../world/useWorldGraph';
 import { useCharacterPortraits } from '../encounters/useCharacterPortraits';
 import { useCalendar } from '../calendar/useCalendar';
 import { createRulesLabels } from '../character/labels';
 import type { QuestDraft } from './QuestEditor';
-import { STATUS_ICONS } from './statusIcons';
-import { SealedText, VeiledDetails } from './VeiledQuest';
+import { SealedText } from './VeiledQuest';
+import type { DetailsProps } from './questFacts';
 import PaperDialog from '../paper/LaterPaperDialog';
 import QuestHome, { BoardPage, type HomeBoard } from './QuestHome';
 import { NEW_BOARD, boardDraftOf, boardPlaceLabel, type BoardDraft } from './boardDraft';
 import { paperLabels, questPaperContent, veiledPaperContent, type PaperEntry, type PaperScope } from './QuestBoards';
 import { MentionProvider, useMentionDirectory } from '../mentions/mentions';
-import TextField from '../base/TextField';
 import { fetchRoster, EMPTY_ROSTER, type Roster } from '../../lib/campaign/roster';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
@@ -61,26 +63,23 @@ import type { GameDate } from '../../lib/calendar';
 import { worldPath } from '../../lib/world';
 import { boardPlaceOf, boardQuestPlace, questBoardOf } from '../../lib/quests/board';
 import { placeKeys } from '../../lib/quests/placeKeys';
+import type { QuestNames } from '../../lib/quests/search';
 import { EMPTY_WHEREABOUTS, placeOfCharacter } from '../../lib/world/whereabouts';
 import { deleteBoard, loadPlaces, type OpenBoard, type Places } from '../../lib/quests/places';
 import type { OpenShop } from '../../lib/shops';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showFailure, showToast } from '../../lib/ui/toast';
+import '../../styles/campaign.css';
 import '../../styles/writing.css';
 import {
   MAIN_CATEGORY,
-  OPEN_QUEST_STATUSES,
-  QUEST_ENDINGS,
-  QUEST_LIMITS,
-  QUEST_STATUSES,
   SIDE_CATEGORY,
   deadlinePassed,
   hasReward,
   isReleased,
   questCategoryOf,
   questEnding,
-  questKindOf,
   questPaperOf,
   reopenedStatus,
   sumRewards,
@@ -115,6 +114,8 @@ import {
 // Loaded when they are shown (fix plan S8)
 const QuestDetails = later(() => import('./QuestDetails'), { spinner: true });
 const DeadlineOffer = later(() => import('./DeadlineOffer'));
+const QuestList = later(() => import('./QuestList'), { spinner: true });
+const QuestPage = later(() => import('./QuestPage'), { spinner: true });
 const QuestEditor = later(() => import('./QuestEditor'), { spinner: true });
 const PlacesManager = later(() => import('./PlacesManager'), { spinner: true });
 const BoardDialog = later(() => import('./BoardDialog'));
@@ -138,7 +139,6 @@ interface QuestsAppProps {
 }
 
 type Dictionary = TranslationDictionary;
-type Labels = Dictionary['quests'];
 
 export interface NamedOption {
   id: string;
@@ -157,8 +157,8 @@ export interface QuestContext {
   book: CurrencyBook;
 }
 
-const FILTERS = ['open', 'finished', 'drafts', 'all'] as const;
-type Filter = (typeof FILTERS)[number];
+/** Passed deadlines asked about at once; the others wait behind a button */
+const PASSED_SHOWN = 2;
 
 const VIEWS = ['home', 'list', 'chronicle', 'manage', 'board'] as const;
 type View = (typeof VIEWS)[number];
@@ -198,13 +198,6 @@ function QuestsApp(props: QuestsAppProps) {
   );
 }
 
-function matchesFilter(quest: QuestPayload, filter: Filter): boolean {
-  if (filter === 'open') return OPEN_QUEST_STATUSES.includes(quest.status);
-  if (filter === 'finished') return questEnding(quest.status) !== null;
-  if (filter === 'drafts') return quest.status === 'draft';
-  return true;
-}
-
 function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictionary }) {
   const { dictionary, identity, isDm } = props;
   const t = dictionary.quests;
@@ -212,17 +205,19 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   const [book, setBook] = useState<QuestBook | null>(null);
   const [acceptances, setAcceptances] = useState<QuestAcceptance[]>([]);
   const [roster, setRoster] = useState<Roster>(EMPTY_ROSTER);
-  const [managing, setManaging] = useState(false);
   const quests = book?.quests ?? null;
   const [recipients, setRecipients] = useState<QuestRecipients | null>(null);
   const { keys: campaignKeys, failed: keysFailed } = useCampaignKeys(props.campaignId, identity);
   const [loadFailed, setFailed] = useState(false);
   const failed = loadFailed || keysFailed;
-  const [filter, setFilter] = useState<Filter>('open');
   const [query, setQuery] = useState('');
+  /** The quest of the open page lies in front of it as its paper */
+  const [onPaper, setOnPaper] = useState(false);
   const [selected, setSelected] = useState<string | null>(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('quest')));
   const [editing, setEditing] = useState<{ quest: OpenQuest | null } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [managing, setManaging] = useState(false);
+  const [allPassed, setAllPassed] = useState(false);
   const [places, setPlaces] = useState<Places | null>(null);
   /** The board dialog: a new board or a stored one to edit */
   const [boardDialog, setBoardDialog] = useState<BoardDraft | null>(null);
@@ -332,16 +327,6 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
 
   const partyNames = useMemo(() => new Map(context?.parties.map((party) => [party.id, party.name]) ?? []), [context]);
   const characterNameMap = useMemo(() => new Map(context?.characters.map((character) => [character.id, character.name]) ?? []), [context]);
-  const visible = useMemo(() => {
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    return (quests ?? [])
-      .filter((quest) => matchesFilter(quest.payload, filter))
-      .filter((quest) => {
-        const text = `${quest.payload.title} ${quest.payload.summary}`.toLowerCase();
-        return words.every((word) => text.includes(word));
-      })
-      .sort((a, b) => QUEST_STATUSES.indexOf(a.payload.status) - QUEST_STATUSES.indexOf(b.payload.status) || a.payload.title.localeCompare(b.payload.title, props.lang));
-  }, [quests, filter, query, props.lang]);
   const current = quests?.find((quest) => quest.id === selected) ?? null;
   const currentVeil = current ? null : (book?.veiled.find((entry) => entry.questId === selected) ?? null);
   const settings = book?.settings ?? null;
@@ -354,18 +339,6 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     [settings, t],
   );
   const ownCharacters = useMemo(() => (context ? context.characters.filter((character) => props.records.some((record) => record.id === character.id && record.owner.id === props.userId)) : []), [context, props.records, props.userId]);
-  const veiledVisible = useMemo(() => (filter === 'drafts' || filter === 'finished' ? [] : (book?.veiled ?? [])), [book, filter]);
-  const groups = useMemo(() => {
-    if (!settings) return [];
-    return settings.categories
-      .map((category) => ({
-        category,
-        quests: visible.filter((quest) => questCategoryOf(quest.payload, settings) === category.id),
-        veiled: veiledVisible.filter((entry) => (settings.categories.some((other) => other.id === entry.payload.category) ? entry.payload.category : MAIN_CATEGORY) === category.id),
-      }))
-      .filter((group) => group.quests.length > 0 || group.veiled.length > 0);
-  }, [settings, visible, veiledVisible]);
-
   useEffect(() => {
     setSeen(storedIds(SEEN_KEY(props.campaignId)));
     setMarked(storedIds(MARKED_KEY(props.campaignId)));
@@ -380,11 +353,12 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     else url.searchParams.delete('board');
     url.searchParams.delete('quest');
     setSelected(null);
-    window.history.replaceState(null, '', url);
+    window.history.replaceState(window.history.state, '', url);
   };
 
   const select = (id: string | null) => {
     setSelected(id);
+    setOnPaper(false);
     if (id && seen && !seen.has(id)) {
       const next = new Set(seen);
       next.add(id);
@@ -394,8 +368,47 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     const url = new URL(window.location.href);
     if (id) url.searchParams.set('quest', id);
     else url.searchParams.delete('quest');
-    window.history.replaceState(null, '', url);
+    window.history.replaceState(window.history.state, '', url);
   };
+
+  // The back button leads from a form, a paper, a quest or a board to where it was opened, not out of the quests
+  const unsaved = useUnsaved(editing, () => setEditing(null), dictionary.ui.close);
+  const deeper = route.view === 'board' || route.view === 'manage';
+  useBackStep(editing !== null || selected !== null || deeper, () => {
+    if (editing !== null) return unsaved.leave() || selected !== null || deeper;
+    if (onPaper) {
+      setOnPaper(false);
+      return true;
+    }
+    if (selected !== null) {
+      select(null);
+      return deeper;
+    }
+    go('home');
+    return false;
+  });
+  // The step before still names what was opened from it: the address says what shows now
+  const showing = useRef({ route, selected });
+  showing.current = { route, selected };
+  useEffect(() => {
+    let wait = 0;
+    const back = () => {
+      wait = window.setTimeout(() => {
+        const { route: at, selected: quest } = showing.current;
+        const url = new URL(window.location.href);
+        for (const [name, value] of [['view', at.view === 'home' ? null : at.view], ['board', at.board], ['quest', quest]] as const) {
+          if (value) url.searchParams.set(name, value);
+          else url.searchParams.delete(name);
+        }
+        window.history.replaceState(window.history.state, '', url);
+      });
+    };
+    window.addEventListener('popstate', back);
+    return () => {
+      window.removeEventListener('popstate', back);
+      window.clearTimeout(wait);
+    };
+  }, []);
 
   const save = async (draft: QuestDraft, previous: OpenQuest | null) => {
     if (!context || !recipients) return;
@@ -538,25 +551,26 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   };
 
   const saveCategories = async (next: QuestSettingsPayload) => {
-    if (!context || !book) return;
+    if (!context || !book) return false;
     setBusy(true);
     try {
       await saveQuestSettings(props.campaignId, next, book.settingsHandle, context.keys, identity);
       showToast(t.categoryManager.saved);
-      setManaging(false);
       await reload();
+      return true;
     } catch (err) {
       console.error('[quests] Saving the categories failed:', err);
       showToast(t.saveFailed, 'danger');
+      return false;
     } finally {
       setBusy(false);
     }
   };
 
-  /** Ends a quest; a completed one hands out the final reward, unless it was paid before it was reopened */
-  const end = async (quest: OpenQuest, status: QuestEnding, sentence: string) => {
+  /** Ends a quest; a completed one hands out the final reward, unless it was paid before it was reopened or the DM ends it without */
+  const end = async (quest: OpenQuest, status: QuestEnding, sentence: string, withoutReward = false) => {
     const endNote = sentence.trim() || undefined;
-    if (status !== 'completed') {
+    if (status !== 'completed' || withoutReward) {
       await patch(quest, { payload: { status, endNote } });
       return;
     }
@@ -614,7 +628,9 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
       book: context.book,
       characterNames: characterNameMap,
       isDm,
+      accepted: new Set(acceptances.map((row) => row.questId)),
       isNew: (id) => seen !== null && !seen.has(id),
+      mine,
     };
     const entry = (quest: OpenQuest): PaperEntry => ({ id: quest.id, content: questPaperContent(quest, scope), label: quest.payload.title, onOpen: () => select(quest.id) });
     const boardIds = new Set(places?.boards.map((board) => board.id) ?? []);
@@ -636,7 +652,6 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     const bag = all.filter((quest) => (quest.payload.status === 'offered' || quest.payload.status === 'active') && isReleased(quest.payload, quest.visibility) && concernsMe(quest));
     const inBag = new Set(bag.map((quest) => quest.id));
     const onBoards = all.filter((quest) => !inBag.has(quest.id) && (quest.payload.status === 'offered' || (isDm && quest.payload.status === 'draft')) && typeof boardOf(quest) === 'string');
-    const finished = all.filter((quest) => questEnding(quest.payload.status) !== null);
     const categoryOf = (quest: OpenQuest) => categoryName(questCategoryOf(quest.payload, book.settings));
     const makeBoard = (board: OpenBoard): HomeBoard => {
       const { id, payload: { name, show } } = board;
@@ -651,7 +666,6 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         here: worldId !== null && here.has(worldId),
         papers: [...quests.map(entry), ...veils.map((veil) => ({ id: veil.id, content: veiledPaperContent(veil, t), label: t.veiledQuest, onOpen: () => select(veil.questId) }))],
         categories: Object.fromEntries(quests.map((quest) => [quest.id, categoryOf(quest)])),
-        fresh: quests.filter((quest) => quest.payload.status === 'offered' && seen !== null && !seen.has(quest.id)).length,
       };
     };
     // Veiled quests (the reader knows one exists, nothing more) hang on the first board shown,
@@ -661,33 +675,33 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     const boards = stored
       .map(makeBoard)
       .sort((x, y) => Number(y.here) - Number(x.here) || Number(x.show === 'hidden') - Number(y.show === 'hidden'));
-    // Whose bag it is: the reader's party, or the character without one
-    const owners = [
-      ...new Set(
-        ownCharacters.map((character) => {
-          const party = memberships.find((row) => row.characterId === character.id && row.status === 'active')?.partyId;
-          return party ? (partyNames.get(party) ?? t.unknown) : character.name;
-        }),
-      ),
-    ];
     const offered = boards.reduce((sum, board) => sum + board.papers.length, 0);
     const looseVeils = veilBoard === null ? book.veiled.map((veil) => ({ id: veil.id, content: veiledPaperContent(veil, t), label: t.veiledQuest, onOpen: () => select(veil.questId) })) : [];
     return {
       bag: [...bag.map(entry), ...looseVeils],
-      bagTitle: owners.length === 1 && !isDm ? formatMessage(b.bagOf, { name: owners[0] }) : b.bag,
       boards,
-      finished: finished.map(entry),
-      endings: Object.fromEntries(finished.map((quest) => [quest.id, t.statuses[quest.payload.status]])),
+      scope,
+      paperOf: (quest: OpenQuest) => questPaperContent(quest, scope),
       summary: isDm
-        ? formatMessage(b.summaryDm, { bag: bag.length, offered: all.filter((quest) => quest.payload.status === 'offered').length, drafts: all.filter((quest) => quest.payload.status === 'draft').length })
-        : formatMessage(b.summary, { bag: bag.length, offered }),
+        ? formatMessage(all.filter((quest) => quest.payload.status === 'draft').length === 1 ? b.summaryDmOne : b.summaryDm, { bag: bag.length, offered: all.filter((quest) => quest.payload.status === 'offered').length, drafts: all.filter((quest) => quest.payload.status === 'draft').length })
+        : formatMessage(offered === 1 ? b.summaryOne : b.summary, { bag: bag.length, offered }),
       noticeCount: (boardId: string) => onBoards.filter((quest) => boardOf(quest) === boardId).length,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- select only writes state and the URL
-  }, [context, book, places, shops, acceptances, memberships, ownCharacters, isDm, graph, calendar, dictionary, props.lang, categoryName, characterNameMap, partyNames, seen, b, t]);
+  }, [context, book, places, shops, acceptances, memberships, ownCharacters, isDm, graph, calendar, dictionary, props.lang, categoryName, characterNameMap, seen, b, t]);
+  const names = useMemo<QuestNames>(() => {
+    const world = (id: string) => graph?.byId.get(id)?.payload.title ?? null;
+    return {
+      world,
+      party: (id) => partyNames.get(id) ?? null,
+      character: (id) => characterNameMap.get(id) ?? null,
+      mention: (ref) => mentions.resolve(ref)?.name ?? '',
+      item: (ref) => context?.itemLabel(ref) ?? '',
+    };
+  }, [graph, partyNames, characterNameMap, mentions, context]);
 
   if (failed && !quests) return <Alert tone="danger">{t.loadFailed}</Alert>;
-  if (!context || !quests) return <p className="text-sm text-fg-muted">{t.loading}</p>;
+  if (!context || !quests || !book) return <LoadingNote>{t.loading}</LoadingNote>;
 
   if (editing) {
     // The board of the edited quest stays chosen when this page can't read it; else saving would hand the quest over to everyone
@@ -695,6 +709,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     const editorBoards = [...(places?.boards ?? []).map((board) => ({ id: board.id, name: board.payload.name })), ...(lostBoard ? [{ id: lostBoard, name: dictionary.quests.boards.unreadableBoard }] : [])];
     return (
       <MentionProvider value={mentions}>
+      <div {...unsaved.watch}>
       <QuestEditor
         lang={props.lang}
         dictionary={dictionary}
@@ -708,11 +723,13 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         settings={book?.settings ?? { v: 1, categories: [{ id: MAIN_CATEGORY, name: '' }] }}
         categoryName={categoryName}
         busy={busy || !recipients}
-        onCancel={() => setEditing(null)}
+        onCancel={unsaved.leave}
         onSave={(draft) => void save(draft, editing.quest)}
         boards={editorBoards}
         newBoard={{ whereabouts: places?.whereabouts ?? EMPTY_WHEREABOUTS, recipients, shops: props.hasShops ? shops : null, onCreated: reload }}
       />
+      </div>
+      {unsaved.question}
       </MentionProvider>
     );
   }
@@ -725,50 +742,41 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     setMarked(next);
     window.localStorage.setItem(MARKED_KEY(props.campaignId), JSON.stringify([...next].slice(-500)));
   };
-  const filters = FILTERS.filter((value) => isDm || value !== 'drafts');
-  const details = (
-    <>
-      {current ? (
-        <QuestDetails
-          quest={current}
-          t={t}
-          dictionary={dictionary}
-          lang={props.lang}
-          isDm={isDm}
-          context={context}
-          graph={graph}
-          calendar={calendar?.payload ?? null}
-          codexHref={props.codexHref}
-          partyNames={partyNames}
-          characterNames={characterNameMap}
-          portraits={portraits}
-          busy={busy || (isDm && !recipients)}
-          canDistribute={props.distributeHref !== null}
-          onEdit={() => setEditing({ quest: current })}
-          onRemoveAi={() => patch(current, { payload: { ai: false } })}
-          onPatch={(change) => void patch(current, change)}
-          onEnd={(ending, note) => void end(current, ending, note)}
-          onReopen={() => void reopen(current)}
-          onExtend={(deadline) => void extend(current, deadline)}
-          onIgnoreDeadline={() => void ignoreDeadline(current)}
-          onDelete={() => void remove(current)}
-          categoryName={categoryName}
-          acceptance={acceptances.find((entry) => entry.questId === current.id) ?? null}
-          roster={roster}
-          memberships={recipients?.memberships ?? context.memberships}
-          ownCharacters={ownCharacters}
-          onRelease={() => void release(current)}
-          onAccept={(characterId, partyId) => void accept(current, characterId, partyId)}
-          onWithdraw={(acceptance) => void withdraw(current, acceptance)}
-          onHandOut={(parts) => void handOut(current, parts)}
-        />
-      ) : currentVeil ? (
-        <VeiledDetails entry={currentVeil} t={t} dictionary={dictionary} categoryName={categoryName} />
-      ) : null}
-    </>
-  );
-  const views: View[] = isDm ? ['home', 'list', 'chronicle', 'manage'] : ['home', 'list', 'chronicle'];
-  const shownView = route.view === 'board' ? 'home' : route.view;
+  const detailsOf = (quest: OpenQuest): DetailsProps => ({
+    quest,
+    t,
+    dictionary,
+    lang: props.lang,
+    isDm,
+    context,
+    graph,
+    calendar: calendar?.payload ?? null,
+    codexHref: props.codexHref,
+    partyNames,
+    characterNames: characterNameMap,
+    portraits,
+    busy: busy || (isDm && !recipients),
+    canDistribute: props.distributeHref !== null,
+    onEdit: () => setEditing({ quest: quest }),
+    onRemoveAi: () => patch(quest, { payload: { ai: false } }),
+    onPatch: (change) => void patch(quest, change),
+    onEnd: (ending, note, withoutReward) => void end(quest, ending, note, withoutReward),
+    onReopen: () => void reopen(quest),
+    onExtend: (deadline) => void extend(quest, deadline),
+    onIgnoreDeadline: () => void ignoreDeadline(quest),
+    onDelete: () => void remove(quest),
+    categoryName,
+    acceptance: acceptances.find((entry) => entry.questId === quest.id) ?? null,
+    roster,
+    memberships: recipients?.memberships ?? context.memberships,
+    ownCharacters,
+    onRelease: () => void release(quest),
+    onAccept: (characterId, partyId) => void accept(quest, characterId, partyId),
+    onWithdraw: (acceptance) => void withdraw(quest, acceptance),
+    onHandOut: (parts) => void handOut(quest, parts),
+  });
+  const views = ['home', 'list', 'chronicle'] as const;
+  const shownView = route.view === 'board' || route.view === 'manage' ? 'home' : route.view;
   const editBoard = (id: string) => {
     const board = places?.boards.find((entry) => entry.id === id);
     if (board) setBoardDialog(boardDraftOf(board, shops));
@@ -791,32 +799,94 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   const onStage = noQuests && (route.view === 'list' || (shownView === 'home' && !!overview && overview.boards.length === 0));
   // DM roles: open quests whose deadline the calendar passed, asked about on every view
   const passed = isDm && recipients && calendar ? quests.filter((quest) => isReleased(quest.payload, quest.visibility) && deadlinePassed(quest.payload, quest.secret?.payload ?? null, calendar.payload)) : [];
-  const toolbar = (
-    <>
-    <div className="mb-5 flex flex-wrap items-center gap-2">
-      <SegmentedControl label={b.viewLabel} value={shownView} onChange={(view) => go(view)} options={views.map((value) => ({ value, label: b.views[value as Exclude<View, 'board'>] }))} />
-      {isDm && !onStage && (
-        <Button variant="primary" icon="plus" onClick={() => setEditing({ quest: null })} className="ml-auto">
+  const searching = query.trim() !== '';
+  const newQuest = (className: string) =>
+    isDm && (
+      <div className={className}>
+        <Button variant="primary" className="w-full" onClick={() => setEditing({ quest: null })}>
           {t.create}
         </Button>
-      )}
-    </div>
-    {passed.length > 0 && calendar && (
-      <div className="mb-6 space-y-3">
-        {passed.map((quest) => (
-          <DeadlineOffer
-            key={quest.id}
-            text={formatMessage(t.deadlinePassed.passedOf, { title: quest.payload.title })}
-            calendar={calendar.payload}
-            dictionary={dictionary}
-            busy={busy}
-            onExpire={(note) => void end(quest, 'expired', note)}
-            onExtend={(deadline) => void extend(quest, deadline)}
-            onIgnore={() => void ignoreDeadline(quest)}
-          />
-        ))}
       </div>
-    )}
+    );
+  // What is seldom needed: beside the tabs, on phones behind three dots, so the first quest stands high on the page
+  const seldom: ActionMenuItem[] =
+    isDm && !onStage && keys
+      ? [
+          ...(places ? [{ id: 'boards', label: b.views.manage, icon: 'scroll-text' as const, onSelect: () => go('manage') }] : []),
+          {
+            id: 'categories',
+            label: t.categoryManager.open,
+            icon: 'pencil',
+            onSelect: () => {
+              setQuery('');
+              go('list');
+              setManaging(true);
+            },
+          },
+        ]
+      : [];
+  const summary = document.getElementById('quests-summary');
+  const toolbar = (
+    <>
+      {summary && overview && createPortal(overview.summary, summary)}
+      {!onStage && (
+        <div className="realm-module-top">
+          <div className={`realm-module-search ${shownView === 'list' || searching ? '' : 'max-lg:hidden'}`}>
+            <SearchField value={query} onChange={setQuery} placeholder={t.searchShort} label={t.search} clearLabel={t.clearSearch} hideLabel />
+          </div>
+          {newQuest('max-lg:hidden')}
+        </div>
+      )}
+      <div className="mb-6 flex items-center justify-between gap-x-6 gap-y-1 sm:flex-wrap">
+        <SegmentedControl
+          label={b.viewLabel}
+          value={shownView}
+          onChange={(view) => {
+            setQuery('');
+            setManaging(false);
+            go(view);
+          }}
+          options={views.map((value) => ({ value, label: b.views[value] }))}
+          className="realm-segmented--filter"
+        />
+        {isDm && !onStage && places && keys && (
+          <div className="max-sm:hidden">
+            <Button variant="ghost" size="sm" onClick={() => go('manage')}>
+              {b.views.manage}
+            </Button>
+          </div>
+        )}
+        {seldom.length > 0 && (
+          <div className="sm:hidden">
+            <ActionMenu label={t.moreActions} items={seldom} />
+          </div>
+        )}
+      </div>
+      {passed.length > 0 && calendar && (
+        <div className="mb-6 max-w-3xl space-y-2">
+          {passed.slice(0, allPassed ? undefined : PASSED_SHOWN).map((quest) => (
+            <DeadlineOffer
+              key={quest.id}
+              title={quest.payload.title}
+              text={formatMessage(t.deadlinePassed.passedOf, { title: quest.payload.title })}
+              calendar={calendar.payload}
+              dictionary={dictionary}
+              busy={busy}
+              onExpire={(note) => void end(quest, 'expired', note)}
+              onExtend={(deadline) => void extend(quest, deadline)}
+              onIgnore={() => void ignoreDeadline(quest)}
+            />
+          ))}
+          <p className="flex flex-wrap items-center gap-x-4 text-fg-secondary">
+            <span>{t.deadlinePassed.hint}</span>
+            {passed.length > PASSED_SHOWN && !allPassed && (
+              <Button variant="ghost" size="sm" onClick={() => setAllPassed(true)}>
+                {formatMessage(t.deadlinePassed.all, { count: passed.length })}
+              </Button>
+            )}
+          </p>
+        </div>
+      )}
     </>
   );
 
@@ -853,11 +923,11 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
           action={(first) =>
             isDm && (
               <>
-                <Button variant="primary" icon="plus" onClick={() => setEditing({ quest: null })}>
+                <Button variant="primary" onClick={() => setEditing({ quest: null })}>
                   {first ? t.emptyPage.action : t.create}
                 </Button>
                 {keys && shownView === 'home' && (
-                  <Button variant="secondary" icon="plus" onClick={() => setBoardDialog(NEW_BOARD)}>
+                  <Button variant="ghost" onClick={() => setBoardDialog(NEW_BOARD)}>
                     {b.createBoard}
                   </Button>
                 )}
@@ -872,188 +942,102 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     );
   }
 
-  if (route.view !== 'list') {
-    return (
-      <MentionProvider value={mentions}>
-        {toolbar}
-        {route.view === 'manage' && isDm && places && keys ? (
-          <PlacesManager
-            campaignId={props.campaignId}
-            dictionary={dictionary}
-            keys={keys}
-            identity={identity}
-            graph={graph}
-            reloadGraph={reloadGraph}
-            places={places}
-            shops={shops}
-            shopsOff={!props.hasShops}
-            recipients={recipients}
-            parties={context.parties}
-            characters={context.characters}
-            noticeCount={overview?.noticeCount ?? (() => 0)}
-            onChanged={reload}
-          />
-        ) : route.view === 'chronicle' && overview ? (
-          <BoardPage
-            board={{ id: 'chronicle', name: b.chronicleTitle, place: null, show: 'always', here: false, papers: overview.finished, categories: overview.endings, fresh: 0 }}
-            chipOrder={QUEST_ENDINGS.map((ending) => t.statuses[ending])}
-            b={b}
-            labels={labels}
-            hint={overview.finished.length === 0 ? b.chronicleEmpty : b.chronicleHint}
-            onBack={() => go('home')}
-          />
-        ) : openBoard ? (
-          <BoardPage board={openBoard} b={b} labels={labels} onBack={() => go('home')} />
-        ) : overview ? (
-          <QuestHome
-            b={b}
-            labels={labels}
-            isDm={isDm}
-            summary={overview.summary}
-            bagTitle={overview.bagTitle}
-            bag={overview.bag}
-            finished={overview.finished.length}
-            onChronicle={() => go('chronicle')}
-            boards={overview.boards}
-            onOpenBoard={(id) => go('board', id)}
-            onCreateBoard={isDm && keys ? () => setBoardDialog(NEW_BOARD) : undefined}
-            boardActions={isDm && keys ? { onEdit: editBoard, onDelete: removeBoard } : undefined}
-          />
-        ) : (
-          <p className="text-sm text-fg-muted">{t.loading}</p>
-        )}
-        <PaperDialog
-          open={Boolean(current || currentVeil)}
-          id={current?.id ?? currentVeil?.questId ?? null}
-          title={current?.payload.title ?? t.veiledQuest}
-          look={current ? questPaperOf(current.payload) : currentVeil?.payload.paper === 'charter' ? 'sealed-charter' : 'sealed'}
-          ending={ending}
-          markFresh={markKey !== null && marked !== null && !marked.has(markKey)}
-          onMarked={() => markKey && markSeen(markKey)}
-          onClose={() => select(null)}
-          closeLabel={dictionary.ui.close}
-        >
-          {currentVeil ? <SealedText entry={currentVeil} t={t} /> : details}
-        </PaperDialog>
-        {boardDialogView}
-      </MentionProvider>
-    );
-  }
-
+  // From the list a quest opens as a page, everywhere else as its paper
+  const page = route.view === 'list' && current && overview ? { quest: current, paper: overview.paperOf(current) } : null;
+  const list = overview && settings && keys && (searching || shownView !== 'home') && (
+    <QuestList
+      view={shownView === 'chronicle' ? 'chronicle' : 'list'}
+      query={query}
+      campaignId={props.campaignId}
+      keys={keys}
+      identity={identity}
+      codexOn={props.codexHref !== null}
+      scope={overview.scope}
+      names={names}
+      quests={quests}
+      veiled={book.veiled}
+      settings={settings}
+      busy={busy || (isDm && !recipients)}
+      onOpen={(id) => {
+        if (searching) setRoute({ view: 'list', board: null });
+        select(id);
+      }}
+      onRelease={isDm ? (quest) => void release(quest) : undefined}
+      onSaveCategories={isDm ? saveCategories : undefined}
+      managing={managing}
+      onManage={setManaging}
+    />
+  );
+  const board = openBoard && !searching ? openBoard : null;
   return (
     <MentionProvider value={mentions}>
-    {toolbar}
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-      <section className="space-y-3" aria-label={t.listLabel}>
-        <div className="flex flex-wrap items-center gap-2">
-          <SearchField value={query} onChange={setQuery} placeholder={t.search} label={t.search} clearLabel={t.clearSearch} hideLabel className="min-w-0 flex-1" />
-        </div>
-        <SegmentedControl label={t.filterLabel} value={filter} onChange={setFilter} options={filters.map((value) => ({ value, label: t.filters[value] }))} />
-        {isDm && (
-          <Button variant="ghost" size="sm" icon="tags" onClick={() => setManaging((open) => !open)} aria-expanded={managing}>
-            {t.categoryManager.open}
-          </Button>
-        )}
-        {managing && settings && <CategoryManager settings={settings} t={t} categoryName={categoryName} busy={busy} onSave={(next) => void saveCategories(next)} onCancel={() => setManaging(false)} />}
-        {groups.length === 0 ? (
-          <p className="rounded-lg border border-line-subtle bg-surface p-4 text-sm text-fg-muted">{t.noMatches}</p>
-        ) : (
-          groups.map((group) => (
-            <div key={group.category.id} className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-muted">{categoryName(group.category.id)}</h3>
-              <ul className="space-y-2">
-                {group.quests.map((quest) => (
-                  <li key={quest.id}>
-                    <button
-                      type="button"
-                      onClick={() => select(quest.id)}
-                      aria-current={quest.id === selected ? 'true' : undefined}
-                      className={`w-full rounded-lg border p-3 text-left transition-colors ${quest.id === selected ? 'border-line-accent bg-surface-hover' : 'border-line-subtle bg-surface hover:bg-surface-hover'}`}
-                    >
-                      <span className="flex items-start gap-2">
-                        <Icon name={STATUS_ICONS[quest.payload.status]} className="mt-0.5 text-fg-muted" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block font-medium text-heading">{quest.payload.title}</span>
-                          {quest.payload.summary && <span className="block truncate text-xs text-fg-secondary">{quest.payload.summary}</span>}
-                          <span className="mt-1 block text-2xs text-fg-muted">
-                            {t.statuses[quest.payload.status]} · {t.kinds[questKindOf(quest.payload)]}
-                          </span>
-                        </span>
-                        {isDm && !isReleased(quest.payload, quest.visibility) && <Tag variant="neutral">{t.notReleased}</Tag>}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-                {group.veiled.map((entry) => (
-                  <li key={entry.id}>
-                    <button
-                      type="button"
-                      onClick={() => select(entry.questId)}
-                      aria-current={entry.questId === selected ? 'true' : undefined}
-                      className={`w-full rounded-lg border border-dashed p-3 text-left transition-colors ${entry.questId === selected ? 'border-line-accent bg-surface-hover' : 'border-line-subtle bg-surface hover:bg-surface-hover'}`}
-                    >
-                      <span className="flex items-start gap-2">
-                        <Icon name="eye-off" className="mt-0.5 text-fg-muted" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block font-medium text-fg-secondary">{t.veiledQuest}</span>
-                          {entry.payload.hint && <span className="block truncate text-xs text-fg-muted">{entry.payload.hint}</span>}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))
-        )}
-      </section>
-
-      <section aria-live="polite">
-        {current || currentVeil ? details : <p className="rounded-lg border border-line-subtle bg-surface p-6 text-sm text-fg-muted">{t.pickHint}</p>}
-      </section>
-    </div>
+      {page ? (
+        <QuestPage
+          key={page.quest.id}
+          {...detailsOf(page.quest)}
+          campaignId={props.campaignId}
+          identity={identity}
+          paper={page.paper}
+          paperLabels={labels}
+          onOpenPaper={() => setOnPaper(true)}
+          onBack={() => select(null)}
+        />
+      ) : route.view === 'manage' && isDm && places && keys ? (
+        <PlacesManager
+          campaignId={props.campaignId}
+          dictionary={dictionary}
+          keys={keys}
+          identity={identity}
+          graph={graph}
+          reloadGraph={reloadGraph}
+          places={places}
+          shops={shops}
+          shopsOff={!props.hasShops}
+          recipients={recipients}
+          parties={context.parties}
+          characters={context.characters}
+          noticeCount={overview?.noticeCount ?? (() => 0)}
+          onChanged={reload}
+          onBack={() => go('home')}
+        />
+      ) : board ? (
+        <BoardPage board={board} b={b} labels={labels} onBack={() => go('home')} />
+      ) : (
+        <>
+          {toolbar}
+          {list ||
+            (overview ? (
+              <QuestHome
+                b={b}
+                labels={labels}
+                isDm={isDm}
+                bag={overview.bag}
+                boards={overview.boards}
+                onOpenBoard={(id) => go('board', id)}
+                onCreateBoard={isDm && keys ? () => setBoardDialog(NEW_BOARD) : undefined}
+                boardActions={isDm && keys ? { onEdit: editBoard, onDelete: removeBoard } : undefined}
+              />
+            ) : (
+              <LoadingNote>{t.loading}</LoadingNote>
+            ))}
+          {newQuest('realm-module-new mt-6 lg:hidden')}
+        </>
+      )}
+      <PaperDialog
+        open={page ? onPaper : Boolean(current || currentVeil)}
+        id={current?.id ?? currentVeil?.questId ?? null}
+        title={current?.payload.title ?? t.veiledQuest}
+        look={current ? questPaperOf(current.payload) : currentVeil?.payload.paper === 'charter' ? 'sealed-charter' : 'sealed'}
+        ending={ending}
+        markFresh={markKey !== null && marked !== null && !marked.has(markKey)}
+        onMarked={() => markKey && markSeen(markKey)}
+        onClose={() => (page ? setOnPaper(false) : select(null))}
+        closeLabel={dictionary.ui.close}
+      >
+        {currentVeil ? <SealedText entry={currentVeil} t={t} /> : current && <QuestDetails {...detailsOf(current)} />}
+      </PaperDialog>
+      {boardDialogView}
     </MentionProvider>
-  );
-}
-
-function CategoryManager({ settings, t, categoryName, busy, onSave, onCancel }: { settings: QuestSettingsPayload; t: Labels; categoryName: (id: string) => string; busy: boolean; onSave: (next: QuestSettingsPayload) => void; onCancel: () => void }) {
-  const c = t.categoryManager;
-  const [rows, setRows] = useState(() => settings.categories.map((category) => ({ id: category.id, name: category.name || categoryName(category.id) })));
-  const builtIn = (id: string) => id === MAIN_CATEGORY || id === SIDE_CATEGORY;
-  const save = () => {
-    const categories = rows
-      .filter((row) => row.name.trim() || builtIn(row.id))
-      .map((row) => {
-        const name = row.name.trim().slice(0, QUEST_LIMITS.categoryName);
-        // Built-in names stay translated until renamed
-        return { id: row.id, name: builtIn(row.id) && (!name || name === categoryName(row.id)) && !settings.categories.find((entry) => entry.id === row.id)?.name ? '' : name };
-      });
-    onSave({ v: 1, categories });
-  };
-  return (
-    <div className="space-y-3 rounded-lg border border-line-subtle bg-surface p-3">
-      <p className="text-2xs text-fg-muted">{c.hint}</p>
-      {rows.map((row) => (
-        <div key={row.id} className="flex items-end gap-2">
-          <TextField label={row.id === MAIN_CATEGORY ? c.main : c.name} value={row.name} onChange={(name) => setRows((list) => list.map((entry) => (entry.id === row.id ? { ...entry, name } : entry)))} maxLength={QUEST_LIMITS.categoryName} className="min-w-0 flex-1" />
-          {row.id !== MAIN_CATEGORY && <Button type="button" variant="ghost" icon="trash" aria-label={c.remove} onClick={() => setRows((list) => list.filter((entry) => entry.id !== row.id))} />}
-        </div>
-      ))}
-      <div className="flex flex-wrap gap-2">
-        {rows.length < QUEST_LIMITS.categories && (
-          <Button type="button" variant="secondary" size="sm" icon="plus" onClick={() => setRows((list) => [...list, { id: uuidV7(), name: '' }])}>
-            {c.add}
-          </Button>
-        )}
-        <Button type="button" variant="primary" size="sm" icon="save" onClick={save} busy={busy}>
-          {c.save}
-        </Button>
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
-          {c.cancel}
-        </Button>
-      </div>
-      <p className="text-2xs text-fg-muted">{c.removeHint}</p>
-    </div>
   );
 }
 

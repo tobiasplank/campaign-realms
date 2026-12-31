@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST as confirm } from '../../../pages/api/auth/mfa/challenge';
 import { POST as signIn } from '../../../pages/api/auth/login';
 import { POST as turnOff } from '../../../pages/api/auth/mfa/unenroll';
+import { en } from '../../../i18n/en';
 import { connectionOf, GuessLimit, type GuessKind, type Visitor } from '../guessLimit';
 
 const MINUTE = 60 * 1000;
@@ -126,10 +127,13 @@ const server = vi.hoisted(() => ({ asked: [] as string[], answer: { status: 400,
 vi.mock('../../mail/security', () => ({ sendSecurityMail: async () => undefined }));
 vi.mock('../../settings', () => ({ getSystemSettings: async () => ({ password_auth_allowed: true, auth_enabled: true, mfa_enforced_globally: false }) }));
 vi.mock('../profileFlags', () => ({ readProfileFlags: async () => ({ isAdmin: false, isBanned: false, mfaEnabled: true }), updateProfileAsServer: async () => true }));
+// The second factor itself is tested in secondFactor.test.ts
+vi.mock('../signInAttempt', async (original) => ({ ...(await original<typeof import('../signInAttempt')>()), openAttempt: async () => null, continueSignIn: async () => ({ step: 'in' }) }));
+vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), confirmSession: async () => true, hasFreshCode: async () => true }));
 vi.mock('../../supabase', () => {
   const check = (what: string) => {
     server.asked.push(what);
-    return { data: { user: server.answer ? null : { id: 'id of mira', email: 'mira@example.test', user_metadata: {} } }, error: server.answer };
+    return { data: { user: server.answer ? null : { id: 'id of mira', email: 'mira@example.test', user_metadata: {} }, session: {} }, error: server.answer };
   };
   const factors = [{ id: 'app', status: 'verified', factor_type: 'totp' }];
   const device = { select: () => device, eq: () => device, maybeSingle: async () => ({ data: server.known ? { id: 'device' } : null, error: null }) };
@@ -140,6 +144,7 @@ vi.mock('../../supabase', () => {
     }),
     auth: {
       getUser: async () => ({ data: { user: { id: 'id of mira', email: 'mira@example.test', user_metadata: {}, factors } }, error: null }),
+      getSession: async () => ({ data: { session: { access_token: 'a.b.c', refresh_token: 'r' } }, error: null }),
       signInWithPassword: async ({ email }: { email: string }) => check(email),
       signOut: async () => ({ error: null }),
       mfa: {
@@ -154,11 +159,12 @@ vi.mock('../../supabase', () => {
 });
 
 it('the settings have a text for every refusal of the profile', () => {
-  const [route, tab] = ['../../../pages/api/user/profile.ts', '../../../components/settings/AccountSettingsTab.astro'].map((file) => readFileSync(new URL(file, import.meta.url), 'utf8'));
-  const known: string[] = /PROFILE_ERRORS = \[(.*)\]/.exec(tab)?.[1].match(/\w+/g) ?? [];
+  const route = readFileSync(new URL('../../../pages/api/user/profile.ts', import.meta.url), 'utf8');
+  const known = Object.keys(en.settings.profile.errors);
   const answered = [...route.matchAll(/\bfail\((?:\w+ \? )?'(\w+)'(?: : '(\w+)')?/g)].flatMap(([, one, other]) => [one, ...(other ? [other] : [])]);
   expect(answered).toContain('tooManyPasswords');
-  expect(answered.filter((code) => !known.includes(code))).toEqual([]);
+  // This one leads to the code page instead
+  expect(answered.filter((code) => !known.includes(code))).toEqual(['mfaRequired']);
 });
 
 describe('the routes', () => {
@@ -169,7 +175,7 @@ describe('the routes', () => {
     const url = new URL('https://realm.example/api');
     const headers = { 'Content-Type': 'application/json', 'CF-Connecting-IP': `203.0.113.${table}`, 'X-Forwarded-For': `10.0.0.${Math.floor(Math.random() * 250)}` };
     const request = new Request(url, { method: 'POST', headers, body: JSON.stringify(body) });
-    const cookies = { get: () => (cookie ? { value: cookie } : undefined), has: () => Boolean(cookie) };
+    const cookies = { get: () => (cookie ? { value: cookie } : undefined), has: () => Boolean(cookie), set: () => undefined, delete: () => undefined };
     const response = await route({ request, url, cookies, locals: { locale: 'en', t: (key: string) => key, supabase: createSupabaseServerClient({} as APIContext) } } as unknown as APIContext);
     return { status: response.status, error: ((await response.json()) as { error?: string }).error };
   };

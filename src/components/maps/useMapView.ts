@@ -7,7 +7,6 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Point } from '../../lib/maps/grid';
 import type { MapGridSettings } from '../../lib/maps/map';
 import type { MapView } from '../../lib/maps/tiles';
-import { besidePoint, toScreen } from '../../lib/maps/view/camera';
 import { drawMap, neededTiles, type SheetPictures } from '../../lib/maps/view/draw';
 import type { FogPainter, FogPicture, FogStroke } from '../../lib/maps/view/fogPaint';
 import { drawGrid } from '../../lib/maps/view/gridLines';
@@ -18,10 +17,6 @@ import { useCamera, type MapControls, type MapSurface, type MapTool } from './us
 
 /** Open tiles kept, about 1 MB each */
 const TILES_KEPT = { fine: 180, coarse: 80 } as const;
-/** Between the window beside a place and the rim of the map or the name */
-const WINDOW_RIM = 12;
-const WINDOW_GAP = 16;
-
 /** Fog a DM role sees over the map, and the tool that changes it */
 export interface MapFogTool {
   fog: FogPicture;
@@ -106,11 +101,6 @@ export function useMapView(scene: MapScene, { root, canvas, veil, layer }: Refs,
     setLoading(false);
     let closed = false;
     again.current = request;
-    let watched: HTMLElement | null = null;
-    const size = new ResizeObserver(request);
-    // The window of a figure may load after it was opened
-    const come = new MutationObserver(request);
-    come.observe(names, { childList: true, subtree: true });
     const { parts, set } = openParts({ onChange: request, onLoading: setLoading, onProblem: () => setProblem(true), kept: window.matchMedia('(pointer: coarse)').matches ? TILES_KEPT.coarse : TILES_KEPT.fine });
     set(shown.current);
     let painter: FogPainter | null = null;
@@ -164,26 +154,10 @@ export function useMapView(scene: MapScene, { root, canvas, veil, layer }: Refs,
         names.style.transform = `translate(${-view.x * view.scale}px, ${-view.y * view.scale}px)`;
         if (zoomed) names.style.setProperty('--scale', String(view.scale));
         moving.current(view, zoomed);
-        const panel = names.querySelector<HTMLElement>('[data-half] > *');
-        if (panel !== watched) {
-          if (watched) size.unobserve(watched);
-          // It grows when its picture and numbers arrive
-          if (panel) size.observe(panel);
-          watched = panel;
-        }
-        if (panel?.parentElement) {
-          const { x, y, half } = panel.parentElement.dataset;
-          const gap = Number(half ?? 0) + WINDOW_GAP;
-          const { left, shift } = besidePoint(view, toScreen(view, { x: Number(x), y: Number(y) }), { width: panel.offsetWidth, height: panel.offsetHeight }, gap, WINDOW_RIM);
-          panel.style.left = `${left ? -gap - panel.offsetWidth : gap}px`;
-          panel.style.top = `${shift}px`;
-        }
       },
       close: () => {
         closed = true;
         again.current = () => {};
-        size.disconnect();
-        come.disconnect();
         update.current = null;
         fogged.current = null;
         painter?.close();

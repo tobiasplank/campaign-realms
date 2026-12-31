@@ -17,6 +17,7 @@ import { PlacePicked, PlaceTool, type PlaceWorld } from './PlaceFields';
 import { placesHeldBack } from '../../../lib/maps/drawing/visible';
 import Slider from './Slider';
 import Swatches from './Swatches';
+import Switches from './Switches';
 import type { DrawingInHand } from './useDrawing';
 
 const GROUNDS = materialsFor('ground');
@@ -54,7 +55,11 @@ export default function DrawPanel({ lang, tool, options, onOptions, settings, dr
   const long = (cells: number) => formatLength(cells, cell, lang);
   const set = <K extends keyof ToolOptions>(name: K, change: Partial<ToolOptions[K]>) => onOptions({ ...options, [name]: Object.assign({}, options[name], change) });
   const snapObjects = grid && <Toggle label={t.panel.snap} checked={options.snapObjects} onChange={(on) => onOptions({ ...options, snapObjects: on })} />;
-  const snap = grid && <Toggle label={t.panel.snap} checked={options.snap} onChange={(on) => onOptions({ ...options, snap: on })} />;
+  const snap = grid && (
+    <Switches>
+      <Toggle label={t.panel.snap} checked={options.snap} onChange={(on) => onOptions({ ...options, snap: on })} />
+    </Switches>
+  );
   const kinds = OPENING_KINDS.map((kind) => ({ value: kind, label: t.openings[kind] })).sort((a, b) => ORDER.indexOf(a.value) - ORDER.indexOf(b.value));
 
   const part = picked && drawing.parts.find(({ id }) => id === picked.id);
@@ -71,7 +76,7 @@ export default function DrawPanel({ lang, tool, options, onOptions, settings, dr
       return (
         <>
           <SegmentedControl label={t.panel.kind} options={kinds} value={options.door.kind} onChange={(kind) => set('door', { kind })} />
-          <p className="text-sm text-fg-muted">{t.panel.doorHint}</p>
+          <p className="text-sm text-fg-secondary">{t.panel.doorHint}</p>
           {snap}
         </>
       );
@@ -108,7 +113,7 @@ export default function DrawPanel({ lang, tool, options, onOptions, settings, dr
     }
     return (
       <>
-        <p className="text-sm text-fg-muted">{t.panel.selectHint}</p>
+        <p className="text-sm text-fg-secondary">{t.panel.selectHint}</p>
         {snap}
       </>
     );
@@ -150,7 +155,7 @@ export default function DrawPanel({ lang, tool, options, onOptions, settings, dr
           value={way}
           onChange={(next) => set('water', { way: next })}
         />
-        {way === 'lake' && <p className="text-sm text-fg-muted">{t.panel.lakeHint}</p>}
+        {way === 'lake' && <p className="text-sm text-fg-secondary">{t.panel.lakeHint}</p>}
         <Swatches lang={lang} label={t.panel.material} choices={WATERS} value={material} onChange={(id) => set('water', { material: id })} />
         {way === 'river' && <Slider label={t.panel.width} steps={WIDTHS} value={width} text={long} onChange={(value) => set('water', { width: value })} />}
       </>
@@ -179,7 +184,7 @@ export default function DrawPanel({ lang, tool, options, onOptions, settings, dr
     return (
       <>
         <SegmentedControl label={t.panel.shape} options={ROOM_SHAPES.map((value) => ({ value, label: t.shapes[value] }))} value={shape} onChange={(next) => set('room', { shape: next })} />
-        {shape === 'polygon' && <p className="text-sm text-fg-muted">{t.panel.polygonHint}</p>}
+        {shape === 'polygon' && <p className="text-sm text-fg-secondary">{t.panel.polygonHint}</p>}
         <Swatches lang={lang} label={t.panel.walls} choices={WALLS} value={wall} onChange={(id) => set('room', { wall: id })} />
         <Swatches lang={lang} label={t.panel.floor} choices={FLOORS} value={floor} onChange={(id) => set('room', { floor: id })} />
         <Slider label={t.panel.decay} steps={SHARES} value={decay} text={percent} onChange={(value) => set('room', { decay: value })} />
@@ -211,7 +216,7 @@ export default function DrawPanel({ lang, tool, options, onOptions, settings, dr
   if (tool === 'wall') {
     return (
       <>
-        <p className="text-sm text-fg-muted">{t.panel.wallHint}</p>
+        <p className="text-sm text-fg-secondary">{t.panel.wallHint}</p>
         <Swatches lang={lang} label={t.panel.walls} choices={WALLS} value={options.wall.material} onChange={(id) => set('wall', { material: id })} />
         {snap}
       </>
@@ -219,7 +224,7 @@ export default function DrawPanel({ lang, tool, options, onOptions, settings, dr
   }
   return (
     <>
-      <p className="text-sm text-fg-muted">{t.panel.eraseHint}</p>
+      <p className="text-sm text-fg-secondary">{t.panel.eraseHint}</p>
       <Slider label={t.panel.eraserSize} steps={WIDTHS} value={options.erase.width} text={long} onChange={(width) => set('erase', { width })} />
       <Slider label={t.panel.soft} steps={SHARES} value={options.erase.soft} text={percent} onChange={(soft) => set('erase', { soft })} />
     </>
@@ -244,10 +249,14 @@ function OpeningFields({ hint, secretLabel, secret, onHide, remove, onRemove, ch
   return (
     <>
       {children}
-      <Toggle label={secretLabel} description={hint} checked={secret} onChange={onHide} />
-      <Button variant="secondary" size="sm" tone="danger-hover" icon="trash" onClick={onRemove}>
-        {remove}
-      </Button>
+      <Switches>
+        <Toggle label={secretLabel} description={hint} checked={secret} onChange={onHide} />
+      </Switches>
+      <div>
+        <Button variant="danger" icon="trash" onClick={onRemove}>
+          {remove}
+        </Button>
+      </div>
     </>
   );
 }

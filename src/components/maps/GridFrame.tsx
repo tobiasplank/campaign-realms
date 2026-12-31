@@ -10,7 +10,7 @@ import '../../i18n/parts/maps';
 import type { Point } from '../../lib/maps/grid';
 import type { MapControls } from './useCamera';
 import type { GridTool } from './useGridSettings';
-import { useWide } from './useWide';
+import { useWide } from '../../lib/ui/useWide';
 
 interface GridFrameProps {
   lang: Locale;

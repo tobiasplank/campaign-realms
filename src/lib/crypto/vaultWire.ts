@@ -14,6 +14,8 @@ export type VaultType = typeof PASSWORD_VAULT | typeof RECOVERY_VAULT;
 export const VAULT_BODY_MAX_BYTES = 64 * 1024;
 /** Upper bound of one stored vault envelope (today about 11.7 KiB) */
 export const VAULT_ENVELOPE_MAX_LENGTH = 16 * 1024;
+/** Five digests take about 900 characters */
+const USED_PASSWORDS_MAX_LENGTH = 4096;
 /** Argon2id passes of the password vault; the seed vault always uses 1 */
 export const MAX_KDF_ITERATIONS = 10;
 
@@ -46,6 +48,8 @@ export interface VaultUploadRecord {
 export interface VaultUpload {
   publicKeys: VaultPublicKeys | null;
   vaults: VaultUploadRecord[];
+  /** The earlier vault passwords as the browser sealed them */
+  usedPasswords: string | null;
 }
 
 export interface VaultRow {
@@ -58,6 +62,7 @@ export interface VaultRow {
 export interface VaultResponse {
   publicKeys: VaultPublicKeys | null;
   vaults: VaultRow[];
+  usedPasswords: string | null;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -76,6 +81,9 @@ export function isVaultEnvelope(value: unknown): value is string {
   if (!isRecord(parsed) || !onlyKeys(parsed, ['ciphertext', 'iv'])) return false;
   return typeof parsed.ciphertext === 'string' && BASE64.test(parsed.ciphertext) && typeof parsed.iv === 'string' && IV.test(parsed.iv);
 }
+
+/** The same envelope around the earlier vault passwords (usedPasswords.ts), which the database keeps shorter */
+const isUsedPasswordsEnvelope = (value: unknown): value is string => isVaultEnvelope(value) && value.length <= USED_PASSWORDS_MAX_LENGTH;
 
 /** The stored envelope as an AES payload; null when it is not one */
 export function parseVaultEnvelope(value: unknown): AesEncryptedPayload | null {
@@ -129,7 +137,7 @@ function parseUploadRecord(value: unknown): VaultUploadRecord | null {
 
 /** POST body: public keys and/or one vault of each type; null when anything is off */
 export function parseVaultUpload(value: unknown): VaultUpload | null {
-  if (!isRecord(value) || !onlyKeys(value, ['publicKeys', 'vaults'])) return null;
+  if (!isRecord(value) || !onlyKeys(value, ['publicKeys', 'vaults', 'usedPasswords'])) return null;
   const publicKeys = value.publicKeys === undefined ? null : parseVaultPublicKeys(value.publicKeys);
   if (value.publicKeys !== undefined && !publicKeys) return null;
   const rawVaults = value.vaults === undefined ? [] : value.vaults;
@@ -140,8 +148,10 @@ export function parseVaultUpload(value: unknown): VaultUpload | null {
     if (!record || vaults.some((vault) => vault.vaultType === record.vaultType)) return null;
     vaults.push(record);
   }
-  if (!publicKeys && vaults.length === 0) return null;
-  return { publicKeys, vaults };
+  const usedPasswords = value.usedPasswords ?? null;
+  if (usedPasswords !== null && !isUsedPasswordsEnvelope(usedPasswords)) return null;
+  if (!publicKeys && vaults.length === 0 && !usedPasswords) return null;
+  return { publicKeys, vaults, usedPasswords };
 }
 
 function parseVaultRow(value: unknown): VaultRow | null {
@@ -152,11 +162,11 @@ function parseVaultRow(value: unknown): VaultRow | null {
   return { vault_type, encrypted_private_key, kdf_salt, kdf_iterations };
 }
 
-/** GET answer as the browser reads it; rows of unknown types are skipped */
+/** GET answer as the browser reads it; rows of unknown types are skipped, and a list of earlier passwords in another shape */
 export function parseVaultResponse(value: unknown): VaultResponse | null {
   if (!isRecord(value) || !Array.isArray(value.vaults)) return null;
   const publicKeys = value.publicKeys === null ? null : parseVaultPublicKeys(value.publicKeys);
   if (value.publicKeys !== null && !publicKeys) return null;
   const vaults = value.vaults.map(parseVaultRow).filter((row): row is VaultRow => row !== null);
-  return { publicKeys, vaults };
+  return { publicKeys, vaults, usedPasswords: isUsedPasswordsEnvelope(value.usedPasswords) ? value.usedPasswords : null };
 }

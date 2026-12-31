@@ -1,18 +1,20 @@
 /**
  * Step "Loot & XP" of the encounter wizard (encounter overhaul, phase E2):
- * one card per opponent group with the loot each of its creatures carries
- * (the stat block's gear until the DM changes it) and its XP, the extra
- * loot of the encounter with coins, the loot mode and the difficulty hint.
+ * the loot mode, the extra loot of the encounter with coins, a row per
+ * opponent group that opens the loot each of its creatures carries (the stat
+ * block's gear until the DM changes it) and its XP, and the difficulty.
  * Players never see any of this before the distribution.
  */
 import { useMemo, useState, type ReactNode } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
-import Icon, { type IconName } from '../base/Icon';
+import Dialog from '../base/Dialog';
+import { PictureOrIcon } from '../base/EntityAvatar';
+import Icon from '../base/Icon';
 import NumberField from '../base/NumberField';
 import NumberStepper from '../base/NumberStepper';
+import PictureRow from '../base/PictureRow';
 import SearchField from '../base/SearchField';
-import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import Tag from '../base/Tag';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -26,9 +28,11 @@ import { factsKey, opponentGroups, opponentsXp, type OpponentFacts } from '../..
 import { cleanLines, LOOT_LINES_MAX, LOOT_MODES, LOOT_QUANTITY_MAX, XP_MAX, type EncounterLoot, type LootLine, type LootMode, type PreparedParticipant } from '../../lib/encounters/prepared';
 import { formatMessage } from '../../lib/ui/format';
 import { reloadPage } from '../../lib/ui/unsavedText';
-import type { LootContext } from './useLootContext';
-import { SOURCE_ICONS } from './sourceIcons';
-import '../../styles/play.css';
+import { chooseByArrow } from '../../lib/ui/choice-group';
+import { useSrdPicture } from '../../lib/srd/useSrdPicture';
+import { KIND_ICONS } from '../character/sheet/itemIcons';
+import SourcePicture, { useSourceImages, type PictureSources } from './SourcePicture';
+import type { LootContext, LootItemOption } from './useLootContext';
 import '../../styles/fight.css';
 
 const MATCHES = 8;
@@ -66,52 +70,64 @@ function LinesEditor({ dictionary, context, lines, onChange, emptyStage, label }
   };
 
   return (
-    <div className="space-y-2">
-      {lines.length === 0 ? (
-        <p className="text-xs text-fg-muted">{l.noItems}</p>
-      ) : (
-        <ul className="space-y-2">
+    <div className="space-y-3">
+      {lines.length > 0 ? (
+        <ul className="realm-surface realm-list-rule realm-picture-rows realm-count-rows">
           {lines.map((line, index) => {
-            const name = context.byRef.get(line.ref)?.label ?? l.unknownItem;
+            const item = context.byRef.get(line.ref);
+            const name = item?.label ?? l.unknownItem;
             return (
-              <li key={`${line.ref}|${line.condition ?? ''}`} className="flex flex-wrap items-center gap-3 rounded-md bg-surface-sunken px-3 py-2">
-                <span className="min-w-0 flex-1 text-sm text-fg">{name}</span>
-                <NumberStepper
-                  value={line.quantity}
-                  min={1}
-                  max={LOOT_QUANTITY_MAX}
-                  onChange={(quantity) => update(index, { quantity })}
-                  label={formatMessage(l.quantityOf, { name })}
-                  decreaseLabel={dictionary.encounters.countLess}
-                  increaseLabel={dictionary.encounters.countMore}
-                />
-                {context.stages.length > 0 && (
-                  <SelectField<string> label={l.stage} hideLabel value={line.condition ?? ''} options={stageOptions} onChange={(condition) => update(index, { condition: condition || undefined })} className="w-36" />
-                )}
-                <Button size="sm" variant="ghost" icon="trash" onClick={() => onChange(lines.filter((_, at) => at !== index))} aria-label={formatMessage(dictionary.encounters.wizard.removeNamed, { name })} />
-              </li>
+              <PictureRow
+                key={`${line.ref}|${line.condition ?? ''}`}
+                picture={<ItemPicture item={item} />}
+                name={name}
+                end={
+                  <span className="realm-participant__end">
+                    {context.stages.length > 0 && (
+                      <SelectField<string> label={formatMessage(l.stageOf, { name })} hideLabel value={line.condition ?? ''} options={stageOptions} onChange={(condition) => update(index, { condition: condition || undefined })} className="w-36" />
+                    )}
+                    <NumberStepper
+                      value={line.quantity}
+                      min={1}
+                      max={LOOT_QUANTITY_MAX}
+                      onChange={(quantity) => update(index, { quantity })}
+                      label={formatMessage(l.quantityOf, { name })}
+                      decreaseLabel={dictionary.encounters.countLess}
+                      increaseLabel={dictionary.encounters.countMore}
+                      remove={{ label: formatMessage(dictionary.encounters.wizard.removeNamed, { name }), onRemove: () => onChange(lines.filter((_, at) => at !== index)) }}
+                    />
+                  </span>
+                }
+              />
             );
           })}
         </ul>
+      ) : (
+        <p className="text-sm text-fg-secondary">{l.noItems}</p>
       )}
       {lines.length < LOOT_LINES_MAX && (
-        <div className="space-y-1">
+        <div className="space-y-2">
           <SearchField label={label} hideLabel value={query} onChange={setQuery} placeholder={l.addItem} clearLabel={dictionary.ui.clearSearch} />
           {matches.length > 0 && (
-            <ul className="space-y-1">
+            <ul className="realm-surface realm-list-rule realm-picture-rows">
               {matches.map((item) => (
-                <li key={item.ref}>
-                  <button type="button" className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm text-fg hover:bg-surface-hover" onClick={() => add(item.ref)}>
-                    <Icon name="plus" className="text-fg-muted" />
-                    {item.label}
-                  </button>
-                </li>
+                <PictureRow key={item.ref} picture={<ItemPicture item={item} />} name={item.label} onOpen={() => add(item.ref)} end={<Icon name="plus" className="shrink-0 text-accent" />} />
               ))}
             </ul>
           )}
         </div>
       )}
     </div>
+  );
+}
+
+/** The picture of an item, or the symbol of its kind; the name stands beside it */
+function ItemPicture({ item }: { item: LootItemOption | undefined }) {
+  const src = useSrdPicture('item', item?.image?.path);
+  return (
+    <span className="realm-fight-symbol" data-picture={src ? 'true' : undefined} aria-hidden="true">
+      <PictureOrIcon src={src} crop={item?.image?.crops?.avatar} icon={KIND_ICONS[item?.kind ?? 'gear']} />
+    </span>
   );
 }
 
@@ -122,14 +138,14 @@ export function LootItemsFailed({ dictionary, reason, retry }: { dictionary: Tra
   return (
     <div className="space-y-3">
       <Alert tone="danger">{code ? l.itemsFailedReload : l.itemsFailed}</Alert>
-      <Button variant="secondary" size="sm" icon="rotate-ccw" onClick={code ? reloadPage : retry}>
+      <Button icon="rotate-ccw" onClick={code ? reloadPage : retry}>
         {code ? dictionary.ui.reload : dictionary.srdEntry.retry}
       </Button>
     </div>
   );
 }
 
-export interface LootStepProps {
+export interface LootStepProps extends PictureSources {
   dictionary: TranslationDictionary;
   context: LootContext | null;
   /** What could not be loaded, shown instead of the step */
@@ -150,10 +166,12 @@ export default function LootStep(props: LootStepProps) {
   const { dictionary, context, facts, participants, loot, nameOf } = props;
   const t = dictionary.encounters;
   const l = t.loot;
+  const [open, setOpen] = useState<string | null>(null);
+  const groups = opponentGroups(participants);
+  const images = useSourceImages(groups, props.imagesFor);
   if (props.missing) return props.missing;
   if (!context || !facts) return <Icon name="loader" className="animate-spin text-accent" />;
 
-  const groups = opponentGroups(participants);
   const setGroup = (key: string, change: Partial<PreparedParticipant>) =>
     props.onChange({
       participants: participants.map((item) => {
@@ -188,80 +206,31 @@ export default function LootStep(props: LootStepProps) {
     props.onChange({ loot: { ...loot, coins } });
   };
 
-  return (
-    <div className="space-y-6">
-      <section className="space-y-3" aria-labelledby="loot-mode">
-        <h2 id="loot-mode" className="font-serif font-bold text-heading">
-          {l.mode}
-        </h2>
-        <LootModeChooser dictionary={props.dictionary} value={props.lootMode} onChange={(lootMode) => props.onChange({ lootMode })} />
-        <p className="flex items-start gap-2 text-xs text-fg-muted">
-          <Icon name="lock" className="mt-0.5 shrink-0" />
-          {l.confirmHint}
-        </p>
-      </section>
+  const opened = groups.find((item) => item.key === open);
+  const factsOf = (item: PreparedParticipant) => {
+    const key = factsKey(item);
+    return key ? facts.get(key) : undefined;
+  };
+  const linesOf = (item: PreparedParticipant) => item.loot ?? factsOf(item)?.gear ?? [];
+  const countLine = (line: LootLine) => (line.quantity > 1 ? `${line.quantity} × ${context.lineLabel(line)}` : context.lineLabel(line));
 
-      <section className="space-y-3" aria-labelledby="loot-groups">
-        <h2 id="loot-groups" className="font-serif font-bold text-heading">
-          {l.carried}
-        </h2>
-        {groups.length === 0 && <p className="text-xs text-fg-muted">{l.noOpponents}</p>}
-        {groups.map((item) => {
-          const key = factsKey(item);
-          const found = key ? facts.get(key) : undefined;
-          const lines = item.loot ?? found?.gear ?? [];
-          const name = nameOf(item);
-          return (
-            <div key={item.key} className="realm-camp space-y-3 p-3" data-camp="foe">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-2">
-                  <Icon name={SOURCE_ICONS[item.source]} className="shrink-0 text-fg-muted" />
-                  <h3 className="truncate font-semibold text-heading">{item.count > 1 ? `${item.count} × ${name}` : name}</h3>
-                </div>
-                {props.xpUsed && (
-                  <NumberField
-                    label={l.xpEach}
-                    value={item.xp ?? found?.xp ?? null}
-                    onChange={(xp) => setGroup(item.key, { xp: xp === null || xp === found?.xp ? undefined : Math.min(XP_MAX, xp) })}
-                    min={0}
-                    max={XP_MAX}
-                    optional
-                    className="w-32"
-                  />
-                )}
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-2xs text-fg-muted">{item.count > 1 ? l.eachCarries : l.carries}</p>
-                {item.loot ? (
-                  found && (
-                    <button type="button" className="realm-details-link" onClick={() => setGroup(item.key, { loot: undefined })}>
-                      {l.backToGear}
-                    </button>
-                  )
-                ) : (
-                  found && found.gear.length > 0 && <span className="text-2xs text-fg-muted">{l.fromStatBlock}</span>
-                )}
-              </div>
-              <LinesEditor dictionary={dictionary} context={context} lines={lines} emptyStage="random" label={formatMessage(l.addItemTo, { name })} onChange={(next) => setGroup(item.key, { loot: next })} />
-              {item.source === 'npc' && <p className="text-2xs text-fg-muted">{formatMessage(l.fromInventory, { name })}</p>}
-            </div>
-          );
-        })}
-      </section>
+  return (
+    <div className="space-y-8">
+      <LootModeChooser dictionary={props.dictionary} value={props.lootMode} onChange={(lootMode) => props.onChange({ lootMode })} />
 
       <section className="space-y-3" aria-labelledby="loot-extra">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="loot-extra" className="font-serif font-bold text-heading">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <h3 id="loot-extra" className="realm-fight-heading">
             {l.extra}
-          </h2>
+          </h3>
           {props.lootMode === 'semi' && (
-            <Button size="sm" variant="secondary" icon="dices" onClick={suggest}>
+            <Button size="sm" icon="dices" onClick={suggest}>
               {loot.items || loot.coins ? l.reroll : l.suggest}
             </Button>
           )}
         </div>
-        {props.lootMode === 'semi' && <p className="text-xs text-fg-muted">{l.suggestHint}</p>}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {props.lootMode === 'semi' && <p className="text-xs text-fg-secondary">{l.suggestHint}</p>}
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-3">
           {STANDARD_COINS.map((coin) => (
             <NumberField key={coin} label={dictionary.currencies.coins[coin].abbr} value={loot.coins?.[coin] ?? null} onChange={(amount) => setCoin(coin, amount)} min={0} max={10_000_000} optional />
           ))}
@@ -269,55 +238,112 @@ export default function LootStep(props: LootStepProps) {
         <LinesEditor dictionary={dictionary} context={context} lines={loot.items ?? []} emptyStage="default" label={l.addExtra} onChange={(items) => props.onChange({ loot: { ...loot, items } })} />
       </section>
 
-      <section className="space-y-3" aria-labelledby="loot-xp">
-        <h2 id="loot-xp" className="font-serif font-bold text-heading">
-          {props.xpUsed ? l.xpAndDifficulty : l.difficulty}
-        </h2>
-        {props.xpUsed && (
-          <div className="flex flex-wrap items-end gap-4">
-            <NumberField label={l.xpTotal} value={props.xp} onChange={(xp) => props.onChange({ xp: xp === null ? null : Math.min(XP_MAX, xp) })} min={0} max={XP_MAX} optional hint={formatMessage(l.xpTotalHint, { xp: sumXp })} className="w-48" />
-          </div>
+      <section className="space-y-3" aria-labelledby="loot-groups">
+        <h3 id="loot-groups" className="realm-fight-heading">
+          {l.carried}
+        </h3>
+        {groups.length === 0 ? (
+          <p className="text-sm text-fg-secondary">{l.noOpponents}</p>
+        ) : (
+          <ul className="realm-surface realm-list-rule realm-picture-rows">
+            {groups.map((item) => {
+              const name = nameOf(item);
+              const xp = item.xp ?? factsOf(item)?.xp;
+              const carried = linesOf(item).map(countLine).join(', ') || l.nothing;
+              return (
+                <PictureRow
+                  key={item.key}
+                  picture={<SourcePicture of={item} images={images} portraits={props.portraits} faceOf={props.faceOf} />}
+                  name={item.count > 1 ? formatMessage(l.each, { name }) : name}
+                  detail={props.xpUsed && xp !== undefined ? `${carried}, ${formatMessage(l.xpOnly, { xp })}` : carried}
+                  onOpen={() => setOpen(item.key)}
+                  end={<Icon name="chevron-right" className="shrink-0 text-fg-secondary" />}
+                />
+              );
+            })}
+          </ul>
         )}
+      </section>
+
+      <section className="space-y-3" aria-labelledby="loot-xp">
+        <h3 id="loot-xp" className="realm-fight-heading">
+          {props.xpUsed ? l.xpAndDifficulty : l.difficulty}
+        </h3>
+        {props.xpUsed && <NumberField label={l.xpTotal} value={props.xp} onChange={(xp) => props.onChange({ xp: xp === null ? null : Math.min(XP_MAX, xp) })} min={0} max={XP_MAX} optional hint={formatMessage(l.xpTotalHint, { xp: sumXp })} className="max-w-xs" />}
         {difficulty ? (
           <Alert tone={difficulty === 'deadly' ? 'danger' : difficulty === 'high' ? 'warning' : 'info'}>
             {formatMessage(l.difficultyLine, { difficulty: l.difficulties[difficulty], xp: totalXp, low: budget.low, moderate: budget.moderate, high: budget.high, count: props.levels.length })}
             {(difficulty === 'trivial' || difficulty === 'deadly') && <span className="block text-xs">{l.difficultyOwnBand}</span>}
           </Alert>
         ) : (
-          <p className="text-xs text-fg-muted">{l.noCharacters}</p>
+          <p className="text-sm text-fg-secondary">{l.noCharacters}</p>
         )}
       </section>
+
+      {opened && (
+        <Dialog
+          open
+          title={nameOf(opened)}
+          description={opened.count > 1 ? l.eachCarries : l.carries}
+          onClose={() => setOpen(null)}
+          closeLabel={dictionary.ui.close}
+          footer={
+            <>
+              {opened.loot && factsOf(opened) && <Button onClick={() => setGroup(opened.key, { loot: undefined })}>{l.backToGear}</Button>}
+              <Button variant="primary" onClick={() => setOpen(null)}>
+                {t.factions.done}
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-5">
+            <LinesEditor dictionary={dictionary} context={context} lines={linesOf(opened)} emptyStage="random" label={formatMessage(l.addItemTo, { name: nameOf(opened) })} onChange={(next) => setGroup(opened.key, { loot: next })} />
+            {opened.source === 'npc' && <p className="text-sm text-fg-secondary">{formatMessage(l.fromInventory, { name: nameOf(opened) })}</p>}
+            {props.xpUsed && (
+              <NumberField
+                label={l.xpEach}
+                value={opened.xp ?? factsOf(opened)?.xp ?? null}
+                onChange={(xp) => setGroup(opened.key, { xp: xp === null || xp === factsOf(opened)?.xp ? undefined : Math.min(XP_MAX, xp) })}
+                min={0}
+                max={XP_MAX}
+                optional
+                className="max-w-40"
+              />
+            )}
+          </div>
+        </Dialog>
+      )}
     </div>
   );
 }
-
-const MODE_ICONS: Record<LootMode, IconName> = { auto: 'sparkles', semi: 'wand', manual: 'pencil' };
 
 /** Suggestions need the loot step, which quick encounters skip */
 const QUICK_LOOT_MODES = ['auto', 'manual'] as const;
 
 /**
- * The loot mode of one encounter (P8.3, plan 20261219_plan_ui_feedback_round.md):
- * chosen while it is created, with the explanation of the chosen mode below.
- * The generator modes are a house rule ([LEGAL-3]). Quick encounters have
- * no loot step, so they leave out the suggestions and the extra loot (`quick`).
+ * The loot mode of one encounter (P8.3, plan 20261219_plan_ui_feedback_round.md),
+ * each with a line on what it does. The generator modes are a house rule
+ * ([LEGAL-3]). Quick encounters have no loot step, so they leave out the
+ * suggestions and the extra loot (`quick`).
  */
 export function LootModeChooser({ dictionary, value, onChange, quick = false }: { dictionary: TranslationDictionary; value: LootMode; onChange: (mode: LootMode) => void; quick?: boolean }) {
   const l = dictionary.encounters.loot;
   const modes = quick ? QUICK_LOOT_MODES : LOOT_MODES;
   return (
-    <div className="space-y-3">
-      <SegmentedControl options={modes.map((mode) => ({ value: mode, label: l.modes[mode] }))} value={value} onChange={onChange} label={l.mode} />
-      <div className="realm-tile flex items-start gap-3 p-3" aria-live="polite">
-        <Icon name={MODE_ICONS[value]} className="mt-0.5 shrink-0 text-accent" />
-        <div className="min-w-0 space-y-1">
-          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-fg">
-            {l.modes[value]}
-            {value !== 'manual' && <Tag variant="gold">{dictionary.ui.houseRule}</Tag>}
-          </p>
-          <p className="text-sm text-fg-secondary">{quick && value === 'manual' ? l.quickManualHint : l.modeHints[value]}</p>
+    <div role="radiogroup" aria-label={l.mode} className="realm-surface realm-list-rule realm-picture-rows">
+      {modes.map((mode) => (
+        <div key={mode}>
+          <button type="button" role="radio" aria-checked={value === mode} className="realm-picture-rows__link realm-fight-target" onKeyDown={chooseByArrow} onClick={() => value !== mode && onChange(mode)}>
+            <span className="realm-fight-mark" aria-hidden="true">
+              <Icon name="check" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="realm-picture-rows__name">{l.modes[mode]} {mode !== 'manual' && <Tag variant="gold">{dictionary.ui.houseRule}</Tag>}</span>
+              <span className="realm-picture-rows__detail">{quick && mode === 'manual' ? l.quickManualHint : l.modeHints[mode]}</span>
+            </span>
+          </button>
         </div>
-      </div>
+      ))}
     </div>
   );
 }

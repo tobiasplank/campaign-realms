@@ -216,7 +216,7 @@ describe('keepSessionCookies', () => {
   function jar(now: Record<string, string>) {
     const set = vi.fn();
     const remove = vi.fn();
-    return { set, remove, cookies: { get: (name: string) => (now[name] === undefined ? undefined : { value: now[name] }), set, delete: remove } as unknown as AstroCookies };
+    return { set, remove, cookies: { get: (name: string) => (now[name] === undefined ? undefined : { value: now[name] }), has: () => false, set, delete: remove } as unknown as AstroCookies };
   }
 
   it('puts back only the session cookies that were removed', () => {

@@ -28,7 +28,6 @@ import { countPlayerAttention } from '../lib/campaign/players';
 import { storageNotice, type StorageNotice as StorageNoticeData } from '../lib/storage/quota';
 import { ownDocumentIds } from '../lib/documents/server';
 import { createSupabaseServerClient } from '../lib/supabase';
-import SettingsModal from '../components/settings/SettingsModal.astro';
 import { DEFAULT_CAMPAIGN_MODULES } from '../lib/campaign/modules';
 import type { Campaign, CampaignRole } from '../types/database.types';
 import type { CampaignArea } from '../lib/campaign/modules';
@@ -100,7 +99,7 @@ let mapStorage: StorageNoticeData | null = null;
 // What guests see on the invite, for the preview in the invite dialog
 let inviteCover: InviteCoverData = { src: null, crop: null, banner: null };
 // Requests for the gold crown wait only for the owner
-const crownRequests = campaign.id && hasCampaignRight(userRole, 'transfer_ownership') ? await loadOwnerCrownRequests(createSupabaseServerClient(Astro), [{ id: campaign.id, title: campaignTitle }]) : [];
+const crownRequests = campaign.id && hasCampaignRight(userRole, 'transfer_ownership') ? ((await loadOwnerCrownRequests(createSupabaseServerClient(Astro), [{ id: campaign.id, title: campaignTitle }])) ?? []) : [];
 if (campaign.id) {
   // Every page of a campaign starts by opening its keys; platform admins hold none
   if (!user?.isAdmin) (Astro.locals.early ??= []).push(campaignKeysUrl(campaign.id));
@@ -111,7 +110,7 @@ if (campaign.id) {
     isDm ? db.from('storage_usage').select('text_bytes').eq('subject_type', 'campaign').eq('subject_id', campaign.id).maybeSingle() : null,
     isDm ? db.from('campaign_map_usage').select('bytes').eq('campaign_id', campaign.id).maybeSingle() : null,
     isDm ? db.from('plan_limits').select('campaign_text_bytes, campaign_map_bytes').eq('plan', 'free').maybeSingle() : null,
-    user && !user.isAdmin ? db.from('characters').select('id, public_id, character_edits(character_id), character_play_requests(kind)').eq('campaign_id', campaign.id).eq('owner_id', user.id).eq('kind', 'pc').eq('rekey_required', false) : null,
+    user && !user.isAdmin ? db.from('characters').select('id, public_id, character_edits(character_id), character_play_requests(kind), campaign_rest_characters(taken_at, campaign_rests(status))').eq('campaign_id', campaign.id).eq('owner_id', user.id).eq('kind', 'pc').eq('rekey_required', false) : null,
     user && !user.isAdmin && !isDm && userRole !== 'guest' ? loadLedParties(db, campaign.id, user.id) : null,
   ]);
   // Without both numbers there is no notice; the page works without it
@@ -121,7 +120,7 @@ if (campaign.id) {
   if (own?.error) logApiError('campaign', 'Loading own characters failed', own.error);
   if (led?.error) logApiError('campaign', 'Loading led parties failed', led.error);
   ledParties = led?.parties ?? [];
-  ownCharacters = (own?.data ?? []).map((row) => ({ id: row.id, publicId: row.public_id, waits: Array.isArray(row.character_edits) ? row.character_edits.length > 0 : row.character_edits !== null, changes: row.character_play_requests.some(({ kind }) => kind === 'change'), rolls: row.character_play_requests.some(({ kind }) => kind === 'roll') }));
+  ownCharacters = (own?.data ?? []).map((row) => ({ id: row.id, publicId: row.public_id, waits: Array.isArray(row.character_edits) ? row.character_edits.length > 0 : row.character_edits !== null, changes: row.character_play_requests.some(({ kind }) => kind === 'change') || row.campaign_rest_characters.some((rest) => rest.taken_at === null && rest.campaign_rests.status === 'started'), rolls: row.character_play_requests.some(({ kind }) => kind === 'roll') }));
   runningSession = running;
   units = campaignUnitSystem(settings?.module_settings);
   playersEnterXp = settings !== null && countsAtOnce(parseCharacterRules(settings.character_rules), { kind: 'xp' });
@@ -189,7 +188,6 @@ const menu = { categories, isDm, current, counts: { characters: playersAttention
     <CampaignMenu {...menu} title={campaignTitle} campaign={publicId} user={user} />
 
     <!-- Account Settings Modal for Profile Dropdown -->
-    {user && <SettingsModal user={user} />}
 
     <!-- Presence: being on any campaign page counts as online for "since your last visit" -->
     {campaign.id && user && <span hidden data-campaign-presence={campaign.id} />}

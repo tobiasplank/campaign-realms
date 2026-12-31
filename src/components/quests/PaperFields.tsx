@@ -8,6 +8,8 @@
 import { useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
+import ChoiceRows from '../base/ChoiceRows';
+import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import Toggle from '../base/Toggle';
 import QuestPaperView, { type PaperContent, type PaperState } from './QuestPaper';
@@ -16,11 +18,12 @@ import { copyPortrait, uploadPortrait } from '../../lib/characters/client';
 import type { PortraitFile } from '../../lib/characters/portrait';
 import { compressImageToWebP } from '../../lib/images/compressor';
 import { fetchNpcs, openNpcSection } from '../../lib/npcs/client';
-import { QUEST_ENDINGS, QUEST_PAPERS, type QuestImage, type QuestPaper } from '../../lib/quests/quest';
+import { QUEST_PAPERS, type QuestImage, type QuestPaper } from '../../lib/quests/quest';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/quests';
+import '../../styles/campaign.css';
 
 /** Board choice: '-' handed over directly, else a board id (there is no general board) */
 export const DIRECT = '-';
@@ -32,7 +35,7 @@ export interface PaperValue {
 }
 
 const PICTURE_PRESET = { maxWidth: 1024, maxHeight: 768, quality: 0.8 };
-const PREVIEW_STATES: PaperState[] = ['open', ...QUEST_ENDINGS, 'sealed'];
+const PREVIEW_STATES = ['open', 'sealed', 'completed'] as const satisfies readonly PaperState[];
 
 interface PaperFieldsProps {
   dictionary: TranslationDictionary;
@@ -53,7 +56,7 @@ export default function PaperFields(props: PaperFieldsProps) {
   const b = dictionary.quests.boards;
   const e = b.editor;
   const labels = paperLabels(dictionary.quests);
-  const [state, setState] = useState<PaperState>('open');
+  const [state, setState] = useState<(typeof PREVIEW_STATES)[number]>('open');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [npcs, setNpcs] = useState<{ id: string; name: string; portrait: PortraitFile }[] | null>(null);
@@ -117,98 +120,65 @@ export default function PaperFields(props: PaperFieldsProps) {
     }
   };
 
-  const content = (paper: QuestPaper, previewState: PaperState): PaperContent => ({ ...props.preview, paper, state: previewState, image: value.image });
-
   return (
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="space-y-4">
-        <p className="text-2xs text-fg-muted">{e.paperHint}</p>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" role="radiogroup" aria-label={e.paper}>
-          {QUEST_PAPERS.map((paper) => (
-            <button
-              key={paper}
-              type="button"
-              role="radio"
-              aria-checked={value.paper === paper}
-              onClick={() => set({ paper })}
-              className={`overflow-hidden rounded-lg border text-left transition ${value.paper === paper ? 'border-line-gold ring-1 ring-line-gold' : 'border-line-subtle hover:border-line-gold'}`}
-            >
-              <span className="block" aria-hidden="true">
-                <span className="realm-board realm-board--mini block !rounded-none !p-0" style={{ fontSize: '0.36rem' }}>
-                  <span className="realm-board__wood flex !min-h-0 items-center justify-center !rounded-none" style={{ height: '27em' }}>
-                    <QuestPaperView id={`preview-${paper}`} content={content(paper, 'open')} labels={labels} straight />
-                  </span>
-                </span>
-              </span>
-              <span className="block p-2">
-                <b className="block font-serif text-sm text-heading">{b.papers[paper]}</b>
-                <span className="text-2xs text-fg-muted">{b.paperHints[paper]}</span>
-              </span>
-            </button>
-          ))}
+    <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
+      <div className="min-w-0 space-y-3">
+        <h2 className="realm-section-title">{e.preview}</h2>
+        <SegmentedControl label={e.previewState} value={state} onChange={setState} options={PREVIEW_STATES.map((entry) => ({ value: entry, label: e.previewStates[entry] }))} />
+        <div className="realm-board realm-board--single">
+          <QuestPaperView id="preview" content={{ ...props.preview, paper: value.paper, state, image: value.image }} labels={labels} />
+        </div>
+      </div>
+
+      <div className="min-w-0 space-y-6">
+        <div className="space-y-2">
+          <SelectField label={e.paper} value={value.paper} onChange={(paper) => set({ paper })} options={QUEST_PAPERS.map((paper) => ({ value: paper, label: b.papers[paper] }))} />
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-2">
-            <SelectField
-              label={e.board}
-              value={value.board}
-              onChange={(board) => set({ board })}
-              options={[...props.boards.map((board) => ({ value: board.id, label: board.name })), { value: DIRECT, label: e.direct }]}
-              hint={value.board === DIRECT ? e.directHint : undefined}
-            />
-            {props.boards.length === 0 && <p className="text-2xs text-fg-muted">{e.noBoardYet}</p>}
-            {props.onNewBoard && (
-              <Button type="button" variant="secondary" size="sm" icon="plus" onClick={props.onNewBoard}>
-                {e.newBoard}
+        <div className="space-y-1">
+          <p className="realm-field-label">{e.image}</p>
+          {error && <Alert tone="danger">{error}</Alert>}
+          <div className="flex flex-wrap items-center gap-x-6">
+            <input ref={input} type="file" accept="image/*" className="sr-only" tabIndex={-1} onChange={(event) => void upload(event.target.files?.[0])} aria-label={e.upload} />
+            <Button type="button" variant="ghost" icon="upload" onClick={() => input.current?.click()} busy={busy}>
+              {e.upload}
+            </Button>
+            <Button type="button" variant="ghost" icon="user" onClick={() => void loadNpcs()} disabled={busy}>
+              {e.fromNpc}
+            </Button>
+            {value.image && (
+              <Button type="button" variant="danger" onClick={() => set({ image: null })} disabled={busy}>
+                {e.removeImage}
               </Button>
             )}
           </div>
-          <div className="space-y-2">
-            <p className="text-xs font-medium text-fg-secondary">{e.image}</p>
-            {error && <Alert tone="danger">{error}</Alert>}
-            <div className="flex flex-wrap items-center gap-2">
-              <input ref={input} type="file" accept="image/*" className="sr-only" tabIndex={-1} onChange={(event) => void upload(event.target.files?.[0])} aria-label={e.upload} />
-              <Button type="button" variant="secondary" size="sm" icon="upload" onClick={() => input.current?.click()} busy={busy}>
-                {e.upload}
-              </Button>
-              <Button type="button" variant="ghost" size="sm" icon="user" onClick={() => void loadNpcs()} disabled={busy}>
-                {e.fromNpc}
-              </Button>
-              {value.image && (
-                <Button type="button" variant="ghost" size="sm" icon="trash" onClick={() => set({ image: null })} disabled={busy}>
-                  {e.removeImage}
+          {npcs &&
+            (npcs.length === 0 ? (
+              <p className="text-2xs text-fg-muted">{e.noNpcs}</p>
+            ) : (
+              <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
+                <SelectField label={e.pickNpc} value={npc} onChange={setNpc} options={npcs.map((entry) => ({ value: entry.id, label: entry.name }))} />
+                <Button type="button" variant="ghost" onClick={() => void takeNpc()} busy={busy}>
+                  {e.takeNpc}
                 </Button>
-              )}
-            </div>
-            {npcs &&
-              (npcs.length === 0 ? (
-                <p className="text-2xs text-fg-muted">{e.noNpcs}</p>
-              ) : (
-                <div className="flex flex-wrap items-end gap-2">
-                  <SelectField label={e.pickNpc} value={npc} onChange={setNpc} options={npcs.map((entry) => ({ value: entry.id, label: entry.name }))} />
-                  <Button type="button" variant="primary" size="sm" onClick={() => void takeNpc()} busy={busy}>
-                    {e.fromNpc}
-                  </Button>
-                </div>
-              ))}
-            {!value.image && !npcs && <p className="text-2xs text-fg-muted">{e.imageNone}</p>}
-          </div>
+              </div>
+            ))}
+          {value.image && <Toggle label={e.ink} description={e.inkHint} checked={value.image.ink} onChange={(ink) => value.image && set({ image: { ...value.image, ink } })} className="pt-2" />}
         </div>
-        {value.image && (
-          <Toggle label={e.ink} description={e.inkHint} checked={value.image.ink} onChange={(ink) => value.image && set({ image: { ...value.image, ink } })} />
-        )}
-      </div>
 
-      <div className="space-y-3">
-        <p className="font-serif text-sm font-bold text-heading">{e.preview}</p>
-        <div className="realm-board">
-          <div className="realm-board__wood flex items-center justify-center py-8" style={{ minHeight: '26em' }}>
-            <QuestPaperView id="preview" content={content(value.paper, state)} labels={labels} />
-          </div>
+        <div className="space-y-1">
+          <ChoiceRows
+            label={e.board}
+            value={value.board}
+            onChange={(board) => set({ board })}
+            options={[...props.boards.map((board) => ({ value: board.id, label: board.name })), { value: DIRECT, label: e.direct, detail: e.directHint }]}
+          />
+          {props.onNewBoard && (
+            <Button type="button" variant="ghost" icon="plus" onClick={props.onNewBoard}>
+              {e.newBoard}
+            </Button>
+          )}
         </div>
-        <SelectField label={e.previewState} value={state} onChange={setState} options={PREVIEW_STATES.map((entry) => ({ value: entry, label: entry === 'open' || entry === 'sealed' ? b.states[entry] : labels.endings[entry] }))} />
-        <p className="text-2xs text-fg-muted">{e.previewHint}</p>
       </div>
     </div>
   );

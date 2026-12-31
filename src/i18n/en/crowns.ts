@@ -20,7 +20,7 @@ export const texts = {
       noneHint: "Without a silver crown, any DM can ask for the gold one once the owner hasn't been here for {days} days.",
       give: "Give",
       change: "Change",
-      takeBack: "Take back",
+      takeBack: "Take back the silver crown",
       noDms: "There is no other DM yet. The crowns can only go to a DM.",
     },
     you: "You",
@@ -101,7 +101,7 @@ export const texts = {
       reason: "You haven't been here for {days} days. {requester} would like to carry on your campaign \"{campaign}\" as its owner.",
       answer: "If you want to stay the owner, sign in by {date} and refuse. Otherwise the crown goes to {requester}, and you stay a DM.",
       button: "Go to the campaign",
-      footer: "You get this email because you own this campaign on CampaignRealms.",
+      footer: "You get this email because you own this campaign on Campaign Realms.",
     },
   },
   roles: {

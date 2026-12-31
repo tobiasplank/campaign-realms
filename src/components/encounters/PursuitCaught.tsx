@@ -13,7 +13,6 @@ import { huntersOf, pursuitStanding, trackDecided } from '../../lib/encounters/p
 import type { FightReader } from '../../lib/encounters/reader';
 import type { Say } from '../../lib/ui/address';
 import { formatMessage } from '../../lib/ui/format';
-import Icon from '../base/Icon';
 import EndPicture from './EndPicture';
 import { useChains } from './useChains';
 import styles from '../../styles/fight.late.css?url';
@@ -42,11 +41,10 @@ export default function PursuitCaught({ dictionary, lang, state, caught, you, sa
   const fleeing = new Set(trackDecided(state) ? [] : (state.track?.pursuits ?? []).flatMap((pursuit) => pursuitStanding(state, pursuit)?.quarry.map(({ runner }) => runner.pid) ?? []));
   const names = state.combatants.filter((item) => fleeing.has(item.pid)).map((item) => item.name);
   return (
-    <section className="realm-chase-caught overflow-hidden rounded-xl border border-line-gold bg-surface md:flex md:items-center" role="status">
-      {chains && <EndPicture id="event-caught" className="md:w-1/2 md:max-w-md" />}
-      <div className="min-w-0 flex-1 space-y-1 p-4">
-        <h3 className="flex items-center gap-2 font-serif text-xl font-semibold text-heading">
-          <Icon name="lock" className="shrink-0 text-gold" />
+    <section className="realm-chase-caught" role="status">
+      {chains && <EndPicture id="event-caught" className="realm-painted-picture" />}
+      <div className="min-w-0 space-y-1">
+        <h3 className="realm-fight-heading realm-fight-heading--action">
           {say(one ? t.one : t.other, { names: caught.map((item) => item.pid) })}
         </h3>
         <p className="text-sm text-fg-secondary">{forYou ? t.waits : t.waitsOther}</p>

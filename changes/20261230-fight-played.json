@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "encounters": "minor",
+    "inventory": "patch",
+    "maps": "patch"
+  },
+  "summary": "Players see at the end of a fight what they were given, and turns, dying characters and escapes read right in a running fight"
+}

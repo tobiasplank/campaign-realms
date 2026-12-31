@@ -25,6 +25,8 @@ export interface DrawingSettings {
   cell: MapPayload['cell'];
   /** Place of the world register it shows; a finished map keeps that itself (marksStore.ts) */
   placeId?: string;
+  /** Folder its finished map goes into; that keeps its own afterwards */
+  folder?: string;
   /** What the finished map was painted from: its pixels for one cell, a digest of what is seen on it, and where its places stood when drawing and map last agreed (places.ts) */
   finished?: { pixels: number; digest: string; places?: PlaceSpot[] };
   /** Lines at whole cells */
@@ -36,7 +38,7 @@ export interface StampedSettings extends DrawingSettings {
   writer: string;
 }
 
-const FIELDS = ['title', 'x', 'y', 'width', 'height', 'ground', 'cell', 'grid', 'placeId', 'finished', 'step', 'writer'] as const;
+const FIELDS = ['title', 'x', 'y', 'width', 'height', 'ground', 'cell', 'grid', 'placeId', 'folder', 'finished', 'step', 'writer'] as const;
 
 function parseCell(value: unknown): DrawingSettings['cell'] {
   const raw = objectWith(value, ['value', 'unit']);
@@ -77,11 +79,12 @@ export function parseSettings(value: unknown): StampedSettings | null {
   if (!isInt(raw.x, -CELLS_MAX, CELLS_MAX) || !isInt(raw.y, -CELLS_MAX, CELLS_MAX) || !isInt(raw.width, 1, CELLS_MAX) || !isInt(raw.height, 1, CELLS_MAX)) return null;
   if (!isInt(raw.step, 1, STEP_MAX) || !isWriter(raw.writer)) return null;
   if (raw.placeId !== undefined && !isUuid(raw.placeId)) return null;
+  if (raw.folder !== undefined && !isText(raw.folder, MAP_LIMITS.folder)) return null;
   const finished = raw.finished === undefined ? undefined : parseFinished(raw.finished);
   if (finished === null) return null;
   const [cell, grid] = [parseCell(raw.cell), parseGrid(raw.grid)];
   if ((cell === null && raw.cell !== null) || (grid === null && raw.grid !== null)) return null;
-  return { title: raw.title.trim(), x: raw.x, y: raw.y, width: raw.width, height: raw.height, ground: raw.ground, cell, grid, ...(raw.placeId ? { placeId: raw.placeId.toLowerCase() } : {}), ...(finished ? { finished } : {}), step: raw.step, writer: raw.writer };
+  return { title: raw.title.trim(), x: raw.x, y: raw.y, width: raw.width, height: raw.height, ground: raw.ground, cell, grid, ...(raw.placeId ? { placeId: raw.placeId.toLowerCase() } : {}), ...(raw.folder?.trim() ? { folder: raw.folder.trim() } : {}), ...(finished ? { finished } : {}), step: raw.step, writer: raw.writer };
 }
 
 /** Changed settings with the next counter, checked like received ones */

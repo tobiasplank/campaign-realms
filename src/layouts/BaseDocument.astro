@@ -14,6 +14,8 @@
  * - Shows the seal in the tab in the wax of the theme (src/lib/brand/seal.ts).
  * - The theme `own` gets its colors in a style of the page, computed from
  *   the member's three colors (src/lib/themeColors.ts).
+ * - A shared link shows the same picture and words for every page
+ *   (public/share-<language>.jpg), so it never names a campaign or a member.
  * - Asks for the heading font and the page's first data
  *   (`Astro.locals.early`, src/lib/api/early.ts) before anything else.
  */
@@ -28,6 +30,8 @@ import textFont from '@fontsource/alegreya-sans/files/alegreya-sans-latin-500-no
 import garamondFont from '@fontsource-variable/eb-garamond/files/eb-garamond-latin-wght-normal.woff2?url';
 import interFont from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
 import { APPEARANCE_COOKIE_MAX_AGE, APPEARANCE_FIELDS, LEGACY_THEMES, THEMES, appearanceToAttributes, resolveAppearance, type AppearanceKey } from '../lib/appearance';
+import { CLOSED_AFTER_MS, LAST_OPEN_KEY } from '../lib/auth/closedBrowser';
+import { endsWithBrowser } from '../lib/auth/staySignedIn';
 import { ownThemeCss, themeColors } from '../lib/themeColors';
 import { ownTabIcon } from '../lib/brand/colors';
 import { CLIENT_HEADER } from '../lib/versions/client';
@@ -50,6 +54,7 @@ interface Props {
 }
 
 const { title, lang = Astro.locals.locale || 'en', htmlClass, bodyClass, units } = Astro.props;
+const { t } = Astro.locals;
 const stored = Astro.locals.user?.preferences.appearance ?? {};
 const appearance = resolveAppearance(Astro.cookies, stored);
 const appearanceAttributes = appearanceToAttributes(appearance);
@@ -70,10 +75,13 @@ const tabIconThemes = THEMES.filter((theme) => theme !== 'own');
 const legacyThemes = LEGACY_THEMES;
 const pageVersion = ownVersion();
 const clientHeader = CLIENT_HEADER;
+const signIn = Astro.locals.user ? endsWithBrowser(Astro.locals.assurance?.use) : undefined;
+const lastOpenKey = LAST_OPEN_KEY;
+const closedAfter = CLOSED_AFTER_MS;
 ---
 
 <!doctype html>
-<html lang={lang} class={htmlClass} data-units={units} data-account={Astro.locals.user?.id} {...appearanceAttributes}>
+<html lang={lang} class={htmlClass} data-units={units} data-account={Astro.locals.user?.id} data-stays={Astro.locals.assurance?.use?.stays ? '' : undefined} data-sign-in={signIn} {...appearanceAttributes}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -83,6 +91,14 @@ const clientHeader = CLIENT_HEADER;
     <link rel="manifest" href="/app.webmanifest" />
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={t('nav.brand')} />
+    <meta property="og:title" content={`${t('nav.brand')} · ${t('home.tagline')}`} />
+    <meta property="og:description" content={t('home.shared')} />
+    <meta property="og:image" content={new URL(`/share-${lang}.jpg`, Astro.url.origin).href} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
     {firstFonts.map((href) => <link rel="preload" as="font" type="font/woff2" href={href} crossorigin />)}
     {early.length > 0 && (
       <script is:inline define:vars={{ early, pageVersion, clientHeader }}>
@@ -94,6 +110,22 @@ const clientHeader = CLIENT_HEADER;
             // eslint-disable-next-line no-restricted-syntax -- runs before the modules; `apiFetch` hands the answer on
             answer: fetch(url, { headers: { Accept: 'application/json', [clientHeader]: pageVersion } }).catch(() => null),
           };
+        }
+      </script>
+    )}
+    {signIn && (
+      <script is:inline define:vars={{ signIn, lastOpenKey, closedAfter }}>
+        // Nothing shows while the page asks whether the browser was closed (src/lib/auth/closedBrowser.ts)
+        try {
+          const last = JSON.parse(localStorage.getItem(lastOpenKey));
+          if (last && last.of === signIn && Date.now() - last.at > closedAfter) {
+            const style = document.documentElement.style;
+            style.visibility = 'hidden';
+            // Should its scripts never come
+            setTimeout(() => (style.visibility = ''), 10_000);
+          }
+        } catch {
+          // Storage unavailable: nothing to ask
         }
       </script>
     )}
@@ -162,10 +194,15 @@ const clientHeader = CLIENT_HEADER;
     <script>
       // Page names for "Back to ..." links on the next page (src/lib/ui/backTarget.ts)
       import { rememberPageName } from '../lib/ui/backTarget';
+      import { watchClosedBrowser } from '../lib/auth/closedBrowser';
+      import { answerNewTabs } from '../lib/crypto/tabSecret';
       import { watchPageUse } from '../lib/ui/unlockStep';
       rememberPageName();
+      void watchClosedBrowser(document.documentElement.dataset.signIn);
       // Work on this page keeps it from leaving for the unlock step
       watchPageUse();
+      // A new tab may need what only the open ones hold
+      answerNewTabs();
     </script>
   </body>
 </html>

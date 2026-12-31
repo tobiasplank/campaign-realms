@@ -5,11 +5,10 @@
  * moves aside) or --corner (top right). On surfaces that open their
  * details as a whole it is only a marker (`marker`) that lights up while the
  * surface is hovered; otherwise it lights up only when hovered itself, so
- * the reader sees where a click shows the details. Styled in global.css.
+ * the reader sees where a click shows the details.
  */
 import Icon from '../../base/Icon';
 import '../../../styles/play.css';
-import '../../../styles/sheet.css';
 
 export function InfoMarker({ className }: { className?: string }) {
   return (

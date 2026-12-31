@@ -5,7 +5,7 @@ export const texts: typeof english = {
   planning: {
     pageTitle: "Planung",
     title: "Session-Planung",
-    intro: "Bereite Sessions in Ordnern vor: Szenen, Encounters, NPC-Auftritte, Orte und Notizen, deren Abschnitte aufeinander verweisen. Nur DM-Rollen sehen die Planung.",
+    intro: "Bereite Sessions in Ordnern vor: Szenen, Encounters, NPC-Auftritte, Orte und Notizen, deren Abschnitte aufeinander verweisen. Nur DMs sehen die Planung.",
     loading: "Planung wird geöffnet...",
     loadFailed: "Die Planung konnte nicht geöffnet werden.",
     foldersLabel: "Planungsordner",
@@ -31,7 +31,7 @@ export const texts: typeof english = {
     searchHits: "Passende Einträge: {count}",
     emptyPage: {
       title: "Noch nichts geplant",
-      text: "Sammle hier Szenen, Orte und Ideen für die nächste Session. Nur DM-Rollen sehen sie.",
+      text: "Sammle hier Szenen, Orte und Ideen für die nächste Session. Nur DMs sehen sie.",
       action: "Ersten Ordner anlegen",
     },
     emptyFolder: "Dieser Ordner hat noch keine Einträge.",

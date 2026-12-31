@@ -4,6 +4,7 @@
  */
 import { useState } from 'react';
 import Button from '../base/Button';
+import Checkbox from '../base/Checkbox';
 import Icon from '../base/Icon';
 import NumberStepper from '../base/NumberStepper';
 import SegmentedControl from '../base/SegmentedControl';
@@ -19,6 +20,7 @@ import { hexStrength } from '../../lib/maps/view/gridLines';
 import { formatMessage } from '../../lib/ui/format';
 import Slider from './draw/Slider';
 import LengthFields from './LengthFields';
+import { MapPanel } from './MapPage';
 import type { useGridSettings } from './useGridSettings';
 
 const STRENGTHS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100] as const;
@@ -31,8 +33,6 @@ export default function GridPanel({ lang, drawn, fogged, zoom, settings, busy, o
   const { grid, cell, tool, ready } = settings;
   const squares = grid?.shape === 'square';
   const listed = cell ? CELL_LENGTHS.findIndex((length) => sameCell(length, cell)) : -1;
-  /** The far end lies where the panel stands: it moves to the other side */
-  const farRight = tool?.kind === 'end' && tool.from.x > tool.base.originX;
   /** The DM types the length of a cell */
   const [typing, setTyping] = useState(false);
   const own = typing || (cell !== null && listed < 0);
@@ -46,16 +46,10 @@ export default function GridPanel({ lang, drawn, fogged, zoom, settings, busy, o
     </div>
   );
   return (
-    <section className="realm-map-grid-panel realm-map-panel" aria-label={t.title} data-map-panel="" data-left={farRight ? '' : undefined}>
-      <header className="flex items-center justify-between gap-2">
-        <h3 className="font-serif text-base font-bold text-heading">{tool ? (tool.kind === 'known' ? t.known : t.fitTitle) : t.title}</h3>
-        <Button variant="ghost" size="sm" aria-label={t.close} title={t.close} onClick={onClose}>
-          <Icon name="close" />
-        </Button>
-      </header>
+    <MapPanel title={tool ? (tool.kind === 'known' ? t.known : t.fitTitle) : t.title} closeLabel={t.close} onClose={onClose} id={tool?.kind ?? 'grid'}>
       {tooFar && (
-        <p className="mb-3 flex items-center gap-2 text-sm text-fg-secondary" role="status">
-          <Icon name="search" className="text-gold" />
+        <p className="flex items-center gap-2 text-sm text-fg-secondary" role="status">
+          <Icon name="search" className="shrink-0" />
           {t.zoomIn}
         </p>
       )}
@@ -70,19 +64,19 @@ export default function GridPanel({ lang, drawn, fogged, zoom, settings, busy, o
             </>
           )}
           {tool.kind === 'known' && <LengthFields lang={lang} label={t.distance} value={tool.length} onChange={(length) => settings.setTool({ ...tool, length })} />}
-          <p className="text-xs text-fg-muted" role="status">
+          <p className="text-xs text-fg-secondary" role="status">
             {tool.kind === 'known' ? (ready && cell ? formatMessage(t.knownCell, { length: formatLength(1, cell, lang, 2) }) : t.knownHint) : tool.kind === 'end' ? (ready ? t.endHint : t.endFar) : ready ? (squares ? t.fitHint : t.fitHintHexes) : t.fitNone}
           </p>
           {tool.kind === 'fit' && (
-            <Button variant="secondary" size="sm" icon="crosshair" fullWidth disabled={!ready} onClick={settings.startEnd}>
+            <Button variant="ghost" icon="crosshair" disabled={!ready} onClick={settings.startEnd}>
               {t.end}
             </Button>
           )}
           <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="ghost" size="sm" onClick={settings.dropTool}>
+            <Button variant="ghost" onClick={settings.dropTool}>
               {t.cancel}
             </Button>
-            <Button variant="primary" size="sm" disabled={!ready} onClick={settings.keepTool}>
+            <Button variant="primary" disabled={!ready} onClick={settings.keepTool}>
               {t.fitDone}
             </Button>
           </div>
@@ -116,7 +110,7 @@ export default function GridPanel({ lang, drawn, fogged, zoom, settings, busy, o
                       ]}
                     />
                   )}
-                  <Button variant="secondary" size="sm" icon="crosshair" fullWidth onClick={settings.startFit}>
+                  <Button variant="ghost" icon="crosshair" onClick={settings.startFit}>
                     {t.fit}
                   </Button>
                   <SelectField
@@ -129,31 +123,33 @@ export default function GridPanel({ lang, drawn, fogged, zoom, settings, busy, o
                     }}
                   />
                   {own && <LengthFields lang={lang} label={t.length} value={cell} required onChange={(length) => (setTyping(true), settings.setCell(length))} />}
-                  <Button variant="secondary" size="sm" icon={mapIcon('ruler')} fullWidth onClick={() => (setTyping(false), settings.startKnown())}>
+                  <Button variant="ghost" icon={mapIcon('ruler')} onClick={() => (setTyping(false), settings.startKnown())}>
                     {t.known}
                   </Button>
                 </>
               )}
               <div>
-                <p className="mb-1.5 text-sm font-semibold text-fg-secondary">{t.lines}</p>
+                <p className="mb-1.5 text-sm font-semibold text-fg">{t.lines}</p>
                 <SegmentedControl label={t.lines} value={grid.color} onChange={(color) => settings.change({ color })} options={GRID_COLORS.map((color) => ({ value: color, label: t[color] }))} />
               </div>
               <Slider label={t.strength} steps={STRENGTHS} value={grid.opacity} text={(percent) => formatMessage(t.percent, { percent })} onChange={(opacity) => settings.change({ opacity })} />
-              <Toggle label={t.dashed} checked={grid.dashed === true} onChange={(on) => settings.change({ dashed: on || undefined })} />
-              {squares && <Toggle label={t.exact} description={t.exactHint} checked={grid.exact === true} onChange={(on) => settings.change({ exact: on || undefined })} />}
-              <Toggle label={t.shown} description={fogged ? t.shownHintFog : t.shownHint} checked={grid.shown} onChange={(shown) => settings.change({ shown })} />
+              <div className="realm-surface space-y-3 px-4 py-3">
+                <Checkbox label={t.dashed} checked={grid.dashed === true} onChange={(on) => settings.change({ dashed: on || undefined })} />
+                {squares && <Toggle label={t.exact} description={t.exactHint} checked={grid.exact === true} onChange={(on) => settings.change({ exact: on || undefined })} />}
+                <Toggle label={t.shown} description={fogged ? t.shownHintFog : t.shownHint} checked={grid.shown} onChange={(shown) => settings.change({ shown })} />
+              </div>
             </>
           )}
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" size="sm" onClick={onClose}>
+            <Button variant="ghost" onClick={onClose}>
               {t.cancel}
             </Button>
-            <Button variant="primary" size="sm" busy={busy} disabled={lengthMissing} onClick={onSave}>
+            <Button variant="primary" busy={busy} disabled={lengthMissing} onClick={onSave}>
               {t.save}
             </Button>
           </div>
         </div>
       )}
-    </section>
+    </MapPanel>
   );
 }

@@ -1,0 +1,14 @@
+---
+/** Connects an authenticator app, the first one or another in its place */
+import SettingsLayout from '../../layouts/SettingsLayout.astro';
+import AppSetup from '../../components/settings/AppSetup';
+import { getTranslations } from '../../i18n';
+import { codeChoiceTexts } from '../../lib/auth/codeChoiceTexts';
+const { t, locale, user } = Astro.locals;
+if (!user) return Astro.redirect('/login?redirect=/settings/app');
+const texts = getTranslations(locale);
+---
+
+<SettingsLayout area="signIn" title={t(user.mfaEnabled ? 'settings.app.replaceTitle' : 'settings.app.title')} intro={t(user.mfaEnabled ? 'settings.app.replaceIntro' : 'settings.app.intro')}>
+  <AppSetup client:load lang={locale} labels={texts.auth.codeChoice} {...codeChoiceTexts(texts)} />
+</SettingsLayout>

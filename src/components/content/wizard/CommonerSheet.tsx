@@ -1,6 +1,9 @@
 /** The sheet of a commoner with class levels, whole in its step or `brief` in the preview column (commonerBuild.tsx) */
 import type { ComponentProps } from 'react';
 import CharacterSheetView, { AbilityGrid, CombatStats } from '../../character/CharacterSheetView';
+import styles from '../../../styles/sheet.late.css?url';
+
+export { styles };
 
 type SheetProps = Pick<ComponentProps<typeof CharacterSheetView>, 'sheet' | 'content' | 'labels' | 'dictionary'>;
 

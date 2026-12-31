@@ -3,62 +3,116 @@
    it. Never import it any other way. */
 @import "./releases.css";
 
-/* "What's new" (WhatsNew.tsx): slide dots with a 24px touch target */
+/* "What's new" (WhatsNewDialog.tsx): its name stands small and golden above the title of the slide */
+.realm-dialog:has(.realm-whats-new) header > div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.realm-dialog:has(.realm-whats-new) header p {
+  color: var(--realm-lamp);
+  font-weight: 700;
+}
+
+/* The picture leaves room for the words below it */
+.realm-whats-new__slide img {
+  max-height: 38dvh;
+}
+
+/* Paintings stay whole */
+.realm-whats-new__slide picture img {
+  width: auto;
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+/* Screenshots say most at their top */
+.realm-whats-new__slide .realm-note-picture > img {
+  object-fit: cover;
+  object-position: top;
+}
+
+.realm-whats-new__foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  width: 100%;
+}
+
+.realm-whats-new__next {
+  width: 100%;
+  max-width: 20rem;
+}
+
+/* On phones the main button stands above the way back */
+.realm-whats-new__back {
+  order: 3;
+}
+
+.realm-whats-new__dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
 .realm-whats-new__dot {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 9999px;
+  min-width: 2.25rem;
+  height: 2.75rem;
+  cursor: pointer;
 }
 
 .realm-whats-new__dot::before {
   content: "";
   width: 0.625rem;
   height: 0.625rem;
-  border: 1px solid var(--realm-border-control);
   border-radius: 9999px;
-  transition: background-color 150ms ease, transform 150ms ease;
+  background-color: var(--realm-ink-soft);
 }
 
 .realm-whats-new__dot[aria-current="step"]::before {
-  border-color: var(--realm-border-accent-strong);
-  background-color: var(--realm-border-accent-strong);
-  transform: scale(1.2);
+  width: 1.625rem;
+  background-color: var(--realm-lamp);
 }
 
 .realm-whats-new__dot:focus-visible {
-  outline: none;
-  box-shadow: var(--realm-focus-ring);
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: -4px;
+  border-radius: 0.5rem;
 }
 
-.realm-whats-new__media {
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  border-radius: 0.75rem;
-  background-color: var(--realm-bg-sunken);
+@media (min-width: 40rem) {
+  .realm-whats-new__foot {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 1rem;
+  }
+
+  .realm-whats-new__back {
+    order: 0;
+    justify-self: start;
+  }
+
+  .realm-whats-new__dots {
+    grid-column: 2;
+  }
+
+  .realm-whats-new__next {
+    grid-column: 3;
+    justify-self: end;
+    width: auto;
+  }
 }
 
-.realm-whats-new__media picture,
-.realm-whats-new__media img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
+@media (forced-colors: active) {
+  .realm-whats-new__dot::before {
+    background-color: ButtonText;
+  }
 
-.realm-whats-new__media[data-fit="contain"] {
-  background-color: transparent;
-}
-
-/* The drawing keeps its 4:3 shape, so its brush edge runs out on every side */
-.realm-whats-new__media[data-fit="contain"] picture {
-  width: auto;
-  aspect-ratio: 4 / 3;
-  margin-inline: auto;
-}
-
-.realm-whats-new__media[data-fit="contain"] img {
-  object-fit: contain;
+  .realm-whats-new__dot[aria-current="step"]::before {
+    background-color: Highlight;
+  }
 }

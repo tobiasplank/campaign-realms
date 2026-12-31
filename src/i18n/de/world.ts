@@ -64,7 +64,7 @@ export const texts: typeof english = {
     visibilityParty: "Alle Mitglieder",
     visibilityGm: "Nur DMs",
     failed: "Der Ort konnte nicht angelegt werden.",
-    forbidden: "Nur DM-Rollen dürfen Orte anlegen.",
+    forbidden: "Nur DMs dürfen Orte anlegen.",
     close: "Schließen",
     noSummary: "Noch keine Beschreibung.",
     page: {
@@ -171,6 +171,8 @@ export const texts: typeof english = {
     monthFallback: "Monat {number}",
     days: "Tage",
     addMonth: "Monat hinzufügen",
+    outsideWeek: "Zählt nicht zur Woche",
+    outsideWeekHint: "Für Festtage zwischen zwei Monaten: Sie haben keinen Wochentag, und danach geht die Woche weiter, wo sie aufgehört hat.",
     weekdays: "Wochentage",
     weekdaysHint: "Leer lassen für einen Kalender ohne Wochen.",
     weekdayName: "Wochentag {number}",
@@ -192,10 +194,10 @@ export const texts: typeof english = {
     saveFailed: "Der Kalender konnte nicht gespeichert werden.",
     namesRequired: "Jeder Monat und jeder Wochentag braucht einen Namen.",
     invalid: "Der Kalender ist ungültig. Prüfe die Tage und das Datum.",
-    useCurrent: "Aktuelles Datum übernehmen",
     formats: {
       withWeekday: "{weekday}, {day}. {month} {year}",
       withoutWeekday: "{day}. {month} {year}",
+      dayMonth: "{day}. {month}",
     },
   },
 };

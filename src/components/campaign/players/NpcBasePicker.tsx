@@ -12,7 +12,7 @@ import PictureRow from '../../base/PictureRow';
 import SearchField from '../../base/SearchField';
 import PortraitImage from '../../character/PortraitImage';
 import { formatChallengeRating } from '../../content/statBlockLines';
-import { searchable } from '../../content/workspace';
+import { searchable } from '../../../lib/ui/searchable';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/npcs';

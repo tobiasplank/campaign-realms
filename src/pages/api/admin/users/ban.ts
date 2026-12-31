@@ -3,6 +3,7 @@
  * the audit log.
  */
 import type { APIRoute } from 'astro';
+import { forgetTrust } from '../../../../lib/auth/trustedDevices';
 import { adminRequest, BAN_FOREVER } from '../../../../lib/auth/admin';
 import { logAdminAction, getClientIp } from '../../../../lib/audit';
 import { errorCode } from '../../../../lib/api/errors';
@@ -98,6 +99,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     // also stops renewing the account's sessions, and open live streams end now
     const { error: authError } = await db.auth.admin.updateUserById(targetUserId, { ban_duration: BAN_FOREVER });
     if (authError) console.error('[Admin Ban] Ending the sessions failed:', errorCode(authError));
+    await forgetTrust(targetUserId);
     closeStreamsOf(targetUserId);
 
     // Audit log

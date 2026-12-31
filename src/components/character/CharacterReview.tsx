@@ -90,6 +90,7 @@ import '../../styles/sheet.css';
 // Loaded when they are shown (fix plan S8); most sheets have no open points
 const ReviewWindow = later(() => import('./ReviewWindow'));
 // DM roles only; both ask the server first, so nothing on the page waits for them
+const RestUntaken = later(() => import('../rests/RestUntaken'));
 const EditWaiting = later(() => import('./EditWaiting'));
 const ProposalNotice = later(() => import('./ProposalNotice'));
 const AssignCompanion = later(() => import('./AssignCompanion'), { spinner: true });
@@ -477,13 +478,16 @@ function Review({
 
       {message && !reviewing && <Alert tone={message.tone}>{message.text}</Alert>}
       {(opened.card.ok ? opened.card.rollback : false) || (opened.sheet.ok && opened.sheet.rollback) ? (
-        <Alert tone="warning">{dictionary.characters.card.rollback}</Alert>
+        <Alert tone="warning" title={dictionary.characters.card.rollbackTitle}>
+          {dictionary.characters.card.rollbackReview}
+        </Alert>
       ) : null}
       {/* A damaged sheet is named where it would stand */}
       {[opened.card, opened.story].some((section) => !section.ok && section.reason === 'damaged') && (
         <Alert tone="danger">{dictionary.characters.card.damaged}</Alert>
       )}
 
+      {playable && <RestUntaken lang={lang} campaignId={record.campaignId} characterId={record.id} />}
       {isDm && <EditWaiting campaignId={record.campaignId} characterId={record.id} ownerName={ownerName} userId={identity.userId} dictionary={dictionary} />}
       {isDm && (
         <ProposalNotice campaignId={record.campaignId} characterId={record.id} identity={identity} build={sheetValue?.build ?? null} content={content} labels={labels} dictionary={dictionary} lang={lang} />

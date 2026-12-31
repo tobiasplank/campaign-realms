@@ -2,6 +2,7 @@
 export const texts = {
   mapFog: {
     page: {
+      title: "Fog on “{title}”",
       back: "Back to the map",
       loading: "Opening the fog...",
       loadFailed: "The fog could not be loaded. Reload the page to try again.",
@@ -51,8 +52,8 @@ export const texts = {
       coverHint: "What a player has already seen can't be taken back: their browser may have kept the picture.",
       several: "Clear is what every party sees.",
       asPlayers: "As the players see it",
+      asDm: "Back to the tools",
       nothingYet: "{name} sees nothing of this map yet, not even its title.",
-      everyoneChoose: "Choose one party to see the map as its players do.",
     },
     form: {
       onTitle: "Put fog on the map",
@@ -69,6 +70,7 @@ export const texts = {
       save: "Save",
       saved: "Saved. Players see it in a moment.",
       liftTitle: "Lift the fog",
+      keep: "Keep the fog",
       liftText: "The fog of all parties is deleted, with everything you uncovered. This can't be undone.",
       liftFor: "Who sees the whole map then",
       liftDone: "The fog is lifted.",

@@ -4,7 +4,7 @@
  * documentation/20261223_audit_2a_fixplan.md, S9): how they are recorded,
  * settled, corrected and taken back. Changes the fold it is given.
  */
-import { attackTotal, damageTotal, isCritical, naturalOf, outcomeAmount, parseDamage, rolledTotal, type AttackOutcome, type PublicEvent, type RolledDice } from './events';
+import { attackTotal, damageTotal, isCritical, naturalOf, outcomeAmount, parseDamage, rolledTotal, type AttackOutcome, type PublicEvent, type RerollEvent, type RolledDice } from './events';
 import { applyCourse } from './foldCombatants';
 import { changeCreatureHp, damaged, find, findEver, ownedBy, retract, setCondition, startConcentration, type Fold } from './fold';
 import { answerGrab, applyBreak, applyGrab, grabOwed, release, withdrawGrab } from './foldGrabs';
@@ -64,10 +64,10 @@ export function applyAction(fold: Fold, event: PublicEvent, seq: number, authorI
       if (record.kind === 'save') {
         const save = record.save!;
         const old = save.natural!;
-        (record.rerolls ??= []).push({ pid: event.pid, old, die: event.die, keep: event.keep });
+        noteReroll(record, event, old);
         if (event.keep === 'new') record.save = { ...save, natural: event.die, total: save.total! - old + event.die };
       } else {
-        (record.rerolls ??= []).push({ pid: event.pid, old: record.natural, die: event.die, keep: event.keep });
+        noteReroll(record, event, record.natural);
         if (event.keep === 'new') {
           record.total += event.die - record.natural;
           record.natural = event.die;
@@ -214,14 +214,24 @@ export function damageOwed(fold: Fold, seq: number, target: string, damage: Roll
   return damage.dice.length === count;
 }
 
+/** The one entry of a combatant for a roll: a choice left open is closed by its second event */
+function noteReroll(record: AttackRecord, { pid, die, keep }: RerollEvent, old: number): void {
+  const rolled = record.rerolls?.find((entry) => entry.pid === pid);
+  if (rolled) rolled.keep = keep;
+  else (record.rerolls ??= []).push({ pid, old, die, keep });
+}
+
 /**
  * A re-roll may change a d20 that waits for its outcome: the attacker's or
  * the target's on an attack, the saver's on a rolled save; once per
- * combatant and roll (M9)
+ * combatant and roll (M9). A die rolled with the choice left open stays as it
+ * is: the second event only says which of the two counts.
  */
-export function rerollOpen(fold: Fold, seq: number, target: string, pid: string): boolean {
+export function rerollOpen(fold: Fold, { attack: seq, target, pid, die, keep }: RerollEvent): boolean {
   const record = fold.state.attacks.find((item) => item.seq === seq && item.target === target && item.kind !== 'effect');
-  if (!record || record.outcome !== 'pending' || record.rerolls?.some((entry) => entry.pid === pid)) return false;
+  if (!record || record.outcome !== 'pending') return false;
+  const rolled = record.rerolls?.find((entry) => entry.pid === pid);
+  if (rolled) return rolled.keep === 'open' && keep !== 'open' && rolled.die === die;
   if (record.kind === 'save') return pid === record.target && record.save?.natural !== null && record.save?.natural !== undefined;
   return pid === record.pid || pid === record.target;
 }

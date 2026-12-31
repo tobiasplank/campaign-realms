@@ -8,7 +8,12 @@
 import { useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
+import Dialog from '../base/Dialog';
+import CombatantAvatar from './CombatantAvatar';
+import type { CharacterPicture } from './useCharacterPortraits';
+import '../../styles/fight.css';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
 import '../../i18n/parts/encounters';
 import '../../i18n/parts/vocabulary';
 import type { Locale } from '../../i18n';
@@ -34,10 +39,11 @@ interface SincePauseProps {
   busy: boolean;
   lang: Locale;
   dictionary: TranslationDictionary;
+  portraits: ReadonlyMap<string, CharacterPicture>;
   onRemove: (pid: string) => void;
 }
 
-export default function SincePause({ encounterId, state, authority, busy, lang, dictionary, onRemove }: SincePauseProps) {
+export default function SincePause({ encounterId, state, authority, busy, lang, dictionary, portraits, onRemove }: SincePauseProps) {
   const t = dictionary.encounters.pause.summary;
   const names = dictionary.vocabulary.conditions;
   const [seen, setSeen] = useState(() => seenPause(encounterId));
@@ -54,6 +60,10 @@ export default function SincePause({ encounterId, state, authority, busy, lang, 
   const waiting = state.combatants.filter((item) => item.awaiting && !hasLeft(item, authority)).map((item) => item.name);
   const spells = pause.concentrating.filter((pid) => byPid.has(pid)).map(nameOf);
   const group = groupChanges(state, roles, authority).filter((item) => !kept.has(item.pid));
+  const face = (pid: string) => {
+    const item = byPid.get(pid);
+    return item && <CombatantAvatar combatant={item} portraits={portraits} size="sm" plain className="realm-fight-portrait" />;
+  };
   const close = () => {
     try {
       window.localStorage.setItem(SEEN_PREFIX + encounterId, String(pause.seq));
@@ -64,39 +74,60 @@ export default function SincePause({ encounterId, state, authority, busy, lang, 
   };
 
   return (
-    <Alert tone="info">
-      <span className="block font-semibold">{t.title}</span>
-      {changes.map((item) => (
-        <span key={item.pid} className="block">
-          {[
-            item.hp ? formatMessage(t.hp, { name: nameOf(item.pid), ...item.hp }) : null,
-            item.gained.length > 0 ? formatMessage(t.gained, { name: nameOf(item.pid), conditions: list.format(item.gained.map((condition) => names[condition])) }) : null,
-            item.lost.length > 0 ? formatMessage(t.lost, { name: nameOf(item.pid), conditions: list.format(item.lost.map((condition) => names[condition])) }) : null,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </span>
-      ))}
-      {changes.length === 0 && waiting.length === 0 && <span className="block">{t.nothing}</span>}
-      {waiting.length > 0 && <span className="block">{formatMessage(t.waiting, { names: list.format(waiting) })}</span>}
-      {spells.length > 0 && <span className="block">{formatMessage(t.spells, { names: list.format(spells) })}</span>}
-      {group.map(({ pid, why }) => (
-        <span key={pid} className="mt-1 flex flex-wrap items-center gap-2">
-          {formatMessage(t[why], { name: nameOf(pid) })}
-          <Button size="sm" variant="secondary" icon="close" disabled={busy} onClick={() => onRemove(pid)}>
-            {t.remove}
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => setKept((before) => new Set([...before, pid]))}>
-            {t.keep}
-          </Button>
-        </span>
-      ))}
-      <span className="mt-1 block text-xs">{t.final}</span>
-      <span className="mt-2 block">
-        <Button size="sm" variant="ghost" onClick={close}>
+    <Dialog
+      open
+      title={t.title}
+      onClose={close}
+      closeLabel={dictionary.ui.close}
+      footer={
+        <Button variant="primary" onClick={close}>
           {t.close}
         </Button>
-      </span>
-    </Alert>
+      }
+    >
+      <div className="space-y-4">
+        {changes.length + group.length > 0 ? (
+          <ul className="realm-surface realm-list-rule realm-picture-rows realm-count-rows">
+            {changes.map((item) => (
+              <li key={item.pid}>
+                {face(item.pid)}
+                <span className="min-w-0 flex-1 text-sm">
+                  {[
+                    item.hp ? formatMessage(t.hp, { name: nameOf(item.pid), ...item.hp }) : null,
+                    item.gained.length > 0 ? formatMessage(t.gained, { name: nameOf(item.pid), conditions: list.format(item.gained.map((condition) => names[condition])) }) : null,
+                    item.lost.length > 0 ? formatMessage(t.lost, { name: nameOf(item.pid), conditions: list.format(item.lost.map((condition) => names[condition])) }) : null,
+                  ]
+                    .filter((line) => line !== null)
+                    .map((line) => (
+                      <span key={line} className="block">
+                        {line}
+                      </span>
+                    ))}
+                </span>
+              </li>
+            ))}
+            {group.map(({ pid, why }) => (
+              <li key={`group:${pid}`}>
+                {face(pid)}
+                <span className="min-w-0 flex-1 basis-40 text-sm">{formatMessage(t[why], { name: nameOf(pid) })}</span>
+                <span className="ms-auto flex flex-wrap gap-x-4">
+                  <Button size="sm" disabled={busy} onClick={() => onRemove(pid)}>
+                    {t.remove}
+                  </Button>
+                  <Button size="sm" onClick={() => setKept((before) => new Set([...before, pid]))}>
+                    {t.keep}
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          waiting.length === 0 && <p className="text-sm">{t.nothing}</p>
+        )}
+        {waiting.length > 0 && <p className="text-sm">{formatMessage(t.waiting, { names: list.format(waiting) })}</p>}
+        {spells.length > 0 && <Alert tone="info">{formatMessage(t.spells, { names: list.format(spells) })}</Alert>}
+        <p className="text-xs text-fg-secondary">{t.final}</p>
+      </div>
+    </Dialog>
   );
 }

@@ -234,7 +234,7 @@ export const texts = {
     storagesHint: "A party chest holds coins and items for the whole party. Its leader and the Dungeon Master manage it.",
     npcs: "Non-player characters",
     npcsHint: "What an NPC carries. NPCs receive coins and items, but no Experience Points.",
-    storageOf: "Chest of {party}",
+    storageOf: "Chest: {party}",
     all: "All characters",
     none: "Clear selection",
     party: "{party}",

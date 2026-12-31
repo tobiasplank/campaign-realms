@@ -32,18 +32,18 @@ export default function FullPicture({ slide: { art, image, alt = '' }, labels }:
   const picture = (sizes: string) => (image ? <img src={image} alt={alt} decoding="async" /> : art && <Artwork id={art} eager sizes={sizes} />);
   return (
     <>
-      <button type="button" className="realm-note-picture" aria-label={[labels.openPicture, alt].filter(Boolean).join(': ')} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <button type="button" className="realm-note-picture" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         {picture('(min-width: 60rem) 40rem, 100vw')}
         <span className="realm-note-picture__hint">
           <Icon name="maximize" />
-          {labels.fullSize}
+          {labels.openPicture}
         </span>
       </button>
       {/* eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-noninteractive-element-interactions -- a click on the backdrop closes too; Escape and the picture's button do the same */}
       <dialog
         ref={dialog}
         className="realm-dialog realm-note-full"
-        aria-label={alt || labels.fullSize}
+        aria-label={alt || labels.picture}
         onCancel={ownCancel(() => setOpen(false))}
         onClick={(event) => {
           event.stopPropagation();

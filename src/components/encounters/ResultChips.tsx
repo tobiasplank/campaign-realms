@@ -24,15 +24,15 @@ export default function ResultChips({ dictionary, records, isDm, settled, busy, 
   const t = dictionary.encounters.attack;
   if (records.length === 0) return null;
   return (
-    <ul className="flex flex-wrap gap-1.5" aria-label={t.results}>
+    <ul className="space-y-1" aria-label={t.results}>
       {records.map((record) => {
         const failedSave = record.kind === 'save' && record.save?.total !== null && record.save !== undefined && record.save.total! < record.save.dc;
-        const tone = record.outcome === 'void' || record.outcome === 'miss' || record.outcome === 'none' ? 'border-line-subtle text-fg-muted' : record.heals ? 'border-success-line text-success' : record.outcome === 'pending' ? 'border-line text-fg-secondary' : 'border-danger-line text-danger';
+        const tone = record.outcome === 'void' || record.outcome === 'miss' || record.outcome === 'none' ? 'text-fg-secondary' : record.heals ? 'text-success' : record.outcome === 'pending' ? 'text-fg-secondary' : 'text-danger';
         const adjustable = isDm && record.outcome !== 'pending' && record.outcome !== 'void' && !settled?.(record);
         return (
-          <li key={`${record.seq}:${record.target}`} className={`flex flex-wrap items-center gap-1 rounded-full border bg-surface px-2.5 py-0.5 text-2xs ${tone}`}>
+          <li key={`${record.seq}:${record.target}`} className={`flex flex-wrap items-center gap-x-3 text-2xs font-bold ${tone}`}>
             <span title={`${name(record.pid)}: ${record.name}`}>
-              <span className="text-fg-muted">{record.name}</span> {resultText(record, dictionary)}
+              <span className="font-normal text-fg-secondary">{record.name}</span> {resultText(record, dictionary)}
             </span>
             {adjustable && !record.heals && record.damage > 0 && (record.outcome === 'hit' || failedSave) && (
               <button type="button" className="realm-chip-action" disabled={busy} onClick={() => onResolve(record, 'half')}>

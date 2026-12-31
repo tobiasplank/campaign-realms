@@ -207,27 +207,6 @@ export async function compressImageToWebP(
   };
 }
 
-/**
- * Cuts the largest centered square out of an image and scales it to
- * `size` x `size` (profile pictures, shown round).
- */
-export async function compressSquareToWebP(file: File, size: number, quality = 0.82): Promise<File> {
-  if (!isImageFile(file)) {
-    throw new Error('Provided file is not a supported image format.');
-  }
-  const { sourceImage, originalWidth, originalHeight } = await loadSourceImage(file);
-  const side = Math.min(originalWidth, originalHeight);
-  const target = Math.min(size, side);
-  const blob = await renderCanvasToBlob(sourceImage, target, target, quality, {
-    x: Math.round((originalWidth - side) / 2),
-    y: Math.round((originalHeight - side) / 2),
-    width: side,
-    height: side,
-  });
-  const extension = blob.type === 'image/webp' ? '.webp' : '.jpg';
-  return new File([blob], `avatar${extension}`, { type: blob.type, lastModified: Date.now() });
-}
-
 /** Cuts `crop` out of an image and scales it down to `maxWidth` (screenshots of release notes) */
 export async function compressCropToWebP(file: File, crop: ImageCrop, maxWidth: number, quality = 0.85): Promise<File> {
   if (!isImageFile(file)) {

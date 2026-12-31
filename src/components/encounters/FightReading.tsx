@@ -114,13 +114,13 @@ export default function FightReading({ dictionary, lang, category, query, alone,
       items.filter((item) => textsMatch(query, item.words) && !seen.has(item.name) && seen.add(item.name))
     : items.filter((item) => item.category === category);
   const list = (
-    <ul className="realm-reading">
+    <ul className="realm-surface realm-list-rule">
       {shown.map((item) => (
         <li key={item.key}>
-          <button type="button" className="realm-reading__item" aria-haspopup="dialog" onClick={item.open}>
+          <button type="button" className="realm-fight-reading" aria-haspopup="dialog" onClick={item.open}>
             <span className="min-w-0 flex-1">
-              <span className="block font-semibold text-heading">{item.name}</span>
-              <span className="line-clamp-2 text-xs text-fg-secondary">{item.detail}</span>
+              <span className="block text-sm font-bold">{item.name}</span>
+              <span className="line-clamp-2 text-2xs text-fg-secondary">{item.detail}</span>
             </span>
             <Icon name="info" className="shrink-0 text-fg-muted" />
           </button>
@@ -142,10 +142,7 @@ export default function FightReading({ dictionary, lang, category, query, alone,
       {shown.length > 0 &&
         (searching ? (
           <section className="space-y-2" aria-label={texts.title}>
-            <h4 className="realm-field-heading">
-              <Icon name="book-open" />
-              {texts.title}
-            </h4>
+            <h4 className="realm-fight-heading">{texts.title}</h4>
             {list}
           </section>
         ) : (
@@ -161,7 +158,7 @@ export default function FightReading({ dictionary, lang, category, query, alone,
       <DetailDrawer
         open={looked !== undefined}
         title={looked?.weapon ?? ''}
-        subtitle={looked && `${signed(looked.attack.attackBonus)} · ${localDice(looked.attack.damage, dictionary.characters.rolls)} ${damageTypes[looked.attack.damageType]}`}
+        subtitle={looked && `${signed(looked.attack.attackBonus)}, ${localDice(looked.attack.damage, dictionary.characters.rolls)} ${damageTypes[looked.attack.damageType]}`}
         onClose={onWeaponClosed}
         closeLabel={dictionary.ui.close}
       >

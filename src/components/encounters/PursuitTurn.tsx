@@ -2,11 +2,12 @@
  * Whose turn it is in a pursuit and what it may still do (plan
  * documentation/20261221_plan_next_stage/05_pursuits_and_factions.md, phase
  * 4, house rule): run or sprint, attack instead, tear loose, give up. The
- * numbers come from chaseTurn.ts; on phones the button that acts stands in
- * the bar at the bottom (`bar`).
+ * numbers come from chaseTurn.ts. One list holds every way to act and a green
+ * button takes the chosen one; what stands in the way is chosen beside it, on
+ * a narrow page in a window before the roll (redesign, stage 7).
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/chase';
 import '../../i18n/parts/encounters';
@@ -28,20 +29,22 @@ import { scrollBehavior } from '../../lib/ui/motion';
 import { formatMeasure, unbroken } from '../../lib/ui/units';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
+import Dialog from '../base/Dialog';
 import ConfirmBar from '../base/ConfirmBar';
 import Icon, { type IconName } from '../base/Icon';
 import SegmentedControl from '../base/SegmentedControl';
 import { ActionCard } from './ActionCards';
+import { ACTION_LIST } from './actionPanel';
 import ActionResult from './ActionResult';
 import { signed } from './actionTexts';
 import CombatantAvatar from './CombatantAvatar';
 import type { Fight } from './fightActions';
 import PursuitAttack from './PursuitAttack';
-import PursuitHurdle, { wayDetail, wayLabel } from './PursuitHurdle';
+import PursuitHurdle, { HurdleNotice } from './PursuitHurdle';
 import { Breath } from './PursuitTrack';
 import '../../styles/fight.css';
 
-type Move = 'walk' | SprintCost | 'tear' | 'throw' | 'help';
+type Move = 'walk' | SprintCost | 'tear' | 'throw' | 'help' | 'attack' | 'leave';
 
 const isSprint = (move: Move | null): move is SprintCost => move === 'action' || move === 'bonus' || move === 'both';
 
@@ -50,23 +53,25 @@ interface PursuitTurnProps {
   current: Combatant;
   /** The reader acts for it: its player or a DM role */
   acts: boolean;
-  /** Place of the button that acts on phones */
-  bar: HTMLElement | null;
-  /** Place above it for what the button rolls */
-  barNote: HTMLElement | null;
-  /** What opens the fight's own action panel */
-  extra: ReactNode;
-  /** Ends the turn, right where the last action was taken */
-  finish: ReactNode;
+  /** Room for two columns */
+  wide: boolean;
+  /** The button that ends the turn; `primary` once nothing else is left to do. Null where the reader may not */
+  finish: ((primary: boolean) => ReactNode) | null;
+  /** Opens the fight's own actions, and those once they are open */
+  more: ReactNode;
+  panel: ReactNode;
+  /** Below what stands in the way */
+  aside: ReactNode;
 }
 
-export default function PursuitTurn({ fight, current, acts, bar, barNote, extra, finish }: PursuitTurnProps) {
+export default function PursuitTurn({ fight, current, acts, wide, finish, more, panel, aside }: PursuitTurnProps) {
   const { dictionary, lang, state, isDm, busy, send, pcChase, pcAttacks, pcSheets, pcFeatures, ownPlay, ownInFight, portraits, nameOf, say, mine, rollDamage, saveMod } = fight;
   const t = dictionary.chase.turn;
   const { tear: tearTexts, attack: attackTexts, grab: grabTexts } = dictionary.chase;
   const [move, setMove] = useState<Move | null>(null);
   const [attacking, setAttacking] = useState(false);
-  const [leaving, setLeaving] = useState(false);
+  /** A narrow page asks how to get past before it rolls */
+  const [passing, setPassing] = useState(false);
   const [push, setPush] = useState(true);
   const [together, setTogether] = useState(true);
   const [aim, setAim] = useState<string | null>(null);
@@ -99,25 +104,23 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
   const turn = takesPart ? chaseTurn(state, current.pid) : null;
   const runner = state.track?.runners.find((entry) => entry.pid === current.pid);
 
-  /** Another choice than giving up closes that question */
-  const pick = (next: Move) => {
-    setLeaving(false);
-    setMove(next);
-  };
-
-  const button = ({ label, icon, disabled, onClick }: { label: string; icon: IconName; disabled: boolean; onClick: () => void }) => (
+  /** The way to act stays in view on a narrow page */
+  const actions = (main: ReactNode, rest: ReactNode) => (
     <>
-      <Button variant="primary" icon={icon} disabled={disabled} onClick={onClick} className="realm-chase-twin justify-self-start">
-        {label}
-      </Button>
-      {bar &&
-        createPortal(
-          <Button variant="primary" icon={icon} disabled={disabled} onClick={onClick}>
-            {label}
-          </Button>,
-          bar,
-        )}
+      {main && <div className={wide ? 'realm-chase-actions' : 'realm-turn-bar'}>{main}{wide && rest}</div>}
+      {(!wide || !main) && rest && <div className="realm-chase-actions">{rest}</div>}
     </>
+  );
+  const button = ({ label, icon, disabled, onClick }: { label: string; icon: IconName; disabled: boolean; onClick: () => void }) => (
+    <Button variant="primary" icon={icon} fullWidth={!wide} disabled={disabled} onClick={onClick}>
+      {label}
+    </Button>
+  );
+  const columns = (main: ReactNode, side: ReactNode) => (
+    <div className="realm-chase-columns">
+      <div>{main}</div>
+      <div>{side}</div>
+    </div>
   );
 
   /** Where it stands to the reader's own character, for players who wait */
@@ -129,26 +132,29 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
   };
 
   const head = (
-    <div className="flex flex-wrap items-center gap-3">
-      <CombatantAvatar combatant={current} portraits={portraits} size="md" />
+    <div className="flex items-center gap-3">
+      {!you && <CombatantAvatar combatant={current} portraits={portraits} size="md" className="realm-fight-portrait" />}
       <div className="min-w-0 flex-1">
-        <h3 className="font-serif text-lg font-semibold text-heading">{say(t.of, { name: current.pid })}</h3>
-        <p className="flex flex-wrap items-center gap-x-3 text-sm text-fg-secondary">
+        <h3 className="realm-fight-heading">{say(acts && turn ? t.ask : t.of, { name: current.pid })}</h3>
+        <p className="flex flex-wrap gap-x-4 text-2xs text-fg-secondary empty:hidden">
           {!turn && <span>{say(!runner ? t.outside : takesPart ? t.out : t.wayside, { name: current.pid })}</span>}
           {turn && turn.heldBy.length > 0 && <span className="text-warning">{say(you ? t.heldBy : t.heldOther, { names: turn.heldBy.map((hold) => hold.by) })}</span>}
-          {turn && turn.heldBy.length === 0 && <span>{formatMessage(t.speed, { distance: feet(turn.feet) })}</span>}
-          {turn && (
-            <span className="inline-flex items-center gap-1.5">
-              {t.breath}
-              <Breath runner={turn.runner} dictionary={dictionary} />
-            </span>
-          )}
           {turn && turn.exhaustion > 0 && <span className="text-warning">{formatMessage(t.exhaustion, { level: turn.exhaustion })}</span>}
-          {turn && acts && turn.aims[0] && <span>{formatMessage(t.toAim, { distance: feet(Math.abs(turn.aims[0].feet)), name: nameOf(turn.aims[0].pid) })}</span>}
-          {!acts && seen()}
+          {turn && isDm && turn.aims[0] && <span>{formatMessage(t.toAim, { distance: feet(Math.abs(turn.aims[0].feet)), name: nameOf(turn.aims[0].pid) })}</span>}
+          {!acts && <span>{seen()}</span>}
         </p>
       </div>
     </div>
+  );
+  /** How far it gets and how much breath is left */
+  const means = turn && (
+    <p className="realm-chase-means">
+      {turn.heldBy.length === 0 && <span>{formatMessage(t.speed, { distance: feet(turn.feet) })}</span>}
+      <span className="inline-flex items-center gap-2">
+        {t.breath}
+        <Breath runner={turn.runner} dictionary={dictionary} />
+      </span>
+    </p>
   );
 
   const recent = state.attacks.filter((record) => record.pid === current.pid && record.seq > state.turnSeq);
@@ -162,29 +168,30 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
     .sort((a, b) => a.seq - b.seq);
   const results = (lines.length > 0 || recent.length > 0) && (
     <div ref={resultsRef} className="space-y-2" aria-live="polite">
-      <h4 className="font-serif text-xs text-fg-secondary">{t.thisTurn}</h4>
-      {lines.map((entry) => (
-        <p key={entry.seq} className="rounded-lg border border-line-subtle bg-surface-sunken px-3 py-2 text-sm text-fg">
-          {entry.lines.join(' ')}
-        </p>
-      ))}
-      {recent.length > 0 && (
-        <ul className="grid gap-2 sm:grid-cols-2">
-          {recent.map((record) => (
-            <ActionResult key={`${record.seq}:${record.target}`} record={record} dictionary={dictionary} say={say} busy={working} onDamage={isDm || mine(current) ? rollDamage : undefined} />
-          ))}
-        </ul>
-      )}
+      <h4 className="realm-fight-heading">{t.thisTurn}</h4>
+      <ul className="realm-surface realm-list-rule">
+        {lines.map((entry) => (
+          <li key={entry.seq} className="px-3 py-2 text-sm text-fg">
+            {entry.lines.join(' ')}
+          </li>
+        ))}
+        {recent.map((record) => (
+          <ActionResult key={`${record.seq}:${record.target}`} record={record} dictionary={dictionary} say={say} busy={working} onDamage={isDm || mine(current) ? rollDamage : undefined} />
+        ))}
+      </ul>
     </div>
   );
 
   if (!acts || !turn) {
-    return (
-      <section className="rounded-xl border border-line-subtle bg-surface space-y-4 p-4">
+    return columns(
+      <>
         {head}
         {results}
-        {extra}
-      </section>
+        {turn && means}
+        {panel}
+        {actions(finish?.(true) ?? null, more)}
+      </>,
+      aside,
     );
   }
 
@@ -195,15 +202,22 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
   const usesLeft = quick?.use && play ? (play.limits.uses.find((use) => use.key === quick.use)?.max ?? 0) - spentUses(play.state, quick.use) : 0;
   const quickReady = !!quick && !current.spent.includes('bonus' satisfies ActionCost) && (!quick.use || usesLeft >= (quick.spend ?? 1));
 
+  const options = current.characterId ? (pcAttacks.get(current.characterId) ?? []) : current.attacks;
+  const derived = current.characterId ? pcSheets.get(current.characterId) : undefined;
+  const strikes = strikesTaken(state, current.pid);
+  const strikesMax = Math.max(1, derived ? attacksPerAction(derived.sheet) : current.multi.length);
+  const mayStrike = !turn.acted || (strikes > 0 && strikes < strikesMax);
+
   const canRun = !held && !turn.ran && turn.feet > 0;
   const quarry = turn.role === 'quarry';
   /** Only where something can stand in the way at all */
   const helpable = !!turn.track.surroundings || !quarry ? helpTargets(state, current.pid) : [];
   const throws = quarry && turn.track.pursuits.some((pursuit) => pursuit.quarry.includes(current.pid) && pursuit.pursuers.length > 0);
-  const possible: Record<Move, boolean> = { walk: canRun, action: canRun && !turn.acted, bonus: canRun && quickReady, both: canRun && quickReady && !turn.acted, tear: held && !turn.acted, throw: throws && !turn.acted, help: helpable.length > 0 && !turn.acted };
+  const possible: Record<Move, boolean> = { walk: canRun, action: canRun && !turn.acted, bonus: canRun && quickReady, both: canRun && quickReady && !turn.acted, tear: held && !turn.acted, throw: throws && !turn.acted, help: helpable.length > 0 && !turn.acted, attack: mayStrike, leave: true };
   const fallback: Move | null = possible.tear ? 'tear' : possible.action ? 'action' : possible.walk ? 'walk' : null;
   const chosen = move !== null && possible[move] ? move : fallback;
   const sprint = isSprint(chosen) ? chosen : null;
+  const leaving = chosen === 'leave';
 
   const target = turn.aims.find((entry) => entry.pid === aim) ?? turn.aims[0] ?? null;
   const way = wayOf(turn, sprint);
@@ -229,6 +243,7 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
     const past = open.map((hurdle, index) => ({ hurdle: hurdle.hurdle, way: wayFor(hurdle), mode: helper && index === 0 ? ('advantage' as const) : ('normal' as const) }));
     const event = runEvent(state, runs, { sprint, push: pushes && push, aim: target?.pid ?? null, past }, bodyOf, undefined, bonusOf);
     if (event.runs.length === 0) return;
+    setPassing(false);
     const stored = await send('run', [{ scope: 'all', event }]);
     if (stored && quick?.use && play && (sprint === 'bonus' || sprint === 'both')) play.update(spendUses(play.limits, quick.use, quick.spend ?? 1));
   };
@@ -253,23 +268,18 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
     return formatMessage(text, { distance: feet(wayOf(turn, kind)), feature: quick?.name ?? '', breath: new Intl.ListFormat(lang, { type: 'conjunction' }).format(costText(kind)) });
   };
   const runCards = (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">
-      <ActionCard icon="footprints" label={t.walk} detail={reason ?? (turn.acted ? feet(turn.feet) : formatMessage(you ? t.walkDetail : t.walkDetailOther, { distance: feet(turn.feet) }))} pressed={!leaving && chosen === 'walk'} disabled={!possible.walk} onClick={() => pick('walk')} />
-      <ActionCard icon="zap" label={t.sprint} detail={sprintDetail('action', t.sprintDetail)} pressed={!leaving && chosen === 'action'} disabled={!possible.action} onClick={() => pick('action')} />
+    <>
+      <ActionCard radio icon="footprints" label={t.sprint} detail={sprintDetail('action', t.sprintDetail)} pressed={chosen === 'action'} disabled={!possible.action} onClick={() => setMove('action')} />
+      <ActionCard radio icon="arrow-right" label={t.walk} detail={reason ?? (turn.acted ? feet(turn.feet) : formatMessage(you ? t.walkDetail : t.walkDetailOther, { distance: feet(turn.feet) }))} pressed={chosen === 'walk'} disabled={!possible.walk} onClick={() => setMove('walk')} />
       {quick && !held && (
         <>
-          <ActionCard icon="zap" label={t.bonusSprint} detail={sprintDetail('bonus', t.bonusSprintDetail)} pressed={!leaving && chosen === 'bonus'} disabled={!possible.bonus} onClick={() => pick('bonus')} />
-          <ActionCard icon="zap" label={t.doubleSprint} detail={sprintDetail('both', t.doubleSprintDetail)} pressed={!leaving && chosen === 'both'} disabled={!possible.both} onClick={() => pick('both')} />
+          <ActionCard radio icon="footprints" label={t.bonusSprint} detail={sprintDetail('bonus', t.bonusSprintDetail)} pressed={chosen === 'bonus'} disabled={!possible.bonus} onClick={() => setMove('bonus')} />
+          <ActionCard radio icon="footprints" label={t.doubleSprint} detail={sprintDetail('both', t.doubleSprintDetail)} pressed={chosen === 'both'} disabled={!possible.both} onClick={() => setMove('both')} />
         </>
       )}
-    </div>
+    </>
   );
 
-  const options = current.characterId ? (pcAttacks.get(current.characterId) ?? []) : current.attacks;
-  const derived = current.characterId ? pcSheets.get(current.characterId) : undefined;
-  const strikes = strikesTaken(state, current.pid);
-  const strikesMax = Math.max(1, derived ? attacksPerAction(derived.sheet) : current.multi.length);
-  const mayStrike = !turn.acted || (strikes > 0 && strikes < strikesMax);
   const attackDetail = () => {
     if (!mayStrike) return t.noAction;
     const attacks = chaseAttacks(state, turn, options, (weapon) => formatMessage(attackTexts.thrown, { weapon }));
@@ -286,18 +296,18 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
   const leaveDetail = you ? (quarry ? (held ? t.giveUpHeld : t.giveUpQuarry) : t.giveUpPursuer) : formatMessage(t.giveUpOther[side], { name: current.name });
   const actionCards = (
     <>
-      <ActionCard icon="swords" label={strikes > 0 && mayStrike ? t.attackAgain : t.attack} detail={attackDetail()} pressed={false} disabled={!mayStrike} onClick={() => { setLeaving(false); setAttacking(true); }} />
-      {throws && !held && <ActionCard icon="package" label={t.throw} detail={turn.acted ? t.noAction : t.throwDetail} pressed={!leaving && chosen === 'throw'} disabled={!possible.throw} onClick={() => pick('throw')} />}
+      <ActionCard radio icon="swords" label={strikes > 0 && mayStrike ? t.attackAgain : t.attack} detail={attackDetail()} pressed={chosen === 'attack'} disabled={!mayStrike} onClick={() => setMove('attack')} />
+      {throws && !held && <ActionCard radio icon="package" label={t.throw} detail={turn.acted ? t.noAction : t.throwDetail} pressed={chosen === 'throw'} disabled={!possible.throw} onClick={() => setMove('throw')} />}
       {helpable.length > 0 && !held && (
-        <ActionCard icon="heart-handshake" label={t.help} detail={turn.acted ? t.noAction : helpable.length === 1 ? formatMessage(t.helpDetail, { name: nameOf(helpable[0]) }) : t.helpDetailMany} pressed={!leaving && chosen === 'help'} disabled={!possible.help} onClick={() => pick('help')} />
+        <ActionCard radio icon="heart-handshake" label={t.help} detail={turn.acted ? t.noAction : helpable.length === 1 ? formatMessage(t.helpDetail, { name: nameOf(helpable[0]) }) : t.helpDetailMany} pressed={chosen === 'help'} disabled={!possible.help} onClick={() => setMove('help')} />
       )}
-      <ActionCard icon={quarry ? 'flag' : 'undo'} label={quarry ? t.giveUp : t.turnBack} detail={leaveDetail} pressed={leaving} disabled={false} onClick={() => setLeaving(true)} />
+      <ActionCard radio icon={quarry ? 'flag' : 'undo'} label={quarry ? t.giveUp : t.turnBack} detail={leaveDetail} pressed={leaving} disabled={false} onClick={() => setMove('leave')} />
     </>
   );
   const leaveBar = leaving && (
     <ConfirmBar
       cancel={t.keepRunning[side]}
-      onClose={() => setLeaving(false)}
+      onClose={() => setMove(null)}
       confirm={{ key: 'leave', text: say(t.giveUpAsk[side], { name: current.pid }), label: t.giveUpYes[side], run: async () => void (await send(`giveup:${current.pid}`, [{ scope: 'all', event: { t: 'giveup', pid: current.pid, on: true, run: true } }])) }}
     />
   );
@@ -306,7 +316,7 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
   const letGo = turn.holding.length > 0 && (
     <div className="flex flex-wrap gap-2">
       {turn.holding.map((hold) => (
-        <Button key={hold.target} size="sm" variant="ghost" icon="handshake" disabled={working} onClick={() => void send('letgo', [{ scope: 'all', event: { t: 'letgo', by: current.pid, target: hold.target } }])}>
+        <Button key={hold.target} icon="handshake" disabled={working} onClick={() => void send('letgo', [{ scope: 'all', event: { t: 'letgo', by: current.pid, target: hold.target } }])}>
           {formatMessage(grabTexts.letGo, { name: nameOf(hold.target) })}
         </Button>
       ))}
@@ -314,9 +324,8 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
   );
 
   if (attacking && mayStrike) {
-    return (
-      <section className="rounded-xl border border-line-subtle bg-surface grid content-start gap-4 p-4">
-        {head}
+    return columns(
+      <>
         {results}
         <PursuitAttack
           key={choiceOf(state, turn)}
@@ -339,9 +348,13 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
           }}
           onBack={() => setAttacking(false)}
           say={say}
-          action={button}
+          action={(props) => actions(button(props), null)}
         />
-      </section>
+      </>,
+      <>
+        {means}
+        {aside}
+      </>,
     );
   }
 
@@ -353,47 +366,58 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
     const mod = (skills ? skills[skill ?? better] : (bodyOf(current)?.run ?? 0)) - penalty;
     const walk = wayOf({ ...turn, item: { ...current, conditions: current.conditions.filter((condition) => condition !== 'grappled') } }, null);
     const now = turn.heldBy.some((entry) => entry.round < state.round);
-    return (
-      <section className="rounded-xl border border-line-subtle bg-surface grid content-start gap-4 p-4">
+    return columns(
+      <>
         {head}
         {results}
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">
+        <div className={ACTION_LIST} role="radiogroup" aria-label={say(t.ask, { name: current.pid })}>
           {turn.heldBy.map((entry) => (
             <ActionCard
               key={entry.by}
-              icon="handshake"
+              radio icon="handshake"
               label={turn.heldBy.length > 1 ? formatMessage(tearTexts.cardOf, { name: nameOf(entry.by) }) : tearTexts.card}
               detail={turn.acted ? t.noAction : formatMessage(tearTexts.detail, { dc: entry.dc })}
-              pressed={!leaving && chosen === 'tear' && entry === hold}
+              pressed={chosen === 'tear' && entry === hold}
               disabled={turn.acted}
-              onClick={() => { pick('tear'); setHolder(entry.by); }}
+              onClick={() => { setMove('tear'); setHolder(entry.by); }}
             />
           ))}
           {actionCards}
         </div>
         {leaveBar}
-        {runCards}
         {quarry && (
           <p className="flex items-start gap-2 text-sm text-fg-secondary">
             <Icon name="info" className="mt-0.5 shrink-0 text-gold" />
             {you && !turn.acted && !turn.ran ? formatMessage(now ? tearTexts.hint : tearTexts.hintLater, { distance: feet(walk) }) : tearTexts.hintOther}
           </p>
         )}
-        {chosen === 'tear' && !leaving && (
-          <>
-            {skills && (
-              <SegmentedControl
-                label={tearTexts.skill}
-                value={skill ?? better}
-                options={(['athletics', 'acrobatics'] as const).map((value) => ({ value, label: `${dictionary.rules.skills[value]} ${signed(skills[value] - penalty)}` }))}
-                onChange={setSkill}
-              />
-            )}
-            {button({ label: you ? tearTexts.go : formatMessage(tearTexts.goFor, { name: current.name }), icon: 'dices', disabled: working, onClick: () => void send('break', [{ scope: 'all', event: tearEvent(hold, mod) }]) })}
-          </>
+        {chosen === 'tear' && skills && (
+          <SegmentedControl
+            label={tearTexts.skill}
+            value={skill ?? better}
+            options={(['athletics', 'acrobatics'] as const).map((value) => ({ value, label: `${dictionary.rules.skills[value]} ${signed(skills[value] - penalty)}` }))}
+            onChange={setSkill}
+          />
         )}
-        {extra}
-      </section>
+        {panel}
+        {actions(
+          chosen === 'tear'
+            ? button({ label: you ? tearTexts.go : formatMessage(tearTexts.goFor, { name: current.name }), icon: 'dices', disabled: working, onClick: () => void send('break', [{ scope: 'all', event: tearEvent(hold, mod) }]) })
+            : chosen === 'attack'
+              ? button({ label: t.attack, icon: 'swords', disabled: working, onClick: () => setAttacking(true) })
+              : leaving
+                ? null
+                : (finish?.(true) ?? null),
+          <>
+            {chosen !== null && finish?.(false)}
+            {more}
+          </>,
+        )}
+      </>,
+      <>
+        {means}
+        {aside}
+      </>,
     );
   }
 
@@ -408,21 +432,34 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
   const act = () => {
     if (chosen === 'throw') return button({ label: you ? t.throw : formatMessage(t.throwFor, { name: current.name }), icon: 'package', disabled: working, onClick: () => void send('obstruct', [{ scope: 'all', event: { t: 'obstruct', pid: current.pid } }]) });
     if (chosen === 'help') return button({ label: formatMessage(t.helpGo, { name: nameOf(helping) }), icon: 'heart-handshake', disabled: working, onClick: () => void send('help', [{ scope: 'all', event: { t: 'act', pid: current.pid, action: 'help', target: helping } }]) });
-    return button({ label: runLabel(), icon: rolls ? 'dices' : 'footprints', disabled: working, onClick: () => void run() });
-  };
-  const wayLine = (hurdle: OpenHurdle) => {
-    const index = wayFor(hurdle);
-    const option = hurdle.ways[index];
-    return formatMessage(dictionary.chase.hurdle.line, { way: wayLabel(option, index === ideaWayOf(hurdle), dictionary), roll: wayDetail(option, bonusOf(current, option) - exhaustionPenalty(turn.exhaustion), dictionary) });
+    if (chosen === 'attack') return button({ label: t.attack, icon: 'swords', disabled: working, onClick: () => setAttacking(true) });
+    return button({ label: runLabel(), icon: rolls ? 'dices' : 'footprints', disabled: working, onClick: () => (!wide && open.length > 0 ? setPassing(true) : void run()) });
   };
   const runsNow = chosen === 'walk' || sprint !== null;
   // The grab a pursuer may try when its sprint ends beside the quarry
   const within = target !== null && turn.role === 'pursuer' && rules.sprintGrab && grabDc !== undefined && sprint !== null && target.feet - way - (pushes && push ? rules.pushFeet : 0) <= BESIDE_FEET;
   const grabbable = grabDc === undefined ? [] : turn.grabs.filter((pid) => (reachOn(state, current.pid, pid, { reach: BESIDE_FEET })?.missing ?? 1) === 0);
 
-  return (
-    <section className="rounded-xl border border-line-subtle bg-surface grid content-start gap-4 p-4">
-      {head}
+  const hurdles = open.map((hurdle, index) => (
+    <PursuitHurdle
+      key={hurdle.hurdle}
+      dictionary={dictionary}
+      lang={lang}
+      open={hurdle}
+      way={wayFor(hurdle)}
+      onWay={(next) => setWays({ ...ways, [hurdle.hurdle]: next })}
+      bonusOf={(option) => bonusOf(current, option) - exhaustionPenalty(turn.exhaustion)}
+      helper={helper && index === 0 ? nameOf(helper) : null}
+      you={you}
+      idea={hurdle.hurdle === 'scene' ? idea : null}
+      onIdea={you && hurdle.hurdle === 'scene' ? askIdea : undefined}
+      busy={working}
+    />
+  ));
+  const done = turn.ran && turn.acted && grabbable.length === 0 && !(mayStrike && strikes > 0) && waiting.length === 0;
+
+  return columns(
+    <>
       {results}
       {waiting.map((grab) => (
         <p key={grab.seq} role="status" className="flex items-center gap-2 text-sm text-warning">
@@ -430,84 +467,86 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
           {formatMessage(t.waits, { name: nameOf(grab.target) })}
         </p>
       ))}
-      {!leaving && grabbable.map((pid) => (
-        <div key={pid} className="flex flex-wrap items-center gap-3 rounded-lg border border-line-gold bg-surface-sunken p-3">
-          <p className="min-w-40 flex-1 text-sm text-fg-secondary">{formatMessage(t.grabNowHint, { name: nameOf(pid) })}</p>
-          {button({ label: formatMessage(t.grabNow, { name: nameOf(pid) }), icon: 'handshake', disabled: working, onClick: () => void send('grab', [{ scope: 'all', event: grabEvent(state, current.pid, pid, grabDc ?? 0, 'hold', true) }]) })}
+      {grabbable.map((pid) => (
+        <div key={pid} className="realm-surface realm-chase-now">
+          <p>{formatMessage(t.grabNowHint, { name: nameOf(pid) })}</p>
+          <Button icon="handshake" disabled={working} onClick={() => void send('grab', [{ scope: 'all', event: grabEvent(state, current.pid, pid, grabDc ?? 0, 'hold', true) }])}>
+            {formatMessage(t.grabNow, { name: nameOf(pid) })}
+          </Button>
         </div>
       ))}
-      {open.map((hurdle, index) => (
-        <PursuitHurdle
-          key={hurdle.hurdle}
-          dictionary={dictionary}
-          lang={lang}
-          open={hurdle}
-          way={wayFor(hurdle)}
-          onWay={(next) => setWays({ ...ways, [hurdle.hurdle]: next })}
-          bonusOf={(option) => bonusOf(current, option) - exhaustionPenalty(turn.exhaustion)}
-          helper={helper && index === 0 ? nameOf(helper) : null}
-          you={you}
-          idea={hurdle.hurdle === 'scene' ? idea : null}
-          onIdea={you && hurdle.hurdle === 'scene' ? askIdea : undefined}
-          busy={working}
-        />
-      ))}
+      {!wide && means}
+      {!wide && open.map((hurdle) => <HurdleNotice key={hurdle.hurdle} dictionary={dictionary} lang={lang} open={hurdle} />)}
       {canRun && idea?.answer === 'free' && (
         <p role="status" className="flex items-start gap-2 text-sm text-fg-secondary">
           <Icon name="check" className="mt-0.5 shrink-0 text-gold" />
           {you ? dictionary.chase.hurdle.ideaFree : dictionary.chase.hurdle.ideaFreeOther}
         </p>
       )}
-      {!turn.ran && (
-        <div className="space-y-2">
-          <h4 className="font-serif text-xs text-fg-secondary">{t.run}</h4>
-          {runCards}
-          {turn.aims.length > 1 && (
+      {done ? (
+        <p className="text-sm text-fg-secondary">{t.done}</p>
+      ) : (
+        <div className="space-y-3">
+          {head}
+          <div className={`${ACTION_LIST} realm-chase-choices`} role="radiogroup" aria-label={say(t.ask, { name: current.pid })}>
+            {!turn.ran && runCards}
+            {actionCards}
+          </div>
+          {runsNow && turn.aims.length > 1 && (
             <div className="space-y-1">
               <p className="text-xs text-fg-secondary">{t.after}</p>
               <SegmentedControl label={t.after} value={target?.pid ?? null} options={turn.aims.map((entry) => ({ value: entry.pid, label: nameOf(entry.pid) }))} onChange={setAim} />
             </div>
           )}
-          {pushes && <Checkbox checked={push} onChange={setPush} label={formatMessage(t.push, { dc: rules.pushDc, distance: feet(rules.pushFeet) })} />}
-          {mates.length > 0 && <Checkbox checked={together} onChange={setTogether} label={formatMessage(plural(t.mates, mates.length), { names: names(mates.map((mate) => mate.pid)) })} />}
-        </div>
-      )}
-      {(!turn.acted || mayStrike || !turn.ran) && (
-        <div className="space-y-2">
-          {!turn.acted && !turn.ran && <h4 className="font-serif text-xs text-fg-secondary">{t.instead}</h4>}
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">{actionCards}</div>
-          {chosen === 'help' && !leaving && helpable.length > 1 && <SegmentedControl label={t.helpWhom} value={helping} options={helpable.map((pid) => ({ value: pid, label: nameOf(pid) }))} onChange={setHelped} />}
+          {(pushes || mates.length > 0) && (
+            <div className="realm-surface realm-fight-switches">
+              {pushes && <Checkbox checked={push} onChange={setPush} label={formatMessage(t.push, { dc: rules.pushDc, distance: feet(rules.pushFeet) })} />}
+              {mates.length > 0 && <Checkbox checked={together} onChange={setTogether} label={formatMessage(plural(t.mates, mates.length), { names: names(mates.map((mate) => mate.pid)) })} />}
+            </div>
+          )}
+          {chosen === 'help' && helpable.length > 1 && <SegmentedControl label={t.helpWhom} value={helping} options={helpable.map((pid) => ({ value: pid, label: nameOf(pid) }))} onChange={setHelped} />}
           {leaveBar}
         </div>
       )}
       {letGo}
-      {within && !leaving && (
+      {within && (
         <p className="flex items-start gap-2 text-sm text-fg-secondary">
           <Icon name="handshake" className="mt-0.5 shrink-0 text-gold" />
           {say(t.grabHint, { name: target.pid, actor: current.pid }, { distance: feet(BESIDE_FEET), dc: grabDc })}
         </p>
       )}
+      {panel}
       {/* Not beside the open question whether to give up */}
-      {chosen !== null && chosen !== 'tear' && !leaving && act()}
-      {runsNow && !leaving && open.length > 0 && barNote && 
-        createPortal(
-          <p className="flex items-start gap-2 text-sm text-fg">
-            <Icon name="dices" className="mt-0.5 shrink-0 text-gold" />
-            <span>
-              <strong className="font-semibold text-gold">{dictionary.chase.hurdle.bar}</strong>{' '}
-              {new Intl.ListFormat(lang, { type: 'conjunction' }).format(open.map((hurdle) => wayLine(hurdle)))}
-            </span>
-          </p>,
-          barNote,
-        )}
-      {turn.ran && turn.acted && grabbable.length === 0 && !(mayStrike && strikes > 0) && waiting.length === 0 && (
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm text-fg-secondary">{t.done}</p>
-          {finish}
-        </div>
+      {actions(
+        leaving ? null : chosen !== null && chosen !== 'tear' ? act() : (finish?.(true) ?? null),
+        <>
+          {chosen !== null && finish?.(false)}
+          {more}
+        </>,
       )}
-      {extra}
-    </section>
+      {!wide && passing && runsNow && open.length > 0 && (
+        <Dialog
+          open
+          title={you ? dictionary.chase.hurdle.ask : dictionary.chase.hurdle.askOther}
+          closeLabel={dictionary.ui.close}
+          onClose={() => setPassing(false)}
+          footer={
+            <>
+              <Button onClick={() => setPassing(false)}>{dictionary.ui.cancel}</Button>
+              <Button variant="primary" icon="dices" busy={busy === 'run'} disabled={working} onClick={() => void run()}>
+                {runLabel()}
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-5">{hurdles}</div>
+        </Dialog>
+      )}
+    </>,
+    <>
+      {wide && hurdles}
+      {wide && means}
+      {aside}
+    </>,
   );
 }
-

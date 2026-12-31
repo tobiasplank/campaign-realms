@@ -1,0 +1,833 @@
+/* ==========================================================================
+   Creating a campaign and its settings (src/components/campaign/wizard/ and
+   settings/; redesign, stage 10 of plan
+   documentation/20261230_plan_redesign_foundation.md)
+   ========================================================================== */
+
+/* The picture chosen for the campaign takes the place of the page's own */
+body:has([data-chosen-picture]) [data-head-picture]:not([data-chosen-picture] *) {
+  display: none;
+}
+
+/* --- Words ----------------------------------------------------------------- */
+.realm-setup-heading {
+  color: var(--realm-ink);
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.realm-setup-note {
+  max-width: 42rem;
+  color: var(--realm-ink-soft);
+  font-size: var(--text-xs);
+  line-height: 1.55;
+}
+
+.realm-setup-label {
+  display: block;
+  color: var(--realm-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.realm-setup-name {
+  display: block;
+  color: var(--realm-ink);
+  font-family: var(--font-serif);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.realm-setup-hint {
+  display: block;
+  color: var(--realm-ink-soft);
+  font-size: var(--text-2xs);
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.realm-setup-new {
+  margin-left: 0.5rem;
+  color: var(--realm-lamp);
+  font-size: var(--text-2xs);
+}
+
+/* --- Rows on a surface, with painted lines between them -------------------- */
+.realm-setup-rows > * {
+  position: relative;
+  min-height: 3.125rem;
+  padding: 0.625rem 0.875rem;
+}
+
+.realm-setup-rows > * + *::before {
+  content: "";
+  position: absolute;
+  inset: -1px 0.875rem auto;
+  height: 2px;
+  background: var(--realm-ink);
+  opacity: 0.22;
+  pointer-events: none;
+  mask: var(--realm-line-thin);
+}
+
+.realm-setup-rows .realm-setup-rows > * {
+  padding-inline: 0;
+}
+
+.realm-setup-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.realm-setup-row__words {
+  flex: 1 1 9rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.realm-setup-row__icon {
+  flex-shrink: 0;
+  color: var(--realm-ink-soft);
+  font-size: 1.375rem;
+}
+
+.realm-setup-row__words .realm-details-link {
+  margin-left: -0.25rem;
+}
+
+/* The switch stays beside its words, however narrow the window is */
+.realm-setup-row:has(> .toggle-wrapper) {
+  flex-wrap: nowrap;
+}
+
+.realm-setup-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+
+.realm-setup-choice__circle {
+  flex-shrink: 0;
+  width: 1.625rem;
+  height: 1.625rem;
+  border: 2px solid var(--realm-ink-dim);
+  border-radius: 50%;
+}
+
+.realm-setup-choice:hover .realm-setup-choice__circle {
+  border-color: var(--realm-ink);
+}
+
+.realm-setup-choice[aria-checked="true"] .realm-setup-choice__circle {
+  border-color: var(--realm-lamp);
+  background: radial-gradient(circle, var(--realm-lamp) 42%, transparent 46%);
+}
+
+.realm-setup-choice:focus-visible,
+.realm-setup-fold__button:focus-visible,
+.realm-setup-picture:focus-visible {
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: 2px;
+}
+
+.realm-setup-segments {
+  display: flex;
+}
+
+.realm-setup-segments > * {
+  flex: 1 1 auto;
+}
+
+/* --- Parts that open one at a time ----------------------------------------- */
+.realm-setup-folds {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.realm-setup-fold__button {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  min-height: 2.75rem;
+  color: var(--realm-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.realm-setup-fold__button:hover .realm-setup-fold__title {
+  color: var(--realm-action);
+}
+
+.realm-setup-fold__title {
+  display: block;
+  color: var(--realm-ink);
+  font-family: var(--font-serif);
+  font-size: 1.3125rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.realm-setup-folds > [data-open] .realm-setup-fold__title {
+  font-size: 1.5rem;
+  font-weight: 500;
+}
+
+.realm-setup-rows > .realm-setup-fold .realm-setup-fold__title {
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.realm-setup-fold__content {
+  padding-top: 0.5rem;
+}
+
+.realm-setup-beside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3rem;
+}
+
+.realm-setup-beside__picture,
+.realm-setup-beside__more {
+  display: none;
+}
+
+.realm-setup-beside__picture .realm-art,
+.realm-setup-beside__picture .realm-art img {
+  display: block;
+  width: 100%;
+}
+
+.realm-setup-beside__picture .realm-art {
+  mask: var(--realm-picture-edge);
+}
+
+/* --- The campaign's picture ------------------------------------------------ */
+.realm-setup-pictures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 6rem), 1fr));
+  gap: 0.75rem 0.625rem;
+}
+
+/* Seven painted ones and an own one: two rows of four */
+@media (min-width: 40rem) {
+  .realm-setup-pictures {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.realm-setup-pictures[data-dragging] {
+  outline: 2px dashed var(--realm-lamp);
+  outline-offset: 0.375rem;
+}
+
+.realm-setup-picture {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  color: var(--realm-ink-soft);
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.realm-setup-picture .realm-art {
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  mask: var(--realm-picture-edge);
+}
+
+.realm-setup-picture .realm-art img,
+.realm-setup-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.realm-setup-picture:hover {
+  color: var(--realm-ink);
+}
+
+.realm-setup-picture[aria-pressed="true"] {
+  color: var(--realm-ink);
+  font-weight: 700;
+}
+
+.realm-setup-picture .realm-chosen {
+  position: relative;
+  padding-inline: 0.25rem;
+}
+
+.realm-setup-picture--own {
+  justify-content: center;
+  min-height: 4.5rem;
+  color: var(--realm-action);
+  font-weight: 700;
+}
+
+.realm-setup-picture--own > svg {
+  font-size: 1.5rem;
+}
+
+.realm-setup-cover {
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  mask: var(--realm-picture-edge);
+}
+
+.realm-setup-cover .realm-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.realm-setup-card {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.realm-setup-languages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+  gap: 0 0.5rem;
+  padding: 0.25rem 0.75rem;
+}
+
+.realm-setup-languages > * {
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.realm-setup-modules {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.realm-setup-modules .realm-setup-heading {
+  margin-bottom: 0.375rem;
+}
+
+/* --- The settings: their parts at the left, buttons beside the title ------- */
+.realm-setup-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem 3rem;
+}
+
+.realm-setup-content {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.realm-setup-nav {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+}
+
+.realm-setup-nav > a {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  color: var(--realm-ink);
+  font-size: var(--text-xs);
+}
+
+.realm-setup-nav > a:hover {
+  color: var(--realm-action);
+}
+
+.realm-setup-nav > a > svg {
+  flex-shrink: 0;
+  font-size: 1.25rem;
+}
+
+.realm-setup-nav .realm-chosen {
+  position: relative;
+  padding-block: 0.375rem 0.625rem;
+  font-weight: 700;
+}
+
+.realm-setup-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  color: var(--realm-action);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.realm-on-picture .realm-setup-back {
+  color: var(--realm-ink);
+}
+
+.realm-setup-open {
+  width: 100%;
+  color: var(--realm-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.realm-setup-open.realm-setup-row {
+  flex-wrap: nowrap;
+}
+
+.realm-setup-open:hover :is(.realm-setup-label, .realm-setup-name) {
+  color: var(--realm-action);
+}
+
+.realm-setup-row__coin {
+  flex-shrink: 0;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  align-items: center;
+  font-size: 1.75rem;
+}
+
+.realm-setup-name > small {
+  color: var(--realm-ink-soft);
+  font-family: var(--font-sans);
+  font-size: var(--text-2xs);
+  font-weight: 400;
+}
+
+.realm-setup-under {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1rem;
+}
+
+.realm-setup-halves,
+.realm-setup-general {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem 3rem;
+}
+
+.realm-setup-meter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+}
+
+.realm-setup-meter > :last-child {
+  grid-column: 1 / -1;
+}
+
+.realm-setup-meter[data-near] {
+  --realm-progress-fill: var(--realm-lamp);
+}
+
+.realm-setup-worth {
+  display: grid;
+  gap: 0.5rem;
+  color: var(--realm-ink);
+  font-family: var(--font-serif);
+  font-size: 1.1875rem;
+}
+
+.realm-setup-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+
+.realm-setup-pair[data-second="short"] {
+  grid-template-columns: minmax(0, 2fr) minmax(5.5rem, 1fr);
+}
+
+.realm-setup-coin {
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  font-size: 4rem;
+}
+
+.realm-setup-symbols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+}
+
+.realm-setup-symbol {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 3rem;
+  padding-bottom: 0.375rem;
+  font-size: 1.625rem;
+  cursor: pointer;
+}
+
+.realm-setup-symbol:focus-visible,
+.realm-setup-nav > a:focus-visible,
+.realm-setup-open:focus-visible,
+.realm-setup-back:focus-visible {
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: 2px;
+}
+
+.realm-setup-swatch {
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 2px solid var(--realm-ink-dim);
+  border-radius: 50%;
+  background: currentcolor;
+  forced-color-adjust: none;
+}
+
+.realm-setup-table {
+  width: 100%;
+  color: var(--realm-ink);
+  font-size: var(--text-xs);
+}
+
+.realm-setup-table :is(th, td) {
+  padding: 0.25rem 0.375rem;
+  font-weight: 400;
+  text-align: left;
+}
+
+.realm-setup-table td {
+  width: 5.5rem;
+}
+
+.realm-setup-table thead {
+  color: var(--realm-ink-soft);
+  font-size: var(--text-2xs);
+}
+
+/* Measured from the end of what scrolls, which is above the phone's bar; dense ground, so no half lines shine through */
+.realm-setup-save {
+  /* Above the strip of what runs (campaign-head.css) */
+  --realm-bar-rest: calc(0.5rem + var(--realm-live-inset, 0px));
+
+  position: sticky;
+  z-index: 20;
+  bottom: var(--realm-bar-rest);
+  display: flex;
+  margin-top: 1rem;
+  padding-block: 0.25rem;
+  isolation: isolate;
+}
+
+.realm-setup-save::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -0.75rem -1rem calc(-1 * var(--realm-bar-rest));
+  background: linear-gradient(transparent, var(--realm-ground) 0.75rem);
+}
+
+.realm-setup-save > .realm-btn--primary {
+  flex: 1;
+}
+
+/* Beside the title: a word lies on a soft patch of the ground, the main button brings its own */
+.realm-setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.realm-setup-actions .realm-btn--danger {
+  position: relative;
+  isolation: isolate;
+}
+
+.realm-setup-actions .realm-btn--danger::before {
+  content: "";
+  position: absolute;
+  inset: 0 -0.5rem;
+  z-index: -1;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--realm-ground) 92%, transparent);
+  filter: blur(8px);
+  pointer-events: none;
+}
+
+/* The narrowest phones: both buttons, every tab and every time on one line */
+@media (max-width: 23.99rem) {
+  .realm-setup-save {
+    gap: 0.75rem;
+  }
+
+  .realm-setup-save > .realm-btn {
+    min-width: 0;
+    padding-inline: 0.25rem;
+  }
+
+  .realm-setup-tabs {
+    column-gap: 0.25rem;
+  }
+
+  .realm-setup-tabs > .realm-tab {
+    font-size: var(--text-xs);
+  }
+
+  .realm-setup-segments {
+    flex-wrap: nowrap;
+    padding-inline: 0.25rem;
+  }
+
+  .realm-setup-segments > .realm-segmented__option {
+    padding-inline: 0.25rem;
+    font-size: var(--text-xs);
+  }
+}
+
+/* The list of parts and their content start below the motif */
+@media (max-width: 55.99rem) {
+  .realm-setup-page > .realm-module-header {
+    margin-bottom: 1.5rem;
+  }
+
+  .realm-setup-general__picture {
+    order: -1;
+  }
+}
+
+@media (min-width: 56rem) {
+  .realm-setup-body {
+    grid-template-columns: 12rem minmax(0, 1fr);
+    margin-top: 1.5rem;
+  }
+
+  .realm-setup-general__picture {
+    order: 1;
+  }
+}
+
+@container (min-width: 44rem) {
+  .realm-setup-halves {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .realm-setup-general {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+  }
+
+  .realm-setup-beside:has(> .realm-setup-beside__more) {
+    grid-template-columns: minmax(0, 1fr) 15rem;
+    align-items: start;
+  }
+
+  .realm-setup-beside__more {
+    display: grid;
+    gap: 1rem;
+  }
+
+  /* Modules stand freely in two columns */
+  .realm-setup-content .realm-setup-modules .realm-setup-rows {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 3rem;
+    border-image-source: none;
+  }
+
+  .realm-setup-content .realm-setup-modules .realm-setup-rows > * {
+    padding-inline: 0;
+  }
+
+  .realm-setup-content .realm-setup-modules .realm-setup-rows > *::before {
+    display: none;
+  }
+}
+
+/* A picture beside a part only where it can be a picture */
+@container (min-width: 56rem) {
+  .realm-setup-beside {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    align-items: start;
+  }
+
+  .realm-setup-beside__picture {
+    display: block;
+  }
+}
+
+/* ==========================================================================
+   Joining (campaigns/join.astro, join/[code].astro) and what follows it
+   (campaigns/[publicId]/welcome.astro)
+   ========================================================================== */
+.realm-invite-page > :not(.realm-invite-page__head) {
+  max-width: 26rem;
+}
+
+/* The motif stays clear between the title and what one does here */
+.realm-invite-page__head {
+  display: grid;
+  align-content: start;
+  gap: 0.375rem;
+  min-height: 11rem;
+}
+
+.realm-invite-page__campaign {
+  margin-bottom: 1rem;
+  color: var(--realm-ink);
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  font-weight: 500;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.realm-invite-page__facts > div {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+}
+
+.realm-invite-page__facts dt {
+  color: var(--realm-ink-soft);
+}
+
+.realm-invite-page__facts dd {
+  color: var(--realm-ink);
+  font-weight: 600;
+}
+
+.realm-invite-page__ways {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+}
+
+.realm-welcome__long {
+  display: none;
+}
+
+/* Phones: the motif stays clear below the name of the campaign */
+.realm-welcome__premise {
+  margin-top: 4.5rem;
+  color: var(--realm-ink);
+  font-family: var(--font-serif);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.realm-welcome__ways {
+  display: grid;
+  gap: 2rem;
+  margin-top: 1.5rem;
+}
+
+.realm-welcome__new {
+  display: grid;
+  grid-template: "picture title" auto "picture words" 1fr / 7rem minmax(0, 1fr);
+  gap: 0.25rem 1rem;
+}
+
+.realm-welcome__new > .realm-setup-heading {
+  grid-area: title;
+}
+
+.realm-welcome__picture {
+  grid-area: picture;
+  align-self: start;
+  aspect-ratio: 3 / 4;
+  mask: var(--realm-picture-edge);
+}
+
+.realm-welcome__picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.realm-welcome__words {
+  display: grid;
+  grid-area: words;
+  align-content: start;
+  justify-items: start;
+  gap: 0.75rem;
+}
+
+/* A word to press begins where the text above it begins */
+.realm-welcome__text-link {
+  margin-left: -0.5rem;
+  padding-inline: 0.5rem;
+}
+
+.realm-welcome__later {
+  display: flex;
+  justify-content: center;
+  margin-top: 1rem;
+}
+
+.realm-welcome__guest {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 26rem;
+  margin-top: 1.5rem;
+}
+
+@media (min-width: 800px) {
+  .realm-invite-page__head {
+    min-height: 9rem;
+  }
+
+  .realm-welcome__short {
+    display: none;
+  }
+
+  .realm-welcome__premise {
+    margin-top: 0;
+  }
+
+  .realm-welcome__long {
+    display: revert;
+  }
+
+  .realm-welcome__ways {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2rem 3rem;
+    margin-top: 2.5rem;
+  }
+
+  .realm-welcome__new {
+    grid-template: "title title" auto "picture words" 1fr / 9rem minmax(0, 1fr);
+    gap: 0.75rem 1.25rem;
+  }
+
+  .realm-welcome__guest {
+    justify-items: start;
+  }
+}
+
+@media (min-width: 75rem) {
+  .realm-welcome__ways {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 0.7fr);
+  }
+}

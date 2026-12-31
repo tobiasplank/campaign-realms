@@ -1,0 +1,4 @@
+/* The sheet of a commoner with class levels (CommonerSheet.tsx in content/ and
+   content/wizard/): `later` loads it by address with the sheet
+   (src/lib/ui/lateStyles.ts), so pages that may open one start without it. */
+@import './sheet.css';

@@ -33,7 +33,7 @@ const RELEASE_IMAGE = /^(?:\/releases|\/api\/assets\/release-images)\/[a-z0-9-]+
 
 export const SLIDES_PER_NOTE_MAX = 4;
 export const POINTS_MAX = 4;
-/** Slides the dialog shows at once; further notes are listed by title */
+/** Slides the dialog shows at once; further notes follow as a list to open */
 export const DIALOG_SLIDES_MAX = 6;
 /** Notes the account remembers as seen; older notes count as seen */
 export const SEEN_MAX = 60;
@@ -249,47 +249,49 @@ export function markSeen(catalog: readonly ReleaseNote[], seen: readonly string[
 
 export interface DialogSlide {
   noteId: string;
+  area: ReleaseArea;
+  /** Null when nobody named it */
+  version: string | null;
   title: string;
   points: string[];
   body?: string;
+  details?: string;
   art?: ArtId;
   image?: string;
   alt?: string;
 }
 
 /** A slide in the reader's language; drafts may have empty points */
-export const slideFor = (noteId: string, slide: ReleaseSlide, locale: Locale): DialogSlide => ({
-  noteId,
+export const slideFor = ({ id, area, version }: Pick<ReleaseNote, 'id' | 'area' | 'version'>, slide: ReleaseSlide, locale: Locale): DialogSlide => ({
+  noteId: id,
+  area,
+  version,
   title: slide.title[locale],
   points: slide.points.map((point) => point[locale]).filter(Boolean),
   ...(slide.body ? { body: slide.body[locale] } : {}),
+  ...(slide.details?.[locale] ? { details: slide.details[locale] } : {}),
   ...(slide.art ? { art: slide.art } : {}),
   ...(slide.image ? { image: imageFor(slide.image, locale), alt: slide.alt?.[locale] } : {}),
 });
 
 export interface ReleaseDialog {
   slides: DialogSlide[];
-  /** Titles of further notes that didn't fit */
-  more: string[];
+  /** Further notes that didn't fit, listed on the last slide */
+  more: DialogSlide[];
 }
 
 /**
  * The dialog for notes in the reader's language: highlights first (newest
  * first within each group), whole notes only, at most `DIALOG_SLIDES_MAX`
- * slides; notes that don't fit are listed by their first title.
+ * slides; the slides of notes that don't fit go into `more`.
  */
 export function releaseDialog(notes: readonly ReleaseNote[], locale: Locale): ReleaseDialog {
   const ordered = [...newestFirst(notes).filter((note) => note.highlight), ...newestFirst(notes).filter((note) => !note.highlight)];
   const slides: DialogSlide[] = [];
-  const more: string[] = [];
+  const more: DialogSlide[] = [];
   for (const note of ordered) {
-    if (slides.length > 0 && slides.length + note.slides.length > DIALOG_SLIDES_MAX) {
-      more.push(note.slides[0].title[locale]);
-      continue;
-    }
-    for (const slide of note.slides) {
-      slides.push(slideFor(note.id, slide, locale));
-    }
+    const fits = slides.length === 0 || slides.length + note.slides.length <= DIALOG_SLIDES_MAX;
+    (fits ? slides : more).push(...note.slides.map((slide) => slideFor(note, slide, locale)));
   }
   return { slides, more };
 }

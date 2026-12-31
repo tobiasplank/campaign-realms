@@ -169,6 +169,8 @@ export const texts = {
     monthFallback: "Month {number}",
     days: "Days",
     addMonth: "Add month",
+    outsideWeek: "Does not count towards the week",
+    outsideWeekHint: "For feast days between two months: they have no weekday, and afterwards the week goes on where it stopped.",
     weekdays: "Weekdays",
     weekdaysHint: "Leave empty for a calendar without weeks.",
     weekdayName: "Weekday {number}",
@@ -190,10 +192,10 @@ export const texts = {
     saveFailed: "The calendar could not be saved.",
     namesRequired: "Every month and weekday needs a name.",
     invalid: "The calendar is not valid. Check the days and the date.",
-    useCurrent: "Use the current date",
     formats: {
       withWeekday: "{weekday}, {day} {month} {year}",
       withoutWeekday: "{day} {month} {year}",
+      dayMonth: "{day} {month}",
     },
   },
 };

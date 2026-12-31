@@ -101,10 +101,11 @@ export function scrubText(value: string, max: number, quotes = true): string {
  * or a name. A test checks that this list covers the pages.
  */
 export const ROUTE_WORDS: ReadonlySet<string> = new Set([
-  '404', 'admin', 'assistant', 'campaigns', 'catalog', 'characters', 'check-email', 'checkpoints', 'codex', 'conform', 'content',
-  'dashboard', 'dev', 'distribute', 'documents', 'edit', 'encounters', 'fight', 'forgot', 'history', 'imprint', 'join', 'journal', 'level-up', 'login',
-  'logs', 'maintenance', 'maps', 'mfa', 'new', 'npcs', 'onboarding', 'pictures', 'planning', 'players', 'premade', 'privacy', 'quests',
-  'register', 'reset', 'review', 'settings', 'sheet', 'shops', 'statblock', 'styleguide', 'table', 'unavailable', 'unlock', 'vault', 'versions', 'welcome', 'world',
+  '404', 'address-changed', 'admin', 'app', 'appearance', 'assistant', 'campaigns', 'catalog', 'characters', 'check-email', 'checkpoints', 'code', 'codes',
+  'codex', 'colors', 'conform', 'content', 'dashboard', 'dev', 'distribute', 'documents', 'edit', 'encounters', 'fight', 'forgot', 'history', 'imprint',
+  'join', 'journal', 'level-up', 'login', 'logs', 'maintenance', 'maps', 'mfa', 'new', 'npcs', 'onboarding', 'password', 'pictures', 'planning', 'players',
+  'premade', 'privacy', 'profile', 'quests', 'register', 'reset', 'review', 'secure', 'settings', 'sheet', 'shops', 'sign-in', 'statblock', 'storage',
+  'styleguide', 'table', 'unavailable', 'unlock', 'vault', 'versions', 'welcome', 'world',
 ]);
 
 /** A route without ids: `/campaigns/y73hj5bsbn/shops` -> `/campaigns/:id/shops` */

@@ -30,7 +30,8 @@ const campaigns: Entry = { key: 'campaigns', icon: 'layout-grid', href: '/dashbo
 const own: Entry[] = isAdmin ? [{ key: 'admin', icon: 'shield-check', href: '/admin' }] : [{ key: 'catalog', icon: 'book-open', href: '/catalog' }];
 const others: Entry[] = [
   { key: 'news', icon: 'sparkles', opens: { 'data-open-whats-new': true } },
-  { key: 'settings', icon: 'settings', opens: { 'data-open-settings': true } },
+  // Phones begin with the list of the areas
+  { key: 'settings', icon: 'settings', href: hints ? '/settings/profile' : '/settings' },
   { key: 'feedback', icon: 'message-square', opens: { 'data-open-feedback': true } },
 ];
 // The phone's sheet is reached by the thumb from below: ways out stand last

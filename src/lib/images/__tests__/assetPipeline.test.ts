@@ -60,7 +60,6 @@ describe('upload texts', () => {
         const texts = typeof value === 'string' ? [value] : Object.values(value);
         for (const text of texts) expect(text.length).toBeGreaterThan(3);
       }
-      expect(dict.imageUpload.formats).toContain('{width}');
     }
   });
 });

@@ -75,7 +75,7 @@ function textField(target: EventTarget | null): HTMLElement | null {
   if (!(target instanceof HTMLInputElement) || !TEXT_INPUTS.includes(target.type)) return null;
   const search = target.getAttribute('role') === 'searchbox' || target.getAttribute('role') === 'combobox' || target.closest('[role="search"]');
   const numeric = target.inputMode === 'numeric' || target.inputMode === 'decimal';
-  return search || numeric || target.autocomplete === 'one-time-code' ? null : target;
+  return search || numeric || target.autocomplete === 'one-time-code' || target.closest('[data-code-field]') ? null : target;
 }
 
 function labelOf(field: HTMLElement): string {

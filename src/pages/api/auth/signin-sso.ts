@@ -5,9 +5,11 @@
 import type { APIRoute } from 'astro';
 import { safeRedirectPath } from '../../../lib/http';
 import { enabledSsoProviders, isSsoProvider } from '../../../lib/auth/providers';
+import { wishToStay } from '../../../lib/auth/staySignedIn';
 import { errorCode } from '../../../lib/api/errors';
 
-export const GET: APIRoute = async ({ url, locals, redirect }) => {
+export const GET: APIRoute = async (context) => {
+  const { url, locals, redirect } = context;
   const provider = url.searchParams.get('provider');
   const next = safeRedirectPath(url.searchParams.get('next'));
 
@@ -31,6 +33,7 @@ export const GET: APIRoute = async ({ url, locals, redirect }) => {
       return redirect('/login?error=oauthFailed', 302);
     }
 
+    wishToStay(context, url.searchParams.get('stay'));
     return redirect(data.url, 302);
   } catch (err) {
     console.error('[auth] Starting the sign-in failed:', errorCode(err));

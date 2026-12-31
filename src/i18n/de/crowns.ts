@@ -22,7 +22,7 @@ export const texts: typeof english = {
       noneHint: "Ohne silberne Krone kann jeder DM um die goldene bitten, wenn der Owner {days} Tage nicht da war.",
       give: "Vergeben",
       change: "Ändern",
-      takeBack: "Zurücknehmen",
+      takeBack: "Silberne Krone zurücknehmen",
       noDms: "Es gibt noch keinen anderen DM. Kronen können nur an DMs gehen.",
     },
     you: "Du",
@@ -103,7 +103,7 @@ export const texts: typeof english = {
       reason: "du warst seit {days} Tagen nicht hier. {requester} möchte deine Kampagne „{campaign}“ als Owner weiterführen.",
       answer: "Möchtest du Owner bleiben, melde dich bis zum {date} an und lehne ab. Sonst geht die Krone an {requester}, und du bleibst DM.",
       button: "Zur Kampagne",
-      footer: "Du bekommst diese E-Mail, weil dir diese Kampagne auf CampaignRealms gehört.",
+      footer: "Du bekommst diese E-Mail, weil dir diese Kampagne auf Campaign Realms gehört.",
     },
   },
   roles: {

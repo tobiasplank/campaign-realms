@@ -39,11 +39,11 @@ export default function AudiencePicker({ value, onChange, options, t, hint }: Au
   const others = (field: 'parties' | 'characters') => current[field].filter((id) => !options[field].some((option) => option.id === id)).length;
   const group = (field: 'parties' | 'characters', title: string, empty: string) => (
     <fieldset className="space-y-2">
-      <legend className="text-xs font-medium text-fg-secondary">{title}</legend>
+      <legend className="realm-field-label mb-1.5">{title}</legend>
       {options[field].length === 0 ? (
         <p className="text-2xs text-fg-muted">{empty}</p>
       ) : (
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="realm-surface realm-check-list">
           {options[field].map((option) => (
             <Checkbox key={option.id} label={option.name} checked={current[field].includes(option.id)} onChange={(on) => set(field, option.id, on)} />
           ))}

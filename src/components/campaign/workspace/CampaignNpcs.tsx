@@ -23,7 +23,8 @@ import type { NpcRecord } from '../../../lib/npcs/wire';
 import type { CharacterCardSection } from '../../../lib/rules/srd521/parse';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { onCampaignKeysChanged, onIdentityUnlocked } from '../../../lib/realtime/events';
-import OverviewZone, { PLACE } from '../dashboard/OverviewZone';
+import OverviewZone from '../dashboard/OverviewZone';
+import { PLACE } from '../dashboard/overviewPlaces';
 import '../../../styles/dashboard.css';
 
 interface CampaignNpcsProps {

@@ -44,7 +44,7 @@ function FieldFrame({ onAsk, onHold, onFailed: _onFailed, failed = false, ...pro
   }, []);
   return (
     <div className={`space-y-1.5 ${props.className ?? ''}`}>
-      <div className="flex items-end justify-between gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-x-2">
         <span id={labelId} className={props.hideLabel ? 'sr-only' : 'block text-xs font-medium text-fg-secondary'}>
           {props.label}
         </span>
@@ -61,7 +61,7 @@ function FieldFrame({ onAsk, onHold, onFailed: _onFailed, failed = false, ...pro
           )}
         </span>
       </div>
-      <div className="rounded-lg border border-line bg-surface-sunken focus-within:border-line-strong">
+      <div className="realm-mention-box">
         <textarea
           ref={field}
           aria-labelledby={labelId}
@@ -86,7 +86,7 @@ function FieldFrame({ onAsk, onHold, onFailed: _onFailed, failed = false, ...pro
       </div>
       <div className="flex justify-between gap-2">
         {props.hint ? <p className="text-2xs text-fg-muted">{props.hint}</p> : <span />}
-        {props.maxLength !== undefined && (
+        {props.maxLength !== undefined && props.value.length > props.maxLength * 0.8 && (
           <span className="text-2xs text-fg-faint">
             {props.value.length}/{props.maxLength}
           </span>

@@ -1,8 +1,8 @@
-„Wir“ und „uns“ bezeichnen in dieser Datenschutzerklärung den oben genannten Betreiber von CampaignRealms. Bei Fragen zum Datenschutz oder zur Ausübung deiner Rechte erreichst du uns jederzeit unter der angegebenen E-Mail-Adresse.
+„Wir“ und „uns“ bezeichnen in dieser Datenschutzerklärung den oben genannten Betreiber von Campaign Realms. Bei Fragen zum Datenschutz oder zur Ausübung deiner Rechte erreichst du uns jederzeit unter der angegebenen E-Mail-Adresse.
 
 ## 1. Überblick
 
-CampaignRealms ist eine browserbasierte Anwendung zur Verwaltung von Kampagnen und Charakteren für Pen-and-Paper-Rollenspiele und zum gemeinsamen Spielen. Diese Datenschutzerklärung informiert dich darüber, welche personenbezogenen Daten wir verarbeiten, zu welchen Zwecken, auf welcher Rechtsgrundlage und welche Rechte dir zustehen. Personenbezogene Daten sind alle Informationen, die sich auf eine identifizierte oder identifizierbare natürliche Person beziehen.
+Campaign Realms ist eine browserbasierte Anwendung zur Verwaltung von Kampagnen und Charakteren für Pen-and-Paper-Rollenspiele und zum gemeinsamen Spielen. Diese Datenschutzerklärung informiert dich darüber, welche personenbezogenen Daten wir verarbeiten, zu welchen Zwecken, auf welcher Rechtsgrundlage und welche Rechte dir zustehen. Personenbezogene Daten sind alle Informationen, die sich auf eine identifizierte oder identifizierbare natürliche Person beziehen.
 
 Das Wichtigste in Kürze:
 
@@ -13,7 +13,7 @@ Das Wichtigste in Kürze:
 
 ## 2. Hosting
 
-Wir betreiben CampaignRealms auf einem eigenen Server, den wir bei der netcup GmbH angemietet haben. Anwendung und Datenbank laufen ausschließlich auf diesem Server; die Datenbank ist nicht direkt aus dem Internet erreichbar. Im Rahmen der Bereitstellung kann netcup technische Daten wie IP-Adressen, Zugriffszeitpunkte und Fehlerprotokolle verarbeiten.
+Wir betreiben Campaign Realms auf einem eigenen Server, den wir bei der netcup GmbH angemietet haben. Anwendung und Datenbank laufen ausschließlich auf diesem Server; die Datenbank ist nicht direkt aus dem Internet erreichbar. Im Rahmen der Bereitstellung kann netcup technische Daten wie IP-Adressen, Zugriffszeitpunkte und Fehlerprotokolle verarbeiten.
 
 Die Verarbeitung erfolgt zur Bereitstellung des Dienstes (Art. 6 Abs. 1 lit. b DSGVO) und auf Grundlage unseres berechtigten Interesses an einem zuverlässigen und sicheren Betrieb (Art. 6 Abs. 1 lit. f DSGVO).
 
@@ -27,24 +27,24 @@ Mit netcup haben wir einen Vertrag über die Auftragsverarbeitung gemäß Art. 2
 
 Wir nutzen Dienste der Cloudflare, Inc., 101 Townsend St., San Francisco, CA 94107, USA („Cloudflare“) für die Namensauflösung (DNS), die verschlüsselte Anbindung unseres Servers (Cloudflare Tunnel) und den Schutz vor Angriffen und Überlastung.
 
-Anfragen deines Browsers werden über das Netzwerk von Cloudflare an unseren Server weitergeleitet. Dabei verarbeitet Cloudflare technische Daten wie deine IP-Adresse, Angaben zu Browser und Gerät, die aufgerufenen Adressen und Informationen zum Datenverkehr. Ende-zu-Ende-verschlüsselte Inhalte kann Cloudflare nicht lesen.
+Anfragen deines Browsers werden über das Netzwerk von Cloudflare an unseren Server weitergeleitet. Dabei verarbeitet Cloudflare technische Daten wie deine IP-Adresse, Angaben zu Browser und Gerät, die aufgerufenen Adressen und Informationen zum Datenverkehr. Außerdem leitet Cloudflare aus deiner IP-Adresse das Land ab und teilt es uns als Kürzel mit. Ende-zu-Ende-verschlüsselte Inhalte kann Cloudflare nicht lesen.
 
-Rechtsgrundlage ist unser berechtigtes Interesse an der Verfügbarkeit und Sicherheit von CampaignRealms (Art. 6 Abs. 1 lit. f DSGVO). Datenübermittlungen in die USA stützen sich auf die Standardvertragsklauseln der Europäischen Kommission. Cloudflare ist zudem unter dem EU-US Data Privacy Framework zertifiziert:<br>
+Rechtsgrundlage ist unser berechtigtes Interesse an der Verfügbarkeit und Sicherheit von Campaign Realms (Art. 6 Abs. 1 lit. f DSGVO). Datenübermittlungen in die USA stützen sich auf die Standardvertragsklauseln der Europäischen Kommission. Cloudflare ist zudem unter dem EU-US Data Privacy Framework zertifiziert:<br>
 <https://www.dataprivacyframework.gov/participant/5666>
 
 Weitere Informationen: <https://www.cloudflare.com/privacypolicy/>
 
 ## 4. E-Mail-Versand über Resend
 
-Wir versenden ausschließlich E-Mails, die für dein Konto erforderlich sind: die Bestätigung deiner E-Mail-Adresse bei der Registrierung und bei einer Änderung sowie Benachrichtigungen zur Sicherheit deines Kontos (Anmeldung mit einem neuen Gerät, Änderungen an E-Mail-Adresse, Login-Passwort, Zwei-Faktor-Authentifizierung und Tresor) und eine Nachricht, wenn ein DM eine deiner Kampagnen übernehmen möchte, weil du länger nicht hier warst. Newsletter oder Werbung versenden wir nicht.
+Wir versenden ausschließlich E-Mails, die für dein Konto erforderlich sind: die Bestätigung deiner E-Mail-Adresse bei der Registrierung und bei einer Änderung, Codes zum Anmelden sowie Benachrichtigungen zur Sicherheit deines Kontos (Anmeldung mit einem neuen Gerät, Änderungen an E-Mail-Adresse, Login-Passwort, Zwei-Faktor-Authentifizierung und Tresor) und eine Nachricht, wenn ein DM eine deiner Kampagnen übernehmen möchte, weil du länger nicht hier warst. Newsletter oder Werbung versenden wir nicht.
 
-Für den Versand setzen wir die Resend, Inc., 2261 Market Street #5039, San Francisco, CA 94114, USA („Resend“) ein. Resend erhält dafür deine E-Mail-Adresse und den Inhalt der jeweiligen E-Mail, etwa den Bestätigungslink, bei Sicherheitshinweisen den Zeitpunkt und gegebenenfalls Browser und Betriebssystem oder die alte und neue E-Mail-Adresse oder, bei der Anfrage zu einer Kampagne, deinen Namen, den Titel der Kampagne, den Namen des anfragenden Mitglieds, seit wie vielen Tagen du nicht hier warst und die Frist. Der Versand erfolgt über Server in der Europäischen Union (Irland); die Messung von Öffnungen und Klicks ist deaktiviert.
+Für den Versand setzen wir die Resend, Inc., 2261 Market Street #5039, San Francisco, CA 94114, USA („Resend“) ein. Resend erhält dafür deine E-Mail-Adresse und den Inhalt der jeweiligen E-Mail, etwa den Bestätigungslink oder den Code zum Anmelden, bei Codes und Sicherheitshinweisen den Zeitpunkt und gegebenenfalls Browser und Betriebssystem oder die alte und neue E-Mail-Adresse oder, bei der Anfrage zu einer Kampagne, deinen Namen, den Titel der Kampagne, den Namen des anfragenden Mitglieds, seit wie vielen Tagen du nicht hier warst und die Frist. Der Versand erfolgt über Server in der Europäischen Union (Irland); die Messung von Öffnungen und Klicks ist deaktiviert. Einige E-Mails zu deinem Konto laden unser Logo von campaign-realms.eu, wenn dein E-Mail-Programm Bilder anzeigt. Die Adresse des Bildes ist für alle gleich; wir werten nicht aus, wer eine E-Mail öffnet. Dabei fallen nur die technischen Daten an, die bei jedem Aufruf entstehen.
 
 Rechtsgrundlage ist die Bereitstellung deines Kontos (Art. 6 Abs. 1 lit. b DSGVO). Mit Resend haben wir einen Vertrag über die Auftragsverarbeitung geschlossen. Soweit Daten in die USA übermittelt werden, stützt sich dies auf die Standardvertragsklauseln der Europäischen Kommission.
 
 Weitere Informationen: <https://resend.com/legal/privacy-policy>
 
-## 5. Datenverarbeitung in CampaignRealms
+## 5. Datenverarbeitung in Campaign Realms
 
 ### Registrierung und Benutzerkonto
 
@@ -52,9 +52,21 @@ Die Registrierung ist nur mit einem persönlichen Registrierungslink möglich. Z
 
 Für dein Konto speichern wir deine E-Mail-Adresse, deinen Benutzernamen, optional einen Anzeigenamen und ein Profilbild, dein Passwort ausschließlich als nicht umkehrbaren Hashwert, deine Sprach- und Darstellungseinstellungen, die Zeitpunkte von Registrierung, Bestätigung und letzter Anmeldung sowie, falls eingerichtet, die Daten der Zwei-Faktor-Authentifizierung. Außerdem speichern wir die öffentlichen Teile deiner Schlüssel und deinen verschlüsselten Schlüsseltresor.
 
-Damit wir dich auf eine Anmeldung mit einem neuen Gerät hinweisen können, speichern wir zu jedem Gerät, mit dem du dich angemeldet hast, eine zufällige Kennung als nicht umkehrbaren Hashwert sowie den Zeitpunkt der ersten und letzten Anmeldung. IP-Adresse, Browser und Betriebssystem speichern wir dabei nicht; die beiden letzten stehen nur in der E-Mail. Die Einträge löschen wir 400 Tage nach der letzten Anmeldung mit dem Gerät oder mit deinem Konto. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f DSGVO).
+Damit wir dich auf eine Anmeldung mit einem neuen Gerät hinweisen können, speichern wir zu jedem Gerät, mit dem du dich angemeldet hast, eine zufällige Kennung als nicht umkehrbaren Hashwert sowie den Zeitpunkt der ersten Anmeldung und der letzten Nutzung. Diese Einträge löschen wir 30 Tage nach der letzten Nutzung des Geräts oder mit deinem Konto.
+
+In deinen Einstellungen siehst du, wo du gerade angemeldet bist, und kannst jedes Gerät einzeln abmelden. Dafür speichern wir zu jeder Anmeldung den Namen des Browsers und des Betriebssystems, das Land, aus dem sie kam, sowie den Zeitpunkt der Anmeldung und der letzten Nutzung. Wir löschen diese Angaben, sobald die Anmeldung endet, spätestens 30 Tage nach der letzten Nutzung.
+
+Unter „Sicherheit deines Kontos“ zeigen wir dir, was sich an deinem Konto geändert hat, etwa eine Anmeldung mit einem neuen Gerät, ein geändertes Passwort oder neue 12 Wörter. Dazu speichern wir die Art der Änderung, den Zeitpunkt, den Namen des Browsers und des Betriebssystems und das Land. Diese Einträge löschen wir nach 180 Tagen oder mit deinem Konto.
+
+Das Land teilt uns Cloudflare als Länderkürzel mit; es wird aus deiner IP-Adresse abgeleitet. Die IP-Adresse selbst, eine Stadt oder einen genaueren Standort speichern wir für diese Zwecke nicht. Geräteliste und Verlauf siehst in der App nur du. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f DSGVO).
 
 Zum Schutz vor dem Ausprobieren von Passwörtern zählen wir fehlgeschlagene Anmeldungen je Konto und Internetanschluss. Dafür merken wir uns deine IP-Adresse und dein Konto in unkenntlicher Form im Arbeitsspeicher, höchstens 60 Minuten. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f DSGVO).
+
+Hast du keine Authenticator-App eingerichtet, schicken wir dir zum Anmelden einen Code per E-Mail. Dafür speichern wir zu deinem Konto einen nicht umkehrbaren Prüfwert des Codes, die Zahl der Versuche und die Zeitpunkte und löschen sie nach höchstens 24 Stunden. Bis du den Code eingibst, liegt deine Anmeldung verschlüsselt auf unserem Server, höchstens 30 Minuten. Zu jeder Anmeldung vermerken wir, bis sie endet, wann der zweite Faktor bestätigt wurde, ob du angemeldet bleiben möchtest und wann du sie zuletzt genutzt hast. Den Zeitpunkt der letzten Nutzung brauchen wir, um sie zu beenden: Kreuzt du „Angemeldet bleiben“ an, endet sie, wenn du das Gerät 30 Tage nicht benutzt hast, sonst nach 24 Stunden ohne Nutzung. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f DSGVO).
+
+Damit du keines deiner letzten fünf Passwörter erneut verwendest, speichern wir zu jedem davon einen gesalzenen Prüfwert, aus dem sich das Passwort nicht zurückrechnen lässt. Mit jedem neuen Passwort löschen wir den ältesten, mit deinem Konto alle. Die Prüfwerte deiner Tresor-Passwörter berechnet dein Browser; bei uns liegen sie nur verschlüsselt, und wir können sie nicht lesen. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f DSGVO).
+
+Kreuzt du bei der Anmeldung des Assistenten „Dieses Gerät für 30 Tage merken“ an, speichern wir eine zufällige Kennung dieses Geräts als nicht umkehrbaren Hashwert mit dem Ablaufdatum. Wir löschen sie nach 30 Tagen oder früher, etwa wenn du dein Passwort änderst oder dich überall abmeldest. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f DSGVO).
 
 Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO. Wir speichern dein Konto, bis du seine Löschung verlangst. Während der Alpha-Phase steht noch keine Löschfunktion in der Anwendung zur Verfügung; die Löschung kannst du formlos per E-Mail beantragen. Dabei werden deine Charaktere, Chatnachrichten, Mitgliedschaften sowie die Kampagnen, deren Owner du bist, einschließlich ihrer Inhalte gelöscht. Hast du in einer Kampagne einen Co-Owner bestimmt, wird sie nicht gelöscht, sondern geht an dieses Mitglied über. Inhalte, die du in Kampagnen anderer Personen angelegt hast (etwa Wiki- oder Journaleinträge), bleiben dort erhalten, werden jedoch nicht mehr deinem Konto zugeordnet.
 
@@ -69,6 +81,8 @@ Deine Schlüssel liegen in einem Tresor, der durch dein Tresor-Passwort und dein
 Verteilt die Spielleitung die Beute oder die Erfahrungspunkte eines beendeten Kampfes, speichern wir zu diesem Kampf, wann das zuletzt geschehen ist und welche Einträge im Inventar dazugehören, also auch, welche Charaktere und Gruppen etwas bekommen haben. So wird die Beute nicht versehentlich doppelt verteilt. Überspringt sie das Verteilen, speichern wir stattdessen, dass und wann das geschehen ist. In der Kampagne sieht das nur die Spielleitung. Was verteilt wurde, können wir nicht lesen. Die Angabe wird mit dem Kampf gelöscht.
 
 Ändert die Spielleitung etwas am Bogen deines Charakters, merken wir uns danach etwa zwei Tage lang, ob die Änderung übernommen oder verworfen wurde, von wem sie kam, zu welchem Charakter und welcher Kampagne sie gehört und wann das war. So zählt sie auch bei einer abgebrochenen Verbindung nur einmal. Was geändert wurde, können wir nicht lesen. Erlaubt die Spielleitung eine Abweichung auf deinem Charakterbogen, sehen wir, zu welchem Charakter das gehört, wer es wann erlaubt hat und welches Mitglied es lesen kann. Was erlaubt wurde, können wir nicht lesen.
+
+Rastet eine Gruppe gemeinsam, sehen wir, in welcher Kampagne und wann das ist, wer von der Spielleitung die Rast vorbereitet hat, welche Charaktere dabei sind, ob sie bereit waren und wann sie die Rast übernommen haben. So zählt eine Rast für jeden Charakter nur einmal, auch wenn jemand erst später dazukommt. Wie lange die Rast im Spiel dauert und was sie den Charakteren bringt, können wir nicht lesen. Wir löschen diese Angaben, kurz nachdem alle Charaktere die Rast übernommen haben, spätestens nach 30 Tagen. Eine Rast, die nie begonnen hat, löschen wir nach etwa zwei Tagen.
 
 Bei Karten mit Nebel sehen wir außerdem, zu welcher Karte und zu welcher Gruppe oder welchem Charakter eine Ansicht gehört, welche verschlüsselten Bilddateien sie gerade verwendet und wer sie zuletzt wann geändert hat. Was darauf zu sehen oder aufgedeckt ist, sehen wir nicht.
 
@@ -98,7 +112,7 @@ Feedback und Fehlerberichte löschen wir, sobald sie bearbeitet sind.
 
 ### Assistent (eigene KI-Agenten)
 
-DMs können für ihre Kampagne einen Assistenten einschalten. Mitglieder können dann einen KI-Agenten ihrer Wahl an die Kampagne anbinden, zum Beispiel Claude von Anthropic oder einen anderen Agenten, der das Model Context Protocol (MCP) spricht. Er hilft beim Schreiben, etwa um zusammenzufassen, auszuformulieren, Notizen zu erweitern, Charakterbögen anzulegen oder vorhandene Dokumente in die Kampagne zu übernehmen. Die Verbindung ist ein Programm, das auf dem Gerät des Mitglieds läuft, das ihn nutzt. CampaignRealms bietet selbst keinen KI-Dienst an, hat keinen Vertrag mit KI-Anbietern und überträgt ihnen selbst keine Daten.
+DMs können für ihre Kampagne einen Assistenten einschalten. Mitglieder können dann einen KI-Agenten ihrer Wahl an die Kampagne anbinden, zum Beispiel Claude von Anthropic oder einen anderen Agenten, der das Model Context Protocol (MCP) spricht. Er hilft beim Schreiben, etwa um zusammenzufassen, auszuformulieren, Notizen zu erweitern, Charakterbögen anzulegen oder vorhandene Dokumente in die Kampagne zu übernehmen. Die Verbindung ist ein Programm, das auf dem Gerät des Mitglieds läuft, das ihn nutzt. Lässt das Mitglied das Gerät merken, legt das Programm dort für 30 Tage eine zufällige Kennung in einer Datei ab. Campaign Realms bietet selbst keinen KI-Dienst an, hat keinen Vertrag mit KI-Anbietern und überträgt ihnen selbst keine Daten.
 
 Nutzt ein Mitglied ihn, liest das Programm die Kampagneninhalte, die dieses Mitglied auch in der App lesen kann, entschlüsselt sie auf dessen Gerät und schickt die Teile, die eine Anfrage braucht, an den KI-Dienst, den dieses Mitglied gewählt hat und bei dem die Antwort entsteht. Darunter können Inhalte anderer Mitglieder sein, etwa Tagebucheinträge der Gruppe oder Kommentare. Unsere Server sehen dabei keinen Klartext; Rollen und Sichtbarkeit der Kampagne gelten unverändert.
 
@@ -108,17 +122,19 @@ Deshalb arbeitet der Assistent für eine Kampagne erst, wenn alle Mitglieder zug
 
 Wir verwenden ausschließlich Cookies und Speichertechniken des Browsers, die für die Bereitstellung des Dienstes unbedingt erforderlich sind (§ 25 Abs. 2 Nr. 2 TDDDG). Eine Einwilligung ist hierfür nicht erforderlich.
 
-- **Anmelde-Cookies** halten dich angemeldet. Sie sind für Skripte nicht auslesbar und werden bei der Abmeldung gelöscht.
-- **Geräte-Cookie** enthält eine zufällige Kennung, an der wir ein bereits bekanntes Gerät bei der Anmeldung erkennen, um dich vor fremden Anmeldungen zu warnen und dich nicht auszusperren, wenn andere dein Passwort zu erraten versuchen. Es ist für Skripte nicht auslesbar, dient keinem anderen Zweck und bleibt nach der Abmeldung höchstens 400 Tage erhalten.
+- **Anmelde-Cookies** halten dich angemeldet. Sie sind für Skripte nicht auslesbar und werden bei der Abmeldung gelöscht. Kreuzt du „Angemeldet bleiben“ nicht an, entfernt dein Browser sie in der Regel, wenn du ihn schließt. Stellt er danach deine Tabs wieder her, kann er auch sie behalten; spätestens nach 24 Stunden ohne Nutzung gelten sie nicht mehr. Kreuzt du es an, bleiben sie bis 30 Tage nach der letzten Nutzung.
+- **Geräte-Cookie** enthält eine zufällige Kennung, an der wir ein bereits bekanntes Gerät bei der Anmeldung erkennen, um dich vor fremden Anmeldungen zu warnen und dich nicht auszusperren, wenn andere dein Passwort zu erraten versuchen. Es ist für Skripte nicht auslesbar, dient keinem anderen Zweck und bleibt nach der letzten Nutzung höchstens 30 Tage erhalten, auch wenn du dich abmeldest.
+- **Code-Cookie** verbindet während der Anmeldung deinen Browser mit dem Code, den wir dir geschickt haben. Es ist für Skripte nicht auslesbar und verfällt 10 Minuten nach der letzten E-Mail mit einem Code.
+- **Cookie „Angemeldet bleiben“** setzen wir nur, wenn du das ankreuzt. Es enthält nur diese Entscheidung und keine Kennung, ist für Skripte nicht auslesbar, wird bei der Abmeldung gelöscht und verfällt 30 Tage nach der letzten Nutzung.
 - **Sprach- und Darstellungs-Cookies** speichern deine gewählte Sprache, Schrift und Darstellung.
-- **Entsperrter Tresor:** Nach dem Entsperren werden deine Schlüssel verschlüsselt im Browserspeicher (IndexedDB) abgelegt, damit du den Tresor nicht in jedem Tab erneut entsperren musst. Sie werden bei der Abmeldung gelöscht, spätestens jedoch nach 12 Stunden oder nach 2 Stunden ohne Aktivität.
+- **Entsperrter Tresor:** Nach dem Entsperren werden deine Schlüssel verschlüsselt im Browserspeicher (IndexedDB) abgelegt, damit du den Tresor nicht in jedem Tab erneut entsperren musst. Sie werden bei der Abmeldung gelöscht, spätestens jedoch nach 12 Stunden oder nach 2 Stunden ohne Aktivität. Hast du „Angemeldet bleiben“ nicht angekreuzt, liegt ein zusätzlicher Schlüssel dafür nur im Speicher der geöffneten Tabs (sessionStorage); schließt du sie, lassen sich die abgelegten Schlüssel nicht mehr öffnen, außer dein Browser stellt die Tabs wieder her. Auch dann gelten die genannten Fristen.
 - **Lokaler Speicher** enthält Revisionszähler, mit denen erkannt wird, ob ein verschlüsselter Inhalt durch eine ältere Fassung ersetzt wurde, sowie die Information, welche Wiki-Einträge und Dokumente du bereits kennst. Außerdem liegt dort eine Kopie deiner Darstellungseinstellungen aus dem Konto. Nur in diesem Browser speichern wir die Ansicht einzelner Seiten (etwa Liste oder Karten), die Höhe einzelner Bereiche beim letzten Besuch (damit die Seite beim Laden nicht springt), deine letzten Würfe, welche Hinweise zum Speicher du ausgeblendet hast, Fingerabdrücke vertrauter Schlüssel, den Entwurf einer noch nicht angelegten Kampagne und, solange du deine 12 Wörter nach dem Einrichten des Tresors nicht bestätigt hast, einen Merker dafür mit der Kennung deines Kontos.
 
 Analyse-, Werbe- oder Tracking-Cookies setzen wir nicht ein.
 
 ### Server-Protokolle
 
-Beim Aufruf von CampaignRealms werden technische Daten wie IP-Adresse, Zeitpunkt, aufgerufene Adresse, Statuscode und Browserangaben in den Protokollen von Cloudflare und unseres Servers verarbeitet. Dies dient der Bereitstellung des Dienstes, der Fehleranalyse und der Abwehr von Missbrauch, etwa durch Begrenzungen von Anmeldeversuchen. Rechtsgrundlage ist unser berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO). Die Protokolle werden nur so lange gespeichert, wie es für diese Zwecke erforderlich ist, und nicht zu anderen Zwecken ausgewertet.
+Beim Aufruf von Campaign Realms werden technische Daten wie IP-Adresse, Zeitpunkt, aufgerufene Adresse, Statuscode und Browserangaben in den Protokollen von Cloudflare und unseres Servers verarbeitet. Dies dient der Bereitstellung des Dienstes, der Fehleranalyse und der Abwehr von Missbrauch, etwa durch Begrenzungen von Anmeldeversuchen. Rechtsgrundlage ist unser berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO). Die Protokolle werden nur so lange gespeichert, wie es für diese Zwecke erforderlich ist, und nicht zu anderen Zwecken ausgewertet.
 
 ### Datensicherung
 
@@ -134,7 +150,7 @@ Wir speichern personenbezogene Daten nur so lange, wie es für den jeweiligen Zw
 
 Wir verarbeiten personenbezogene Daten auf folgenden Rechtsgrundlagen:
 
-- **Art. 6 Abs. 1 lit. b DSGVO** zur Bereitstellung deines Kontos und der Funktionen von CampaignRealms,
+- **Art. 6 Abs. 1 lit. b DSGVO** zur Bereitstellung deines Kontos und der Funktionen von Campaign Realms,
 - **Art. 6 Abs. 1 lit. f DSGVO** auf Grundlage unseres berechtigten Interesses an einem sicheren und stabilen Betrieb,
 - **Art. 6 Abs. 1 lit. a DSGVO** auf Grundlage deiner Einwilligung, etwa bei freiwilligen Kontaktangaben zu Feedback,
 - **Art. 6 Abs. 1 lit. c DSGVO** zur Erfüllung rechtlicher Verpflichtungen,
@@ -164,8 +180,8 @@ SOWEIT WIR PERSONENBEZOGENE DATEN AUF GRUNDLAGE UNSERES BERECHTIGTEN INTERESSES 
 
 ## 9. Datensicherheit
 
-CampaignRealms ist ausschließlich über eine verschlüsselte Verbindung (HTTPS) erreichbar. Darüber hinaus treffen wir technische und organisatorische Maßnahmen zum Schutz deiner Daten, insbesondere die Ende-zu-Ende-Verschlüsselung der Inhalte, Zugriffsbeschränkungen auf Datenbankebene und die Abschottung der Datenbank vom Internet.
+Campaign Realms ist ausschließlich über eine verschlüsselte Verbindung (HTTPS) erreichbar. Darüber hinaus treffen wir technische und organisatorische Maßnahmen zum Schutz deiner Daten, insbesondere die Ende-zu-Ende-Verschlüsselung der Inhalte, Zugriffsbeschränkungen auf Datenbankebene und die Abschottung der Datenbank vom Internet.
 
 ## 10. Änderungen
 
-Wir passen diese Datenschutzerklärung an, wenn sich CampaignRealms oder die rechtlichen Anforderungen ändern. Es gilt die jeweils hier veröffentlichte Fassung; das Datum der letzten Änderung steht oben.
+Wir passen diese Datenschutzerklärung an, wenn sich Campaign Realms oder die rechtlichen Anforderungen ändern. Es gilt die jeweils hier veröffentlichte Fassung; das Datum der letzten Änderung steht oben.

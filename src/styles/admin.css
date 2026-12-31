@@ -1,41 +1,260 @@
-/* Admin console: only on the pages that use these classes (src/styles/__tests__/areas.test.ts,
-   plan 20261223_audit_2a_fixplan.md, S6). Loaded after global.css. */
+/* Admin area: only on the pages that use these classes (src/styles/__tests__/areas.test.ts).
+   Loaded after global.css. Wide from 64rem on; below, one section fills the page. */
 
-/* Admin console: its sections as a column beside the content, a row on narrow screens */
 .realm-admin {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 2rem;
+  align-content: start;
+  gap: 1rem;
 }
 
-.realm-admin__nav {
+/* Without a tab in the address phones show the list of sections, wide screens the overview */
+.realm-admin__nav,
+.realm-admin[data-list] > .realm-admin__body {
+  display: none;
+}
+
+/* A place inside a section (a new link, one entry) brings its own title on phones */
+.realm-admin:has(.realm-admin__place) > .realm-admin__body > .realm-admin__tabs {
+  display: none;
+}
+
+@media (max-width: 63.99rem) {
+  main:has(.realm-admin__place) > header {
+    display: none;
+  }
+
+  main:has(.realm-admin__place) {
+    padding-top: 1.25rem;
+  }
+
+  /* The painting stays free between the title and what is written on the page */
+  main:has(> .realm-admin) > header {
+    min-height: 10.75rem;
+  }
+
+  main:has(> .realm-admin[data-list]) > header {
+    min-height: 13rem;
+  }
+
+  /* Phones name the section large and the admin area below it */
+  main:has(> .realm-admin:not([data-list])) > header > :first-child {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+
+  main:has(> .realm-admin:not([data-list])) > header h1 {
+    margin-top: 0.375rem;
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.5;
+  }
+
+  main:has(> .realm-admin:not([data-list])) > header p {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: clamp(1.75rem, 8vw, 2.1875rem);
+    font-weight: 500;
+    line-height: 1.08;
+  }
+}
+
+/* Tabs here are links (paint.css marks chosen buttons) */
+.realm-admin__tabs .realm-tab[aria-current] {
+  font-weight: 700;
+  color: var(--realm-ink);
+}
+
+/* The one painted button of a view: at the end on phones, at the title's height on wide screens */
+.realm-admin__action {
   display: flex;
-  gap: 0.5rem;
-  overflow-x: auto;
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--realm-border-subtle);
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 1.5rem;
+}
+
+.realm-admin__action > .realm-btn--primary {
+  width: 100%;
+  max-width: 20rem;
+}
+
+.realm-admin-dot {
+  display: inline-block;
+  flex: none;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+  background: currentcolor;
+}
+
+/* How many campaigns use a module */
+.realm-admin-bar {
+  position: relative;
+  display: block;
+  height: 0.625rem;
+}
+
+.realm-admin-bar::before,
+.realm-admin-bar > span {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  mask: var(--realm-stroke-bar);
+}
+
+.realm-admin-bar::before {
+  right: 0;
+  background: color-mix(in srgb, var(--realm-ink) 16%, transparent);
+}
+
+.realm-admin-bar > span {
+  background: var(--realm-action);
+}
+
+/* The small picture of a release note in its list */
+.realm-admin-thumb {
+  flex: none;
+  width: 4.5rem;
+  aspect-ratio: 3 / 2;
+}
+
+.realm-admin-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Lists with columns: a table on wide screens, rows of their own on phones */
+.realm-admin-table [role="row"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 0.5rem;
+  padding-block: 0.75rem;
+}
+
+.realm-admin-table [role="cell"] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* All three tabs of a section and the filter of the log fit beside each other on the narrowest phones */
+@media (max-width: 24rem) {
+  .realm-tabs.realm-admin__tabs {
+    gap: 0.25rem;
+    justify-content: space-between;
+  }
+
+  .realm-admin__tabs .realm-tab {
+    padding-inline: 0.125rem;
+    font-size: var(--text-xs);
+  }
+
+  .realm-admin .realm-segmented--filter .realm-segmented__option {
+    padding-inline: 0.375rem;
+  }
+}
+
+/* Titles and buttons stand over the whole width of the painting here, so it fades on the right as on the left */
+@media (min-width: 50rem) {
+  .realm-page:has(.realm-admin) [data-head-picture]::after {
+    background:
+      linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--realm-head-veil) 78%, transparent) 0,
+        color-mix(in srgb, var(--realm-head-veil) 30%, transparent) 24%,
+        color-mix(in srgb, var(--realm-head-veil) 45%, transparent) 50%,
+        color-mix(in srgb, var(--realm-head-veil) 84%, transparent) 82%,
+        var(--realm-head-veil) 98%
+      ),
+      linear-gradient(90deg, color-mix(in srgb, var(--realm-head-veil) 88%, transparent) 0, color-mix(in srgb, var(--realm-head-veil) 45%, transparent) 40%, color-mix(in srgb, var(--realm-head-veil) 45%, transparent) 60%, color-mix(in srgb, var(--realm-head-veil) 70%, transparent));
+  }
 }
 
 @media (min-width: 64rem) {
   .realm-admin {
-    grid-template-columns: 15rem minmax(0, 1fr);
-    align-items: start;
+    grid-template-columns: clamp(13rem, 17vw, 14.5rem) minmax(0, 1fr);
+    gap: 0.75rem 2.5rem;
   }
 
   .realm-admin__nav {
-    position: sticky;
-    top: calc(var(--realm-top-inset, 0px) + 5.5rem);
-    flex-direction: column;
-    gap: 0.25rem;
-    max-height: calc(100dvh - var(--realm-top-inset, 0px) - 7rem);
-    overflow: hidden auto;
-    padding: 0 1rem 0 0;
-    border-right: 1px solid var(--realm-border-subtle);
-    border-bottom: 0;
+    display: block;
   }
 
-  .realm-admin__nav .realm-tab {
-    flex: none;
-    text-align: left;
+  .realm-admin__areas {
+    display: none;
+  }
+
+  .realm-admin[data-list] > .realm-admin__body {
+    display: block;
+  }
+
+  .realm-admin:has(.realm-admin__place) > .realm-admin__body > .realm-admin__tabs {
+    display: flex;
+  }
+
+  .realm-admin__action {
+    position: absolute;
+    right: 0.75rem;
+    bottom: calc(100% + 1.75rem);
+    flex-direction: row-reverse;
+    gap: 1.25rem;
+    margin: 0;
+  }
+
+  .realm-admin__action > .realm-btn--primary {
+    width: auto;
+    max-width: none;
+  }
+
+  /* Words upon the painting glow in the color of the page (.realm-on-picture) */
+  .realm-admin__action > .realm-btn:is(:disabled, :not(.realm-btn--primary)) {
+    text-shadow: 0 0 18px var(--realm-ground), 0 0 7px var(--realm-ground);
+  }
+
+  /* What narrows a list stands where other views have their button */
+  .realm-admin__search {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 1.75rem);
+    width: 17rem;
+    margin: 0;
+  }
+}
+
+/* Columns only where a name, an address and the buttons fit beside each other */
+@media (min-width: 80rem) {
+  .realm-admin-table [role="row"] {
+    grid-template-columns: var(--realm-admin-columns);
+    align-items: center;
+    gap: 0 1rem;
+    padding-block: 0.5rem;
+  }
+
+  .realm-admin-table [role="rowgroup"].realm-list-rule > * + *::before {
+    content: none;
+  }
+
+  .realm-admin-table--users {
+    --realm-admin-columns: minmax(0, 1.2fr) minmax(0, 1.35fr) minmax(0, 1.1fr) 15rem;
+  }
+
+  .realm-admin-table--campaigns {
+    --realm-admin-columns: minmax(0, 1.5fr) minmax(0, 0.9fr) 4rem 6rem minmax(0, 1.5fr) 9rem;
+  }
+
+  .realm-admin-table--log {
+    --realm-admin-columns: 9.5rem minmax(0, 0.8fr) minmax(0, 1.1fr) minmax(0, 1.5fr) minmax(0, 1.2fr);
+  }
+}
+
+@media (forced-colors: active) {
+  .realm-admin-dot,
+  .realm-admin-bar > span {
+    forced-color-adjust: none;
+    background: CanvasText;
   }
 }

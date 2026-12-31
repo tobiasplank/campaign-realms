@@ -36,6 +36,8 @@ const DrawingDialog = later(() => import('./draw/DrawingDialog'));
 const DraftList = later(() => import('./draw/DraftList'));
 const WaysToMap = later(() => import('./draw/WaysToMap'));
 const AddMapDialog = later(() => import('./AddMapDialog'));
+const EditMapDialog = later(() => import('./EditMapDialog'));
+const MapAudienceDialog = later(() => import('./MapAudienceDialog'));
 
 export interface MapsAppProps {
   lang: Locale;
@@ -106,6 +108,8 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
   const guard = useRef<(() => void) | null>(null);
   /** The dialog for a new map is open; `placeId`: for the map of a place */
   const [adding, setAdding] = useState<{ placeId: string | null; way: 'draw' | 'upload' } | null>(null);
+  /** A map the overview changes without opening it */
+  const [changing, setChanging] = useState<{ id: string; what: 'edit' | 'audience' } | null>(null);
   const world = useWorldGraph(campaignId, keys, identity, lang);
 
   const drawn = useRef(drawingId);
@@ -175,21 +179,30 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
   const { items, locked, lockedIds } = loaded;
   const access = { campaignId, keys, identity };
   const drawing = drawings?.all.find(({ id }) => id === drawingId) ?? null;
-  const source = item && drawings && [...drawings.all, ...drawings.locked].find((one) => one.mapId === item.id);
+  const sourceOf = (map: MapItem) => drawings && ([...drawings.all, ...drawings.locked].find((one) => one.mapId === map.id) ?? null);
+  const source = item && sourceOf(item);
   const isLocked = (id: string) => drawings?.locked.some((one) => one.id === id) ?? false;
+  const removeDrawing = async (id: string) => {
+    const { deleteDrawing } = await import('../../lib/maps/drawing/drawings');
+    await deleteDrawing(campaignId, id);
+  };
   const itsDrawing = source
     ? {
         // Said here, so that nobody loses the map they are looking at
         open: () => (isLocked(source.id) ? showToast(t.drawingLocked, 'warning') : show(source.id, 'draw')),
-        remove: async () => {
-          const { deleteDrawing } = await import('../../lib/maps/drawing/drawings');
-          await deleteDrawing(campaignId, source.id);
-        },
+        remove: () => removeDrawing(source.id),
       }
     : null;
   const finished = async (mapId: string) => {
     await Promise.all([reload(), reloadDrawings()]);
     show(mapId);
+  };
+  const row = changing && items.find((map) => map.id === changing.id);
+  const changed = row?.open ? { ...row, open: row.open } : null;
+  const changedFrom = changed && sourceOf(changed);
+  const stored = async () => {
+    await reload();
+    setChanging(null);
   };
   const add = (placeId: string | null) => setAdding({ placeId, way: isDm ? 'draw' : 'upload' });
   return (
@@ -200,22 +213,40 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
       {drawingId && drawings && !drawing && (isLocked(drawingId) ? <Alert tone="warning">{t.drawingLocked}</Alert> : <Alert tone="info">{t.gone}</Alert>)}
       <MapOverview
         lang={lang}
+        campaignId={campaignId}
         items={items}
         graph={world.graph}
         isDm={isDm}
+        onChange={(map, what) => setChanging({ id: map.id, what })}
         covered={item !== null || drawing !== null}
         onOpen={show}
         onAdd={() => add(null)}
-        drafts={isDm && drawings && drawings.drafts.length > 0 && <DraftList lang={lang} campaignId={campaignId} drafts={drawings.drafts} onOpen={(id) => show(id, 'draw')} onDeleted={() => void reloadDrawings()} />}
+        drafts={isDm && drawings && drawings.drafts.length > 0 && ((query, none) => <DraftList lang={lang} campaignId={campaignId} drafts={drawings.drafts} onOpen={(id) => show(id, 'draw')} query={query} none={none} onDeleted={() => void reloadDrawings()} />)}
       />
-      {isDm && drawing && <DrawPage key={drawing.id} lang={lang} access={access} drawing={drawing} graph={world.graph} reloadGraph={world.reload} guard={guard} map={items.find(({ id }) => id === drawing.mapId) ?? null} onClose={() => show(drawing.mapId)} onFinished={finished} />}
+      {isDm && drawing && <DrawPage key={drawing.id} items={items} lang={lang} access={access} drawing={drawing} graph={world.graph} reloadGraph={world.reload} guard={guard} map={items.find(({ id }) => id === drawing.mapId) ?? null} onClose={() => show(drawing.mapId)} onFinished={finished} />}
       {item && <OpenMapPage key={item.id} {...props} access={access} item={item} items={items} graph={world.graph} reloadGraph={world.reload} reload={reload} onOpen={show} onAdd={add} drawing={itsDrawing} knowsDrawing={async () => drawings !== null || reloadDrawings()} />}
+      {changing?.what === 'edit' && changed && (
+        <EditMapDialog
+          lang={lang}
+          access={access}
+          item={changed}
+          items={items}
+          graph={world.graph}
+          reloadGraph={world.reload}
+          onDeleteDrawing={changedFrom ? () => removeDrawing(changedFrom.id) : undefined}
+          onClose={() => setChanging(null)}
+          onSaved={stored}
+          onDeleted={stored}
+        />
+      )}
+      {changing?.what === 'audience' && changed && <MapAudienceDialog lang={lang} access={access} records={props.records} item={changed} onClose={() => setChanging(null)} onSaved={stored} />}
       {isDm && adding?.way === 'draw' && (
         <DrawingDialog
           lang={lang}
           access={access}
           graph={world.graph}
           reloadGraph={world.reload}
+          items={items}
           placeId={adding.placeId}
           onWay={(way) => setAdding({ ...adding, way })}
           onClose={() => setAdding(null)}

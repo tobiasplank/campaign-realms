@@ -5,7 +5,7 @@
  */
 import type { AlertTone } from './alert';
 
-export const NOTICES = { emailChanged: 'success', emailChangePartial: 'info' } as const satisfies Record<string, AlertTone>;
+export const NOTICES = { emailChanged: 'success' } as const satisfies Record<string, AlertTone>;
 export type Notice = keyof typeof NOTICES;
 
 export const isNotice = (value: unknown): value is Notice => typeof value === 'string' && Object.hasOwn(NOTICES, value);

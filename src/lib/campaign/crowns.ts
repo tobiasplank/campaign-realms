@@ -100,3 +100,23 @@ export const removeMember = (campaignId: string, userId: string) => send(`/api/c
 
 /** The reader leaves the campaign; the page goes on to the dashboard */
 export const leaveCampaign = (campaignId: string, ownId: string) => givingUpAccess(() => removeMember(campaignId, ownId));
+
+const closedKey = (request: OwnerCrownRequest) => `realm:crown-request-closed:${request.campaignId}:${request.dueAt}`;
+
+/** The owner closed the request without an answer in this browser session */
+export function wasClosed(request: OwnerCrownRequest): boolean {
+  try {
+    return window.sessionStorage.getItem(closedKey(request)) !== null;
+  } catch {
+    // Storage is blocked: show it again rather than never
+    return false;
+  }
+}
+
+export function rememberClosed(request: OwnerCrownRequest): void {
+  try {
+    window.sessionStorage.setItem(closedKey(request), '1');
+  } catch (err) {
+    console.warn('[crowns] Remembering the closed dialog failed:', err instanceof Error ? err.name : 'unknown');
+  }
+}

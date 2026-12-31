@@ -60,6 +60,24 @@ export function nextTurn(state: EncounterState): { pid: string; round: number } 
 }
 
 /**
+ * Whose turn ending this one starts: the next in order that can still act. A
+ * defeated creature and a dead character are passed over, a dying one keeps
+ * its turn for the death save. Where stored events are read, the plain order
+ * (`nextTurn`) counts as well: fights from before hold it.
+ */
+export function turnAfter(state: EncounterState): { pid: string; round: number } | null {
+  const plain = nextTurn(state);
+  if (!plain) return plain;
+  const over = state.combatants.filter((item) => (item.kind === 'pc' ? !!item.pc?.dead : item.health === 'defeated'));
+  if (over.length === 0) return plain;
+  const next = nextTurn({ ...state, combatants: state.combatants.map((item) => (over.includes(item) && item.pid !== state.turn ? { ...item, away: true } : item)) });
+  return next && !over.some((item) => item.pid === next.pid) ? next : plain;
+}
+
+/** Whether a round begins after this turn, in either order */
+export const opensRound = (state: EncounterState, round: number): boolean => [turnAfter(state), nextTurn(state)].some((next) => next?.round === round);
+
+/**
  * The reader's combatant whose turn comes next while someone else acts
  * ("You're next", S7); null before the fight, while it ended, in a pursuit
  * or when the reader acts now or not next
@@ -68,7 +86,7 @@ export function upNext(state: EncounterState, own: (item: Combatant) => boolean)
   if (state.ended || state.turn === null || state.pursuit) return null;
   const current = state.combatants.find((item) => item.pid === state.turn);
   if (!current || own(current)) return null;
-  const next = nextTurn(state);
+  const next = turnAfter(state);
   const item = next ? state.combatants.find((candidate) => candidate.pid === next.pid) : undefined;
   return item && own(item) && !item.gaveUp && !item.pc?.dead ? item : null;
 }

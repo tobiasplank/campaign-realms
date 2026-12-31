@@ -9,9 +9,10 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Wizard from '../base/wizard/Wizard';
 import type { WizardStep } from '../base/wizard/types';
 import WizardStepHeader from '../base/wizard/WizardStepHeader';
+import Button from '../base/Button';
+import Icon, { type IconName } from '../base/Icon';
 import TextField from '../base/TextField';
 import type { PartyData } from '../campaign/workspace/usePartyData';
-import WorldBreadcrumb from '../world/WorldBreadcrumb';
 import WorldPicker from '../world/WorldPicker';
 import type { Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -31,7 +32,6 @@ import {
   ENCOUNTER_DESCRIPTION_MAX,
   ENCOUNTER_NAME_MAX,
   ENCOUNTER_NOTES_MAX,
-  type Camp,
   type EncounterDraft,
   type EncounterPayload,
   type ParticipantSource,
@@ -42,7 +42,6 @@ import type { PreparedFaction } from '../../lib/encounters/factions';
 import type { LootMode } from '../../lib/encounters/prepared';
 import { movedPursuit } from '../../lib/encounters/placeSurroundings';
 import type { SurpriseSeat } from '../../lib/encounters/surprise';
-import type { CombatantImage } from '../../lib/encounters/events';
 import { DEFAULT_PURSUIT } from '../../lib/encounters/pursuit';
 import type { PursuitRules } from '../../lib/encounters/pursuitRules';
 import { later } from '../base/Later';
@@ -52,7 +51,6 @@ import { StatBlockFailed } from '../content/useStatBlock';
 import type { SourceOption } from '../../lib/encounters/sources';
 import { formatMessage } from '../../lib/ui/format';
 import ParticipantBoard from './ParticipantBoard';
-import type { CharacterPicture } from './useCharacterPortraits';
 import SlidesEditor from './SlidesEditor';
 import LootStep, { LootItemsFailed, LootModeChooser } from './LootStep';
 import { factsKey, opponentGroups, opponentsXp } from '../../lib/encounters/reward';
@@ -62,8 +60,11 @@ import { loadOpponentFacts } from '../../lib/encounters/opponents';
 import type { OpponentFacts } from '../../lib/encounters/reward';
 import { difficultyOf, partyBudget } from '../../lib/encounters/difficulty';
 import type { MonsterData } from '../../lib/srd/schema';
-import '../../styles/play.css';
+import type { PictureSources } from './SourcePicture';
+import styles from '../../styles/encounter-plan.late.css?url';
 import '../../styles/fight.css';
+
+export { styles };
 
 interface WizardData extends EncounterDraft {
   /** Tags as typed, separated by commas */
@@ -76,7 +77,7 @@ interface WizardData extends EncounterDraft {
 const PursuitWizardFields = later(() => import('./PursuitWizardFields'));
 const SurprisePicker = later(() => import('./SurprisePicker'), { spinner: true });
 
-export interface EncounterWizardProps {
+export interface EncounterWizardProps extends PictureSources {
   dictionary: TranslationDictionary;
   lang: Locale;
   pursuitRules: PursuitRules;
@@ -105,11 +106,11 @@ export interface EncounterWizardProps {
   /** Levels of the characters on our side */
   levelsOf: (participants: readonly PreparedParticipant[]) => number[];
   busy: boolean;
+  /** The last save failed; nothing typed is lost */
+  failed?: boolean;
   cancelHref: string;
   /** Everyone who would stand in the fight, for the choice of who is surprised */
   seatsOf: (participants: readonly PreparedParticipant[]) => SurpriseSeat[];
-  imagesFor: (participants: readonly PreparedParticipant[]) => Promise<ReadonlyMap<string, CombatantImage>>;
-  portraits: ReadonlyMap<string, CharacterPicture>;
   onSubmit: (payload: EncounterPayload, surprised: ReadonlySet<string>) => void;
 }
 
@@ -170,24 +171,45 @@ export default function EncounterWizard(props: EncounterWizardProps) {
   const counts = campCounts(data.participants, (id) => props.partyMembers(id).length);
   const locationId = data.location ? parseWorldRef(data.location) : null;
 
-  const reviewDifficulty = (() => {
+  /** How hard the fight is and what it is worth, as far as the values are there */
+  const rated = (() => {
     if (!facts) return null;
     const xp = data.xp ?? opponentsXp(data.participants, facts);
-    const budget = partyBudget(props.levelsOf(data.participants));
-    const difficulty = difficultyOf(xp, budget);
+    const levels = props.levelsOf(data.participants);
+    const difficulty = difficultyOf(xp, partyBudget(levels));
     if (!difficulty) return null;
-    return props.xpUsed ? formatMessage(t.loot.reviewXp, { xp, difficulty: t.loot.difficulties[difficulty] }) : t.loot.difficulties[difficulty];
+    const count = levels.length;
+    return { difficulty: formatMessage(w.difficultyIs, { difficulty: t.loot.difficulties[difficulty] }), xp: props.xpUsed ? formatMessage(count === 1 ? w.xpFor.one : w.xpFor.many, { xp, count }) : null };
   })();
+  const pictures: PictureSources = { imagesFor: props.imagesFor, portraits: props.portraits, faceOf: props.faceOf };
 
   const seats = mode === 'quick' ? props.seatsOf(data.participants) : [];
   const surprised = data.surprised ?? new Set(seats.flatMap((seat) => (seat.side === 'players' ? [seat.id] : [])));
+
+  /** A fight or a pursuit, with what only a pursuit has; the scene asks for it, quick encounters with their participants */
+  const kindFields = (current: WizardData, set: (patch: Partial<WizardData>) => void) => (
+    <div className="space-y-5">
+      <SegmentedControl
+        label={w.kind}
+        value={current.pursuit ? 'pursuit' : 'fight'}
+        options={[
+          { value: 'fight', label: w.kinds.fight },
+          { value: 'pursuit', label: w.kinds.pursuit },
+        ]}
+        onChange={(kind) => set({ pursuit: kind === 'pursuit' ? (current.pursuit ?? movedPursuit(DEFAULT_PURSUIT, props.world.graph, null, current.location ? parseWorldRef(current.location) : null)) : null })}
+      />
+      {current.pursuit && <PursuitWizardFields dictionary={dictionary} lang={props.lang} rules={props.pursuitRules} value={current.pursuit} onChange={(pursuit) => set({ pursuit })} />}
+    </div>
+  );
 
   const basics: WizardStep<WizardData> = {
     key: 'basics',
     label: w.basics,
     validate: (current) => (current.name.trim() ? null : t.nameRequired),
     render: ({ data: current, update: set }) => (
-      <div className="space-y-5">
+      <div className="realm-encounter-plan">
+        <WizardStepHeader title={w.sceneTitle} description={w.sceneIntro} />
+        {kindFields(current, set)}
         <TextField label={t.name} value={current.name} onChange={(name) => set({ name })} maxLength={ENCOUNTER_NAME_MAX} required placeholder={t.namePlaceholder} />
         <TextField label={w.description} value={current.description} onChange={(description) => set({ description })} rows={4} maxLength={ENCOUNTER_DESCRIPTION_MAX} placeholder={w.descriptionPlaceholder} hint={w.descriptionHint} />
         <TextField label={w.dmNotes} value={current.dmNotes} onChange={(dmNotes) => set({ dmNotes })} rows={3} maxLength={ENCOUNTER_NOTES_MAX} placeholder={t.notesPlaceholder} hint={t.notesHint} />
@@ -212,37 +234,11 @@ export default function EncounterWizard(props: EncounterWizardProps) {
     label: w.participants,
     validate: (current) => (current.participants.some((item) => item.side === 'enemies' || item.side === 'neutral') ? null : w.needsOpponents),
     render: ({ data: current, update: set }) => (
-      <div className="space-y-5">
-        <div className="space-y-2">
-          <p className="text-sm font-semibold text-fg">{w.kind}</p>
-          <SegmentedControl
-            label={w.kind}
-            value={current.pursuit ? 'pursuit' : 'fight'}
-            options={[
-              { value: 'fight', label: w.kinds.fight },
-              { value: 'pursuit', label: w.kinds.pursuit },
-            ]}
-            onChange={(kind) => set({ pursuit: kind === 'pursuit' ? (current.pursuit ?? movedPursuit(DEFAULT_PURSUIT, props.world.graph, null, locationId)) : null })}
-          />
-          {current.pursuit && <PursuitWizardFields dictionary={dictionary} lang={props.lang} rules={props.pursuitRules} value={current.pursuit} onChange={(pursuit) => set({ pursuit })} />}
-          {!current.pursuit && <Toggle checked={current.hideOpponents} onChange={(hideOpponents) => set({ hideOpponents })} label={w.hideOpponents} description={w.hideOpponentsHint} />}
-          {!current.pursuit && current.hideOpponents && (
-            <div className="space-y-2">
-              <p className="text-sm font-semibold text-fg">{w.hideKind}</p>
-              <SegmentedControl
-                label={w.hideKind}
-                value={current.hideKind ? 'type' : 'none'}
-                options={[
-                  { value: 'type', label: w.hideKindType },
-                  { value: 'none', label: w.hideKindNone },
-                ]}
-                onChange={(kind) => set({ hideKind: kind === 'type' })}
-              />
-              {current.hideKind && <p className="text-xs text-fg-muted">{w.hideKindHint}</p>}
-            </div>
-          )}
-        </div>
+      <div className="realm-encounter-plan">
+        <WizardStepHeader title={w.whoTitle} description={w.whoIntro} />
+        {mode === 'quick' && kindFields(current, set)}
         <ParticipantBoard
+          {...pictures}
           dictionary={dictionary}
           options={options}
           participants={current.participants}
@@ -251,7 +247,27 @@ export default function EncounterWizard(props: EncounterWizardProps) {
           partyMembers={props.partyMembers}
           details={props.details}
           factions={current.pursuit ? null : { draft: current, onChange: set, sources: { campaignId: props.campaignId, keys: props.keys, identity: props.identity, graph: props.world.graph, parties: props.parties } }}
+          aside={
+            rated && (
+              <p aria-live="polite">
+                <strong className="block text-gold">{rated.difficulty}</strong>
+                {rated.xp}
+              </p>
+            )
+          }
         />
+        {!current.pursuit && (
+          <div className="realm-surface realm-list-rule realm-encounter-plan__switches">
+            <div>
+              <Toggle checked={current.hideOpponents} onChange={(hideOpponents) => set({ hideOpponents })} label={w.hideOpponents} description={w.hideOpponentsHint} />
+            </div>
+            {current.hideOpponents && (
+              <div>
+                <Toggle checked={current.hideKind} onChange={(hideKind) => set({ hideKind })} label={w.hideKind} description={w.hideKindHint} />
+              </div>
+            )}
+          </div>
+        )}
         {factsMissing}
       </div>
     ),
@@ -261,7 +277,10 @@ export default function EncounterWizard(props: EncounterWizardProps) {
     key: 'loot',
     label: w.loot,
     render: ({ data: current, update: set }) => (
+      <div className="realm-encounter-plan">
+      <WizardStepHeader title={w.loot} description={w.lootIntro} />
       <LootStep
+        {...pictures}
         dictionary={dictionary}
         context={props.loot.context}
         missing={factsMissing}
@@ -275,6 +294,7 @@ export default function EncounterWizard(props: EncounterWizardProps) {
         nameOf={nameOf}
         onChange={set}
       />
+      </div>
     ),
   };
 
@@ -283,108 +303,79 @@ export default function EncounterWizard(props: EncounterWizardProps) {
     label: w.review,
     validate: (current) => (payloadOf(current) ? null : t.nameRequired),
     render: ({ data: current, goTo }) => {
-      const sides: { key: string; camp: Camp; title: string; items: PreparedParticipant[] }[] =
+      const sides: { key: string; title: string; items: PreparedParticipant[] }[] = (
         current.factions && !current.pursuit
-          ? reviewFactions(current.factions, current.participants).map(({ faction, items }) => ({ key: faction.id, camp: campOf(faction.side), title: faction.name?.trim() || t.sides[faction.side], items }))
+          ? reviewFactions(current.factions, current.participants).map(({ faction, items }) => ({ key: faction.id, title: faction.name?.trim() || t.sides[faction.side], items }))
           : [
-              { key: 'friend', camp: 'friend', title: w.ourSide, items: current.participants.filter((item) => campOf(item.side) === 'friend') },
-              { key: 'foe', camp: 'foe', title: w.opponents, items: current.participants.filter((item) => item.side === 'enemies') },
-              { key: 'neutral', camp: 'neutral', title: t.sides.neutral, items: current.participants.filter((item) => item.side === 'neutral') },
-            ];
-      const tags = splitTags(current.tagsText);
+              { key: 'friend', title: w.ourSide, items: current.participants.filter((item) => campOf(item.side) === 'friend') },
+              { key: 'foe', title: w.opponents, items: current.participants.filter((item) => item.side === 'enemies') },
+              { key: 'neutral', title: t.sides.neutral, items: current.participants.filter((item) => item.side === 'neutral') },
+            ]
+      ).filter((side) => side.items.length > 0);
+      const counted = (item: PreparedParticipant) => (item.count > 1 ? `${item.count} × ${nameOf(item)}` : nameOf(item));
+      const place = locationId ? props.world.graph?.nodes.find((node) => node.id === locationId)?.payload.title : undefined;
+      const context = props.loot.context;
+      const extra = context
+        ? [
+            ...Object.entries(current.loot.coins ?? {}).map(([coin, amount]) => `${amount} ${dictionary.currencies.coins[coin as 'gp'].abbr}`),
+            ...(current.loot.items ?? []).map((line) => (line.quantity > 1 ? `${line.quantity} × ${context.lineLabel(line)}` : context.lineLabel(line))),
+          ].join(', ')
+        : '';
+      const rows: { step: string; icon: IconName; title: string; lines: string[] }[] = [
+        ...(mode === 'prepared' ? [{ step: 'basics', icon: 'map-pin' as const, title: w.basics, lines: [[place, ...splitTags(current.tagsText)].filter(Boolean).join(', ') || w.noPlace, ...(current.dmNotes.trim() ? [formatMessage(w.notesLine, { notes: current.dmNotes.trim() })] : [])] }] : []),
+        {
+          step: 'participants',
+          icon: 'users',
+          title: w.participants,
+          lines: [
+            formatMessage(w.versus, { friends: counts.friend, foes: counts.foe }),
+            ...(current.pursuit ? [formatMessage(t.pursuit.summary, { quarry: t.pursuit.quarries[current.pursuit.quarry] })] : []),
+            ...sides.map((side) => formatMessage(w.sideLine, { side: side.title, names: side.items.map(counted).join(', ') })),
+          ],
+        },
+        ...(mode === 'prepared'
+          ? [
+              { step: 'loot', icon: 'package' as const, title: w.loot, lines: [t.loot.modes[current.lootMode], extra, rated?.difficulty ?? '', rated?.xp ?? ''].filter(Boolean) },
+              { step: 'basics', icon: 'image' as const, title: t.slides.title, lines: [current.slides.length === 0 ? w.noSlides : formatMessage(current.slides.length === 1 ? w.slideCount.one : w.slideCount.many, { count: current.slides.length })] },
+            ]
+          : []),
+      ];
       return (
-        <div className="space-y-6">
+        <div className="realm-encounter-plan">
+          <WizardStepHeader title={w.readyTitle} description={mode === 'prepared' ? current.name || t.unknownParticipant : undefined} />
           {factsMissing}
-          {mode === 'prepared' && (
-            <section className="realm-tile space-y-3 p-4" aria-labelledby="review-basics">
-              <div className="flex items-center justify-between gap-3">
-                <h2 id="review-basics" className="font-serif font-bold text-heading">
-                  {w.basics}
-                </h2>
-                <button type="button" className="realm-details-link" onClick={() => goTo('basics')}>
-                  {w.editStep}
-                </button>
-              </div>
-              <p className="font-serif text-lg font-semibold text-heading">{current.name || t.unknownParticipant}</p>
-              {locationId && <WorldBreadcrumb graph={props.world.graph} id={locationId} labels={dictionary.world} className="block text-xs text-fg-muted" />}
-              {current.description && <p className="whitespace-pre-line text-sm text-fg-secondary">{current.description}</p>}
-              {current.dmNotes && (
-                <p className="whitespace-pre-line text-xs text-fg-muted">
-                  <span className="font-semibold">{w.dmNotes}: </span>
-                  {current.dmNotes}
-                </p>
-              )}
-              {tags.length > 0 && <p className="text-2xs text-fg-muted">{tags.join(' · ')}</p>}
-              {current.slides.length > 0 && <p className="text-2xs text-fg-muted">{formatMessage(w.slideCount, { count: current.slides.length })}</p>}
-            </section>
-          )}
-          <section className="space-y-3" aria-labelledby="review-sides">
-            <div className="flex items-center justify-between gap-3">
-              <h2 id="review-sides" className="font-serif font-bold text-heading">
-                {formatMessage(w.versus, { friends: counts.friend, foes: counts.foe })}
-                {current.pursuit && <span className="ml-2 text-sm font-normal text-fg-secondary">{formatMessage(t.pursuit.summary, { quarry: t.pursuit.quarries[current.pursuit.quarry] })}</span>}
-              </h2>
-              <button type="button" className="realm-details-link" onClick={() => goTo('participants')}>
-                {w.editStep}
-              </button>
-            </div>
-            <div className="grid gap-3 md:grid-cols-2">
-              {sides
-                .filter((side) => side.items.length > 0 || side.camp !== 'neutral')
-                .map((side) => (
-                  <div key={side.key} className="realm-camp space-y-2 p-3" data-camp={side.camp}>
-                    <h3 className="text-xs font-semibold text-fg-secondary">{side.title}</h3>
-                    {side.items.length === 0 ? (
-                      <p className="text-xs text-fg-muted">{w.nobody}</p>
-                    ) : (
-                      <ul className="space-y-1">
-                        {side.items.map((item) => (
-                          <li key={item.key} className="text-sm text-fg">
-                            {item.count > 1 ? `${item.count} × ${nameOf(item)}` : nameOf(item)}
-                            {item.source === 'party' && <span className="text-xs text-fg-muted"> ({props.partyMembers(item.ref).join(', ') || w.noMembers})</span>}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                ))}
-            </div>
-          </section>
-          {mode === 'prepared' && (
-            <section className="realm-tile space-y-2 p-4" aria-labelledby="review-loot">
-              <div className="flex items-center justify-between gap-3">
-                <h2 id="review-loot" className="font-serif font-bold text-heading">
-                  {w.loot}
-                </h2>
-                <button type="button" className="realm-details-link" onClick={() => goTo('loot')}>
-                  {w.editStep}
-                </button>
-              </div>
-              <p className="text-sm text-fg-secondary">{t.loot.modes[current.lootMode]}</p>
-              {props.loot.context && (current.loot.items?.length || current.loot.coins) ? (
-                <p className="text-xs text-fg-muted">
-                  {[
-                    ...Object.entries(current.loot.coins ?? {}).map(([coin, amount]) => `${amount} ${dictionary.currencies.coins[coin as 'gp'].abbr}`),
-                    ...(current.loot.items ?? []).map((line) => (line.quantity > 1 ? `${line.quantity} × ${props.loot.context!.lineLabel(line)}` : props.loot.context!.lineLabel(line))),
-                  ].join(', ')}
-                </p>
-              ) : null}
-              {reviewDifficulty && <p className="text-xs text-fg-muted">{reviewDifficulty}</p>}
-            </section>
-          )}
+          {current.description && <p className="whitespace-pre-line font-serif text-lg leading-relaxed">{current.description}</p>}
+          <ul className="realm-surface realm-list-rule realm-picture-rows">
+            {rows.map((row) => (
+              <li key={row.title}>
+                <span className="realm-fight-symbol">
+                  <Icon name={row.icon} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="realm-picture-rows__name">{row.title}</span>
+                  {row.lines.map((line) => (
+                    <span key={line} className="realm-picture-rows__detail">
+                      {line}
+                    </span>
+                  ))}
+                </span>
+                <Button className="realm-btn--icon" icon="pencil" onClick={() => goTo(row.step)} aria-label={formatMessage(w.editNamed, { name: row.title })} title={formatMessage(w.editNamed, { name: row.title })} />
+              </li>
+            ))}
+          </ul>
           {mode === 'quick' && !current.pursuit && (
-            <section className="realm-tile space-y-3 p-4" aria-labelledby="review-loot-mode">
-              <h2 id="review-loot-mode" className="font-serif font-bold text-heading">
+            <section className="space-y-3" aria-labelledby="review-loot-mode">
+              <h3 id="review-loot-mode" className="realm-fight-heading">
                 {t.loot.mode}
-              </h2>
+              </h3>
               <LootModeChooser dictionary={dictionary} value={current.lootMode} onChange={(lootMode) => update({ lootMode })} quick />
             </section>
           )}
           {mode === 'quick' && !current.pursuit && (
-            <section className="realm-tile space-y-3 p-4" aria-labelledby="review-surprise">
-              <h2 id="review-surprise" className="font-serif font-bold text-heading">
+            <section className="space-y-3" aria-labelledby="review-surprise">
+              <h3 id="review-surprise" className="realm-fight-heading">
                 {t.surprise.title}
-              </h2>
+              </h3>
               <SurprisePicker dictionary={dictionary} lang={props.lang} participants={current.participants} seats={seats} value={surprised} onChange={(next) => update({ surprised: next })} imagesFor={props.imagesFor} portraits={props.portraits} />
             </section>
           )}
@@ -394,15 +385,6 @@ export default function EncounterWizard(props: EncounterWizardProps) {
   };
 
   const steps = mode === 'quick' ? [participants, review] : [basics, participants, lootStep, review];
-  const titled = steps.map((step): WizardStep<WizardData> => ({
-    ...step,
-    render: (context) => (
-      <>
-        <WizardStepHeader title={step.label} />
-        {step.render(context)}
-      </>
-    ),
-  }));
   const submit = () => {
     const payload = payloadOf(data);
     // Nobody is surprised in a pursuit
@@ -412,14 +394,16 @@ export default function EncounterWizard(props: EncounterWizardProps) {
   return (
     <Wizard<WizardData>
       title={mode === 'quick' ? t.quickTitle : props.editing ? t.editTitle : t.newTitle}
+      subject={mode === 'quick' ? undefined : data.name.trim() || undefined}
       subtitle={mode === 'quick' ? w.quickSubtitle : w.subtitle}
-      steps={titled}
+      steps={steps}
       data={data}
       onUpdate={update}
       labels={dictionary.wizard}
       submitLabel={mode === 'quick' ? w.createAndStart : props.editing ? t.save : w.create}
       submittingLabel={w.saving}
       isSubmitting={props.busy}
+      failure={props.failed ? { message: t.saveFailed, action: { label: dictionary.srdEntry.retry, onClick: (again) => again() } } : null}
       onSubmit={submit}
       cancelHref={props.cancelHref}
       isDirty={dirty && !props.busy}

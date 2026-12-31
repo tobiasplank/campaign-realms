@@ -1,0 +1,59 @@
+---
+/**
+ * Homebrew for the start page (redesign, stage 1): three invented entries and
+ * a longsword that wears out, with the stages and losses the application uses
+ */
+import Heading from '../base/Heading.astro';
+import { STANDARD_STAGES } from '../../lib/items/conditions';
+import wolf from '../../data/srd-pictures/monster/dire-wolf.avif?url';
+import hunter from '../../data/srd-pictures/subclass/hunter.avif?url';
+import lantern from './pictures/item-hooded-lantern.webp?url';
+import longsword from './pictures/item-longsword.webp?url';
+const { t, locale } = Astro.locals;
+
+const entries: { name: string; text: string; picture: string }[] = [
+  { name: t('home.homebrew.item'), text: t('home.homebrew.itemText'), picture: lantern },
+  { name: t('home.homebrew.creature'), text: t('home.homebrew.creatureText'), picture: wolf },
+  { name: t('home.homebrew.subclass'), text: t('home.homebrew.subclassText'), picture: hunter },
+];
+
+const percent = new Intl.NumberFormat(locale, { style: 'percent' });
+const stages = (['good', 'worn', 'badly-worn', 'broken'] as const).flatMap((id) => {
+  const stage = STANDARD_STAGES.find((entry) => entry.id === id);
+  if (!stage) return [];
+  const effect = stage.unusable ? t('home.homebrew.broken') : stage.weapon > 0 ? t('home.homebrew.less', { percent: percent.format(stage.weapon / 100) }) : t('home.homebrew.full');
+  return [{ id, name: t(`itemConditions.stages.${id}`), effect, left: 100 - stage.weapon }];
+});
+const now = 'worn';
+---
+
+<div class="realm-home-homebrew">
+  <ul class="realm-surface realm-list-rule px-4">
+    {entries.map(({ name, text, picture }) => (
+      <li class="realm-home-row">
+        <img class="realm-painted-picture" src={picture} width="70" height="62" alt="" loading="lazy" decoding="async" />
+        <span class="grow">
+          <b class="realm-home-entry">{name}</b>
+          <small class="block">{text}</small>
+        </span>
+      </li>
+    ))}
+  </ul>
+  <div class="realm-surface realm-home-wear">
+    <div class="realm-home-row">
+      <img class="realm-painted-picture" src={longsword} width="70" height="62" alt="" loading="lazy" decoding="async" />
+      <span class="grow">
+        <Heading tagName="h3" class="realm-home-entry">{t('home.homebrew.sword')}</Heading>
+        <small class="block">{t('home.homebrew.swordText', { stage: t(`itemConditions.stages.${now}`) })}</small>
+      </span>
+    </div>
+    <ol aria-label={t('home.homebrew.wear')}>
+      {stages.map(({ id, name, effect, left }) => (
+        <li aria-current={id === now ? 'step' : undefined}>
+          <span><b>{name}</b> <small>{effect}</small></span>
+          <i style={`--left:${left}%`} aria-hidden="true"></i>
+        </li>
+      ))}
+    </ol>
+  </div>
+</div>

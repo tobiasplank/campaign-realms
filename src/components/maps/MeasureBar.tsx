@@ -27,9 +27,9 @@ export default function MeasureBar({ lang, cell, byGrid, measure }: MeasureBarPr
   const t = getTranslations(lang).maps.measure;
   const count = measure.points.length;
   return (
-    <div className="realm-map__placing realm-map__measure realm-map-panel" data-map-panel="">
-      <p className="min-w-0 flex-1 basis-40 px-2 text-sm text-fg" role="status">
-        {count < 2 ? (count === 0 ? t.first : t.next) : <strong className="font-serif text-lg text-heading">{measured(lang, measure.cells, cell)}</strong>}
+    <div className="realm-map-bar realm-map-panel" data-map-panel="">
+      <p className="min-w-0 flex-1 basis-48 text-fg" role="status">
+        {count < 2 ? (count === 0 ? t.first : t.next) : <strong className="font-serif text-xl font-medium text-heading">{measured(lang, measure.cells, cell)}</strong>}
       </p>
       {byGrid && (
         <SegmentedControl
@@ -42,9 +42,11 @@ export default function MeasureBar({ lang, cell, byGrid, measure }: MeasureBarPr
           ]}
         />
       )}
-      <span className="flex gap-1">
-        <Button variant="ghost" size="sm" icon="undo" aria-label={t.back} title={t.back} disabled={count === 0} onClick={measure.back} />
-        <Button variant="secondary" size="sm" onClick={measure.stop}>
+      <span className="flex flex-wrap gap-x-4 max-sm:w-full max-sm:justify-between">
+        <Button variant="ghost" icon="undo" disabled={count === 0} onClick={measure.back}>
+          {t.back}
+        </Button>
+        <Button variant="ghost" icon="check" onClick={measure.stop}>
           {t.stop}
         </Button>
       </span>

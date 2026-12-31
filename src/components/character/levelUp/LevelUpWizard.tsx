@@ -87,6 +87,7 @@ import type { PlayerAdvancement } from '../../../lib/campaign/rules';
 import { useAdvancement } from '../../play/useAdvancement';
 import SwapStep, { swapIncomplete } from './SwapStep';
 import type { CharacterStanding } from '../../../lib/campaign/advancements';
+import '../../../styles/sheet.css';
 
 /** Campaign rules the level up follows */
 export interface LevelUpCampaign {

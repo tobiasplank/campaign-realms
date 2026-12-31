@@ -16,6 +16,7 @@ import type { APIRoute } from 'astro';
 import { json, readJsonOrNull } from '../../../../lib/http';
 import { contentError, contentRequest } from '../../../../lib/campaignContent/server';
 import { listUnapprovedCharacters, loadCampaignAttention } from '../../../../lib/campaign/players';
+import { sheetRulesMark } from '../../../../lib/campaign/approvalMode';
 import { campaignRoleOf } from '../../../../lib/campaign/roles';
 import { isCampaignDm } from '../../../../lib/rbac';
 import { isUuid } from '../../../../lib/validate';
@@ -33,7 +34,7 @@ export const GET: APIRoute = async (context) => {
   const { supabase, locale, campaignId, userId } = request;
 
   const [{ data: campaign, error: campaignError }, { data: member, error: memberError }] = await Promise.all([
-    supabase.from('campaigns').select('owner_id').eq('id', campaignId).maybeSingle(),
+    supabase.from('campaigns').select('owner_id, character_rules, module_settings').eq('id', campaignId).maybeSingle(),
     supabase.from('campaign_members').select('role').eq('campaign_id', campaignId).eq('user_id', userId).maybeSingle(),
   ]);
   if (campaignError || memberError) {
@@ -63,7 +64,7 @@ export const GET: APIRoute = async (context) => {
           now: Date.now(),
         })
       : [];
-    return json({ success: true, attention, presence, waiting });
+    return json({ success: true, attention, presence, waiting, rules: sheetRulesMark(campaign.character_rules, campaign.module_settings) });
   } catch (err) {
     console.error('[dashboard] Loading open items failed:', errorCode(err));
     return contentError('loadFailed', 500, locale);

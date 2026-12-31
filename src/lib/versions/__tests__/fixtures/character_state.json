@@ -265,5 +265,37 @@
       "trackers": {"maxHp": 19, "sheet": 5}
     },
     "reads": {"trackers": {"maxHp": 19, "sheet": 5}}
+  },
+  {
+    "name": "a rest of the group whose Hit Point Dice still wait",
+    "value": {
+      "version": 1,
+      "damage": 9,
+      "tempHp": 0,
+      "tempMax": 0,
+      "deathSaves": {"successes": 0, "failures": 0},
+      "spentSlots": [1, 0, 0, 0, 0, 0, 0, 0, 0],
+      "spentPact": 0,
+      "spentHitDice": {"10": 1},
+      "spentUses": {},
+      "inspiration": false,
+      "groupRest": {"id": "0b7a4c1e-52d8-4e6f-9a3b-71c5d2e8f604", "at": 1798621200000, "dice": true}
+    }
+  },
+  {
+    "name": "a long rest of the group, nothing waits",
+    "value": {
+      "version": 1,
+      "damage": 0,
+      "tempHp": 0,
+      "tempMax": 0,
+      "deathSaves": {"successes": 0, "failures": 0},
+      "spentSlots": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "spentPact": 0,
+      "spentHitDice": {},
+      "spentUses": {},
+      "inspiration": false,
+      "groupRest": {"id": "0b7a4c1e-52d8-4e6f-9a3b-71c5d2e8f604", "at": 1798621200000}
+    }
   }
 ]

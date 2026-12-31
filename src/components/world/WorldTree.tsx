@@ -10,7 +10,7 @@ import { createPortal } from 'react-dom';
 import Icon from '../base/Icon';
 import ZoomBar from '../base/ZoomBar';
 import { useCamera } from '../maps/useCamera';
-import { useWide } from '../maps/useWide';
+import { useWide } from '../../lib/ui/useWide';
 import type { Folders } from './WorldFolders';
 import { entryFacts } from './WorldAside';
 import WorldBranch from './WorldBranch';

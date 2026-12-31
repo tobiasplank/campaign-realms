@@ -89,11 +89,28 @@ describe('figures in the hand', () => {
 
 describe('figures on the page', () => {
   it('sets several on one spot beside each other and leaves the others', () => {
-    const [a, b, c] = [figure('a', 10), figure('b', 10), figure('c', 50)];
+    const [a, b, c] = [figure('a', 10), figure('b', 10), figure('c', 150)];
     const drawn = apart([a, b, c], () => 100);
-    expect(drawn.get(c)).toEqual({ x: 50, y: 0 });
+    expect(drawn.get(c)).toEqual({ x: 150, y: 0, width: 100 });
     const [one, other] = [drawn.get(a), drawn.get(b)];
-    expect(Math.hypot((one?.x ?? 0) - (other?.x ?? 0), (one?.y ?? 0) - (other?.y ?? 0))).toBeCloseTo(60);
+    expect(Math.hypot((one?.x ?? 0) - (other?.x ?? 0), (one?.y ?? 0) - (other?.y ?? 0))).toBeGreaterThan(one?.width ?? 0);
+    // Within a little more than their cell
+    expect([one, other].every((figure) => figure && Math.abs(figure.y) + figure.width / 2 <= 63)).toBe(true);
+  });
+
+  it('keeps every one of a crowd in sight', () => {
+    const crowd = Array.from({ length: 6 }, (_, index) => figure(`w${index}`, 10 + index * 4));
+    const drawn = [...apart(crowd, () => 100).values()];
+    for (const [index, one] of drawn.entries()) for (const other of drawn.slice(index + 1)) expect(Math.hypot(one.x - other.x, one.y - other.y)).toBeGreaterThan(one.width);
+  });
+
+  it('moves neighbours apart that would cover each other, and leaves those in cells of their own', () => {
+    const near = [figure('a', 0), figure('b', 70), figure('c', 130)];
+    const drawn = [...apart(near, () => 100).values()];
+    for (const [index, one] of drawn.entries()) for (const other of drawn.slice(index + 1)) expect(Math.hypot(one.x - other.x, one.y - other.y)).toBeGreaterThan(95);
+    drawn.forEach((one, index) => expect(Math.abs(one.x - near[index].x)).toBeLessThanOrEqual(50));
+    const cells = [figure('a', 0), figure('b', 100), figure('c', 200)];
+    expect([...apart(cells, () => 100).values()].map(({ x }) => x)).toEqual([0, 100, 200]);
   });
 
   it('asks a view whether a place lies in sight', () => {

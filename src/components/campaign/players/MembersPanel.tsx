@@ -17,7 +17,7 @@ import ConfirmDialog from '../../base/ConfirmDialog';
 import Dialog from '../../base/Dialog';
 import PictureRow from '../../base/PictureRow';
 import UserAvatar from '../../base/UserAvatar';
-import HeaderPart from '../../presentation/HeaderPart';
+import HeaderPart from '../workspace/HeaderPart';
 import { PassCrownDialog, SilverCrownDialog } from '../crowns/CrownDialogs';
 import CrownNotice from '../crowns/CrownNotice';
 import { CROWN_CLASS, CrownMark } from '../crowns/CrownTag';

@@ -6,7 +6,8 @@
 -- with a trade; and the ids of fights; and requests decided within their campaign; and the number of a
 -- party's chest; and the keys of a full campaign; and the last copy of a
 -- campaign key; and the vaults of an account; and fog and figures on maps; and copies of fight events; and what
--- became of a play request; and edits of DM roles on characters of players; and what they allow on a sheet; and answers to proposals; and the loot of fights; and rows that follow what a member can open. Works on accounts and campaigns of its own and rolls
+-- became of a play request; and edits of DM roles on characters of players; and what they allow on a sheet; and answers to proposals; and the loot of fights; and rows
+-- that follow what a member can open; and the second factor; and rests of the group. Works on accounts and campaigns of its own and rolls
 -- everything back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
@@ -3015,6 +3016,52 @@ begin
   perform pg_temp.expect('a new seed, without naming the keys', pg_temp.store(v_user, null, jsonb_build_array(pg_temp.vault('recovery_seed', v_vault, v_salt))), 'recovery_seed false');
   perform pg_temp.expect('other keys', pg_temp.store(v_user, v_signing || jsonb_build_object('ed25519', repeat('B', 43) || '='), jsonb_build_array(pg_temp.vault('password_argon2id', v_vault, v_salt))), '23505 identity_exists');
   perform pg_temp.expect('all stored', pg_temp.vaults_of(v_user), 'truetrue 2');
+
+  perform pg_temp.expect('a member reads the own vaults', pg_temp.try_as('vaults', 'select 1 from public.user_key_vaults'), 'ok');
+  perform pg_temp.expect('a member writes a vault', pg_temp.try_as('vaults', format('insert into public.user_key_vaults (user_id, vault_type, encrypted_private_key, kdf_salt) values (%L, ''password_argon2id'', %L, %L)', v_user, v_vault, v_salt)), '42501');
+  perform pg_temp.expect('a member changes a vault', pg_temp.try_as('vaults', format('update public.user_key_vaults set encrypted_private_key = %L where user_id = %L', v_vault, v_user)), '42501');
+  perform pg_temp.expect('a member deletes a vault', pg_temp.try_as('vaults', format('delete from public.user_key_vaults where user_id = %L', v_user)), '42501');
+
+  -- Replacing a vault asks for the second factor (20261230116000)
+  create function pg_temp.store_unconfirmed(p_user uuid, p_keys jsonb, p_vaults jsonb, p_used text default null) returns text language plpgsql as $f$
+  declare v text; v_detail text;
+  begin
+    set local role service_role;
+    begin
+      select array_to_string(r.replaced, ',') || ' ' || r.added_signing_keys into v from public.store_key_vaults(p_user, p_keys, p_vaults, p_used, false) r;
+    exception when others then
+      get stacked diagnostics v_detail = pg_exception_detail;
+      v := sqlstate || coalesce(' ' || nullif(v_detail, ''), '');
+    end;
+    reset role;
+    return v;
+  end $f$;
+  create function pg_temp.used_of(p_user uuid) returns text language sql as $f$
+    select coalesce(v.encrypted_used_passwords, 'none') from public.user_key_vaults v where v.user_id = p_user and v.vault_type = 'password_argon2id'
+  $f$;
+  perform pg_temp.expect('another vault password without a code', pg_temp.store_unconfirmed(v_user, v_signing, jsonb_build_array(pg_temp.vault('password_argon2id', v_vault, v_salt)), v_vault), '42501 code_needed');
+  perform pg_temp.expect('another seed without a code', pg_temp.store_unconfirmed(v_user, null, jsonb_build_array(pg_temp.vault('recovery_seed', v_vault, v_salt))), '42501 code_needed');
+  perform pg_temp.expect('nothing was noted with it', pg_temp.used_of(v_user), 'none');
+  perform pg_temp.expect('the earlier passwords on their own', pg_temp.store_unconfirmed(v_user, null, '[]', v_vault), ' false');
+  perform pg_temp.expect('they are there', pg_temp.used_of(v_user), v_vault);
+  perform pg_temp.store_unconfirmed(v_user, null, '[]', replace(v_vault, 'A', 'B'));
+  perform pg_temp.expect('without a new vault they are not replaced', pg_temp.used_of(v_user), v_vault);
+  perform pg_temp.expect('a vault from the release before keeps them', pg_temp.store(v_user, v_signing, jsonb_build_array(pg_temp.vault('password_argon2id', v_vault, v_salt))) || pg_temp.used_of(v_user), 'password_argon2id false' || v_vault);
+  update public.profiles set public_key_ed25519 = null, public_key_mldsa = null where id = v_user;
+  perform pg_temp.expect('signing keys and another seed without a code', pg_temp.store_unconfirmed(v_user, v_signing, jsonb_build_array(pg_temp.vault('password_argon2id', v_vault, v_salt), pg_temp.vault('recovery_seed', v_vault, v_salt))), '42501 code_needed');
+  perform pg_temp.expect('the keys were not stored either', pg_temp.vaults_of(v_user), 'truefalse 2');
+  perform pg_temp.expect('an old account gets its signing keys without one', pg_temp.store_unconfirmed(v_user, v_signing, jsonb_build_array(pg_temp.vault('password_argon2id', v_vault, v_salt))), 'password_argon2id true');
+
+  -- The last five passwords for signing in
+  perform pg_temp.expect('a member notes a password', pg_temp.try_as('vaults', format('select public.note_used_password(%L, %L)', v_user, 'x')), '42501');
+  perform pg_temp.expect('a member reads the digests', pg_temp.try_as('vaults', 'select digest from public.used_passwords'), '42501');
+  set local role service_role;
+  for n in 1..7 loop
+    perform public.note_used_password(v_user, 'scrypt:1' || n || ':' || repeat('A', 22) || '==:' || repeat('A', 43) || '=');
+  end loop;
+  perform public.note_used_password(v_user, 'scrypt:19:' || repeat('A', 22) || '==:' || repeat('A', 43) || '=', true);
+  reset role;
+  perform pg_temp.expect('the newest five stay, a first one comes only first', (select string_agg(substr(u.digest, 8, 2), ',' order by u.created_at) from public.used_passwords u where u.user_id = v_user), '13,14,15,16,17');
   raise notice 'Vaults are stored with their keys.';
 end
 $test$;
@@ -3327,6 +3374,267 @@ begin
 end;
 $edits$;
 
+-- The second factor of every account (20261230110000_second_factor.sql). now()
+-- stands still in here, so rows are made older instead of waiting.
+do $second_factor$
+declare
+  v_user uuid := pg_temp.uid('player');
+  v_other uuid := pg_temp.uid('player2');
+  v_session uuid := gen_random_uuid();
+  v_step integer;
+  v_try record;
+begin
+  -- What the code tries below: a digest made of one letter
+  create function pg_temp.dig(p text) returns text language sql as 'select repeat(p, 64)';
+  create function pg_temp.older(p_secret text, p_by interval) returns void language sql as $older$
+    update public.sign_in_attempts a set created_at = a.created_at - p_by, mailed_at = array(select m - p_by from unnest(a.mailed_at) m) where a.secret_hash = pg_temp.dig(p_secret)
+  $older$;
+
+  perform pg_temp.expect('members read none of it', pg_temp.try_as('player', format('select 1 from public.%s', t)), '42501')
+  from unnest(array['sign_in_attempts', 'trusted_devices', 'confirmed_sessions', 'mail_code_pauses']) t;
+  perform pg_temp.expect('nor call it', pg_temp.try_as('player', format('select public.forget_second_factors(%L)', v_user)), '42501');
+  perform pg_temp.expect('nor pause it', pg_temp.try_as('player', format('select public.pause_mail_codes(%L, true)', v_user)), '42501');
+
+  -- A right code, once
+  perform pg_temp.expect('opened', public.open_sign_in_attempt(v_user, v_session, false, pg_temp.dig('a'), pg_temp.dig('1'), 'sealed'), 'opened');
+  select * into v_try from public.take_sign_in_try(pg_temp.dig('a'), pg_temp.dig('2'));
+  perform pg_temp.expect('a wrong code', concat_ws(' ', v_try.state, v_try.tries_left), 'wrong 4');
+  select * into v_try from public.take_sign_in_try(pg_temp.dig('a'), pg_temp.dig('1'));
+  perform pg_temp.expect('the right code', concat_ws(' ', v_try.state, v_try.sealed_session, v_try.user_id = v_user, v_try.session_id = v_session), 'right sealed t t');
+  perform pg_temp.expect('the session is no longer kept', (select count(*)::text from public.sign_in_attempts where sealed_session is not null), '0');
+  perform pg_temp.expect('not twice', (select state from public.take_sign_in_try(pg_temp.dig('a'), pg_temp.dig('1'))), 'gone');
+  perform pg_temp.expect('no attempt', (select state from public.take_sign_in_try(pg_temp.dig('f'), pg_temp.dig('1'))), 'gone');
+
+  -- Five wrong ones end it, also for the right one; no text counts as a code
+  perform public.open_sign_in_attempt(v_user, v_session, false, pg_temp.dig('b'), pg_temp.dig('1'), 'sealed');
+  for v_step in 1..5 loop
+    select * into v_try from public.take_sign_in_try(pg_temp.dig('b'), '');
+  end loop;
+  perform pg_temp.expect('the fifth', concat_ws(' ', v_try.state, v_try.tries_left), 'spent 0');
+  perform pg_temp.expect('nothing after it', (select state from public.take_sign_in_try(pg_temp.dig('b'), pg_temp.dig('1'))), 'gone');
+
+  -- Another code: a minute apart, three at most, none after a quarter of an hour; each counts ten minutes
+  perform public.open_sign_in_attempt(v_other, v_session, false, pg_temp.dig('c'), pg_temp.dig('1'), 'sealed');
+  perform pg_temp.expect('too soon', public.add_sign_in_code(pg_temp.dig('c'), pg_temp.dig('2')), 'wait');
+  perform pg_temp.older('c', interval '6 minutes');
+  perform pg_temp.expect('after a minute', public.add_sign_in_code(pg_temp.dig('c'), pg_temp.dig('2')), 'added');
+  perform pg_temp.older('c', interval '5 minutes');
+  perform pg_temp.expect('the first is too old', (select state from public.take_sign_in_try(pg_temp.dig('c'), pg_temp.dig('1'))), 'wrong');
+  perform pg_temp.expect('a third', public.add_sign_in_code(pg_temp.dig('c'), pg_temp.dig('3')), 'added');
+  perform pg_temp.older('c', interval '2 minutes');
+  perform pg_temp.expect('no fourth', public.add_sign_in_code(pg_temp.dig('c'), pg_temp.dig('4')), 'enough');
+  perform pg_temp.expect('the second still counts', (select state from public.take_sign_in_try(pg_temp.dig('c'), pg_temp.dig('2'))), 'right');
+  perform public.open_sign_in_attempt(v_other, v_session, false, pg_temp.dig('d'), pg_temp.dig('1'), 'sealed');
+  perform pg_temp.older('d', interval '10 minutes');
+  perform pg_temp.expect('ten minutes are over', (select state from public.take_sign_in_try(pg_temp.dig('d'), pg_temp.dig('1'))), 'gone');
+  perform pg_temp.expect('nor another code', public.add_sign_in_code(pg_temp.dig('d'), pg_temp.dig('2')), 'gone');
+
+  -- An app's code is counted here and checked elsewhere
+  perform public.open_sign_in_attempt(v_other, v_session, false, pg_temp.dig('e'), null, 'sealed');
+  for v_step in 1..5 loop
+    select * into v_try from public.take_sign_in_try(pg_temp.dig('e'), '');
+    perform pg_temp.expect('app try ' || v_step, concat_ws(' ', v_try.state, v_try.sealed_session), 'taken sealed');
+  end loop;
+  perform pg_temp.expect('no sixth', (select state from public.take_sign_in_try(pg_temp.dig('e'), '')), 'gone');
+  for v_step in 1..5 loop
+    insert into public.sign_in_attempts (user_id, session_id, needs, known_device, secret_hash, tries) values (v_other, v_session, 'app', false, md5(v_step::text) || md5('x'), 5);
+  end loop;
+  perform public.open_sign_in_attempt(v_other, v_session, false, md5('strange') || md5('x'), null, 'sealed');
+  perform public.open_sign_in_attempt(v_other, v_session, true, md5('known') || md5('x'), null, 'sealed');
+  perform pg_temp.expect('thirty a day from strange devices', (select state from public.take_sign_in_try(md5('strange') || md5('x'), '')), 'too_many');
+  perform pg_temp.expect('never the owner''s own', (select state from public.take_sign_in_try(md5('known') || md5('x'), '')), 'taken');
+
+  -- Six mails an hour, twenty a day, known devices apart
+  delete from public.sign_in_attempts;
+  for v_step in 1..22 loop
+    v_try := row(public.open_sign_in_attempt(v_user, v_session, false, md5(v_step::text) || md5('m'), pg_temp.dig('1'), 'sealed'));
+    if v_step = 7 then
+      perform pg_temp.expect('six an hour', (select count(*)::text from public.sign_in_attempts), '6');
+      perform pg_temp.expect('the owner''s device gets its own', public.open_sign_in_attempt(v_user, v_session, true, md5('own') || md5('m'), pg_temp.dig('1'), 'sealed'), 'opened');
+    end if;
+    if v_step % 7 = 0 then
+      update public.sign_in_attempts a set created_at = a.created_at - interval '2 hours', mailed_at = array(select m - interval '2 hours' from unnest(a.mailed_at) m);
+    end if;
+  end loop;
+  perform pg_temp.expect('eighteen after three hours', (select count(*)::text from public.sign_in_attempts where not known_device), '19');
+  perform public.open_sign_in_attempt(v_user, v_session, false, md5('20') || md5('n'), pg_temp.dig('1'), 'sealed');
+  perform pg_temp.expect('twenty a day', public.open_sign_in_attempt(v_user, v_session, false, md5('21') || md5('n'), pg_temp.dig('1'), 'sealed'), 'too_many');
+
+  -- A mail that never got out counts for nothing; after thirty we stop trying
+  delete from public.sign_in_attempts;
+  perform public.open_sign_in_attempt(v_user, v_session, false, pg_temp.dig('a'), pg_temp.dig('1'), 'sealed');
+  perform public.take_back_sign_in_code(pg_temp.dig('a'), pg_temp.dig('2'));
+  perform pg_temp.expect('only the last code', (select cardinality(code_hashes) || ' ' || unsent from public.sign_in_attempts), '1 0');
+  perform public.take_back_sign_in_code(pg_temp.dig('a'), pg_temp.dig('1'));
+  perform pg_temp.expect('no code is left', (select state from public.take_sign_in_try(pg_temp.dig('a'), pg_temp.dig('1'))), 'wrong');
+  for v_step in 2..30 loop
+    perform pg_temp.expect('no minute to wait', public.add_sign_in_code(pg_temp.dig('a'), pg_temp.dig('1')), 'added');
+    perform public.take_back_sign_in_code(pg_temp.dig('a'), pg_temp.dig('1'));
+  end loop;
+  perform pg_temp.expect('thirty', public.add_sign_in_code(pg_temp.dig('a'), pg_temp.dig('1')), 'unsent');
+  perform pg_temp.expect('nor a new attempt', public.open_sign_in_attempt(v_user, v_session, false, pg_temp.dig('b'), pg_temp.dig('1'), 'sealed'), 'unsent');
+  perform pg_temp.expect('the owner''s device apart', public.open_sign_in_attempt(v_user, v_session, true, pg_temp.dig('b'), pg_temp.dig('1'), 'sealed'), 'opened');
+  perform pg_temp.older('a', interval '1 hour');
+  perform pg_temp.expect('an hour later', public.open_sign_in_attempt(v_user, v_session, false, pg_temp.dig('c'), pg_temp.dig('1'), 'sealed'), 'opened');
+
+  -- An app's code somewhere else ends no session of a remembered device, everything else does
+  insert into auth.sessions (id, user_id, aal) select gen_random_uuid(), v_user, 'aal1' from generate_series(1, 2);
+  insert into public.confirmed_sessions (session_id, user_id, method) select s.id, v_user, case when row_number() over () = 1 then 'app-device' else 'mail-device' end from auth.sessions s where s.user_id = v_user;
+  insert into auth.sessions (id, user_id, aal) values (v_session, v_user, 'aal2');
+  delete from auth.sessions where user_id = v_user and aal = 'aal1' and id in (select session_id from public.confirmed_sessions where method = 'mail-device');
+  insert into auth.sessions (id, user_id, aal) values (gen_random_uuid(), v_user, 'aal1');
+  insert into auth.mfa_amr_claims (id, session_id, created_at, updated_at, authentication_method) values (gen_random_uuid(), v_session, now(), now(), 'totp');
+  delete from auth.sessions where user_id = v_user and aal < 'aal2';
+  perform pg_temp.expect('the remembered one stays', (select string_agg(c.method, ',') from auth.sessions s join public.confirmed_sessions c on c.session_id = s.id where s.user_id = v_user), 'app-device');
+  perform pg_temp.expect('no other', (select count(*)::text from auth.sessions where user_id = v_user), '2');
+  delete from auth.mfa_amr_claims where session_id = v_session;
+  delete from auth.sessions where user_id = v_user;
+  perform pg_temp.expect('without the app''s code it ends', (select count(*)::text from auth.sessions where user_id = v_user), '0');
+  delete from public.confirmed_sessions where user_id = v_user;
+
+  -- Whatever fails while it looks, the session ends: nobody is kept from signing out, and nobody stays in
+  insert into auth.sessions (id, user_id, aal) values (gen_random_uuid(), v_user, 'aal1');
+  insert into public.confirmed_sessions (session_id, user_id, method) select s.id, v_user, 'app-device' from auth.sessions s where s.user_id = v_user;
+  insert into auth.sessions (id, user_id, aal) values (v_session, v_user, 'aal2');
+  insert into auth.mfa_amr_claims (id, session_id, created_at, updated_at, authentication_method) values (gen_random_uuid(), v_session, now(), now(), 'totp');
+  alter table public.confirmed_sessions rename column method to another_name;
+  delete from auth.sessions where user_id = v_user and aal < 'aal2';
+  alter table public.confirmed_sessions rename column another_name to method;
+  perform pg_temp.expect('an error ends the remembered one, too', (select string_agg(aal::text, ',') from auth.sessions where user_id = v_user), 'aal2');
+  delete from auth.sessions where user_id = v_user;
+  delete from public.confirmed_sessions where user_id = v_user;
+
+  -- What ends a device, and what stays
+  delete from public.sign_in_attempts;
+  insert into auth.sessions (id, user_id, aal) values (v_session, v_user, 'aal1');
+  insert into public.confirmed_sessions (session_id, user_id, method) values (v_session, v_user, 'mail'), (gen_random_uuid(), v_user, 'mail-device'), (gen_random_uuid(), v_user, 'app-device');
+  insert into public.trusted_devices (user_id, kind, factor, secret_hash) values (v_user, 'browser', 'mail', pg_temp.dig('a')), (v_user, 'assistant', 'app', pg_temp.dig('b')), (v_other, 'browser', 'mail', pg_temp.dig('a'));
+  perform public.open_sign_in_attempt(v_user, v_session, false, pg_temp.dig('a'), pg_temp.dig('1'), 'sealed');
+  perform public.forget_second_factors(v_user);
+  perform pg_temp.expect('the other account keeps its own', (select count(*)::text || bool_and(user_id = v_other) from public.trusted_devices), '1true');
+  perform pg_temp.expect('sessions with a code stay', (select string_agg(method, ',') from public.confirmed_sessions where user_id = v_user), 'mail');
+  perform pg_temp.expect('codes on their way end', (select state from public.take_sign_in_try(pg_temp.dig('a'), pg_temp.dig('1'))), 'gone');
+
+  -- Nothing stays longer than the privacy policy says
+  perform public.open_sign_in_attempt(v_user, v_session, false, pg_temp.dig('c'), pg_temp.dig('1'), 'sealed');
+  perform pg_temp.older('c', interval '10 minutes');
+  perform private.purge_sign_ins();
+  perform pg_temp.expect('an old one is closed', (select (finished_at is not null and sealed_session is null)::text from public.sign_in_attempts where secret_hash = pg_temp.dig('c')), 'true');
+  perform pg_temp.older('c', interval '24 hours');
+  perform pg_temp.older('a', interval '1 hour');
+  update public.trusted_devices set created_at = now() - interval '30 days', expires_at = now();
+  delete from auth.sessions where id = v_session;
+  perform private.purge_sign_ins();
+  perform pg_temp.expect('a day later it is gone', (select count(*)::text from public.sign_in_attempts), '1');
+  perform pg_temp.expect('devices after 30 days', (select count(*)::text from public.trusted_devices), '0');
+  perform pg_temp.expect('notes with their session', (select count(*)::text from public.confirmed_sessions where user_id = v_user), '0');
+  begin
+    insert into public.trusted_devices (user_id, kind, factor, secret_hash, expires_at) values (v_user, 'browser', 'mail', pg_temp.dig('a'), now() + interval '31 days');
+    raise exception 'no device for longer than 30 days';
+  exception when check_violation then null;
+  end;
+
+  -- The pause: an admin, one at a time, 24 hours, always in the log
+  begin
+    perform public.pause_mail_codes(v_user, true);
+    raise exception 'only admins pause the codes';
+  exception when insufficient_privilege then null;
+  end;
+  update public.profiles set is_admin = true where id = v_user;
+  delete from public.admin_audit_logs;
+  perform pg_temp.expect('paused', (public.pause_mail_codes(v_user, true, '192.0.2.1') = now() + interval '24 hours')::text, 'true');
+  perform public.pause_mail_codes(v_user, true);
+  insert into auth.sessions (id, user_id, aal) values (v_session, v_user, 'aal1');
+  insert into public.confirmed_sessions (session_id, user_id, method) values (v_session, v_user, 'pause');
+  perform private.purge_sign_ins();
+  perform pg_temp.expect('counts while it runs', (select count(*)::text from public.confirmed_sessions where method = 'pause'), '1');
+  perform pg_temp.expect('one at a time', (select count(*)::text from public.mail_code_pauses), '1');
+  perform pg_temp.expect('ended', coalesce(public.pause_mail_codes(v_user, false)::text, 'none'), 'none');
+  perform pg_temp.expect('then a code is needed', (select count(*)::text from public.confirmed_sessions where method = 'pause'), '0');
+  perform public.pause_mail_codes(v_user, false);
+  perform public.pause_mail_codes(v_user, true);
+  insert into public.confirmed_sessions (session_id, user_id, method) values (v_session, v_user, 'pause');
+  update public.mail_code_pauses set started_at = started_at - interval '24 hours', ends_at = ends_at - interval '24 hours' where ended_at is null;
+  perform private.purge_sign_ins();
+  perform private.purge_sign_ins();
+  perform pg_temp.expect('also when it ends by itself', (select count(*)::text from public.confirmed_sessions where method = 'pause'), '0');
+  perform pg_temp.expect('in the log', (select string_agg(action, ',' order by action) from public.admin_audit_logs), 'mail_code_pause_ended,mail_code_pause_expired,mail_code_pause_started,mail_code_pause_started');
+
+  -- How long a sign-in lasts (20261230115000_stay_signed_in.sql)
+  delete from auth.sessions where user_id = v_user;
+  delete from public.confirmed_sessions;
+  perform pg_temp.expect('nobody notes a use', pg_temp.try_as('player', format('select public.note_sign_in_use(%L, %L)', v_user, v_session)), '42501');
+  -- As if the notes began 60 days ago
+  create or replace function private.sign_ins_noted_since() returns timestamptz language sql immutable set search_path = '' as $f$ select now() - interval '60 days' $f$;
+  for v_step in 1..10 loop
+    insert into auth.sessions (id, user_id, aal, created_at, refreshed_at) values (
+      ('0190a000-0000-7000-8000-00000000000' || to_hex(v_step))::uuid, v_user, case when v_step in (7, 8) then 'aal2' else 'aal1' end::auth.aal_level, now() - case v_step when 6 then interval '2 days' else interval '90 days' end,
+      (now() - case when v_step in (8, 10) then interval '31 days' else interval '1 day' end) at time zone 'utc');
+  end loop;
+  insert into public.confirmed_sessions (session_id, user_id, method, stays, used_at)
+  select ('0190a000-0000-7000-8000-00000000000' || v.n)::uuid, v_user, 'mail', v.stays, now() - v.unused
+  from (values (1, true, interval '29 days'), (2, true, interval '30 days'), (3, false, interval '23 hours'), (4, false, interval '24 hours'), (5, true, interval '20 hours')) v (n, stays, unused);
+  insert into public.account_devices (user_id, device_hash, last_seen_at) values (v_user, pg_temp.dig('a'), now() - interval '29 days'), (v_user, pg_temp.dig('b'), now() - interval '31 days'), (v_other, pg_temp.dig('a'), now() - interval '29 days');
+  perform public.note_sign_in_use(v_user, c.session_id, pg_temp.dig('a')) from public.confirmed_sessions c where c.user_id = v_user;
+  perform public.note_sign_in_use(v_other, '0190a000-0000-7000-8000-000000000005', pg_temp.dig('c'));
+  perform pg_temp.expect('a use counts once a day, never for one that is over', (select string_agg(right(session_id::text, 1), '' order by session_id) from public.confirmed_sessions where used_at = now()), '13');
+  perform private.end_unused_sign_ins();
+  -- 6 never showed a second factor; 7 and 8 have an app and no note, 9 and 10 are from before the notes
+  perform pg_temp.expect('the unused ones end', (select string_agg(right(id::text, 1), '' order by id) from auth.sessions where user_id = v_user), '13579');
+  perform private.purge_account_devices();
+  perform pg_temp.expect('devices with the use, for one account only', (select string_agg(left(device_hash, 1) || (user_id = v_user) || (last_seen_at = now()), ',' order by user_id = v_user) from public.account_devices where user_id in (v_user, v_other)), 'afalsefalse,atruetrue');
+  -- What ran out is remembered for 30 days, until everything of the account is ended on purpose
+  perform private.purge_sign_ins();
+  perform pg_temp.expect('kept as run out', (select string_agg(right(session_id::text, 1) || (ran_out_at is not null), ',' order by session_id) from public.confirmed_sessions where user_id = v_user), '1false,2true,3false,4true,5false');
+  update public.confirmed_sessions set ran_out_at = now() - interval '31 days' where session_id = '0190a000-0000-7000-8000-000000000002';
+  perform private.purge_sign_ins();
+  perform pg_temp.expect('not for longer', (select string_agg(right(session_id::text, 1), '' order by session_id) from public.confirmed_sessions where user_id = v_user), '1345');
+  perform public.forget_second_factors(v_user);
+  perform pg_temp.expect('nor after an end on purpose', (select string_agg(right(session_id::text, 1), '' order by session_id) from public.confirmed_sessions where user_id = v_user), '135');
+  delete from auth.sessions where user_id = v_user;
+
+  -- Where the account is signed in and what changed about it (20261230130000_devices_and_history.sql)
+  delete from public.confirmed_sessions where user_id = v_user;
+  perform pg_temp.expect('nobody lists devices', pg_temp.try_as('player', format('select * from public.list_account_sessions(%L)', v_user)), '42501');
+  perform pg_temp.expect('nobody ends one', pg_temp.try_as('player', format('select public.end_account_session(%L, %L)', v_user, v_session)), '42501');
+  perform pg_temp.expect('nobody replaces codes', pg_temp.try_as('player', format('select public.replace_recovery_codes(%L, array[''a''])', v_user)), '42501');
+  perform pg_temp.expect('nobody reads the history', pg_temp.try_as('player', 'select 1 from public.account_events'), '42501');
+  for v_step in 1..5 loop
+    insert into auth.sessions (id, user_id, aal, created_at) values (('0190a000-0000-7000-8000-00000000000' || v_step)::uuid, v_user, case v_step when 4 then 'aal2' else 'aal1' end::auth.aal_level, now() - v_step * interval '1 hour');
+  end loop;
+  -- 3 never showed a second factor, 4 has an app and no note, 5 ran out
+  insert into public.confirmed_sessions (session_id, user_id, method, used_at, browser) values
+    ('0190a000-0000-7000-8000-000000000001', v_user, 'mail', now() - interval '2 days', 'Assistant'),
+    ('0190a000-0000-7000-8000-000000000002', v_user, 'mail', now(), 'Firefox'),
+    ('0190a000-0000-7000-8000-000000000005', v_user, 'mail', now() - interval '31 days', 'Chrome');
+  perform pg_temp.expect('the sign-ins that count, last used first', (select string_agg(right(session_id::text, 1) || coalesce(browser, ''), ',') from public.list_account_sessions(v_user)), '2Firefox,4,1Assistant');
+  perform pg_temp.expect('nobody else''s', (select count(*)::text from public.list_account_sessions(v_other)), '0');
+  insert into public.trusted_devices (user_id, kind, factor, secret_hash) values (v_user, 'assistant', 'mail', pg_temp.dig('e'));
+  perform pg_temp.expect('not from another account', public.end_account_session(v_other, '0190a000-0000-7000-8000-000000000002')::text, 'false');
+  perform pg_temp.expect('one ends', public.end_account_session(v_user, '0190a000-0000-7000-8000-000000000002')::text, 'true');
+  perform pg_temp.expect('with its note, the others stay', (select string_agg(right(session_id::text, 1), '' order by session_id) from public.confirmed_sessions where user_id = v_user), '15');
+  perform pg_temp.expect('the assistant is still remembered', (select count(*)::text from public.trusted_devices where user_id = v_user), '1');
+  perform public.end_account_session(v_user, '0190a000-0000-7000-8000-000000000001');
+  perform pg_temp.expect('until its own ends', (select count(*)::text from public.trusted_devices where user_id = v_user), '0');
+  perform pg_temp.expect('twice is no error', public.end_account_session(v_user, '0190a000-0000-7000-8000-000000000001')::text, 'false');
+  perform public.replace_recovery_codes(v_user, array(select repeat(md5(v_round || n::text), 2) from generate_series(1, 8) n)) from generate_series(1, 2) v_round;
+  perform pg_temp.expect('eight codes, never more', (select count(*)::text from public.user_recovery_codes where user_id = v_user), '8');
+  insert into public.account_events (user_id, event, created_at) values (v_user, 'passwordChanged', now() - interval '179 days'), (v_user, 'appOn', now() - interval '181 days'), (v_other, 'newDevice', now());
+  perform private.purge_account_events();
+  perform pg_temp.expect('changes for 180 days', (select string_agg(event, ',' order by created_at) from public.account_events), 'passwordChanged,newDevice');
+  delete from auth.sessions where user_id = v_user;
+  delete from public.confirmed_sessions where user_id = v_user;
+
+  -- Everything goes with the account
+  insert into public.trusted_devices (user_id, kind, factor, secret_hash) values (v_other, 'browser', 'mail', pg_temp.dig('a'));
+  insert into public.confirmed_sessions (session_id, user_id, method) values (gen_random_uuid(), v_other, 'mail');
+  perform public.open_sign_in_attempt(v_other, v_session, false, pg_temp.dig('d'), pg_temp.dig('1'), 'sealed');
+  delete from auth.users where id = v_other;
+  perform pg_temp.expect('nothing of a deleted account', ((select count(*) from public.trusted_devices where user_id = v_other) + (select count(*) from public.confirmed_sessions where user_id = v_other) + (select count(*) from public.sign_in_attempts where user_id = v_other) + (select count(*) from public.account_events where user_id = v_other))::text, '0');
+  raise notice 'A second factor for every account: codes, devices, their ends and the pause.';
+end;
+$second_factor$;
+
 -- Answers to a proposal wait until a DM role has opened them (20261229180000): only DM roles mark, only answers that
 -- are there, with the server's time; a new answer or a new version of the proposal starts over
 do $answers$
@@ -3509,5 +3817,107 @@ begin
   raise notice 'Editors, acceptances, storage and files are listed for whoever can open them.';
 end;
 $opens$;
+
+-- The group rests together (20261230120000): DM roles lead it, each player answers for their own characters, an answer
+-- counts for the terms it was given to, and a started rest waits for everyone it is for
+do $rests$
+declare
+  v_camp uuid;
+  v_char uuid;
+  v_other uuid;
+  v_npc uuid;
+  v_rest uuid := gen_random_uuid();
+  v_second uuid := gen_random_uuid();
+  v_iv text := repeat('00', 12);
+  v_sealed text := repeat('00', 1024);
+  v_open text;
+  v_place text;
+  v_name text;
+begin
+  insert into t_users (name) values ('reowner'), ('redm'), ('replayer'), ('reother'), ('restranger');
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, last_sign_in_at)
+  select id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-' || name || '@example.test',
+         jsonb_build_object('username', 'rolestest' || name), now() - interval '100 days', now()
+  from t_users where name in ('reowner', 'redm', 'replayer', 'reother', 'restranger');
+  insert into public.campaigns (owner_id, title) values (pg_temp.uid('reowner'), 'Rests test') returning id into v_camp;
+  insert into public.campaign_members (campaign_id, user_id, role) values
+    (v_camp, pg_temp.uid('reowner'), 'owner'), (v_camp, pg_temp.uid('redm'), 'dm'),
+    (v_camp, pg_temp.uid('replayer'), 'player'), (v_camp, pg_temp.uid('reother'), 'player');
+  insert into public.characters (owner_id, status) values (pg_temp.uid('replayer'), 'complete') returning id into v_char;
+  insert into public.characters (owner_id, status) values (pg_temp.uid('reother'), 'complete') returning id into v_other;
+  insert into public.characters (owner_id, status) values (pg_temp.uid('redm'), 'complete') returning id into v_npc;
+  set local session_replication_role = replica;
+  update public.characters set campaign_id = v_camp where id in (v_char, v_other);
+  update public.characters set campaign_id = v_camp, kind = 'npc' where id = v_npc;
+  set local session_replication_role = origin;
+
+  v_open := format('select public.open_campaign_rest(%L, %%L, 1, decode(%L, ''hex''), decode(%L, ''hex''))', v_camp, v_iv, v_sealed);
+  -- %1$L is the character, %2$L the place, %3$s the terms
+  v_place := format('select public.place_rest_character(%L, %%1$L, %%2$L, %%3$s)', v_rest);
+
+  foreach v_name in array array['replayer', 'restranger'] loop
+    perform pg_temp.expect(v_name || ' opens no rest', pg_temp.try_as(v_name, format(v_open, v_rest)), '42501');
+  end loop;
+  perform pg_temp.expect('a DM opens a rest', pg_temp.try_as('redm', format(v_open, v_rest)), 'ok');
+  perform pg_temp.expect('one at a time', pg_temp.try_as('reowner', format(v_open, v_second)), '40001 rest_changed');
+  perform pg_temp.expect('members read it', pg_temp.try_as('replayer', 'select 1 from public.campaign_rests'), 'ok');
+  perform pg_temp.expect('nobody else does', pg_temp.try_as('restranger', 'select 1 from public.campaign_rests'), 'nothing');
+  perform pg_temp.expect('nobody writes past the functions', pg_temp.try_as('redm', 'update public.campaign_rests set terms = 9'), '42501');
+  perform pg_temp.expect('nor the characters', pg_temp.try_as('replayer', 'delete from public.campaign_rest_characters'), '42501');
+
+  perform pg_temp.expect('a player joins', pg_temp.try_as('replayer', format(v_place, v_char, 'waiting', 1)), 'ok');
+  perform pg_temp.expect('and is ready', pg_temp.try_as('replayer', format(v_place, v_char, 'ready', 1)), 'ok');
+  perform pg_temp.expect('not for somebody else', pg_temp.try_as('replayer', format(v_place, v_other, 'ready', 1)), '42501');
+  perform pg_temp.expect('no DM says so either', pg_temp.try_as('redm', format(v_place, v_char, 'ready', 1)), '42501');
+  perform pg_temp.expect('a player takes nobody along', pg_temp.try_as('replayer', format(v_place, v_other, 'added', 1)), '42501');
+  perform pg_temp.expect('a stranger does nothing', pg_temp.try_as('restranger', format(v_place, v_char, 'ready', 1)), '42501');
+  perform pg_temp.expect('NPCs are not on the list', pg_temp.try_as('redm', format(v_place, v_npc, 'added', 1)), '42501');
+  perform pg_temp.expect('a DM takes somebody along', pg_temp.try_as('redm', format(v_place, v_other, 'added', 1)), 'ok');
+  perform pg_temp.expect('or leaves them out', pg_temp.try_as('redm', format(v_place, v_other, 'out', 1)), 'ok');
+  perform pg_temp.expect('which stands', pg_temp.try_as('reother', format(v_place, v_other, 'waiting', 1)), '40001 rest_left_out');
+  perform pg_temp.expect('until a DM changes it', pg_temp.try_as('redm', format(v_place, v_other, 'added', 1)), 'ok');
+
+  perform pg_temp.expect('no player changes the length', pg_temp.try_as('replayer', format('select public.revise_campaign_rest(%L, 1, true, 1, decode(%L, ''hex''), decode(%L, ''hex''))', v_rest, v_iv, v_sealed)), '42501');
+  perform pg_temp.expect('a longer one', pg_temp.try_as('redm', format('select public.revise_campaign_rest(%L, 1, false, 1, decode(%L, ''hex''), decode(%L, ''hex''))', v_rest, v_iv, v_sealed)), 'ok');
+  perform pg_temp.expect('leaves them ready', (select state from public.campaign_rest_characters where character_id = v_char), 'ready');
+  perform pg_temp.expect('not from an old state', pg_temp.try_as('reowner', format('select public.revise_campaign_rest(%L, 1, true, 1, decode(%L, ''hex''), decode(%L, ''hex''))', v_rest, v_iv, v_sealed)), '40001 rest_changed');
+  perform pg_temp.expect('a Long Rest instead of a Short one', pg_temp.try_as('redm', format('select public.revise_campaign_rest(%L, 2, true, 1, decode(%L, ''hex''), decode(%L, ''hex''))', v_rest, v_iv, v_sealed)), 'ok');
+  perform pg_temp.expect('takes it back', (select string_agg(state, ' ' order by state) from public.campaign_rest_characters where rest_id = v_rest), 'added waiting');
+  perform pg_temp.expect('an answer to the former one is refused', pg_temp.try_as('replayer', format(v_place, v_char, 'ready', 1)), '40001 rest_changed');
+
+  perform pg_temp.expect('nothing to take over yet', pg_temp.try_as('replayer', format('select public.take_campaign_rests(%L, array[%L]::uuid[])', v_char, v_rest)), 'ok');
+  perform pg_temp.expect('as nobody rested', (select count(taken_at)::text from public.campaign_rest_characters where rest_id = v_rest), '0');
+  perform pg_temp.expect('no player starts it', pg_temp.try_as('replayer', format('select public.start_campaign_rest(%L, 3)', v_rest)), '42501');
+  perform pg_temp.expect('a DM starts it', pg_temp.try_as('redm', format('select public.start_campaign_rest(%L, 3)', v_rest)), 'ok');
+  perform pg_temp.expect('once', pg_temp.try_as('redm', format('select public.start_campaign_rest(%L, 3)', v_rest)), '40001 rest_changed');
+  perform pg_temp.expect('it is not called off any more', pg_temp.try_as('redm', format('select public.cancel_campaign_rest(%L)', v_rest)), '40001 rest_changed');
+  perform pg_temp.expect('nobody joins later', pg_temp.try_as('replayer', format(v_place, v_char, 'waiting', 2)), '40001 rest_changed');
+  perform pg_temp.expect('nobody takes it over for another', pg_temp.try_as('reother', format('select public.take_campaign_rests(%L, array[%L]::uuid[])', v_char, v_rest)), '42501');
+  perform pg_temp.expect('the owner does', pg_temp.try_as('replayer', format('select public.take_campaign_rests(%L, array[%L]::uuid[])', v_char, v_rest)), 'ok');
+  perform pg_temp.expect('for their character alone', (select count(taken_at)::text from public.campaign_rest_characters where rest_id = v_rest), '1');
+
+  update public.campaign_rests set started_at = started_at - interval '1 hour' where id = v_rest;
+  perform private.purge_campaign_rests();
+  perform pg_temp.expect('it waits for the other', (select count(*)::text from public.campaign_rests where id = v_rest), '1');
+  update public.characters set kind = 'npc' where id = v_other;
+  perform private.purge_campaign_rests();
+  perform pg_temp.expect('then it goes', (select count(*)::text from public.campaign_rests where id = v_rest), '0');
+
+  perform pg_temp.expect('the next one opens', pg_temp.try_as('reowner', format(v_open, v_second)), 'ok');
+  perform pg_temp.expect('and is called off', pg_temp.try_as('redm', format('select public.cancel_campaign_rest(%L)', v_second)), 'ok');
+  perform pg_temp.expect('without a trace', (select count(*)::text from public.campaign_rests where campaign_id = v_camp), '0');
+
+  -- The hourly job keeps what is not yet 30 days old at its next run
+  insert into public.campaign_rests (id, campaign_id, status, key_version, iv, ciphertext, started_at)
+  values (v_second, v_camp, 'started', 1, decode(v_iv, 'hex'), decode(v_sealed, 'hex'), now() - interval '30 days' + interval '61 minutes');
+  insert into public.campaign_rest_characters (rest_id, character_id, campaign_id, state) values (v_second, v_char, v_camp, 'ready');
+  perform private.purge_campaign_rests();
+  perform pg_temp.expect('one nobody took over waits', (select count(*)::text from public.campaign_rests where id = v_second), '1');
+  update public.campaign_rests set started_at = started_at - interval '2 minutes' where id = v_second;
+  perform private.purge_campaign_rests();
+  perform pg_temp.expect('at most 30 days', (select count(*)::text from public.campaign_rests where id = v_second), '0');
+  perform pg_temp.expect('and taking it over late changes nothing', pg_temp.try_as('replayer', format('select public.take_campaign_rests(%L, array[%L]::uuid[])', v_char, v_second)), 'ok');
+end;
+$rests$;
 
 rollback;

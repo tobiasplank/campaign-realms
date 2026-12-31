@@ -104,7 +104,7 @@ function Papers({ campaignId, campaignPublicId, identity, isDm, modules, lang, d
     <MentionProvider value={mentions}>
       {frame(
         { id, title: t.title, link },
-        <div className={`realm-docs-tray ${shared ? 'realm-docs-tray--shared' : ''}`}>
+        <div className={`realm-surface realm-docs-tray ${shared ? 'realm-docs-tray--shared' : ''}`}>
           {lying.slice(0, SHOWN).map((document) => {
             const paper = <LyingDocument key={document.id} document={document} nameOf={nameOf} isNew={isNew(document)} dictionary={dictionary} onOpen={() => setSelected(document.id)} />;
             if (!shared) return paper;
@@ -116,7 +116,7 @@ function Papers({ campaignId, campaignPublicId, identity, isDm, modules, lang, d
               <div key={document.id} className="realm-docs-shared">
                 {paper}
                 <div className="realm-docs-shared__acts">
-                  <Button variant="primary" size="sm" icon={isWhole(seal) ? 'mail' : 'book-open'} aria-label={formatMessage(isWhole(seal) ? t.chest.lookAt : t.chest.readNamed, { name })} onClick={() => setSelected(document.id)}>
+                  <Button variant="ghost" size="sm" icon={isWhole(seal) ? 'mail' : 'book-open'} aria-label={formatMessage(isWhole(seal) ? t.chest.lookAt : t.chest.readNamed, { name })} onClick={() => setSelected(document.id)}>
                     {isWhole(seal) ? t.chest.look : t.chest.read}
                   </Button>
                   {main && (

@@ -1,10 +1,10 @@
 /**
  * Small play controls that the sheet, companions, NPCs, fights and maps share:
- * use pips, hit point pills, the amount field, class resources and the switch
+ * use pips, hit point pills, class resources and the switch
  * for advantage. The panel in the head of a sheet is PlayPanel.tsx.
  */
 import InfoDot from '../character/sheet/InfoDot';
-import { useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
 import NumberStepper from '../base/NumberStepper';
@@ -256,63 +256,6 @@ export function TempHitPointPill({
         downLabel: t.tempDown,
       }}
     />
-  );
-}
-
-/** Whole positive numbers with themed up and down buttons inside the field */
-export function AmountField({
-  value,
-  onChange,
-  onEnter,
-  inputRef,
-  t,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  onEnter: () => void;
-  inputRef: RefObject<HTMLInputElement | null>;
-  t: PlayLabels;
-}) {
-  const current = Number.parseInt(value, 10);
-  const step = (delta: number) => {
-    const base = Number.isInteger(current) ? current : 0;
-    const next = Math.min(PLAY_LIMITS.hitPoints, Math.max(1, base + delta));
-    onChange(String(next));
-    inputRef.current?.focus();
-  };
-  return (
-    <div className="realm-amount col-span-2">
-      <input
-        ref={inputRef}
-        type="text"
-        inputMode="numeric"
-        pattern="[0-9]*"
-        maxLength={4}
-        className="realm-input"
-        placeholder={t.amount}
-        aria-label={t.amount}
-        value={value}
-        onChange={(event) => onChange(event.target.value.replace(/[^0-9]/g, ''))}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') onEnter();
-          else if (event.key === 'ArrowUp') {
-            event.preventDefault();
-            step(1);
-          } else if (event.key === 'ArrowDown') {
-            event.preventDefault();
-            step(-1);
-          }
-        }}
-      />
-      <span className="realm-amount__steps">
-        <button type="button" tabIndex={-1} className="realm-amount__step" aria-label={t.amountUp} onClick={() => step(1)}>
-          <Icon name="chevron-up" />
-        </button>
-        <button type="button" tabIndex={-1} className="realm-amount__step" aria-label={t.amountDown} onClick={() => step(-1)}>
-          <Icon name="chevron-down" />
-        </button>
-      </span>
-    </div>
   );
 }
 

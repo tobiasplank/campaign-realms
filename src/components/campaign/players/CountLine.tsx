@@ -3,7 +3,7 @@
  * phones with the actions that stand upon the painting elsewhere.
  */
 import ActionMenu, { type ActionMenuItem } from '../../base/ActionMenu';
-import HeaderPart from '../../presentation/HeaderPart';
+import HeaderPart from '../workspace/HeaderPart';
 
 export default function CountLine({ text, label, items }: { text: string; label: string; items: ActionMenuItem[] }) {
   return (

@@ -87,6 +87,7 @@ const lines = sessionLines(runningSince === null ? null : { startedAt: runningSi
         <span data-when="running" hidden={!running}>
           <Button variant="ghost" data-session-action="end">{t('campaignSessions.end')}</Button>
         </span>
+        <Button variant="ghost" data-session-action="rest">{t('rests.button')}</Button>
       </>
     )}
     {!canControl && main && (
@@ -100,15 +101,15 @@ const lines = sessionLines(runningSince === null ? null : { startedAt: runningSi
 </div>
 
 <script>
-  import { OPEN_SESSION_END_EVENT, OPEN_SESSION_PLAN_EVENT, OPEN_SESSION_START_EVENT, SESSION_CHANGED_EVENT } from '../../../lib/ui/campaignEvents';
+  import { OPEN_REST_EVENT, OPEN_SESSION_END_EVENT, OPEN_SESSION_PLAN_EVENT, OPEN_SESSION_START_EVENT, SESSION_CHANGED_EVENT } from '../../../lib/ui/campaignEvents';
   import { pageMessages } from '../../../lib/ui/pageMessages';
   import { subscribeRealtime } from '../../../lib/realtime/client';
   import { fetchRunningSession } from '../../../lib/campaign/sessionsClient';
   import { nextClockChange } from '../../../lib/campaign/sessionTimer';
   import { sessionLines, type SessionTimes } from '../../../lib/campaign/sessionLines';
 
-  /** The dialogs behind the buttons: starting and planning ask for the end (SessionStartDialog), ending for a running fight (SessionEndDialog) */
-  const DIALOGS: Record<string, string> = { start: OPEN_SESSION_START_EVENT, plan: OPEN_SESSION_PLAN_EVENT, end: OPEN_SESSION_END_EVENT };
+  /** The dialogs behind the buttons: starting and planning ask for the end (SessionStartDialog), ending for a running fight (SessionEndDialog); `rest` opens the rest of the group (rests/GroupRest.tsx) */
+  const DIALOGS: Record<string, string> = { start: OPEN_SESSION_START_EVENT, plan: OPEN_SESSION_PLAN_EVENT, end: OPEN_SESSION_END_EVENT, rest: OPEN_REST_EVENT };
 
   const root = document.getElementById('campaign-session-control');
   if (root) {

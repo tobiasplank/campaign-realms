@@ -17,33 +17,66 @@
 
 .realm-table-stage {
   display: grid;
-  gap: 1rem;
+  /* The canvas measures its place, so it must never widen it */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
   width: 100%;
   text-align: center;
 }
 
 .realm-table-stage canvas {
-  filter: drop-shadow(0 0.75rem 1.5rem rgb(0 0 0 / 0.45));
+  filter: drop-shadow(0 0.5rem 1rem rgb(0 0 0 / 0.4));
 }
 
 .realm-table-stage figcaption {
+  color: var(--realm-ink);
+  font-family: var(--font-serif);
   font-size: 1.375rem;
   line-height: 1.3;
-  color: var(--color-heading);
   overflow-wrap: anywhere;
+}
+
+/* Right in the head of the page: its row takes the room that search and buttons need */
+.realm-picture-actions:has(> .realm-table-head) {
+  flex: 1 1 20rem;
+}
+
+.realm-table-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem 1rem;
+}
+
+@media (min-width: 40rem) {
+  .realm-picture-actions:has(> .realm-table-head) {
+    flex: 0 1 auto;
+    max-width: 42rem;
+  }
+}
+
+.realm-table-heading {
+  color: var(--realm-ink);
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 1.25;
 }
 
 .realm-table-desk {
   display: grid;
-  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem 2rem;
 }
 
-.realm-table-desk__queue {
+.realm-table-desk__stage,
+.realm-table-desk__queue,
+.realm-table-today {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 0.75rem;
-  order: 1;
   min-width: 0;
 }
 
@@ -52,59 +85,18 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
+  gap: 0.25rem 1rem;
 }
 
-/* Two and two in a row; a second screen stands beside a computer */
-@media (max-width: 39.99rem) {
-  .realm-table-tools .realm-btn svg,
-  .realm-table-tv {
-    display: none;
-  }
-}
-
-.realm-table-row {
-  display: flex;
-  align-items: center;
-  border: 1px solid transparent;
-  border-radius: 0.625rem;
-}
-
-.realm-table-row:hover {
-  background: var(--realm-bg-card-hover);
-}
-
-.realm-table-row[data-shown] {
-  border-color: var(--realm-border-accent-strong);
-}
-
-/* Whole words first; "anywhere" would let the narrow column break them */
-.realm-table-row__name {
-  hyphens: auto;
-  overflow-wrap: break-word;
-}
-
+/* At the end of an album they stay where they are, so that the focus does too */
 .realm-table-tools .realm-btn[aria-disabled='true'] {
   cursor: default;
   opacity: 0.6;
 }
 
-.realm-table-row__show {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 0.75rem;
+.realm-table-next {
   min-width: 0;
-  padding: 0.5rem;
-  border-radius: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.realm-table-row__show:focus-visible,
-.realm-table-thumb:focus-visible {
-  outline: 2px solid var(--realm-border-accent-strong);
-  outline-offset: -2px;
+  max-width: 24rem;
 }
 
 .realm-table-thumb {
@@ -115,24 +107,31 @@
 }
 
 button.realm-table-thumb {
-  border-radius: 0.25rem;
-  opacity: 0.75;
+  position: relative;
+  padding-bottom: 0.625rem;
+  height: 3.75rem;
   cursor: pointer;
 }
 
-button.realm-table-thumb:hover,
-button.realm-table-thumb[aria-pressed='true'] {
-  opacity: 1;
-}
-
-button.realm-table-thumb[aria-pressed='true'] {
-  box-shadow: 0 0 0 2px var(--realm-border-accent-strong);
+/* What is chosen carries the gold stroke, as in a row of tabs */
+button.realm-table-thumb[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 8px;
+  background: var(--realm-lamp);
+  mask: var(--realm-line-gold);
 }
 
 .realm-table-gallery {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(calc(50% - 0.5rem), 13rem), 1fr));
-  gap: 1.5rem 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(calc(33.3% - 0.5rem), 10.5rem), 1fr));
+  gap: 1rem 0.75rem;
+}
+
+.realm-table-gallery[data-albums] {
+  grid-template-columns: repeat(auto-fill, minmax(min(calc(50% - 0.75rem), 12rem), 1fr));
+  gap: 1.5rem 1.25rem;
 }
 
 /* The DM's collection (plan 20261229_plan_picture_albums.md) */
@@ -144,9 +143,8 @@ button.realm-table-thumb[aria-pressed='true'] {
 }
 
 .realm-collection[data-over] {
-  outline: 2px dashed var(--realm-border-accent-strong);
+  outline: 2.5px dashed var(--realm-lamp);
   outline-offset: 0.75rem;
-  border-radius: 0.5rem;
 }
 
 .realm-collection__drop {
@@ -155,27 +153,46 @@ button.realm-table-thumb[aria-pressed='true'] {
   bottom: calc(1.5rem + var(--realm-bottom-inset));
   left: 50%;
   translate: -50%;
-  padding: 0.625rem 1rem;
-  border: 1px solid var(--realm-border-accent-strong);
-  border-radius: 0.625rem;
-  background: var(--realm-bg-card);
-  color: var(--color-fg);
+  padding: 0.75rem 1.25rem;
+  background: var(--realm-bg-panel);
+  clip-path: var(--realm-cut-panel);
+  color: var(--realm-ink);
   font-size: var(--text-sm);
 }
 
+.realm-collection__desk {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  align-items: start;
+  gap: 1.5rem 2rem;
+}
+
+.realm-collection__desk[data-alone] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* What is done with the chosen ones stays in reach while the pictures scroll */
 .realm-collection__bar {
   position: sticky;
   z-index: 30;
-  bottom: calc(0.75rem + var(--realm-bottom-inset));
+  /* From the end of what scrolls, which is above the phone's bar */
+  --realm-bar-rest: 0.5rem;
+  bottom: var(--realm-bar-rest);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.625rem 0.75rem;
-  border: 1px solid var(--color-line);
-  border-radius: 0.75rem;
-  background: var(--realm-bg-card);
-  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.35);
+  gap: 0.25rem 0.5rem;
+  padding: 0.75rem 1.25rem;
+  isolation: isolate;
+}
+
+.realm-collection__bar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--realm-bg-panel);
+  clip-path: var(--realm-cut-panel);
 }
 
 .realm-table-gallery__open,
@@ -183,38 +200,61 @@ button.realm-table-thumb[aria-pressed='true'] {
   position: relative;
   display: block;
   width: 100%;
-  border-radius: 0.375rem;
+  border-radius: 0.25rem;
+  color: var(--realm-ink);
   text-align: left;
   cursor: pointer;
 }
 
 .realm-table-gallery__open:focus-visible,
-.realm-album:focus-visible {
-  outline: 2px solid var(--realm-border-accent-strong);
+.realm-album:focus-visible,
+.realm-album-row:focus-visible,
+.realm-album-choice:focus-visible,
+.realm-table-thumb:focus-visible {
+  outline: 2.5px solid var(--realm-lamp);
   outline-offset: 3px;
 }
 
-.realm-table-gallery__open[aria-pressed='true'] {
-  box-shadow: 0 0 0 3px var(--realm-border-accent-strong);
+.realm-table-gallery__open:hover .realm-table-gallery__picture,
+.realm-album:hover .realm-album__sheet {
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.45)) brightness(1.08);
 }
 
-.realm-table-gallery__tick {
+.realm-table-card {
+  position: relative;
+  min-width: 0;
+}
+
+.realm-table-card__once {
   position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
-  display: grid;
-  place-items: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  border: 2px solid var(--realm-border-accent-strong);
-  border-radius: 0.375rem;
-  background: var(--realm-bg-card);
-  color: var(--color-accent);
+  top: 0.5rem;
+  left: 0.5rem;
+  padding: 0.0625rem 0.625rem;
+  background: var(--realm-bg-panel);
+  clip-path: var(--realm-cut-panel);
+  color: var(--realm-ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+/* In the corner of the picture on a ground of its own; the whole corner takes the tap */
+.realm-table-card__choose {
+  position: absolute;
+  top: 0;
+  right: 0;
+  justify-content: flex-end;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0.375rem;
+}
+
+.realm-table-card__choose .realm-checkbox__box {
+  background: var(--realm-ground);
 }
 
 .realm-album {
   display: grid;
-  gap: 0.75rem;
+  gap: 0.5rem;
 }
 
 .realm-album__stack {
@@ -228,58 +268,95 @@ button.realm-table-thumb[aria-pressed='true'] {
   position: absolute;
   bottom: 0;
   left: 0;
-  width: 88%;
-  transition: translate 160ms ease;
+  width: 92%;
+  aspect-ratio: 16 / 9.4;
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.45));
 }
 
 .realm-album__sheet[data-behind='1'] {
-  translate: 6.5% -11%;
+  translate: 3.5% -4%;
 }
 
 .realm-album__sheet[data-behind='2'] {
-  translate: 13% -22%;
+  translate: 7% -8%;
 }
 
 .realm-album__empty {
   display: grid;
   place-items: center;
   height: 100%;
-  border: 1px dashed var(--realm-border-control);
-  border-radius: 0.5rem;
-  color: var(--color-fg-muted);
+  background: color-mix(in srgb, var(--realm-ink) 8%, transparent);
+  clip-path: var(--realm-cut-panel);
+  color: var(--realm-ink-soft);
+  font-size: 1.25rem;
 }
 
-.realm-album__words {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 0 0.5rem;
-}
-
-.realm-album__words svg {
-  align-self: center;
-}
-
-.realm-album__name {
+.realm-album-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.75rem;
+  padding: 0.5rem 0.75rem;
+  color: var(--realm-ink);
   font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-fg);
-  overflow-wrap: anywhere;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
 }
 
-.realm-album__count {
-  font-size: var(--text-xs);
-  color: var(--color-fg-muted);
-  white-space: nowrap;
+.realm-album-row:hover {
+  color: var(--realm-action);
+}
+
+.realm-album-row .realm-album__stack {
+  flex: 0 0 3.5rem;
 }
 
 @media (max-width: 39.99rem) {
-  .realm-collection__bar .realm-btn svg {
-    display: none;
+  /* The way on stays in reach below queue and pictures, on dense ground down to the phone's bar */
+  .realm-table-next {
+    --realm-bar-rest: 0.5rem;
+    position: fixed;
+    z-index: 20;
+    right: 0;
+    bottom: var(--realm-bottom-inset);
+    left: 0;
+    max-width: none;
+    padding: 0.75rem 1rem var(--realm-bar-rest);
+    background: linear-gradient(transparent, var(--realm-ground) 0.75rem);
   }
 
-  .realm-album__count {
-    grid-column: 2;
+  .realm-table-next > .realm-btn {
+    width: 100%;
+  }
+
+  .realm-table-desk:has(.realm-table-next) {
+    padding-bottom: 3.5rem;
+  }
+
+  /* Three pictures beside each other leave no room next to the box that chooses */
+  .realm-table-card__once {
+    top: auto;
+    bottom: 0.375rem;
+    left: 0.375rem;
+  }
+
+  /* One flat line under the pictures; nothing shines through below it */
+  .realm-collection__bar {
+    flex-wrap: nowrap;
+    padding: 0.25rem 0;
+  }
+
+  .realm-collection__bar::before {
+    inset: -0.75rem -1rem calc(-1 * var(--realm-bar-rest));
+    background: linear-gradient(transparent, var(--realm-ground) 0.75rem);
+    clip-path: none;
+  }
+
+  /* The only button of an empty list stands above the strip of a fight */
+  .realm-empty-stage .realm-empty-stage__art {
+    width: min(100%, 15rem);
   }
 }
 
@@ -289,17 +366,17 @@ button.realm-table-thumb[aria-pressed='true'] {
   height: 0.5rem;
   overflow: hidden;
   border-radius: 9999px;
-  background: var(--realm-bg-sunken);
+  background: color-mix(in srgb, var(--realm-ink) 14%, transparent);
 }
 
 .realm-picture-space [data-part='here'],
 .realm-picture-space__parts [data-part='here']::before {
-  background: var(--color-accent);
+  background: var(--realm-action);
 }
 
 .realm-picture-space [data-part='other'],
 .realm-picture-space__parts [data-part='other']::before {
-  background: var(--color-gold);
+  background: var(--realm-ink-soft);
 }
 
 .realm-picture-space__parts li::before {
@@ -316,10 +393,28 @@ button.realm-table-thumb[aria-pressed='true'] {
   max-width: none;
 }
 
-.realm-table-gallery__picture,
-.realm-album__sheet {
+.realm-album-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0;
+  color: var(--realm-ink);
+  font-size: var(--text-sm);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.realm-album-choice:hover {
+  color: var(--realm-action);
+}
+
+.realm-table-gallery__picture {
+  position: relative;
   display: block;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 16 / 10;
   filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.45));
 }
 
@@ -373,13 +468,18 @@ button.realm-table-thumb[aria-pressed='true'] {
 
 @media (min-width: 64rem) {
   .realm-table-desk {
-    grid-template-columns: 19rem minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 21rem;
+  }
+}
+
+/* The strip of a running fight stands above the phone's bar (campaign-head.css): what stays in reach goes above it */
+@media (max-width: 68.74rem) {
+  .realm-workspace:has([data-live] > aside) :is(.realm-collection__bar, .realm-table-next) {
+    --realm-bar-rest: 4.625rem;
   }
 
-  .realm-table-desk__queue {
-    order: 0;
-    padding-right: 1rem;
-    border-right: 1px solid var(--color-line-subtle);
+  .realm-workspace:has([data-live] > aside + aside) :is(.realm-collection__bar, .realm-table-next) {
+    --realm-bar-rest: 8.375rem;
   }
 
   /* A long album scrolls in its own place, the picture stays in sight */
@@ -387,5 +487,20 @@ button.realm-table-thumb[aria-pressed='true'] {
     max-height: max(24rem, calc(100dvh - 26rem));
     overflow-y: auto;
     scrollbar-width: thin;
+  }
+}
+
+/* On very narrow phones the name keeps its line, showing and more stand below it */
+@media (max-width: 22.4rem) {
+  .realm-table-list > li {
+    flex-wrap: wrap;
+  }
+
+  .realm-table-list > li > .flex-1 {
+    flex-basis: 8rem;
+  }
+
+  .realm-table-list > li > :last-child {
+    margin-left: auto;
   }
 }

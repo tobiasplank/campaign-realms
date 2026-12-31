@@ -9,6 +9,7 @@ import { useSyncExternalStore, type ReactNode } from 'react';
 import Icon from '../../base/Icon';
 import { PlaceholderRows } from '../../base/Placeholder';
 import OverviewZone from '../dashboard/OverviewZone';
+import { PLACE } from '../dashboard/overviewPlaces';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/campaign';
 import '../../../i18n/parts/rollStream';
@@ -99,7 +100,7 @@ export default function CampaignStreams({ lang, userId, campaignId, encounters }
 
   return (
     <OverviewZone
-      place="table"
+      className={PLACE.table}
       title={t.heading}
       actions={
         <button type="button" className="realm-btn realm-btn--ghost realm-btn--sm" aria-label={t.seeAllLabel} onClick={() => openCockpit('all')}>

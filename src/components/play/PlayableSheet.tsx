@@ -37,6 +37,7 @@ import RestQuestion from './RestQuestion';
 import { restSwapSlots, withRestChoices } from '../../lib/rules/srd521/restChoices';
 import type { RestKind } from '../../lib/srd/schema';
 import { dailyNeeds } from '../../lib/items/load';
+import { endRestDice } from '../../lib/rests/take';
 import { closeRestWindow, currentHp, emptyPlayState, heal, isDead, keepCompanions, openRestWindow, openedPlayState, parsePlayState, playLimits, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState, type PlayLimits, type RestWindow } from '../../lib/play/state';
 import { speedWithConditions } from '../../lib/play/conditions';
 import PlayPanel from './PlayPanel';
@@ -214,7 +215,8 @@ export function PlaySession({
   );
   // Every window shows them, not only the one that stores
   const asked = useAskedRolls({ link: requestLink, stateKey: play.sectionKey, enabled: !opened.stateDamaged && writable });
-  useOwnerPlayRequests({
+  const build = opened.sheet?.build ?? null;
+  const { rested } = useOwnerPlayRequests({
     link: requestLink,
     stateKey: play.sectionKey,
     state,
@@ -224,6 +226,7 @@ export function PlaySession({
     enabled: !opened.stateDamaged && writable && leader,
     settled: play.settled,
     changedText: dictionary.characters.play.requests.changed,
+    rests: encounterLink && build ? { identity: encounterLink.identity, sheet, build, content } : null,
   });
   // In a campaign the play state is stored right away, so DM roles can see the sheet at the table
   const begun = useRef(false);
@@ -232,11 +235,15 @@ export function PlaySession({
     begun.current = true;
     update(state);
   }, [requestLink, opened.state, opened.stateDamaged, writable, leader, update, state]);
+  // Whoever fights is done resting: Hit Point Dice of the group's rest no longer wait
+  const restDiceEnd = fighting === true && !!state.groupRest?.dice && !opened.stateDamaged && writable && leader && rested;
+  useEffect(() => {
+    if (restDiceEnd) update((now) => endRestDice(now), true);
+  }, [restDiceEnd, update]);
   useExternal(external ?? null, limits, update);
   useEffect(() => {
     if (dropOwnXp && state.xp !== undefined && !opened.stateDamaged && writable) update(withoutOwnXp(state));
   }, [dropOwnXp, state, update, opened.stateDamaged, writable]);
-  const build = opened.sheet?.build ?? null;
   // Limits stay on the approved sheet; only the picks (spells, masteries) follow the rest choices
   // Worn armor and Shield (paper doll) decide Armor Class once the player used a slot
   const worn = useMemo(
@@ -267,7 +274,7 @@ export function PlaySession({
           state={state}
           update={update}
           limits={limits}
-          enabled={!opened.stateDamaged && writable && leader}
+          enabled={!opened.stateDamaged && writable && leader && rested}
           settled={play.settled}
           dictionary={dictionary}
           onFighting={setFighting}

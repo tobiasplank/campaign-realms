@@ -7,11 +7,9 @@ import TextField from '../base/TextField';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
 import '../../i18n/parts/presentation';
+import '../../styles/table.css';
 import { ALBUM_LIMITS, type Album } from '../../lib/presentation/albums';
 import { formatMessage } from '../../lib/ui/format';
-
-/** A row to press, an album or no album */
-const CHOICE = 'flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm break-words text-fg hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-line-strong focus-visible:outline-none';
 
 interface Props {
   lang: Locale;
@@ -29,24 +27,24 @@ export default function AlbumDialog({ lang, onClose, onName, album, moving, full
   const t = dictionary.presentation.gallery;
   const [name, setName] = useState(album?.name ?? '');
   return (
-    <Dialog open title={moving ? t.moveTitle : album ? t.rename : t.newAlbum} icon="folder" closeLabel={dictionary.ui.close} onClose={onClose}>
+    <Dialog open title={moving ? t.moveTitle : album ? t.rename : t.newAlbum} closeLabel={dictionary.ui.close} onClose={onClose}>
       <div className="space-y-4">
         {moving && (
-          <ul className="space-y-1">
+          <ul className="realm-surface realm-list-rule px-4">
             {moving.albums
               .filter((entry) => entry.id !== moving.from)
               .map((entry) => (
                 <li key={entry.id}>
-                  <button type="button" className={CHOICE} onClick={() => moving.onMove(entry.id)}>
-                    <Icon name="folder" className="shrink-0 text-gold" />
+                  <button type="button" className="realm-album-choice" onClick={() => moving.onMove(entry.id)}>
+                    <Icon name="folder" className="shrink-0 text-fg-secondary" />
                     {entry.name}
                   </button>
                 </li>
               ))}
             {moving.from !== null && (
               <li>
-                <button type="button" className={CHOICE} onClick={() => moving.onMove(null)}>
-                  <Icon name="image" className="shrink-0 text-fg-muted" />
+                <button type="button" className="realm-album-choice" onClick={() => moving.onMove(null)}>
+                  <Icon name="image" className="shrink-0 text-fg-secondary" />
                   {t.loose}
                 </button>
               </li>
@@ -67,7 +65,7 @@ export default function AlbumDialog({ lang, onClose, onName, album, moving, full
             }}
           >
             <TextField label={moving ? t.newAlbum : t.albumName} value={name} onChange={setName} maxLength={ALBUM_LIMITS.name} className="min-w-0 flex-1" />
-            <Button variant={moving ? 'secondary' : 'primary'} type="submit" disabled={!name.trim()}>
+            <Button variant={moving ? 'ghost' : 'primary'} type="submit" disabled={!name.trim()}>
               {album ? t.save : t.create}
             </Button>
           </form>

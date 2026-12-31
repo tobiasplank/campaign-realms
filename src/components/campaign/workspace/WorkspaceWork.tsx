@@ -1,7 +1,7 @@
 /**
  * What every campaign page does once it has nothing else to do: the DM roles'
- * work, keys for newcomers, the names of own characters in the menu, the dice
- * and the running fight. In one file, so that pages
+ * work, keys for newcomers, the names of own characters in the menu, the dice,
+ * the running fight and the rest of the group. In one file, so that pages
  * carry a single address for all of it (WorkspaceParts.tsx).
  */
 import { later } from '../../base/Later';
@@ -12,6 +12,7 @@ const DmWork = later(() => import('./DmWork'));
 const ChestKeys = later(() => import('../distribution/ChestKeys'));
 const UnreadDocuments = later(() => import('../../documents/UnreadDocuments'));
 const OwnCharacters = later(() => import('./OwnCharacters'));
+const GroupRest = later(() => import('../../rests/GroupRest'));
 const FightPill = later(() => import('../../encounters/FightPill'));
 const TablePill = later(() => import('../../presentation/TablePill'));
 const Dice = later(() => import('../../play/RollLogButton'));
@@ -39,6 +40,9 @@ export interface WorkProps {
   ownCharacters?: readonly { id: string; publicId: string; waits: boolean; changes: boolean; rolls: boolean }[];
 }
 
+/** The same list on every render */
+const NOBODY: NonNullable<WorkProps['ownCharacters']> = [];
+
 export default function WorkspaceWork({ lang, userId, campaignId, isDm, modules, dice, playersEnterXp, counts, fightHref, tableHref, ownDocuments, ownCharacters }: WorkProps) {
   const own = { lang, userId, campaignId };
   return (
@@ -46,6 +50,7 @@ export default function WorkspaceWork({ lang, userId, campaignId, isDm, modules,
       {isDm && <DmWork {...own} modules={modules} playersEnterXp={playersEnterXp} counts={counts} />}
       <ChestKeys userId={userId} campaignId={campaignId} isDm={isDm} />
       {ownCharacters && ownCharacters.length > 0 && <OwnCharacters {...own} characters={ownCharacters} fights={modules.encounters} />}
+      <GroupRest {...own} isDm={isDm} own={ownCharacters ?? NOBODY} fights={modules.encounters} />
       {dice && <Dice userId={userId} lang={lang} general />}
       {ownCharacters && ownCharacters.length > 0 && <MenuNames userId={userId} campaignId={campaignId} />}
       {fightHref && <FightPill {...own} fightHref={fightHref} />}

@@ -14,10 +14,9 @@
  */
 import type { CharacterPicture } from './useCharacterPortraits';
 import Button from '../base/Button';
-import Icon, { type IconName } from '../base/Icon';
-import Artwork from '../base/Artwork';
-import { artFor } from '../../lib/art';
+import Icon from '../base/Icon';
 import { later } from '../base/Later';
+import { chooseByArrow } from '../../lib/ui/choice-group';
 import Tag from '../base/Tag';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
@@ -37,10 +36,10 @@ export { styles };
 const FactionHeading = later(() => import('./FactionHeading'));
 
 const WISHES = [
-  { wish: 'flee', icon: 'footprints', tone: 'font-semibold text-warning' },
-  { wish: 'fight', icon: 'swords', tone: 'font-semibold text-success' },
-  { wish: 'none', icon: 'hourglass', tone: 'text-fg-muted' },
-] as const satisfies readonly { wish: string; icon: IconName; tone: string }[];
+  { wish: 'fight', tone: 'font-bold text-gold' },
+  { wish: 'flee', tone: 'font-bold text-fg' },
+  { wish: 'none', tone: 'text-fg-secondary' },
+] as const satisfies readonly { wish: string; tone: string }[];
 
 interface EncounterLobbyProps {
   dictionary: TranslationDictionary;
@@ -88,15 +87,12 @@ export default function EncounterLobby({ dictionary, state, you, isDm, mine, por
   const foes = state.combatants.filter((item) => item.camp === 'foe');
   const foesRolled = foes.length > 0 && foes.every((item) => item.initiative !== null);
   const hasNeutral = state.combatants.some((item) => item.side === 'neutral');
-  /** The opponents' faces for the header: one per group, at most five */
-  const faces = lobbyEntries(state.combatants, (item) => item.camp === 'foe').slice(0, 5);
-  const painted = artFor('event-combat') !== null;
   const difficulty = state.brief?.difficulty;
   /** Trivial and Beyond High are our own bands (`[LEGAL-3]`) */
   const ownBand = difficulty === 'trivial' || difficulty === 'deadly';
 
-  const fighters = (entries: readonly LobbyEntry[], inline = false) => (
-    <ul className={inline ? 'flex flex-wrap gap-x-6 gap-y-3' : 'space-y-3'}>
+  const fighters = (entries: readonly LobbyEntry[]) => (
+    <ul className="realm-lobby-line">
       {entries.map((entry) => {
         // Keyed by the first member, so a revealed opponent keeps its picture element and plays the reveal
         const first = entry.members[0]!;
@@ -104,44 +100,24 @@ export default function EncounterLobby({ dictionary, state, you, isDm, mine, por
         const isPc = first.kind === 'pc';
         const wish = WISHES.find((item) => item.wish === (first.wish ?? 'none'))!;
         return (
-          <li key={first.pid} className="realm-lobby-fighter flex items-center gap-3" data-waiting={mode === null || ready ? undefined : 'true'}>
-            <CombatantAvatar combatant={first} portraits={portraits} size="md-lg" plain sheetOf={first.name} />
-            <span className="flex min-w-0 flex-col gap-1">
-              <span className={`break-words font-serif text-lg font-semibold sm:text-2xl ${isPc && mine(first) ? 'text-accent' : 'text-heading'}`}>
-                {entry.name}
-                {entry.members.length > 1 && <span className="ml-2 whitespace-nowrap text-gold">{formatMessage(t.count, { count: entry.members.length })}</span>}
-              </span>
-              {isPc && mode === null && (
-                <span className={`flex items-center gap-1 whitespace-nowrap text-xs ${wish.tone}`}>
-                  <Icon name={wish.icon} />
-                  {t.wishes[wish.wish]}
-                </span>
-              )}
-              {isDm && first.hidden && !first.faction?.hidden && (
-                <span className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
-                  <span className="flex items-center gap-1 whitespace-nowrap">
-                    <Icon name="eye-off" />
-                    {t.hiddenUntilTurn}
-                  </span>
-                  <Button size="sm" variant="secondary" icon="eye" busy={busy === `unveil:${first.pid}`} disabled={busy !== null} onClick={() => onUnveil(entry.members.map((item) => item.pid))}>
-                    {dictionary.encounters.run.unveilNow}
-                  </Button>
-                </span>
-              )}
-              {mode !== null &&
-                (isPc || !ready) &&
-                (ready ? (
-                  <span className="flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-success">
-                    <Icon name="check" />
-                    {formatMessage(t.initiative, { value: first.initiative ?? '' })}
-                  </span>
-                ) : (
-                  <span className="flex items-center gap-1 whitespace-nowrap text-xs text-warning">
-                    <Icon name="hourglass" />
-                    {t.rolling}
-                  </span>
-                ))}
+          <li key={first.pid} data-waiting={mode === null || ready ? undefined : 'true'}>
+            <CombatantAvatar combatant={first} portraits={portraits} size="lg" plain sheetOf={first.name} />
+            <span className="realm-lobby-line__name">
+              {entry.name}
+              {entry.members.length > 1 && ` ${formatMessage(t.count, { count: entry.members.length })}`}
             </span>
+            {isPc && mode === null && <span className={`text-2xs ${wish.tone}`}>{t.wishes[wish.wish]}</span>}
+            {mode !== null && (isPc || !ready) && (
+              <span className={`text-2xs ${ready ? 'font-bold text-gold' : 'text-fg-secondary'}`}>{ready ? formatMessage(t.initiative, { value: first.initiative ?? '' }) : t.rolling}</span>
+            )}
+            {isDm && first.hidden && !first.faction?.hidden && (
+              <>
+                <span className="text-2xs text-fg-secondary">{t.hiddenUntilTurn}</span>
+                <Button size="sm" busy={busy === `unveil:${first.pid}`} disabled={busy !== null} onClick={() => onUnveil(entry.members.map((item) => item.pid))}>
+                  {dictionary.encounters.run.unveilNow}
+                </Button>
+              </>
+            )}
           </li>
         );
       })}
@@ -151,176 +127,162 @@ export default function EncounterLobby({ dictionary, state, you, isDm, mine, por
   const camp = (which: Camp, title: string) => {
     const entries = lobbyEntries(state.combatants, which);
     return (
-      <div className="space-y-3" data-camp={which}>
-        <span className="realm-lobby-side block pb-1 text-xs font-semibold uppercase tracking-wider text-fg-secondary" data-camp={which}>
-          {title}
-        </span>
+      <section aria-label={title}>
         {entries.length === 0 ? (
           // Players never learn whether opponents hide; to them the other side is still unknown
-          <span className="flex items-center gap-1.5 text-sm text-fg-muted">
-            {which === 'foe' && !isDm && <Icon name="eye-off" />}
-            {which === 'foe' && !isDm ? t.unknownOpponents : w.nobody}
-          </span>
+          <p className="text-sm text-fg-secondary">{which === 'foe' && !isDm ? t.unknownOpponents : w.nobody}</p>
         ) : (
           fighters(entries)
         )}
-      </div>
+      </section>
     );
   };
 
   /** Fights with factions (plan 20261221/05): one line-up per faction */
   const sections = state.factions.length > 0 ? lobbySections(state) : [];
-  const lineUp = (section: LobbySection, inline = false) => (
+  const lineUp = (section: LobbySection) => (
     <section key={section.key} className="space-y-3">
       <FactionHeading section={section} state={state} dictionary={dictionary} />
-      {fighters(section.entries, inline)}
+      {fighters(section.entries)}
       {isDm && section.faction?.hidden && (
-        <Button size="sm" variant="secondary" icon="eye" busy={busy === `reveal:${section.faction.id}`} disabled={busy !== null} onClick={() => onReveal(section.faction!.id)}>
+        <Button size="sm" icon="eye" busy={busy === `reveal:${section.faction.id}`} disabled={busy !== null} onClick={() => onReveal(section.faction!.id)}>
           {dictionary.encounters.factions.reveal}
         </Button>
       )}
     </section>
   );
-  const lineUps = (which: Camp) => <div className="space-y-5">{sections.filter((section) => section.camp === which).map((section) => lineUp(section, which === 'neutral'))}</div>;
+  const lineUps = (which: Camp) => <div className="space-y-5">{sections.filter((section) => section.camp === which).map((section) => lineUp(section))}</div>;
   const plain = sections.length === 0;
 
-  /** Buttons side by side, on phones one below the other */
-  const big = { size: 'lg', shape: 'octagon', className: 'w-full sm:w-auto' } as const;
-  const buttons = 'flex w-full flex-wrap justify-center gap-3';
-
+  const wanted = ownCharacters.map((item) => item.pid);
+  /** Who of the others wants the same */
+  const alsoText = (wish: 'fight' | 'flee') => {
+    const names = state.combatants.filter((item) => item.kind === 'pc' && item.wish === wish && !wanted.includes(item.pid)).map((item) => item.name);
+    return names.length === 0 ? undefined : formatMessage(pluralOf(t.wishAlso[wish], names.length), { names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(names) });
+  };
   const wishes = (
     <>
-      <p id="lobby-wish" className="font-serif text-xl font-semibold text-heading">
+      <h4 id="lobby-wish" className="realm-fight-heading">
         {t.ask}
-      </p>
-      <div role="group" aria-labelledby="lobby-wish" className={buttons}>
-        <Button {...big} variant={ownWish === 'fight' ? 'primary' : 'secondary'} icon="swords" aria-pressed={ownWish === 'fight'} busy={busy === 'wish:fight'} disabled={busy !== null} onClick={() => onWish('fight')}>
-          {t.fight}
-        </Button>
-        <Button {...big} variant={ownWish === 'flee' ? 'primary' : 'secondary'} icon="footprints" aria-pressed={ownWish === 'flee'} busy={busy === 'wish:flee'} disabled={busy !== null} onClick={() => onWish('flee')}>
-          {t.flee}
-        </Button>
+      </h4>
+      <div role="radiogroup" aria-labelledby="lobby-wish" className="realm-surface realm-list-rule realm-picture-rows">
+        {(['fight', 'flee'] as const).map((wish) => {
+          const also = alsoText(wish);
+          return (
+            <div key={wish}>
+              <button type="button" role="radio" aria-checked={ownWish === wish} disabled={busy !== null} className="realm-picture-rows__link realm-fight-target" onKeyDown={chooseByArrow} onClick={() => ownWish !== wish && onWish(wish)}>
+                <span className="realm-fight-symbol">
+                  <Icon name={wish === 'fight' ? 'swords' : 'footprints'} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="realm-picture-rows__name">{t[wish]}</span>
+                  {also && <span className="realm-picture-rows__detail">{also}</span>}
+                </span>
+                <span className="realm-fight-mark" aria-hidden="true">
+                  <Icon name="check" />
+                </span>
+              </button>
+            </div>
+          );
+        })}
       </div>
-      <p className="text-xs text-fg-muted">{t.askHint}</p>
+      <p className="text-xs text-fg-secondary">{t.askHint}</p>
     </>
   );
 
   const counted = WISHES.filter(({ wish }) => counts[wish] > 0);
   const choice = (
     <>
-      <p className="text-sm text-fg-secondary" aria-live="polite">
+      <p className="text-sm" aria-live="polite">
         {counted.map(({ wish }, index) => {
-          const [before = '', after = ''] = pluralOf(t.wishCounts[wish], counts[wish]).split('{count}');
+          const text = formatMessage(pluralOf(t.wishCounts[wish], counts[wish]), { count: counts[wish] });
           return (
-            <span key={wish}>
-              {before}
-              <strong className="text-fg">{counts[wish]}</strong>
-              {after}
-              {index < counted.length - 1 ? ', ' : '. '}
+            <span key={wish} className={wish === 'none' ? undefined : 'font-bold'}>
+              {text}
+              {index < counted.length - 1 ? ', ' : '.'}
             </span>
           );
         })}
-        {t.decide}
       </p>
-      <div className={buttons}>
-        <Button {...big} variant="secondary" icon="swords" busy={busy === 'lobby:fight'} disabled={busy !== null} onClick={onFight}>
+      <p className="text-xs text-fg-secondary">{t.decideHint}</p>
+      <div className="realm-lobby-ways">
+        <Button variant="primary" busy={busy === 'lobby:fight'} disabled={busy !== null} onClick={onFight}>
           {t.startFight}
         </Button>
-        <Button {...big} variant="secondary" icon="footprints" disabled={busy !== null} onClick={onPursue}>
+        <Button icon="footprints" disabled={busy !== null} onClick={onPursue}>
           {t.startPursuit}
         </Button>
       </div>
-      <p className="text-xs text-fg-muted">{t.decideHint}</p>
     </>
   );
 
   const rolls = (
     <>
-      <p className="text-sm text-fg-secondary" aria-live="polite">
+      <p className="text-sm" aria-live="polite">
         {waiting.length === 0 ? (isDm ? t.allRolled : t.waitForDm) : stillRollingText(waiting, t.stillRolling, you, lang)}
         {isDm && waiting.length > 0 && foesRolled && ` ${t.foesRolled}`}
       </p>
       {isDm ? (
         <>
-          <div className={buttons}>
-            <Button {...big} variant="secondary" icon="dices" busy={busy === 'missing'} disabled={busy !== null || missing.length === 0} onClick={onRollMissing}>
-              {formatMessage(t.rollMissing, { count: missing.length })}
-            </Button>
-            <Button {...big} variant="primary" icon="chevron-right" busy={busy === 'turn'} disabled={busy !== null || missing.length > 0} onClick={onStart}>
-              {t.startRound}
+          <div className="realm-lobby-ways">
+            {missing.length > 0 ? (
+              <Button variant="primary" icon="dices" busy={busy === 'missing'} disabled={busy !== null} onClick={onRollMissing}>
+                {formatMessage(t.rollMissing, { count: missing.length })}
+              </Button>
+            ) : (
+              <Button variant="primary" busy={busy === 'turn'} disabled={busy !== null} onClick={onStart}>
+                {t.startRound}
+              </Button>
+            )}
+            <Button icon="undo" busy={busy === 'lobby:open'} disabled={busy !== null} onClick={onReopen}>
+              {t.backToChoice}
             </Button>
           </div>
-          <Button size="sm" variant="ghost" icon="undo" busy={busy === 'lobby:open'} disabled={busy !== null} onClick={onReopen}>
-            {t.backToChoice}
-          </Button>
         </>
       ) : (
         ownCharacters.some((item) => item.initiative === null) && (
-          <Button {...big} variant="primary" icon="dices" disabled={busy !== null} onClick={onRoll}>
-            {dictionary.encounters.run.rollInitiative}
-          </Button>
+          <div className="realm-lobby-ways">
+            <Button variant="primary" icon="dices" disabled={busy !== null} onClick={onRoll}>
+              {dictionary.encounters.run.rollInitiative}
+            </Button>
+          </div>
         )
       )}
     </>
   );
 
   return (
-    <section className="space-y-5" aria-labelledby="encounter-lobby">
-      <header className="realm-lobby-hero flex flex-col items-center gap-3 text-center">
-        {/* The painted field as a wide stage; the opponents' faces stand at its faded lower edge */}
-        <div className="realm-lobby-hero__stage" data-painted={painted ? 'true' : undefined}>
-          {painted && <Artwork id="event-combat" sizes="(min-width: 64rem) 64rem, 100vw" className="realm-lobby-hero__art" brush />}
-          {faces.length > 0 && (
-            <ul className="realm-lobby-hero__faces flex items-center justify-center" aria-label={t.facesLabel}>
-              {faces.map((entry) => (
-                <li key={entry.members[0]!.pid} title={entry.name}>
-                  <CombatantAvatar combatant={entry.members[0]!} portraits={portraits} size="lg" plain />
-                  <span className="sr-only">{entry.name}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <h3 id="encounter-lobby" className="font-serif text-2xl font-semibold text-heading">
-          {t.title}
-        </h3>
+    <section className="realm-lobby" aria-labelledby="encounter-lobby">
+      <h3 id="encounter-lobby" className="sr-only">
+        {t.title}
+      </h3>
+      <div className="realm-lobby__sides realm-on-picture">
+        {plain ? camp('friend', w.ourSide) : lineUps('friend')}
+        <span className="realm-lobby__versus">{t.versus}</span>
+        {plain || !sections.some((section) => section.camp === 'foe') ? camp('foe', w.opponents) : lineUps('foe')}
+        {plain ? hasNeutral && camp('neutral', dictionary.encounters.sides.neutral) : lineUps('neutral')}
+      </div>
+
+      <div className="realm-lobby__scene">
+        {state.brief?.description && <p className="max-w-prose whitespace-pre-line font-serif text-xl">{state.brief.description}</p>}
         {(state.brief?.place || difficulty) && (
-          <p className="flex flex-wrap items-center justify-center gap-2 text-xs text-fg-muted">
+          <p className="realm-lobby__facts">
             {state.brief?.place && (
-              <span className="flex items-center gap-1">
+              <span className="flex items-center gap-1.5">
                 <Icon name="map-pin" />
                 {state.brief.place}
               </span>
             )}
-            {difficulty && (
-              <Tag variant={difficulty === 'deadly' ? 'danger' : difficulty === 'high' ? 'warning' : 'neutral'}>
-                {formatMessage(t.difficulty, { difficulty: dictionary.encounters.loot.difficulties[difficulty] })}
-              </Tag>
-            )}
-            {ownBand && <Tag variant="gold">{dictionary.ui.houseRule}</Tag>}
+            {difficulty && <span className={difficulty === 'deadly' ? 'font-bold text-danger' : undefined}>{formatMessage(t.difficulty, { difficulty: dictionary.encounters.loot.difficulties[difficulty] })}</span>}
+            {ownBand && <Tag>{dictionary.ui.houseRule}</Tag>}
           </p>
         )}
-        {state.brief?.description && <p className="max-w-prose whitespace-pre-line text-sm text-fg-secondary">{state.brief.description}</p>}
-      </header>
-      {state.slides.length > 0 && <SlideViewer slides={state.slides} dictionary={dictionary} />}
-
-      <div className="realm-lobby-versus">
-        {plain ? camp('friend', w.ourSide) : lineUps('friend')}
-        <span className="realm-lobby-vs font-serif" aria-label={t.versusLabel}>
-          {t.versus}
-        </span>
-        {plain || !sections.some((section) => section.camp === 'foe') ? camp('foe', w.opponents) : lineUps('foe')}
+        {state.slides.length > 0 && <SlideViewer slides={state.slides} dictionary={dictionary} />}
       </div>
-      {plain ? hasNeutral && camp('neutral', dictionary.encounters.sides.neutral) : lineUps('neutral')}
 
-      <div className="flex flex-col items-center gap-3 pt-2 text-center">
-        {mode !== null && (
-          <p className="flex items-center gap-2 font-serif text-xl font-semibold text-heading">
-            <Icon name={mode === 'fight' ? 'swords' : 'footprints'} className="shrink-0 text-accent" />
-            {t.begins[mode]}
-          </p>
-        )}
-        {mode === null ? (isDm ? choice : ownCharacters.length > 0 ? wishes : <p className="text-sm text-fg-secondary">{t.watching}</p>) : rolls}
+      <div className="realm-lobby__choice">
+        {mode !== null && <p className="realm-fight-heading">{t.begins[mode]}</p>}
+        {mode === null ? isDm ? choice : ownCharacters.length > 0 ? wishes : <p className="text-sm text-fg-secondary">{t.watching}</p> : rolls}
       </div>
     </section>
   );

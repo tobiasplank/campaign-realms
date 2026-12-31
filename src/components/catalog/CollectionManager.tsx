@@ -3,91 +3,111 @@
  * lineage ids and live in the encrypted index only.
  */
 import { useState } from 'react';
+import ActionMenu from '../base/ActionMenu';
 import Button from '../base/Button';
-import ConfirmButton from '../base/ConfirmButton';
+import ConfirmDialog from '../base/ConfirmDialog';
+import Dialog from '../base/Dialog';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
 import '../../i18n/parts/library';
 import { formatMessage } from '../../lib/ui/format';
-import { addCollection, removeCollection, renameCollection, type CatalogIndex } from '../../lib/catalog/model';
+import { addCollection, removeCollection, renameCollection, type CatalogCollection, type CatalogIndex } from '../../lib/catalog/model';
 
 interface CollectionManagerProps {
   dictionary: TranslationDictionary;
   index: CatalogIndex;
   changeIndex: (change: (value: CatalogIndex) => CatalogIndex) => void;
+  onClose: () => void;
 }
 
-export default function CollectionManager({ dictionary, index, changeIndex }: CollectionManagerProps) {
+export default function CollectionManager({ dictionary, index, changeIndex, onClose }: CollectionManagerProps) {
   const t = dictionary.catalog.collections;
   const [name, setName] = useState('');
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
-
-  const create = () => {
-    if (!name.trim()) return;
-    changeIndex((value) => addCollection(value, crypto.randomUUID(), name));
-    setName('');
-  };
+  const [removing, setRemoving] = useState<CatalogCollection | null>(null);
+  const entries = (count: number) => formatMessage(count === 0 ? t.entries.none : count === 1 ? t.entries.one : t.entries.several, { count });
 
   return (
-    <details className="rounded-xl border border-line-subtle realm-surface px-4 py-3">
-      <summary className="cursor-pointer text-sm font-semibold text-heading">
-        {t.heading} ({index.collections.length})
-      </summary>
-      <div className="mt-3 space-y-4">
-        <p className="text-xs text-fg-muted">{t.intro}</p>
-        <form
-          className="flex flex-wrap items-end gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            create();
-          }}
-        >
-          <TextField label={t.nameLabel} value={name} onChange={setName} maxLength={100} className="min-w-56 flex-1" />
-          <Button type="submit" size="sm" icon="plus" disabled={!name.trim()}>
-            {t.create}
-          </Button>
-        </form>
-        {index.collections.length === 0 ? (
-          <p className="text-2xs text-fg-muted">{t.empty}</p>
+    <>
+      <Dialog open size="sm" title={editing ? t.rename : t.heading} description={dictionary.catalog.pageTitle} closeLabel={dictionary.ui.close} onClose={onClose}>
+        {editing ? (
+          <form
+            className="space-y-5 pb-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              changeIndex((value) => renameCollection(value, editing.id, editing.name));
+              setEditing(null);
+            }}
+          >
+            <TextField label={t.renameLabel} value={editing.name} onChange={(value) => setEditing({ ...editing, name: value })} maxLength={100} />
+            <div className="flex flex-col items-center gap-1">
+              <Button type="submit" variant="primary" className="w-full max-w-80" disabled={!editing.name.trim()}>
+                {t.save}
+              </Button>
+              <Button variant="ghost" onClick={() => setEditing(null)}>
+                {t.cancel}
+              </Button>
+            </div>
+          </form>
         ) : (
-          <ul className="divide-y divide-line-subtle rounded-lg border border-line-subtle">
-            {index.collections.map((collection) => (
-              <li key={collection.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
-                {editing?.id === collection.id ? (
-                  <form
-                    className="flex flex-1 flex-wrap items-end gap-2"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      changeIndex((value) => renameCollection(value, collection.id, editing.name));
-                      setEditing(null);
-                    }}
-                  >
-                    <TextField label={t.renameLabel} value={editing.name} onChange={(value) => setEditing({ id: collection.id, name: value })} maxLength={100} className="min-w-48 flex-1" />
-                    <Button type="submit" size="sm" icon="save" disabled={!editing.name.trim()}>
-                      {t.save}
-                    </Button>
-                    <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(null)}>
-                      {t.cancel}
-                    </Button>
-                  </form>
-                ) : (
-                  <>
-                    <span className="min-w-0 flex-1 text-sm text-fg">{collection.name}</span>
-                    <span className="text-2xs text-fg-muted">{formatMessage(t.entries, { count: collection.lineages.length })}</span>
-                    <Button type="button" size="sm" variant="ghost" icon="pencil" onClick={() => setEditing({ id: collection.id, name: collection.name })}>
-                      {t.rename}
-                    </Button>
-                    <ConfirmButton size="sm" variant="ghost" icon="trash" confirmLabel={t.deleteConfirm} onConfirm={() => changeIndex((value) => removeCollection(value, collection.id))}>
-                      {t.delete}
-                    </ConfirmButton>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
+          <div className="space-y-5 pb-2">
+            <p className="text-sm text-fg-secondary">{t.intro}</p>
+            {index.collections.length === 0 ? (
+              <p className="text-sm text-fg">{t.empty}</p>
+            ) : (
+              <ul className="realm-surface realm-list-rule px-4">
+                {index.collections.map((collection) => (
+                  <li key={collection.id} className="flex items-center gap-3 py-2">
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words font-serif text-lg font-semibold leading-snug text-heading">{collection.name}</span>
+                      <span className="block text-2xs text-fg-secondary">{entries(collection.lineages.length)}</span>
+                    </span>
+                    <ActionMenu
+                      label={formatMessage(t.actions, { name: collection.name })}
+                      items={[
+                        { id: 'rename', label: t.rename, icon: 'pencil', onSelect: () => setEditing({ id: collection.id, name: collection.name }) },
+                        { id: 'delete', label: t.delete, icon: 'trash', tone: 'danger', onSelect: () => setRemoving(collection) },
+                      ]}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+            <form
+              className="space-y-5"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!name.trim()) return;
+                changeIndex((value) => addCollection(value, crypto.randomUUID(), name));
+                setName('');
+              }}
+            >
+              <TextField label={t.nameLabel} value={name} onChange={setName} maxLength={100} />
+              <div className="flex justify-center">
+                <Button type="submit" variant="primary" className="w-full max-w-80" disabled={!name.trim()}>
+                  {t.create}
+                </Button>
+              </div>
+            </form>
+          </div>
         )}
-        {index.collections.length > 0 && <p className="text-2xs text-fg-faint">{t.deleteHint}</p>}
-      </div>
-    </details>
+      </Dialog>
+      {/* Beside the dialog, not in it: closing this one would close both */}
+      <ConfirmDialog
+        open={removing !== null}
+        title={removing ? formatMessage(t.deleteTitle, { name: removing.name }) : ''}
+        keepLabel={t.keep}
+        label={t.delete}
+        closeLabel={dictionary.ui.close}
+        onClose={() => setRemoving(null)}
+        onConfirm={() => {
+          if (removing) changeIndex((value) => removeCollection(value, removing.id));
+          setRemoving(null);
+        }}
+      >
+        {t.deleteHint}
+      </ConfirmDialog>
+    </>
   );
 }

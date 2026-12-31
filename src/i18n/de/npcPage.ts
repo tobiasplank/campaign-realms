@@ -43,7 +43,7 @@ export const texts: typeof english = {
     fieldChanged: "Jemand anderes hat das inzwischen geändert. Dein Text steht noch hier: Kopiere ihn, drücke Abbrechen und ergänze ihn im neuen Text.",
     block: "Werteblock:",
     blockShow: "Ganzen Werteblock von {name} zeigen",
-    secretsHint: "Das lesen nur DM-Rollen.",
+    secretsHint: "Das lesen nur DMs.",
     dmOnly: "Nur DMs",
     gearOffer: "Im Werteblock, aber noch nicht im Inventar: {items}",
     gearAdd: "Ins Inventar legen",

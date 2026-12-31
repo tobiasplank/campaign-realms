@@ -429,7 +429,8 @@ export interface RerollRecord {
   pid: string;
   old: number;
   die: number;
-  keep: 'new' | 'old';
+  /** `open`: the player still picks which die counts */
+  keep: 'new' | 'old' | 'open';
 }
 
 /** A standard action a combatant took (S2) */

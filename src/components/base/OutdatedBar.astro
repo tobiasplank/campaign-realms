@@ -7,13 +7,14 @@
  * of an account that is no longer the one signed in (accountChange.ts); those
  * load again by themselves unless something is typed on them. A page whose
  * sign-in has ended leaves for the login from here (sessionEnd.ts), and one
- * opened after that drops what the browser still keeps.
+ * opened after that drops what the browser still keeps. Where the sign-in only
+ * ran out, a toast leads to the login in another tab, and the page stays.
  */
 import Button from './Button.astro';
 import Icon from './Icon.astro';
 import { messagesAttribute } from '../../lib/ui/pageMessages';
 const { t } = Astro.locals;
-const messages = messagesAttribute({ copied: t('outdated.copied'), copyFailed: t('outdated.copyFailed'), accountReloaded: t('outdated.accountReloaded'), signedOut: t('outdated.signedOut') });
+const messages = messagesAttribute({ copied: t('outdated.copied'), copyFailed: t('outdated.copyFailed'), accountReloaded: t('outdated.accountReloaded'), signedOut: t('outdated.signedOut'), signInAgain: t('outdated.signInAgain'), signIn: t('nav.login') });
 ---
 
 <div id="realm-outdated" class="realm-outdated" data-messages={messages} data-ended={Astro.locals.sessionEnded ? '' : undefined} aria-live="polite">
@@ -35,12 +36,12 @@ const messages = messagesAttribute({ copied: t('outdated.copied'), copyFailed: t
 
 <script>
   import { pageMessages } from '../../lib/ui/pageMessages';
-  import { queueToast, showToast } from '../../lib/ui/toast';
+  import { queueToast, showLastingToast, showToast } from '../../lib/ui/toast';
   import { isEntryStep, unlockHref } from '../../lib/ui/unlockStep';
   import { watchUnsavedText } from '../../lib/ui/unsavedText';
   import { ACCOUNT_CHANGED_EVENT, hasAccountChanged, newAccountUnlocked } from '../../lib/crypto/accountChange';
   import { apiFetch } from '../../lib/api/request';
-  import { announceSessionEnd, forgetIfEnded, hasSessionEnded, leaveEndedPage, pageAccount, SESSION_ENDED_EVENT } from '../../lib/crypto/sessionEnd';
+  import { announceSessionEnd, forgetIfEnded, hasSessionEnded, leaveEndedPage, pageAccount, SESSION_ENDED_EVENT, SIGN_IN_NEEDED_EVENT } from '../../lib/crypto/sessionEnd';
   import { isPageOutdated, OUTDATED_EVENT } from '../../lib/versions/outdated';
 
   const root = document.getElementById('realm-outdated');
@@ -93,6 +94,9 @@ const messages = messagesAttribute({ copied: t('outdated.copied'), copyFailed: t
     };
     if (hasSessionEnded()) leave();
     else window.addEventListener(SESSION_ENDED_EVENT, leave, { once: true });
+    window.addEventListener(SIGN_IN_NEEDED_EVENT, () =>
+      showLastingToast(messages.signInAgain ?? '', { label: messages.signIn ?? '', run: () => void window.open('/login', '_blank', 'noopener') }, 'warning', 'sign-in')
+    );
     // Loaded again, or opened only after the end: the server says so from the cookies, never from the address
     if (root.dataset.ended !== undefined) forgetIfEnded(() => apiFetch('/api/auth/session', { cache: 'no-store' }), forget).catch(() => console.error('[session] Forgetting the ended sign-in failed'));
 

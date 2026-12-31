@@ -6,7 +6,7 @@ import type { Locale } from '../../i18n';
 import { FILES_AT_ONCE } from '../../lib/presentation/adding';
 import { formatMessage } from '../../lib/ui/format';
 import type { Adding } from './useAdding';
-import { counted } from './counted';
+import { counted } from '../../lib/ui/counted';
 import '../../styles/table.css';
 
 export default function AddingStatus({ adding, lang, t }: { adding: Adding; lang: Locale; t: TranslationDictionary['presentation'] }) {
@@ -15,7 +15,7 @@ export default function AddingStatus({ adding, lang, t }: { adding: Adding; lang
   const { result, done, total } = state;
   if (!result) {
     return (
-      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface p-3">
+      <div className="realm-surface flex flex-wrap items-center gap-3 p-3">
         <Icon name="loader" className="animate-spin text-accent" />
         <p className="min-w-0 flex-1 text-sm text-fg" role="status">
           {formatMessage(t.gallery.adding, { done: Math.min(done + 1, total), total })}
@@ -32,7 +32,7 @@ export default function AddingStatus({ adding, lang, t }: { adding: Adding; lang
   const { ids, failed, left, unplaced } = result;
   const wrong = failed.length + left.length + unplaced.length > 0;
   return (
-    <div className={`space-y-2 rounded-lg border p-3 text-sm text-fg ${wrong ? 'border-warning-line bg-warning-surface' : 'border-line bg-surface'}`} role="status">
+    <div className={wrong ? 'realm-alert flex-col' : 'realm-surface space-y-2 p-3 text-sm'} data-tone={wrong ? 'warning' : undefined} role="status">
       <p>{counted(t.gallery.added, ids.length, lang)}</p>
       {state.cut && <p>{formatMessage(t.gallery.tooMany, { count: FILES_AT_ONCE })}</p>}
       {failed.length > 0 && (
@@ -51,7 +51,7 @@ export default function AddingStatus({ adding, lang, t }: { adding: Adding; lang
       {unplaced.length > 0 && <p>{t.gallery.unplaced}</p>}
       <div className="flex flex-wrap gap-2">
         {failed.length + left.length > 0 && (
-          <Button variant="secondary" size="sm" onClick={adding.again}>
+          <Button variant="ghost" size="sm" onClick={adding.again}>
             {t.gallery.again}
           </Button>
         )}

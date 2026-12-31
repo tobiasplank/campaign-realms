@@ -18,6 +18,9 @@ import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
 import type { CharacterBuild } from '../../lib/rules/srd521/types';
 import { loadWizardSources } from '../../lib/srd/wizardSources';
 import { formatMessage } from '../../lib/ui/format';
+import styles from '../../styles/sheet.late.css?url';
+
+export { styles };
 
 type SourcesState = { kind: 'loading' } | { kind: 'ready'; sources: ContentSource[] } | { kind: 'failed' };
 

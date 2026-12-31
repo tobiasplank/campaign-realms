@@ -1,5 +1,5 @@
 /**
- * Tabs: React tab bar with the look of TabButton.astro (.realm-tab). The
+ * Tabs: React tab bar (.realm-tab). The
  * parent renders the panels with `tabPanelProps(id)`. Arrow keys, Home and
  * End move between tabs (WAI-ARIA tabs pattern, automatic activation).
  * Too many tabs for the width scroll horizontally; with `compact` the

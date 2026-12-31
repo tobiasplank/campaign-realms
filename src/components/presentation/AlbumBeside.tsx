@@ -19,13 +19,14 @@ interface Props {
   onOpen: (id: string) => void;
   queue: StageQueuePayload;
   shownId: string | null;
+  nextId: string | null;
   actions: TableActions;
   t: TranslationDictionary['presentation'];
   /** "3 pictures", while none of them is shown */
   count: string;
 }
 
-export default function AlbumBeside({ albums, open, onOpen, queue, shownId, actions, t, count }: Props) {
+export default function AlbumBeside({ albums, open, onOpen, queue, shownId, nextId, actions, t, count }: Props) {
   const at = open.pictures.findIndex(({ id }) => id === shownId);
   const waiting = actions.busy !== null;
   return (
@@ -37,6 +38,7 @@ export default function AlbumBeside({ albums, open, onOpen, queue, shownId, acti
       <PictureList
         pictures={open.pictures}
         shownId={shownId}
+        nextId={nextId}
         actions={actions}
         t={t}
         menu={(picture) => {

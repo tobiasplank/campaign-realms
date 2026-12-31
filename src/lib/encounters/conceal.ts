@@ -64,7 +64,11 @@ export function playerView(state: EncounterState, unknown?: (creatureType: Creat
   if (!state.combatants.some((item) => item.hidden)) return state;
   if (unknown) {
     const names = unknownNames([...state.combatants].filter((item) => item.hidden).sort((a, b) => a.joined - b.joined), unknown);
-    return { ...state, combatants: state.combatants.map((item) => (item.hidden ? { ...item, name: names.get(item.pid) ?? unknown(item.creatureType) } : item)) };
+    const picture = (type: CreatureType | null) => {
+      const art = type && monsterArt(type);
+      return art ? { art } : null;
+    };
+    return { ...state, combatants: state.combatants.map((item) => (item.hidden ? { ...item, name: names.get(item.pid) ?? unknown(item.creatureType), image: picture(item.creatureType) } : item)) };
   }
   const hidden = new Set(state.combatants.filter((item) => item.hidden).map((item) => item.pid));
   return { ...state, combatants: state.combatants.filter((item) => !item.hidden), acts: state.acts.filter((record) => !hidden.has(record.pid)), selfEffects: state.selfEffects.filter((record) => !hidden.has(record.pid)), rolls: state.rolls.filter((record) => record.pid === undefined || !hidden.has(record.pid)), conditionMarks: state.conditionMarks.filter((mark) => !hidden.has(mark.pid)), actionMarks: state.actionMarks.filter((mark) => !hidden.has(mark.pid)) };

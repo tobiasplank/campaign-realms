@@ -10,6 +10,9 @@ import Button from '../base/Button';
 import Dialog from '../base/Dialog';
 import Icon from '../base/Icon';
 import SearchField from '../base/SearchField';
+import CharacterAvatar from '../character/CharacterAvatar';
+import ChoiceRow from './ChoiceRow';
+import type { CharacterOption } from './useDocuments';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/documents';
@@ -23,6 +26,8 @@ export interface PassTarget {
   name: string;
   /** Why it can't be given to them right now: nobody can say who it is, or no key of theirs can be used */
   blocked: string | null;
+  /** Characters: what they look like */
+  face?: Pick<CharacterOption, 'portrait' | 'art'>;
 }
 
 interface PassDialogProps {
@@ -52,7 +57,8 @@ export default function PassDialog({ name, carrier, sealed, characters, npcs, di
   ].filter((group) => group.entries.length > 0);
   // What the search hides is not given away by accident
   const target = groups.flatMap((group) => group.entries).find((entry) => entry.key === chosen && !entry.blocked);
-  const meaning = target ? [isNpc(target.key) ? t.npc : formatMessage(t.arrives, { name: target.name }), carrier ? formatMessage(t.goneNamed, { name: carrier }) : t.gone, sealed && t.sealed].filter(Boolean).join(' ') : '';
+  const meaning = target ? [isNpc(target.key) ? t.npc : formatMessage(t.arrives, { name: target.name }), sealed && t.sealed].filter(Boolean).join(' ') : '';
+  const gone = carrier ? formatMessage(t.goneNamed, { name: carrier }) : t.gone;
   return (
     <Dialog
       open
@@ -65,8 +71,8 @@ export default function PassDialog({ name, carrier, sealed, characters, npcs, di
           <Button variant="ghost" onClick={onClose} disabled={busy}>
             {t.cancel}
           </Button>
-          <Button variant="primary" icon="hand-coins" busy={busy} disabled={!target} onClick={() => target && onPass(target)}>
-            {t.submit}
+          <Button variant="primary" busy={busy} disabled={!target} onClick={() => target && onPass(target)}>
+            {target ? formatMessage(t.submitTo, { name: target.name }) : t.submit}
           </Button>
         </>
       }
@@ -77,29 +83,30 @@ export default function PassDialog({ name, carrier, sealed, characters, npcs, di
         <div className="space-y-4">
           <SearchField label={t.search} hideLabel value={query} onChange={setQuery} placeholder={t.search} clearLabel={dictionary.documents.clearSearch} />
           <p className="sr-only" aria-live="polite">
-            {meaning}
+            {target && `${meaning} ${gone}`}
           </p>
           {groups.length === 0 && <p className="text-sm text-fg-muted">{t.noMatches}</p>}
-          {groups.map((group) => (
-            <section key={group.title} className="space-y-2" aria-label={group.title}>
-              <h3 className="text-xs font-medium text-fg-secondary">{group.title}</h3>
-              {group.entries.map((entry) => {
-                const on = target?.key === entry.key;
-                return (
-                  <button key={entry.key} type="button" aria-pressed={on} disabled={entry.blocked !== null} onClick={() => setChosen(on ? null : entry.key)} className="realm-docs-receiver flex w-full items-center gap-3 rounded-lg border border-line-subtle bg-surface p-3 text-left">
-                    <Icon name="user" className="shrink-0 text-accent" />
-                    <span className="min-w-0 flex-1">
-                      <span className={`block text-sm font-semibold wrap-anywhere ${entry.blocked ? 'text-fg-muted' : 'text-fg'}`}>{entry.name}</span>
-                      {/* In the row itself: below a long list nobody would see it before giving the paper away */}
-                      {on && <span className="block text-xs text-fg-secondary">{meaning}</span>}
-                      {entry.blocked && <span className="block text-2xs text-fg-muted">{entry.blocked}</span>}
-                    </span>
-                    {on && <Icon name="check-circle" className="shrink-0 text-accent" />}
-                  </button>
-                );
-              })}
-            </section>
-          ))}
+          <div role="radiogroup" aria-label={t.description} className="space-y-4">
+            {groups.map((group) => (
+              <section key={group.title} className="space-y-2" aria-label={group.title}>
+                <h3 className="realm-docs-heading">{group.title}</h3>
+                <div className="realm-surface realm-list-rule">
+                  {group.entries.map((entry) => {
+                    const on = target?.key === entry.key;
+                    // In the row itself: below a long list nobody would see it before giving the paper away
+                    const hint = on ? (
+                      <>
+                        {meaning} <b>{gone}</b>
+                      </>
+                    ) : (
+                      entry.blocked
+                    );
+                    return <ChoiceRow key={entry.key} lead={entry.face ? <CharacterAvatar {...entry.face} size="sm" /> : <Icon name="user" />} name={entry.name} hint={hint} chosen={on} disabled={entry.blocked !== null} onChoose={() => setChosen(entry.key)} />;
+                  })}
+                </div>
+              </section>
+            ))}
+          </div>
         </div>
       )}
     </Dialog>
