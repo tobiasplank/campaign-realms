@@ -11,13 +11,6 @@
   display: none;
 }
 
-/* Phones by day: the line below the title stands on the beams of the room */
-@media (max-width: 799.98px) {
-  :root[data-mode="light"] body:has(.realm-catalog-search) {
-    --realm-head-strength: 0.5;
-  }
-}
-
 /* The picture of an entry, or the symbol of its kind on the same patch */
 .realm-catalog-picture {
   /* The picture in it is placed against this frame */

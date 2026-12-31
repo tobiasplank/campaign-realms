@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "patch" },
+  "summary": "Keep the title and the line below it readable upon the painting of pages outside a campaign on phones, and show more of the painting where it is the page"
+}

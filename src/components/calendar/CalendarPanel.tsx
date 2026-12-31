@@ -179,6 +179,7 @@ export default function CalendarPanel(props: CalendarPanelProps) {
         <MonthView calendar={payload} labels={t} picked={set} onPick={props.isDm ? setPicked : undefined} />
         {props.isDm && <p className="text-fg-secondary">{t.pickHint}</p>}
         {props.isDm && <div className="text-center lg:hidden">{edit}</div>}
+        <div className="pt-3">{gameTime}</div>
       </div>
       {set && (
         <div className="realm-calendar__set realm-module-new">
@@ -187,7 +188,6 @@ export default function CalendarPanel(props: CalendarPanelProps) {
           </Button>
         </div>
       )}
-      {gameTime}
     </div>
   );
 }

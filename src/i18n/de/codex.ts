@@ -174,7 +174,7 @@ export const texts: typeof english = {
       partOf: "Gehört zu",
       memberOf: "Mitglied von",
       aliases: "Auch",
-      places: "Orte hier",
+      places: "Hier zu finden",
       parts: "Darunter",
       members: "Mitglieder",
       relations: "Beziehungen",
