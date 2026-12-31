@@ -52,6 +52,7 @@ import type { DrawingHead } from '../maps/drawing/head';
 import type { DrawingEntry } from '../maps/drawing/merge';
 import type { Corner } from '../maps/drawing/outline';
 import type { DrawingPart, RoomOpening } from '../maps/drawing/parts';
+import type { RoadTrace } from '../maps/drawing/traces';
 import type { PiecePayload } from '../maps/drawing/pieces';
 import type { FogPayload } from '../maps/fog/state';
 import type { Figure, SeenFigure } from '../maps/figures/figure';
@@ -59,7 +60,7 @@ import type { BoardHead } from '../maps/figures/head';
 import type { MapViewPayload, ViewFile, ViewHead } from '../maps/fog/view';
 import type { StampedSettings } from '../maps/drawing/settings';
 import type { NpcBase, NpcSecretPayload } from '../npcs/secret';
-import type { RoadLine } from '../maps/network/roads';
+import type { RoadLine, RoadsPart } from '../maps/network/roads';
 import type { MapFog, MapGridSettings, MapLink, MapPayload, MapPlace, MapSecretPayload } from '../maps/map';
 import type { CockpitNotesPayload, JournalCommentPayload, JournalEntryPayload, JournalPrivatePayload } from '../journal/entry';
 import type { NpcStatBlockPlay, NpcStatBlockSheet } from '../npcs/statBlock';
@@ -153,10 +154,10 @@ interface OptionalFields {
   calendar: OptionalKeys<CalendarPayload> | Inside<'longRest', LongRestEnd> | Inside<'months[]', CalendarMonth>;
   plan_folder: OptionalKeys<PlanFolderPayload>;
   plan_entry: OptionalKeys<PlanEntryPayload>;
-  map: OptionalKeys<MapPayload> | Inside<'fog', MapFog> | Inside<'grid', MapGridSettings> | Inside<'links[]', MapLink> | Inside<'places[]', MapPlace> | Inside<'roads.lines[]', Omit<RoadLine, 'shownAs'>>;
+  map: OptionalKeys<MapPayload> | Inside<'fog', MapFog> | Inside<'grid', MapGridSettings> | Inside<'links[]', MapLink> | Inside<'places[]', MapPlace> | Inside<'roads', RoadsPart> | Inside<'roads.lines[]', Omit<RoadLine, 'shownAs'>>;
   map_secret: OptionalKeys<MapSecretPayload> | Inside<'roads.lines[]', RoadLine>;
   map_drawing: OptionalKeys<DrawingHead>;
-  map_piece: OptionalKeys<PiecePayload> | Inside<'settings', StampedSettings> | Inside<'settings.finished', NonNullable<StampedSettings['finished']>> | Inside<'entries[]', DrawingEntry> | Inside<'entries[].part', DrawingPart> | Inside<'entries[].part.openings[]', RoomOpening> | Inside<'entries[].part.outline.corners[]', Corner>;
+  map_piece: OptionalKeys<PiecePayload> | Inside<'settings', StampedSettings> | Inside<'settings.finished', NonNullable<StampedSettings['finished']>> | Inside<'settings.finished.roads[]', RoadTrace> | Inside<'entries[]', DrawingEntry> | Inside<'entries[].part', DrawingPart> | Inside<'entries[].part.openings[]', RoomOpening> | Inside<'entries[].part.outline.corners[]', Corner>;
   map_view: OptionalKeys<ViewHead>;
   map_fog: OptionalKeys<FogPayload>;
   map_board: OptionalKeys<BoardHead>;
@@ -298,11 +299,11 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   encounter_event_gm: { ...v1('encounters', 'src/lib/encounters/eventParse.ts', '0.30.0-alpha'), changed: { entry: '20261226-secret-complications' }, optional: { 'stats.entries[].chase.mods': true, 'stats.entries[].chase.skills': true, 'planned.distance': true, 'planned.surroundings': true, 'stats.entries[].chase.grab': true, 'stats.entries[].attacks[].reach': true, 'stats.entries[].attacks[].range': true, 'factions.relations': true, 'factions.factions[].image': true, 'roll.pid': true, 'reward.xp': true, 'reward.items': true, 'reward.coins': true, 'stats.entries[].name': true, 'stats.entries[].source': true, 'stats.entries[].image': true, 'stats.entries[].npcId': true, 'stats.entries[].temp': true, 'stats.entries[].saves': true, 'stats.entries[].hp': true, 'stats.entries[].chase': true, 'stats.entries[].chase.exhaustion': true, 'stats.entries[].chase.breath': true, 'stats.entries[].attacks': true, 'stats.entries[].conSave': true, 'stats.entries[].multi': true, 'stats.entries[].resources': true, 'stats.entries[].attacks[].concentration': true, 'stats.entries[].attacks[].cost': true, 'stats.entries[].attacks[].condition': true, 'stats.entries[].attacks[].save': true, 'stats.entries[].attacks[].ranged': true, 'stats.entries[].attacks[].effect': true, 'stats.entries[].attacks[].heal': true, 'stats.entries[].attacks[].mastery': true, 'stats.entries[].resources[].name': true, 'stats.entries[].resources[].min': true, 'stats.entries[].resources[].spent': true, 'reward.groups[].xp': true, 'reward.groups[].loot': true } },
 
   // Maps
-  map: { part: 'maps', file: 'src/lib/maps/map.ts', writes: 1, reads: [1], changed: { entry: '20261231-map-roads' }, optional: { places: true, roads: true, 'roads.lines[].terrain': true, 'roads.lines[].name': true, 'roads.lines[].miles': true, 'roads.lines[].current': true, 'roads.lines[].undrawn': true, audience: true, 'grid.stretch': true, 'grid.dashed': true, 'grid.exact': true, 'places[].ownMap': true, fog: true, 'fog.title': true } },
-  map_secret: { part: 'maps', file: 'src/lib/maps/map.ts', writes: 1, reads: [1], changed: { entry: '20261231-map-roads' }, optional: { roads: true, 'roads.lines[].terrain': true, 'roads.lines[].name': true, 'roads.lines[].miles': true, 'roads.lines[].current': true, 'roads.lines[].undrawn': true, 'roads.lines[].shownAs': true } },
+  map: { part: 'maps', file: 'src/lib/maps/map.ts', writes: 1, reads: [1], changed: { entry: '20261231-map-roads' }, optional: { places: true, roads: true, 'roads.off': true, 'roads.lines[].terrain': true, 'roads.lines[].name': true, 'roads.lines[].miles': true, 'roads.lines[].current': true, 'roads.lines[].always': true, 'roads.lines[].source': true, 'roads.lines[].own': true, audience: true, 'grid.stretch': true, 'grid.dashed': true, 'grid.exact': true, 'places[].ownMap': true, fog: true, 'fog.title': true } },
+  map_secret: { part: 'maps', file: 'src/lib/maps/map.ts', writes: 1, reads: [1], changed: { entry: '20261231-map-roads' }, optional: { roads: true, 'roads.lines[].terrain': true, 'roads.lines[].name': true, 'roads.lines[].miles': true, 'roads.lines[].current': true, 'roads.lines[].always': true, 'roads.lines[].source': true, 'roads.lines[].own': true, 'roads.lines[].shownAs': true } },
   map_drawing: { part: 'maps', file: 'src/lib/maps/drawing/head.ts', writes: 1, reads: [1], changed: { entry: '20261225-map-drawing-store' }, optional: {} },
   // Unpacked; stored as deflated JSON (pieces.ts)
-  map_piece: { part: 'maps', file: 'src/lib/maps/drawing/pieces.ts', writes: 1, reads: [1], changed: { entry: '20261225-map-drawing-editor' }, optional: { settings: true, 'settings.placeId': true, 'settings.folder': true, 'settings.finished': true, 'settings.finished.places': true, 'entries[].secrets': true, 'entries[].part.secret': true, 'entries[].part.group': true, 'entries[].part.locked': true, 'entries[].part.ai': true, 'entries[].part.cuts': true, 'entries[].part.mirrored': true, 'entries[].part.shownIn': true, 'entries[].part.openings[].secret': true, 'entries[].part.outline.corners[].bend': true } },
+  map_piece: { part: 'maps', file: 'src/lib/maps/drawing/pieces.ts', writes: 1, reads: [1], changed: { entry: '20261231-map-roads' }, optional: { settings: true, 'settings.placeId': true, 'settings.folder': true, 'settings.finished': true, 'settings.finished.places': true, 'settings.finished.roads': true, 'settings.finished.roads[].hid': true, 'settings.travel': true, 'entries[].secrets': true, 'entries[].part.secret': true, 'entries[].part.group': true, 'entries[].part.locked': true, 'entries[].part.ai': true, 'entries[].part.cuts': true, 'entries[].part.mirrored': true, 'entries[].part.shownIn': true, 'entries[].part.openings[].secret': true, 'entries[].part.outline.corners[].bend': true } },
   map_view: { part: 'maps', file: 'src/lib/maps/fog/view.ts', writes: 1, reads: [1], changed: { entry: '20261225-map-fog-store' }, optional: {} },
   // What DM roles want a group to see, in campaign_map_fogs
   map_fog: { part: 'maps', file: 'src/lib/maps/fog/state.ts', writes: 1, reads: [1], changed: { entry: '20261226-map-fog-browser' }, optional: {} },

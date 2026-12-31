@@ -137,13 +137,13 @@ describe('days on the way', () => {
 });
 
 describe('stored roads', () => {
-  const stored: RoadsPart = { lines: [line(1, [at(0, 0), at(5, 5)], { name: 'Old road', miles: 3, undrawn: true }), { id: id(2), kind: 'river', points: [at(0, 1), at(5, 0)], current: 3 }], bridges: [{ lines: [id(1), id(2)], x: 2, y: 2 }] };
+  const stored: RoadsPart = { lines: [line(1, [at(0, 0), at(5, 5)], { name: 'Old road', miles: 3, always: true, own: true, source: id(9) }), { id: id(2), kind: 'river', points: [at(0, 1), at(5, 0)], current: 3 }], bridges: [{ lines: [id(1), id(2)], x: 2, y: 2 }] };
   it('reads what it wrote and nothing else', () => {
     const raw: unknown = JSON.parse(JSON.stringify(stored));
     expect(parseRoads(raw, 'map')).toEqual(stored);
     const first = (change: object, of: 'map' | 'secret' = 'map') => parseRoads({ ...stored, lines: [{ ...stored.lines[0], ...change }] }, of);
     expect(first({})).not.toBeNull();
-    for (const change of [{ secret: true }, { terrain: 'lava' }, { terrain: undefined }, { points: [at(0, 0)] }, { points: [at(-1, 0), at(1, 1)] }, { points: [at(NaN, 0), at(1, 1)] }, { kind: 'rail' }, { kind: 'sea' }, { current: 3 }, { miles: 0 }, { name: '' }, { undrawn: false }, { shownAs: 'x' }]) expect(first(change)).toBeNull();
+    for (const change of [{ secret: true }, { terrain: 'lava' }, { terrain: undefined }, { points: [at(0, 0)] }, { points: [at(-1, 0), at(1, 1)] }, { points: [at(NaN, 0), at(1, 1)] }, { kind: 'rail' }, { kind: 'sea' }, { current: 3 }, { miles: 0 }, { name: '' }, { always: false }, { own: false }, { source: 'x' }, { shownAs: 'x' }]) expect(first(change)).toBeNull();
     // Only DM roles may learn that a line was hidden before
     expect(first({ shownAs: id(7) })).toBeNull();
     expect(first({ shownAs: id(7) }, 'secret')).not.toBeNull();

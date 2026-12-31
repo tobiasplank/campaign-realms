@@ -5,11 +5,11 @@ import type { Identity } from '../../../crypto/identity';
 import type { MapPayload } from '../../map';
 import type { MapMarks } from '../../marks';
 import type { OpenMap } from '../../marksStore';
-import { NO_ROADS } from '../../network/roads';
+import { NO_ROADS, splitRoads } from '../../network/roads';
 import type { MapSource, MapUploadParts } from '../../upload';
 import type { FinishInput } from '../finish';
 import type { DrawnScene } from '../paint';
-import type { DrawingPart, PlacePart } from '../parts';
+import type { DrawingPart, LinePart, PlacePart } from '../parts';
 import type { DrawingSettings } from '../settings';
 import type { DrawingAction } from '../wire';
 import { barrel, idOf, room } from './examples';
@@ -38,6 +38,7 @@ const world = vi.hoisted(() => ({
   keepMade: false,
   refuseAction: null as { action: string; error: Error } | null,
   uploadFails: false,
+  refuseMarks: false,
   /** The device sleeps this long while it uploads, or before its second try */
   sleeps: 0,
   sleepsLater: 0,
@@ -91,7 +92,7 @@ vi.mock('../../marksStore', async (original) => ({
     const maps = world.map && !world.locked ? [{ id: world.id, map: { payload: world.map.payload, handle, rekeyRequired: false, savedAt: '' }, secret: null, secretIds: [] }] : [];
     return Promise.resolve({ maps, locked: world.locked ? [{ id: world.id }] : [], secretRows: [] });
   },
-  saveMarks: (_: string, __: OpenMap, marks: MapMarks) => Promise.resolve(void world.marks.push(marks)),
+  saveMarks: (_: string, __: OpenMap, marks: MapMarks) => (world.refuseMarks ? Promise.reject(new TypeError('line')) : Promise.resolve(void world.marks.push(marks))),
 }));
 vi.mock('../client', async (original) => ({
   ...(await original<object>()),
@@ -127,13 +128,13 @@ const { finishDrawing, firstMapId, FinishConflictError, FinishOverwritesError, F
 
 const settings: DrawingSettings = { title: 'Lantern house', x: 0, y: 0, width: 32, height: 20, ground: 'meadow@1', cell: { value: 5, unit: 'ft' }, grid: { shape: 'square', color: 'dark', opacity: 40, shown: true } };
 const parts: DrawingPart[] = [room(1), barrel(2)];
-const old: MapPayload = { v: 1, title: 'Lantern house', folder: 'Harbour', placeId: null, picture: { width: 4096, height: 2560, key: 'old key', files: [{ path: 'old', lengths: [1] }] }, grid: null, cell: null, north: 30, links: [], places: [{ id: 'p', x: 100, y: 200, nodeId: 'mill' }] };
+const old: MapPayload = { v: 1, title: 'Lantern house', folder: 'Harbour', placeId: null, picture: { width: 4096, height: 2560, key: 'old key', files: [{ path: 'old', lengths: [1] }] }, grid: null, cell: null, north: 30, links: [], places: [{ id: 'p', x: 100, y: 200, nodeId: 'mill' }], roads: { lines: [], bridges: [], off: true } };
 const finish = (change: { parts?: DrawingPart[]; settings?: Partial<DrawingSettings>; mapId?: string | null; agreed?: FinishInput['agreed'] } = {}) =>
   finishDrawing({ campaignId: 'c', drawing: { id: idOf(9), mapId: change.mapId === undefined ? 'm' : change.mapId }, settings: { ...settings, ...change.settings }, parts: change.parts ?? parts, agreed: change.agreed ?? [] }, {} as CampaignKeys, {} as Identity);
 
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  Object.assign(world, { map: { payload: old, revision: 4 }, locked: false, painted: [], created: [], deleted: [], actions: [], marks: [], between: 0, refuseSave: null, loseAnswer: false, movePlaces: null, deaf: false, outline: [], id: 'm', loseMade: null, keepMade: false, refuseAction: null, uploadFails: false, sleeps: 0, sleepsLater: 0 });
+  Object.assign(world, { map: { payload: old, revision: 4 }, locked: false, painted: [], created: [], deleted: [], actions: [], marks: [], between: 0, refuseSave: null, loseAnswer: false, movePlaces: null, deaf: false, outline: [], id: 'm', loseMade: null, keepMade: false, refuseAction: null, uploadFails: false, refuseMarks: false, sleeps: 0, sleepsLater: 0 });
 });
 afterEach(() => vi.useRealTimers());
 
@@ -141,7 +142,7 @@ describe('the first "Done"', () => {
   it('makes a map and names it in the drawing', async () => {
     const { mapId, ...made } = await finish({ mapId: null, settings: { placeId: idOf(7) } });
     expect(made).toMatchObject({ outcome: 'new', placed: true, finished: { pixels: 128 } });
-    expect(world.created).toEqual([{ campaignId: 'c', title: 'Lantern house', folder: '', placeId: idOf(7), cell: settings.cell, grid: { ...settings.grid, size: 128, originX: 64, originY: 64 } }]);
+    expect(world.created).toEqual([{ campaignId: 'c', title: 'Lantern house', folder: '', placeId: idOf(7), cell: settings.cell, grid: { ...settings.grid, size: 128, originX: 64, originY: 64 }, noTravel: true }]);
     expect(world.actions).toEqual([{ action: 'link', drawingId: idOf(9), mapId }]);
   });
 
@@ -194,6 +195,43 @@ describe('the first "Done"', () => {
     world.locked = true;
     await expect(finish()).rejects.toThrow('map locked');
     expect(world.created).toHaveLength(1);
+  });
+});
+
+describe('travel roads of a drawing', () => {
+  const road = (change: Partial<LinePart> = {}): LinePart => ({ id: idOf(20), kind: 'line', order: 0, line: 'road', material: 'gravel@1', points: [{ x: 1, y: 1 }, { x: 9, y: 1 }], width: 1, ...change });
+  const land = { cell: { value: 1, unit: 'mi' as const } };
+  const plain: MapPayload = { ...old, roads: undefined };
+
+  it('reach the map with its first picture', async () => {
+    world.id = await firstMapId(idOf(9));
+    world.map = null;
+    // The map is there as soon as it was made
+    const made = finish({ mapId: null, settings: land, parts: [road()] });
+    world.map = { payload: plain, revision: 1 };
+    const result = await made;
+    expect(result).toMatchObject({ marked: true, roads: { taken: 1, hidden: 0, left: 0 }, finished: { roads: [{ part: idOf(20) }] } });
+    expect(world.marks[0].roads.lines).toMatchObject([{ kind: 'road', points: [{ x: 128, y: 128 }, { x: 1152, y: 128 }] }]);
+  });
+
+  it('are hidden before the new picture is stored', async () => {
+    world.map = { payload: plain, revision: 4 };
+    const { finished } = await finish({ settings: land, parts: [road()] });
+    const { roads } = world.marks[0];
+    world.map = { payload: { ...plain, roads: splitRoads(roads).open }, revision: 5 };
+    world.marks = [];
+    world.painted = [];
+    world.uploadFails = true;
+    await expect(finish({ settings: { ...land, finished }, parts: [road({ secret: true })] })).rejects.toThrow('stopped');
+    expect(world.marks).toHaveLength(1);
+    expect([...world.marks[0].roads.hidden]).toEqual([roads.lines[0].id]);
+  });
+
+  it('stay as they are when they could not be stored, so the next "Done" tries again', async () => {
+    world.map = { payload: plain, revision: 4 };
+    world.refuseMarks = true;
+    const { finished, roads, marked } = await finish({ settings: land, parts: [road()] });
+    expect([roads, marked, finished.roads]).toEqual([null, false, undefined]);
   });
 });
 
@@ -330,7 +368,7 @@ describe('places', () => {
     const moved = await finish({ settings: { finished }, parts: [...parts, mill(4, 2)] });
     expect(moved).toMatchObject({ outcome: 'changed', marked: true, finished: { places: [{ nodeId: 'mill', x: 4, y: 2 }] } });
     expect(world.painted).toEqual([]);
-    expect(world.marks).toEqual([{ placeId: null, links: [], places: [{ id: 'p', nodeId: 'mill', x: 512, y: 256 }], roads: NO_ROADS }]);
+    expect(world.marks).toEqual([{ placeId: null, links: [], places: [{ id: 'p', nodeId: 'mill', x: 512, y: 256 }], roads: { ...NO_ROADS, off: true } }]);
   });
 
   it('in a room that is hidden go from map and marks together with it', async () => {

@@ -34,8 +34,12 @@ export interface RoadLine {
   miles?: number;
   /** Rivers: miles per hour the water runs, from the first point to the last */
   current?: number;
-  /** Not drawn, because the picture shows it already */
-  undrawn?: true;
+  /** Drawn on the map all the time, not only while roads are looked at: for pictures that show none */
+  always?: true;
+  /** Random, the same as in the settings of the drawing it comes from (drawing/roads.ts); it stays when the line gets a new id */
+  source?: string;
+  /** A DM changed its course or kind here since it came from the drawing */
+  own?: true;
   /** Only in the DM part, while the line is being shown: the id it gets in the map */
   shownAs?: string;
 }
@@ -49,6 +53,8 @@ export interface RoadBridge extends Point {
 export interface RoadsPart {
   lines: RoadLine[];
   bridges: RoadBridge[];
+  /** Only in the map itself: it is not for travelling, so nobody sees roads or plans there; its lines stay for later */
+  off?: true;
 }
 
 /** All lines of a map as DM roles see them */
@@ -57,6 +63,7 @@ export interface MapRoads {
   bridges: RoadBridge[];
   /** Lines only DM roles know */
   hidden: ReadonlySet<string>;
+  off?: true;
   /** Lines shown since the map was read: old id to new one */
   shown?: ReadonlyMap<string, string>;
 }
@@ -75,7 +82,7 @@ function parsePoint(value: unknown): Point | null {
 }
 
 function parseLine(value: unknown, secret: boolean): RoadLine | null {
-  const raw = objectWith(value, ['id', 'kind', 'terrain', 'points', 'name', 'miles', 'current', 'undrawn', 'shownAs']);
+  const raw = objectWith(value, ['id', 'kind', 'terrain', 'points', 'name', 'miles', 'current', 'always', 'source', 'own', 'shownAs']);
   if (!raw || !isUuid(raw.id) || !isOneOf(ROAD_KINDS, raw.kind) || !Array.isArray(raw.points)) return null;
   if (!isInt(raw.points.length, 2, ROAD_LIMITS.linePoints)) return null;
   const points = raw.points.map(parsePoint).filter((point) => point !== null);
@@ -84,7 +91,7 @@ function parseLine(value: unknown, secret: boolean): RoadLine | null {
   if (isWaterway(raw.kind) ? terrain !== undefined : !isOneOf(TERRAINS, terrain)) return null;
   if ((name !== undefined && !isText(name, ROAD_LIMITS.name)) || (miles !== undefined && !isAmount(miles, ROAD_LIMITS.miles))) return null;
   if (current !== undefined && (raw.kind !== 'river' || !isAmount(current, ROAD_LIMITS.current))) return null;
-  if (raw.undrawn !== undefined && raw.undrawn !== true) return null;
+  if ((raw.always !== undefined && raw.always !== true) || (raw.own !== undefined && raw.own !== true) || (raw.source !== undefined && !isUuid(raw.source))) return null;
   if (raw.shownAs !== undefined && !(secret && isUuid(raw.shownAs))) return null;
   return {
     id: raw.id.toLowerCase(),
@@ -94,7 +101,9 @@ function parseLine(value: unknown, secret: boolean): RoadLine | null {
     ...(name === undefined ? {} : { name: name.trim() }),
     ...(miles === undefined ? {} : { miles }),
     ...(current === undefined ? {} : { current }),
-    ...(raw.undrawn ? { undrawn: true as const } : {}),
+    ...(raw.always ? { always: true as const } : {}),
+    ...(isUuid(raw.source) ? { source: raw.source.toLowerCase() } : {}),
+    ...(raw.own ? { own: true as const } : {}),
     ...(isUuid(raw.shownAs) ? { shownAs: raw.shownAs.toLowerCase() } : {}),
   };
 }
@@ -109,14 +118,14 @@ function parseBridge(value: unknown): RoadBridge | null {
 /** The DM part takes twice as many as the map, so that hiding always finds room */
 export function parseRoads(value: unknown, of: 'map' | 'secret'): RoadsPart | null {
   const rooms = of === 'secret' ? 2 : 1;
-  const raw = objectWith(value, ['lines', 'bridges']);
-  if (!raw || !Array.isArray(raw.lines) || !Array.isArray(raw.bridges)) return null;
+  const raw = objectWith(value, of === 'map' ? ['lines', 'bridges', 'off'] : ['lines', 'bridges']);
+  if (!raw || (raw.off !== undefined && raw.off !== true) || !Array.isArray(raw.lines) || !Array.isArray(raw.bridges)) return null;
   if (raw.lines.length > ROAD_LIMITS.lines * rooms || raw.bridges.length > ROAD_LIMITS.bridges * rooms) return null;
   const lines = raw.lines.map((line) => parseLine(line, of === 'secret')).filter((line) => line !== null);
   const bridges = raw.bridges.map(parseBridge).filter((bridge) => bridge !== null);
   if (lines.length !== raw.lines.length || bridges.length !== raw.bridges.length) return null;
   if (new Set(lines.map((line) => line.id)).size !== lines.length || pointsOf(lines) > ROAD_LIMITS.points * rooms) return null;
-  return { lines, bridges };
+  return { lines, bridges, ...(raw.off ? { off: true as const } : {}) };
 }
 
 const pointsOf = (lines: readonly RoadLine[]): number => lines.reduce((sum, line) => sum + line.points.length, 0);
@@ -149,7 +158,7 @@ export const joinRoads = (first: RoadsPart | undefined, second: RoadsPart | unde
 export function mergeRoads(open: RoadsPart | undefined, secret: RoadsPart | undefined): MapRoads {
   const shown = new Set(open?.lines.map((line) => line.id));
   const kept = secret?.lines.filter((line) => line.shownAs === undefined || !shown.has(line.shownAs)) ?? [];
-  return { ...joinRoads({ lines: kept, bridges: secret?.bridges ?? [] }, open), hidden: new Set(kept.map((line) => line.id)) };
+  return { ...joinRoads({ lines: kept, bridges: secret?.bridges ?? [] }, open), hidden: new Set(kept.map((line) => line.id)), ...(open?.off ? { off: true as const } : {}) };
 }
 
 /** Keeps a line from players. It keeps its id, by which every browser finds it in the map to take it off. */
@@ -162,6 +171,7 @@ export function showLine(roads: MapRoads, id: string, newId: () => string): MapR
   if (!roads.hidden.has(id)) return roads;
   const next = newId();
   return {
+    ...roads,
     lines: roads.lines.map(({ shownAs, ...line }) => (line.id === id ? { ...line, id: next } : shownAs === undefined ? line : { ...line, shownAs })),
     bridges: roads.bridges.map((bridge) => ({ ...bridge, lines: [bridge.lines[0] === id ? next : bridge.lines[0], bridge.lines[1] === id ? next : bridge.lines[1]] })),
     hidden: new Set([...roads.hidden].filter((hidden) => hidden !== id)),
@@ -174,13 +184,13 @@ export function showLine(roads: MapRoads, id: string, newId: () => string): MapR
  * line and stands in the order of the random ids, so it stays the very same
  * when only hidden lines change: then the map is not written.
  */
-export function splitRoads({ lines, bridges, hidden }: MapRoads): { open: RoadsPart; secret: RoadsPart } {
+export function splitRoads({ lines, bridges, hidden, off }: MapRoads): { open: RoadsPart; secret: RoadsPart } {
   const there = new Set(lines.flatMap((line) => (line.shownAs === undefined ? [line.id] : [line.id, line.shownAs])));
   const sorted = [...lines].sort((a, b) => (a.id < b.id ? -1 : 1));
   const kept = bridges.filter((bridge) => bridge.lines.every((id) => there.has(id))).sort((a, b) => (bridgeKey(a) < bridgeKey(b) ? -1 : 1));
   const isSecret = (bridge: RoadBridge) => bridge.lines.some((id) => hidden.has(id));
   return {
-    open: { lines: sorted.filter((line) => !hidden.has(line.id)), bridges: kept.filter((bridge) => !isSecret(bridge)) },
+    open: { lines: sorted.filter((line) => !hidden.has(line.id)), bridges: kept.filter((bridge) => !isSecret(bridge)), ...(off ? { off } : {}) },
     secret: { lines: sorted.filter((line) => hidden.has(line.id)), bridges: kept.filter(isSecret) },
   };
 }
@@ -191,7 +201,7 @@ export const waitingRoads = (old: RoadsPart | undefined, shown: MapRoads['shown'
   bridges: old?.bridges.filter((bridge) => bridge.lines.some((id) => shown?.has(id))) ?? [],
 });
 
-export const hasRoads = (part: RoadsPart | undefined): part is RoadsPart => part !== undefined && part.lines.length + part.bridges.length > 0;
+export const hasRoads = (part: RoadsPart | undefined): part is RoadsPart => part !== undefined && (part.lines.length + part.bridges.length > 0 || part.off === true);
 /** The field of a payload: missing without roads */
 export const roadsField = (part: RoadsPart): { roads?: RoadsPart } => (hasRoads(part) ? { roads: part } : {});
 
@@ -203,7 +213,7 @@ export function moveEnds(lines: readonly RoadLine[], from: Point, to: Point): Ro
   return lines.map((line) => {
     const last = line.points.length - 1;
     if (!stood(line.points[0]) && !stood(line.points[last])) return line;
-    return { ...line, points: line.points.map((point, index) => ((index === 0 || index === last) && stood(point) ? end : point)) };
+    return { ...line, own: true, points: line.points.map((point, index) => ((index === 0 || index === last) && stood(point) ? end : point)) };
   });
 }
 
