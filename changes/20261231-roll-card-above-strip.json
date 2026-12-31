@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "journal": "patch" },
+  "summary": "On phones the result of a roll stands above the strip of what runs, and a journal entry names the readers of its marked passages in a plain sentence"
+}

@@ -593,8 +593,19 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
     const passages = (fragments.get(entry.id) ?? []).filter((fragment) => inText.has(fragment.id));
     if (passages.length === 0) return null;
     if (!props.isDm) return t.entry.markedSome;
-    const audiences = [...new Set(passages.map((fragment) => passageAudience(fragment.payload.audience, (fragment.payload.also ?? []).length > 0)))];
-    return formatMessage(t.entry.markedFor, { audiences: audiences.join('; ') });
+    const audiences = [
+      ...new Set(
+        passages.map(({ payload }) => {
+          const withAuthor = (payload.also ?? []).length > 0;
+          // Inside the sentence the DM roles are named, "DMs only" stands alone
+          return payload.audience === DM_ONLY && !withAuthor ? t.entry.markedDms : passageAudience(payload.audience, withAuthor);
+        }),
+      ),
+    ];
+    // Passages can have different readers: "or", so nobody seems to read them all
+    return formatMessage(audiences.length > 1 ? t.entry.markedForEach : t.entry.markedFor, {
+      audiences: new Intl.ListFormat(props.lang, { type: 'disjunction' }).format(audiences),
+    });
   };
   const veiled = (entry: OpenJournalEntry) =>
     entry.payload.text && (

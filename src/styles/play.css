@@ -976,7 +976,8 @@ button.realm-pip:hover::before {
   .realm-roll-card {
     right: 0.5rem;
     left: 0.5rem;
-    bottom: calc(0.5rem + var(--realm-bottom-inset));
+    /* Above the strip of what runs right now (campaign-head.css) */
+    bottom: calc(0.5rem + var(--realm-bottom-inset) + var(--realm-live-inset, 0px));
     width: auto;
   }
 }
