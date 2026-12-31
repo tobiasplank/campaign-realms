@@ -34,7 +34,7 @@
     "de": "/releases/20261231-quest-items/items-de.webp"
   },
   "alt": {
-    "de": "Die Seite einer Quest mit zwei Gegenständen, wer sie gerade hat und der Frage, ob das Ziel erledigt ist",
-    "en": "The page of a quest with two items, who has them right now and the question whether the objective is done"
+    "de": "Das Papier einer Quest mit zwei Gegenständen und wie viele davon schon da sind, einer gehört zu einem versteckten Ziel",
+    "en": "The paper of a quest with two items and how many of them are there, one belongs to a hidden objective"
   }
 }
