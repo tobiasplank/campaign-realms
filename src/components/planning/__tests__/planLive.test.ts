@@ -31,11 +31,12 @@ vi.mock('../../../lib/api/request', () => ({
   },
 }));
 
-vi.mock('../../../lib/planning/live', async (original) => ({
-  ...(await original<typeof import('../../../lib/planning/live')>()),
-  deriveLiveKey: async () => ({}),
-  sealLive: async (_key: unknown, entry: string, type: string, session: string, v: number, bytes: Uint8Array) => ({ entry, type, session, v, iv: 'AAAA', data: Buffer.from(bytes).toString('base64') || 'AAA=' }),
-  openLive: async (_key: unknown, packet: { data: string }) => new Uint8Array(Buffer.from(packet.data, 'base64')),
+vi.mock('../../../lib/planning/live', () => ({
+  planLive: {
+    deriveKey: async () => ({}),
+    seal: async (_key: unknown, entry: string, type: string, session: string, v: number, bytes: Uint8Array) => ({ entry, type, session, v, iv: 'AAAA', data: Buffer.from(bytes).toString('base64') || 'AAA=' }),
+    open: async (_key: unknown, packet: { data: string }) => new Uint8Array(Buffer.from(packet.data, 'base64')),
+  },
 }));
 
 class FakeStream extends EventTarget {
@@ -200,6 +201,69 @@ describe('an entry edited in two windows', () => {
     expect(b.read()).toContain(' A');
     expect(b.read()).toBe(a.read());
     expect(await settle(b)).toBe('ready');
+  });
+
+  it('gives its stream back when the page is left, and loses nothing until somebody goes back to it', async () => {
+    const shared = window;
+    const ofB = Object.assign(new EventTarget(), { setTimeout, clearTimeout, setInterval, clearInterval });
+    const a = openWindow();
+    await pass(1000);
+    vi.stubGlobal('window', ofB);
+    const b = openWindow();
+    await pass(1000);
+    vi.stubGlobal('window', shared);
+    b.live.awareness.setLocalStateField('user', { name: 'B', slot: 2 });
+    await pass(1000);
+    const seenByA = () => [...a.live.awareness.getStates().values()].map((state) => (state.user as { name: string } | undefined)?.name).sort();
+    expect([seenByA(), a.live.peers.length]).toEqual([['B', 'DM'], 1]);
+
+    // Typed in the last moment, and the way out is blocked
+    b.type('from B');
+    relay.answer = () => null;
+    ofB.dispatchEvent(new Event('pagehide'));
+    expect(streams[1].readyState).toBe(FakeStream.CLOSED);
+    await pass(100);
+    relay.answer = () => 200;
+    a.type(' from A');
+    await pass(1000);
+    expect(streams).toHaveLength(2);
+
+    ofB.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+    await pass(4000);
+    expect(streams).toHaveLength(3);
+    expect(b.read()).toBe(a.read());
+    expect(a.read()).toContain('from B');
+    expect(a.read()).toContain('from A');
+    expect([seenByA(), a.live.peers.length, b.live.status]).toEqual([['B', 'DM'], 1, 'live']);
+    expect(await settle(b)).toBe('ready');
+  });
+
+  it('says goodbye when the page is left', async () => {
+    const { a, streamB } = await two();
+    expect(a.live.peers).toHaveLength(1);
+    streamB.close();
+    const told: string[] = [];
+    relay.answer = ({ type }) => (told.push(type), 200);
+    window.dispatchEvent(new Event('pagehide'));
+    await pass(500);
+    expect(told.filter((type) => type === 'bye')).toHaveLength(2);
+  });
+
+  it('opens one stream when a page that had lost its own comes back', async () => {
+    const { a, streamA } = await two();
+    streamA.tell('replaced', '{}');
+    window.dispatchEvent(new Event('pagehide'));
+    await pass(20_000);
+    const before = streams.length;
+    // Browsers show the page before they say that it came back
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('focus'));
+    expect(streams).toHaveLength(before);
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+    await pass(4000);
+    // One for each of the two windows
+    expect(streams).toHaveLength(before + 2);
+    expect(a.live.status).toBe('live');
   });
 
   it('stays away once a newer window took its place, until somebody works on it', async () => {

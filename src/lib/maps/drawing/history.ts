@@ -4,11 +4,13 @@
  * like any other, never an older state: the counters go on, so it wins
  * against what it takes back on every device.
  *
- * Two things stay as others left them: a part somebody else changed since,
- * and what is `secret` unless the step itself changed it. Otherwise taking
- * back a move would show what another DM hid meanwhile.
+ * Only the fields the step itself changed go back, and of these only those
+ * that still are as the step left them: whatever somebody changed since
+ * stays. The same goes for `secret`, otherwise taking back a move would show
+ * what another DM hid meanwhile.
  */
-import { removePart, setPart, setSecret, type Drawing, type DrawingEntry } from './merge';
+import { mergedPart } from './fields';
+import { removePart, setPart, setSecret, stable, type Drawing, type DrawingEntry } from './merge';
 import type { DrawingPart } from './parts';
 
 /** The parts of one step before and after it; null where there was none */
@@ -31,8 +33,20 @@ export function noted({ done }: History, before: Drawing, entries: readonly Draw
 const secretsOf = (part: DrawingPart | null): Map<string, boolean> =>
   new Map(part ? [part, ...(part.kind === 'room' ? part.openings : [])].map(({ id, secret }) => [id, secret ?? false]) : []);
 
-/** The part as text without its marks */
-const bare = (part: DrawingPart | null): string => JSON.stringify(part, (key, value: unknown) => (key === 'secret' ? undefined : value));
+/** The part as text without its marks, the doors of a room in any order */
+const bare = (part: DrawingPart): string =>
+  stable(JSON.parse(JSON.stringify(part.kind === 'room' ? { ...part, openings: [...part.openings].sort((a, b) => (a.id < b.id ? -1 : 1)) } : part, (key, value: unknown) => (key === 'secret' ? undefined : value))));
+
+/** The change of a part from `from` to `to`, made to it as it stands; null when others leave nothing of it to do */
+function retraced(drawing: Drawing, { id, writer: last, part: now }: DrawingEntry, from: DrawingPart | null, to: DrawingPart | null, writer: string): DrawingEntry | null {
+  // It was there neither before nor after, or somebody else deleted it or brought it back
+  if (!from) return to && !now && last === writer ? setPart(drawing, to, writer) : null;
+  if (!now) return null;
+  // Places also follow the finished map (places.ts), which is no step
+  if (!to) return bare(now) === bare(from) || (now.kind === 'place' && last === writer) ? removePart(drawing, id, writer) : null;
+  const part = mergedPart(from, to, now, 'theirs');
+  return part && bare(part) !== bare(now) ? setPart(drawing, part, writer) : null;
+}
 
 /** Goes one step back or forward; `entries` are the changes to take over, empty when others changed all of it since */
 export function turned(history: History, way: 'undo' | 'redo', drawing: Drawing, writer: string): { history: History; entries: DrawingEntry[] } | null {
@@ -42,10 +56,7 @@ export function turned(history: History, way: 'undo' | 'redo', drawing: Drawing,
     const now = drawing.get(id);
     if (!now) return [];
     const [from, to] = way === 'undo' ? [after, before] : [before, after];
-    let entry: DrawingEntry | null = null;
-    if (now.writer === writer && bare(from) !== bare(to)) {
-      entry = to ? setPart(drawing, to, writer) : removePart(drawing, id, writer);
-    }
+    let entry = retraced(drawing, now, from, to, writer);
     // Only what the step itself hid or showed, and only while nobody changed it since
     const old = secretsOf(from);
     for (const [of, secret] of secretsOf(to)) {

@@ -13,7 +13,7 @@ import TextField from '../base/TextField';
 import Toggle from '../base/Toggle';
 import WorldPicker from '../world/WorldPicker';
 import type { useWorldGraph } from '../world/useWorldGraph';
-import type { PlanEditor } from './LivePlanText';
+import type { LiveEditor } from '../../lib/realtime/live';
 import '../../i18n/parts/base';
 import '../../i18n/parts/campaignWizard';
 import '../../i18n/parts/codex';
@@ -116,7 +116,7 @@ interface EntryFormProps {
   world: ReturnType<typeof useWorldGraph>;
   create: { campaignId: string; keys: CampaignKeys; identity: Identity };
   userId: string;
-  editors: PlanEditor[];
+  editors: LiveEditor[];
   onCancel: () => void;
   onSave: (payload: PlanEntryPayload, id: string, live: LiveSession | null) => Promise<void>;
 }

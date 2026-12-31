@@ -21,6 +21,7 @@ import { loadMaps, marksOf, type OpenMap } from '../../lib/maps/marksStore';
 import { loadSeenMaps, type SeenMap } from '../../lib/maps/fog/views';
 import { isMapGone, keepScenes, type ListedMap } from '../../lib/maps/overview';
 import { sceneOfMap, type MapScene } from '../../lib/maps/view/scene';
+import type { LiveEditor } from '../../lib/realtime/live';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
@@ -48,6 +49,8 @@ export interface MapsAppProps {
   isDm: boolean;
   /** Characters a map can be shown to (DM roles) */
   records: CampaignCharacterRecord[];
+  /** The DM roles, for those who draw together (DM roles) */
+  editors: readonly LiveEditor[];
   /** Modules whose content the window at a place counts or shows */
   codex: boolean;
   quests: boolean;
@@ -223,7 +226,7 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
         onAdd={() => add(null)}
         drafts={isDm && drawings && drawings.drafts.length > 0 && ((query, none) => <DraftList lang={lang} campaignId={campaignId} drafts={drawings.drafts} onOpen={(id) => show(id, 'draw')} query={query} none={none} onDeleted={() => void reloadDrawings()} />)}
       />
-      {isDm && drawing && <DrawPage key={drawing.id} items={items} lang={lang} access={access} drawing={drawing} graph={world.graph} reloadGraph={world.reload} guard={guard} map={items.find(({ id }) => id === drawing.mapId) ?? null} onClose={() => show(drawing.mapId)} onFinished={finished} />}
+      {isDm && drawing && <DrawPage key={drawing.id} items={items} lang={lang} access={access} drawing={drawing} editors={props.editors} graph={world.graph} reloadGraph={world.reload} guard={guard} map={items.find(({ id }) => id === drawing.mapId) ?? null} onClose={() => show(drawing.mapId)} onFinished={finished} />}
       {item && <OpenMapPage key={item.id} {...props} access={access} item={item} items={items} graph={world.graph} reloadGraph={world.reload} reload={reload} onOpen={show} onAdd={add} drawing={itsDrawing} knowsDrawing={async () => drawings !== null || reloadDrawings()} />}
       {changing?.what === 'edit' && changed && (
         <EditMapDialog

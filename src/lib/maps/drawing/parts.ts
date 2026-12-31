@@ -161,7 +161,7 @@ const isPercent = (value: unknown): value is number => isInt(value, 0, 100);
 /** A mark that is there or absent, never `false` */
 const isFlag = (value: unknown): value is true | undefined => value === undefined || value === true;
 
-function parsePoints(value: unknown, min: number): CellPoint[] | null {
+export function parsePoints(value: unknown, min: number): CellPoint[] | null {
   if (!Array.isArray(value) || value.length < min || value.length > DRAWING_LIMITS.points) return null;
   const points: CellPoint[] = [];
   for (const entry of value) {

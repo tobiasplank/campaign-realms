@@ -32,7 +32,7 @@ interface SharedLoad extends ShareOptions {
 }
 
 /** Writes that change nothing any shared load holds, and are frequent */
-const UNRELATED_WRITES: readonly string[] = ['dashboard', 'messages', 'logs', 'wiki-reads', 'planning-live'];
+const UNRELATED_WRITES: readonly string[] = ['dashboard', 'messages', 'logs', 'wiki-reads', 'planning-live', 'map-drawing-live'];
 
 const loads = new Map<string, SharedLoad>();
 /** Campaigns whose live stream is open */

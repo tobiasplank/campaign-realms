@@ -4,9 +4,10 @@
  * tools at the left, what they can be set to at the right. Loaded only when
  * someone opens it. Phones show the drawing only.
  */
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
+import CollabAvatars from '../../base/CollabAvatars';
 import Dialog from '../../base/Dialog';
 import Icon, { type IconName } from '../../base/Icon';
 import Tabs, { tabPanelProps } from '../../base/Tabs';
@@ -20,6 +21,8 @@ import { DRAWING_LIMITS, type DrawingPart } from '../../../lib/maps/drawing/part
 import { followMap, seenAfter } from '../../../lib/maps/drawing/places';
 import { boundsOf, fullTurn, isThing, moved, type Picked } from '../../../lib/maps/drawing/shapes';
 import { saveMark, type SaveState } from '../../../lib/maps/drawing/saving';
+import type { LiveEditor } from '../../../lib/realtime/live';
+import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
 import type { WorldGraph } from '../../../lib/world';
@@ -56,6 +59,8 @@ interface DrawPageProps {
   lang: Locale;
   access: MapAccess;
   drawing: OpenableDrawing;
+  /** The DM roles, for their pictures */
+  editors: readonly LiveEditor[];
   graph: WorldGraph | null;
   reloadGraph: () => Promise<void>;
   /** Set while something is not stored: asks before leaving, for the browser's way back */
@@ -90,6 +95,8 @@ export default function DrawPage(props: DrawPageProps) {
   );
 }
 
+/** How long the others are out of sight before it says so */
+const APART_AFTER_MS = 5000;
 /** Cells between a thing and its copy */
 const COPY_BESIDE = 0.5;
 /** Degrees the key R turns by */
@@ -111,27 +118,78 @@ function SavedMark({ lang, saved, begun }: { lang: Locale; saved: SaveState; beg
   );
 }
 
-function Editor({ items, lang, access, drawing: source, map, onFinished, graph, reloadGraph, guard, onClose, open: opened }: DrawPageProps & { open: Parameters<typeof useDrawing>[1] }) {
+/** After a change in the panel, so that a slider being pulled isn't taken away between two steps */
+const SETTING_MS = 1000;
+/** After a key in a name or text. Whoever leaves it half typed doesn't keep others out for long; what is typed is stored when somebody takes the part. */
+const TYPING_MS = 20_000;
+
+/** The part that is being changed right now in the panel; `workOn` says so for a while */
+function useWorking(): [string | null, (id: string | null, ms: number) => void] {
+  const [id, setId] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const workOn = useCallback((next: string | null, ms: number) => {
+    setId(next);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setId(null), ms);
+  }, []);
+  return [id, workOn];
+}
+
+function Editor({ items, lang, access, drawing: source, editors, map, onFinished, graph, reloadGraph, guard, onClose, open: opened }: DrawPageProps & { open: Parameters<typeof useDrawing>[2] }) {
   const t = getTranslations(lang).mapDrawing;
   const wide = useWide();
   const root = useRef<HTMLDivElement>(null);
   const hand = useRef<Hand | null>(null);
   const look = useRef<((point: CellPoint) => void) | null>(null);
-  const drawing = useDrawing(access.campaignId, opened);
+  const nameOf = (userId: string) => editors.find(({ id }) => id === userId)?.name || t.together.someone;
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const [typing, setTyping] = useState(false);
+  const drawing = useDrawing(access, source.id, opened, {
+    onLost: (id, userId) => {
+      // What was typed counts, what was being pulled jumps back; nothing to talk about when it only was picked
+      if (typing || hand.current?.begun()) showToast(formatMessage(t.together.lost, { name: nameOf(userId) }), 'info');
+      endTyping();
+      hand.current?.cancel();
+      setPicked((before) => (before?.id === id ? null : before));
+    },
+    onBusy: (userId) => showToast(formatMessage(t.together.notBack, { name: nameOf(userId) }), 'info'),
+  });
   const { saved, settings } = drawing;
   const title = map?.title ?? settings.title;
   const [tool, setTool] = useState<ToolName>(() => (settings.cell && (settings.cell.unit === 'mi' || settings.cell.value > ROOMS_UP_TO_FEET) ? 'ground' : 'room'));
   const [dialog, setDialog] = useState<'settings' | 'finish' | 'leave' | null>(null);
   const [chosen, setOptions] = useState(FIRST_OPTIONS);
-  const [picked, setPicked] = useState<Picked | null>(null);
   const [open, setOpen] = useState(true);
   const [halfDrawn, setHalfDrawn] = useState(false);
-  const [typing, setTyping] = useState(false);
   const begun = halfDrawn || typing;
   // Without a grid there is nothing to align to
   const options = useMemo(() => ({ ...chosen, snap: chosen.snap && settings.grid !== null }), [chosen, settings.grid]);
   const size = useMemo(() => ({ width: settings.width * CELL, height: settings.height * CELL }), [settings.width, settings.height]);
   const stopped = saved.problem === 'stopped';
+  const { peers, broken, hold, busy, finishing } = drawing.together;
+  const taken = useMemo(() => new Map(peers.flatMap(({ holds, userId, busy }) => (holds ? [[holds, { userId, name: editors.find(({ id }) => id === userId)?.name || t.together.someone, busy }] as const] : []))), [peers, editors, t]);
+  /** They have most likely received what isn't stored yet and store it themselves */
+  const withOthers = peers.length > 0 && !broken;
+  const finisher = peers.find((peer) => peer.finishing) ?? null;
+  const held = picked?.id ?? null;
+  const [working, workOn] = useWorking();
+  useEffect(() => {
+    hold(held);
+    busy(held !== null && working === held);
+  }, [hold, busy, held, working]);
+  // Picked before it was known that somebody else is changing it
+  useEffect(() => {
+    if (!picked || !taken.get(picked.id)?.busy) return;
+    endTyping();
+    setPicked(null);
+  }, [picked, taken]);
+  const onTyping = useCallback((on: boolean) => {
+    setTyping(on);
+    if (on) workOn(held, TYPING_MS);
+  }, [held, workOn]);
+  // A short break of the line is nothing to talk about, and a problem with saving says more
+  const apart = useDelayedFlag(broken && editors.length > 1 && !saved.problem, APART_AFTER_MS);
   useEffect(() => root.current?.querySelector<HTMLElement>('[data-map-back]')?.focus({ preventScroll: true }), []);
 
   // Places a DM has put, moved or taken off on the finished map
@@ -251,7 +309,17 @@ function Editor({ items, lang, access, drawing: source, map, onFinished, graph, 
     requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('[data-draw-finish]')?.focus({ preventScroll: true }));
   };
   const fields = (
-    <DrawPanel lang={lang} tool={tool} options={options} onOptions={changeOptions} settings={settings} drawing={drawing} picked={picked} world={{ access, graph, reloadGraph }} onRemove={remove} onCopy={copy} onChange={(part) => change([part])} onTyping={setTyping} onHide={(of, on) => picked && !drawing.hide(picked.id, of, on) && showToast(t.page.full, 'danger')} />
+    <DrawPanel lang={lang} tool={tool} options={options} onOptions={changeOptions} settings={settings} drawing={drawing} picked={picked} world={{ access, graph, reloadGraph }} onRemove={remove} onCopy={copy} onChange={(part) => {
+        workOn(part.id, SETTING_MS);
+        change([part]);
+      }}
+      onTyping={onTyping}
+      onHide={(of, on) => {
+        if (!picked) return;
+        workOn(picked.id, SETTING_MS);
+        if (!drawing.hide(picked.id, of, on)) showToast(t.page.full, 'danger');
+      }}
+    />
   );
   return (
     <>
@@ -260,7 +328,12 @@ function Editor({ items, lang, access, drawing: source, map, onFinished, graph, 
         covered={dialog === 'finish'}
         back={{ label: t.page.back, run: () => void leave() }}
         title={title}
-        line={<SavedMark lang={lang} saved={saved} begun={begun} />}
+        line={
+          <>
+            {peers.length > 0 && <CollabAvatars people={peers.map(({ userId }) => userId)} editors={editors} label={t.together.drawing} someone={t.together.someone} />}
+            <SavedMark lang={lang} saved={saved} begun={begun || peers.some((peer) => peer.busy)} />
+          </>
+        }
         phoneLine={t.page.small}
         tools={
           wide && (
@@ -320,7 +393,9 @@ function Editor({ items, lang, access, drawing: source, map, onFinished, graph, 
             tool={wide && !stopped ? tool : null}
             options={options}
             picked={picked}
-            onPicked={setPicked}
+            taken={taken}
+            together={drawing.together}
+            onPicked={(found) => setPicked(found && taken.get(found.id)?.busy ? null : found)}
             onDone={(changed, removed) => {
               change(changed, removed);
               // Every place stands on the map once, so the next one is chosen anew
@@ -332,9 +407,11 @@ function Editor({ items, lang, access, drawing: source, map, onFinished, graph, 
             hand={hand}
             look={look}
           />
-          {(saved.problem || saved.room === 'tight') && (
+          {(saved.problem || saved.room === 'tight' || apart || finisher) && (
             <div className="realm-map__notes">
-              <Alert tone={saved.problem && saved.problem !== 'waiting' ? 'danger' : 'warning'}>{t.saving[saved.problem ?? 'tight']}</Alert>
+              {(saved.problem || saved.room === 'tight') && <Alert tone={saved.problem && saved.problem !== 'waiting' ? 'danger' : 'warning'}>{t.saving[saved.problem ?? 'tight']}</Alert>}
+              {finisher && dialog !== 'finish' && <Alert>{formatMessage(t.together.finishing, { name: nameOf(finisher.userId) })}</Alert>}
+              {apart && <Alert tone="warning">{t.together.apart}</Alert>}
             </div>
           )}
         </div>
@@ -365,6 +442,8 @@ function Editor({ items, lang, access, drawing: source, map, onFinished, graph, 
           settings={settings}
           marks={onMap}
           title={title}
+          finisher={finisher && nameOf(finisher.userId)}
+          onBusy={finishing}
           onClose={closeFinish}
           onShow={(part) => {
             const { left, right, top, bottom } = boundsOf(part);
@@ -385,7 +464,7 @@ function Editor({ items, lang, access, drawing: source, map, onFinished, graph, 
           footer={
             <>
               <Button variant="danger" className="mr-auto" onClick={onClose}>
-                {t.saving.leave}
+                {withOthers ? t.saving.leaveAnyway : t.saving.leave}
               </Button>
               <Button variant="primary" onClick={() => setDialog(null)}>
                 {t.saving.stay}
@@ -393,7 +472,7 @@ function Editor({ items, lang, access, drawing: source, map, onFinished, graph, 
             </>
           }
         >
-          <p className="text-sm text-fg">{t.saving.leaveText}</p>
+          <p className="text-sm text-fg">{withOthers ? t.saving.leaveWithOthers : t.saving.leaveText}</p>
         </Dialog>
       )}
     </>

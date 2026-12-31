@@ -28,6 +28,17 @@ export const texts = {
       leaveText: "Deine letzten Änderungen konnten nicht gespeichert werden. Wenn du jetzt gehst, sind sie verloren.",
       stay: "Weiter zeichnen",
       leave: "Ohne Speichern gehen",
+      leaveWithOthers: "Deine letzten Änderungen konnten noch nicht gespeichert werden. Wer gerade mitzeichnet, hat sie meistens schon bekommen, dann bleiben sie erhalten. Sicher ist es erst, wenn oben „Gespeichert“ steht.",
+      leaveAnyway: "Trotzdem gehen",
+    },
+    together: {
+      drawing: "{name} zeichnet mit",
+      someone: "Ein anderer DM",
+      apart: "Du siehst die anderen gerade nicht. Was du zeichnest, bleibt erhalten.",
+      busy: "{name} ändert das gerade",
+      lost: "{name} ändert jetzt das Teil, das du ausgewählt hattest.",
+      notBack: "{name} ändert dieses Teil gerade. Versuch es gleich noch einmal.",
+      finishing: '{name} stellt die Karte gerade fertig. Was du jetzt noch zeichnest, kommt erst beim nächsten „Fertig“ auf die Karte.',
     },
     setUp: {
       title: "Neue Karte",
@@ -243,7 +254,7 @@ export const texts = {
       cursor: "Spalte {x}, Zeile {y}",
       set: "Gezeichnet",
       hiddenPlace: "Verborgen:",
-      materialMissing: "Einige Materialien konnten nicht geladen werden. Lade die Seite neu, um sie zu sehen.",
+      materialMissing: "Einige Materialien konnten nicht geladen werden. Wir versuchen es von selbst weiter.",
     },
     objects: {
       "bench-table@1": "Tisch mit Bänken",

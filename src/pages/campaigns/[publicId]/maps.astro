@@ -23,8 +23,9 @@ const { campaign, locale, publicId, role } = page;
 const modules = page.workspace.modules || DEFAULT_CAMPAIGN_MODULES;
 if (!modules.battlemaps) return Astro.redirect(campaignPath(publicId));
 const isDm = isCampaignDm(role);
-// DM roles choose characters who see a map
-const loaded = await partRead(async () => (isDm ? (await loadCampaignPlayers(page.supabase, campaign.id)).records : []));
+// DM roles choose characters who see a map, and see who draws with them
+const loaded = await partRead(async () => (isDm ? await loadCampaignPlayers(page.supabase, campaign.id) : { records: [], members: [] }));
+const editors = (loaded?.value.members ?? []).filter((member) => isCampaignDm(member.role)).map(({ id, name, avatarUrl }) => ({ id, name, avatarUrl }));
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('maps.page.pageTitle')} current="maps" width="wide">
@@ -34,6 +35,6 @@ const loaded = await partRead(async () => (isDm ? (await loadCampaignPlayers(pag
       <div slot="actions" class="realm-maps-head" data-head-actions />
     </ModuleHeader>
     {!loaded && <Unread players title={t('unread.players')} />}
-    <MapsApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} publicId={publicId} isDm={isDm} records={loaded?.value ?? []} codex={modules.codex} quests={modules.quests} shops={modules.shops} />
+    <MapsApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} publicId={publicId} isDm={isDm} records={loaded?.value.records ?? []} editors={editors} codex={modules.codex} quests={modules.quests} shops={modules.shops} />
   </div>
 </CampaignAreaLayout>

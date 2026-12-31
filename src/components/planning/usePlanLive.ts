@@ -1,7 +1,7 @@
 /**
  * Live co-editing session of one planning entry (phase R): a Yjs document
  * and awareness, kept in step with the other DM roles editing the same
- * entry through sealed packets (src/lib/planning/live.ts) over
+ * entry through sealed packets (src/lib/realtime/live.ts) over
  * `/api/campaigns/<id>/planning-live`.
  *
  * Joining: the editor says `hello` with its state vector; editors already
@@ -24,7 +24,9 @@ import type { CampaignKeys } from '../../lib/campaign/keys';
 import { presences, reaches, stateOf, type LivePresence, type LiveReach } from '../../lib/planning/livePresence';
 import type { LiveSession } from '../../lib/planning/liveSave';
 import { createOutbox, postedAs, type Posted } from '../../lib/planning/liveOutbox';
-import { deriveLiveKey, newLiveSession, openLive, parseRelayedPacket, sealLive, type LivePacket, type LiveType } from '../../lib/planning/live';
+import { planLive } from '../../lib/planning/live';
+import { newLiveSession, parseRelayedPacket, type LivePacket, type LiveType } from '../../lib/realtime/live';
+import { onPageKept } from '../../lib/realtime/pageCache';
 
 /** How long a joiner waits for a `sync` before it seeds the document */
 const SYNC_WAIT_MS = 700;
@@ -110,6 +112,8 @@ export function usePlanLive({ campaignId, entryId, revision, keys, user }: Optio
     }
     let closed = false;
     let left = false;
+    /** What the others saw of this editor when the page was left; it comes back with the page */
+    let shown: Record<string, unknown> | null = null;
     let decided = false;
     const session = newLiveSession();
     const seen = new Map<string, { userId: string; at: number }>();
@@ -190,7 +194,7 @@ export function usePlanLive({ campaignId, entryId, revision, keys, user }: Optio
       return postedAs(response.status);
     };
     const outbox = createOutbox({
-      post: async (type, bytes) => (key ? post(await sealLive(key, entryId, type, session, dm.version, bytes)) : 'refused'),
+      post: async (type, bytes) => (key ? post(await planLive.seal(key, entryId, type, session, dm.version, bytes)) : 'refused'),
       question: () => Y.encodeStateVector(doc),
       whole: () => (decided ? Y.encodeStateAsUpdate(doc) : null),
       presence: () => encodeAwarenessUpdate(awareness, [doc.clientID]),
@@ -264,7 +268,7 @@ export function usePlanLive({ campaignId, entryId, revision, keys, user }: Optio
         return;
       }
       if (packet.v !== dm.version) return;
-      const bytes = await openLive(key, packet);
+      const bytes = await planLive.open(key, packet);
       if (!bytes || closed) return;
       const known = seen.has(packet.session);
       seen.set(packet.session, { userId: packet.from, at: Date.now() });
@@ -304,7 +308,7 @@ export function usePlanLive({ campaignId, entryId, revision, keys, user }: Optio
       }
     };
 
-    const prune = window.setInterval(() => {
+    const prune = () => {
       const now = Date.now();
       let changed = false;
       for (const [peerSession, peer] of seen) {
@@ -314,7 +318,8 @@ export function usePlanLive({ campaignId, entryId, revision, keys, user }: Optio
         }
       }
       if (changed) publishPeers();
-    }, 10_000);
+    };
+    const pruning = window.setInterval(prune, 10_000);
 
     /** The browser won't open this stream again by itself */
     const rest = () => {
@@ -357,22 +362,22 @@ export function usePlanLive({ campaignId, entryId, revision, keys, user }: Optio
         showStatus();
       });
     };
-    /** Somebody works on this page: it may listen again */
+    /** Somebody works on this page: it may listen again. A page that comes back is seen before `back` runs, which connects by itself */
     const wake = () => {
-      if (!closed && asleep && Date.now() - openedAt >= WAKE_MS) connect();
+      if (!closed && !left && asleep && Date.now() - openedAt >= WAKE_MS) connect();
     };
     const onVisible = () => {
       if (document.visibilityState === 'visible') wake();
     };
 
     void (async () => {
-      key = await deriveLiveKey(dm.key, campaignId, entryId);
+      key = await planLive.deriveKey(dm.key, campaignId, entryId);
       if (closed) return;
       doc.on('update', onDocUpdate);
       awareness.on('update', onAwarenessUpdate);
       window.addEventListener('focus', wake);
       document.addEventListener('visibilitychange', onVisible);
-      connect();
+      if (!left) connect();
     })().catch(() => {
       setStatus('offline');
       decide('seed');
@@ -402,49 +407,50 @@ export function usePlanLive({ campaignId, entryId, revision, keys, user }: Optio
       },
     };
 
-    /** Who we were for the others before the page was left */
-    let before: ReturnType<typeof awareness.getLocalState> = null;
     const leave = () => {
       if (left) return;
       left = true;
       flush();
-      before = awareness.getLocalState();
+      shown = awareness.getLocalState();
       removeAwarenessStates(awareness, [doc.clientID], 'local');
       if (awarenessTimer !== undefined) {
         window.clearTimeout(awarenessTimer);
         sendAwareness();
       }
       const bye: LivePacket = { entry: entryId.toLowerCase(), type: 'bye', session, v: dm.version, iv: '', data: '' };
-      void outbox.idle().then(() => post(bye, true)).catch(() => undefined);
+      // Not after the page came back: it would take this editor away from the others again
+      void outbox.idle().then(() => (left ? post(bye, true) : undefined)).catch(() => undefined);
     };
-    // The browser may keep a page that was left; without HTTP/2 its stream would take one of six connections to us
-    const onHide = () => {
-      leave();
-      connected = false;
-      source?.close();
-    };
-    const onShow = () => {
-      if (closed || !left) return;
-      left = false;
-      if (before) awareness.setLocalState(before);
-      if (key) connect();
-    };
-    window.addEventListener('pagehide', onHide);
-    window.addEventListener('pageshow', onShow);
+    const stopWatching = onPageKept({
+      away: () => {
+        leave();
+        connected = false;
+        source?.close();
+        source = null;
+      },
+      // The text is still here; what the others wrote meanwhile they send once the stream is open
+      back: () => {
+        left = false;
+        prune();
+        if (shown) awareness.setLocalState(shown);
+        if (closed || !key) return;
+        connect();
+        showStatus();
+      },
+    });
 
     return () => {
       leave();
       closed = true;
       outbox.stop();
       sessionRef.current = alone;
-      window.removeEventListener('pagehide', onHide);
-      window.removeEventListener('pageshow', onShow);
+      stopWatching();
       window.removeEventListener('focus', wake);
       document.removeEventListener('visibilitychange', onVisible);
       window.clearTimeout(syncTimer);
       window.clearTimeout(askTimer);
       window.clearTimeout(flushTimer);
-      window.clearInterval(prune);
+      window.clearInterval(pruning);
       doc.off('update', onDocUpdate);
       awareness.off('update', onAwarenessUpdate);
       source?.close();
