@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { levelUpChanges } from '../advancement.ts';
 import { resolveBuild } from '../choices.ts';
 import { deriveCharacterSheet } from '../derive.ts';
-import { restSwapSlots } from '../restChoices.ts';
+import { restSwapSlots, withRestChoices } from '../restChoices.ts';
+import { blockingSource, takenOptions } from '../sources.ts';
 import { copyCost, copySpell, spellbookClasses } from '../spellbook.ts';
 import { validateCharacterBuild } from '../validate.ts';
 import { makeBuild, ref, srd } from './fixtures.ts';
@@ -76,6 +77,30 @@ describe('copying spells into the spellbook', () => {
     expect(resolved.slots.find((slot) => slot.id === 'class.spells')?.options).toContain(spell('invisibility'));
     expect(deriveCharacterSheet(copied!, srd).spellcasting?.spellbook).toContain(spell('invisibility'));
     expect(validateCharacterBuild(copied!, srd).filter((issue) => issue.path.startsWith('class.spellbook'))).toEqual([]);
+  });
+
+  it('does not offer a copied spell again for the picks of a new level', () => {
+    const copied = copySpell(base, srd, 'class', spell('invisibility'))!;
+    const resolved = resolveBuild({ ...copied, level: 4 }, srd);
+    const taken = takenOptions(resolved, srd);
+    const slot = (id: string) => resolved.slots.find((entry) => entry.id === id)!;
+    expect(blockingSource(taken, slot('class.spellbook'), spell('invisibility'))).toEqual({ kind: 'slot', slotId: 'class.spellbook.copied' });
+    expect(blockingSource(taken, slot('class.spellbook'), spell('fly'))).toBeNull();
+    // The copy may be prepared like every spell of the book
+    expect(blockingSource(taken, slot('class.spells'), spell('invisibility'))).toBeNull();
+  });
+
+  it('keeps a spell in the book that is no longer prepared, and prepares a new one from it', () => {
+    const copied = copySpell({ ...base, choices: { ...base.choices, 'class.spells': book } }, srd, 'class', spell('invisibility'))!;
+    const effective = withRestChoices(copied, { 'class.spells': [...book.slice(1), spell('invisibility')] }, srd);
+    const { spellcasting } = deriveCharacterSheet(effective, srd);
+    expect(spellcasting?.preparedList).toEqual([...book.slice(1), spell('invisibility')]);
+    expect(spellcasting?.spellbook).toEqual([...base.choices['class.spellbook'], spell('invisibility')]);
+    // A new level: its two spells join the book, the one prepared with it is prepared at once
+    const leveled = { ...copied, level: 4, choices: { ...copied.choices, 'class.spellbook': [...copied.choices['class.spellbook'], spell('scorching-ray'), spell('knock')], 'class.spells': [...book, spell('knock')] } };
+    const next = deriveCharacterSheet(withRestChoices(leveled, { 'class.spells': [...book.slice(1), spell('invisibility')] }, srd), srd).spellcasting;
+    expect(next?.preparedList).toEqual([...book.slice(1), spell('invisibility'), spell('knock')]);
+    expect(next?.spellbook).toHaveLength(13);
   });
 
   it('refuses spells already in the book, of other lists or of levels without slots', () => {

@@ -11,7 +11,6 @@ describe('rest choices in the play state', () => {
     expect(state.restChoices).toEqual({ 'class.spells': [bless, bolt] });
     expect(setRestChoice(state, 'class.spells', [bolt]).restChoices).toEqual({ 'class.spells': [bolt] });
     expect(setRestChoice(state, 'class.spells', null)).not.toHaveProperty('restChoices');
-    expect(resetRestChoices(state)).not.toHaveProperty('restChoices');
   });
 
   it('deduplicates picks and refuses malformed ids', () => {
@@ -57,5 +56,14 @@ describe('choices that wait after a rest', () => {
 
   it('are parsed strictly', () => {
     for (const restWindow of [null, 'long', {}, { rest: 'day' }, { rest: 'long', until: 1 }, { rest: 'long', before: {} }]) expect(read({ ...emptyPlayState(), restWindow })).toBeNull();
+  });
+});
+
+describe('taking back the choices of a rest', () => {
+  it('goes back to before this rest and leaves the slots it did not offer alone', () => {
+    const earlier = setRestChoice(setRestChoice(emptyPlayState(), 'class.spells', ['srd:spell:a', 'srd:spell:b']), 'class.feature.weapon-mastery.weapons', ['srd:item:mace']);
+    const changed = setRestChoice(earlier, 'class.spells', ['srd:spell:a', 'srd:spell:c']);
+    expect(resetRestChoices(changed, [['class.spells', ['srd:spell:a', 'srd:spell:b']]])).toEqual(earlier);
+    expect(resetRestChoices(changed, [['class.spells', null]]).restChoices).toEqual({ 'class.feature.weapon-mastery.weapons': ['srd:item:mace'] });
   });
 });

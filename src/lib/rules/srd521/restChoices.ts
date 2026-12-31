@@ -124,8 +124,10 @@ export const preparedSpellSlots = (resolved: ResolvedBuild, content: RulesConten
 /**
  * The build with the overrides from the play state applied. Only slots the
  * rules let change after a Long Rest take an override, and only options of
- * the slot. Picks the override lacks (the slot grew with a new level) are
- * filled from the build, so a level up never leaves the slot short.
+ * the slot. When the build has more picks than the override (a new level
+ * brought one), the newest picks of the build join it, so a level up never
+ * leaves the slot short; places the build leaves free too stay free, or a
+ * spell put back would return at once.
  */
 export function withRestChoices(build: CharacterBuild, overrides: Readonly<Record<string, readonly string[]>> | undefined, content: RulesContent): CharacterBuild {
   if (!overrides || Object.keys(overrides).length === 0) return build;
@@ -135,9 +137,10 @@ export function withRestChoices(build: CharacterBuild, overrides: Readonly<Recor
   for (const { slot } of restSwapSlots(resolved, content)) {
     const override = overrides[slot.id];
     if (!override) continue;
-    const valid = override.filter((value) => slot.options?.includes(value));
+    const valid = [...new Set(override)].filter((value) => slot.options?.includes(value));
     const own = slot.source === 'species' ? [] : (resolved.picks.get(slot.id) ?? []);
-    const merged = [...new Set([...valid, ...own])].slice(0, slot.count);
+    const missing = Math.min(own.length, slot.count) - valid.length;
+    const merged = [...valid, ...(missing > 0 ? own.filter((value) => !valid.includes(value)).slice(-missing) : [])].slice(0, slot.count);
     if (merged.length === 0) continue;
     choices[slot.id] = merged;
     changed = true;
@@ -145,8 +148,13 @@ export function withRestChoices(build: CharacterBuild, overrides: Readonly<Recor
   return changed ? { ...build, choices } : build;
 }
 
-/** Picks of `after` that `before` didn't have: the changes one Long Rest made */
-export const restChanges = (before: readonly string[], after: readonly string[]): number => after.filter((value) => !before.includes(value)).length;
+/**
+ * Picks of `after` that `before` didn't have: the changes one Long Rest made.
+ * The first ones fill the places that were free before (`count` places in
+ * all), which replaces nothing.
+ */
+export const restChanges = (before: readonly string[], after: readonly string[], count = before.length): number =>
+  Math.max(0, after.filter((value) => !before.includes(value)).length - Math.max(0, count - before.length));
 
 /**
  * The picks to store while a slot is short: a place left free keeps one of

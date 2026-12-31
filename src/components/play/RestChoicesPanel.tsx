@@ -66,7 +66,7 @@ export default function RestChoicesPanel({ rest, since, build, state, onChange, 
   const setPicks = (swap: RestSwap, picks: string[]) => {
     const id = swap.slot.id;
     const before = start.get(id) ?? [];
-    if (swap.limit !== null && restChanges(before, picks) > swap.limit) return;
+    if (swap.limit !== null && restChanges(before, picks, swap.slot.count) > swap.limit) return;
     const own = basePicks.get(id) ?? [];
     const count = Math.min(swap.slot.count, Math.max(own.length, swap.picks.length));
     const complete = picks.length >= count;
@@ -80,11 +80,12 @@ export default function RestChoicesPanel({ rest, since, build, state, onChange, 
     onChange(setRestChoice(state, id, restOverride(own, stored)));
   };
 
-  const changed = state.restChoices !== undefined;
+  // Only what this rest changed can be taken back here: choices of earlier rests, and those of the other kind of rest, stay
+  const changed = swaps.some((swap) => draftOf(swap) !== null || restOverride(start.get(swap.slot.id) ?? [], swap.picks) !== null);
   const [open, setOpen] = useState<string | null>(swaps.length === 1 ? swaps[0].slot.id : null);
   const reset = () => {
     setDrafts(new Map());
-    onChange(resetRestChoices(state));
+    onChange(resetRestChoices(state, swaps.map(({ slot }) => [slot.id, restOverride(basePicks.get(slot.id) ?? [], start.get(slot.id) ?? [])] as const)));
     showToast(t.resetDone);
   };
   const close = () => {
@@ -102,7 +103,7 @@ export default function RestChoicesPanel({ rest, since, build, state, onChange, 
         const title = labels.slotTitle(slot);
         const names = picks.map((value) => labels.pick(slot, value, resolved));
         const before = start.get(slot.id) ?? [];
-        const used = restChanges(before, picks);
+        const used = restChanges(before, picks, slot.count);
         const atLimit = limit !== null && used >= limit;
         // At the limit only the picks from before the rest can come back
         const locked = new Map((slot.options ?? []).filter((value) => atLimit && !picks.includes(value) && !before.includes(value)).map((value) => [value, t.limitReached] as const));

@@ -66,9 +66,9 @@ import { GainRows, ValueRows } from './GainList';
 import { newGains, valueChanges } from './gains';
 import HitPointsStep from './HitPointsStep';
 import LevelStep from './LevelStep';
-import { fitPlan, levelsOf, loadStoredData, storageKey, type LevelUpData } from './plan';
+import { fitPlan, levelsOf, loadStoredData, storageKey, swapIncomplete, swapSlotsOf, type LevelUpData } from './plan';
 import { levelUpSaving } from './saving';
-import SwapStep, { swapIncomplete, swapSlotsOf } from './SwapStep';
+import SwapStep from './SwapStep';
 import { strokesOf } from './strokes';
 import type LevelUpDoneView from './LevelUpDone';
 import type { CharacterStanding } from '../../../lib/campaign/advancements';
@@ -275,7 +275,7 @@ function Editor({
       key: 'swap',
       label: t.steps.swap,
       noSearch: true,
-      validate: ({ plan }) => (swapIncomplete(plan) ? t.validation.swapIncomplete : null),
+      validate: ({ plan }) => (swapIncomplete(levels, plan) ? t.validation.swapIncomplete : null),
       render: () => <SwapStep levels={levels} plan={data.plan} onChange={setPlan} content={content} labels={labels} dictionary={dictionary} />,
     });
   }

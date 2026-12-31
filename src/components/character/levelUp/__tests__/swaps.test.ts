@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import type { LevelUpPlan } from '../../../../lib/rules/srd521/advancement';
+import { fighterBuild, ref, srd } from '../../../../lib/rules/srd521/__tests__/fixtures';
+import type { CharacterBuild } from '../../../../lib/rules/srd521/types';
+import { levelsOf, sharedSwap, swapIncomplete, swapSlotsOf, withSwap } from '../plan';
+
+const spell = (slug: string) => ref('spell', slug);
+const cleric = ref('class', 'cleric');
+const FEAT = 'species.trait.versatile.feat.magic-initiate';
+
+/** A cleric whose species feat is Magic Initiate: own cantrips, and two cantrips and a spell that share one replacement per level */
+const base: CharacterBuild = {
+  ...fighterBuild(),
+  class: cleric,
+  level: 1,
+  choices: {
+    'class.cantrips': ['light', 'guidance', 'sacred-flame'].map(spell),
+    'species.trait.versatile.feat': [ref('feat', 'magic-initiate')],
+    [`${FEAT}.variant`]: ['wizard'],
+    [`${FEAT}.ability`]: ['int'],
+    [`${FEAT}.cantrips`]: ['fire-bolt', 'mage-hand'].map(spell),
+    [`${FEAT}.spell`]: [spell('shield')],
+  },
+};
+const start = (count: number): LevelUpPlan => ({ classes: Array.from({ length: count }, () => cleric), hitPoints: Array.from({ length: count }, () => 'fixed' as const), choices: {} });
+const slotsAt = (plan: LevelUpPlan, level: number) => swapSlotsOf(levelsOf(base, { count: plan.classes.length, plan }, srd)[level], plan);
+const picksOf = (plan: LevelUpPlan) => levelsOf(base, { count: plan.classes.length, plan }, srd).at(-1)!.after.choices;
+
+describe('replacing picks in the level-up step', () => {
+  const cantrip = { remove: spell('fire-bolt'), add: spell('ray-of-frost') };
+
+  it('keeps the replacement of one choice when another one keeps everything', () => {
+    const slots = slotsAt(start(1), 0);
+    expect(slots.map(({ slot }) => slot.id)).toEqual(expect.arrayContaining(['class.cantrips', `${FEAT}.cantrips`, `${FEAT}.spell`]));
+    const swapped = withSwap(start(1), slots, 0, `${FEAT}.cantrips`, cantrip);
+    for (const { slot } of slots.filter((entry) => entry.slot.id !== `${FEAT}.cantrips`)) expect(withSwap(swapped, slots, 0, slot.id, null)).toEqual(swapped);
+    expect(picksOf(swapped)[`${FEAT}.cantrips`]).toEqual([spell('ray-of-frost'), spell('mage-hand')]);
+    expect(withSwap(swapped, slots, 0, `${FEAT}.cantrips`, null).swaps).toEqual([]);
+  });
+
+  it('never trades the one replacement of a group away, and says who has it', () => {
+    const slots = slotsAt(start(1), 0);
+    const swapped = withSwap(start(1), slots, 0, `${FEAT}.cantrips`, cantrip);
+    expect(withSwap(swapped, slots, 0, `${FEAT}.spell`, { remove: spell('shield'), add: '' })).toBe(swapped);
+    expect(sharedSwap(swapped, slots, 0, `${FEAT}.spell`)).toMatchObject({ slot: `${FEAT}.cantrips`, ...cantrip });
+    expect(sharedSwap(swapped, slots, 0, `${FEAT}.cantrips`)).toBeNull();
+    // The class's own cantrips have a replacement of their own
+    expect(sharedSwap(swapped, slots, 0, 'class.cantrips')).toBeNull();
+    const both = withSwap(swapped, slots, 0, 'class.cantrips', { remove: spell('light'), add: spell('mending') });
+    expect(both.swaps).toHaveLength(2);
+    expect(picksOf(both)['class.cantrips']).toContain(spell('mending'));
+  });
+
+  it('lets a later level go on from what an earlier one changed', () => {
+    const slots = slotsAt(start(2), 0);
+    const own = (plan: LevelUpPlan, level: number, remove: string, add: string) => withSwap(plan, slots, level, 'class.cantrips', { remove: spell(remove), add: add && spell(add) });
+    const chain = own(own(start(2), 0, 'light', 'mending'), 1, 'mending', 'thaumaturgy');
+    expect(picksOf(own(chain, 0, 'light', 'resistance'))['class.cantrips']).toEqual(['thaumaturgy', 'guidance', 'sacred-flame'].map(spell));
+    expect(picksOf(withSwap(chain, slots, 0, 'class.cantrips', null))['class.cantrips']).toEqual(['thaumaturgy', 'guidance', 'sacred-flame'].map(spell));
+    // A new pick on the way there
+    expect(picksOf(own(own(chain, 0, 'light', ''), 0, 'light', 'resistance'))['class.cantrips']).toEqual(['thaumaturgy', 'guidance', 'sacred-flame'].map(spell));
+  });
+
+  it('waits for a replacement only where the step asks for it', () => {
+    const plan = withSwap(start(1), slotsAt(start(1), 0), 0, 'class.cantrips', { remove: spell('light'), add: '' });
+    const waits = (value: LevelUpPlan) => swapIncomplete(levelsOf(base, { count: 1, plan: value }, srd), value);
+    expect(waits(plan)).toBe(true);
+    // The level went to another class, which replaces no cleric cantrip
+    expect(waits({ ...plan, classes: [ref('class', 'fighter')] })).toBe(false);
+  });
+});
