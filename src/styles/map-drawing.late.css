@@ -250,7 +250,8 @@
     background: linear-gradient(var(--realm-ground) 72%, transparent);
   }
 
-  .realm-workspace:has(.realm-draw) [data-live]:has(.realm-live) {
+  /* Stronger than the rule of every map (maps.late.css): which of the two files comes last is chance */
+  .realm-workspace:has(.realm-map-page .realm-draw) [data-live]:has(.realm-live) {
     top: calc(6.75rem + var(--realm-map-top, 0px));
   }
 
