@@ -15,6 +15,7 @@ import type { Identity } from '../crypto/identity';
 import { ContentRequestError, fetchContentOutline, type ContentOutline } from '../campaignContent/client';
 import { contentVisibility, openWorldNodes, type WorldNode } from './index';
 import { isScattered, storeWorldNode } from './saving';
+import { ownWritesDone } from './ownWrites';
 import { digestOf, settledStates } from './settled';
 import { LINK_FIELDS, NO_LINKS, sameLinks, splitLinks, stillNamed, type OnHiding, type SplitLinks, type VisibilityOf } from './links';
 
@@ -55,6 +56,7 @@ export interface LinksRun {
 /** DM roles: the whole run */
 export async function reconcileWorldLinks(campaignId: string, keys: CampaignKeys, identity: Identity, onHiding?: OnHiding): Promise<LinksRun> {
   const run: LinksRun = { stored: 0, failed: [] };
+  await ownWritesDone();
   for (let left = TRIES; left > 0; left--) {
     let next: LinksRun;
     try {

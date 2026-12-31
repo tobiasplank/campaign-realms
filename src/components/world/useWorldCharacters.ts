@@ -6,11 +6,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
 import { useRealtime } from '../../lib/realtime/useRealtime';
-import type { OpenWorldCharacter } from '../../lib/world/characters';
+import type { WorldCharacter } from '../../lib/world/views';
 
-const NONE: OpenWorldCharacter[] = [];
+const NONE: WorldCharacter[] = [];
 
-export function useWorldCharacters(campaignId: string, keys: CampaignKeys | null, identity: Identity): { characters: OpenWorldCharacter[]; reload: () => Promise<void> } {
+export function useWorldCharacters(campaignId: string, keys: CampaignKeys | null, identity: Identity): { characters: WorldCharacter[]; reload: () => Promise<void> } {
   const [characters, setCharacters] = useState(NONE);
   /** An answer that left later is never replaced by an older one */
   const turns = useRef({ asked: 0, shown: 0 });

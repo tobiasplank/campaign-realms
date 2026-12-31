@@ -17,6 +17,8 @@ import { compareLabels } from '../../lib/ui/collate';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { matchesKind, type WorldNode } from '../../lib/world';
+import { CodeFileError } from '../../lib/ui/codeFile';
+import { saveProblem } from './saveProblem';
 import type { Membership } from '../../lib/world/ties';
 import { knownRanks, type WorldView } from '../../lib/world/views';
 
@@ -51,6 +53,8 @@ export default function AddMember({ group, groups, dictionary, onAdd, onNew, onC
 
   const add = async () => {
     if (!chosen) return setError(dictionary.worldEdit.memberMissing);
+    // Somebody else was faster: what they said of the rank stays
+    if (chosen.ties?.member.some(({ id }) => id === group.id)) return setError(formatMessage(dictionary.worldEdit.memberAlready, { name: chosen.payload.title }));
     setBusy(true);
     setError(null);
     try {
@@ -59,7 +63,7 @@ export default function AddMember({ group, groups, dictionary, onAdd, onNew, onC
       onClose();
     } catch (err) {
       console.error('[world] Adding a member failed:', err instanceof Error ? err.name : 'unknown');
-      setError(dictionary.worldEdit.memberFailed);
+      setError(err instanceof CodeFileError ? saveProblem(err, dictionary, '') : dictionary.worldEdit.memberFailed);
       setBusy(false);
     }
   };

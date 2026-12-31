@@ -9,6 +9,7 @@
  */
 import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
+import { ownWritesDone } from './ownWrites';
 import { ContentRequestError, deleteCampaignContent, fetchContentOutline } from '../campaignContent/client';
 import { contentVisibility, loadWhereabouts, type OpenWhereabouts } from './index';
 import { stillPlaced, storeWhereabouts, whereaboutsInPlace } from './saving';
@@ -29,6 +30,7 @@ export interface WhereaboutsRun {
 }
 
 export async function reconcileWhereabouts(campaignId: string, keys: CampaignKeys, identity: Identity, onHiding?: () => void): Promise<WhereaboutsRun> {
+  await ownWritesDone();
   const outline = await fetchContentOutline(campaignId);
   const hides = outline.some((row) => row.kind === 'world_secret' || (row.kind === 'world' && row.visibility === 'gm'));
   if (!hides || !outline.some((row) => row.kind === 'whereabouts')) return { stored: false, failed: false };

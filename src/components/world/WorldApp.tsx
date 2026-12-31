@@ -25,6 +25,7 @@ import { useWorldCharacters } from './useWorldCharacters';
 import { useWorldGraph } from './useWorldGraph';
 import type { Editing } from './NodeForm';
 import type { Articles } from './WorldPicture';
+import { saveProblem } from './saveProblem';
 import { usePersonLinks } from './usePersonLinks';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../styles/campaign.css';
@@ -51,9 +52,10 @@ import { loadPartyJournal } from '../../lib/journal/store';
 import { mentionsOf } from '../../lib/mentions';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import type { WikiPayload } from '../../lib/wiki/entry';
-import { contentVisibility, deleteWorldNode, descendantIds, importWorldNodes, matchesKind, saveCharacterTies, saveWorldNode, saveWorldSecret, searchWorld, type WorldKind, type WorldNode } from '../../lib/world';
+import { contentVisibility, deleteWorldNode, descendantIds, importWorldNodes, matchesKind, saveCharacterTies, saveWorldNode, saveWorldSecret, savingToo, searchWorld, type WorldKind, type WorldNode } from '../../lib/world';
 import { planWikiImport, type WikiSource } from '../../lib/world/wikiImport';
 import { NO_PERSON_LINKS } from '../../lib/world/secret';
+import { formBase } from '../../lib/world/formBase';
 import { treeRoots } from '../../lib/world/folders';
 import { cleanTies, hiddenRanks, NO_TIES, type Membership } from '../../lib/world/ties';
 import { buildWorldView, onlyKind, wayTo, type WorldViewKind } from '../../lib/world/views';
@@ -61,10 +63,10 @@ import KeyEmpty from '../campaign/workspace/KeyEmpty';
 import '../../styles/world.css';
 
 // Loaded when they are shown (fix plan S8)
-const WhereaboutsEditor = later(() => import('./WhereaboutsEditor'), { spinner: true });
+const WhereaboutsEditor = later(() => savingToo(import('./WhereaboutsEditor')), { spinner: true });
 const WorldEntry = later(() => import('./WorldEntry'), { spinner: true });
-const AddMember = later(() => import('./AddMember'), { spinner: true, failed: (props) => props.onClose() });
-const NodeForm = later(() => import('./NodeForm'), { spinner: true, failed: (props) => props.onCancel() });
+const AddMember = later(() => savingToo(import('./AddMember')), { spinner: true, failed: (props) => props.onClose() });
+const NodeForm = later(() => savingToo(import('./NodeForm')), { spinner: true, failed: (props) => props.onCancel() });
 const WorldTree = later(() => import('./WorldTree'), { spinner: true, className: 'min-h-64' });
 const WorldFound = later(() => import('./WorldFound'), { ahead: true });
 
@@ -333,12 +335,13 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
     if (entry.current && entry.current.getBoundingClientRect().top < 0) entry.current.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
   }, [nodeId]);
 
-  /** Memberships of a person or character, everything else about them as it is */
-  const saveMemberships = async (member: WorldNode, memberships: Membership[]) => {
+  /** Memberships of a person or character as it was when they were changed, everything else about them as it is */
+  const saveMemberships = async (opened: WorldNode, memberships: Membership[]) => {
     if (!keys || !graph) return;
+    const member = formBase(opened, nodeOf(opened.id) ?? undefined);
     if (member.character) {
       const readers = await contentVisibility(props.campaignId);
-      await saveCharacterTies(props.campaignId, member.id, cleanTies({ ...NO_TIES, member: memberships }, member.id), characters.find(({ id }) => id === member.id)?.rows, (id) => readers.get(id), keys, identity);
+      await saveCharacterTies(props.campaignId, member.id, cleanTies({ ...NO_TIES, member: memberships }, member.id), member.tieRows, (id) => readers.get(id), keys, identity);
       await reloadCharacters();
       return;
     }
@@ -582,8 +585,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
                 }}
                 onSave={async ({ rankMarks, ...input }, previous, personLinks) => {
                   // The DM automat may have moved hidden links since the form opened: the same entry, only stored anew
-                  const now = previous ? graph.byId.get(previous.id) : undefined;
-                  const base = now && previous && now.visibility === previous.visibility && JSON.stringify(now.payload) === JSON.stringify(previous.payload) ? now : previous;
+                  const base = previous && formBase(previous, graph.byId.get(previous.id));
                   const id = await saveWorldNode({ campaignId: props.campaignId, ...input }, base, keys, identity, { rankMarks, ...(base && groups ? { isHiddenRank: hiddenRanks(base, groups.byId.values()) } : {}) });
                   if (links && personLinks) {
                     try {
@@ -657,7 +659,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
                   showToast(t.deleted, 'success');
                 } catch (err) {
                   console.error('[world] Deleting a node failed:', err);
-                  showToast(t.deleteFailed, 'danger');
+                  showToast(saveProblem(err, dictionary, t.deleteFailed), 'danger');
                 }
               }}
             />

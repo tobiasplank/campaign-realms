@@ -26,6 +26,8 @@ import type { ContentRecord } from '../campaignContent/wire';
 import { isHiddenWhereabouts, isPersonSecret, type NodeLinks, type VisibilityOf } from './links';
 import { mergeWhereabouts, NO_PLACES, type HiddenPlaces } from './hiddenWhereabouts';
 import type { WorldSecretPayload } from './secret';
+import { codeFile } from '../ui/codeFile';
+import { ownWrite } from './ownWrites';
 import { openTies, subjectKey, tiesInRows, type OpenTies } from './tieRows';
 import { hasTies, tiesBefore, tiesOf, type Membership, type WorldTies } from './ties';
 import { WORLD_GROUP_TYPES, WORLD_PERSON_TYPES, WORLD_PLACE_TYPES, WORLD_TYPES, type WorldNodePayload, type WorldType } from './node';
@@ -410,12 +412,17 @@ export async function loadWhereabouts(campaignId: string, keys: CampaignKeys, id
 // ---------------------------------------------------------------------------
 
 type Saving = typeof import('./saving');
+/** Forms load it with themselves (`savingToo`), so a page that goes offline or is older than the server can still say why it can't save */
+const saving = () => codeFile(() => import('./saving'));
 
-export const saveWorldNode: Saving['saveWorldNode'] = async (...input) => (await import('./saving')).saveWorldNode(...input);
+/** The part of a page together with the code it saves with */
+export const savingToo = async <T>(part: Promise<T>): Promise<T> => (await Promise.all([part, saving()]))[0];
+
+export const saveWorldNode: Saving['saveWorldNode'] = (...input) => ownWrite(async () => (await saving()).saveWorldNode(...input));
 /** Shorthand for pickers: a minimal node with name, type, parent and visibility */
 export const createWorldNode = (input: WorldNodeInput, keys: CampaignKeys, identity: Identity): Promise<string> => saveWorldNode(input, null, keys, identity);
-export const importWorldNodes: Saving['importWorldNodes'] = async (...input) => (await import('./saving')).importWorldNodes(...input);
-export const deleteWorldNode: Saving['deleteWorldNode'] = async (...input) => (await import('./saving')).deleteWorldNode(...input);
-export const saveWorldSecret: Saving['saveWorldSecret'] = async (...input) => (await import('./saving')).saveWorldSecret(...input);
-export const saveCharacterTies: Saving['saveCharacterTies'] = async (...input) => (await import('./saving')).saveCharacterTies(...input);
-export const saveWhereabouts: Saving['saveWhereabouts'] = async (...input) => (await import('./saving')).saveWhereabouts(...input);
+export const importWorldNodes: Saving['importWorldNodes'] = (...input) => ownWrite(async () => (await saving()).importWorldNodes(...input));
+export const deleteWorldNode: Saving['deleteWorldNode'] = (...input) => ownWrite(async () => (await saving()).deleteWorldNode(...input));
+export const saveWorldSecret: Saving['saveWorldSecret'] = (...input) => ownWrite(async () => (await saving()).saveWorldSecret(...input));
+export const saveCharacterTies: Saving['saveCharacterTies'] = (...input) => ownWrite(async () => (await saving()).saveCharacterTies(...input));
+export const saveWhereabouts: Saving['saveWhereabouts'] = (...input) => ownWrite(async () => (await saving()).saveWhereabouts(...input));

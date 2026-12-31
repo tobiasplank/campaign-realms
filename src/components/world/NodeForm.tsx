@@ -11,6 +11,7 @@ import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
 import WorldPicker from './WorldPicker';
 import { PersonLinkFields } from './PersonLinks';
+import { saveProblem } from './saveProblem';
 import type { PersonLinkData } from './usePersonLinks';
 import { MembershipsField, PlacesField, RanksField } from './TiesFields';
 import type { Locale } from '../../i18n';
@@ -19,7 +20,6 @@ import '../../i18n/parts/codex';
 import '../../i18n/parts/world';
 import '../../i18n/parts/worldEdit';
 import type { TranslationDictionary } from '../../i18n/en';
-import { ContentRequestError } from '../../lib/campaignContent/client';
 import { descendantIds, matchesKind, type WorldGraph, type WorldNode } from '../../lib/world';
 import type { WikiSource } from '../../lib/world/wikiImport';
 import { WORLD_LIMITS, WORLD_TYPES, type WorldType } from '../../lib/world/node';
@@ -60,7 +60,7 @@ export default function NodeForm(props: NodeFormProps) {
   return editing.mode === 'edit' && editing.node.character ? <CharacterForm {...props} character={editing.node} /> : <EntryForm {...props} />;
 }
 
-function useSaving(failed: string, forbidden: string) {
+function useSaving(failed: string, dictionary: TranslationDictionary) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const run = async (save: () => Promise<void>) => {
@@ -70,7 +70,7 @@ function useSaving(failed: string, forbidden: string) {
       await save();
     } catch (err) {
       console.error('[world] Saving an entry failed:', err);
-      setError(err instanceof ContentRequestError && err.status === 403 ? forbidden : failed);
+      setError(saveProblem(err, dictionary, failed));
       setBusy(false);
     }
   };
@@ -113,7 +113,7 @@ const ranksOf = (graph: WorldGraph, groups: WorldView) => (groupId: string) => {
 function CharacterForm({ character, graph, groups, dictionary, onCancel, onSaveCharacter }: NodeFormProps & { character: WorldNode }) {
   const t = dictionary.world.page;
   const [member, setMember] = useState<Membership[]>(character.ties?.member ?? []);
-  const { busy, error, run } = useSaving(dictionary.worldEdit.tiesFailed, dictionary.world.forbidden);
+  const { busy, error, run } = useSaving(dictionary.worldEdit.tiesFailed, dictionary);
   return (
     <FormFrame title={character.payload.title} about={t.character} busy={busy} error={error} dictionary={dictionary} onCancel={onCancel} onSubmit={() => void run(() => onSaveCharacter(character, member))}>
       <MembershipsField graph={graph} dictionary={dictionary} member={member} hidden={false} ranksOf={ranksOf(graph, groups)} onChange={setMember} />
@@ -139,7 +139,7 @@ function EntryForm(props: NodeFormProps) {
   const [summary, setSummary] = useState(previous?.payload.summary ?? '');
   const [wikiId, setWikiId] = useState<string>(previous?.payload.wikiId ?? '');
   const [visibility, setVisibility] = useState<'party' | 'gm'>(previous && previous.visibility !== 'party' ? 'gm' : 'party');
-  const { busy, error, setError, run } = useSaving(t.saveFailed, labels.forbidden);
+  const { busy, error, setError, run } = useSaving(t.saveFailed, dictionary);
   // The links may load after the form opened: until someone picks, the form follows what is stored
   const storedLinks = props.links ? ((previous && props.links.secrets.get(previous.id)?.payload) ?? null) : undefined;
   const [editedLinks, setEditedLinks] = useState<PersonLinkValue | null>(null);

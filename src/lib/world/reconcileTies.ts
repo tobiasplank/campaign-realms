@@ -14,6 +14,7 @@ import { contentVisibility, openWorldNodes, type WorldNode } from './index';
 import { saveWorldNode } from './saving';
 import type { LinksRun } from './reconcileLinks';
 import type { OnHiding, VisibilityOf } from './links';
+import { ownWritesDone } from './ownWrites';
 import { digestOf, settledStates } from './settled';
 import { openTies, tiesInRows } from './tieRows';
 import { storeTies, tiesSettled, type StoreTiesInput } from './tieSaving';
@@ -57,6 +58,7 @@ const stateOf = (outline: readonly ContentOutline[], ties: readonly ContentOutli
 /** DM roles: the whole run */
 export async function reconcileWorldTies(campaignId: string, keys: CampaignKeys, identity: Identity, onHiding?: OnHiding): Promise<LinksRun> {
   const run: LinksRun = { stored: 0, failed: [] };
+  await ownWritesDone();
   for (let left = TRIES; left > 0; left--) {
     let next: LinksRun;
     try {

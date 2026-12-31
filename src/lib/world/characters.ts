@@ -9,18 +9,13 @@ import { fetchCampaignPlayers } from '../characters/client';
 import type { Identity } from '../crypto/identity';
 import { fetchWikiRecipients } from '../wiki/store';
 import { loadWhereabouts } from './index';
-import { loadCharacterTies, type OpenTies } from './tieRows';
+import { loadCharacterTies } from './tieRows';
 import { NO_TIES } from './ties';
 import type { WorldCharacter } from './views';
 import { placeOfCharacter } from './whereabouts';
 
-export interface OpenWorldCharacter extends WorldCharacter {
-  /** Its stored rows, for DM roles who change them */
-  rows?: OpenTies;
-}
-
 /** Characters whose name can be read; the others stand where names are asked for (cards of the overview) */
-export async function loadWorldCharacters(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<OpenWorldCharacter[]> {
+export async function loadWorldCharacters(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<WorldCharacter[]> {
   const [{ records }, { whereabouts }, recipients, ties] = await Promise.all([fetchCampaignPlayers(campaignId), loadWhereabouts(campaignId, keys, identity), fetchWikiRecipients(campaignId, identity), loadCharacterTies(campaignId, keys, identity)]);
   const cards = await openCharacterCards(campaignId, records, identity);
   return [...cards].map(([id, { name, portrait, art }]) => {

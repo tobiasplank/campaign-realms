@@ -14,7 +14,9 @@ vi.mock('../../campaignContent/library', () => ({ saveWithRetry: (work: () => Pr
 
 import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
-import { deleteWorldNode, HiddenLinksError, importWorldNodes, loadWorldNodes, loadWorldSecrets, saveWorldNode, type WorldNode, type WorldNodeInput } from '..';
+import { HiddenLinksError, loadWorldNodes, loadWorldSecrets, type WorldNode, type WorldNodeInput } from '..';
+// Several DMs in one process: the automat of one never waits for what another stores (ownWrites.ts)
+import { deleteWorldNode, importWorldNodes, saveWorldNode } from '../saving';
 import { linksRowId } from '../links';
 import { reconcileWorldLinks } from '../reconcileLinks';
 

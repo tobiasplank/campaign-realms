@@ -5,6 +5,7 @@
  * stand only in the second one, player characters in both. A person can stand
  * in several places of a view, one for each place or membership. Pure.
  */
+import type { OpenTies } from './tieRows';
 import { matchesKind, type CharacterFace, type WorldGraph, type WorldKind, type WorldNode, type WorldTreeNode } from './index';
 import { NO_TIES, type WorldTies } from './ties';
 
@@ -18,6 +19,8 @@ export interface WorldCharacter {
   /** Where it is (whereabouts.ts); null for nowhere, or where the reader is not told */
   placeId: string | null;
   ties: WorldTies;
+  /** Its stored rows, for DM roles who change them */
+  rows?: OpenTies;
 }
 
 export interface WorldView {
@@ -32,12 +35,13 @@ export interface WorldView {
 }
 
 /** A character as an entry, so lists and trees treat it as every person */
-export const characterNode = ({ id, name, face, ties, placeId }: WorldCharacter): WorldNode => ({
+export const characterNode = ({ id, name, face, ties, placeId, rows }: WorldCharacter): WorldNode => ({
   id,
   visibility: 'party',
   payload: { v: 1, title: name, type: 'person', parentId: null, summary: '', wikiId: null },
   updatedAt: '',
   ties: { ...ties, places: placeId ? [placeId] : [] },
+  ...(rows ? { tieRows: rows } : {}),
   character: face ?? { portrait: null },
 });
 
