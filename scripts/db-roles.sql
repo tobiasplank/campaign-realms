@@ -3966,4 +3966,41 @@ begin
 end;
 $addresses$;
 
+-- Ties of organizations, persons and characters: what DM roles keep to themselves leaves no trace for others (src/lib/world/ties.ts)
+do $ties$
+declare
+  v_camp uuid;
+  v_party uuid := gen_random_uuid();
+  v_gm uuid := gen_random_uuid();
+  v_name text;
+  v_before text;
+begin
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+  select pg_temp.uid('dm'), 'Ties test', 1, c.campaign_key_check, 1, c.dm_key_check, c.dm_public_key_x25519, c.dm_public_key_mlkem
+    from public.campaigns c where c.campaign_key_version > 0 and c.owner_id in (select id from t_users) limit 1
+  returning id into strict v_camp;
+  insert into public.campaign_members (campaign_id, user_id, role) values
+    (v_camp, pg_temp.uid('dm'), 'dm'), (v_camp, pg_temp.uid('player'), 'player'), (v_camp, pg_temp.uid('guest'), 'guest')
+    on conflict do nothing;
+
+  perform pg_temp.expect('for selected members', left(pg_temp.try_as('dm', pg_temp.save_doc(v_camp, v_party, 'world_ties', 'selected', 1, 1, array[pg_temp.uid('player')])), 5), '23514');
+  perform pg_temp.expect('a DM stores a row for all', pg_temp.try_as('dm', pg_temp.save_doc(v_camp, v_party, 'world_ties', 'party', 1, 1, null)), 'ok');
+  select string_agg(l.event, ',' order by l.id) into v_before from public.campaign_logs l where l.campaign_id = v_camp;
+  perform pg_temp.expect('and one for DM roles', pg_temp.try_as('dm', pg_temp.save_doc(v_camp, v_gm, 'world_ties', 'gm', 1, 1, null)), 'ok');
+  perform pg_temp.expect('the log says nothing of it', (select string_agg(l.event, ',' order by l.id) from public.campaign_logs l where l.campaign_id = v_camp), v_before);
+  foreach v_name in array array['player', 'guest'] loop
+    perform pg_temp.expect(v_name || ' reads the row for all', pg_temp.try_as(v_name, format('select 1 from public.campaign_content where id = %L', v_party)), 'ok');
+    perform pg_temp.expect(v_name || ' reads the other', pg_temp.try_as(v_name, format('select 1 from public.campaign_content where id = %L', v_gm)), 'nothing');
+    perform pg_temp.expect(v_name || ' reads its versions', pg_temp.try_as(v_name, format('select 1 from public.campaign_content_revisions where content_id = %L', v_gm)), 'nothing');
+    perform pg_temp.expect(v_name || ' reads its keys', pg_temp.try_as(v_name, format('select 1 from public.campaign_content_key_grants where content_id = %L', v_gm)), 'nothing');
+    perform pg_temp.expect(v_name || ' reads how much is stored', pg_temp.try_as(v_name, format('select 1 from public.storage_usage where subject_id = %L', v_camp)), 'nothing');
+    -- The answer is the same whether there is such a row or not
+    perform pg_temp.expect(v_name || ' takes its id', pg_temp.try_as(v_name, pg_temp.save_doc(v_camp, v_gm, 'world_ties', 'party', 1, 1, null)), pg_temp.try_as(v_name, pg_temp.save_doc(v_camp, gen_random_uuid(), 'world_ties', 'party', 1, 1, null)));
+    perform pg_temp.expect(v_name || ' writes the row for all', pg_temp.try_as(v_name, pg_temp.save_doc(v_camp, v_party, 'world_ties', 'party', 1, 2, null)), '42501');
+    perform pg_temp.expect(v_name || ' deletes it', pg_temp.try_as(v_name, format('delete from public.campaign_content where id = %L', v_party)), 'nothing');
+  end loop;
+  delete from public.campaigns where id = v_camp;
+end;
+$ties$;
+
 rollback;

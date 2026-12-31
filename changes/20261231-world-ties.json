@@ -1,0 +1,5 @@
+{
+  "parts": { "world": "major", "encryption": "patch", "dashboard": "patch" },
+  "summary": "Organizations can have several places, a seat and ranks, and persons and characters belong to them with a rank, also known to Dungeon Masters only",
+  "minClient": true
+}
