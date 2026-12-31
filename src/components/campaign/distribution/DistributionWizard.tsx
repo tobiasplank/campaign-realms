@@ -788,14 +788,15 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   };
   const chests: CheckableHolder[] = storageParties.map((party) => ({ key: partyHolder(party.id), name: storageName(party.id), detail: hasMembers(party.id) ? heldText(party.id) : t.storageNoMembers, disabled: !hasMembers(party.id) }));
 
+  const recipientsTitle = direction === 'take' ? t.steps.takeFrom : t.steps.recipients;
   const stepRecipients: WizardStep<DistributionData> = {
     key: 'recipients',
     hideAside: true,
-    label: t.steps.recipients,
+    label: recipientsTitle,
     validate: () => (recipients.length === 0 && !plundered?.papersOnly ? t.chooseRecipients : locked ? lockedText : null),
     render: () => (
       <div className="space-y-6">
-        <WizardStepHeader title={t.steps.recipients} />
+        <WizardStepHeader title={recipientsTitle} />
         {loot?.result === 'defeat' && <Alert tone="info">{t.afterDefeat}</Alert>}
         {(loot?.trinkets?.length ?? 0) > 0 && <Alert tone="info">{t.trinketFound}</Alert>}
         {carriers.length > 0 && (

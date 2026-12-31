@@ -231,10 +231,11 @@ export const texts: typeof english = {
     wizardTitle: "Verteilen",
     wizardSubtitle: "Erfahrungspunkte, Münzen und Gegenstände für Charaktere und Gruppentruhen",
     leaderTitle: "Aus der Truhe verteilen",
-    submit: "Verteilung speichern",
+    submit: "Speichern",
     submitting: "Wird gespeichert...",
     steps: {
       recipients: "Empfänger",
+      takeFrom: "Von wem",
       xp: "Erfahrungspunkte",
       coins: "Münzen",
       items: "Gegenstände",
