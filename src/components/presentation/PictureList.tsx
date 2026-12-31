@@ -6,7 +6,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/presentation';
 import { formatMessage } from '../../lib/ui/format';
 import RowPicture from './RowPicture';
-import { nameOfRow, type TableRow } from './rows';
+import { detailOfRow, nameOfRow, type TableRow } from './rows';
 import type { TableActions } from './useActions';
 import '../../styles/table.css';
 
@@ -36,7 +36,7 @@ export default function PictureList<R extends TableRow>({ rows, shownId, nextId,
       {rows.map((row, index) => {
         const name = nameOfRow(row, t);
         const shown = row.id === shownId;
-        const line = [shown ? t.isShown : row.id === nextId && t.upNext, row.picture?.payload.once && t.gallery.once, row.paper?.detail].filter(Boolean).join(' · ');
+        const line = [shown ? t.isShown : row.id === nextId && t.upNext, row.picture?.payload.once && t.gallery.once, detailOfRow(row)].filter(Boolean).join(' · ');
         return (
           <li key={row.id} data-shown={shown || undefined}>
             <RowPicture row={row} />

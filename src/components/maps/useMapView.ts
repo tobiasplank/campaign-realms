@@ -35,7 +35,7 @@ interface Refs {
   /** Over it, for fog */
   veil: RefObject<HTMLCanvasElement | null>;
   /** Stands over the canvas; its variable `--scale` places what lies on the map */
-  layer: RefObject<HTMLDivElement | null>;
+  layer: RefObject<HTMLElement | null>;
 }
 
 /** Lies on the canvas over the picture; a new object draws anew */

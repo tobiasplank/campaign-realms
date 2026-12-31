@@ -12,8 +12,10 @@ import type { Identity } from '../crypto/identity';
 import { NO_ALBUMS, withoutPictures, type AlbumsPayload } from './albums';
 import { PICTURE_CONTENT, STAGE_CONTENT } from './kinds';
 import { fetchRunningSession } from '../campaign/sessionsClient';
+import type { MapPiece } from './mapPiece';
 import type { PaperPiece } from './paper';
 import { pieceOf, type ScenePicturePayload } from './piece';
+import { deleteWikiImage } from '../wiki/images';
 import { deletePictureFiles, uploadPicture } from './pictures';
 import { cleared, EMPTY_QUEUE, EMPTY_STAGE, onlyOnTable, queued, reworded, show, unqueued, withoutPiece, type StagePayload, type StageQueuePayload } from './stage';
 
@@ -116,12 +118,22 @@ async function changed<T>(open: () => Promise<Single<T>>, change: (payload: T) =
 
 const target = (handle: ContentHandle | null) => (handle ? { previous: handle } : { id: uuidV7() });
 
-export const changeStage = (context: Opened, change: (stage: StagePayload) => StagePayload): Promise<StagePayload> =>
-  changed(
+const mapFileOf = ({ shown }: StagePayload): string | null => (shown?.type === 'map' ? shown.image.path : null);
+
+/** The picture of a map is drawn for the table alone: once it no longer lies there, its file goes */
+export async function changeStage(context: Opened, change: (stage: StagePayload) => StagePayload): Promise<StagePayload> {
+  let before: string | null = null;
+  const stage = await changed(
     () => openStage(context),
-    change,
+    (stored) => {
+      before = mapFileOf(stored);
+      return change(stored);
+    },
     (payload, handle) => saveCampaignContent(STAGE_CONTENT, { campaignId: context.campaignId, kind: 'stage', visibility: 'party', payload, ...target(handle) }, context.keys, context.identity),
   );
+  if (before && before !== mapFileOf(stage)) await deleteWikiImage(before);
+  return stage;
+}
 
 export const changeQueue = (context: Opened, change: (queue: StageQueuePayload) => StageQueuePayload): Promise<StageQueuePayload> =>
   changed(
@@ -146,13 +158,13 @@ export async function showPicture(context: Opened, id: string, payload: ScenePic
   });
 }
 
-/** Puts one page of a quest or document on the table for everyone */
-export async function showPaper(context: Opened, piece: PaperPiece): Promise<StagePayload> {
+/** Puts one page of a quest or document, or the picture of a map, on the table for everyone */
+export async function showPiece(context: Opened, piece: PaperPiece | MapPiece): Promise<StagePayload> {
   const running = (await fetchRunningSession(context.campaignId))?.id ?? null;
   return changeStage(context, (stage) => show(stage, piece, running, new Date()));
 }
 
-/** Puts pictures, quests and documents at the end of the queue in one step; how many of them stand there now */
+/** Puts pictures, quests, documents and maps at the end of the queue in one step; how many of them stand there now */
 export async function enqueueRows(context: Opened, ids: readonly string[], exists: (id: string) => boolean = () => true): Promise<number> {
   const { items } = await changeQueue(context, (queue) => ids.reduce(queued, cleared(queue, exists)));
   return ids.filter((id) => items.includes(id)).length;
@@ -239,12 +251,13 @@ export async function keepPicture(context: Opened, file: Blob | null, words: Pic
 }
 
 /**
- * Before a quest or document is deleted: off the table and out of the queue,
- * so nobody looks at something that is gone. A table this browser can't read
- * keeps no one from deleting.
+ * Before a quest, document or map is deleted: off the table and out of the
+ * queue, so nobody looks at something that is gone. A table this browser
+ * can't read keeps no one from deleting. `onTable`: its ids there, of a map
+ * others than its own (mapStore.ts).
  */
-export async function takeOff(context: Opened, id: string): Promise<void> {
-  for (const step of [() => changeStage(context, (stage) => withoutPiece(stage, id)), () => changeQueue(context, (queue) => unqueued(queue, id))]) {
+export async function takeOff(context: Opened, id: string, onTable: readonly string[] = [id]): Promise<void> {
+  for (const step of [() => changeStage(context, (stage) => onTable.reduce(withoutPiece, stage)), () => changeQueue(context, (queue) => unqueued(queue, id))]) {
     try {
       await step();
     } catch (err) {

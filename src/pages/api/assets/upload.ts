@@ -9,6 +9,7 @@ import { resolveLocale, translate } from '../../../i18n';
 import { isAllowedAssetBucket, type AllowedAssetBucket } from '../../../lib/assets';
 import {
   mediaUnavailableResponse,
+  deleteMedia,
   newMediaPath,
   quotaExceededResponse,
   uploadMedia,
@@ -121,6 +122,12 @@ export const POST: APIRoute = async (context) => {
       if (result.reason === 'forbidden') return json({ success: false, error: translate(locale, 'storage.forbidden') }, 403);
       console.warn(`[assets/upload] Upload to '${bucket}' failed:`, errorCode(result));
       return json({ success: false, error: translate(locale, 'storage.uploadFailed') }, 500);
+    }
+
+    // Whoever closed the page before the answer never learns the path, so nobody could ever show or delete the file
+    if (context.request.signal.aborted) {
+      await deleteMedia(service, bucket, [path]);
+      return json({ success: false, error: translate(locale, 'storage.uploadFailed') }, 408);
     }
 
     return json({

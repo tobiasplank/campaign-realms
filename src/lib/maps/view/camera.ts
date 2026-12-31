@@ -73,6 +73,14 @@ export function startView(size: CameraSize, screen: Screen): MapView {
   return holdView(size, { x: (size.width - width / scale) / 2, y: (size.height - height / scale) / 2, scale, width, height, rim });
 }
 
+/** An area in the middle of the screen, as large as all of it fits */
+export function framed(size: CameraSize, view: MapView, area: MapSize & Point): MapView {
+  // All of it with its rim is the start of every map
+  if (area.width >= size.width && area.height >= size.height) return fitView(size, view);
+  const scale = Math.min(most(size), Math.max(fitScale(size, view), Math.min(view.width / area.width, view.height / area.height)));
+  return holdView(size, { ...view, scale, x: area.x + area.width / 2 - view.width / scale / 2, y: area.y + area.height / 2 - view.height / scale / 2 });
+}
+
 export const panBy = (size: CameraSize, view: MapView, dx: number, dy: number): MapView => holdView(size, { ...view, x: view.x - dx / view.scale, y: view.y - dy / view.scale });
 
 /** Laid out anew, what stood at `from` stands at `to`: it stays where it is on the screen */

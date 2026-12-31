@@ -1,0 +1,7 @@
+{
+  "parts": { "presentation": "minor", "maps": "patch" },
+  "summary": "The Dungeon Master presents maps as players may see them, chooses the part everyone looks at, and is told when a shown map has changed",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "An older release can't read a table on which a map lies, so nobody sees the table and the Dungeon Master can neither show anything on it nor clear it"
+}

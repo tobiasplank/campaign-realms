@@ -8,8 +8,8 @@
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { Point } from '../../lib/maps/grid';
-import type { MapView } from '../../lib/maps/tiles';
-import { between, covered, fitView, follow, holdView, panBy, pinch, resized, reveal, startView, toMap, zoomAt, ZOOM_STEP, type CameraSize } from '../../lib/maps/view/camera';
+import type { MapSize, MapView } from '../../lib/maps/tiles';
+import { between, covered, fitView, follow, framed, holdView, panBy, pinch, resized, reveal, startView, toMap, zoomAt, ZOOM_STEP, type CameraSize } from '../../lib/maps/view/camera';
 import { reducedMotion } from '../../lib/ui/motion';
 
 const GLIDE_MS = 260;
@@ -38,6 +38,8 @@ export interface MapControls {
   arrive: (point: Point, room?: Partial<Room>) => void;
   /** Laid out anew (the numbers in `size` changed): what stood at `from` now stands at `to` and stays on its place of the screen */
   follow: (from: Point, to: Point) => void;
+  /** Shows an area of the map as large as it fits, with what lies around it; `glide`: on the way there from what was shown */
+  frame: (area: MapSize & Point, glide: boolean) => void;
   /** A window covers this many pixels at the bottom; 0 when it is gone */
   cover: (below: number) => void;
   /** The point of the map under a point of the window; without one the middle of the view. Beside the map it is null, unless `beside` asks for it too. */
@@ -339,6 +341,7 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
         if (untouched.current()) move.current?.((view) => reveal(now.current.size, view, point, { ...ROOM, ...room }), false);
       },
       follow: (from, to) => move.current?.((view) => follow(now.current.size, view, from, to), false),
+      frame: (area, glide) => move.current?.((view) => framed(now.current.size, view, area), glide),
       cover: (below) => move.current?.((view) => covered(now.current.size, view, below), true),
       pointAt: (at, beside) => find.current(at, beside),
       watch: (listen) => {

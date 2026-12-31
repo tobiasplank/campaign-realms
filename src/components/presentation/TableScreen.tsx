@@ -26,7 +26,7 @@ const leave = () => {
 };
 
 /** `piece` is undefined while nobody knows yet what lies there: then only the ground shows */
-function Scene({ piece, campaign, lang }: { piece: Shown | null | undefined; campaign: string; lang: Locale }) {
+function Scene({ piece, campaign, lang, still }: { piece: Shown | null | undefined; campaign: string; lang: Locale; still?: boolean }) {
   const t = getTranslations(lang).presentation;
   return (
     <>
@@ -34,7 +34,7 @@ function Scene({ piece, campaign, lang }: { piece: Shown | null | undefined; cam
         <Artwork id="place-empty-stage" eager sizes="max(min(100vw, 200dvh), 75dvh)" />
       </div>
       {piece !== undefined && <TableSign as="h1" title={t.empty.title} text={t.empty.playerText} gone={piece !== null} />}
-      {piece && <StageView piece={piece} lang={lang} full />}
+      {piece && <StageView piece={piece} lang={lang} full still={still} />}
       <p className="realm-table-screen__name" data-quiet={piece ? true : undefined}>
         <svg viewBox={SEAL_VIEW_BOX} className="realm-brand-seal" aria-hidden="true">
           {SEAL.map(({ d, tone, transform }) => (
@@ -104,5 +104,5 @@ function Screen({ campaignId, campaign, identity, lang }: Props & { identity: Id
   const { table, failed } = useTable(campaignId, identity, false);
   useViewers(campaignId);
   if (failed || (table && !table.stage)) return <p>{failed ? t.loadFailed : t.locked}</p>;
-  return <Scene piece={table?.stage?.shown} campaign={campaign} lang={lang} />;
+  return <Scene piece={table?.stage?.shown} campaign={campaign} lang={lang} still />;
 }
