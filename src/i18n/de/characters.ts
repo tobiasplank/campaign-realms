@@ -805,8 +805,6 @@ export const texts: typeof english = {
       tempLine: "{amount} temporäre, sie gehen zuerst verloren",
       hpShort: "TP",
       tempKept: "Temporäre Trefferpunkte addieren sich nicht: Deine {amount} bleiben.",
-      tempUp: "Temporäre Trefferpunkte erhöhen",
-      tempDown: "Temporäre Trefferpunkte verringern",
       amountUp: "Menge erhöhen",
       amountDown: "Menge verringern",
       hitPoints: "Trefferpunkte",

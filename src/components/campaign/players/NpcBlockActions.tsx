@@ -159,7 +159,7 @@ export default function NpcBlockActions({
   const ownTiles = weapons.own.map((attack) => {
     const weapon = labels.entry('item', attack.ref);
     return visible(searchId.entry(ownKey(attack.ref))) ? (
-      <li key={`${attack.ref}|${attack.condition ?? ''}`} className="realm-tile min-w-0 space-y-2 p-4">
+      <li key={`${attack.ref}|${attack.condition ?? ''}`} className="realm-surface min-w-0 space-y-2 p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <h4 className="min-w-0 font-semibold text-heading">
             {weapon}
@@ -187,7 +187,7 @@ export default function NpcBlockActions({
     const weapon = weapons.linked.get(key);
     const rests = entry.use === 'rest';
     return (
-      <li key={key} className={`realm-tile min-w-0 space-y-3 p-4 ${rests ? 'border-dashed' : ''}`}>
+      <li key={key} className="realm-surface min-w-0 space-y-3 p-4">
         <div className="flex items-start justify-between gap-2">
           <h4 className={`min-w-0 font-semibold ${rests ? 'text-fg-muted' : 'text-heading'}`}>{name}</h4>
           <Toggle checked={!rests} onChange={(on) => onUses?.(withUse(data, key, on ? undefined : 'rest'))} ariaLabel={formatMessage(n.useEntry, { name })} />
@@ -214,7 +214,7 @@ export default function NpcBlockActions({
               ].map(({ id, label, values, on }) => (
                 <div key={id} className={`flex gap-2 ${on ? 'font-semibold text-heading' : ''}`}>
                   <dt>{label}:</dt>
-                  <dd className="font-mono">{values}</dd>
+                  <dd className="realm-num">{values}</dd>
                 </div>
               ))}
             </dl>
@@ -233,7 +233,7 @@ export default function NpcBlockActions({
     const rolls = weapon ? rollsOf(weapon) : attack;
     const spent = limit ? Math.min(usesOf(limit.limit), state.used?.[limit.key] ?? 0) : 0;
     return (
-      <li key={key} className={`realm-tile min-w-0 space-y-2 p-4 ${rests ? 'border-dashed' : ''}`}>
+      <li key={key} className="realm-surface min-w-0 space-y-2 p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <h4 className={`min-w-0 font-semibold ${rests ? 'text-fg-muted' : 'text-heading'}`}>
             {name}

@@ -8,6 +8,7 @@
 import { useMemo, useState } from 'react';
 import Button from '../../base/Button';
 import Dialog from '../../base/Dialog';
+import Icon from '../../base/Icon';
 import NumberStepper from '../../base/NumberStepper';
 import SearchField from '../../base/SearchField';
 import TextField from '../../base/TextField';
@@ -19,6 +20,7 @@ import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { RulesLabels } from '../labels';
 import { coinKey, purseDelta, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
 import { INVENTORY_LIMITS, type ItemChange } from '../../../lib/campaign/inventory';
+import ItemPicture from '../../campaign/distribution/ItemPicture';
 import { coinName, currencyName } from '../../campaign/currency/labels';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
@@ -120,11 +122,11 @@ export default function DmInventoryDialog({ open, onClose, coins, book, content,
     >
       <div className="space-y-5">
         <section className="space-y-3">
-          <h3 className="text-sm font-semibold text-fg">{t.coinsTitle}</h3>
+          <h3 className="font-serif text-xl font-semibold text-heading">{t.coinsTitle}</h3>
           {currencies.map((currency) => (
             <div key={currency.id} className="space-y-2">
-              {currencies.length > 1 && <p className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{currencyName(currency, dictionary.currencies)}</p>}
-              <div className="grid gap-2 sm:grid-cols-2">
+              {currencies.length > 1 && <p className="text-sm text-fg-secondary">{currencyName(currency, dictionary.currencies)}</p>}
+              <ul className="realm-surface realm-list-rule realm-picture-rows">
                 {currency.coins
                   .filter((coin) => !coin.archived)
                   .map((coin) => {
@@ -132,8 +134,8 @@ export default function DmInventoryDialog({ open, onClose, coins, book, content,
                     const name = coinName(currency, coin, dictionary.currencies);
                     const value = target[key] ?? coins[key] ?? 0;
                     return (
-                      <div key={key} className="flex items-center justify-between gap-3 rounded-lg border border-line-subtle px-3 py-2">
-                        <span className="text-sm text-fg">{name}</span>
+                      <li key={key}>
+                        <span className="realm-picture-rows__name flex-1">{name}</span>
                         <NumberStepper
                           label={name}
                           decreaseLabel={formatMessage(t.less, { coin: name })}
@@ -144,26 +146,28 @@ export default function DmInventoryDialog({ open, onClose, coins, book, content,
                           onChange={(next) => setTarget({ ...target, [key]: next })}
                           typeable
                         />
-                      </div>
+                      </li>
                     );
                   })}
-              </div>
+              </ul>
             </div>
           ))}
         </section>
 
         <section className="space-y-3">
-          <h3 className="text-sm font-semibold text-fg">{t.itemsTitle}</h3>
+          <h3 className="font-serif text-xl font-semibold text-heading">{t.itemsTitle}</h3>
           <SearchField label={t.itemSearch} value={search} onChange={setSearch} placeholder={t.itemSearchPlaceholder} clearLabel={t.itemSearchClear} />
           {search.trim() && (
-            <ul className="divide-y divide-line-subtle rounded-lg border border-line-subtle bg-surface">
+            <ul className="realm-surface realm-list-rule realm-picture-rows">
               {matches.length === 0 ? (
-                <li className="px-3 py-2 text-xs text-fg-muted">{t.noMatch}</li>
+                <li className="text-sm text-fg-secondary">{t.noMatch}</li>
               ) : (
                 matches.map((option) => (
                   <li key={option.ref}>
-                    <button type="button" className="realm-dashboard-row w-full px-3 py-2 text-left text-sm text-fg" onClick={() => add(option.ref)}>
-                      {option.label}
+                    <button type="button" className="realm-picture-rows__link" onClick={() => add(option.ref)}>
+                      <ItemPicture itemRef={option.ref} content={content} />
+                      <span className="realm-picture-rows__name flex-1">{option.label}</span>
+                      <Icon name="plus" className="shrink-0 text-fg-secondary" />
                     </button>
                   </li>
                 ))
@@ -171,13 +175,16 @@ export default function DmInventoryDialog({ open, onClose, coins, book, content,
             </ul>
           )}
           {added.length > 0 && (
-            <ul className="space-y-2">
+            <ul className="realm-surface realm-list-rule realm-picture-rows realm-picture-rows--below">
               {added.map((entry) => {
                 const name = labels.entry('item', entry.ref);
                 return (
-                  <li key={entry.ref} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle px-3 py-2">
-                    <span className="text-sm text-fg">{name}</span>
-                    <span className="flex items-center gap-2">
+                  <li key={entry.ref}>
+                    <span className="realm-picture-rows__link">
+                      <ItemPicture itemRef={entry.ref} content={content} />
+                      <span className="realm-picture-rows__name flex-1">{name}</span>
+                    </span>
+                    <span className="ml-auto flex items-center gap-2">
                       <NumberStepper
                         label={formatMessage(t.quantityOf, { item: name })}
                         decreaseLabel={formatMessage(t.less, { coin: name })}

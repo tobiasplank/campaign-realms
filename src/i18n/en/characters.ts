@@ -803,8 +803,6 @@ export const texts = {
       tempLine: "{amount} temporary, they are lost first",
       hpShort: "HP",
       tempKept: "Temporary hit points don't stack: the {amount} you have stay.",
-      tempUp: "Increase temporary hit points",
-      tempDown: "Decrease temporary hit points",
       amountUp: "Increase amount",
       amountDown: "Decrease amount",
       hitPoints: "Hit points",

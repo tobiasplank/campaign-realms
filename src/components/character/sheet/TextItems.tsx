@@ -148,7 +148,7 @@ export default function TextItems({ view, onView, items, available, ledger, onRe
           {t.noEffect}
         </p>
         {onAsk && !offered && (
-          <section className="space-y-3 rounded-xl border border-line-subtle bg-surface-sunken p-4">
+          <section className="realm-surface space-y-3 p-4">
             <p className="flex items-start gap-2 text-sm text-fg-secondary">
               <Icon name={asked.includes(itemKey(item)) ? 'hourglass' : 'heart-handshake'} className="mt-0.5 shrink-0 text-accent" />
               {asked.includes(itemKey(item)) ? t.askPending : t.askText}
@@ -336,7 +336,7 @@ function PictureField({ stored, file, name, onChange, dictionary }: { stored: Pi
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" tabIndex={-1} aria-hidden="true" onChange={(event) => void choose(event.target.files?.[0])} />
       {file || stored ? (
         <div className="flex flex-wrap items-center gap-3">
-          <span className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line-subtle bg-surface-sunken text-fg-muted">
+          <span className="flex h-20 w-20 shrink-0 items-center justify-center realm-painted-picture overflow-hidden bg-surface-sunken text-fg-muted">
             {url ? <img src={url} alt={formatMessage(t.pictureOf, { item: name })} className="h-full w-full object-cover" /> : <Icon name="image" />}
           </span>
           <Button variant="secondary" size="sm" icon="image" onClick={() => input.current?.click()}>
