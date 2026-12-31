@@ -352,6 +352,8 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
     try {
       // Before the article goes: without this file its entry would stay as it is
       if (node) pairs = await codeFile(() => import('../../lib/world/pairs'));
+      // The entry stays because a DM said so: it lets go of the article before that is gone
+      if (node && pairs && !both) await pairs.letGo(props.campaignId, node, keys, identity);
       await deleteWikiEntry(props.campaignId, stored, commentsOf(comments, stored.id));
       showToast(t.editor.deleted);
       if (route.page !== 'home') navigate({ page: 'home', view }, true);
@@ -360,12 +362,12 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
       showToast(saveProblem(err, dictionary, t.entry.deleteFailed), 'danger');
       return;
     }
-    if (node && pairs)
+    if (node && pairs && both)
       try {
-        await (both ? pairs.deleteEntryAlone(props.campaignId, node, keys, identity) : pairs.forgetArticle(props.campaignId, node, keys, identity));
+        await pairs.deleteEntryAlone(props.campaignId, node, keys, identity);
       } catch (err) {
-        console.error('[codex] Changing the entry of a deleted article failed:', err);
-        if (both) showToast(t.entry.worldLeft, 'warning');
+        console.error('[codex] Deleting the entry of a deleted article failed:', err);
+        showToast(t.entry.worldLeft, 'warning');
       }
     await (node ? settle() : reload());
   };

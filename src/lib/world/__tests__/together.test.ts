@@ -10,6 +10,7 @@ import { emptyWikiDoc } from '../../wiki/doc';
 import type { WikiLinks } from '../../wiki/entry';
 import { deleteWorldNode, loadWorldNodes, saveWorldNode, type WorldNode } from '..';
 import { hintKey, NO_NOTES, notesPayload, parseWorldNotes, type WorldNotes } from '../notes';
+import { letGo } from '../pairs';
 import { bringTogether, changeNotes, entryIdOf } from '../together';
 import { NO_TIES, type WorldTies } from '../ties';
 
@@ -262,6 +263,62 @@ describe('while another DM goes on', () => {
     };
     await run();
     expect(ofKind('world').map((row) => [row.payload.title, row.visibility])).toEqual([['Greyport', 'gm']]);
+  });
+
+  it('a run that was cut off is put right by the next one', async () => {
+    for (const change of [() => set(CITY, { visibility: 'gm' }), () => set(CITY, { visibility: 'selected' }), () => drop(CITY)]) {
+      server.rows = [];
+      article(CITY, 'city', 'Greyport');
+      server.wrote = (row) => {
+        if (row.kind !== 'world') return;
+        server.wrote = null;
+        change();
+        server.asked = () => {
+          throw new Error('offline');
+        };
+      };
+      await expect(run()).rejects.toThrow('offline');
+      server.asked = null;
+      expect(ofKind('world').map((row) => row.visibility)).toEqual(['party']);
+      await run();
+      expect(ofKind('world').map((row) => [row.visibility, row.revision])).toEqual([['gm', 2]]);
+      expect((await run())?.changed).toBe(false);
+    }
+  });
+
+  it('also after a change of the DM key', async () => {
+    article(CITY, 'city', 'Greyport');
+    await run();
+    set(CITY, { visibility: 'gm' });
+    await bringTogether('c', { keys: { ...keys.keys, dm: { key: new Uint8Array(32).fill(8), version: 2 } } } as unknown as CampaignKeys, me, 'en', WORDS);
+    expect(ofKind('world').map((row) => row.visibility)).toEqual(['gm']);
+  });
+
+  it('what a DM decided about the readers of an entry stays', async () => {
+    article(CITY, 'city', 'Greyport');
+    await run();
+    set(CITY, { visibility: 'gm' });
+    await run();
+    const node = (await nodes()).get('Greyport')!;
+    await saveWorldNode({ campaignId: 'c', ...node.payload, visibility: 'party' }, node, keys, me);
+    expect((await run())?.changed).toBe(false);
+    expect(ofKind('world').map((row) => row.visibility)).toEqual(['party']);
+    // An entry with an id of its own was made by hand
+    server.rows = [];
+    const own = await entry('The coast', 'region', { wikiId: LAND });
+    article(LAND, 'region', 'The coast', {}, 'gm');
+    await run();
+    expect(rows().find((row) => row.id === own)?.visibility).toBe('party');
+  });
+
+  it('an entry whose article alone is deleted stays open, wherever that is cut off', async () => {
+    article(CITY, 'city', 'Greyport');
+    await run();
+    await letGo('c', (await nodes()).get('Greyport')!, keys, me);
+    await run();
+    drop(CITY);
+    await run();
+    expect(ofKind('world').map((row) => [row.visibility, row.payload.wikiId ?? null])).toEqual([['party', null]]);
   });
 
   it('an entry deleted while everything loads is not made again', async () => {

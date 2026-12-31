@@ -192,8 +192,18 @@ export const deleteEntryAlone = async (campaignId: string, node: WorldNode, keys
   await deleteWorldNode(campaignId, node);
 };
 
-/** After an article went and its entry stays: the entry names it no longer */
-export const forgetArticle = (campaignId: string, node: WorldNode, keys: CampaignKeys, identity: Identity): Promise<string> => changeEntry(campaignId, node, () => ({ wikiId: null }), keys, identity);
+/** The entry names its article no longer */
+const forgetArticle = (campaignId: string, node: WorldNode, keys: CampaignKeys, identity: Identity): Promise<string> => changeEntry(campaignId, node, () => ({ wikiId: null }), keys, identity);
+
+/**
+ * Before only the article of an entry is deleted: noted first, so no page
+ * makes another entry in between, then the entry names it no longer. An entry
+ * that still names a missing article was never decided on (`leftOpen`).
+ */
+export async function letGo(campaignId: string, node: WorldNode, keys: CampaignKeys, identity: Identity): Promise<void> {
+  if (node.payload.wikiId) await leaveArticle(campaignId, node.payload.wikiId, keys, identity);
+  await forgetArticle(campaignId, node, keys, identity);
+}
 
 /** The article of an entry goes on without it: noted, so no page makes another one */
 export const leaveArticle = (campaignId: string, articleId: string, keys: CampaignKeys, identity: Identity): Promise<void> => changeNotes(campaignId, (notes) => ({ ...notes, left: [...notes.left, articleId] }), keys, identity);

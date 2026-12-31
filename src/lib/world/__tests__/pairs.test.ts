@@ -10,7 +10,7 @@ import { emptyWikiDoc } from '../../wiki/doc';
 import type { WikiLinks } from '../../wiki/entry';
 import type { WikiArticle, WorldHint } from '../hints';
 import { buildWorldGraph, loadWorldNodes, saveWorldNode, type WorldNode } from '..';
-import { connect, deleteEntryAlone, enterAgain, forgetArticle, keepApart, linkBoth, putAway, saveArticleEntry, settleChoice, settleClash, takenOver, wordsAfter, wordsOfArticle } from '../pairs';
+import { connect, deleteEntryAlone, enterAgain, letGo, keepApart, linkBoth, putAway, saveArticleEntry, settleChoice, settleClash, takenOver, wordsAfter, wordsOfArticle } from '../pairs';
 import { ChangedMeanwhileError } from '../formBase';
 import { linksToStore } from '../stored';
 import { bringTogether, entryIdOf } from '../together';
@@ -244,7 +244,7 @@ describe('deleting one of the two', () => {
     article(CITY, 'city', 'Greyport');
     await run();
     server.rows = rows().filter((row) => row.id !== CITY);
-    await forgetArticle('c', await nodeOf('Greyport'), keys, me);
+    await letGo('c', await nodeOf('Greyport'), keys, me);
     expect((await nodeOf('Greyport')).payload.wikiId).toBeNull();
   });
 });

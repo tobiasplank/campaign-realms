@@ -17,7 +17,7 @@ import { saveWithRetry } from '../campaignContent/library';
 import type { CampaignContentVisibility } from '../../types/database.types';
 import { uuidV7 } from '../crypto/campaignContent';
 import type { Identity } from '../crypto/identity';
-import { keyedRowId } from '../crypto/rowId';
+import { isKeyedRowId, keyedRowId } from '../crypto/rowId';
 import type { WikiRelation } from '../wiki/entry';
 import { WIKI_CONTENT } from '../wiki/kinds';
 import { loadWiki, type OpenWikiItem } from '../wiki/store';
@@ -201,6 +201,30 @@ function toClear({ items, graph, notes }: Loaded, readersOf: Watch['readersOf'])
 }
 
 /**
+ * Entries a run made for an article that got fewer readers, or went, while
+ * the page closed: every later run finds them by their id. Whoever saved one
+ * since (a new version) decided who reads it, so it stays as it is; and who
+ * deletes only the article takes it from the entry first (`letGo`).
+ */
+const leftOpen = ({ graph }: Loaded, readersOf: Watch['readersOf']): WorldNode[] =>
+  graph.nodes.filter(({ id, visibility, handle, payload: { wikiId } }) => visibility === 'party' && wikiId !== null && handle?.revision === 1 && isKeyedRowId(id) && readersOf(wikiId) !== 'party');
+
+/** They are for DM roles from now on. One without an article is not deleted: a DM decides that. */
+async function closeLeftOpen({ campaignId, watch, keys, identity }: Run, nodes: readonly WorldNode[]): Promise<void> {
+  for (const node of nodes) {
+    await watch.ask();
+    try {
+      await saveWorldNode({ ...inputOf(campaignId, node), visibility: 'gm' }, node, keys, identity);
+      watch.wrote(node.id, 'gm');
+    } catch (err) {
+      // Changed or closed by another DM at this moment
+      if (!hasStatus(err, 409)) throw err;
+      throw new MovedError();
+    }
+  }
+}
+
+/**
  * Brings articles and entries together and says what only a DM can decide.
  * DM roles without the DM key and players get null. `words`: how the links
  * are called where one becomes a relation for DM roles (stored.ts).
@@ -214,7 +238,7 @@ export async function bringTogether(campaignId: string, keys: CampaignKeys, iden
   const made = new Map<string, string>();
   const failed = new Set<string>();
   const seen = new Map([...state.items, ...state.graph.nodes].map(({ id, visibility }) => [id, visibility]));
-  const isDue = (readersOf: Watch['readersOf']) => plan.create.length + plan.fill.length + plan.settled.length > 0 || toClear(state, readersOf).some(({ id }) => !failed.has(id));
+  const isDue = (readersOf: Watch['readersOf']) => plan.create.length + plan.fill.length + plan.settled.length > 0 || leftOpen(state, readersOf).length > 0 || toClear(state, readersOf).some(({ id }) => !failed.has(id));
   if (!state.whole || !isDue((id) => seen.get(id))) return { ...lookOf(state, plan), changed: false };
 
   let changed = false;
@@ -234,6 +258,11 @@ export async function bringTogether(campaignId: string, keys: CampaignKeys, iden
       }
       if (round >= ROUNDS || !isDue((id) => all.get(id))) return { ...lookOf(state, plan), changed };
       changed = true;
+      const open = leftOpen(state, (id) => all.get(id));
+      if (open.length > 0) {
+        await closeLeftOpen(run, open);
+        continue;
+      }
       const lost = await carryOut(run, plan, made);
       const toNote = plan.settled.filter((id) => !lost.has(id));
       if (toNote.length > 0) {

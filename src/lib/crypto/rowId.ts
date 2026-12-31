@@ -21,3 +21,6 @@ export async function keyedRowId(use: string, campaignId: string, subjectId: str
   const hex = bytesToHex(bytes);
   return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
 }
+
+/** Whether an id was worked out by `keyedRowId`, with any version of the DM key: all other rows get ids of version 7 */
+export const isKeyedRowId = (id: string): boolean => id[14] === '8';
