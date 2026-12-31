@@ -594,6 +594,7 @@ export const texts = {
     submitWithdraw: "Send request",
     nothingChosen: "Choose coins or items.",
     deposited: "Put into the chest. It counts once a Dungeon Master's browser has checked it.",
+    depositedBefore: "What you put in before did arrive after all, so this was not sent. To put it in as well, tap once more.",
     requested: "Request sent.",
     actionFailed: "That didn't work. Try again.",
     requests: "Open requests",

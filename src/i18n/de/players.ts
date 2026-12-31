@@ -596,6 +596,7 @@ export const texts: typeof english = {
     submitWithdraw: "Anfrage senden",
     nothingChosen: "Wähle Münzen oder Gegenstände.",
     deposited: "In die Truhe gelegt. Es zählt, sobald der Browser eines DMs es geprüft hat.",
+    depositedBefore: "Was du vorhin abgelegt hast, ist doch angekommen. Das hier wurde deshalb nicht abgeschickt. Willst du es zusätzlich ablegen, tippe noch einmal.",
     requested: "Anfrage gesendet.",
     actionFailed: "Das hat nicht geklappt. Versuche es erneut.",
     requests: "Offene Anfragen",

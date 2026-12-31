@@ -5,7 +5,7 @@ import { deriveDmKeypair } from '../../crypto/campaignKeys';
 import { generateHybridKeypair, serializePublicKeys } from '../../crypto/hybridKem';
 import { generateSigningKeypair, serializeSigningPrivateKeys, serializeSigningPublicKeys } from '../../crypto/signing';
 import { defaultCurrencyBook } from '../currency';
-import { DISTRIBUTION, entryIdOf, isInLedger, sendingOf, sendOnce, settle } from '../distributionSending';
+import { DISTRIBUTION, entryIdOf, isInLedger, sendingOf, sendOnce, sendPlan, settle, type Sending } from '../distributionSending';
 import { holdingsOf, InventoryError, openInventory, recordInventoryChanges, recordPartyTransfer, type InventoryReader } from '../inventoryStore';
 import type { InventoryAuthorRole, InventoryEntryWrite, InventoryResponse, StoredInventoryEntry } from '../inventoryWire';
 
@@ -136,5 +136,52 @@ describe('coins and items whose answer got lost', () => {
     expect(await sendOnce(attempt, send, async () => isInLedger(attempt, await read(), ME))).toBe(true);
     expect(entries).toHaveLength(2);
     expect(isInLedger(attempt, entries.map((entry) => ({ entry })), ME)).toBe(false);
+  });
+});
+
+describe('a deposit whose answer got lost', () => {
+  const PLAN = { coins: {}, items: [ROPE] };
+  type Plan = typeof PLAN;
+
+  /** Deposits as the sheet does; `offline`: how often nobody can look */
+  async function sheet(offline: number) {
+    const { keys, identity, recipients, entries, read } = await world('owner');
+    const newId = counter();
+    const held: { current: Sending<Plan> | null } = { current: null };
+    let failing = offline;
+    const look = async (sending: Sending<Plan>) => {
+      if (failing-- > 0) throw new Error('offline');
+      return isInLedger(sending, await read(), ME);
+    };
+    const send = (sending: Sending<Plan>) =>
+      recordPartyTransfer(CAMPAIGN, keys, identity, recipients, CHEST, 'deposit', [{ characterId: CHARACTER, coins: {}, items: sending.plan.items.map((item) => ({ ...item, quantity: -item.quantity })) }], '', (holder) => entryIdOf(sending, holder, newId));
+    return { deposit: (plan: Plan) => sendPlan(held, plan, send, look), entries };
+  }
+
+  it('is done when the inventory shows it right away', async () => {
+    const { deposit, entries } = await sheet(0);
+    expect(await deposit(PLAN)).toBe(true);
+    expect(entries).toHaveLength(2);
+  });
+
+  it('is not sent again by the next click, but is by the one after', async () => {
+    const { deposit, entries } = await sheet(1);
+    await expect(deposit(PLAN)).rejects.toThrow('Failed');
+    expect(await deposit(PLAN)).toBe(true);
+    expect(entries).toHaveLength(2);
+    // Meant that way: the first is done
+    expect(await deposit(PLAN)).toBe(true);
+    expect(entries).toHaveLength(4);
+  });
+
+  it('holds back everything while nobody can look, and a changed one once it turns up', async () => {
+    const { deposit, entries } = await sheet(2);
+    const more = { coins: {}, items: [{ ...ROPE, quantity: 3 }] };
+    await expect(deposit(PLAN)).rejects.toThrow('Failed');
+    await expect(deposit(more)).rejects.toThrow('offline');
+    expect(await deposit(more)).toBe(false);
+    expect(entries).toHaveLength(2);
+    expect(await deposit(more)).toBe(true);
+    expect(entries).toHaveLength(4);
   });
 });

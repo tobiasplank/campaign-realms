@@ -7,7 +7,7 @@
  * the campaign (phase P2d), which the receiving side accepts or declines.
  * Reloads on change signals.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Identity } from '../../lib/crypto/identity';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
 import { mayCreateFreeText, negateLine, tradePartner, tradeSides, type CountedChange, type FreeTextItemRule, type GiftBooking, type HeldItem, type InventoryChange, type ItemChange, type TransferLine } from '../../lib/campaign/inventory';
@@ -42,6 +42,7 @@ import {
   openConditionRequests,
   orderedItems,
 } from '../../lib/campaign/inventoryStore';
+import { entryIdOf, isInLedger, sendPlan, type Sending } from '../../lib/campaign/distributionSending';
 import { AlreadyDecidedError } from '../../lib/campaign/alreadyDecided';
 import { spentPictures } from '../../lib/campaign/textPictures';
 import { deleteWikiImage } from '../../lib/wiki/images';
@@ -58,6 +59,14 @@ import { fetchNpcs, openNpcSection } from '../../lib/npcs/client';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { defaultConditionSettings, type ConditionSettings } from '../../lib/items/conditions';
 import { loadConditionSettings } from '../../lib/items/conditionStore';
+
+interface SentDeposit {
+  characterId: string;
+  partyId: string;
+  coins: Purse;
+  items: ItemChange[];
+  reason: string;
+}
 
 export interface InventoryLedgerView {
   /** Nothing can be taken, used or thrown away here (an NPC's member who may not play its sheet) */
@@ -78,7 +87,7 @@ export interface InventoryLedgerView {
   /** Active parties of the character, for putting things into their storage */
   parties: { id: string; name: string }[];
   /** Puts coins and items (positive counts) into a party storage */
-  deposit: (partyId: string, coins: Purse, items: ItemChange[], reason: string) => Promise<void>;
+  deposit: (partyId: string, coins: Purse, items: ItemChange[], reason: string) => Promise<boolean>;
   /** Other complete characters and the NPCs the member knows, to give to or trade with */
   partners: TradePartner[];
   /** Picture and class or role of everyone whose card opens, by character id */
@@ -369,16 +378,31 @@ export function useInventoryLedger(
     [campaignId, characterId, identity],
   );
 
+  /** A deposit on its way: after a lost answer the next click looks for it first */
+  const depositing = useRef<Sending<SentDeposit> | null>(null);
+  /** Entries that were there before it went out: those that stay closed say nothing about it */
+  const before = useRef<ReadonlySet<string>>(new Set());
+
   const deposit = useCallback(
     async (partyId: string, coins: Purse, items: ItemChange[], reason: string) => {
-      if (!campaignId) return;
-      const keys = await ensureCampaignKeys(campaignId, identity);
-      const response = await fetchInventory(campaignId, [characterId], [partyId]);
-      const negative: Purse = Object.fromEntries(Object.entries(coins).map(([key, count]) => [key, -count]));
-      await recordPartyTransfer(campaignId, keys, identity, response, partyId, 'deposit', [{ characterId, coins: negative, items: items.map((item) => ({ ...item, quantity: -item.quantity })) }], reason);
-      setRun((count) => count + 1);
+      if (!campaignId) return false;
+      const look = async (sending: Sending<SentDeposit>): Promise<boolean> => {
+        const opened = await openInventory(campaignId, await fetchInventory(campaignId, [sending.plan.characterId]), reader === 'dm' ? { kind: 'dm', keys: await ensureCampaignKeys(campaignId, identity) } : { kind: 'owner', identity });
+        if (isInLedger(sending, opened.entries, identity.userId)) return true;
+        if (opened.unread.some(({ entry }) => entry.authorId === identity.userId && !before.current.has(entry.id))) throw new Error('deposit unreadable');
+        return false;
+      };
+      const send = async (sending: Sending<SentDeposit>): Promise<void> => {
+        const keys = await ensureCampaignKeys(campaignId, identity);
+        const response = await fetchInventory(campaignId, [characterId], [partyId]);
+        before.current = new Set(response.entries.map((entry) => entry.id));
+        const negative: Purse = Object.fromEntries(Object.entries(coins).map(([key, count]) => [key, -count]));
+        const part = { characterId, coins: negative, items: items.map((item) => ({ ...item, quantity: -item.quantity })) };
+        await recordPartyTransfer(campaignId, keys, identity, response, partyId, 'deposit', [part], reason, (holder) => entryIdOf(sending, holder, uuidV7));
+      };
+      return sendPlan(depositing, { characterId, partyId, coins, items, reason }, send, look).finally(() => setRun((count) => count + 1));
     },
-    [campaignId, characterId, identity],
+    [campaignId, characterId, identity, reader],
   );
 
   const offer = useCallback(
