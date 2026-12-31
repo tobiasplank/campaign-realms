@@ -36,7 +36,7 @@ import { fightParam, parseFightParam } from '../../lib/world/secret';
 import type { LootFight } from '../../lib/items/lootPrefill';
 import { usePartyData } from '../campaign/workspace/usePartyData';
 import { useWorldGraph } from '../world/useWorldGraph';
-import { ENCOUNTER_PARAM, fightHref, historyHref, type OpenEncountersProps } from './encounterPages';
+import { aboveList, ENCOUNTER_PARAM, fightHref, historyHref, type OpenEncountersProps } from './encounterPages';
 import { EncounterList, EncounterRun, EncounterSummary, PausedFights, RecentFights } from './laterViews';
 import { addEndMark, readMarks } from './endMarks';
 import LoadFailed from './LoadFailed';
@@ -313,6 +313,9 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
     if (running.failed) running.reload();
   };
 
+  // Only the page with the list opens the wizard
+  const above = aboveList({ view: props.view, running: !!running.loaded?.encounter, wizard: known && props.view === 'list' && editing !== null, stale: known && stale });
+
   // The links stay mounted while a fight is paused, resumed or ends
   const renderView = () => {
     // What is known stays: a wizard with typed text or a running fight never makes way for a message
@@ -364,7 +367,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           {running.loaded.paused.length === 0 && <NoFight dictionary={dictionary} isDm campaignBase={props.campaignBase} below={!!summary} />}
         </div>
       );
-    const banner = live && props.view === 'list' ? <RunningFight dictionary={dictionary} campaignId={props.campaignId} userId={props.userId} encounterId={live.encounter.id} state={withTitle(stateOf(live), notes?.get(live.encounter.id)?.note)} authority={live.authority} href={fightHref(props.campaignBase)} portraits={portraits} onChanged={running.reload} /> : null;
+    const banner = live && above.card ? <RunningFight dictionary={dictionary} campaignId={props.campaignId} userId={props.userId} encounterId={live.encounter.id} state={withTitle(stateOf(live), notes?.get(live.encounter.id)?.note)} authority={live.authority} href={fightHref(props.campaignBase)} portraits={portraits} onChanged={running.reload} /> : null;
     if (live && props.view === 'fight') {
       const state = stateOf(live);
       // Characters and NPCs are single persons: once in the encounter, they can't be added again
@@ -427,8 +430,6 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           ? (prepared.find((item) => item.id === editing.id)?.payload ?? null)
           : null;
       return (
-        <div className="space-y-6">
-        {banner}
         <EncounterWizard
           lang={props.lang}
           pursuitRules={pursuitRules}
@@ -456,10 +457,10 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           faceOf={faceOf}
           busy={busy}
           failed={unsaved}
+          note={above.noteInWizard && <LoadFailed dictionary={dictionary} known retry={retryLoad} />}
           cancelHref={window.location.pathname}
           onSubmit={(payload, surprised) => void (quick ? startFight(payload, surprised) : save(payload))}
         />
-        </div>
       );
     }
 
@@ -536,7 +537,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
     <>
       {watch}
       <OwnCharacterLinks props={allProps} sheets={sheets} loaded={running.loaded} paused={paused} onPlay={reportPlay} />
-      {known && stale && <LoadFailed dictionary={dictionary} known locked={running.failed && !!running.loaded?.encounter} retry={retryLoad} />}
+      {above.note && <LoadFailed dictionary={dictionary} known locked={running.failed && !!running.loaded?.encounter} retry={retryLoad} />}
       {renderView()}
       {handOverDialog}
     </>

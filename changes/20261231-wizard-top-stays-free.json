@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch" },
+  "summary": "Keep the card of the running fight out of the way while a new encounter is being prepared"
+}

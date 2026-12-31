@@ -61,6 +61,17 @@ export type OpenEncountersProps = EncountersAppProps & {
 /** The encounter the wizard is open for (`?encounter=`) */
 export const ENCOUNTER_PARAM = 'encounter';
 
+/**
+ * What stands above the list of encounters: the card of the running fight and
+ * the note that something may be old. The wizard has a header of its own at
+ * the top of the page, so there the card stays away and the note stands inside.
+ */
+export const aboveList = (page: { view: EncountersAppProps['view']; running: boolean; wizard: boolean; stale: boolean }) => ({
+  card: page.running && page.view === 'list' && !page.wizard,
+  note: page.stale && !page.wizard,
+  noteInWizard: page.stale && page.wizard,
+});
+
 export const fightHref = (base: string) => `${base}/fight`;
 export const historyHref = (base: string) => `${base}/encounters/history`;
 /** The distribution with the loot the page before left for it */
