@@ -21,6 +21,8 @@ interface DialogProps {
   closeLabel: string;
   children: ReactNode;
   footer?: ReactNode;
+  /** A painting behind the title (`realm-note-scene`); beside the scroll area, so it stays while the text moves */
+  scene?: ReactNode;
   /** `wide`: a large view with a picture beside its text */
   size?: 'sm' | 'md' | 'lg' | 'wide';
   /** Symbol before the title */
@@ -29,7 +31,7 @@ interface DialogProps {
   iconClassName?: string;
 }
 
-export default function Dialog({ open, title, description, onClose, closeLabel, children, footer, size = 'md', icon, iconClassName = 'text-accent' }: DialogProps) {
+export default function Dialog({ open, title, description, onClose, closeLabel, children, footer, scene, size = 'md', icon, iconClassName = 'text-accent' }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -60,7 +62,8 @@ export default function Dialog({ open, title, description, onClose, closeLabel, 
     >
       {open && (
         <div className="realm-dialog__panel">
-          <header className="flex items-start justify-between gap-3 px-5 pt-4 pb-2">
+          {scene}
+          <header className="realm-dialog__head flex items-start justify-between gap-3 px-5 pt-4 pb-2">
             <div className="min-w-0">
               <h2 id={titleId} className="flex items-center gap-2 font-serif text-2xl font-medium leading-tight text-heading">
                 {icon && <Icon name={icon} className={iconClassName} />}
