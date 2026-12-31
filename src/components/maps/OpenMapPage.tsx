@@ -378,9 +378,11 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
   ) : null;
   const canMeasure = grid !== null && (cell !== null || seesGrid) && !gridding.open;
   const { fight } = figures;
+  // A drawn town or house from before the switch "Für Reisen nutzen" is none for travelling either
+  const travels = !item.marks.roads.off && (item.marks.roads.lines.length > 0 || (isDm && open !== null && !(drawing && cell?.unit === 'ft')));
   const tools = [
     (isDm || places.length > 0) && { name: 'places', icon: 'map-pin' as const, label: t.open.tools.places, panel: true, on: panel === 'places', run: () => toggle('places') },
-    !item.marks.roads.off && (isDm ? open !== null : item.marks.roads.lines.length > 0) && { name: 'roads', icon: mapIcon('route'), label: t.open.tools.roads, panel: true, on: panel === 'roads', run: () => toggle('roads') },
+    travels && { name: 'roads', icon: mapIcon('route'), label: t.open.tools.roads, panel: true, on: panel === 'roads', run: () => toggle('roads') },
     (isDm || figures.tokens.length > 0) && { name: 'figures', icon: 'users' as const, label: figureTexts.title, panel: true, on: panel === 'figures', run: () => toggle('figures') },
     canMeasure && { name: 'measure', icon: mapIcon('ruler'), label: t.open.tools.measure, mode: true, on: measure.active, run: () => (measure.active ? measure.stop() : (clear(), measure.start())) },
     isDm && open && { name: 'fog', icon: 'fog' as const, label: t.open.tools.fog, run: () => (fogged ? setInFog(true) : setDialog('fog')) },
