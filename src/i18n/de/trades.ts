@@ -67,6 +67,8 @@ export const texts: typeof english = {
     confirmed: "Bestätigt",
     notConfirmed: "Noch nicht bestätigt",
     amount: "{count} {what}",
+    pieces: "{count} × {what}",
+    papersOf: { one: "1 Papier", other: "{count} Papiere" },
     ofYours: "Von deinen {count}",
     theyGive: "{name} gibt: {what}",
     nothingYet: "Noch nichts",

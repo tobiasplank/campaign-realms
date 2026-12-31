@@ -61,7 +61,7 @@ export function itemsText(items: readonly (HeldItem | ItemChange)[], labelOf: (i
   return items
     .map((item) => {
       const count = signed && item.quantity > 0 ? `+${item.quantity.toLocaleString(lang)}` : item.quantity.toLocaleString(lang);
-      return signed || item.quantity !== 1 ? `${count} ${labelOf(item)}` : labelOf(item);
+      return signed || item.quantity !== 1 ? `${count}${signed ? '' : ' ×'} ${labelOf(item)}` : labelOf(item);
     })
     .join(', ');
 }

@@ -116,6 +116,14 @@ body:has([data-head-picture]) .realm-wizard-head__picture .realm-art {
   margin-left: -0.625rem;
 }
 
+.realm-wizard__blocked {
+  flex-basis: 100%;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: right;
+  color: var(--realm-status-warning-text);
+}
+
 .realm-wizard__go {
   display: flex;
   flex-wrap: wrap;
@@ -460,4 +468,9 @@ body:has([data-head-picture]) .realm-wizard[data-narrow] .realm-wizard__body {
   .realm-wizard-nav__item[aria-current] {
     text-decoration: underline;
   }
+}
+
+/* Words to choose from upon the painting: the page's ground behind them, running out to both sides under the leaf */
+body:has([data-head-picture]) .realm-wizard__content .realm-segmented {
+  background: linear-gradient(90deg, transparent, var(--realm-ground) 2rem, var(--realm-ground) calc(100% - 2rem), transparent) center / 100% calc(100% - 6px) no-repeat;
 }

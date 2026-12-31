@@ -25,6 +25,7 @@ import { mayAccept } from '../../../lib/campaign/nameState';
 import { isEmptyOffer, lineKey } from '../../../lib/campaign/offerPicker';
 import type { PaperDraft, TablePaper } from '../../../lib/campaign/tradePapers';
 import { fly, FLIGHT_GAP_MS, pulse } from '../../../lib/ui/fly';
+import { counted } from '../../../lib/ui/counted';
 import { formatMessage } from '../../../lib/ui/format';
 import { reducedMotion } from '../../../lib/ui/motion';
 import { showFailure, showToast } from '../../../lib/ui/toast';
@@ -146,7 +147,7 @@ export default function TradeTable({ tradeId, ledger, goods, dictionary, lang, o
           <PictureRow
             key={lineKey(item)}
             picture={<span data-thing>{goods.pictureOf(item)}</span>}
-            name={item.quantity === 1 ? name : formatMessage(t.amount, { count: item.quantity.toLocaleString(lang), what: name })}
+            name={item.quantity === 1 ? name : formatMessage(t.pieces, { count: item.quantity.toLocaleString(lang), what: name })}
             detail={[held > item.quantity && formatMessage(t.ofYours, { count: held.toLocaleString(lang) }), goods.detailOf(item)].filter(Boolean).join(' · ')}
             end={end}
           />
@@ -161,7 +162,7 @@ export default function TradeTable({ tradeId, ledger, goods, dictionary, lang, o
     return (
       <div className="space-y-4">
         <p className="text-sm text-fg">{formatMessage(t.doneText, { name: partner })}</p>
-        {theirs && things(theirs, paperLines(theirPapers), undefined, <Icon name="check" className="mr-1 shrink-0 text-xl text-success" />)}
+        {theirs && things(theirs, paperLines(theirPapers), undefined, <Icon name="check" className="mr-1 shrink-0 text-xl text-gold" />)}
         <p className="flex items-center gap-2 text-xs text-fg-secondary">
           <Icon name="clock" className="shrink-0" />
           {t.doneCheck}
@@ -205,13 +206,16 @@ export default function TradeTable({ tradeId, ledger, goods, dictionary, lang, o
   const paperGone = [...myPapers, ...theirPapers].some((paper) => paper.gone);
   const waits = busy !== null || settled;
 
+  const sideText = (line: TransferLine, laid: number) => [goods.lineText(line), laid > 0 && counted(t.papersOf, laid, lang)].filter(Boolean).join(', ');
+  const ownPapers = (papers ?? myPapers).length;
+
   if (editing && !settled) {
     return (
       <div className="space-y-5">
-        {!theirEmpty && theirs && !isEmptyOffer(theirs) && <p className="text-xs text-fg-secondary">{formatMessage(t.theyGive, { name: partner, what: goods.lineText(theirs) })}</p>}
+        {!theirEmpty && theirs && <p className="text-xs text-fg-secondary">{formatMessage(t.theyGive, { name: partner, what: sideText(theirs, theirPapers.length) })}</p>}
         <OfferPicker source={source} value={editing} onChange={setEditing} goods={goods} papers={place && withPlayer ? { place, laid: myPapers, onChange: setPapers, partner } : null} dictionary={dictionary} lang={lang} />
         <TradeFoot>
-          {!isEmptyOffer(editing) && <p className="basis-full text-center text-xs text-fg-secondary">{formatMessage(t.youGive, { what: goods.lineText(editing) })}</p>}
+          {(!isEmptyOffer(editing) || ownPapers > 0) && <p className="basis-full text-center text-xs text-fg-secondary">{formatMessage(t.youGive, { what: sideText(editing, ownPapers) })}</p>}
           <Button variant="ghost" disabled={waits} onClick={() => edit(null)}>
             {t.cancelEdit}
           </Button>

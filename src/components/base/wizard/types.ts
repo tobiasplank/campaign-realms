@@ -46,6 +46,8 @@ export interface WizardStep<TData> {
   children?: WizardStep<TData>[];
   /** Returns a translated error message, or null when the step is valid */
   validate?: (data: TData) => string | null;
+  /** Why nobody gets past this step as it stands: the sentence stays in sight and its button closed until that is put right */
+  blocked?: string | null;
   /** Still waits for a decision although it may be skipped: passing it earns no check mark */
   open?: boolean;
   /** Nothing on this step can be searched, or it brings a search of its own */

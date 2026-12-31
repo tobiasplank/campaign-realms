@@ -44,7 +44,7 @@ import '../../../i18n/parts/players';
 import '../../../i18n/parts/trades';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
-import { itemShares } from '../../../lib/campaign/shareHoldings';
+import { itemShares, lackingIn } from '../../../lib/campaign/shareHoldings';
 import { OPEN_INVITES_EVENT } from '../../../lib/ui/campaignEvents';
 import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
@@ -553,8 +553,9 @@ interface Plan {
   short: string[];
   /** Who holds fewer items than would be taken */
   itemsShort: string[];
-  /** Leader mode: what the storage lacks */
-  storageShort: string[];
+  /** Leader mode: the coins and items the chest lacks, as text */
+  chestCoins: string;
+  chestItems: string;
 }
 
 type OnReread = (holders: readonly string[], response: InventoryResponse, entries: OpenedEntry[], unread: UnreadHolders) => void;
@@ -703,7 +704,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         const quantity = shares.shares[key] ?? 0;
         if (quantity > 0) items[key].push(changeOf(row, quantity * sign));
       }
-      if (shares.remainder > 0) itemRemainders.push(`${shares.remainder} ${row.label}`);
+      if (shares.remainder > 0) itemRemainders.push(itemsText([changeOf(row, shares.remainder)], context.labelOf, lang));
     }
     const coins: Record<string, Purse> = {};
     const short: string[] = [];
@@ -722,21 +723,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     // Holdings with entries that don't open may hold more than shows here
     const itemsShort = recipients.filter(({ key }) => !context.unread.has(key) && itemShares(before(key), items[key], context.defaultCondition).some((share) => share.short)).map(({ name }) => name);
     // Leader: the storage hands out exactly the coins and items it holds
-    const storageShort: string[] = [];
-    if (storageHeld) {
-      const total: Purse = {};
-      for (const purse of Object.values(coins)) for (const [key, count] of Object.entries(purse)) total[key] = (total[key] ?? 0) + count;
-      for (const [key, count] of Object.entries(total)) {
-        if ((storageHeld.coins[key] ?? 0) < count) storageShort.push(formatPurse({ [key]: count - (storageHeld.coins[key] ?? 0) }, book, c, lang));
-      }
-      for (const row of data.items) {
-        const sameLine = (item: HeldItem | ItemChange) =>
-          row.ref ? 'ref' in item && item.ref === row.ref && (item.condition ?? null) === (row.condition ?? null) : 'name' in item && itemKey(item) === itemKey({ name: row.name ?? row.label, quantity: 1, ...row.details, ...(item.condition ? { condition: item.condition } : {}) });
-        const given = Object.values(items).reduce((sum, list) => sum + list.filter(sameLine).reduce((part, item) => part + item.quantity, 0), 0);
-        const held = storageHeld.items.find(sameLine)?.quantity ?? 0;
-        if (given > held) storageShort.push(`${given - held} ${row.label}`);
-      }
-    }
+    const lacks = storageHeld ? lackingIn(storageHeld, { coins: addPurses(...Object.values(coins)), items: Object.values(items).flat() }, context.defaultCondition) : null;
     return {
       recipients,
       characterRecipients,
@@ -748,7 +735,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       itemRemainders,
       short,
       itemsShort,
-      storageShort,
+      chestCoins: lacks ? formatPurse(lacks.coins, book, c, lang) : '',
+      chestItems: lacks ? itemsText(lacks.items, context.labelOf, lang) : '',
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `before` reads context, of which only the entries change
   }, [data, book, direction, context.entries, characters.join(), npcs.join(), storages.join()]);
@@ -916,7 +904,11 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     items: Object.values(plan.items).flat().map((item) => ({ ...item, quantity: -item.quantity })),
   };
   /** As with whoever loses coins: where they don't reach, the stack stays as it is */
-  const chestShort = Object.entries(chestChange.coins).some(([key, count]) => (storageHeld?.coins[key] ?? 0) + count < 0);
+  const chestShort = plan.chestCoins !== '';
+  // Nobody hands out or takes more than there is: the step that asks for it and the last one stay closed
+  const chestLacks = (what: string) => (what ? formatMessage(t.storageShort, { what }) : null);
+  const coinsStop = plan.short.length > 0 ? formatMessage(t.notEnough, { characters: plan.short.join(', ') }) : chestLacks(plan.chestCoins);
+  const itemsStop = plan.itemsShort.length > 0 ? formatMessage(t.itemsShort, { characters: plan.itemsShort.join(', ') }) : chestLacks(plan.chestItems);
   const itemsOf = (key: string, held: Holdings | null, items: readonly ItemChange[]) => ({ items: itemShares(context.unread.has(key) ? null : held, items, context.defaultCondition), known: held !== null && !context.unread.has(key) });
 
   const stepCoins: WizardStep<DistributionData> = {
@@ -925,9 +917,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     validate: (current) =>
       current.coinShare.mode === 'split' && current.coinShare.split === 'percent' && Object.keys(positive(current.coins)).length > 0 && !percentsValid(recipients.map((recipient) => recipient.key), current.coinPercents)
         ? t.percentInvalid
-        : plan.short.length > 0
-          ? formatMessage(t.notEnough, { characters: plan.short.join(', ') })
-          : null,
+        : null,
+    blocked: coinsStop,
     render: () => {
       const mode = shareModeOf(data.coinShare);
       return (
@@ -1026,7 +1017,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const stepItems: WizardStep<DistributionData> = {
     key: 'items',
     label: t.steps.items,
-    validate: () => (plan.itemsShort.length > 0 ? formatMessage(t.itemsShort, { characters: plan.itemsShort.join(', ') }) : Object.values(paperTo).some((to) => to === '') ? t.papers.undecided : null),
+    blocked: itemsStop,
+    validate: () => (Object.values(paperTo).some((to) => to === '') ? t.papers.undecided : null),
     render: () => (
       <div className="space-y-5">
         <WizardStepHeader title={t.steps.items} />
@@ -1167,7 +1159,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       short: plan.short.includes(name),
     };
   };
-  const chestReviewed = ({ key, name }: Recipient): ReviewedHolder => ({ key, name, before: context.unread.has(key) ? null : storageHeld, unread: context.unread.has(key), change: chestChange, xp: null });
+  const chestReviewed = ({ key, name }: Recipient): ReviewedHolder => ({ key, name, before: context.unread.has(key) ? null : storageHeld, unread: context.unread.has(key), change: { ...chestChange, coins: chestShort ? {} : chestChange.coins }, xp: null, short: chestShort });
   /** A defeated NPC, whose inventory the loot leaves */
   const npcReviewed = ({ npcId, coins, items }: (typeof fromNpcs)[number]): ReviewedHolder => ({ key: npcId, name: formatMessage(t.leaves, { name: nameOf(npcId) }), before: context.unread.has(npcId) ? null : before(npcId), unread: context.unread.has(npcId), change: { coins, items }, xp: null });
   /** The step where the first of it was entered */
@@ -1176,18 +1168,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const stepReview: WizardStep<DistributionData> = {
     key: 'review',
     label: t.steps.review,
-    validate: () =>
-      unaddressed
-        ? t.chooseRecipients
-        : nothing
-        ? t.nothing
-        : plan.short.length > 0
-          ? formatMessage(t.notEnough, { characters: plan.short.join(', ') })
-          : plan.storageShort.length > 0
-            ? formatMessage(t.storageShort, { what: plan.storageShort.join(', ') })
-            : goneFromNpcs
-              ? goneFromNpcs
-              : null,
+    blocked: coinsStop ?? itemsStop ?? (goneFromNpcs || null),
+    validate: () => (unaddressed ? t.chooseRecipients : nothing ? t.nothing : null),
     hideAside: true,
     render: ({ goTo }) => (
       <div className="space-y-5">
@@ -1362,8 +1344,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
 
   return (
     <Wizard
-      title={leaderParty ? formatMessage(t.leaderTitle, { party: parties.nameOf(leaderParty.name) }) : direction === 'take' ? t.takeTitle : t.wizardTitle}
-      subtitle={data.reason.trim() || (leaderPartyId ? t.leaderSubtitle : t.wizardSubtitle)}
+      title={leaderParty ? t.leaderTitle : direction === 'take' ? t.takeTitle : t.wizardTitle}
+      subtitle={data.reason.trim() || (leaderParty ? parties.nameOf(leaderParty.name) : t.wizardSubtitle)}
       aside={soFar}
       asideTitle={t.soFar}
       steps={steps}

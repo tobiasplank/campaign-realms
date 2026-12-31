@@ -101,16 +101,16 @@ export default function DistributionTab({ campaignId, campaignPublicId, distribu
 
   if (part) {
     return (
-      <section aria-labelledby="distribution-part" className="max-w-4xl space-y-5">
-        <div>
-          <Button variant="ghost" size="sm" icon="arrow-left" className="mb-2 -ml-2" onClick={() => setPart(null)}>
+      <section aria-labelledby="distribution-part" className="max-w-4xl space-y-5" data-own-head>
+        <header className="realm-on-picture space-y-1">
+          <Button variant="ghost" size="sm" icon="arrow-left" className="-ml-2" onClick={() => setPart(null)}>
             {dictionary.distribution.heading}
           </Button>
-          <h2 id="distribution-part" tabIndex={-1} className="font-serif text-3xl font-medium text-heading outline-none">
+          <h1 id="distribution-part" tabIndex={-1} className="realm-module-header__title outline-none">
             {o.parts[part]}
-          </h2>
-          <p className="text-sm text-fg-secondary">{part === 'texts' ? o.textsHint : part === 'log' ? t.intro : lines[part]}</p>
-        </div>
+          </h1>
+          <p>{part === 'texts' ? o.textsHint : part === 'log' ? t.intro : lines[part]}</p>
+        </header>
         {part === 'requests' && <RequestBoard {...shared} identity={identity} requests={requests} />}
         {part === 'texts' && <TextItemBoard {...shared} campaignPublicId={campaignPublicId} identity={identity} />}
         {part === 'handovers' && <HandoverBoard {...shared} identity={identity} members={members} />}

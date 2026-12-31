@@ -65,6 +65,8 @@ export const texts = {
     confirmed: "Confirmed",
     notConfirmed: "Not confirmed yet",
     amount: "{count} {what}",
+    pieces: "{count} × {what}",
+    papersOf: { one: "1 paper", other: "{count} papers" },
     ofYours: "Of your {count}",
     theyGive: "{name} gives: {what}",
     nothingYet: "Nothing yet",

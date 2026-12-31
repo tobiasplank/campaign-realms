@@ -97,8 +97,8 @@ export default function OfferPicker({ source, value, onChange, goods, papers, di
         <section className="space-y-3">
           <h3 className="font-serif text-xl font-semibold text-heading">{t.items}</h3>
           <div className="flex flex-wrap items-center gap-3">
-            <SearchField label={t.search} hideLabel value={text} onChange={setText} placeholder={t.search} clearLabel={dictionary.ui.clearSearch} className="min-w-48 flex-1" />
-            {source.items.length > 1 && <SelectField label={t.sort} hideLabel value={sort} onChange={setSort} options={ITEM_SORTS.map((option) => ({ value: option, label: t.sorts[option] }))} className="w-36" />}
+            <SearchField label={t.search} hideLabel value={text} onChange={setText} placeholder={t.search} clearLabel={dictionary.ui.clearSearch} className="w-full sm:w-auto sm:flex-1" />
+            {source.items.length > 1 && <SelectField label={t.sort} hideLabel value={sort} onChange={setSort} options={ITEM_SORTS.map((option) => ({ value: option, label: t.sorts[option] }))} className="w-44" />}
           </div>
           <SegmentedControl className="realm-segmented--filter" label={t.filter} value={filter} onChange={setFilter} options={filters.map((option) => ({ value: option, label: t.filters[option] }))} />
           {filter !== 'paper' &&
