@@ -35,10 +35,25 @@ interface MapPageProps {
 }
 
 export default function MapPage({ ref, back, trail, title, line, phoneLine, people, tools, menu, side, placing = false, covered = false, onKeyDown, children }: MapPageProps) {
+  // On phones the strip of what runs lies fixed upon the map, so it has to know where the page begins: a notice may stand above it
+  const top = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const page = top.current?.parentElement;
+    if (!page) return;
+    const root = document.documentElement.style;
+    const measure = () => root.setProperty('--realm-map-top', `${Math.max(0, Math.round(page.getBoundingClientRect().top))}px`);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(page);
+    return () => {
+      watch.disconnect();
+      root.removeProperty('--realm-map-top');
+    };
+  }, []);
   return (
     // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions -- Escape closes what is open; everything in here has its own controls
     <div ref={ref} className="realm-map-page" data-placing={placing || undefined} inert={covered} onKeyDown={onKeyDown}>
-      <div className="realm-map-top">
+      <div ref={top} className="realm-map-top">
         <header className="realm-map-head">
           <Button variant="ghost" size="sm" className="realm-map-head__back" data-map-back="" aria-label={back.label} title={back.label} onClick={back.run}>
             <Icon name="arrow-left" />
