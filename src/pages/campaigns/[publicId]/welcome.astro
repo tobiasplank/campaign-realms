@@ -26,7 +26,7 @@ import { parseCharacterRules } from '../../../lib/campaign/rules';
 import { formatMessage } from '../../../lib/ui/format';
 import { resolveLocale } from '../../../i18n';
 import '../../../styles/campaign.css';
-import '../../../styles/campaign-setup.css';
+import '../../../styles/welcome.css';
 const { t } = Astro.locals;
 
 const page = await characterPage(Astro);
@@ -82,22 +82,22 @@ const layoutCampaign = { id: campaign.id, public_id: campaign.public_id, title: 
         <div class="realm-welcome__ways">
           <section class="realm-welcome__new" aria-labelledby="welcome-new">
             <Artwork id="class-ranger" sizes="12rem" className="realm-welcome__picture" />
-            <h2 id="welcome-new" class="realm-setup-heading">{t('campaignWelcome.create.title')}</h2>
+            <h2 id="welcome-new" class="realm-welcome__heading">{t('campaignWelcome.create.title')}</h2>
             <div class="realm-welcome__words">
-              <p class="realm-setup-note">{t(`campaignWelcome.create.${arrival}`)}</p>
+              <p class="realm-welcome__note">{t(`campaignWelcome.create.${arrival}`)}</p>
               <Action href={createHref} label={t('campaignWelcome.create.action')} />
               <Action href={premadeHref} variant="ghost" class="realm-welcome__text-link" label={t('campaignWelcome.create.premade')} />
             </div>
           </section>
 
           <section class="space-y-3" aria-labelledby="welcome-bring">
-            <h2 id="welcome-bring" class="realm-setup-heading">{t('campaignWelcome.bring.title')}</h2>
+            <h2 id="welcome-bring" class="realm-welcome__heading">{t('campaignWelcome.bring.title')}</h2>
             {own ? <BringCharacter client:only="react" lang={locale} userId={page.userId} campaign={link} rules={parseCharacterRules(campaign.character_rules)} records={own.value} /> : <Unread title={t('unread.characters')} />}
           </section>
 
           <section class="realm-welcome__long space-y-3" aria-labelledby="welcome-later">
-            <h2 id="welcome-later" class="realm-setup-heading">{t('campaignWelcome.later.title')}</h2>
-            <p class="realm-setup-note">{t('campaignWelcome.later.text')}</p>
+            <h2 id="welcome-later" class="realm-welcome__heading">{t('campaignWelcome.later.title')}</h2>
+            <p class="realm-welcome__note">{t('campaignWelcome.later.text')}</p>
             <Action href={home} variant="ghost" class="realm-welcome__text-link" label={t('campaignWelcome.later.action')} />
           </section>
         </div>
@@ -108,7 +108,7 @@ const layoutCampaign = { id: campaign.id, public_id: campaign.public_id, title: 
       </>
     ) : (
       <section class="realm-welcome__guest" aria-labelledby="welcome-guest">
-        <h2 id="welcome-guest" class="realm-setup-heading">{t('campaignWelcome.guestTitle')}</h2>
+        <h2 id="welcome-guest" class="realm-welcome__heading">{t('campaignWelcome.guestTitle')}</h2>
         <p class="text-fg-secondary">{t('campaignWelcome.guest')}</p>
         <Action href={home} label={t('campaignWelcome.later.action')} />
       </section>

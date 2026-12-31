@@ -170,6 +170,7 @@ export const PARTS = {
       'src/styles/campaign-head.css',
       'src/styles/session-clock.late.css',
       'src/styles/campaign-setup.css',
+      'src/styles/welcome.css',
       `${CAMPAIGN}/index.astro`,
       `${CAMPAIGN}/settings.astro`,
       `${CAMPAIGN}/welcome.astro`,

@@ -10,7 +10,7 @@ import Button from '../../base/Button';
 import PictureRow from '../../base/PictureRow';
 import IdentityGate from '../../identity/IdentityGate';
 import PortraitImage from '../../character/PortraitImage';
-import '../../../styles/campaign-setup.css';
+import '../../../styles/welcome.css';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/dashboards';
@@ -152,7 +152,7 @@ export default function BringCharacter({ lang, userId, campaign, rules, records 
 
   // A character belongs to at most one campaign; characters of a campaign stay there
   const free = records.filter((record) => !record.campaignId);
-  if (free.length === 0) return <p className="realm-setup-note">{t.empty}</p>;
+  if (free.length === 0) return <p className="realm-welcome__note">{t.empty}</p>;
 
   return (
     <IdentityGate userId={userId} labels={dictionary.identity} compact>
@@ -173,7 +173,7 @@ export default function BringCharacter({ lang, userId, campaign, rules, records 
               />
             ))}
           </ul>
-          <p className="realm-setup-hint">{t.text}</p>
+          <p className="text-2xs leading-snug text-fg-secondary">{t.text}</p>
           {failure && (
             <Alert
               tone="danger"
