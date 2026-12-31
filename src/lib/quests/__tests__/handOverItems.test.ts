@@ -3,11 +3,11 @@
  * as the server gives them: the one with every entry of the campaign names
  * nobody to seal for, only one about named holders does.
  */
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { sent, ledger, CHAR, CHEST, REF } = vi.hoisted(() => {
+const { sent, ledger, npcs, CHAR, CHEST, GUARD, REF } = vi.hoisted(() => {
   const id = (n: number) => `01900000-0000-7000-8000-${String(n).padStart(12, '0')}`;
-  return { sent: [] as { holder: string; quantity: number }[], ledger: { all: [] as unknown[], now: [] as unknown[] }, CHAR: id(1), CHEST: id(3), REF: `campaign:${id(9)}@1` };
+  return { sent: [] as { holder: string; quantity: number }[], ledger: { all: [] as unknown[], now: [] as unknown[] }, npcs: { records: [] as unknown[], equipment: new Map<string, unknown>() }, CHAR: id(1), CHEST: id(3), GUARD: id(4), REF: `campaign:${id(9)}@1` };
 });
 
 vi.mock('../../campaign/inventoryStore', async (original) => {
@@ -36,14 +36,15 @@ vi.mock('../../campaign/keys', () => ({ ensureCampaignKeys: async () => ({}) }))
 vi.mock('../../campaign/currencyStore', async () => ({ loadCurrencyBook: async () => ({ book: (await import('../../campaign/currency')).defaultCurrencyBook(), unreadable: false }) }));
 vi.mock('../../items/conditionStore', () => ({ loadConditionSettings: async () => ({ settings: null, unreadable: false }) }));
 vi.mock('../../srd/wizardSources', () => ({ loadWizardSources: async () => [] }));
-vi.mock('../../characters/campaignContext', () => ({ loadCampaignContext: async () => ({ memberships: [{ partyId: CHEST }] }) }));
+vi.mock('../../characters/campaignContext', () => ({ loadCampaignContext: async () => ({ memberships: [{ partyId: CHEST }], library: { ruleset: { manifest: {} }, entries: [] }, revisions: [] }) }));
 vi.mock('../../campaign/characterCards', () => ({ openCharacterCards: async () => new Map() }));
-vi.mock('../../npcs/client', () => ({ fetchNpcs: async () => ({ records: [] }), openNpcSection: async () => null }));
+vi.mock('../../npcs/client', () => ({ fetchNpcs: async () => ({ records: npcs.records }), openNpcSection: async () => null }));
+vi.mock('../../npcs/carry', () => ({ npcEquipment: async () => npcs.equipment }));
 vi.mock('../../campaign/startingEquipment', () => ({ loadCharacterBases: async () => new Map([[CHAR, { equipment: { items: [], coins: 0 }, incomplete: false }]]) }));
 
 import type { Identity } from '../../crypto/identity';
 import type { CampaignCharacterRecord } from '../../characters/wire';
-import { handOverItems } from '../questHoldings';
+import { handOverItems, loadQuestHoldings } from '../questHoldings';
 
 const entry = (n: number, holder: { characterId: string } | { partyId: string }, quantity: number) => ({
   entry: { id: `e${n}`, characterId: null, partyId: null, ...holder, createdAt: `2026-12-31T10:00:0${n}Z`, status: 'applied', distributionId: null, authorRole: 'dm', authorIsDm: true },
@@ -53,6 +54,8 @@ const hand = (need: number) => handOverItems({ campaignId: 'c', identity: {} as 
 
 beforeEach(() => {
   sent.length = 0;
+  npcs.records = [];
+  npcs.equipment = new Map();
   ledger.all = ledger.now = [entry(1, { partyId: CHEST }, 3), entry(2, { characterId: CHAR }, 4)];
 });
 
@@ -71,4 +74,22 @@ it('books nothing when nobody has any', async () => {
   ledger.all = ledger.now = [];
   expect(await hand(5)).toBe(false);
   expect(sent).toEqual([]);
+});
+
+describe('an NPC with class levels', () => {
+  const load = () => loadQuestHoldings({ campaignId: 'c', identity: {} as Identity, isDm: true, records: [] });
+  beforeEach(() => {
+    ledger.all = ledger.now = [];
+    npcs.records = [{ id: GUARD, settings: { combat: 'build' } }];
+  });
+
+  it('is asked for what it started with', async () => {
+    npcs.equipment.set(GUARD, { items: [{ item: REF, quantity: 1 }], coins: 0 });
+    expect(await hand(5)).toBe(true);
+    expect(sent).toEqual([{ holder: GUARD, quantity: -1 }]);
+  });
+
+  it('is named instead of counted while its sheet can not be read', async () => {
+    expect((await load())?.unread).toEqual([GUARD]);
+  });
 });

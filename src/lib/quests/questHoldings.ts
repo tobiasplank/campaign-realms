@@ -16,6 +16,9 @@ import { loadCampaignContext } from '../characters/campaignContext';
 import { fetchOwnCharacters } from '../characters/client';
 import type { CampaignCharacterRecord } from '../characters/wire';
 import { fetchNpcs, openNpcSection } from '../npcs/client';
+import { commonerContentSources } from '../campaignContent/characterContent';
+import { npcEquipment } from '../npcs/carry';
+import { createRulesContent } from '../rules/srd521/content';
 import { uuidV7 } from '../crypto/campaignContent';
 import type { Identity } from '../crypto/identity';
 import { loadCharacterSheets } from '../encounters/initiative';
@@ -53,7 +56,7 @@ interface CountInput {
   ids: readonly string[];
   /** Characters whose starting equipment is known */
   equipment: ReadonlyMap<string, StartingEquipment>;
-  /** Of those in `ids`: characters need their starting equipment, NPCs and chests have none */
+  /** Of those in `ids`: characters and NPCs with class levels need their starting equipment, other NPCs and chests have none */
   characters: ReadonlySet<string>;
   unreadable: readonly string[];
 }
@@ -90,7 +93,7 @@ async function openCards(campaignId: string, records: readonly CampaignCharacter
       if (card?.ok) all.set(record.id, { name: card.value.name, portrait: card.value.portrait ?? null, art: card.value.art });
     }),
   );
-  return { all, npcs: list.records.map(({ id }) => id) };
+  return { all, list };
 }
 
 async function loadAll({ campaignId, identity, records }: HoldingsInput, keys: CampaignKeys) {
@@ -103,16 +106,19 @@ async function loadAll({ campaignId, identity, records }: HoldingsInput, keys: C
     openCards(campaignId, records, keys, identity),
   ]);
   const [opened, bases] = await Promise.all([openInventory(campaignId, response, { kind: 'dm', keys }), loadCharacterBases(campaignId, complete, keys, identity, sources, context)]);
-  const characters = new Set(complete.map(({ id }) => id));
+  const { manifest } = context.library.ruleset;
+  const npcs = await npcEquipment(cards.list, keys, identity, () => createRulesContent(commonerContentSources(sources, manifest, context.library.entries, context.revisions)));
+  // Only NPCs with class levels start with something; one whose sheet stays closed is named instead of counted
+  const characters = new Set([...complete.map(({ id }) => id), ...cards.list.records.filter(({ settings: { combat } }) => combat === 'build').map(({ id }) => id)]);
   const parties = [...new Set([...context.memberships.map(({ partyId }) => partyId), ...response.entries.flatMap(({ partyId }) => partyId ?? [])])];
   return {
     opened,
     settings,
     cards: cards.all,
     count: {
-      ids: [...parties.map(partyHolder), ...characters, ...cards.npcs.filter((id) => !characters.has(id))],
+      ids: [...parties.map(partyHolder), ...characters, ...cards.list.records.map(({ id }) => id).filter((id) => !characters.has(id))],
       characters,
-      equipment: new Map([...bases].flatMap(([id, base]) => (base.incomplete ? [] : [[id, base.equipment] as const]))),
+      equipment: new Map([...[...bases].flatMap(([id, base]) => (base.incomplete ? [] : [[id, base.equipment] as const])), ...npcs]),
     },
   };
 }
