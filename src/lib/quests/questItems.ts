@@ -283,8 +283,9 @@ export function handedOver(lines: readonly HandOverLine[], parts: readonly { ite
   });
 }
 
-/** Suggested when a quest ends: only what was to be brought, and only when it was done */
-export const suggestsHandOver = (use: QuestItemUse, status: string): boolean => use === 'bring' && status === 'completed';
+/** Suggested when a quest ends: only what was to be brought, only when it was done, and only what players know of (`goals`: the objectives they see) */
+export const suggestsHandOver = ({ use, objective }: Pick<QuestItemEntry, 'use' | 'objective'>, status: string, goals: readonly { id: string }[]): boolean =>
+  use === 'bring' && status === 'completed' && (objective === null || goals.some(({ id }) => id === objective));
 
 // ---------------------------------------------------------------------------
 // Protected items

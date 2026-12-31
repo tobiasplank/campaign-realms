@@ -181,12 +181,13 @@ export function useCustomer({ shop, t, dictionary, userId, campaignId, identity,
     (holdings?.items ?? []).filter((item) => 'ref' in item && item.ref === ref && (item.condition ?? '') === (condition ?? '')).reduce((sum, item) => sum + item.quantity, 0);
   // Sold and repaired pieces leave together, so both count against what the character holds
   const handedOver = (ref: string, condition?: string) => (cart.sell[heldKey(ref, condition)]?.quantity ?? 0) + (cart.repair[heldKey(ref, condition)]?.quantity ?? 0);
-  /** Pieces of an item on their way out, whatever their stage: in every cart of the character and in orders that wait */
+  /** Pieces of an item on their way out, whatever their stage, of this character and of the member's others: in every cart and in orders that wait */
   const leaving = (ref: string) => {
     const kind = contentKey(ref);
-    const inCarts = Object.entries(carts).flatMap(([key, lines]) => (key.endsWith(`:${characterId}`) ? Object.values(lines.sell) : []));
-    const ordered = requests.flatMap(({ characterId: owner, request }) => (owner === characterId ? (request.change.shop?.order.sell ?? []) : []));
-    return [...inCarts, ...ordered].reduce((sum, line) => sum + (contentKey(line.ref) === kind ? line.quantity : 0), 0);
+    const inCarts = Object.entries(carts).map(([key, lines]) => ({ here: key.endsWith(`:${characterId}`), sell: Object.values(lines.sell) }));
+    const ordered = requests.map(({ characterId: owner, request }) => ({ here: owner === characterId, sell: request.change.shop?.order.sell ?? [] }));
+    const pieces = (side: boolean) => [...inCarts, ...ordered].flatMap(({ here: own, sell }) => (own === side ? sell : [])).reduce((sum, line) => sum + (contentKey(line.ref) === kind ? line.quantity : 0), 0);
+    return { here: pieces(true), elsewhere: pieces(false) };
   };
   const overdrawn = [...Object.values(cart.sell), ...Object.values(cart.repair)].some((line) => handedOver(line.ref, line.condition) > held(line.ref, line.condition));
 

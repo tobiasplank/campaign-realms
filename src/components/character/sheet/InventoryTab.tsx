@@ -35,6 +35,7 @@ import { localDice } from '../../../lib/play/dice';
 import { averageOfDice } from '../../../lib/rules/srd521/monsters';
 import { applyInventoryChanges, itemKey, type HeldItem, type TransferLine } from '../../../lib/campaign/inventory';
 import { isAlreadyDecided } from '../../../lib/campaign/inventoryStore';
+import { contentKey } from '../../../lib/srd/content';
 import { useItemCareContext } from '../useItemCare';
 import RepairDrawer from './RepairDrawer';
 import { itemFacts } from './itemFacts';
@@ -595,7 +596,8 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     const stageName = conditionName(line.condition);
     const own: HeldItem = { ...line, quantity: 1 };
     const lineId = itemKey(own);
-    const leaving = (count: number) => ({ ref: line.ref, items, count });
+    const ordered = (ledger?.ordered ?? []).reduce((sum, entry) => sum + ('ref' in entry && contentKey(entry.ref) === contentKey(line.ref) ? entry.quantity : 0), 0);
+    const leaving = (count: number) => ({ ref: line.ref, items, count: count + ordered });
     const verb = equipment && ledger && isConsumable(item) ? (consumeOf(item)?.verb ?? 'apply') : null;
     return (
       <ItemWindow

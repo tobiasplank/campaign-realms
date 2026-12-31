@@ -365,7 +365,7 @@ describe('the marks of items in shops and inventories', () => {
   it('count the chest and other characters of the member only where they matter', async () => {
     await save([crown({ keep: true, objective: null, need: 3 })], null);
     const protection = await loadQuestProtection('c', keys, me);
-    holdings.answer = { holders: [{ holder: 'party:p', items: [held(CROWN), held(CROWN)] }, { holder: 'anna', items: [{ ...held(CROWN), quantity: 9 }] }], unread: [] };
+    holdings.answer = { holders: [{ holder: 'party:p', items: [held(CROWN), held(CROWN)] }, { holder: 'anna', items: [{ ...held(CROWN), quantity: 9 }] }], unread: [], ordered: new Map() };
     expect(await protection.asks(selling(CROWN, 10, 5), 'anna')).toBeNull();
     expect(holdings.asked).toBe(0);
     expect(await protection.asks(selling(CROWN, 10, 9), 'anna')).toBeNull();
@@ -373,6 +373,16 @@ describe('the marks of items in shops and inventories', () => {
     expect(holdings.asked).toBe(1);
     // Somebody else's character: only what stays there counts
     expect(await protection.asks(selling(CROWN, 10, 9), 'bram')).toMatchObject({ title: 'The mill' });
+  });
+
+  it('leave out what other characters of the member are about to sell', async () => {
+    await save([crown({ keep: true, objective: null, need: 3 })], null);
+    const protection = await loadQuestProtection('c', keys, me);
+    holdings.answer = { holders: [{ holder: 'bram', items: [{ ...held(CROWN), quantity: 3 }] }, { holder: 'anna', items: [held(CROWN)] }], unread: [], ordered: new Map([['bram', [held(CROWN)]], ['anna', [held(CROWN)]]]) };
+    expect(await protection.asks(selling(CROWN, 1, 1), 'anna')).toMatchObject({ title: 'The mill' });
+    // The shop knows their carts and orders itself
+    expect(await protection.asks({ ...selling(CROWN, 1, 1), elsewhere: 0 }, 'anna')).toBeNull();
+    expect(await protection.asks({ ...selling(CROWN, 1, 1), elsewhere: 2 }, 'anna')).toMatchObject({ title: 'The mill' });
   });
 
   it('always ask without loading anything while the number is for DMs only', async () => {

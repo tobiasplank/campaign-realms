@@ -26,6 +26,7 @@ import {
   sumLines,
   toStoredChange,
   type GiftRef,
+  type HeldItem,
   type Holdings,
   type CountedChange,
   type InventoryChange,
@@ -692,6 +693,10 @@ export async function decideShopRequest(campaignId: string, distributionId: stri
 /** Open shop requests among opened entries */
 export const openShopRequests = (entries: readonly OpenedEntry[], book: CurrencyBook): OpenedEntry[] =>
   entries.filter((opened) => opened.entry.status === 'pending' && opened.change.kind === 'shop' && opened.entry.distributionId !== null && entryValid(opened, entries, book));
+
+/** What a character sells in orders that wait: still in its inventory, but on its way out */
+export const orderedItems = (entries: readonly OpenedEntry[], characterId: string, book: CurrencyBook): HeldItem[] =>
+  openShopRequests(entries, book).flatMap(({ entry, change }) => (entry.characterId === characterId ? (change.shop?.order.sell ?? []) : []));
 
 /** Open repair requests among opened entries (owner entries of kind `condition` waiting for a DM role) */
 export const openConditionRequests = (entries: readonly OpenedEntry[], book: CurrencyBook): OpenedEntry[] =>

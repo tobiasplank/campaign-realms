@@ -19,6 +19,8 @@ export interface Leaving {
   items: readonly HeldItem[];
   /** Pieces that go, with those already on their way out */
   count: number;
+  /** Pieces on their way out of the member's other characters; without it what their waiting orders sell */
+  elsewhere?: number;
 }
 
 export interface QuestProtection {
@@ -33,11 +35,12 @@ export interface QuestProtection {
 const COUNT_MS = 15_000;
 
 /** Null where the character isn't the reader's own or nothing can be counted: then the character alone decides */
-async function countOthers(campaignId: string, identity: Identity, characterId: string): Promise<readonly HeldItem[] | null> {
+async function countOthers(campaignId: string, identity: Identity, characterId: string): Promise<{ items: readonly HeldItem[]; ordered: readonly HeldItem[] } | null> {
   const { loadQuestHoldings } = await import('./questHoldings');
   const holdings = await loadQuestHoldings({ campaignId, identity, isDm: false, records: [] });
   if (!holdings || ![...holdings.unread, ...holdings.holders.map(({ holder }) => holder)].includes(characterId)) return null;
-  return holdings.holders.flatMap(({ holder, items }) => (holder === characterId ? [] : items));
+  const others = holdings.holders.filter(({ holder }) => holder !== characterId);
+  return { items: others.flatMap(({ items }) => items), ordered: others.flatMap(({ holder }) => holdings.ordered.get(holder) ?? []) };
 }
 
 export async function loadQuestProtection(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<QuestProtection> {
@@ -63,7 +66,9 @@ export async function loadQuestProtection(campaignId: string, keys: CampaignKeys
       const alone = short(leaving);
       if (!alone || lines(leaving.ref).some(({ need }) => need === null)) return alone;
       const more = await others(characterId);
-      return more ? shortOf(lines(leaving.ref), kept(leaving) + piecesOf(more, leaving.ref)) : alone;
+      if (!more) return alone;
+      const elsewhere = piecesOf(more.items, leaving.ref) - (leaving.elsewhere ?? piecesOf(more.ordered, leaving.ref));
+      return shortOf(lines(leaving.ref), kept(leaving) + Math.max(0, elsewhere));
     },
   };
 }

@@ -8,7 +8,8 @@
 import { openCharacterCards, type CardSummary } from '../campaign/characterCards';
 import type { CurrencyBook } from '../campaign/currency';
 import { loadCurrencyBook } from '../campaign/currencyStore';
-import { entryCounts, fetchAllInventory, fetchInventory, holdingsOf, openInventory, partyHolder, recordInventoryChanges, sendOnTop, type ChangeDraft, type OpenedEntry } from '../campaign/inventoryStore';
+import type { HeldItem } from '../campaign/inventory';
+import { entryCounts, fetchAllInventory, fetchInventory, holdingsOf, openInventory, orderedItems, partyHolder, recordInventoryChanges, sendOnTop, type ChangeDraft, type OpenedEntry } from '../campaign/inventoryStore';
 import { ensureCampaignKeys, type CampaignKeys } from '../campaign/keys';
 import { fetchMemberships, partiesOf } from '../campaign/parties';
 import { loadCharacterBases, type StartingEquipment } from '../campaign/startingEquipment';
@@ -41,6 +42,8 @@ export interface QuestHoldings {
   cards: ReadonlyMap<string, HolderCard>;
   /** The shop that got the last pieces of the item that left; null when nobody sold any */
   soldTo: (ref: string) => string | null;
+  /** What characters sell in orders that still wait; they hold it until the order is booked */
+  ordered: ReadonlyMap<string, readonly HeldItem[]>;
 }
 
 interface HoldingsInput {
@@ -164,6 +167,7 @@ export async function loadQuestHoldings(input: HoldingsInput): Promise<QuestHold
     ...countHolders({ ...settings, ...count, entries: opened.entries, unreadable: opened.unreadableHolders }),
     cards: loaded.cards,
     soldTo: (ref) => lastSale(opened.entries, ref, settings.book, settings.conditions),
+    ordered: new Map(count.ids.map((id) => [id, orderedItems(opened.entries, id, settings.book)])),
   };
 }
 

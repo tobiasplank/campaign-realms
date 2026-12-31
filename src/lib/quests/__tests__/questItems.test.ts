@@ -99,9 +99,13 @@ describe('counting', () => {
     expect(handOver([teethLine(3), teethLine(100, 'Other')], holders)[1]).toMatchObject({ holder: 'a', reason: 'Other' });
     expect(handOver([teethLine(3), teethLine(100, 'Other')], holders).flatMap(({ items }) => items).reduce((sum, { quantity }) => sum - quantity, 0)).toBe(countQuestItem({ ref: teeth }, holders).total);
     expect(handOver([], holders)).toEqual([]);
-    expect(suggestsHandOver('bring', 'completed')).toBe(true);
-    expect(suggestsHandOver('bring', 'failed')).toBe(false);
-    expect(suggestsHandOver('given', 'completed')).toBe(false);
+    const loose = { use: 'bring' as const, objective: null };
+    expect(suggestsHandOver(loose, 'completed', [])).toBe(true);
+    expect(suggestsHandOver(loose, 'failed', [])).toBe(false);
+    expect(suggestsHandOver({ ...loose, use: 'given' }, 'completed', [])).toBe(false);
+    // An objective players don't see: nothing leaves them for it unless the DM says so
+    expect(suggestsHandOver({ ...loose, objective: id(20) }, 'completed', [{ id: id(20) }])).toBe(true);
+    expect(suggestsHandOver({ ...loose, objective: id(20) }, 'completed', [{ id: id(21) }])).toBe(false);
   });
 });
 

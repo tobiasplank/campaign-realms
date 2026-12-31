@@ -120,7 +120,7 @@ export default function QuestPage(props: QuestPageProps) {
   if (endingAs) {
     const pays = endingAs === 'completed' && props.canDistribute && hasReward(payload.reward) && !paid.has('final');
     const counting = quest.items.length > 0 && !holdings && !itemState.failed;
-    const end = (withoutReward: boolean) => props.onEnd(endingAs, note ?? '', { withoutReward, handed: handedItems(quest.items, choices, endingAs, leaving) });
+    const end = (withoutReward: boolean) => props.onEnd(endingAs, note ?? '', { withoutReward, handed: handedItems(quest, choices, endingAs, leaving) });
     return (
       <div className="space-y-6" data-own-head>
         {painting}

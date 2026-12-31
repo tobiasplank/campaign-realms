@@ -62,7 +62,8 @@ export function useProtection({ customer, load, shopId, nameOf, dictionary }: Pr
     const inCart = customer.cart.sell[heldKey(line.ref, line.condition)]?.quantity ?? 0;
     // A yes holds as long as some of it lies in this cart
     if (!Object.values(customer.cart.sell).some((other) => contentKey(other.ref) === contentKey(line.ref))) agreed.current.delete(kind);
-    const leaving = { ref: line.ref, items: customer.holdings?.items ?? [], count: customer.leaving(line.ref) - inCart + line.quantity };
+    const { here, elsewhere } = customer.leaving(line.ref);
+    const leaving = { ref: line.ref, items: customer.holdings?.items ?? [], count: here - inCart + line.quantity, elsewhere };
     if (!protection || line.quantity <= inCart || agreed.current.has(kind) || !protection.short(leaving)) return customer.sell(line);
     if (checking) return;
     setChecking(place);

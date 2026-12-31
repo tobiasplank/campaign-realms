@@ -5,6 +5,7 @@ import type { DetailsProps } from './questFacts';
 import QuestItemPicture from './QuestItemPicture';
 import { holdersLine } from './questHolders';
 import '../../i18n/parts/quests';
+import type { OpenQuest } from '../../lib/quests';
 import type { QuestHoldings } from '../../lib/quests/questHoldings';
 import { handOver, suggestsHandOver, type QuestItemEntry } from '../../lib/quests/questItems';
 import type { QuestEnding } from '../../lib/quests/quest';
@@ -14,9 +15,9 @@ import '../../styles/campaign.css';
 export type ItemChoices = Readonly<Record<string, boolean>>;
 
 /** What was chosen, before that what is suggested, each with as many pieces as are there; two lines never count the same piece */
-export function handedItems(items: readonly QuestItemEntry[], choices: ItemChoices, ending: QuestEnding, holdings: QuestHoldings | null): QuestItemEntry[] {
+export function handedItems({ items, payload }: Pick<OpenQuest, 'items' | 'payload'>, choices: ItemChoices, ending: QuestEnding, holdings: QuestHoldings | null): QuestItemEntry[] {
   if (!holdings) return [];
-  const goes = items.filter((entry) => choices[entry.id] ?? suggestsHandOver(entry.use, ending));
+  const goes = items.filter((entry) => choices[entry.id] ?? suggestsHandOver(entry, ending, payload.objectives));
   const parts = handOver(goes.map(({ id, ref, need }) => ({ ref, need: need ?? 1, reason: id })), holdings.holders);
   return goes.flatMap((entry) => {
     const need = -parts.flatMap(({ reason, items: pieces }) => (reason === entry.id ? pieces : [])).reduce((sum, { quantity }) => sum + quantity, 0);
@@ -44,7 +45,7 @@ export default function QuestItemsEnd({ ending, holdings, choices, onChoose, ...
       <h2 className="realm-section-title">{t.title}</h2>
       <ul className="realm-surface realm-list-rule realm-picture-rows realm-picture-rows--below">
         {lines.map(({ entry, pieces }) => {
-          const goes = choices[entry.id] ?? suggestsHandOver(entry.use, ending);
+          const goes = choices[entry.id] ?? suggestsHandOver(entry, ending, quest.payload.objectives);
           const name = context.itemLabel(entry.ref);
           const count = pieces.reduce((sum, piece) => sum + piece.count, 0);
           return (
