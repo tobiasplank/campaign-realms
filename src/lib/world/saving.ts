@@ -18,7 +18,7 @@ import { refused, writeKeyedRow } from './rows';
 import type { WorldSecretPayload } from './secret';
 import { tiesInRows } from './tieRows';
 import { storeTies } from './tieSaving';
-import { cleanTies, hasTies, hiddenRanks, mergeTies, mirrorOf, NO_TIES, splitTies, tiesBefore } from './ties';
+import { cleanTies, hasTies, hiddenRanks, mergeTies, mirrorOf, NO_TIES, sameTies, splitTies, tiesBefore } from './ties';
 import { EMPTY_WHEREABOUTS, type WhereaboutsPayload } from './whereabouts';
 
 export { saveCharacterTies } from './tieSaving';
@@ -94,6 +94,40 @@ export async function storeWorldNode(
   await writeLinks(campaignId, id, hidden, row ?? before, keys, identity).catch((err: unknown) => console.error('[world] Clearing hidden links failed:', err));
 }
 
+/** What a save writes where: every link and tie at those who may know it */
+function planSave(input: WorldNodeInput, id: string, previous: WorldNode | null, visibilityOf: VisibilityOf, options: SaveWorldOptions) {
+  // Ties a form entered, or those of the rows, which follow who reads the entry
+  const ties = input.ties ? (hasTies(input.type) ? cleanTies(input.ties, id) : NO_TIES) : previous?.tieRows ? mergeTies(tiesInRows(previous.tieRows)) : null;
+  const { rankMarks } = options;
+  const stored = mergeTies([...(previous?.tieRows?.party.map((row) => row.ties) ?? []), previous?.tiesWithout ?? NO_TIES]);
+  const tiesNow = { ...stored, ranks: stored.ranks.filter((rank) => !rankMarks?.get(rank)) };
+  // Who bears a rank only the caller knows: opened without asking, an organization shows none
+  const isHiddenRank = options.isHiddenRank ?? (!previous ? () => false : previous.visibility === 'gm' && input.visibility !== 'gm' ? () => true : hiddenRanks(previous, []));
+  const splitOfTies = ties && splitTies(input.visibility, ties, tiesNow, visibilityOf, (rank) => rankMarks?.get(rank) ?? isHiddenRank(rank));
+  const before = previous ? { parentId: previous.payload.parentId, ties: previous.ties ?? NO_TIES } : null;
+  // A caller without ties who names another link means that one
+  const mirrors = splitOfTies && (!options.rowLocked || input.ties) && hasTies(input.type) && (input.ties || input.parentId === before?.parentId);
+  const parentId = mirrors ? mirrorOf(input.visibility === 'gm' ? splitOfTies.hidden : splitOfTies.open, before) : input.parentId;
+  const links: NodeLinks = { parentId: parentId && parentId !== id ? parentId : null, wikiId: input.wikiId ?? null };
+  return { ties, splitOfTies, links, split: splitLinks(input.visibility, links, previous?.stored ?? null, visibilityOf) };
+}
+
+/**
+ * Whether a writer who may not change what only DM roles know of an entry
+ * every member reads (`rowLocked`) can store it like this: that part stays as
+ * it is. All ties of an entry for DM roles are theirs, so there he may.
+ */
+function fitsLocked({ visibility, ties }: WorldNodeInput, { split, splitOfTies }: ReturnType<typeof planSave>, previous: WorldNode | null): boolean {
+  if (!fitsWithoutRow(split, previous)) return false;
+  if (!ties || !splitOfTies) return true;
+  if (previous && previous.visibility !== visibility) return false;
+  return visibility === 'gm' || sameTies(splitOfTies.hidden, mergeTies((previous?.tieRows?.gm ?? []).map((row) => row.ties)));
+}
+
+/** The same question before anything is written (the assistant checks a whole plan) */
+export const canSaveLocked = (input: WorldNodeInput, previous: WorldNode | null, visibilityOf: VisibilityOf, options: SaveWorldOptions = {}): boolean =>
+  fitsLocked(input, planSave(input, previous?.id ?? input.id ?? '', previous, visibilityOf, { ...options, rowLocked: true }), previous);
+
 /**
  * Creates a node, or stores a new version of `previous` (DM roles). Returns
  * its id. Links to what players can't read go into a row for DM roles.
@@ -103,35 +137,23 @@ export async function saveWorldNode(input: WorldNodeInput, previous: WorldNode |
   const summary = (input.summary ?? '').trim();
   if (!title || title.length > WORLD_LIMITS.title || summary.length > WORLD_LIMITS.summary) throw new WorldNodeError('invalid');
   const id = previous?.id ?? input.id ?? uuidV7();
-  // Ties a form entered, or those of the rows, which follow who reads the entry
-  const ties = input.ties ? (hasTies(input.type) ? cleanTies(input.ties, id) : NO_TIES) : previous?.tieRows ? mergeTies(tiesInRows(previous.tieRows)) : null;
   let readers = options.visibilityOf;
-  if (!readers && input.visibility === 'party' && (ties || input.parentId || input.wikiId)) {
+  if (!readers && input.visibility === 'party' && (input.ties || previous?.tieRows || input.parentId || input.wikiId)) {
     const known = await contentVisibility(input.campaignId);
     readers = (target) => known.get(target);
   }
-  const visibilityOf: VisibilityOf = readers ?? (() => undefined);
-  const { rankMarks } = options;
-  const stored = mergeTies([...(previous?.tieRows?.party.map((row) => row.ties) ?? []), previous?.tiesWithout ?? NO_TIES]);
-  const tiesNow = { ...stored, ranks: stored.ranks.filter((rank) => !rankMarks?.get(rank)) };
-  // Who bears a rank only the caller knows: opened without asking, an organization shows none
-  const isHiddenRank = options.isHiddenRank ?? (!previous ? () => false : previous.visibility === 'gm' && input.visibility !== 'gm' ? () => true : hiddenRanks(previous, []));
-  const splitOfTies = ties && splitTies(input.visibility, ties, tiesNow, visibilityOf, (rank) => rankMarks?.get(rank) ?? isHiddenRank(rank));
-  const before = previous ? { parentId: previous.payload.parentId, ties: previous.ties ?? NO_TIES } : null;
-  // A caller without ties who names another link means that one
-  const mirrors = splitOfTies && !options.rowLocked && hasTies(input.type) && (input.ties || input.parentId === before?.parentId);
-  const parentId = mirrors ? mirrorOf(input.visibility === 'gm' ? splitOfTies.hidden : splitOfTies.open, before) : input.parentId;
-  const links: NodeLinks = { parentId: parentId && parentId !== id ? parentId : null, wikiId: input.wikiId ?? null };
+  const plan = planSave(input, id, previous, readers ?? (() => undefined), options);
+  const { ties, splitOfTies, links, split } = plan;
   // No form knows these yet (plan 20261224_plan_world_tree.md, phase 4): what the entry holds stays
   const { image, memberOf } = previous?.payload ?? {};
   const payload = keepAiMark<WorldNodePayload>({ v: 1, title, type: input.type, summary, ...links, ...(image ? { image } : {}), ...(memberOf ? { memberOf } : {}), ...(input.ai !== undefined ? { ai: input.ai } : {}) }, previous?.payload);
-  const split = splitLinks(input.visibility, links, previous?.stored ?? null, visibilityOf);
-  if (options.rowLocked) {
-    if (!fitsWithoutRow(split, previous) || input.ties) throw new HiddenLinksError('hidden-links');
+  if (options.rowLocked && !fitsLocked(input, plan, previous)) throw new HiddenLinksError('hidden-links');
+  if (options.rowLocked && !input.ties) {
     await storeEntry(input.campaignId, id, input.visibility, { ...payload, ...split.open }, previous, keys, identity);
     return id;
   }
   const storeNode = async () => {
+    if (options.rowLocked) return void (await storeEntry(input.campaignId, id, input.visibility, { ...payload, ...split.open }, previous, keys, identity));
     await storeWorldNode(input.campaignId, id, input.visibility, payload, split, previous, keys, identity);
   };
   const storeItsTies = async () => {

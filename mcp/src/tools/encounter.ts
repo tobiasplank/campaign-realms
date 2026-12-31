@@ -231,7 +231,7 @@ async function loadPersonNames(open: OpenCampaign, wanted: readonly ParticipantA
 
 /** The stored payload, checked as readers check it */
 export function preparedPayload(args: PrepareArgs, participants: PreparedParticipant[], nodes: readonly WorldNode[]): EncounterPayload {
-  if (args.placeId && !nodes.some((node) => node.id === args.placeId)) throw new InputError('placeId is not in the world register. Use world_list or world_create.');
+  if (args.placeId && !nodes.some((node) => node.id === args.placeId)) throw new InputError('placeId is not in the world register. Use world_list or world_save.');
   const payload = parseEncounterPayload({
     v: 1,
     name: args.name,

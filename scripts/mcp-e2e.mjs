@@ -164,8 +164,18 @@ async function runDm(client) {
   if (!status.text.startsWith('The assistant is active')) throw new Error('the assistant is not ready in this campaign (switched off or a member has not agreed)');
 
   await step(client, 'dm', 'world_list', c);
-  const place = idOf(await step(client, 'dm', 'world_create', { ...c, title: `E2E Market ${STAMP}`, type: 'building', summary: 'Test place of the MCP run.' }));
-  const person = idOf(await step(client, 'dm', 'world_create', { ...c, title: `E2E Merchant ${STAMP}`, type: 'person', parentId: place, ai: 'assisted' }));
+  const place = idOf(await step(client, 'dm', 'world_save', { ...c, entries: [{ title: `E2E Market ${STAMP}`, type: 'building', summary: 'Test place of the MCP run.' }] }));
+  const people = await step(client, 'dm', 'world_save', {
+    ...c,
+    entries: [
+      { title: `E2E Merchant ${STAMP}`, type: 'person', places: [place], memberOf: [{ id: 'guild', rank: 'Member' }], ai: 'assisted' },
+      { key: 'guild', title: `E2E Guild ${STAMP}`, type: 'organization', places: [place], seat: place, ranks: ['Head', 'Member'], article: 'Traders of the market.' },
+    ],
+  });
+  const person = people.text.match(new RegExp(`(${UUID.source}) "E2E Merchant`, 'i'))?.[1] ?? null;
+  const tree = await step(client, 'dm', 'world_list', { ...c, view: 'organizational' });
+  expectText('dm', 'world_list', tree, `"E2E Merchant ${STAMP}" (person, gm, rank "Member")`);
+  await step(client, 'dm', 'world_list', { ...c, branch: place });
 
   await step(client, 'dm', 'journal_list', c);
   const entry = idOf(await step(client, 'dm', 'journal_write', { ...c, scope: 'party', title: `E2E Entry ${STAMP}`, text: `We reached @[world:${place}].`, placeId: place }));
@@ -293,7 +303,7 @@ async function runPlayer(client) {
   await step(client, 'player', 'npc_list', c);
   // DM tools: refused for players
   for (const [tool, args] of [
-    ['world_create', { ...c, title: 'E2E nope', type: 'building' }],
+    ['world_save', { ...c, entries: [{ title: 'E2E nope', type: 'building' }] }],
     ['plan_list', c],
     ['quest_list', c],
     ['codex_list', c],

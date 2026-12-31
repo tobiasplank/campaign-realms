@@ -1,131 +1,105 @@
 /**
  * World register tools (plan 20261215_plan_claude_mcp_server.md, focus of
- * 2026-12-15): list places, organizations and persons, and create missing
- * ones (DM roles) without duplicates, so a migrated document links every
- * place it mentions once. Saving goes through `saveWorldNode`, the same
- * function the world page uses, but never touches the rows that hide links
- * from players (`world_secret`): what would need one is refused before
- * anything is written and stays an action in the app.
+ * 2026-12-15; places and organizations, stage 4): the register as the two
+ * trees of the page, by geography and by organization, and saving many
+ * entries at once (DM roles, worldPlan.ts), so a migrated document links
+ * every place it mentions once.
  */
 import type { Tool } from '../protocol';
-import { AI_PROPERTY, aiArg, CAMPAIGN_PROPERTY, campaignArg, choice, flag, only, optionalId, text } from '../input';
-import type { AiStage } from '../../../src/lib/campaignContent/aiMark';
-import { HiddenLinksError, loadWorldNodes, matchesKind, saveWorldNode, type WorldKind, type WorldNode, type WorldNodeInput } from '../../../src/lib/world';
-import { fitsWithoutRow, splitLinks, type NodeLinks, type VisibilityOf } from '../../../src/lib/world/links';
-import { WORLD_LIMITS, WORLD_TYPES, type WorldType } from '../../../src/lib/world/node';
-import type { PlainObject } from '../../../src/lib/validate';
-import type { OpenCampaign } from '../session';
+import { CAMPAIGN_PROPERTY, campaignArg, choice, InputError, only, optionalId, text } from '../input';
+import { isObject } from '../../../src/lib/validate';
+import { buildWorldGraph, loadWorldNodes, matchesKind, type WorldKind, type WorldNode, type WorldTreeNode } from '../../../src/lib/world';
+import { loadWorldCharacters } from '../../../src/lib/world/characters';
+import { WORLD_TYPES } from '../../../src/lib/world/node';
+import { hiddenRanks, type TieBearer } from '../../../src/lib/world/ties';
+import { buildWorldView, characterNode, entryIn, onlyKind, type WorldCharacter, type WorldViewKind } from '../../../src/lib/world/views';
 import { explain, requireDm, type ToolContext } from './context';
+import { applyWorld, KEY_PATTERN, loadWorldState, parseWorldItems, planWorld, WORLD_PROPERTIES } from './worldPlan';
 
 const KINDS: readonly WorldKind[] = ['any', 'place', 'group', 'person'];
+const VIEWS = ['geographic', 'organizational'] as const satisfies readonly WorldViewKind[];
+/** Entries of one call: enough for a document, and the answer stays readable */
+export const SAVE_MAX = 50;
 
-/** Same name, ignoring case, accents and extra spaces */
-export const sameName = (a: string, b: string): boolean => {
-  const norm = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ').trim().toLowerCase();
-  return norm(a) === norm(b);
-};
+const DM_ONLY = 'known to DMs only';
+const quoted = (title: string) => `"${title.replace(/\s+/g, ' ')}"`;
 
-/** A node of the same name in the same kind (place, group or person), if any */
-export function findDuplicate(nodes: readonly WorldNode[], title: string, type: string): WorldNode | null {
-  const kind: WorldKind = matchesKind(type, 'place') ? 'place' : matchesKind(type, 'group') ? 'group' : 'person';
-  return nodes.find((node) => matchesKind(node.payload.type, kind) && sameName(node.payload.title, title)) ?? null;
+/** What the lines need of the whole register */
+export interface Register {
+  byId: ReadonlyMap<string, WorldNode>;
+  bearers: readonly TieBearer[];
+  isDm: boolean;
 }
 
-/** "Name (type) in Parent" lines for the model, with ids */
-export function describeNodes(nodes: readonly WorldNode[]): string {
-  const byId = new Map(nodes.map((node) => [node.id, node]));
-  return nodes
-    .map((node) => {
-      const parent = node.payload.parentId ? byId.get(node.payload.parentId) : undefined;
-      const where = parent ? ` in "${parent.payload.title}"` : node.payload.parentId ? ` in ${node.payload.parentId}` : '';
-      const summary = node.payload.summary ? ` — ${node.payload.summary}` : '';
-      return `- ${node.id}: "${node.payload.title}" (${node.payload.type}, ${node.visibility})${where}${summary}`;
-    })
-    .join('\n');
-}
-
-export const WORLD_ARG_KEYS = ['title', 'type', 'parentId', 'summary', 'visibility', 'allowDuplicate', 'ai'] as const;
-
-export const WORLD_PROPERTIES = {
-  title: { type: 'string', maxLength: WORLD_LIMITS.title },
-  type: { type: 'string', enum: [...WORLD_TYPES] },
-  parentId: { type: 'string', description: 'Id of the node it lies in or belongs to (from world_list or world_create). A party node needs a parent every member reads.' },
-  summary: { type: 'string', maxLength: WORLD_LIMITS.summary, description: 'Short description, plain text.' },
-  visibility: { type: 'string', enum: ['gm', 'party'], description: 'gm: DM roles only (unknown to the players); party: every member. Default gm.' },
-  allowDuplicate: { type: 'boolean' },
-  ...AI_PROPERTY,
-} as const;
-
-export interface WorldArgs {
-  title: string;
-  type: WorldType;
-  parentId: string | null;
-  summary: string;
-  visibility: 'gm' | 'party';
-  allowDuplicate: boolean;
-  /** Undefined: the caller's default stage */
-  ai?: AiStage;
-}
-
-/** The arguments of a new node; the caller has rejected unknown keys */
-export function parseWorldArgs(input: PlainObject): WorldArgs {
-  return {
-    title: text(input, 'title', WORLD_LIMITS.title),
-    type: choice(input, 'type', WORLD_TYPES),
-    parentId: optionalId(input, 'parentId'),
-    summary: text(input, 'summary', WORLD_LIMITS.summary, false),
-    visibility: choice(input, 'visibility', ['gm', 'party'] as const, 'gm'),
-    allowDuplicate: flag(input, 'allowDuplicate'),
-    ...(input.ai !== undefined ? { ai: aiArg(input) } : {}),
-  };
-}
-
-/** What the model tells the member when players would have to be kept from a link */
-export const HIDDEN_LINK_TEXT =
-  'Nothing was written: every member reads this world entry, but the place above it or its codex article is for DM roles only. Hiding such a link from the players is done in the app, on the world page. Otherwise use visibility gm for the entry, or a parent and article every member reads.';
-
-/** Refuses links of an entry the assistant could not store; `previous` is the stored node */
-export function refuseHiddenLinks(visibility: 'gm' | 'party', links: NodeLinks, previous: WorldNode | null, visibilityOf: VisibilityOf): void {
-  if (!fitsWithoutRow(splitLinks(visibility, links, previous?.stored ?? null, visibilityOf), previous)) throw new Error(HIDDEN_LINK_TEXT);
-}
-
-/** Every write of the assistant to the world register */
-export async function saveNode(open: OpenCampaign, input: Omit<WorldNodeInput, 'campaignId'>, previous: WorldNode | null, visibilityOf?: VisibilityOf): Promise<string> {
-  try {
-    return await saveWorldNode({ campaignId: open.summary.id, ...input }, previous, open.keys, open.identity, { rowLocked: true, ...(visibilityOf ? { visibilityOf } : {}) });
-  } catch (err) {
-    if (err instanceof HiddenLinksError) throw new Error(HIDDEN_LINK_TEXT, { cause: err });
-    throw err;
-  }
-}
+export const registerOf = (nodes: readonly WorldNode[], characters: readonly WorldCharacter[], isDm: boolean): Register => ({ byId: new Map(nodes.map((node) => [node.id, node])), bearers: [...nodes, ...characters.map(characterNode)], isDm });
 
 /**
- * Creates a node unless one of the same name and kind exists (DM roles have
- * been checked). A new node is added to `nodes`, so later calls see it.
+ * One entry with what it belongs to. What stands in the tree above it is
+ * left out: `shown` names it. `again`: said in full further up already.
  */
-export async function createWorldEntry(open: OpenCampaign, nodes: WorldNode[], args: WorldArgs, stage: AiStage = 'generated'): Promise<{ node: WorldNode; created: boolean }> {
-  if (args.parentId && !nodes.some((node) => node.id === args.parentId)) throw new Error('The parent id is not in the world register. Use world_list.');
-  const existing = args.allowDuplicate ? null : findDuplicate(nodes, args.title, args.type);
-  if (existing) return { node: existing, created: false };
-  const { title, type, parentId, summary, visibility } = args;
-  const ai = args.ai ?? stage;
-  const id = await saveNode(open, { title, type, parentId, summary, visibility, ai }, null);
-  const node: WorldNode = { id, visibility, updatedAt: new Date().toISOString(), payload: { v: 1, title, type, parentId, summary, wikiId: null, ai } };
-  nodes.push(node);
-  return { node, created: true };
+export function describeEntry(node: WorldNode, { byId, bearers, isDm }: Register, shown: { above?: WorldNode; rank?: string; again?: boolean } = {}): string {
+  const link = (id: string, more: readonly (string | false | undefined)[] = [], secret = false) => {
+    const target = byId.get(id);
+    if (!target) return [];
+    const hidden = node.visibility === 'party' && (secret || target.visibility === 'gm');
+    const notes = [...more, hidden && DM_ONLY].filter(Boolean);
+    return [`${quoted(target.payload.title)} ${target.id}${notes.length ? ` (${notes.join(', ')})` : ''}`];
+  };
+  const { title, type, parentId, summary, wikiId } = node.payload;
+  const { ties, character } = node;
+  const said = [character ? 'player character' : type, ...(character ? [] : [node.visibility]), ...(shown.rank ? [`rank ${quoted(shown.rank)}`] : [])];
+  const head = `${character ? `@[character:${node.id}]` : node.id} ${quoted(title)} (${said.join(', ')})`;
+  if (shown.again) return `${head}, see above`;
+  const parts: string[] = [];
+  const add = (label: string, links: string[]) => void (links.length && parts.push(`${label} ${links.join(', ')}`));
+  if (!ties && parentId && parentId !== shown.above?.id) add('in', link(parentId));
+  if (ties) {
+    add('at', ties.places.filter((id) => id !== shown.above?.id).flatMap((id) => link(id, [id === ties.seat && 'seat'])));
+    if (ties.partOf && ties.partOf !== shown.above?.id) add('part of', link(ties.partOf));
+    add('member of', ties.member.filter(({ id }) => id !== shown.above?.id).flatMap(({ id, rank, secret }) => link(id, [rank && `rank ${quoted(rank)}`], secret)));
+    if (ties.ranks.length) {
+      const isHidden = isDm ? hiddenRanks(node, bearers) : () => false;
+      parts.push(`ranks, highest first: ${ties.ranks.map((rank) => `${quoted(rank)}${isHidden(rank) ? ` (${DM_ONLY})` : ''}`).join(', ')}`);
+    }
+  }
+  if (wikiId) parts.push(`codex article ${wikiId}`);
+  return `${head}${parts.length ? `; ${parts.join('; ')}` : ''}${summary ? `: ${summary.replace(/\s+/g, ' ')}` : ''}`;
 }
 
-export function worldTools({ session }: ToolContext): Tool[] {
+export const describeNodes = (nodes: readonly WorldNode[], register: Register): string => nodes.map((node) => `- ${describeEntry(node, register)}`).join('\n');
+
+/** A tree of the page as indented lines */
+export function describeTree(tree: readonly WorldTreeNode[], loose: readonly WorldNode[], register: Register): string {
+  const seen = new Set<string>();
+  const lines: string[] = [];
+  const add = ({ node, children, membership }: WorldTreeNode, above: WorldNode | undefined, depth: number) => {
+    const isPerson = matchesKind(node.payload.type, 'person');
+    const secret = above && node.visibility === 'party' && (above.visibility === 'gm' || membership?.secret);
+    lines.push(`${'  '.repeat(depth)}- ${describeEntry(node, register, { above, rank: membership?.rank, again: isPerson && seen.has(node.id) })}${secret ? ` [that it belongs here is ${DM_ONLY}]` : ''}`);
+    seen.add(node.id);
+    for (const child of children) add(child, node, depth + 1);
+  };
+  for (const entry of tree) add(entry, undefined, 0);
+  if (loose.length) lines.push('- without one:', ...loose.map((node) => `  - ${describeEntry(node, register)}`));
+  return lines.join('\n');
+}
+
+const HEADS: Record<WorldViewKind, string> = { geographic: 'By geography (places inside places, with the persons there; organizations are not in this view):', organizational: 'By organization (organizations below each other, with their members by rank; places are not in this view):' };
+
+export function worldTools({ session, budget }: ToolContext): Tool[] {
   return [
     {
       name: 'world_list',
       title: 'List world register',
-      description: 'Lists the places, organizations and persons of the world register the user can read, with id, type, visibility, parent and summary. Filter by kind (place, group, person) and words in name or summary. Call it before creating nodes and to find ids for @[world:<id>] mentions.',
+      description:
+        'Shows the places, organizations and persons of the world register the user can read, with ids, as two indented trees: "geographic" (places inside places, persons and player characters where they are) and "organizational" (organizations below each other, members with their ranks). Without "view" both. "branch" shows only one entry with everything below it. "query" searches names and summaries in the whole register and gives a plain list. What only DM roles know is marked. Call it before saving entries and to find ids for @[world:<id>] mentions.',
       inputSchema: {
         type: 'object',
         properties: {
           ...CAMPAIGN_PROPERTY,
-          kind: { type: 'string', enum: [...KINDS], description: 'Only places, groups (organizations) or persons; default any.' },
+          view: { type: 'string', enum: [...VIEWS], description: 'Only this tree; default both.' },
+          branch: { type: 'string', description: 'Id of a place or organization: only what stands below it.' },
+          kind: { type: 'string', enum: [...KINDS], description: 'Only places, groups (organizations) or persons, with what they stand in; default any.' },
           query: { type: 'string', description: 'Words that must appear in name or summary.' },
         },
         required: ['campaign'],
@@ -133,40 +107,77 @@ export function worldTools({ session }: ToolContext): Tool[] {
       },
       readOnly: true,
       async call(input) {
-        only(input, ['campaign', 'kind', 'query']);
+        only(input, ['campaign', 'view', 'branch', 'kind', 'query']);
         const publicId = campaignArg(input);
+        const view = input.view === undefined ? null : choice(input, 'view', VIEWS);
+        const branch = optionalId(input, 'branch');
         const kind = choice(input, 'kind', KINDS, 'any');
-        const query = text(input, 'query', 200, false).toLowerCase();
+        const words = text(input, 'query', 200, false).toLowerCase().split(/\s+/).filter(Boolean);
+        if (words.length && (view || branch)) throw new InputError('Give either "query" or "view" and "branch".');
         try {
           const open = await session.open(publicId);
-          const nodes = (await loadWorldNodes(open.summary.id, open.keys, open.identity))
-            .filter((node) => matchesKind(node.payload.type, kind))
-            .filter((node) => query.split(/\s+/).filter(Boolean).every((word) => `${node.payload.title} ${node.payload.summary}`.toLowerCase().includes(word)));
-          return { text: nodes.length ? describeNodes(nodes) : 'No matching entries.' };
+          const [nodes, characters] = await Promise.all([loadWorldNodes(open.summary.id, open.keys, open.identity), loadWorldCharacters(open.summary.id, open.keys, open.identity)]);
+          const register = registerOf(nodes, characters, Boolean(open.keys.keys.dm));
+          if (words.length) {
+            const found = [...nodes, ...characters.map(characterNode)].filter(({ payload }) => matchesKind(payload.type, kind) && words.every((word) => `${payload.title} ${payload.summary}`.toLowerCase().includes(word)));
+            return { text: found.length ? describeNodes(found, register) : 'No matching entries.' };
+          }
+          const graph = buildWorldGraph(nodes, 'en');
+          const start = branch ? graph.byId.get(branch) : null;
+          if (start === undefined) return { text: 'The branch is not in the world register. Use world_list without it.', isError: true };
+          if (start && matchesKind(start.payload.type, 'person')) return { text: describeNodes([start], register) };
+          const wanted: readonly WorldViewKind[] = start ? [matchesKind(start.payload.type, 'place') ? 'geographic' : 'organizational'] : view ? [view] : VIEWS;
+          if (start && view && view !== wanted[0]) return { text: `This entry stands in the view "${wanted[0]}".`, isError: true };
+          const parts = wanted.flatMap((name) => {
+            const { tree, loose } = buildWorldView(graph, characters, name, 'en');
+            const from = start ? entryIn(tree, start.id) : null;
+            const lines = describeTree(onlyKind(start ? (from ? [from] : []) : tree, kind), start ? [] : loose.filter((node) => matchesKind(node.payload.type, kind)), register);
+            return lines ? [`${HEADS[name]}\n${lines}`] : [];
+          });
+          return { text: parts.length ? parts.join('\n\n') : 'No matching entries.' };
         } catch (err) {
           return { text: explain(err), isError: true };
         }
       },
     },
     {
-      name: 'world_create',
-      title: 'Create world register entry',
-      description: `Creates a place, organization or person in the world register (DM roles). Returns the id to use in @[world:<id>] mentions. If an entry of the same name and kind exists, returns that one instead, unless allowDuplicate is true. Create parents first. Types: ${WORLD_TYPES.join(', ')}.`,
-      inputSchema: { type: 'object', properties: { ...CAMPAIGN_PROPERTY, ...WORLD_PROPERTIES }, required: ['campaign', 'title', 'type'], additionalProperties: false },
+      name: 'world_save',
+      title: 'Save world register entries',
+      description: `Creates and changes up to ${SAVE_MAX} places, organizations and persons of the world register in one call (DM roles), in any order: give new ones a short "key" and name them by it. Places lie in a place (parentId). Organizations have places, a seat, an organization above (partOf) and ranks. Persons have places and organizations with their rank there (memberOf). "article" adds a longer text as codex article. If an entry of the same name and kind exists, it is reused unchanged; to change it, give its "id". Everything is checked before the first write; with a problem nothing is written. Memberships only DMs know of, moving an entry between readers and deleting are done in the app. Returns the ids for @[world:<id>] mentions. Types: ${WORLD_TYPES.join(', ')}.`,
+      inputSchema: {
+        type: 'object',
+        properties: {
+          ...CAMPAIGN_PROPERTY,
+          entries: { type: 'array', minItems: 1, maxItems: SAVE_MAX, items: { type: 'object', properties: { key: { type: 'string', pattern: KEY_PATTERN.source, description: 'Short name of this entry for the others of this call, such as "mill".' }, ...WORLD_PROPERTIES }, additionalProperties: false } },
+        },
+        required: ['campaign', 'entries'],
+        additionalProperties: false,
+      },
+      // Takes its writes itself, once the plan passed every check
+      writes: () => 0,
       async call(input) {
-        only(input, ['campaign', ...WORLD_ARG_KEYS]);
+        only(input, ['campaign', 'entries']);
         const publicId = campaignArg(input);
-        const args = parseWorldArgs(input);
+        const { entries } = input;
+        if (!Array.isArray(entries) || entries.length === 0 || entries.length > SAVE_MAX || !entries.every(isObject)) throw new InputError(`"entries" must be a list of 1 to ${SAVE_MAX} objects.`);
+        const refuse = (problems: readonly string[]) => ({ text: `Nothing was written. Fix these entries:\n${problems.map((problem) => `- ${problem}`).join('\n')}`, isError: true });
+        const where = (at: number) => `entries[${at}]`;
+        const problems: string[] = [];
+        const items = parseWorldItems(entries, problems, where);
+        if (problems.length) return refuse(problems);
+        const [report, failed]: [string[], string[]] = [[], []];
         try {
           const open = await session.open(publicId);
           requireDm(open);
-          const nodes = await loadWorldNodes(open.summary.id, open.keys, open.identity);
-          const { node, created } = await createWorldEntry(open, nodes, args);
-          if (!created) return { text: `Already exists: ${node.id} "${node.payload.title}" (${node.payload.type}). Use this id.` };
-          return { text: `Created ${node.id} "${node.payload.title}" (${node.payload.type}, ${node.visibility}). Mention it as @[world:${node.id}].` };
+          const plan = planWorld(items, await loadWorldState(open), Boolean(open.summary.modules.codex), 'generated', where);
+          if (plan.problems.length) return refuse(plan.problems);
+          budget.take(plan.writes);
+          await applyWorld(open, plan, 'generated', report, failed);
         } catch (err) {
-          return { text: explain(err), isError: true };
+          failed.push(explain(err));
         }
+        const done = report.length ? report.map((line) => `- ${line}`).join('\n') : 'Nothing was written.';
+        return { text: failed.length ? `${done}\n\nFailed:\n${failed.map((line) => `- ${line}`).join('\n')}` : done, isError: failed.length > 0 };
       },
     },
   ];
