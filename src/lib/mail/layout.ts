@@ -5,7 +5,7 @@
  * by the mails the application sends itself and by the templates of the
  * sign-in service (authTemplates.ts). Mail programs know no custom properties,
  * and some drop the style block: the colors stand as inline values, those of
- * the light mode replace them by class where the device decides.
+ * the light mode replace them by class where the program asks for them.
  * No web fonts and no picture but the seal beside the name (seal.ts).
  */
 import type { Locale } from '../../i18n';
@@ -16,9 +16,9 @@ import { ATTACHED_SEAL, MAIL_SEAL_EDGE } from './seal';
 export interface MailPaint {
   /** The inline values, which every program shows */
   colors: MailColors;
-  /** `dark`, `light` or `light dark` (the device decides) */
+  /** `dark` or `light dark` (the program decides) */
   scheme: string;
-  /** The style block with the other mode, empty where the account chose one */
+  /** The style block with the light mode, empty where the account chose the dark one */
   style: string;
 }
 
@@ -30,15 +30,15 @@ export const lightStyle = (light: MailColors): string =>
     '@media (prefers-color-scheme:light){',
     ...(['ink', 'soft', 'action'] as const).map((name) => `.t-${name}{color:${light[name]}!important}`),
     ...(['ground', 'card', 'code', 'button'] as const).map((name) => `.g-${name}{background-color:${light[name]}!important}`),
-    ...(['action', 'line'] as const).map((name) => `.b-${name}{border-color:${light[name]}!important}`),
+    ...(['action', 'line', 'edge'] as const).map((name) => `.b-${name}{border-color:${light[name]}!important}`),
     '}',
     '</style>',
   ].join('\n');
 
-const paintOf = ({ mode, dark, light, pale }: MailLook): MailPaint => ({
-  colors: mode === 'light' ? { ...light, ...pale } : dark,
-  scheme: mode === 'system' ? 'light dark' : mode,
-  style: mode === 'system' ? lightStyle(light) : '',
+const paintOf = ({ alwaysDark, dark, light }: MailLook): MailPaint => ({
+  colors: dark,
+  scheme: alwaysDark ? 'dark' : 'light dark',
+  style: alwaysDark ? '' : lightStyle(light),
 });
 
 const SERIF = "'EB Garamond', Garamond, Georgia, 'Times New Roman', serif";
@@ -83,7 +83,7 @@ const linkBlock = ({ label, href }: NonNullable<MailContent['button']>, { action
 
 /** The whole HTML document of a mail */
 export function mailDocument({ locale, heading, paragraphs, code, button, footer, seal = ATTACHED_SEAL, look }: MailContent): string {
-  const { colors, scheme, style } = 'mode' in look ? paintOf(look) : look;
+  const { colors, scheme, style } = 'alwaysDark' in look ? paintOf(look) : look;
   return [
     '<!doctype html>',
     `<html lang="${locale}">`,
@@ -104,7 +104,7 @@ export function mailDocument({ locale, heading, paragraphs, code, button, footer
     `<td style="padding:0 10px 0 0;"><img src="${seal}" width="${MAIL_SEAL_EDGE}" height="${MAIL_SEAL_EDGE}" alt="" style="display:block;border:0;"></td>`,
     `<td class="t-ink" style="font-family:${SERIF};font-size:21px;font-weight:700;color:${colors.ink};">Campaign Realms</td>`,
     '</tr></table></td></tr>',
-    `<tr><td class="g-card" bgcolor="${colors.card}" style="background-color:${colors.card};border-radius:12px;padding:26px 22px;">`,
+    `<tr><td class="g-card b-edge" bgcolor="${colors.card}" style="background-color:${colors.card};border:1px solid ${colors.edge};border-radius:12px;padding:26px 22px;">`,
     `<h1 class="t-ink" style="margin:0 0 12px;font-family:${SERIF};font-size:24px;font-weight:700;line-height:1.25;color:${colors.ink};">${escapeHtml(heading)}</h1>`,
     // A border: mail programs that darken a mail darken its grounds
     `<div class="b-line" style="width:72px;margin:0 0 18px;border-top:2px solid ${colors.line};font-size:0;line-height:0;">&nbsp;</div>`,

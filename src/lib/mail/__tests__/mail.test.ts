@@ -8,7 +8,7 @@ import { AUTH_MAIL_NAMES, authTemplate } from '../authTemplates';
 import { crownRequestMail, mailLocale, type CrownMailData } from '../crownRequest';
 import { THEMES } from '../../appearance';
 import { contrast } from '../../themeColors';
-import { MAIL_BUTTON_INK, MAIL_COLOR_NAMES, mailLook, type MailColors } from '../colors';
+import { MAIL_BUTTON_INK, MAIL_COLOR_NAMES, mailLook, turned, type MailColors } from '../colors';
 import { ATTACHED_SEAL, hostedSeal, mailSealPath } from '../seal';
 import { sealPicture } from '../sealPicture';
 import { MAIL_SEAL } from '../seal.generated';
@@ -113,56 +113,49 @@ describe('mailDocument', () => {
   ].map(([ownBase, ownMain, ownAccent]) => ({ appearance: { theme: 'own', ownBase, ownMain, ownAccent } }));
   const accounts = [...THEMES.filter((theme) => theme !== 'own').map((theme) => ({ theme })), ...OWN];
 
-  it.each(accounts)('keeps text, link, button and line readable in both modes: %j', (account) => {
-    const { dark, light, pale } = mailLook(account);
-    for (const colors of [dark, light, { ...light, ...pale }]) {
+  it.each(accounts)('keeps text, link, button, line and surfaces apart in both modes: %j', (account) => {
+    const { dark, light } = mailLook(account);
+    for (const colors of [dark, light]) {
       for (const ground of ['ground', 'card', 'code'] as const) for (const text of ['ink', 'soft', 'action'] as const) expect(contrast(colors[text], colors[ground]), `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(colors.ink, colors.code)).toBeGreaterThanOrEqual(7);
       expect(contrast(MAIL_BUTTON_INK, colors.button)).toBeGreaterThanOrEqual(4.5);
       // The button's edge and the line below the heading
       expect(contrast(colors.line, colors.card)).toBeGreaterThanOrEqual(3);
+      // The surface and its edge
+      expect(contrast(colors.card, colors.ground)).toBeGreaterThanOrEqual(1.15);
+      expect(contrast(colors.edge, colors.ground)).toBeGreaterThanOrEqual(1.5);
     }
   });
 
-  /** What a mail program makes of a light mail it darkens itself (seen on a phone): grounds keep hue and saturation at low lightness, words turn light */
-  const darkened = (hex: string, lightness: number): string => {
-    const channels = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
-    const [low, high] = [Math.min(...channels), Math.max(...channels)];
-    const span = high === low ? 0 : (high - low) / (1 - Math.abs(high + low - 1));
-    const reach = span * (1 - Math.abs(2 * lightness - 1));
-    return `#${channels.map((c) => Math.round((high === low ? lightness : lightness + ((c - (high + low) / 2) / (high - low)) * reach) * 255).toString(16).padStart(2, '0')).join('')}`;
-  };
-
-  it.each(accounts)('stays readable where a mail program darkens the light mail itself: %j', (account) => {
-    const { light, pale } = mailLook(account);
-    for (const name of ['ground', 'card', 'code'] as const) {
-      const ground = darkened(pale[name], 0.3);
-      for (const text of ['ink', 'soft', 'action'] as const) expect(contrast(darkened(light[text], 0.9), ground), `${text} on ${name}`).toBeGreaterThanOrEqual(4.5);
-      // No mustard: a grey with a hint of the theme
-      const channels = [1, 3, 5].map((at) => parseInt(ground.slice(at, at + 2), 16));
-      expect(Math.max(...channels) - Math.min(...channels), name).toBeLessThanOrEqual(36);
-    }
+  it.each(accounts)('stays readable where a mail program turns every color around: %j', (account) => {
+    const { dark } = mailLook(account);
+    for (const text of ['ink', 'soft', 'action'] as const) for (const ground of ['ground', 'card', 'code'] as const) expect(contrast(turned(dark[text]), turned(dark[ground])), `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(turned(MAIL_BUTTON_INK), turned(dark.button))).toBeGreaterThanOrEqual(4.5);
   });
 
   const htmlFor = (metadata: unknown) => crownRequestMail({ ...data, look: mailLook(metadata) }).html;
-  const has = (html: string, colors: MailColors) => html.includes(`background-color:${colors.card};border-radius:12px`);
+  const has = (html: string, colors: MailColors) => html.includes(`background-color:${colors.card};border:1px solid ${colors.edge};border-radius:12px`);
 
-  it('takes theme and mode of the account, and the default theme without a choice', () => {
-    for (const mode of ['dark', 'light'] as const) {
-      const html = htmlFor({ appearance: { theme: 'plum', colorMode: mode } });
-      const { dark, light, pale } = mailLook({ theme: 'plum' });
-      expect(has(html, mode === 'dark' ? dark : { ...light, ...pale })).toBe(true);
-      expect(html).toContain(`<meta name="color-scheme" content="${mode}">`);
-      expect(html).not.toContain('<style>');
-    }
+  it('turns light and dark around and keeps the tone', () => {
+    expect(['#000000', '#7c401c', turned('#7c401c')].map(turned)).toEqual(['#ffffff', '#e3a783', '#7c401c']);
+  });
+
+  it('takes the theme of the account, and the default theme without a choice', () => {
     const coal = mailLook({ theme: 'warm-coal' });
     expect(mailLook(undefined)).toEqual(coal);
     expect(mailLook({ theme: 'deep-forest' })).toEqual(coal);
     expect(mailLook(OWN[0]).dark).not.toEqual(coal.dark);
   });
 
-  it('is dark inline where the device decides, with every light color for programs that ask for it', () => {
-    const html = htmlFor({});
+  it('is dark only where the account chose it', () => {
+    const html = htmlFor({ appearance: { theme: 'plum', colorMode: 'dark' } });
+    expect(has(html, mailLook({ theme: 'plum' }).dark)).toBe(true);
+    expect(html).toContain('<meta name="color-scheme" content="dark">');
+    expect(html).not.toContain('<style>');
+  });
+
+  it.each(['system', 'light'])('is dark inline for %s, with every light color for programs that ask for it', (colorMode) => {
+    const html = htmlFor({ appearance: { colorMode } });
     const { dark, light } = mailLook({});
     expect(has(html, dark)).toBe(true);
     expect(html).toContain('<meta name="color-scheme" content="light dark">');
@@ -183,6 +176,19 @@ describe('mailDocument', () => {
 describe('authTemplate', () => {
   it.each(AUTH_MAIL_NAMES)('is what supabase/templates/%s.html holds (pnpm mails)', async (name) => {
     await expect(authTemplate(name)).toMatchFileSnapshot(`../../../../supabase/templates/${name}.html`);
+  });
+
+  it.each(AUTH_MAIL_NAMES)('reads an account of any shape: %s', (name) => {
+    const template = authTemplate(name);
+    // Only an object is looked into
+    for (const path of ['.Data.appearance', '.Data.mailColors', '.dark', '.light']) {
+      const [, ...bodies] = template.split(`{{- with ${path} }}`);
+      expect(bodies, path).toHaveLength(1);
+      expect(bodies[0].startsWith('{{- if eq (printf "%T" .) "map[string]interface {}" }}'), path).toBe(true);
+    }
+    // Only text is compared
+    expect(template).not.toMatch(/eq \.|eq \$\w+ \./);
+    expect(template.match(/\.Data\.\w+(?=\) ")/g)).toEqual(['.Data.locale']);
   });
 
   it('keeps the placeholders of the sign-in service and loads nothing but the seal, from our own domain and the same for everyone with the theme', () => {
