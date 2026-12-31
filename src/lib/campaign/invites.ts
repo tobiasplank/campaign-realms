@@ -28,7 +28,9 @@ export const campaignPath = (publicId: string): string => `/campaigns/${publicId
 /** Page of the running fight */
 export const fightPath = (publicId: string): string => `${campaignPath(publicId)}/fight`;
 /** Overview of the text items for DM roles (plan 06) */
-export const textBoardPath = (publicId: string): string => `${campaignPath(publicId)}/players?tab=distribution`;
+export const textBoardPath = (publicId: string): string => `${campaignPath(publicId)}/players?tab=distribution&part=texts`;
+/** Players' requests for items, for DM roles */
+export const itemRequestsPath = (publicId: string): string => `${campaignPath(publicId)}/players?tab=distribution&part=requests`;
 /** Route of the caller's keys; pages of the campaign ask for it early (src/lib/api/early.ts) */
 export const campaignKeysUrl = (campaignId: string): string => `/api/campaigns/${campaignId}/keys`;
 /** Choices after joining: create a character, bring one, or later (plan section 6.11) */

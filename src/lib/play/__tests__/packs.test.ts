@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assignPack, containersOf, moveToPack, packedCount, packItem, packsNow, parsePacks, renamePack, unpackItem } from '../packs';
+import { assignPack, containersOf, contentsOf, moveToPack, packedCount, packItem, packsNow, parsePacks, renamePack, unpackItem } from '../packs';
 import { canRefuel, refuel } from '../equipment';
 import { itemUse } from '../../items/use';
 import { ref, srd } from '../../rules/srd521/__tests__/fixtures';
@@ -62,6 +62,15 @@ describe('packs', () => {
     expect(packsNow(packs, containers, () => 2)[`${backpack}#2`].items).toEqual([{ ref: torch, quantity: 2 }]);
     expect(parsePacks(packs)).toEqual(packs);
     expect(parsePacks({ nope: { items: [] } })).toBeNull();
+  });
+
+  it('tells what goes along with a container', () => {
+    const packs = { [`${backpack}#1`]: { items: [{ ref: rope, quantity: 1 }, { ref: torch, quantity: 3 }] }, [`${backpack}#2`]: { items: [{ ref: torch, quantity: 2 }] } };
+    const both = [1, 2].map((index) => ({ key: `${backpack}#${index}`, ref: backpack, index, capacity: 30 }));
+    expect(contentsOf(packs, both, { ref: backpack }, 0)).toEqual([]);
+    expect(contentsOf(packs, both, { ref: backpack }, 1)).toEqual([{ ref: torch, quantity: 2 }]);
+    expect(contentsOf(packs, both, { ref: backpack }, 2)).toEqual([{ ref: rope, quantity: 1 }, { ref: torch, quantity: 5 }]);
+    expect(contentsOf(packs, both, { ref: backpack, condition: 'worn' }, 1)).toEqual([]);
   });
 });
 

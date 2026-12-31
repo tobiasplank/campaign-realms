@@ -7,7 +7,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
-import Icon from '../../base/Icon';
 import type { SheetPapers } from '../../documents/SheetPapers';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/documents';
@@ -21,17 +20,19 @@ import { formatMessage } from '../../../lib/ui/format';
 import { fetchWikiRecipients } from '../../../lib/wiki/store';
 import PaperLine from './PaperLine';
 
-interface TradePapersProps {
+export interface TradePapersProps {
   place: SheetPapers;
   /** What lies there already */
   laid: readonly TablePaper[];
   /** Every paper of this side from now on; never called while nothing changes, so what lies there stays */
   onChange?: (papers: PaperDraft[]) => void;
   partner: string;
+  /** Looks for papers by name */
+  query?: string;
   dictionary: TranslationDictionary;
 }
 
-export default function TradePapers({ place, laid, onChange, partner, dictionary }: TradePapersProps) {
+export default function TradePapers({ place, laid, onChange, partner, query = '', dictionary }: TradePapersProps) {
   const t = dictionary.documents.trade;
   const { campaignId, identity, characterId } = place;
   const [own, setOwn] = useState<OpenDocument[] | null>(null);
@@ -74,43 +75,32 @@ export default function TradePapers({ place, laid, onChange, partner, dictionary
     setChosen(known);
     onChange?.(known.map((id) => draftOf(byId.get(id)!)));
   };
-  const rest = (own ?? []).filter((document) => !shown.includes(document.id));
+  const needle = query.trim().toLocaleLowerCase();
+  const matches = (name: string) => !needle || name.toLocaleLowerCase().includes(needle);
+  const rest = onChange ? (own ?? []).filter((document) => !shown.includes(document.id) && matches(nameOf(document, lookOf(document)))) : [];
+  const full = shown.length >= PAPERS_MAX;
 
   if (failed && onChange) return <Alert tone="info">{t.loadFailed}</Alert>;
-  if (table.length === 0 && (!onChange || rest.length === 0)) return null;
+  if (table.length + rest.length === 0) return onChange && own && !needle ? <p className="text-sm text-fg-secondary">{t.none}</p> : null;
   return (
     <section className="space-y-2" aria-label={t.heading}>
-      {onChange && <p className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{t.heading}</p>}
-      {table.length > 0 && (
-        <ul className="space-y-1.5">
-          {table.map(({ key, id, look, gone, changed, document }) => (
-            <PaperLine key={key} look={look} gone={gone} changed={changed} title={titleOf(document)} dictionary={dictionary}>
-              {onChange && own && (
-                <Button size="sm" variant="ghost" icon="close" onClick={() => choose(shown.filter((entry) => entry !== id))} aria-label={formatMessage(t.removeNamed, { name: nameOf(document, look) })}>
-                  {t.remove}
-                </Button>
-              )}
-            </PaperLine>
-          ))}
-        </ul>
-      )}
-      {onChange && rest.length > 0 && (
-        <ul className="space-y-1.5">
-          {rest.map((document) => (
-            <PaperLine key={document.id} look={lookOf(document)} title={titleOf(document)} dictionary={dictionary}>
-              <Button size="sm" variant="ghost" icon="plus" disabled={shown.length >= PAPERS_MAX} onClick={() => choose([...shown, document.id])} aria-label={formatMessage(t.addNamed, { name: nameOf(document, lookOf(document)) })}>
-                {t.add}
+      <ul className="realm-surface realm-list-rule">
+        {table.map(({ key, id, look, gone, changed, document }) => (
+          <PaperLine key={key} look={look} gone={gone} changed={changed} title={titleOf(document)} dictionary={dictionary}>
+            {onChange && own && (
+              <Button size="sm" variant="ghost" onClick={() => choose(shown.filter((entry) => entry !== id))} aria-label={formatMessage(t.removeNamed, { name: nameOf(document, look) })}>
+                {t.remove}
               </Button>
-            </PaperLine>
-          ))}
-        </ul>
-      )}
-      {onChange && (
-        <p className="flex items-start gap-1.5 text-2xs text-fg-muted">
-          <Icon name="info" className="mt-0.5 shrink-0" />
-          {shown.length >= PAPERS_MAX ? formatMessage(t.limit, { count: PAPERS_MAX }) : formatMessage(t.hint, { name: partner })}
-        </p>
-      )}
+            )}
+          </PaperLine>
+        ))}
+        {rest.map((document) => (
+          <PaperLine key={document.id} look={lookOf(document)} title={titleOf(document)} dictionary={dictionary}>
+            <Button size="sm" variant="secondary" icon="plus" disabled={full} onClick={() => choose([...shown, document.id])} aria-label={formatMessage(t.addNamed, { name: nameOf(document, lookOf(document)) })} />
+          </PaperLine>
+        ))}
+      </ul>
+      {onChange && <p className="text-xs text-fg-secondary">{full ? formatMessage(t.limit, { count: PAPERS_MAX }) : formatMessage(t.hint, { name: partner })}</p>}
     </section>
   );
 }

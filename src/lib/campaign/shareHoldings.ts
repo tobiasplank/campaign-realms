@@ -20,6 +20,9 @@ export interface ItemShare {
 /** Rules items by reference and condition; text items by name, because a typed name takes from all of them */
 const lineKey = (item: HeldItem | ItemChange): string => `${'ref' in item ? `ref:${item.ref}` : `name:${item.name.toLocaleLowerCase()}`}|${item.condition ?? ''}`;
 
+/** The line of `itemShares` a change belongs to */
+export const shareKey = (item: ItemChange, defaultCondition: string | null = null): string => lineKey(withDefaultCondition(defaultCondition)(item));
+
 /** `defaultCondition` as in `applyInventoryChanges`: the stage of lines without one */
 export function itemShares(held: Pick<Holdings, 'items'> | null, changes: readonly ItemChange[], defaultCondition: string | null = null): ItemShare[] {
   const stage = withDefaultCondition(defaultCondition);

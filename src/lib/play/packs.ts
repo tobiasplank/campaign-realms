@@ -167,6 +167,19 @@ export const assignPack = (packs: Packs, key: string, companion: string | null):
     return companion ? { ...rest, companion } : rest;
   });
 
+/** What lies in the containers of a line when `count` of them go: the last ones, as `packsNow` drops their packs too */
+export function contentsOf(packs: Packs, containers: readonly Container[], line: Line, count: number): PackLine[] {
+  const going = count > 0 ? containers.filter((container) => sameLine(container, line)).slice(-count) : [];
+  return going.reduce<PackLine[]>(
+    (lines, { key }) =>
+      (packs[key]?.items ?? []).reduce((sum, item) => {
+        const same = sum.find((entry) => sameLine(entry, item));
+        return same ? sum.map((entry) => (entry === same ? { ...entry, quantity: entry.quantity + item.quantity } : entry)) : [...sum, item];
+      }, lines),
+    [],
+  );
+}
+
 /** Weight of a pack's contents in pounds, as the carried weight counts it (`carriedWeight`: empty vessels plus their water) */
 export const packWeight = (pack: Pack, itemOf: ItemOf, liquids?: Record<string, number>) => carriedWeight(pack.items, itemOf, 0, liquids);
 
