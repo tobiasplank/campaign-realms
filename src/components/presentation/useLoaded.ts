@@ -23,23 +23,30 @@ export interface Loaded<T> {
 }
 
 export type Papers = Loaded<PresentPaper>;
-export type Maps = Loaded<PresentMap>;
+/** `unclear`: ids on the table of maps that can't be opened right now; nothing is said about them */
+export type Maps = Loaded<PresentMap> & { unclear: readonly string[] };
+
+interface Answer<T> {
+  list: T[];
+  unclear?: string[];
+}
 
 const NOTHING: readonly never[] = [];
 
 /** `on`: the module is on; `ask` and `tables` never change by themselves */
-function useLoaded<T extends { id: string }>(context: Opened, ask: () => Promise<T[]>, { on, needed, tables, throttleMs }: { on: boolean; needed: boolean; tables: readonly RealtimeTable[]; throttleMs: number }): Omit<Loaded<T>, 'complete'> {
-  const [list, setList] = useState<T[] | null>(null);
+function useLoaded<T extends { id: string }>(context: Opened, ask: () => Promise<Answer<T>>, { on, needed, tables, throttleMs }: { on: boolean; needed: boolean; tables: readonly RealtimeTable[]; throttleMs: number }): Omit<Loaded<T>, 'complete'> & { unclear: readonly string[] } {
+  const [answer, setAnswer] = useState<Answer<T> | null>(null);
+  const list = answer?.list ?? null;
   const [failed, setFailed] = useState(false);
   const run = useRef(0);
   const load = useCallback(async () => {
     const mine = ++run.current;
-    const rows = await ask();
+    const found = await ask();
     if (mine === run.current) {
-      setList(rows);
+      setAnswer(found);
       setFailed(false);
     }
-    return rows;
+    return found.list;
   }, [ask]);
   const reload = useCallback(async () => {
     try {
@@ -55,13 +62,13 @@ function useLoaded<T extends { id: string }>(context: Opened, ask: () => Promise
   }, [wanted, reload]);
   useRealtime(context.campaignId, tables, () => void reload(), { enabled: wanted, throttleMs });
   const fresh = useCallback(async (id: string) => (await load()).find((row) => row.id === id), [load]);
-  return { list: on ? list : NOTHING, failed: failed && list === null, fresh, reload };
+  return { list: on ? list : NOTHING, failed: failed && list === null, fresh, reload, unclear: answer?.unclear ?? NOTHING };
 }
 
 const PAPER_TABLES = ['campaign_content', 'campaign_document_seals'] as const;
 
 export function usePapers(context: Opened, { quests, documents }: PaperAreas, needed: boolean, lang: Locale): Papers {
-  const ask = useCallback(async () => (await import('./loadPapers')).loadPapers(context, { quests, documents }, lang), [context, quests, documents, lang]);
+  const ask = useCallback(async () => ({ list: await (await import('./loadPapers')).loadPapers(context, { quests, documents }, lang) }), [context, quests, documents, lang]);
   const loaded = useLoaded(context, ask, { on: quests || documents, needed, tables: PAPER_TABLES, throttleMs: 2000 });
   return { ...loaded, complete: quests && documents && loaded.list !== null };
 }

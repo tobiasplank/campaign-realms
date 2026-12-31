@@ -71,10 +71,11 @@ function Watch({ lang, context, piece, reload }: { lang: Locale; context: Opened
   /** What was said last; closed by the DM it is not said again until more is hidden */
   const told = useRef<{ image: string; tries: number; sheet: MapSheet | null } | null>(null);
 
-  const { list } = maps;
+  const { list, unclear } = maps;
   const image = piece.image.path;
   useEffect(() => {
-    if (!list) return;
+    // What can't be opened right now may well still be shown: the next change tells
+    if (!list || unclear.includes(piece.id)) return;
     const map = list.find(({ stageIds }) => stageIds.includes(piece.id));
     const version = map?.versions.find(({ stageId }) => stageId === piece.id) ?? null;
     const sheet = version?.sheet ?? null;
@@ -92,7 +93,7 @@ function Watch({ lang, context, piece, reload }: { lang: Locale; context: Opened
     const action = map && version ? { label: t.map.renew, run: () => void act.current.renewMap(map, piece.id) } : { label: t.clear, run: () => void act.current.clear() };
     const text = !map ? t.map.closed : formatMessage(news === 'hidden' ? t.map.stillHidden : t.map.stillClosed, { title: map.title });
     showLastingToast(text, action, 'warning', TOPIC);
-  }, [list, piece.id, piece.state, image, tries, t]);
+  }, [list, unclear, piece.id, piece.state, image, tries, t]);
   useEffect(() => () => dismissToast(TOPIC), []);
   return null;
 }

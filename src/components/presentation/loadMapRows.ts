@@ -10,6 +10,7 @@ import '../../i18n/parts/presentation';
 import { characterNames } from '../../lib/campaign/characterCards';
 import { loadParties } from '../../lib/campaign/parties';
 import { fetchCampaignRecords } from '../../lib/characters/client';
+import { fetchFogGroups } from '../../lib/maps/fog/client';
 import { isFogged, loadFogsOf, type FoggedMap, type GroupFog } from '../../lib/maps/fog/store';
 import { openViews, seenMaps } from '../../lib/maps/fog/views';
 import { loadMaps, type OpenMap } from '../../lib/maps/marksStore';
@@ -53,11 +54,17 @@ async function groupNames({ campaignId, keys, identity }: Opened, lang: Locale):
   return new Map([...parties.map(({ id, name }) => [`p:${id}`, localize(name, lang, ['en'])] as const), ...[...characters].map(([id, name]) => [`c:${id}`, name] as const)]);
 }
 
-/** `lying`: only the map with this id on the table, with this one version */
-export async function loadMapRows(context: Opened, lang: Locale, lying?: string): Promise<PresentMap[]> {
+export interface MapRows {
+  list: PresentMap[];
+  /** Ids on the table of what can't be opened right now, such as a view that is just being replaced: whether it may still be shown is not known */
+  unclear: string[];
+}
+
+/** `lying`: only the map with this id on the table, with this one version; `unclear` then says nothing about others */
+export async function loadMapRows(context: Opened, lang: Locale, lying?: string): Promise<MapRows> {
   const { campaignId, keys, identity } = context;
   const t = getTranslations(lang).presentation;
-  const [{ maps: all }, nodes] = await Promise.all([loadMaps(campaignId, keys, identity), loadWorldNodes(campaignId, keys, identity)]);
+  const [{ maps: all, locked }, nodes] = await Promise.all([loadMaps(campaignId, keys, identity), loadWorldNodes(campaignId, keys, identity)]);
   const names = namesForAll(nodes, []).world;
   const isWanted = async (mapId: string, group: string | null) => lying === undefined || (await stageIdOf(context, mapId, group)) === lying;
   const only = async <T,>(list: readonly T[], test: (one: T) => Promise<boolean>) => {
@@ -67,6 +74,9 @@ export async function loadMapRows(context: Opened, lang: Locale, lying?: string)
   // Whose view of a map with fog lies there is only known once its groups are
   const maps = await only(all, async (map) => isFogged(map) || isWanted(map.id, null));
   const fogged = maps.filter(isFogged);
+  // By name, also those whose fog can't be opened: without them such a map would look gone
+  const known = fogged.length + locked.length > 0 ? await fetchFogGroups(campaignId) : [];
+  const groupsOf = (mapId: string) => known.filter(({ map }) => map === mapId).map(({ group }) => group);
   const [fogs, groups] = fogged.length > 0 ? await Promise.all([loadFogsOf(context, fogged), groupNames(context, lang)]) : [new Map<string, PromiseSettledResult<GroupFog[]>>(), new Map<string, string>()];
 
   const version = async (mapId: string, group: string | null, sheet: MapSheet, name: string): Promise<MapVersion> => ({ stageId: await stageIdOf(context, mapId, group), state: await stateOf(context, sheet), sheet, name });
@@ -78,6 +88,16 @@ export async function loadMapRows(context: Opened, lang: Locale, lying?: string)
     const [seen] = seenMaps(views.filter(({ id }) => id === view));
     return seen ? version(map.id, group, seenSheet(seen, names, fog.picture), groups.get(group) ?? t.map.group) : null;
   };
+
+  const shut = [
+    ...locked.flatMap(({ id }) => [null, ...groupsOf(id)].map((group) => ({ id, group }))),
+    ...fogged.flatMap(({ id }) => {
+      const found = fogs.get(id);
+      const own = found?.status === 'fulfilled' ? found.value : [];
+      const clear = own.filter(({ view, fog }) => fog.files.length === 0 || views.some((one) => one.id === view));
+      return groupsOf(id).filter((group) => !clear.some((one) => one.group === group)).map((group) => ({ id, group }));
+    }),
+  ];
 
   const rowOf = async (map: OpenMap): Promise<PresentMap> => {
     const { payload, record } = map.map;
@@ -94,7 +114,8 @@ export async function loadMapRows(context: Opened, lang: Locale, lying?: string)
     if (found?.status === 'rejected') console.error('[presentation] Opening the fog of a map failed');
     const own = found?.status === 'fulfilled' ? found.value : [];
     const versions = (await Promise.all(own.map((fog) => seenBy(map, fog)))).filter((one): one is MapVersion => one !== null).sort((a, b) => compareLabels(a.name, b.name, lang));
-    return { ...row, detail: detail(versions.length > 0 ? t.map.fog : t.map.covered), versions, stageIds: [whole, ...(await Promise.all(own.map(({ group }) => stageIdOf(context, map.id, group))))] };
+    return { ...row, detail: detail(versions.length > 0 ? t.map.fog : t.map.covered), versions, stageIds: [whole, ...(await Promise.all([...new Set([...groupsOf(map.id), ...own.map(({ group }) => group)])].map((group) => stageIdOf(context, map.id, group))))] };
   };
-  return (await Promise.all(maps.map(rowOf))).sort((a, b) => compareLabels(a.title, b.title, lang));
+  const [list, unclear] = await Promise.all([Promise.all(maps.map(rowOf)), Promise.all(shut.map(({ id, group }) => stageIdOf(context, id, group)))]);
+  return { list: list.sort((a, b) => compareLabels(a.title, b.title, lang)), unclear };
 }
