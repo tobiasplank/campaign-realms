@@ -33,7 +33,7 @@ export function smoothPath(points: readonly Point[]): string {
 const round = (value: number) => Math.round(value * 100) / 100;
 
 /** Where the way stands today: behind the last step that is done */
-export const HERE: Point = [94, 20.4];
+export const HERE: Point = [92.75, 20.4];
 
 /** The whole way: along the done steps to the right, back along the running ones, out along the plans */
 export function roadPlan(done: number, now: number, planned: number) {
