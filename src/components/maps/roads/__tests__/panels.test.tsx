@@ -98,6 +98,12 @@ describe('means of travel of the campaign', () => {
     expect(panel([{ ...griffon, shared: true }])).toContain('Own means of travel (Homebrew)');
   });
 
+  it('are missing without holding up the others when they can not be read', () => {
+    const html = renderToStaticMarkup(<MeansPanel lang="en" roads={tool({})} own={{ ...own([]), failed: true }} onClose={nothing} />);
+    expect(html).toContain('could not be loaded');
+    expect(html).toContain('By horse or wagon');
+  });
+
   it('are not for players until a DM says so', () => {
     const form = (stored: StoredMeans | null) => renderToStaticMarkup(<MeansForm lang="en" own={own([])} stored={stored} onDone={nothing} onClose={nothing} />);
     expect(form(null)).toContain('Only DMs see it.');

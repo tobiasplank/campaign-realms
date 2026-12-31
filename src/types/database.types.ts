@@ -124,7 +124,7 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'map_view',
   /** The head of the figures on a map: which map, and the key of its row in `campaign_map_boards` (plan map figures, DM roles only) */
   'map_board',
-  /** A means of travel the campaign made up; 'gm' until players may choose it (plan 10, step 1b, DM roles write) */
+  /** A means of travel the campaign made up, for DM roles only until players may choose it (plan 10, step 1b) */
   'travel_means',
   /** What those who see a shop may read of a paper before buying it; the server removes it with every change of the paper (plan 07, stored only through `save_shop_paper`) */
   'shop_paper',

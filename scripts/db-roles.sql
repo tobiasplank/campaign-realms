@@ -4041,6 +4041,8 @@ begin
     perform pg_temp.expect(v_name || ' makes up means', pg_temp.try_as(v_name, pg_temp.save_means(v_camp, gen_random_uuid(), 'party', 1, 1)), '42501');
   end loop;
 
+  -- A row is stored at most once a second
+  update public.campaign_content set updated_at = now() - interval '1 minute' where id = v_shown;
   perform pg_temp.expect('a DM shares them', pg_temp.try_as('dm', pg_temp.save_means(v_camp, v_shown, 'party', 2, 2)), 'ok');
   foreach v_name in array array['player', 'guest'] loop
     perform pg_temp.expect(v_name || ' reads shared means', pg_temp.try_as(v_name, format('select 1 from public.campaign_content where id = %L', v_shown)), 'ok');
@@ -4054,6 +4056,8 @@ begin
     perform pg_temp.expect(v_name || ' deletes them', pg_temp.try_as(v_name, format('delete from public.campaign_content where id = %L', v_shown)), 'nothing');
   end loop;
 
+  -- A row is stored at most once a second
+  update public.campaign_content set updated_at = now() - interval '1 minute' where id = v_shown;
   perform pg_temp.expect('a DM takes them back', pg_temp.try_as('dm', pg_temp.save_means(v_camp, v_shown, 'gm', 3, 3)), 'ok');
   foreach v_name in array array['player', 'guest'] loop
     perform pg_temp.expect(v_name || ' reads means taken back', pg_temp.try_as(v_name, format('select 1 from public.campaign_content where campaign_id = %L', v_camp)), 'nothing');
