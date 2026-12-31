@@ -13,9 +13,15 @@ import '../../styles/campaign.css';
 
 export type ItemChoices = Readonly<Record<string, boolean>>;
 
-/** What was chosen, before that what is suggested; only lines somebody has pieces of */
+/** What was chosen, before that what is suggested, each with as many pieces as are there; two lines never count the same piece */
 export function handedItems(items: readonly QuestItemEntry[], choices: ItemChoices, ending: QuestEnding, holdings: QuestHoldings | null): QuestItemEntry[] {
-  return holdings ? items.filter((entry) => (choices[entry.id] ?? suggestsHandOver(entry.use, ending)) && piecesOf(entry, holdings).length > 0) : [];
+  if (!holdings) return [];
+  const goes = items.filter((entry) => choices[entry.id] ?? suggestsHandOver(entry.use, ending));
+  const parts = handOver(goes.map(({ id, ref, need }) => ({ ref, need: need ?? 1, reason: id })), holdings.holders);
+  return goes.flatMap((entry) => {
+    const need = -parts.flatMap(({ reason, items: pieces }) => (reason === entry.id ? pieces : [])).reduce((sum, { quantity }) => sum + quantity, 0);
+    return need > 0 ? [{ ...entry, need }] : [];
+  });
 }
 
 const piecesOf = (entry: QuestItemEntry, holdings: QuestHoldings) =>

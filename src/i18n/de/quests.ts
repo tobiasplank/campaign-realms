@@ -114,6 +114,8 @@ export const texts: typeof english = {
         pieces: "{count} × {item}",
         holder: "{name}\u00a0{count}",
         reason: "Abgegeben für „{quest}“",
+        someMissing: "Abgegeben: {given}. Gefehlt haben: {missing}.",
+        allMissing: "Nichts abgegeben. Gefehlt haben: {missing}.",
         reasonPlain: "Abgegeben",
         uncounted: "Wer was hat, lässt sich gerade nicht laden. Beendest du die Quest jetzt, bleiben alle Gegenstände, wo sie sind.",
         kept: "Die Quest ist beendet, aber ihre Gegenstände liegen noch im Inventar. Nimm sie unter „Verteilen“ weg.",

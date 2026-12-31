@@ -65,6 +65,7 @@ import { localize } from '../../lib/srd/content';
 import type { GameDate } from '../../lib/calendar';
 import { worldPath } from '../../lib/world';
 import type { VisibilityOf } from '../../lib/world/links';
+import { handedText } from './handedText';
 import type { HandOverLine, QuestItemEntry } from '../../lib/quests/questItems';
 import { boardPlaceOf, boardQuestPlace, questBoardOf } from '../../lib/quests/board';
 import { placeKeys } from '../../lib/quests/placeKeys';
@@ -611,7 +612,9 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     if (handed.length === 0) return;
     setBusy(true);
     try {
-      await (await import('../../lib/quests/questHoldings')).handOverItems(reader, handOverLines(quest, handed));
+      const gone = await (await import('../../lib/quests/questHoldings')).handOverItems(reader, handOverLines(quest, handed), quest.payload.contractors);
+      const lacking = handedText(gone, (ref) => context?.itemLabel(ref) ?? t.items.title, t.items.end, props.lang);
+      if (lacking) showToast(lacking, 'warning');
     } catch (err) {
       console.error('[quests] Handing the items over failed:', err);
       showToast(t.items.end.kept, 'warning');

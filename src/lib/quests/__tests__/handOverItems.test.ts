@@ -5,9 +5,9 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { sent, ledger, npcs, CHAR, CHEST, GUARD, REF } = vi.hoisted(() => {
+const { sent, ledger, npcs, CHAR, REST, CHEST, GUARD, REF } = vi.hoisted(() => {
   const id = (n: number) => `01900000-0000-7000-8000-${String(n).padStart(12, '0')}`;
-  return { sent: [] as { holder: string; quantity: number }[], ledger: { all: [] as unknown[], now: [] as unknown[] }, npcs: { records: [] as unknown[], equipment: new Map<string, unknown>() }, CHAR: id(1), CHEST: id(3), GUARD: id(4), REF: `campaign:${id(9)}@1` };
+  return { sent: [] as { holder: string; quantity: number }[], ledger: { all: [] as unknown[], now: [] as unknown[] }, npcs: { records: [] as unknown[], equipment: new Map<string, unknown>() }, CHAR: id(1), REST: id(2), CHEST: id(3), GUARD: id(4), REF: `campaign:${id(9)}@1` };
 });
 
 vi.mock('../../campaign/inventoryStore', async (original) => {
@@ -36,11 +36,11 @@ vi.mock('../../campaign/keys', () => ({ ensureCampaignKeys: async () => ({}) }))
 vi.mock('../../campaign/currencyStore', async () => ({ loadCurrencyBook: async () => ({ book: (await import('../../campaign/currency')).defaultCurrencyBook(), unreadable: false }) }));
 vi.mock('../../items/conditionStore', () => ({ loadConditionSettings: async () => ({ settings: null, unreadable: false }) }));
 vi.mock('../../srd/wizardSources', () => ({ loadWizardSources: async () => [] }));
-vi.mock('../../characters/campaignContext', () => ({ loadCampaignContext: async () => ({ memberships: [{ partyId: CHEST }], library: { ruleset: { manifest: {} }, entries: [] }, revisions: [] }) }));
+vi.mock('../../characters/campaignContext', () => ({ loadCampaignContext: async () => ({ memberships: [{ partyId: CHEST, characterId: CHAR, status: 'active' }], library: { ruleset: { manifest: {} }, entries: [] }, revisions: [] }) }));
 vi.mock('../../campaign/characterCards', () => ({ openCharacterCards: async () => new Map() }));
 vi.mock('../../npcs/client', () => ({ fetchNpcs: async () => ({ records: npcs.records }), openNpcSection: async () => null }));
 vi.mock('../../npcs/carry', () => ({ npcEquipment: async () => npcs.equipment }));
-vi.mock('../../campaign/startingEquipment', () => ({ loadCharacterBases: async () => new Map([[CHAR, { equipment: { items: [], coins: 0 }, incomplete: false }]]) }));
+vi.mock('../../campaign/startingEquipment', () => ({ loadCharacterBases: async () => new Map([CHAR, REST].map((id) => [id, { equipment: { items: [], coins: 0 }, incomplete: false }])) }));
 
 import type { Identity } from '../../crypto/identity';
 import type { CampaignCharacterRecord } from '../../characters/wire';
@@ -50,7 +50,7 @@ const entry = (n: number, holder: { characterId: string } | { partyId: string },
   entry: { id: `e${n}`, characterId: null, partyId: null, ...holder, createdAt: `2026-12-31T10:00:0${n}Z`, status: 'applied', distributionId: null, authorRole: 'dm', authorIsDm: true },
   change: { v: 2, id: `c${n}`, ...holder, coins: {}, items: [{ ref: REF, quantity }], reason: '' },
 });
-const hand = (need: number) => handOverItems({ campaignId: 'c', identity: {} as Identity, isDm: true, records: [{ id: CHAR, status: 'complete' } as CampaignCharacterRecord] }, [{ ref: REF, need, reason: 'Quest' }]);
+const hand = (need: number, contractors: string[] = []) => handOverItems({ campaignId: 'c', identity: {} as Identity, isDm: true, records: [REST, CHAR].map((id) => ({ id, status: 'complete' }) as CampaignCharacterRecord) }, [{ ref: REF, need, reason: 'Quest' }], { parties: [], characters: contractors });
 
 beforeEach(() => {
   sent.length = 0;
@@ -60,20 +60,28 @@ beforeEach(() => {
 });
 
 it('takes from the chest and the characters, each with someone to seal for', async () => {
-  expect(await hand(5)).toBe(true);
+  expect(await hand(5)).toEqual([{ ref: REF, given: 5, missing: 0 }]);
   expect(sent).toEqual([{ holder: `party:${CHEST}`, quantity: -3 }, { holder: CHAR, quantity: -2 }]);
 });
 
 it('takes no more than is there when it is booked', async () => {
   ledger.now = [entry(1, { partyId: CHEST }, 1), entry(2, { characterId: CHAR }, 1)];
-  await hand(5);
+  expect(await hand(5)).toEqual([{ ref: REF, given: 2, missing: 3 }]);
   expect(sent).toEqual([{ holder: `party:${CHEST}`, quantity: -1 }, { holder: CHAR, quantity: -1 }]);
 });
 
 it('books nothing when nobody has any', async () => {
   ledger.all = ledger.now = [];
-  expect(await hand(5)).toBe(false);
+  expect(await hand(5)).toEqual([{ ref: REF, given: 0, missing: 5 }]);
   expect(sent).toEqual([]);
+});
+
+it('takes from who took the quest on before the others, and last from characters without a party', async () => {
+  ledger.all = ledger.now = [entry(1, { characterId: REST }, 2), entry(2, { characterId: CHAR }, 2), entry(3, { partyId: CHEST }, 1)];
+  await hand(2);
+  expect(sent.splice(0)).toEqual([{ holder: `party:${CHEST}`, quantity: -1 }, { holder: CHAR, quantity: -1 }]);
+  await hand(2, [REST]);
+  expect(sent).toEqual([{ holder: `party:${CHEST}`, quantity: -1 }, { holder: REST, quantity: -1 }]);
 });
 
 describe('an NPC with class levels', () => {
@@ -85,7 +93,7 @@ describe('an NPC with class levels', () => {
 
   it('is asked for what it started with', async () => {
     npcs.equipment.set(GUARD, { items: [{ item: REF, quantity: 1 }], coins: 0 });
-    expect(await hand(5)).toBe(true);
+    expect(await hand(5)).toEqual([{ ref: REF, given: 1, missing: 4 }]);
     expect(sent).toEqual([{ holder: GUARD, quantity: -1 }]);
   });
 

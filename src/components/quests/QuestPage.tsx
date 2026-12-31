@@ -39,7 +39,8 @@ import { AREA_PICTURES } from '../../lib/campaign/modules';
 import { formatGameDate } from '../../lib/calendar';
 import type { Identity } from '../../lib/crypto/identity';
 import { MAIN_CATEGORY, categoryOfOne, QUEST_ENDINGS, QUEST_LIMITS, deadlinePassed, hasReward, questEnding, shownStatus, type QuestEnding, type QuestObjective } from '../../lib/quests/quest';
-import { readyObjectives } from '../../lib/quests/questItems';
+import { contractorsFirst, readyObjectives } from '../../lib/quests/questItems';
+import { contractorHolders } from '../../lib/quests';
 import { formatMessage } from '../../lib/ui/format';
 import { parseWorldRef, type WorldNode } from '../../lib/world';
 import '../../styles/campaign.css';
@@ -82,6 +83,8 @@ export default function QuestPage(props: QuestPageProps) {
   const [choices, setChoices] = useState<ItemChoices>({});
   const itemState = useQuestHoldings(props.reader, quest.items.length > 0 && !ending);
   const { holdings } = itemState;
+  /** In the order the items leave */
+  const leaving = holdings && { ...holdings, holders: contractorsFirst(holdings.holders, contractorHolders(payload, props.memberships)) };
   const [note, setNote] = useState<string | null>(null);
   const openEnding = (as: QuestEnding | null) => {
     setEndingAs(as);
@@ -117,7 +120,7 @@ export default function QuestPage(props: QuestPageProps) {
   if (endingAs) {
     const pays = endingAs === 'completed' && props.canDistribute && hasReward(payload.reward) && !paid.has('final');
     const counting = quest.items.length > 0 && !holdings && !itemState.failed;
-    const end = (withoutReward: boolean) => props.onEnd(endingAs, note ?? '', { withoutReward, handed: handedItems(quest.items, choices, endingAs, holdings) });
+    const end = (withoutReward: boolean) => props.onEnd(endingAs, note ?? '', { withoutReward, handed: handedItems(quest.items, choices, endingAs, leaving) });
     return (
       <div className="space-y-6" data-own-head>
         {painting}
@@ -131,7 +134,7 @@ export default function QuestPage(props: QuestPageProps) {
           <div {...unsaved.watch}>
             <TextField label={e.note} value={note ?? ''} onChange={setNote} rows={2} maxLength={QUEST_LIMITS.endNote} hint={e.noteHint} />
           </div>
-          {holdings && <QuestItemsEnd {...props} ending={endingAs} holdings={holdings} choices={choices} onChoose={setChoices} />}
+          {leaving && <QuestItemsEnd {...props} ending={endingAs} holdings={leaving} choices={choices} onChoose={setChoices} />}
           {counting && <LoadingNote>{t.items.counting}</LoadingNote>}
           {itemState.failed && <p className="text-fg-secondary">{t.items.end.uncounted}</p>}
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">

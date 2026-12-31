@@ -446,11 +446,14 @@ export function questBoard(quests: readonly OpenQuest[], worldId: string, inside
 }
 
 /** Characters who receive the reward: direct contractors and active members of contractor parties */
-export function rewardCharacters(quest: QuestPayload, memberships: readonly { partyId: string; characterId: string; status: string }[]): string[] {
+export function rewardCharacters(quest: Pick<QuestPayload, 'contractors'>, memberships: readonly { partyId: string; characterId: string; status: string }[]): string[] {
   const result = new Set(quest.contractors.characters);
   for (const row of memberships) if (row.status === 'active' && quest.contractors.parties.includes(row.partyId)) result.add(row.characterId);
   return [...result];
 }
+
+/** Who took the quest on as holders of items: the parties' chests and the characters */
+export const contractorHolders = (quest: Pick<QuestPayload, 'contractors'>, memberships: Parameters<typeof rewardCharacters>[1]): string[] => [...quest.contractors.parties.map((id) => `party:${id}`), ...rewardCharacters(quest, memberships)];
 
 /** Titles of the quests the reader can open (campaign log) */
 export async function loadQuestTitles(campaignId: string, identity: Identity): Promise<Map<string, string>> {
@@ -518,18 +521,21 @@ export function acceptedPayload(quest: QuestPayload, acceptance: QuestAcceptance
 /**
  * Marks reward parts handed out (and sets the status) once their distribution
  * is confirmed (audit WP-14); the quest is read fresh, so parts paid
- * meanwhile stay paid.
+ * meanwhile stay paid. A quest somebody else ended meanwhile keeps its end;
+ * `ended` says whether this save ended it, so what depends on the end happens
+ * once.
  */
-export async function bookQuestParts(campaignId: string, questId: string, parts: PaidPart[], change: { status?: QuestStatus; endNote?: string }, keys: CampaignKeys, identity: Identity): Promise<void> {
+export async function bookQuestParts(campaignId: string, questId: string, parts: PaidPart[], change: { status?: QuestStatus; endNote?: string }, keys: CampaignKeys, identity: Identity): Promise<{ ended: boolean; contractors: QuestPayload['contractors'] }> {
   const book = await loadQuestBook(campaignId, keys, identity);
   const quest = book.quests.find((entry) => entry.id === questId);
   if (!quest) throw new Error('quest-missing');
+  const status = questEnding(quest.payload.status) ? undefined : change.status;
   const recipients = await fetchWikiRecipients(campaignId, identity);
   await saveQuest(
     {
       campaignId,
       id: quest.id,
-      payload: { ...quest.payload, ...(change.status ? { status: change.status, endNote: change.endNote } : {}) },
+      payload: { ...quest.payload, ...(status ? { status, endNote: change.endNote } : {}) },
       visibility: questShare(quest),
       notes: quest.secret?.payload.notes ?? '',
       hiddenObjectives: quest.secret?.payload.objectives ?? [],
@@ -541,6 +547,7 @@ export async function bookQuestParts(campaignId: string, questId: string, parts:
     keys,
     identity,
   );
+  return { ended: status !== undefined && questEnding(status) !== null, contractors: quest.payload.contractors };
 }
 
 /** Whether the acceptor already is a contractor of the quest (the acceptance was applied) */

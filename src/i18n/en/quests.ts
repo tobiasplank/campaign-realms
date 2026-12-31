@@ -112,6 +112,8 @@ export const texts = {
         pieces: "{count} × {item}",
         holder: "{name}\u00a0{count}",
         reason: "Handed over for “{quest}”",
+        someMissing: "Handed over: {given}. Missing: {missing}.",
+        allMissing: "Nothing handed over. Missing: {missing}.",
         reasonPlain: "Handed over",
         uncounted: "Who has what can't be loaded right now. If you end the quest now, all items stay where they are.",
         kept: "The quest has ended, but its items are still in the inventories. Take them away under “Distribute”.",

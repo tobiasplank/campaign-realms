@@ -340,6 +340,8 @@ export const texts: typeof english = {
     npcsGone: "Inzwischen hat jemand den NPCs etwas weggenommen, und es ist nichts mehr davon übrig: {what}. Nimm das aus der Verteilung und speichere noch einmal.",
     done: "Verteilung gespeichert.",
     bookingQuestFailed: "Die Verteilung ist gespeichert, aber die Belohnungsteile konnten nicht als ausgegeben markiert werden. Markiere sie in der Quest.",
+    questItemsLate: "Die Quest war schon beendet, als du gespeichert hast. Ihre Gegenstände wurden deshalb nicht noch einmal weggenommen.",
+    questItems: { someMissing: "Abgegeben: {given}. Gefehlt haben: {missing}.", allMissing: "Nichts abgegeben. Gefehlt haben: {missing}.", pieces: "{count} × {item}" },
     questItemsKept: "Die Quest ist beendet, aber ihre Gegenstände liegen noch im Inventar. Nimm sie unter „Verteilen“ weg.",
     bookingShopFailed: "Die Verteilung ist gespeichert, aber der Laden konnte nicht geleert werden. Setze Bestand und Kasse dort von Hand auf 0, sonst werden die Waren beim nächsten Plündern noch einmal verteilt.",
     papers: {

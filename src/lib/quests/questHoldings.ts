@@ -26,12 +26,14 @@ import type { ConditionSettings } from '../items/conditions';
 import { loadConditionSettings } from '../items/conditionStore';
 import { contentKey } from '../srd/content';
 import { loadWizardSources } from '../srd/wizardSources';
-import { handOver, type HandOverLine, type QuestItemHolder } from './questItems';
+import { contractorHolders } from '.';
+import type { QuestPayload } from './quest';
+import { contractorsFirst, handOver, handedOver, type HandOverLine, type HandedOver, type QuestItemHolder } from './questItems';
 
 export type HolderCard = Pick<CardSummary, 'name' | 'portrait' | 'art'>;
 
 export interface QuestHoldings {
-  /** Whose things can be told: the chests first, so they are emptied first */
+  /** Whose things can be told, in the order they are emptied: chests, characters of a party, NPCs, everyone else */
   holders: QuestItemHolder[];
   /** Holders whose things can't be read completely right now; they are not counted */
   unread: string[];
@@ -110,13 +112,16 @@ async function loadAll({ campaignId, identity, records }: HoldingsInput, keys: C
   const npcs = await npcEquipment(cards.list, keys, identity, () => createRulesContent(commonerContentSources(sources, manifest, context.library.entries, context.revisions)));
   // Only NPCs with class levels start with something; one whose sheet stays closed is named instead of counted
   const characters = new Set([...complete.map(({ id }) => id), ...cards.list.records.filter(({ settings: { combat } }) => combat === 'build').map(({ id }) => id)]);
+  const players = complete.map(({ id }) => id);
+  const active = new Set(context.memberships.flatMap(({ characterId, status }) => (status === 'active' ? characterId : [])));
   const parties = [...new Set([...context.memberships.map(({ partyId }) => partyId), ...response.entries.flatMap(({ partyId }) => partyId ?? [])])];
   return {
     opened,
     settings,
+    memberships: context.memberships,
     cards: cards.all,
     count: {
-      ids: [...parties.map(partyHolder), ...characters, ...cards.list.records.map(({ id }) => id).filter((id) => !characters.has(id))],
+      ids: [...parties.map(partyHolder), ...players.filter((id) => active.has(id)), ...cards.list.records.map(({ id }) => id), ...players.filter((id) => !active.has(id))],
       characters,
       equipment: new Map([...[...bases].flatMap(([id, base]) => (base.incomplete ? [] : [[id, base.equipment] as const])), ...npcs]),
     },
@@ -164,12 +169,13 @@ export async function loadQuestHoldings(input: HoldingsInput): Promise<QuestHold
 
 const partyIdOf = (holder: string): string | null => (holder.startsWith(partyHolder('')) ? holder.slice(partyHolder('').length) : null);
 
-/** DM roles: takes what is handed over out of the inventories, counted once more right before. Returns whether anything left */
-export async function handOverItems(input: HoldingsInput, lines: readonly HandOverLine[]): Promise<boolean> {
+/** DM roles: takes what is handed over out of the inventories, counted once more right before. Returns what left and what was missing */
+export async function handOverItems(input: HoldingsInput, lines: readonly HandOverLine[], contractors: QuestPayload['contractors']): Promise<HandedOver[]> {
   const keys = await ensureCampaignKeys(input.campaignId, input.identity);
   const plan = async () => {
-    const { opened, settings, count } = await loadAll(input, keys);
-    const taken = handOver(lines, countHolders({ ...settings, ...count, entries: opened.entries, unreadable: opened.unreadableHolders }).holders).map(({ holder }) => holder);
+    const { opened, settings, count, memberships } = await loadAll(input, keys);
+    const all = countHolders({ ...settings, ...count, entries: opened.entries, unreadable: opened.unreadableHolders }).holders;
+    const taken = handOver(lines, contractorsFirst(all, contractorHolders({ contractors }, memberships))).map(({ holder }) => holder);
     if (taken.length === 0) return null;
     // Only an answer about named holders brings the keys to seal for and the state of the chests, so it is what counts
     const parties = taken.flatMap((holder) => partyIdOf(holder) ?? []);
@@ -184,5 +190,15 @@ export async function handOverItems(input: HoldingsInput, lines: readonly HandOv
     return drafts.length > 0 ? { response, drafts } : null;
   };
   const first = await plan();
-  return first !== null && (await sendOnTop(first, ({ response, drafts }) => recordInventoryChanges(input.campaignId, keys, input.identity, response, drafts, uuidV7()), plan));
+  let gone: readonly ChangeDraft[] = [];
+  if (first)
+    await sendOnTop(
+      first,
+      async ({ response, drafts }) => {
+        await recordInventoryChanges(input.campaignId, keys, input.identity, response, drafts, uuidV7());
+        gone = drafts;
+      },
+      plan,
+    );
+  return handedOver(lines, gone);
 }

@@ -66,7 +66,7 @@ vi.mock('../questHoldings', () => ({ loadQuestHoldings: async () => (holdings.as
 import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
 import type { WikiRecipients } from '../../wiki/store';
-import { loadQuests, reconcileQuestLinks, reconcileQuests, saveQuest, type OpenQuest } from '..';
+import { bookQuestParts, loadQuests, reconcileQuestLinks, reconcileQuests, saveQuest, type OpenQuest } from '..';
 import { emptyReward, type QuestObjective, type QuestPayload } from '../quest';
 import { newQuestItem, type QuestItemEntry } from '../questItems';
 import { loadQuestProtection } from '../questMarks';
@@ -250,6 +250,27 @@ describe('two DM roles at once', () => {
       for (const [at, trace] of [[GOAL, CROWN], [OTHER, TEETH]] as const) expect(playersReceive().includes(trace)).toBe(after.payload.objectives.some((objective) => objective.id === at));
       expect((await reconcile()).stored).toBe(0);
     }
+  });
+});
+
+describe('the end of a quest two DM roles book', () => {
+  const book = (status: 'completed' | 'failed' | 'active', endNote?: string) => bookQuestParts('c', QUEST, ['final'], { status, endNote }, keys, me);
+
+  it('counts for the first of them only, and stays as that one stored it', async () => {
+    await save([crown()], null);
+    expect((await book('failed', 'Too late')).ended).toBe(true);
+    expect((await book('completed', 'Done')).ended).toBe(false);
+    expect((await book('active')).ended).toBe(false);
+    expect((await load()).payload).toMatchObject({ status: 'failed', endNote: 'Too late' });
+    expect((await load()).secret?.payload.paid).toEqual(['final']);
+  });
+
+  it('counts for one of them when both read the quest before it ended', async () => {
+    await save([crown()], null);
+    let theirs: { ended: boolean } | null = null;
+    between('quest', async () => (theirs = await book('completed')));
+    await expect(book('completed')).rejects.toThrow();
+    expect(theirs).toMatchObject({ ended: true });
   });
 });
 

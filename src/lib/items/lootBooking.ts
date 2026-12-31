@@ -10,6 +10,7 @@ import type { Identity } from '../crypto/identity';
 import { bookQuestParts } from '../quests';
 import { plunderFromShop } from '../shops';
 import { plunderPapers, type PlunderedPapers } from '../shops/plunderPapers';
+import type { HandedOver } from '../quests/questItems';
 import { ItemsKeptError, type LootBooking } from './lootPrefill';
 
 /** Where a paper of a plundered shop goes: `c:<character>` or `p:<party>` for its chest */
@@ -18,26 +19,34 @@ export interface PaperTo {
   to: string;
 }
 
+export interface LootBooked {
+  papers: PlunderedPapers | null;
+  /** What left the inventories for the quest, and what was missing */
+  items: HandedOver[];
+  /** Somebody else had ended the quest already, so its items were not taken a second time */
+  late: boolean;
+}
+
 /**
  * Papers leave the shop only after it was emptied: when that fails, none of
  * them moved. Returns what became of them. Items of a quest leave only after
  * it has ended, so nobody loses anything for a quest that still runs
  * (`ItemsKeptError` when they stayed).
  */
-export async function bookLoot(campaignId: string, booking: LootBooking, papers: readonly PaperTo[], keys: CampaignKeys, identity: Identity, records: readonly CampaignCharacterRecord[]): Promise<PlunderedPapers | null> {
+export async function bookLoot(campaignId: string, booking: LootBooking, papers: readonly PaperTo[], keys: CampaignKeys, identity: Identity, records: readonly CampaignCharacterRecord[]): Promise<LootBooked> {
   if (booking.kind === 'quest') {
-    await bookQuestParts(campaignId, booking.questId, booking.parts, { status: booking.status, endNote: booking.endNote }, keys, identity);
-    if (booking.handOver) {
+    const { ended, contractors } = await bookQuestParts(campaignId, booking.questId, booking.parts, { status: booking.status, endNote: booking.endNote }, keys, identity);
+    if (booking.handOver && ended) {
       try {
         const { handOverItems } = await import('../quests/questHoldings');
-        await handOverItems({ campaignId, identity, isDm: true, records }, booking.handOver);
+        return { papers: null, items: await handOverItems({ campaignId, identity, isDm: true, records }, booking.handOver, contractors), late: false };
       } catch (err) {
         console.error('[quests] Handing the items over failed:', err);
         throw new ItemsKeptError('items-kept');
       }
     }
-    return null;
+    return { papers: null, items: [], late: booking.handOver !== undefined && !ended };
   }
   if (!booking.papersOnly) await plunderFromShop(campaignId, booking.shopId, keys, identity);
-  return papers.length > 0 ? plunderPapers(campaignId, booking.shopId, papers, keys, identity) : null;
+  return { papers: papers.length > 0 ? await plunderPapers(campaignId, booking.shopId, papers, keys, identity) : null, items: [], late: false };
 }

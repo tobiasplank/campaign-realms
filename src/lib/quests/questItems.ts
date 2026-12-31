@@ -257,6 +257,32 @@ export function handOver(lines: readonly HandOverLine[], holders: readonly Quest
   return [...goes.values()];
 }
 
+/** The chests first, then who took the quest on, then everyone else, each group as it was */
+export function contractorsFirst<T extends { holder: string }>(holders: readonly T[], contractors: readonly string[]): T[] {
+  const rank = ({ holder }: T) => (holder.startsWith('party:') ? 0 : 2) + (contractors.includes(holder) ? 0 : 1);
+  return [...holders].sort((a, b) => rank(a) - rank(b));
+}
+
+/** What became of an item that was to be handed over */
+export interface HandedOver {
+  ref: string;
+  given: number;
+  missing: number;
+}
+
+/** What was announced against what leaves, once per item */
+export function handedOver(lines: readonly HandOverLine[], parts: readonly { items: readonly ItemChange[] }[]): HandedOver[] {
+  const wanted = new Map<string, HandedOver>();
+  for (const { ref, need } of lines) {
+    const before = wanted.get(contentKey(ref));
+    wanted.set(contentKey(ref), { ref, given: 0, missing: (before?.missing ?? 0) + need });
+  }
+  return [...wanted.values()].map(({ ref, missing }) => {
+    const given = 0 - piecesOf(parts.flatMap(({ items }) => items), ref);
+    return { ref, given, missing: missing - given };
+  });
+}
+
 /** Suggested when a quest ends: only what was to be brought, and only when it was done */
 export const suggestsHandOver = (use: QuestItemUse, status: string): boolean => use === 'bring' && status === 'completed';
 

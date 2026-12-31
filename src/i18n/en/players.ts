@@ -338,6 +338,8 @@ export const texts = {
     npcsGone: "Someone has taken something from the NPCs meanwhile, and none of it is left: {what}. Take it out of the distribution and save again.",
     done: "Distribution saved.",
     bookingQuestFailed: "The distribution is saved, but the reward parts could not be marked as handed out. Mark them in the quest.",
+    questItemsLate: "The quest had already ended when you saved. So its items were not taken away again.",
+    questItems: { someMissing: "Handed over: {given}. Missing: {missing}.", allMissing: "Nothing handed over. Missing: {missing}.", pieces: "{count} × {item}" },
     questItemsKept: "The quest has ended, but its items are still in the inventories. Take them away under “Distribute”.",
     bookingShopFailed: "The distribution is saved, but the shop could not be emptied. Set its stock and cash to 0 by hand, or the goods will be handed out again the next time you plunder it.",
     papers: {
