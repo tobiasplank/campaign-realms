@@ -15,6 +15,7 @@ import Button from '../../base/Button';
 import ChoiceRows from '../../base/ChoiceRows';
 import ConfirmDialog from '../../base/ConfirmDialog';
 import Dialog from '../../base/Dialog';
+import ModuleNew from '../../base/ModuleNew';
 import PictureRow from '../../base/PictureRow';
 import UserAvatar from '../../base/UserAvatar';
 import HeaderPart from '../workspace/HeaderPart';
@@ -221,14 +222,11 @@ export default function MembersPanel({ campaignId, campaignTitle, userId, member
   const sorted = [...members].sort((a, b) => ROLE_HIERARCHY[a.role] - ROLE_HIERARCHY[b.role] || Number(b.deputy) - Number(a.deputy) || compareLabels(nameOf(a), nameOf(b), lang));
   const canLeave = actor ? mayLeaveCampaign(actor.role, deputy !== undefined) : false;
   const blocked = Boolean(onlyMine?.length);
-  const invite = (className: string) =>
-    hasCampaignRight(actor?.role, 'manage_members') && (
-      <div className={className}>
-        <Button variant="primary" className="max-lg:w-full" aria-haspopup="dialog" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_INVITES_EVENT))}>
-          {t.invite}
-        </Button>
-      </div>
-    );
+  const invite = hasCampaignRight(actor?.role, 'manage_members') && (
+    <Button variant="primary" className="w-full" aria-haspopup="dialog" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_INVITES_EVENT))}>
+      {t.invite}
+    </Button>
+  );
 
   // What a change of the target means, with the keys that would be lost
   const name = nameOf(target);
@@ -241,7 +239,7 @@ export default function MembersPanel({ campaignId, campaignTitle, userId, member
   return (
     <div className="space-y-6">
       <HeaderPart place="line">{counted(members.length, dictionary.players.counts.people)}</HeaderPart>
-      {invite('realm-module-top max-lg:hidden!')}
+      {invite && <div className="realm-module-top max-lg:hidden!"><div>{invite}</div></div>}
       {crowns && isDm && <CrownNotice campaignId={campaignId} campaignTitle={campaignTitle} userId={userId} crowns={crowns} nameOf={memberName} lang={lang} dictionary={dictionary} onChanged={refresh} />}
       <div className="realm-members" ref={scrollToLinked}>
         {ASSIGNABLE_ROLES.map((role) => {
@@ -266,7 +264,7 @@ export default function MembersPanel({ campaignId, campaignTitle, userId, member
           </div>
         )}
       </div>
-      {invite('realm-module-new lg:hidden')}
+      {invite && <ModuleNew>{invite}</ModuleNew>}
 
       {target && nextRole && (
         <Dialog open size="sm" title={formatMessage(t.roleOf, { name })} description={formatMessage(t.roleNow, { role: dictionary.roles[shownRole(target.role)] })} onClose={close} closeLabel={t.close}>

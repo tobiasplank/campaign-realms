@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "minor", "maps": "patch", "inventory": "patch" },
+  "summary": "Keep the main action of every area at the bottom of the window on phones, away while reading on and back on the way up"
+}

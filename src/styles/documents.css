@@ -306,12 +306,13 @@
 .realm-docs-save { --realm-bar-rest: calc(0.5rem + var(--realm-live-inset, 0px)); position: sticky; z-index: 20; bottom: var(--realm-bar-rest); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.25rem 0.75rem; padding: 0.625rem 1rem; isolation: isolate; }
 /* Jumps and the keyboard's focus stop above it (campaign-head.css) */
 .realm-workspace:has(.realm-docs-save) { --realm-bar-room: 5rem; }
+.realm-docs-save :is(a, button) { scroll-margin-block: var(--realm-clear-under) calc(-1 * var(--realm-clear-under)); }
 .realm-docs-save::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--realm-bg-panel); clip-path: var(--realm-cut-panel); }
 
 @media (min-width: 64rem) {
   .realm-docs-desk { grid-template-columns: minmax(0, 1fr) minmax(0, 27rem); }
   .realm-docs-desk[data-folders] { grid-template-columns: 14.5rem minmax(0, 1fr) minmax(0, 24rem); }
-  .realm-docs-beside, .realm-docs-preview { position: sticky; top: 5rem; }
+  .realm-docs-beside, .realm-docs-preview { position: sticky; top: calc(var(--realm-head-over) + 1rem); }
   .realm-docs-editor { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 25rem); }
 }
 @media (max-width: 39.99rem) {
@@ -323,8 +324,6 @@
   .realm-empty-stage .realm-empty-stage__art { width: min(100%, 15rem); }
   .realm-docs-save { flex-wrap: nowrap; padding: 0.25rem 0; }
   .realm-docs-save .realm-btn--primary { flex: 1; }
-  .realm-picture-actions:has(> .realm-docs-head) { flex: 1 1 100%; }
-  .realm-docs-head > *, .realm-docs-head .realm-btn--primary { width: 100%; }
 }
 @media (max-width: 68.74rem) {
   .realm-workspace:has([data-live] > aside) .realm-docs-save { --realm-bar-rest: 4.625rem; }

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import { later } from '../base/Later';
+import ModuleNew from '../base/ModuleNew';
 import PictureRow from '../base/PictureRow';
 import { useCharacterPortraits } from '../encounters/useCharacterPortraits';
 import '../../i18n/parts/base';
@@ -21,6 +22,7 @@ import ItemPicture from './ItemPicture';
 import { WareSearch, hasWareSearch, type ShopViewProps } from './PlayerShops';
 import ShopDeals from './ShopDeals';
 import ShopHead from './ShopHead';
+import HeaderPart from '../campaign/workspace/HeaderPart';
 import ShopList from './ShopList';
 import ShopOrders from './ShopOrders';
 import { matches, priceLabel, stageLabel } from './context';
@@ -58,13 +60,31 @@ export default function ShopDesk(props: ShopDeskProps) {
 
   const list = (
     <ShopList shops={shops} graph={graph} dictionary={dictionary} isDm narrow={room === 'three' && shop !== null} current={shop?.id ?? null} waiting={NOBODY} query={props.query} onQuery={props.onQuery} onOpen={props.onOpen}>
-      <Button variant={shop ? 'ghost' : 'primary'} icon="plus" onClick={props.onNew}>
-        {t.create}
-      </Button>
-      {!shop && <p className="text-sm text-fg-secondary">{t.automatHint}</p>}
+      {shop ? (
+        <Button variant="ghost" icon="plus" onClick={props.onNew}>
+          {t.create}
+        </Button>
+      ) : (
+        <p className="text-sm text-fg-secondary">{t.automatHint}</p>
+      )}
     </ShopList>
   );
-  if (!shop) return <div className="max-w-3xl">{list}</div>;
+  if (!shop) {
+    const create = (
+      <Button variant="primary" className="w-full" onClick={props.onNew}>
+        {t.create}
+      </Button>
+    );
+    return (
+      <div className="max-w-3xl">
+        <HeaderPart place="actions">
+          <div className="max-lg:hidden">{create}</div>
+        </HeaderPart>
+        {list}
+        <ModuleNew>{create}</ModuleNew>
+      </div>
+    );
+  }
 
   const { payload } = shop;
   const secret = shop.secret?.payload ?? null;

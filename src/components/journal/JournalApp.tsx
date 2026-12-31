@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import EmptyArt from '../base/EmptyArt';
+import ModuleNew from '../base/ModuleNew';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
@@ -738,14 +739,11 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
   };
 
   const write = () => setEditing(tab === 'private' ? { kind: 'private', entry: null } : { kind: 'party', entry: null });
-  const writeButton = (className: string) =>
-    tab !== 'sessions' && (
-      <div className={className}>
-        <Button variant="primary" className="w-full" onClick={write}>
-          {tab === 'private' ? t.newPrivate : t.newEntry}
-        </Button>
-      </div>
-    );
+  const writeButton = tab !== 'sessions' && (
+    <Button variant="primary" className="w-full" onClick={write}>
+      {tab === 'private' ? t.newPrivate : t.newEntry}
+    </Button>
+  );
   const empty = tab === 'party' ? entries.length === 0 : tab === 'private' ? privateEntries.length === 0 : sessions.length === 0;
   const stage =
     tab === 'party' ? (
@@ -795,7 +793,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
           <div className="realm-module-search">
             <SearchField label={t.search.label} value={query} onChange={setQuery} placeholder={t.search.placeholder} clearLabel={t.search.clear} hideLabel />
           </div>
-          {writeButton('')}
+          <div>{writeButton}</div>
         </div>
       )}
       {readable > 0 && <Alert tone="warning" className="mb-6">{formatMessage(t.unreadable, { count: readable })}</Alert>}
@@ -871,7 +869,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                 </Button>
               </div>
               {tab === 'sessions' && props.isDm && <p className="text-2xs text-fg-secondary">{t.sessions.keepsEntries}</p>}
-              {writeButton('realm-module-new lg:hidden')}
+              {writeButton && !entryOpen && <ModuleNew>{writeButton}</ModuleNew>}
             </div>
           )}
         </section>

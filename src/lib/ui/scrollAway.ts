@@ -1,7 +1,8 @@
 /**
  * Bars that make room while someone reads on: away after scrolling down, back
  * after scrolling up (plan 20261229_plan_fight_field.md). Small movements of a
- * resting finger change nothing. The bar itself is components/base/BottomSearch.tsx.
+ * resting finger change nothing. The bars themselves are components/base/BottomSearch.tsx
+ * and components/base/ModuleNew.tsx.
  */
 export interface ScrollAway {
   away: boolean;
@@ -19,6 +20,11 @@ export function afterScroll({ away, from }: ScrollAway, top: number): ScrollAway
   if (away ? top > from : top < from) return { away, from: top };
   if (Math.abs(top - from) < AWAY_AFTER_PX) return { away, from };
   return { away: top > from, from: top };
+}
+
+/** At the start of what scrolls, or so near its end that a bar of this height hides nothing any more */
+export function atPageEdge({ scrollTop, scrollHeight, clientHeight }: Pick<Element, 'scrollTop' | 'scrollHeight' | 'clientHeight'>, barHeight: number): boolean {
+  return scrollTop < AWAY_AFTER_PX || scrollHeight - clientHeight - scrollTop <= Math.max(barHeight, AWAY_AFTER_PX);
 }
 
 /** How far the keyboard reaches into a box: its bottom edge against what is still seen of the page */

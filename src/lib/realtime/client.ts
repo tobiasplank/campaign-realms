@@ -124,8 +124,8 @@ function look(wake = false, all = false): void {
 const onWake = () => {
   if (!hidden && document.visibilityState === 'visible') look(true);
 };
-/** Another network: what was open before is dead, whatever it looks like */
-const onOnline = () => {
+/** Another network, or none: what was open before is dead, whatever it looks like. New streams find out, and the page says so soon */
+const onNetwork = () => {
   if (!hidden) look(true, true);
 };
 /** The reader left the page; the browser may still keep it */
@@ -157,14 +157,16 @@ function watchStreams(): void {
   if (connections.size > 0 === (looking !== null)) return;
   if (looking === null) {
     looking = setInterval(look, LOOK_MS);
-    window.addEventListener('online', onOnline);
+    window.addEventListener('online', onNetwork);
+    window.addEventListener('offline', onNetwork);
     window.addEventListener('pagehide', onHide);
     window.addEventListener('pageshow', onShow);
     document.addEventListener('visibilitychange', onWake);
   } else {
     clearInterval(looking);
     looking = null;
-    window.removeEventListener('online', onOnline);
+    window.removeEventListener('online', onNetwork);
+    window.removeEventListener('offline', onNetwork);
     window.removeEventListener('pagehide', onHide);
     window.removeEventListener('pageshow', onShow);
     document.removeEventListener('visibilitychange', onWake);

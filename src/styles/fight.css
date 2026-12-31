@@ -90,11 +90,6 @@
   .realm-encounters__ways {
     column-gap: 0.25rem;
   }
-
-  .realm-encounters__ways > .realm-btn--primary {
-    order: -1;
-    flex: 1 0 100%;
-  }
 }
 
 @media (min-width: 64rem) {

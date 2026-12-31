@@ -379,16 +379,3 @@
     gap: 3rem;
   }
 }
-
-/* Few notes: the button that adds one stands at the bottom of the window all the same */
-@media (max-width: 63.99rem) {
-  .realm-library-notes {
-    display: flex;
-    flex-direction: column;
-    min-height: calc(100dvh - 23.5rem - env(safe-area-inset-bottom));
-  }
-
-  .realm-library-notes > .realm-module-new {
-    margin-top: auto;
-  }
-}

@@ -10,6 +10,7 @@ import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
 import { later } from '../base/Later';
+import ModuleNew from '../base/ModuleNew';
 import SearchField from '../base/SearchField';
 import HeaderPart from '../campaign/workspace/HeaderPart';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
@@ -163,7 +164,7 @@ function Gallery({ context, table, reload, lang, tableHref }: { context: Opened;
 
   const nothing = pictures.length === 0 && places.albums.length === 0;
   const addButton = (
-    <Button variant={selection.length > 0 && !wide ? 'ghost' : 'primary'} className="max-sm:w-full" disabled={adding.active} onClick={() => input.current?.click()}>
+    <Button variant="primary" className="w-full" disabled={adding.active} onClick={() => input.current?.click()}>
       {t.gallery.add}
     </Button>
   );
@@ -212,9 +213,11 @@ function Gallery({ context, table, reload, lang, tableHref }: { context: Opened;
               {t.gallery.newAlbum}
             </Button>
           )}
-          {addButton}
+          <div className="max-lg:hidden">{addButton}</div>
         </HeaderPart>
       )}
+      {/* While pictures are chosen, what to do with them stands there */}
+      {!nothing && selection.length === 0 && <ModuleNew>{addButton}</ModuleNew>}
       <input
         ref={input}
         type="file"

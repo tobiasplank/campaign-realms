@@ -13,6 +13,7 @@ import Button from '../../base/Button';
 import ConfirmDialog from '../../base/ConfirmDialog';
 import Dialog from '../../base/Dialog';
 import { later } from '../../base/Later';
+import ModuleNew from '../../base/ModuleNew';
 import { LoadingNote } from '../../base/Placeholder';
 import SearchField from '../../base/SearchField';
 import '../../../i18n/parts/campaign';
@@ -98,14 +99,11 @@ export default function NpcOverview({ shared: page, npcs: { npcs: all, loaded, f
   };
   const leader = (id: string) => members.find((member) => member.id === id)?.name || dictionary.players.unnamedMember;
   const wanted = same(query.trim());
-  const create = (className: string) =>
-    isDm && (
-      <div className={className}>
-        <Button variant="primary" icon="plus" className="max-lg:w-full" aria-haspopup="dialog" disabled={!loaded} onClick={() => setCreating('npc')}>
-          {t.create}
-        </Button>
-      </div>
-    );
+  const create = isDm && (
+    <Button variant="primary" className="w-full" aria-haspopup="dialog" disabled={!loaded} onClick={() => setCreating('npc')}>
+      {t.create}
+    </Button>
+  );
 
   return (
     <div className="space-y-6">
@@ -123,7 +121,7 @@ export default function NpcOverview({ shared: page, npcs: { npcs: all, loaded, f
               {dictionary.parties.create}
             </Button>
           )}
-          {create('max-lg:hidden')}
+          <div className="max-lg:hidden">{create}</div>
         </div>
       </div>
       {!isDm && <p className="max-w-2xl text-fg-secondary">{t.introPlayer}</p>}
@@ -156,7 +154,7 @@ export default function NpcOverview({ shared: page, npcs: { npcs: all, loaded, f
           noMatches={formatMessage(t.noMatches, { query: query.trim() })}
         />
       )}
-      {create('realm-module-new lg:hidden')}
+      {create && <ModuleNew>{create}</ModuleNew>}
 
       {creating === 'npc' && loaded && <NpcCreateDialog campaignId={campaignId} campaignPublicId={campaignPublicId} keys={loaded.keys} identity={identity} lang={lang} onClose={() => setCreating(null)} dictionary={dictionary} />}
       {assigning && loaded && (

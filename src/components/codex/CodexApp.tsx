@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom';
 import { later } from '../base/Later';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
+import ModuleNew from '../base/ModuleNew';
 import { LoadingNote } from '../base/Placeholder';
 import OtherHits from '../base/OtherHits';
 import SearchField from '../base/SearchField';
@@ -477,12 +478,12 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
             }}
             onReset={resetFilters}
           />
-          {props.isDm && (
-            <div className="realm-module-new lg:hidden">
+          {props.isDm && !entryOpen && (
+            <ModuleNew>
               <Button variant="primary" className="w-full" onClick={write}>
                 {t.newEntry}
               </Button>
-            </div>
+            </ModuleNew>
           )}
         </section>
         <section ref={entryArea} className="realm-split__entry">

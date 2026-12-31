@@ -10,6 +10,7 @@ import Button from '../base/Button';
 import HeaderPart from '../campaign/workspace/HeaderPart';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
 import Icon from '../base/Icon';
+import ModuleNew from '../base/ModuleNew';
 import SearchField from '../base/SearchField';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/maps';
@@ -64,7 +65,7 @@ export default function MapOverview({ lang, campaignId, items, graph, isDm, cove
   }, [campaignId, isDm, count]);
 
   const add = (
-    <Button variant="primary" className="max-sm:w-full" onClick={onAdd}>
+    <Button variant="primary" className="w-full" onClick={onAdd}>
       {t.add}
     </Button>
   );
@@ -113,8 +114,9 @@ export default function MapOverview({ lang, campaignId, items, graph, isDm, cove
           <HeaderPart place="line">{storage ? formatMessage(t.room, { maps, used: formatBytes(storage.used, lang), limit: formatBytes(storage.limit, lang) }) : maps}</HeaderPart>
           <HeaderPart place="actions">
             {search}
-            {isDm && add}
+            {isDm && <div className="max-lg:hidden">{add}</div>}
           </HeaderPart>
+          {isDm && <ModuleNew>{add}</ModuleNew>}
         </>
       )}
       {wide || folders.every(({ name }) => !name) ? (

@@ -13,6 +13,10 @@
     --realm-bar-room: 5rem;
   }
 
+  .realm-bottom-search :is(input, button) {
+    scroll-margin-block: var(--realm-clear-under) calc(-1 * var(--realm-clear-under));
+  }
+
   .realm-bottom-search {
     position: sticky;
     z-index: 29;

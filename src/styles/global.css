@@ -1534,7 +1534,9 @@ body {
 html {
   --realm-clear-top: 1rem;
   --realm-clear-bottom: 1rem;
-  scroll-padding-block: calc(var(--realm-top-inset) + var(--realm-clear-top)) var(--realm-clear-bottom);
+  --realm-clear-over: calc(var(--realm-top-inset) + var(--realm-clear-top));
+  --realm-clear-under: var(--realm-clear-bottom);
+  scroll-padding-block: var(--realm-clear-over) var(--realm-clear-under);
 }
 
 html:has(.realm-navbar) {
@@ -1552,6 +1554,16 @@ body:has(.realm-roll-card):not(.realm-workspace) {
 
 html:has(.realm-wizard__footer) {
   --realm-clear-bottom: 7rem;
+}
+
+/* A bar that sticks there stands clear already: its controls count as if they stood outside that room,
+   otherwise the page jumps when one of them gets the focus */
+:is(.realm-sheet-bar, .realm-checkpoint-island) :is(a, button, input, [tabindex]) {
+  scroll-margin-block: calc(-1 * var(--realm-clear-over)) var(--realm-clear-over);
+}
+
+.realm-wizard__footer :is(a, button) {
+  scroll-margin-block: var(--realm-clear-under) calc(-1 * var(--realm-clear-under));
 }
 
 :root {
