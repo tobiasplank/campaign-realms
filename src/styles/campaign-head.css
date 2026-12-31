@@ -490,8 +490,15 @@
     }
   }
 
-  /* What sticks to the lower edge of a page keeps above the strip */
-  .realm-workspace:has(.realm-live) {
+  /* What sticks to the lower edge of a page keeps above the strip, on a character sheet, too */
+  body:has(.realm-live) {
+    --realm-live-inset: 4.25rem;
+  }
+}
+
+/* Without a header to stand in, it stays a strip on wide pages; until here the corner at the right has no room beside it */
+@media (min-width: 68.75rem) and (max-width: 81.24rem) {
+  body:has(:not([data-live]) > .realm-live) {
     --realm-live-inset: 4.25rem;
   }
 }

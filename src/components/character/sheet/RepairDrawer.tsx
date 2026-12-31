@@ -64,7 +64,7 @@ export default function RepairDrawer({ line, picture, care, book, onClose, label
     }
   };
 
-  // "3 x Steel Ingot" for carried material, "3 x fine metal" for missing material
+  // "3 × Steel Ingot" for carried material, "3 × fine metal" for missing material
   const materialLabel = (material: MaterialChoice) =>
     formatMessage(t.materialPieces, {
       count: material.count,

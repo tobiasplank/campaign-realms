@@ -107,7 +107,7 @@ export const texts = {
       chooseOther: "Choose another picture",
       formats: "PNG, JPEG or WebP, up to {megabytes} MB. Larger pictures are scaled down to {edge} pixels per side.",
       pictureRequired: "Choose a picture first.",
-      size: "{width} x {height} pixels, takes about {bytes}",
+      size: "{width} × {height} pixels, takes about {bytes}",
       room: "{left} of {limit} left for maps",
       tooFull: "This picture probably needs more room than is left. Delete maps you no longer need, or choose a smaller picture.",
       title: "Title",

@@ -107,7 +107,7 @@ export const texts: typeof english = {
       chooseOther: "Anderes Bild wählen",
       formats: "PNG, JPEG oder WebP, bis {megabytes} MB. Größere Bilder werden auf {edge} Pixel je Seite verkleinert.",
       pictureRequired: "Wähle zuerst ein Bild.",
-      size: "{width} x {height} Pixel, braucht etwa {bytes}",
+      size: "{width} × {height} Pixel, braucht etwa {bytes}",
       room: "Noch {left} von {limit} für Karten frei",
       tooFull: "Für dieses Bild reicht der Platz wahrscheinlich nicht. Lösche Karten, die du nicht mehr brauchst, oder wähle ein kleineres Bild.",
       title: "Titel",

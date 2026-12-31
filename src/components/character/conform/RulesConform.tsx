@@ -283,7 +283,7 @@ function Editor({
   };
 
   const { portrait, art } = opened.card.value;
-  const picture = <PortraitImage portrait={portrait ?? null} art={art} alt="" className="realm-art" />;
+  const picture = <PortraitImage portrait={portrait ?? null} art={art} alt="" className="realm-art realm-conform-face" />;
   const inCampaign = { name, campaign: campaign.title };
   const lines = { before: classLine(original, content, labels), after: classLine(result.build, content, labels) };
   const description = () => {

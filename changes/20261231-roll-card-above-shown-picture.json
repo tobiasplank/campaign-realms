@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch" },
+  "summary": "On a character sheet the result of a roll stands above the strip that says the DM shows a picture"
+}

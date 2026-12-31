@@ -21,6 +21,13 @@ export function parseHaggled(stored: string | null): Haggled {
   }
 }
 
+/** What the customer reads about a check: on small prices the percents can be lost in rounding (`same`) */
+export function haggleOutcome(shift: number, before: number, now: number): 'stays' | 'same' | 'better' | 'worse' {
+  if (shift === 0) return 'stays';
+  if (now === before) return 'same';
+  return shift < 0 ? 'better' : 'worse';
+}
+
 /** The totals that change a price */
 export const haggleTotals = (haggled: Haggled): Record<string, number> => Object.fromEntries(Object.entries(haggled).flatMap(([key, total]) => (total === true ? [] : [[key, total]])));
 

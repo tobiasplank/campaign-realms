@@ -25,6 +25,7 @@ import { mainCoin } from '../../../lib/campaign/currency';
 import type { HeldItem, Holdings, TransferLine } from '../../../lib/campaign/inventory';
 import { countOf, hasContents, ITEM_FILTERS, ITEM_SORTS, lineKey, pickItems, withCoinCount, withContents, withItemCount, type ItemFilter, type ItemSort } from '../../../lib/campaign/offerPicker';
 import { formatMessage } from '../../../lib/ui/format';
+import '../../../styles/campaign.css';
 import type { TradeGoods } from './goods';
 import type { TradePapersProps } from './TradePapers';
 

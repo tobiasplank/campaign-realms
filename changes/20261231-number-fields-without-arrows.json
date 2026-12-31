@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "patch" },
+  "summary": "Number fields with minus and plus beside them no longer show the browser's own white arrows"
+}
