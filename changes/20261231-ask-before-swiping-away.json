@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "patch", "content": "patch", "codex": "patch", "encounters": "patch", "logs": "patch", "dashboard": "patch", "character-sheet": "patch" },
+  "summary": "Swiping a window away on phones asks before what was typed or changed in it is lost, and the middle of a form no longer closes it"
+}

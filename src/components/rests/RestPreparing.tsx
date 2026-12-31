@@ -148,7 +148,7 @@ export default function RestPreparing({ lang, campaignId, keys, identity, isDm, 
   const groups = parties.parties.filter((party) => party.cast === 'pc' && parties.memberships.some((membership) => membership.partyId === party.id && membership.status === 'active'));
 
   return (
-    <Dialog open={open} size="lg" title={title} description={next ? t.intoNextDay : t.dayParts[dayPartOf(plan.from.time)]} onClose={onClose} closeLabel={t.close}>
+    <Dialog keepsInput open={open} size="lg" title={title} description={next ? t.intoNextDay : t.dayParts[dayPartOf(plan.from.time)]} onClose={onClose} closeLabel={t.close}>
       <div ref={begin} tabIndex={-1} className="space-y-5 outline-none">
         <DayBar now={plan.from.time} minutes={asking || !kind ? 0 : plan.minutes} next={next} onDay={setNext} onChangeNow={isDm && !asking ? () => setAsking(true) : undefined} rest={kind ? `${t.kinds[kind]}: ${span}` : span} t={t} />
         {asking ? (

@@ -2,6 +2,7 @@
  * Opening and leaving native dialogs (redesign foundation, plan
  * documentation/20261230_plan_redesign_foundation.md), the same for all.
  */
+import type { SheetGuard } from './sheetInput';
 import { sheetSwipe } from './sheetSwipe';
 
 /** Dialogs that can be swiped away already; they stay in the page while closed */
@@ -11,6 +12,24 @@ const swiped = new WeakSet<HTMLDialogElement>();
 const leave = (dialog: HTMLDialogElement) => {
   if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
 };
+
+/** A sheet that can be swiped away and asks before that loses anything (`choices`: sheetInput.ts, which loads with the first sheet). Returns how to stop. */
+export function swipeAway(sheet: HTMLElement, choices: boolean, close: () => void): () => void {
+  let guard: SheetGuard | null = null;
+  let stopped = false;
+  import('./sheetInput').then(
+    ({ sheetInput }) => {
+      if (!stopped) guard = sheetInput(sheet, choices, close);
+    },
+    (err: unknown) => console.error('[ui] Loading the watch over a sheet failed:', err),
+  );
+  const stop = sheetSwipe(sheet, close, () => guard);
+  return () => {
+    stopped = true;
+    stop();
+    guard?.stop();
+  };
+}
 
 /**
  * Shows the dialog and starts at its heading, or at the dialog itself where
@@ -23,7 +42,7 @@ export function openModal(dialog: HTMLDialogElement): void {
   dialog.showModal();
   if (!swiped.has(dialog)) {
     swiped.add(dialog);
-    sheetSwipe(dialog, () => leave(dialog));
+    swipeAway(dialog, true, () => leave(dialog));
   }
   const start = document.getElementById(dialog.getAttribute('aria-labelledby') ?? '') ?? dialog;
   start.tabIndex = -1;

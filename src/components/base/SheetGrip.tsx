@@ -5,7 +5,7 @@
  * it is not there, and the X (`realm-sheet-x`) closes.
  */
 import { useEffect, useRef, type RefObject } from 'react';
-import { sheetSwipe } from '../../lib/ui/sheetSwipe';
+import { swipeAway } from '../../lib/ui/modal';
 
 interface SheetGripProps {
   label: string;
@@ -20,5 +20,5 @@ export default function SheetGrip({ label, onClose }: SheetGripProps) {
 export function useSheetSwipe(sheet: RefObject<HTMLElement | null>, onClose: () => void, shown: unknown): void {
   const close = useRef(onClose);
   close.current = onClose;
-  useEffect(() => (sheet.current ? sheetSwipe(sheet.current, () => close.current()) : undefined), [sheet, shown]);
+  useEffect(() => (sheet.current ? swipeAway(sheet.current, false, () => close.current()) : undefined), [sheet, shown]);
 }

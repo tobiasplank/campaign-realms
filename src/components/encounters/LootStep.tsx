@@ -283,6 +283,7 @@ export default function LootStep(props: LootStepProps) {
       {opened && (
         <Dialog
           open
+          keepsInput
           title={nameOf(opened)}
           description={opened.count > 1 ? l.eachCarries : l.carries}
           onClose={() => setOpen(null)}

@@ -106,6 +106,7 @@ export default function GalleryEditor({ campaignId, slots, onChange, secretView,
       {open !== null && shown?.kind === 'image' && (
         <Dialog
           open
+          keepsInput
           title={formatMessage(g.number, { index: open + 1 })}
           onClose={() => setOpen(null)}
           closeLabel={closeLabel}
