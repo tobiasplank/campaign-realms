@@ -14,6 +14,7 @@
 import { keyedRowId } from '../crypto/rowId';
 import { UUID, isObject } from '../validate';
 import type { CampaignContentVisibility } from '../../types/database.types';
+import { parseWorldNotes, type WorldNotesPayload } from './notes';
 import { parseWorldSecret, type WorldSecretPayload } from './secret';
 import { parseHiddenWhereabouts, type HiddenWhereaboutsPayload } from './whereabouts';
 
@@ -54,11 +55,15 @@ export function parseWorldLinks(value: unknown): WorldLinksPayload | null {
 export const linksRowId = (campaignId: string, worldId: string, dmKey: Uint8Array): Promise<string> => keyedRowId('world-links', campaignId, worldId, dmKey);
 
 /** Every shape of a 'world_secret' row */
-export type WorldSecretRow = WorldSecretPayload | WorldLinksPayload | HiddenWhereaboutsPayload;
+export type WorldSecretRow = WorldSecretPayload | WorldLinksPayload | HiddenWhereaboutsPayload | WorldNotesPayload;
 
-export const parseWorldSecretRow = (value: unknown): WorldSecretRow | null => parseWorldSecret(value) ?? parseWorldLinks(value) ?? parseHiddenWhereabouts(value);
+export const parseWorldSecretRow = (value: unknown): WorldSecretRow | null => parseWorldSecret(value) ?? parseWorldLinks(value) ?? parseHiddenWhereabouts(value) ?? parseWorldNotes(value);
 
 export const isPersonSecret = (payload: WorldSecretRow): payload is WorldSecretPayload => 'npcId' in payload;
+
+export const isWorldLinks = (payload: WorldSecretRow): payload is WorldLinksPayload => 'worldId' in payload && !isPersonSecret(payload);
+
+export const isWorldNotes = (payload: WorldSecretRow): payload is WorldNotesPayload => 'wiki' in payload;
 
 export const isHiddenWhereabouts = (payload: WorldSecretRow): payload is HiddenWhereaboutsPayload => 'whereabouts' in payload;
 

@@ -9,23 +9,23 @@ import Button from '../base/Button';
 import FormTop from '../base/FormTop';
 import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
-import WorldPicker from './WorldPicker';
+import TieFields, { loopIn, ranksOf, tiesFor } from './TieFields';
 import { PersonLinkFields } from './PersonLinks';
 import { saveProblem } from './saveProblem';
 import type { PersonLinkData } from './usePersonLinks';
-import { MembershipsField, PlacesField, RanksField } from './TiesFields';
+import { MembershipsField, RanksField } from './TiesFields';
 import type { Locale } from '../../i18n';
 import '../../styles/campaign.css';
 import '../../i18n/parts/codex';
 import '../../i18n/parts/world';
 import '../../i18n/parts/worldEdit';
 import type { TranslationDictionary } from '../../i18n/en';
-import { descendantIds, matchesKind, type WorldGraph, type WorldNode } from '../../lib/world';
-import type { WikiSource } from '../../lib/world/wikiImport';
+import { matchesKind, type WorldGraph, type WorldNode } from '../../lib/world';
+import type { WikiArticle } from '../../lib/world/hints';
 import { WORLD_LIMITS, WORLD_TYPES, type WorldType } from '../../lib/world/node';
 import { NO_PERSON_LINKS, personLinksToSave, type PersonLinkValue } from '../../lib/world/secret';
 import { hiddenRanks, NO_TIES, openlyBorne, type Membership, type WorldTies } from '../../lib/world/ties';
-import { knownRanks, wayTo, type WorldView } from '../../lib/world/views';
+import { knownRanks, type WorldView } from '../../lib/world/views';
 
 /** What a new entry starts with; `placeId`: what it lies in, or where it is */
 export interface NewEntry {
@@ -45,7 +45,7 @@ interface NodeFormProps {
   graph: WorldGraph;
   /** Who belongs to which organization, characters included */
   groups: WorldView;
-  wiki: WikiSource[] | null;
+  wiki: WikiArticle[] | null;
   links: PersonLinkData | null;
   dictionary: TranslationDictionary;
   lang: Locale;
@@ -105,11 +105,6 @@ function FormFrame({ title, about, busy, error, dictionary, onSubmit, onCancel, 
   );
 }
 
-const ranksOf = (graph: WorldGraph, groups: WorldView) => (groupId: string) => {
-  const group = graph.byId.get(groupId);
-  return group ? knownRanks(group, [...groups.byId.values()]) : [];
-};
-
 function CharacterForm({ character, graph, groups, dictionary, onCancel, onSaveCharacter }: NodeFormProps & { character: WorldNode }) {
   const t = dictionary.world.page;
   const [member, setMember] = useState<Membership[]>(character.ties?.member ?? []);
@@ -157,19 +152,17 @@ function EntryForm(props: NodeFormProps) {
     return [{ value: '', label: dictionary.worldEdit.wikiNone }, ...options];
   }, [props.wiki, props.lang, graph, wikiId, previous?.id, dictionary.worldEdit.wikiHidden, dictionary.worldEdit.wikiNone]);
 
-  /** What the chosen type has; the rest was entered for another one */
-  const own: WorldTies = isGroup ? { ...ties, member: [] } : isPerson ? { ...NO_TIES, places: ties.places, member: ties.member } : NO_TIES;
+  const own = tiesFor(type, ties);
   const submit = () => {
     if (!title.trim()) return setError(labels.titleRequired);
-    if (previous && !isGroup && !isPerson && parentId && (parentId === previous.id || descendantIds(graph, previous.id).has(parentId))) return setError(dictionary.worldEdit.parentLoop);
-    if (previous && own.partOf && (own.partOf === previous.id || wayTo(groups, own.partOf).some(({ id }) => id === previous.id))) return setError(dictionary.worldEdit.groupLoop);
+    const loop = loopIn(previous, type, parentId, ties, graph, groups, dictionary);
+    if (loop) return setError(loop);
     void run(() => props.onSave({ title, type, parentId, summary, wikiId: wikiId || null, visibility, ties: own, ...(isGroup ? { rankMarks } : {}) }, previous, personLinksToSave(storedLinks, editedLinks, isPerson)));
   };
   const marks = useMemo(() => {
     const [bearers, open] = previous ? [hiddenRanks(previous, groups.byId.values()), openlyBorne(previous.id, groups.byId.values())] : [null, null];
     return { isHidden: (rank: string) => rankMarks.get(rank) ?? bearers?.(rank) ?? false, isBorne: (rank: string) => open?.has(rank) ?? false };
   }, [previous, groups, rankMarks]);
-  const pickerLabels = { ...labels, none: isGroup ? dictionary.worldEdit.noGroup : t.topLevel };
 
   return (
     <FormFrame title={previous ? dictionary.worldEdit.editTitle : t.newEntry} busy={busy} error={error} dictionary={dictionary} onSubmit={submit} onCancel={props.onCancel}>
@@ -186,10 +179,7 @@ function EntryForm(props: NodeFormProps) {
           onChange={setVisibility}
         />
       </div>
-      {!isGroup && !isPerson && <WorldPicker label={labels.parent} graph={graph} value={parentId} onChange={setParentId} kind="place" labels={pickerLabels} types={dictionary.codex.types} />}
-      {isGroup && <WorldPicker label={dictionary.worldEdit.partOfGroup} graph={graph} value={ties.partOf} taken={previous ? [previous.id] : []} onChange={(partOf) => setTies({ ...ties, partOf })} kind="group" labels={pickerLabels} types={dictionary.codex.types} />}
-      {(isGroup || isPerson) && <PlacesField graph={graph} dictionary={dictionary} places={ties.places} seat={isGroup ? ties.seat : undefined} onChange={(places, seat) => setTies({ ...ties, places, seat })} />}
-      {isPerson && <MembershipsField graph={graph} dictionary={dictionary} member={ties.member} hidden={visibility === 'gm'} ranksOf={ranksOf(graph, groups)} onChange={(member) => setTies({ ...ties, member })} />}
+      <TieFields type={type} node={previous} graph={graph} groups={groups} dictionary={dictionary} parentId={parentId} ties={ties} hidden={visibility === 'gm'} onParent={setParentId} onTies={setTies} />
       {isGroup && <RanksField dictionary={dictionary} ranks={ties.ranks} marks={visibility === 'gm' ? null : marks} onMark={(rank, hidden) => setRankMarks(new Map(rankMarks).set(rank, hidden))} onChange={(ranks) => setTies({ ...ties, ranks })} />}
       <TextField label={t.summary} value={summary} onChange={setSummary} rows={4} maxLength={WORLD_LIMITS.summary} showCounter />
       {(props.wiki || wikiId) && <SelectField label={dictionary.worldEdit.wiki} value={wikiId} options={wikiOptions} onChange={setWikiId} hint={dictionary.worldEdit.wikiHint} />}

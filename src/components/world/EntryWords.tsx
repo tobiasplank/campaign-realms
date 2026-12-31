@@ -45,7 +45,7 @@ interface EntryNotesProps {
 
 /** The line below the name; nothing where there is nothing to say */
 export default function EntryNotes({ node, graph, kind, dictionary, otherwise }: EntryNotesProps) {
-  const groups = kind === 'organizational' ? [] : shownMemberships(node, null, graph);
+  const groups = kind === 'organizational' ? [] : shownMemberships(node, graph);
   const places = kind === 'geographic' ? [] : shownPlaces(node, graph);
   if (groups.length + places.length === 0) return otherwise ? <span className="realm-entry-notes">{otherwise}</span> : null;
   return (

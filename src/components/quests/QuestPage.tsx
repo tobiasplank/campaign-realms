@@ -17,7 +17,7 @@ import { useUnsaved } from '../base/useUnsaved';
 import AiTag from '../campaign/assistant/AiTag';
 import SheetLink from '../character/SheetLink';
 import { MentionText, VeilProvider } from '../mentions/mentions';
-import { WorldLink } from '../world/WorldPicker';
+import { WorldLink } from '../world/WorldLink';
 import { useWorldPicture, type Articles } from '../world/WorldPicture';
 import { formatPurse } from '../campaign/currency/labels';
 import DeadlineOffer from './DeadlineOffer';

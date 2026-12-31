@@ -27,16 +27,16 @@ describe('the picture an entry shows', () => {
 
   it('is the first open image of its article, otherwise its own', () => {
     expect(shownPicture(own, null)).toEqual(image(1));
-    expect(shownPicture(own, { links: {} })).toEqual(image(1));
-    expect(shownPicture(own, { links: {}, gallery: [open(2), open(3)] })).toEqual(image(2));
-    expect(shownPicture(node(1), { links: {} })).toBeNull();
+    expect(shownPicture(own, {})).toEqual(image(1));
+    expect(shownPicture(own, { gallery: [open(2), open(3)] })).toEqual(image(2));
+    expect(shownPicture(node(1), {})).toBeNull();
   });
 
   it('is never a secret image or its veil, whoever looks', () => {
     const secret: WikiGallerySlot = { kind: 'image', image: image(4), secret: { fid: id(5), audience: 'c', veil: 'hidden' } };
     const veil: WikiGallerySlot = { kind: 'veil', id: id(5) };
-    expect(shownPicture(node(1), { links: {}, gallery: [secret, veil] })).toBeNull();
-    expect(shownPicture(node(1), { links: {}, gallery: [secret, veil, open(2)] })).toEqual(image(2));
+    expect(shownPicture(node(1), { gallery: [secret, veil] })).toBeNull();
+    expect(shownPicture(node(1), { gallery: [secret, veil, open(2)] })).toEqual(image(2));
   });
 });
 
@@ -44,24 +44,23 @@ describe('the organizations an entry shows', () => {
   const watch = node(2, { wikiId: id(102) });
   const guild = node(3);
   const graph = buildWorldGraph([node(1), watch, guild], 'en');
-  const names = (ids: { own?: string[]; article?: string[] }) => shownMemberships(node(1, ids.own ? { memberOf: ids.own } : {}), ids.article ? { links: { memberOf: ids.article } } : null, graph).map(({ group }) => group.id);
+  const names = (own?: string[]) => shownMemberships(node(1, own ? { memberOf: own } : {}), graph).map(({ group }) => group.id);
 
-  it('are those of the article and its own, each once', () => {
-    expect(names({})).toEqual([]);
-    expect(names({ own: [id(3)] })).toEqual([id(3)]);
-    expect(names({ own: [id(2), id(3)], article: [id(102)] })).toEqual([id(2), id(3)]);
+  it('are named each once', () => {
+    expect(names()).toEqual([]);
+    expect(names([id(3)])).toEqual([id(3)]);
+    expect(names([id(2), id(3), id(2)])).toEqual([id(2), id(3)]);
   });
 
   it('are first of all its ties, with rank and secrecy', () => {
     const member = { ...node(1), ties: { ...NO_TIES, member: [{ id: id(3), rank: 'Cook', secret: true as const }] } };
-    expect(shownMemberships(member, { links: { memberOf: [id(102)] }, rank: 'Captain' }, graph).map(({ group, rank, gmOnly }) => [group.id, rank, gmOnly])).toEqual([
+    expect(shownMemberships(member, graph).map(({ group, rank, gmOnly }) => [group.id, rank, gmOnly])).toEqual([
       [id(3), 'Cook', true],
-      [id(2), 'Captain', false],
     ]);
   });
 
   it('leave out what the reader cannot open, and the entry itself', () => {
-    expect(names({ own: [id(99), id(1)], article: [id(199)] })).toEqual([]);
+    expect(names([id(99), id(1)])).toEqual([]);
   });
 });
 

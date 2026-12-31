@@ -23,7 +23,7 @@ import { fetchCampaignContent, fetchContentOutline, openCampaignContent, request
 import { WORLD_CONTENT } from './kinds';
 import type { AiMarked } from '../campaignContent/aiMark';
 import type { ContentRecord } from '../campaignContent/wire';
-import { isHiddenWhereabouts, isPersonSecret, type NodeLinks, type VisibilityOf } from './links';
+import { isHiddenWhereabouts, isPersonSecret, isWorldLinks, type NodeLinks, type VisibilityOf } from './links';
 import { mergeWhereabouts, NO_PLACES, type HiddenPlaces } from './hiddenWhereabouts';
 import type { WorldSecretPayload } from './secret';
 import { codeFile } from '../ui/codeFile';
@@ -229,7 +229,7 @@ async function openWorldLinks(records: readonly ContentRecord[], keys: CampaignK
   for (const record of records) {
     const opened = await openCampaignContent(WORLD_CONTENT, record, keys, identity).catch(() => null);
     if (!opened || (!opened.ok && opened.reason === 'no-key')) whole = false;
-    if (!opened?.ok || opened.value.kind !== 'world_secret' || isPersonSecret(opened.value.payload) || isHiddenWhereabouts(opened.value.payload)) continue;
+    if (!opened?.ok || opened.value.kind !== 'world_secret' || !isWorldLinks(opened.value.payload)) continue;
     const { payload } = opened.value;
     const row: LinksRow = { ...linksOf(payload), handle: opened.handle, rekey: record.rekeyRequired };
     const known = rows.get(payload.worldId);
@@ -421,7 +421,6 @@ export const savingToo = async <T>(part: Promise<T>): Promise<T> => (await Promi
 export const saveWorldNode: Saving['saveWorldNode'] = (...input) => ownWrite(async () => (await saving()).saveWorldNode(...input));
 /** Shorthand for pickers: a minimal node with name, type, parent and visibility */
 export const createWorldNode = (input: WorldNodeInput, keys: CampaignKeys, identity: Identity): Promise<string> => saveWorldNode(input, null, keys, identity);
-export const importWorldNodes: Saving['importWorldNodes'] = (...input) => ownWrite(async () => (await saving()).importWorldNodes(...input));
 export const deleteWorldNode: Saving['deleteWorldNode'] = (...input) => ownWrite(async () => (await saving()).deleteWorldNode(...input));
 export const saveWorldSecret: Saving['saveWorldSecret'] = (...input) => ownWrite(async () => (await saving()).saveWorldSecret(...input));
 export const saveCharacterTies: Saving['saveCharacterTies'] = (...input) => ownWrite(async () => (await saving()).saveCharacterTies(...input));

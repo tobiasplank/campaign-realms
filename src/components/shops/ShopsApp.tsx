@@ -16,7 +16,7 @@ import { LoadingNote } from '../base/Placeholder';
 import { useBackStep } from '../base/useBackStep';
 import { useUnsaved } from '../base/useUnsaved';
 import IdentityGate from '../identity/IdentityGate';
-import { WorldLink } from '../world/WorldPicker';
+import { WorldLink } from '../world/WorldLink';
 import { fightHref, rememberFightLabel } from '../world/fightLinks';
 import { loadWhereabouts, loadWorldSecrets, type OpenWorldSecret } from '../../lib/world';
 import { keptPlaceKey } from '../../lib/quests/board';

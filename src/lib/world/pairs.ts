@@ -1,0 +1,228 @@
+/**
+ * What a DM does with an article and its entry (places and organizations,
+ * stage 3): saving both from the form of the article, answering the hints of
+ * articles.ts, and deleting one or both. The article stays what its readers
+ * know; the entry says where it belongs.
+ */
+import { campaignChanged } from '../api/shared';
+import type { CampaignKeys } from '../campaign/keys';
+import { ContentRequestError, requestContentOutline } from '../campaignContent/client';
+import type { Identity } from '../crypto/identity';
+import type { WikiLinks } from '../wiki/entry';
+import { deleteWikiEntry, fetchWikiRecipients, loadWiki, saveWikiEntry } from '../wiki/store';
+import { isWorldType, linksBeside } from './articles';
+import { ChangedMeanwhileError, formBase, standsTheSame } from './formBase';
+import type { Clash, WikiArticle, WorldHint } from './hints';
+import { openWorldNodes, type WorldGraph, type WorldNode, type WorldNodeInput } from './index';
+import { WORLD_LIMITS } from './node';
+import { hintKey, type HintKind, type WorldNotes } from './notes';
+import { ownWrite } from './ownWrites';
+import { deleteWorldNode, saveWorldNode } from './saving';
+import { NO_TIES, type WorldTies } from './ties';
+import { changeNotes, entryIdOf, inputOf } from './together';
+
+const without = (list: readonly string[], ...gone: string[]) => list.filter((entry) => !gone.includes(entry));
+
+// ---------------------------------------------------------------------------
+// Saving from the article's form
+// ---------------------------------------------------------------------------
+
+/** What an article and its entry can say alike; `readers` of an article for some players: DM roles only, like its entry */
+export interface SharedWords {
+  title: string;
+  type: string;
+  summary: string;
+  readers: 'party' | 'gm';
+}
+
+export const wordsOfArticle = ({ visibility, payload }: WikiArticle): SharedWords => ({ title: payload.title, type: payload.type, summary: payload.summary ?? '', readers: visibility === 'party' ? 'party' : 'gm' });
+
+/**
+ * The words of an entry after its article changed: what both said alike stays
+ * alike, what the entry says in its own way stays its own. An entry never
+ * opens to members because of an article that was not alike.
+ */
+export function wordsAfter(node: WorldNode, before: SharedWords | null, now: SharedWords): Omit<SharedWords, 'readers'> & { visibility: 'party' | 'gm' } {
+  const { payload } = node;
+  const readers = node.visibility === 'party' ? 'party' : 'gm';
+  const alike = <T>(entry: T, was: T | undefined, next: T): T => (before && entry === was ? next : entry);
+  return {
+    title: alike(payload.title as string, before?.title.slice(0, WORLD_LIMITS.title), now.title.slice(0, WORLD_LIMITS.title)),
+    type: alike(payload.type as string, before?.type, now.type),
+    summary: alike(payload.summary, before?.summary.slice(0, WORLD_LIMITS.summary), now.summary.slice(0, WORLD_LIMITS.summary)),
+    visibility: alike(readers, before?.readers, now.readers),
+  };
+}
+
+export interface ArticleEntryInput {
+  campaignId: string;
+  /** As it is stored now */
+  article: WikiArticle;
+  /** As it was when the form opened; null for a new article */
+  before: WikiArticle | null;
+  /** The entry it has or is to get; null: a new one */
+  node: WorldNode | null;
+  /** The register the form shows */
+  graph: Pick<WorldGraph, 'byId'>;
+  parentId: string | null;
+  ties: WorldTies;
+  /** The entry as it was when `parentId` and `ties` were entered. When it stands elsewhere by now, nothing is stored over that. */
+  opened: WorldNode | null;
+}
+
+/** Stores the entry of an article that was just saved */
+export const saveArticleEntry = (input: ArticleEntryInput, keys: CampaignKeys, identity: Identity): Promise<string | null> => ownWrite(() => storeArticleEntry(input, keys, identity));
+
+async function storeArticleEntry({ campaignId, article, before, node, graph, parentId, ties, opened }: ArticleEntryInput, keys: CampaignKeys, identity: Identity): Promise<string | null> {
+  const dm = keys.keys.dm;
+  if (!dm) throw new Error('keys-missing');
+  const now = wordsOfArticle(article);
+  if (!isWorldType(now.type)) return null;
+  const store = async (previous: WorldNode | null, id?: string) => {
+    if (opened && previous && !standsTheSame(opened, previous)) throw new ChangedMeanwhileError();
+    const { title, type, summary, visibility } = previous ? wordsAfter(previous, before && wordsOfArticle(before), now) : { ...now, title: now.title.slice(0, WORLD_LIMITS.title), summary: now.summary.slice(0, WORLD_LIMITS.summary), visibility: now.readers };
+    if (!isWorldType(type)) throw new Error('invalid');
+    return saveWorldNode({ campaignId, title, type, summary, visibility, parentId, ties, wikiId: article.id, ...(id ? { id } : {}) }, previous, keys, identity);
+  };
+  const id = node?.id ?? (await entryIdOf(campaignId, article.id, dm.key, graph.byId));
+  try {
+    return await store(node, id);
+  } catch (err) {
+    // Another page was faster: it changed the entry, or saw the new article and made one with less in it
+    if (!(err instanceof ContentRequestError) || err.status !== 409) throw err;
+    campaignChanged(campaignId);
+    const stored = (await openWorldNodes(campaignId, keys, identity)).nodes.find((entry) => entry.id === id);
+    if (!stored || (stored.payload.wikiId ?? article.id) !== article.id) throw err;
+    return store(stored);
+  }
+}
+
+/**
+ * The links that stay in an article whose entry has them: what the register
+ * can't say, and for an article some players read (its entry is not theirs)
+ * those whose target every member knows.
+ */
+export function linksToStore(article: WikiArticle, links: { parentId: string | null; ties: WorldTies }, graph: Pick<WorldGraph, 'byId' | 'byWikiId'>, visibilityOf: (articleId: string) => string | undefined): WikiLinks {
+  const { relations } = article.payload.links;
+  const kept: WikiLinks = { ...(relations ? { relations } : {}), ...linksBeside(article, (id) => graph.byWikiId.has(id)) };
+  if (article.visibility !== 'selected') return kept;
+  const openArticle = (id: string | null | undefined): string | undefined => {
+    const node = graph.byId.get(id ?? '');
+    const articleId = node?.visibility === 'party' ? node.payload.wikiId : null;
+    return articleId && visibilityOf(articleId) === 'party' ? articleId : undefined;
+  };
+  const place = openArticle(links.ties.seat ?? links.ties.places[0] ?? links.parentId);
+  const above = openArticle(links.ties.partOf);
+  const member = links.ties.member.filter((entry) => !entry.secret).flatMap(({ id }) => openArticle(id) ?? []);
+  return { ...kept, ...(place ? { locatedIn: place } : {}), ...(above ? { partOf: { id: above } } : {}), ...(member.length > 0 ? { memberOf: [...new Set(member)] } : {}) };
+}
+
+// ---------------------------------------------------------------------------
+// Answers to hints
+// ---------------------------------------------------------------------------
+
+/** The entry a hint is about as it is stored now; refused when it says something else than the hint was read with */
+const asRead = async (campaignId: string, node: WorldNode, keys: CampaignKeys, identity: Identity): Promise<WorldNode> => formBase(node, (await openWorldNodes(campaignId, keys, identity)).nodes.find(({ id }) => id === node.id));
+
+/** Saves the entry of a hint with something changed */
+const changeEntry = (campaignId: string, node: WorldNode, change: (now: WorldNode) => Partial<WorldNodeInput>, keys: CampaignKeys, identity: Identity): Promise<string> =>
+  ownWrite(async () => {
+    const now = await asRead(campaignId, node, keys, identity);
+    return saveWorldNode({ ...inputOf(campaignId, now), ...change(now) }, now, keys, identity);
+  });
+
+/** Both are the same: the entry gets the article */
+export const linkBoth = (campaignId: string, { node, article }: Extract<WorldHint, { kind: 'name' }>, keys: CampaignKeys, identity: Identity): Promise<string> =>
+  changeEntry(campaignId, node, () => ({ wikiId: article.id }), keys, identity);
+
+/** Two different things of the same name: the article gets an entry of its own with the next run */
+export const keepApart = (campaignId: string, { node, article }: Extract<WorldHint, { kind: 'name' }>, keys: CampaignKeys, identity: Identity): Promise<void> =>
+  changeNotes(campaignId, (notes) => ({ ...notes, apart: [...notes.apart, `${article.id}:${node.id}`], quiet: without(notes.quiet, hintKey('name', article.id)) }), keys, identity);
+
+export const putAway = (campaignId: string, kind: HintKind, id: string, keys: CampaignKeys, identity: Identity): Promise<void> => changeNotes(campaignId, (notes) => ({ ...notes, quiet: [...notes.quiet, hintKey(kind, id)] }), keys, identity);
+
+/** The article gets an entry again */
+export const enterAgain = (campaignId: string, articleId: string, keys: CampaignKeys, identity: Identity): Promise<void> =>
+  changeNotes(campaignId, (notes) => ({ ...notes, left: without(notes.left, articleId), quiet: without(notes.quiet, hintKey('left', articleId)) }), keys, identity);
+
+const noteTaken = (articleId: string) => (notes: WorldNotes): WorldNotes => ({ ...notes, taken: [...notes.taken, articleId] });
+
+/** The entry with what its article says instead. A membership only the article's readers know of stays a secret. */
+export function takenOver(node: WorldNode, clashes: readonly Clash[]): { parentId: string | null; ties: WorldTies } {
+  let { parentId } = node.payload;
+  const ties = { ...(node.ties ?? NO_TIES) };
+  for (const { what, said, counts, ranks } of clashes) {
+    if (what === 'above') ties.partOf = said;
+    else if (what === 'rank' && ranks) ties.member = ties.member.map((entry) => (entry.id === said ? { ...entry, rank: ranks[0] } : entry));
+    else if (what === 'member') ties.member = [...ties.member.filter(({ id }) => id !== said), { id: said, secret: true }];
+    else if (what === 'place' && !node.ties) parentId = said;
+    else if (what === 'place') {
+      ties.places = [...new Set(ties.places.length > 0 ? ties.places.map((id) => (id === counts ? said : id)) : [said])];
+      if (ties.seat === counts) ties.seat = said;
+    }
+  }
+  return { parentId, ties };
+}
+
+/** Settles where article and entry disagree: `article` puts its words into the entry, `entry` leaves everything as it counts already */
+export async function settleClash(campaignId: string, { node, article, clashes }: Extract<WorldHint, { kind: 'clash' }>, by: 'article' | 'entry', keys: CampaignKeys, identity: Identity): Promise<void> {
+  if (by === 'article')
+    await changeEntry(
+      campaignId,
+      node,
+      (now) => {
+        const { parentId, ties } = takenOver(now, clashes);
+        return { parentId, ...(now.ties ? { ties } : {}) };
+      },
+      keys,
+      identity,
+    );
+  await changeNotes(campaignId, noteTaken(article.id), keys, identity);
+}
+
+/** Puts an entry without a place at one, or a person without an organization into one */
+export const connect = (campaignId: string, { kind, node }: Extract<WorldHint, { kind: 'place' | 'group' }>, target: string, keys: CampaignKeys, identity: Identity): Promise<string> => {
+  const { ties = NO_TIES } = node;
+  const next: WorldTies = kind === 'group' ? { ...ties, member: [...ties.member, { id: target }] } : { ...ties, places: [target], seat: node.payload.type === 'person' || node.payload.type === 'creature' ? null : target };
+  return changeEntry(campaignId, node, () => ({ ties: next }), keys, identity);
+};
+
+// ---------------------------------------------------------------------------
+// Deleting
+// ---------------------------------------------------------------------------
+
+/** Before an entry goes and its article stays: noted first, or the next page would make it again */
+export const deleteEntryAlone = async (campaignId: string, node: WorldNode, keys: CampaignKeys, identity: Identity): Promise<void> => {
+  const { wikiId } = node.payload;
+  const isStored = wikiId !== null && (await requestContentOutline(campaignId)).some((row) => row.id === wikiId);
+  if (isStored) await leaveArticle(campaignId, wikiId, keys, identity);
+  await deleteWorldNode(campaignId, node);
+};
+
+/** After an article went and its entry stays: the entry names it no longer */
+export const forgetArticle = (campaignId: string, node: WorldNode, keys: CampaignKeys, identity: Identity): Promise<string> => changeEntry(campaignId, node, () => ({ wikiId: null }), keys, identity);
+
+/** The article of an entry goes on without it: noted, so no page makes another one */
+export const leaveArticle = (campaignId: string, articleId: string, keys: CampaignKeys, identity: Identity): Promise<void> => changeNotes(campaignId, (notes) => ({ ...notes, left: [...notes.left, articleId] }), keys, identity);
+
+/** After a form of the register: name and type of the article follow where both had the same. The article keeps its readers and its summary. */
+export async function followEntry(campaignId: string, before: WorldNode, title: string, type: string, keys: CampaignKeys, identity: Identity): Promise<boolean> {
+  const { payload } = before;
+  if (!payload.wikiId || (payload.title === title && payload.type === type)) return false;
+  const { items, fragmentIds } = await loadWiki(campaignId, keys, identity);
+  const item = items.find(({ id }) => id === payload.wikiId);
+  if (!item || !isWorldType(type)) return false;
+  const next = { ...item.payload, ...(item.payload.title.slice(0, WORLD_LIMITS.title) === payload.title ? { title } : {}), ...(item.payload.type === payload.type ? { type } : {}) };
+  if (next.title === item.payload.title && next.type === item.payload.type) return false;
+  const visibility = item.payload.audience ? 'selected' : item.visibility === 'gm' ? 'gm' : 'party';
+  await saveWikiEntry({ campaignId, payload: next, visibility, previous: item, id: item.id, reserved: fragmentIds }, await fetchWikiRecipients(campaignId, identity), keys, identity);
+  return true;
+}
+
+/** Entry and article go together, the article first: after an interruption the entry still stands there with the way to delete it */
+export async function deleteWithArticle(campaignId: string, node: WorldNode, keys: CampaignKeys, identity: Identity): Promise<void> {
+  const { items, comments } = await loadWiki(campaignId, keys, identity);
+  const article = items.find(({ id }) => id === node.payload.wikiId);
+  if (article) await deleteWikiEntry(campaignId, article, comments);
+  await deleteWorldNode(campaignId, node);
+}

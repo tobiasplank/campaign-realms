@@ -186,6 +186,10 @@ export default function WorldEntry(props: {
   onAddInside: () => void;
   onAddMember: () => void;
   onDelete: () => Promise<void>;
+  /** It has an article: `onDelete` asks itself what goes */
+  paired: boolean;
+  /** DM roles: what is not linked about it */
+  hints: ReactNode;
   /** DM roles: stores the node without its AI mark */
   onRemoveAi?: () => Promise<void>;
 }) {
@@ -215,12 +219,13 @@ export default function WorldEntry(props: {
   };
   const confirmation = useConfirmation(dictionary.world.cancel);
   const askDelete = () =>
+    props.paired ? void props.onDelete() :
     confirmation.ask({ key: node.id, text: formatMessage(isGroup && levels.length > 0 ? t.deleteAskMembers : isPlace && persons.length + inside.length > 0 ? t.deleteAskInside : t.deleteAsk, { name: node.payload.title }), label: t.delete, run: props.onDelete });
   const secret = props.isDm && isPerson ? props.links?.secrets.get(node.id) : undefined;
   const fight = fightHref(props.encountersHref, secret?.payload);
   const { questsHref, shopsHref } = props;
   const article = props.articles.get(node.payload.wikiId ?? '') ?? null;
-  const memberships = shownMemberships(node, article, props.graph);
+  const memberships = shownMemberships(node, props.graph);
   const itsPlaces = shownPlaces(node, props.graph);
   return (
     <article className="space-y-8">
@@ -259,6 +264,7 @@ export default function WorldEntry(props: {
         </div>
       )}
       {confirmation.bar(node.id)}
+      {props.hints}
       {isPerson && (memberships.length > 0 || itsPlaces.length > 0 || article?.rank) && (
         <dl className="realm-facts max-w-2xl">
           {itsPlaces.length > 0 && (
@@ -307,7 +313,7 @@ export default function WorldEntry(props: {
       {levels.length > 0 && (
         <section>
           <h2 className="realm-section-title">
-            {t.members} <span>{levels.reduce((sum, level) => sum + level.members.length, 0)}</span>
+            {t.hierarchy} <span>{levels.reduce((sum, level) => sum + level.members.length, 0)}</span>
           </h2>
           <RankTree levels={levels} graph={props.graph} articles={props.articles} dictionary={dictionary} onSelect={props.onSelect} />
         </section>

@@ -13,6 +13,7 @@ import Tabs, { tabPanelProps } from '../base/Tabs';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
+import '../../i18n/parts/worldPairs';
 import type { Locale } from '../../i18n';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
@@ -24,6 +25,7 @@ import AudiencePicker from './AudiencePicker';
 import { audienceKey, parseAudience, type Audience } from '../../lib/wiki/audience';
 import { saveWikiEditors } from '../../lib/wiki/editors';
 import ConnectionsEditor from './ConnectionsEditor';
+import EntryPlace, { linksChanged, linksShown, usePlaceForm } from './EntryPlace';
 import GalleryEditor from './GalleryEditor';
 import WriteRights from './WriteRights';
 import EditorHead from '../base/FormHead';
@@ -35,6 +37,11 @@ import { fetchWikiRecipients, type OpenWikiItem, type WikiVisibility } from '../
 import { replaceOthers, saveWikiForm, WikiChangedError, wikiTry } from '../../lib/wiki/saving';
 import ChangedNotice from './ChangedNotice';
 import WikiTextEditor from './WikiTextEditor';
+import type { WorldGraph } from '../../lib/world';
+import type { WikiArticle } from '../../lib/world/hints';
+import { ChangedMeanwhileError } from '../../lib/world/formBase';
+import { linksToStore, saveArticleEntry } from '../../lib/world/pairs';
+import { articleOf } from '../../lib/world/together';
 import { WikiOriginEditor, takeOverText } from './WikiOrigin';
 import { takenOrigin } from '../../lib/wiki/origin';
 import SrdNotice from '../content/SrdNotice';
@@ -59,6 +66,10 @@ interface CodexEditorProps {
   /** Fragment ids in use (new passages avoid them) */
   reserved: ReadonlySet<string>;
   secretView: SecretView;
+  /** The world, whose entries say where places, organizations and persons belong */
+  world: { graph: WorldGraph | null; failed: boolean };
+  /** Its entry was deleted on purpose */
+  left: boolean;
   /** Characters and parties with write rights for this entry */
   editors: Audience;
   navigate: (route: CodexRoute, replace?: boolean) => void;
@@ -73,7 +84,7 @@ type Step = (typeof STEPS)[number];
 
 const reachOf = (item: { visibility: string; payload: WikiPayload }): Visibility => (item.payload.audience ? 'selected' : item.visibility === 'gm' ? 'gm' : 'party');
 
-export default function CodexEditor({ t, dictionary, lang, graph, campaignId, keys, identity, current, reserved, secretView, editors: initialEditors, navigate, onLeave, guard, onSaved }: CodexEditorProps) {
+export default function CodexEditor({ t, dictionary, lang, graph, campaignId, keys, identity, current, reserved, secretView, world, left, editors: initialEditors, navigate, onLeave, guard, onSaved }: CodexEditorProps) {
   const e = t.editor;
   // A new entry gets its id now, so links to itself can be filtered out
   const [id] = useState(() => current?.id ?? uuidV7());
@@ -98,6 +109,8 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
   };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The article is stored, its entry not */
+  const [entryFailed, setEntryFailed] = useState<string | null>(null);
   // Taking an original over replaces the text; the editor starts again with it
   const [docVersion, setDocVersion] = useState(0);
   const origin = useMemo(() => ({ campaignId, keys, identity, lang }), [campaignId, keys, identity, lang]);
@@ -105,19 +118,25 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
   const others = useMemo(() => graph.items.filter((item) => item.id !== id), [graph, id]);
   const update = (patch: Partial<WikiPayload>) => setDraft((value) => ({ ...value, ...patch }));
 
+  const article: WikiArticle = { id, visibility, payload: draft };
+  const placing = usePlaceForm(article, world.graph, left, lang, dictionary);
+  /** The links that stay in the article itself */
+  const linksOf = ({ visibility: readers, payload }: WikiArticle) => {
+    if (placing.place) return linksToStore({ id, visibility: readers, payload }, placing.place, placing.place.graph, (target) => { const item = graph.byId.get(target); return item && reachOf(item); });
+    return payload.links;
+  };
+  const ownLinks = linksOf(article);
+
   // Links outside secret passages to entries with a narrower audience reveal that the entry exists
-  const linksHidden = useMemo(() => {
-    if (visibility === 'gm') return false;
-    const { links } = draft;
-    const open = splitWikiDoc(draft.doc, () => crypto.randomUUID()).main;
-    const ids = [links.locatedIn, links.partOf?.id, ...(links.memberOf ?? []), ...(links.relations ?? []).filter((relation) => !relation.audience).map((relation) => relation.id), ...docWikiLinks(open)];
-    return ids.some((target) => {
+  const textLinks = useMemo(() => docWikiLinks(splitWikiDoc(draft.doc, () => crypto.randomUUID()).main), [draft.doc]);
+  const linksHidden =
+    visibility !== 'gm' &&
+    [ownLinks.locatedIn, ownLinks.partOf?.id, ...(ownLinks.memberOf ?? []), ...(ownLinks.relations ?? []).filter((relation) => !relation.audience).map((relation) => relation.id), ...textLinks].some((target) => {
       const linked = target ? graph.byId.get(target) : undefined;
       if (!linked) return false;
       const reach = reachOf(linked);
       return REACH[reach] < REACH[visibility] || (reach === 'selected' && visibility === 'selected' && linked.payload.audience !== audience);
     });
-  }, [visibility, audience, draft, graph]);
 
   const typeOptions = [...WIKI_TYPES, 'custom' as const].map((value) => ({ value, label: t.types[value] }));
   const statusOptions: { value: NonNullable<WikiPayload['status']> | ''; label: string }[] = [
@@ -136,12 +155,14 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
       go('entry');
       return;
     }
+    if (placing.place?.problem || placing.place?.outdated) return go('entry');
     setError(null);
     if (changed && replace) replaceOthers(tries, changed.latest);
     setChanged(null);
+    setEntryFailed(null);
     setBusy(true);
     try {
-      const payload = cleanWikiPayload({ ...draft, aliases: aliases.split('\n'), audience: visibility === 'selected' ? audience : undefined }, id);
+      const payload = cleanWikiPayload({ ...draft, links: ownLinks, aliases: aliases.split('\n'), audience: visibility === 'selected' ? audience : undefined }, id);
       const recipients = await fetchWikiRecipients(campaignId, identity);
       await saveWikiForm(tries, { campaignId, payload, visibility, reserved }, current, recipients, keys, identity);
       if (editors !== audienceKey(initialEditors)) {
@@ -149,6 +170,17 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
           console.error('[codex] Saving the write rights failed:', err);
           showToast(t.editors.failed, 'danger');
         });
+      }
+      if (placing.place) {
+        const { place } = placing;
+        try {
+          await saveArticleEntry({ campaignId, article: { id, visibility, payload }, before: current && articleOf(current), node: place.node, graph: place.graph, parentId: place.parentId, ties: place.ties, opened: place.opened }, keys, identity);
+        } catch (err) {
+          console.error('[codex] Saving the entry of an article failed:', err);
+          setEntryFailed(err instanceof ChangedMeanwhileError ? dictionary.worldPairs.form.entryMoved : dictionary.worldPairs.form.entryFailed);
+          top.current?.scrollIntoView({ block: 'start' });
+          return;
+        }
       }
       await onSaved();
       showToast(e.saved);
@@ -189,6 +221,7 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
       <div ref={top} className="max-w-5xl space-y-6" data-own-head>
         <EditorHead title={current ? e.editTitle : e.createTitle} about={draft.title.trim() || e.whoOrWhat} cancel={e.cancel} save={current ? (changed?.replaceable ? t.changed.replace : e.save) : undefined} onSave={forward} busy={busy} onCancel={unsaved.leave} />
         <Tabs tabs={STEPS.map((id) => ({ id, label: e.steps[id] }))} value={step} onChange={setStep} label={e.stepsLabel} idPrefix="codex-step" className="realm-tabs--fill" />
+        {entryFailed && <Alert tone="danger">{entryFailed}</Alert>}
         {changed && <ChangedNotice t={t} latest={changed.latest} replaceable={changed.replaceable} />}
 
         <div {...tabPanelProps('codex-step', 'entry', step === 'entry')} className="space-y-10">
@@ -204,7 +237,14 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
             <TextField label={e.summary} value={draft.summary ?? ''} onChange={(summary) => update({ summary })} rows={2} maxLength={WIKI_LIMITS.summary} />
             <TextField label={e.aliases} value={aliases} onChange={setAliases} rows={2} hint={e.aliasesHint} />
           </div>
-          <ConnectionsEditor t={t} dictionary={dictionary} links={draft.links} onChange={(links) => update({ links })} graph={graph} others={others} options={secretView.options} />
+          <EntryPlace form={placing} type={draft.type} failed={world.failed} hidden={visibility !== 'party'} lang={lang} dictionary={dictionary} />
+          <ConnectionsEditor
+            t={t}
+            dictionary={dictionary}
+            relationsOnly={placing.applies}
+            links={linksShown(placing, draft.links)}
+            onChange={(links) => update({ links: linksChanged(placing, draft.links, links) })}
+            graph={graph} others={others} options={secretView.options} />
         </div>
 
         <div {...tabPanelProps('codex-step', 'text', step === 'text')} className="space-y-10">

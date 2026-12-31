@@ -31,6 +31,8 @@ interface ConnectionsEditorProps {
   /** Every entry but the edited one */
   others: readonly WikiItem[];
   options: AudienceOptions;
+  /** Its entry in the world says where it belongs (EntryPlace.tsx): of the first three only what the entry can't say */
+  relationsOnly: boolean;
 }
 
 /** What the dialog changes; `at` is the place of a relation in the list, null for a new one */
@@ -38,7 +40,7 @@ type Editing = { what: 'locatedIn' | 'memberOf' | 'partOf'; links: WikiLinks } |
 
 const SIGNS: Record<'locatedIn' | 'memberOf' | 'partOf', IconName> = { locatedIn: 'map-pin', memberOf: 'users', partOf: 'flag' };
 
-export default function ConnectionsEditor({ t, dictionary, links, onChange, graph, others, options }: ConnectionsEditorProps) {
+export default function ConnectionsEditor({ t, dictionary, links, onChange, graph, others, options, relationsOnly }: ConnectionsEditorProps) {
   const e = t.editor;
   const [editing, setEditing] = useState<Editing | null>(null);
   const relations = links.relations ?? [];
@@ -71,7 +73,8 @@ export default function ConnectionsEditor({ t, dictionary, links, onChange, grap
     { what: 'locatedIn' as const, label: e.locatedIn, value: links.locatedIn ? [nameOf(links.locatedIn)] : [] },
     { what: 'memberOf' as const, label: e.memberOf, value: (links.memberOf ?? []).map(nameOf) },
     { what: 'partOf' as const, label: e.partOf, value: links.partOf ? [nameOf(links.partOf.id), links.partOf.rank].filter((text) => text !== undefined && text !== '') : [] },
-  ];
+  ].filter(({ value }) => !relationsOnly || value.length > 0);
+  const rows = fixed.length + relations.length;
   const sign = (name: IconName) => <Icon name={name} className="mx-1 shrink-0 text-2xl" />;
 
   let title = e.addRelation;
@@ -119,7 +122,7 @@ export default function ConnectionsEditor({ t, dictionary, links, onChange, grap
   return (
     <section className="space-y-2">
       <h2 className="realm-section-title">{e.connections}</h2>
-      <ul className="realm-surface realm-list-rule realm-picture-rows">
+      {rows > 0 && <ul className="realm-surface realm-list-rule realm-picture-rows">
         {fixed.map(({ what, label, value }) => (
           <PictureRow
             key={what}
@@ -156,7 +159,7 @@ export default function ConnectionsEditor({ t, dictionary, links, onChange, grap
             />
           );
         })}
-      </ul>
+      </ul>}
       {relations.length < WIKI_LIMITS.relations && (
         <div className="flex justify-center">
           <Button type="button" variant="ghost" icon="plus" aria-haspopup="dialog" onClick={() => setEditing({ what: 'relation', at: null, relation: {} })}>

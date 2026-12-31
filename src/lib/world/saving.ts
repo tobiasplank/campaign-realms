@@ -155,17 +155,6 @@ function sameEntry(previous: WorldNode, visibility: 'party' | 'gm', payload: Wor
   return sameLinks(open, previous.stored) && wordsOf(payload) === wordsOf(previous.payload);
 }
 
-/** Stores new nodes in the order given (codex import); `onStored` hears of each */
-export async function importWorldNodes(campaignId: string, inputs: readonly WorldNodeInput[], keys: CampaignKeys, identity: Identity, onStored: () => void): Promise<void> {
-  const known = await contentVisibility(campaignId);
-  // Nodes of this run that come later count as well
-  for (const input of inputs) if (input.id) known.set(input.id, input.visibility);
-  for (const input of inputs) {
-    await saveWorldNode(input, null, keys, identity, { visibilityOf: (id) => known.get(id) });
-    onStored();
-  }
-}
-
 /** Deletes a node with its hidden links and ties; a row left behind belongs to nothing and is never shown */
 export async function deleteWorldNode(campaignId: string, node: Pick<WorldNode, 'id' | 'links' | 'tieRows'>): Promise<void> {
   await deleteCampaignContent(campaignId, node.id);

@@ -16,7 +16,7 @@ import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
 import { HiddenLinksError, loadWorldNodes, loadWorldSecrets, type WorldNode, type WorldNodeInput } from '..';
 // Several DMs in one process: the automat of one never waits for what another stores (ownWrites.ts)
-import { deleteWorldNode, importWorldNodes, saveWorldNode } from '../saving';
+import { deleteWorldNode, saveWorldNode } from '../saving';
 import { linksRowId } from '../links';
 import { reconcileWorldLinks } from '../reconcileLinks';
 
@@ -183,11 +183,11 @@ describe('saving an entry', () => {
     expect(held(node)).toEqual([undefined, undefined]);
   });
 
-  it('imports with parents that come later in the same run', async () => {
+  it('keeps hidden parents hidden that come later in the same run', async () => {
     const input = (nodeId: string, visibility: 'party' | 'gm', parentId: string | null): WorldNodeInput => ({ campaignId: 'c', id: nodeId, title: 'x', type: 'city', parentId, visibility });
-    let stored = 0;
-    await importWorldNodes('c', [input(id(11), 'party', id(12)), input(id(12), 'gm', null), input(id(13), 'party', id(14)), input(id(14), 'party', null)], dm, me, () => stored++);
-    expect(stored).toBe(4);
+    const inputs = [input(id(11), 'party', id(12)), input(id(12), 'gm', null), input(id(13), 'party', id(14)), input(id(14), 'party', null)];
+    const visibilityOf = (target: string) => inputs.find((entry) => entry.id === target)?.visibility;
+    for (const entry of inputs) await saveWorldNode(entry, null, dm, me, { visibilityOf });
     expect(playersReceive()).not.toContain(id(12));
     expect(links(await load(dm, id(11)))[0]).toBe(id(12));
     expect(links(await load(player, id(13)))[0]).toBe(id(14));

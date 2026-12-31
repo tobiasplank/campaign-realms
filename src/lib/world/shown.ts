@@ -8,7 +8,7 @@ import type { WikiImage } from '../wiki/imagePayload';
 import type { WikiPayload } from '../wiki/entry';
 import type { WorldGraph, WorldNode } from './index';
 
-type Article = Pick<WikiPayload, 'gallery' | 'links' | 'rank'>;
+type Article = Pick<WikiPayload, 'gallery'>;
 
 /**
  * The first image of the article's gallery that all its readers see. Secret
@@ -27,17 +27,14 @@ export interface ShownMembership {
   gmOnly: boolean;
 }
 
-/** The organizations it belongs to, each once, only what the reader can open: its own ties first, then those only its article names */
-export function shownMemberships(node: Pick<WorldNode, 'id' | 'payload' | 'ties'>, article: Article | null, graph: Pick<WorldGraph, 'byId' | 'byWikiId'>): ShownMembership[] {
+/** The organizations it belongs to, each once, only what the reader can open */
+export function shownMemberships(node: Pick<WorldNode, 'id' | 'payload' | 'ties'>, graph: Pick<WorldGraph, 'byId'>): ShownMembership[] {
   const shown = new Map<string, ShownMembership>();
   const add = (group: WorldNode | undefined, rank?: string, secret = false) => {
     if (!group || group.id === node.id || shown.has(group.id)) return;
     shown.set(group.id, { group, ...(rank ? { rank } : {}), gmOnly: secret || group.visibility === 'gm' });
   };
   for (const { id, rank, secret } of node.ties?.member ?? []) add(graph.byId.get(id), rank, secret);
-  const ofArticle = article?.links.memberOf ?? [];
-  // An article names one rank for all of them
-  for (const id of ofArticle) add(graph.byWikiId.get(id), ofArticle.length === 1 ? article?.rank : undefined);
   for (const id of node.payload.memberOf ?? []) add(graph.byId.get(id));
   return [...shown.values()];
 }

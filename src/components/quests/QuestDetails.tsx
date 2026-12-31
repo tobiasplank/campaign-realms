@@ -17,7 +17,7 @@ import { MentionText, VeilProvider } from '../mentions/mentions';
 import { usePaper } from '../paper/context';
 import PaperButton, { PaperAsk, PaperMenu } from '../paper/PaperButton';
 import { PaperInk, PaperMark } from '../paper/PaperMark';
-import { WorldLink } from '../world/WorldPicker';
+import { WorldLink } from '../world/WorldLink';
 import DeadlineOffer from './DeadlineOffer';
 import QuestAcceptance from './QuestAcceptance';
 import { CharacterFace, cycle, useQuestFacts, type DetailsProps } from './questFacts';

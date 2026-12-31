@@ -16,6 +16,9 @@ const wordsOf = ({ payload }: WorldNode): string => JSON.stringify(hasTies(paylo
 
 export const saysTheSame = (a: WorldNode, b: WorldNode): boolean => a.visibility === b.visibility && wordsOf(a) === wordsOf(b) && sameTies(inOrder(a.ties), inOrder(b.ties));
 
+/** Both stand at the same places, under the same things and with the same members */
+export const standsTheSame = (a: WorldNode, b: WorldNode): boolean => sameTies(inOrder(a.ties), inOrder(b.ties)) && ((hasTies(a.payload.type) && hasTies(b.payload.type)) || a.payload.parentId === b.payload.parentId);
+
 /** Somebody else changed the entry since the form was opened; nothing was stored */
 export class ChangedMeanwhileError extends Error {}
 

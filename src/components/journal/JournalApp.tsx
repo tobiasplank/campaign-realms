@@ -31,7 +31,7 @@ import AiTag from '../campaign/assistant/AiTag';
 import { SheetLinkProvider } from '../character/SheetLink';
 import IdentityGate from '../identity/IdentityGate';
 import { useSplit } from '../base/useSplit';
-import { WorldLink } from '../world/WorldPicker';
+import { WorldLink } from '../world/WorldLink';
 import { useWorldGraph } from '../world/useWorldGraph';
 import { MentionProvider, MentionText, VeilProvider, useMentionDirectory, type VeilScope } from '../mentions/mentions';
 import JournalComments from './JournalComments';

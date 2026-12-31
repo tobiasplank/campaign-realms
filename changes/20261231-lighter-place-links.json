@@ -1,0 +1,4 @@
+{
+  "parts": { "shops": "patch", "quests": "patch", "journal": "patch", "planning": "patch" },
+  "summary": "Pages that only name a place load no longer what is needed to choose one"
+}

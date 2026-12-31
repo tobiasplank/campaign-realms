@@ -38,7 +38,7 @@ import { formatMessage } from '../../lib/ui/format';
 import { isObject } from '../../lib/validate';
 import { unfilteredHits } from '../../lib/ui/otherHits';
 import { filterCount, NO_FILTER, passesFilter, shownTo, type WikiFilter } from '../../lib/wiki/filter';
-import { buildWikiGraph, searchWiki } from '../../lib/wiki/graph';
+import { buildWikiGraph, searchWiki, type WikiItem } from '../../lib/wiki/graph';
 import { deleteWikiEntry, fetchWikiRecipients, loadWiki, saveWikiEntry, type OpenWikiItem } from '../../lib/wiki/store';
 import type { EntryActions } from './EntryMenu';
 import { showToast } from '../../lib/ui/toast';
@@ -51,6 +51,11 @@ import { characterReach, knowledgeOf } from '../../lib/wiki/knowledge';
 import { fetchWikiReads, markWikiRead, newWikiEntries } from '../../lib/wiki/reads';
 import CodexEntry from './CodexEntry';
 import CodexHome, { FilterButton } from './CodexHome';
+import { useRegister } from './useRegister';
+import { saveProblem } from '../world/saveProblem';
+import { useTogether } from '../world/useTogether';
+import { codeFile } from '../../lib/ui/codeFile';
+import { collected, hintsOf, type WorldHint } from '../../lib/world/hints';
 import { ALL_KNOWN, parseRoute, routeQuery, type CodexRoute, type CodexView, type SecretView } from './shared';
 import '../../styles/campaign.css';
 
@@ -58,6 +63,8 @@ import '../../styles/campaign.css';
 const CodexEditor = later(() => import('./CodexEditor'), { spinner: true });
 const CodexTextEdit = later(() => import('./CodexTextEdit'), { spinner: true });
 const CodexFilter = later(() => import('./CodexFilter'));
+const HintRows = later(() => import('../world/HintRows'));
+const PairDelete = later(() => import('../world/PairDelete'), { failed: (props) => props.onClose() });
 
 interface CodexAppProps {
   lang: Locale;
@@ -168,7 +175,21 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
     setKnowledge(value);
     window.localStorage.setItem(`codex-knowledge:${props.campaignId}`, value);
   };
-  const viewItems = useMemo(() => (!items || knownAs === ALL_KNOWN ? items : knowledgeOf(items, characterReach(knownAs, memberships))), [items, knownAs, memberships]);
+  const world = useRegister(props.campaignId, keys, identity, props.lang);
+  const { reload: reloadWorld, connect } = world;
+  const refresh = useCallback(async () => {
+    await Promise.all([reload(), reloadWorld()]);
+  }, [reload, reloadWorld]);
+  const together = useTogether(props.campaignId, keys, identity, props.lang, props.isDm, refresh);
+  const settle = async () => {
+    await together.settle();
+    await refresh();
+  };
+  const [deleting, setDeleting] = useState<WikiItem | null>(null);
+  const knownItems = useMemo(() => (!items || knownAs === ALL_KNOWN ? items : knowledgeOf(items, characterReach(knownAs, memberships))), [items, knownAs, memberships]);
+
+  // Where an article belongs stands with its entry in the world
+  const connected = useMemo(() => connect<WikiItem>(knownItems ?? []), [connect, knownItems]);
 
   // New is per member: everything any of their characters sees counts
   const newIds = useMemo(() => newWikiEntries(items ?? [], comments, reads, props.userId), [items, comments, reads, props.userId]);
@@ -282,10 +303,10 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
   /** Links inside the codex are handled without a page load */
   const openHref = useCallback((href: string) => navigate(parseRoute(new URL(href, window.location.href).search)), [navigate]);
 
-  const graph = useMemo(() => buildWikiGraph(viewItems ?? [], props.lang), [viewItems, props.lang]);
+  const graph = useMemo(() => buildWikiGraph(connected.items, props.lang), [connected, props.lang]);
   const found = useMemo(() => searchWiki(graph, query).filter((item) => passesFilter(item, filter, newIds)), [graph, query, filter, newIds]);
   // What one character knows is a filter as well: without it everything the player reads counts
-  const wholeGraph = useMemo(() => (viewItems === items ? graph : buildWikiGraph(items ?? [], props.lang)), [graph, viewItems, items, props.lang]);
+  const wholeGraph = useMemo(() => (knownItems === items ? graph : buildWikiGraph(items ?? [], props.lang)), [graph, knownItems, items, props.lang]);
   const leftOut = useMemo(() => unfilteredHits(query, found.length, searchWiki(wholeGraph, query).length), [wholeGraph, query, found]);
 
   // Narrow: an entry takes the place of the list and gives it back
@@ -322,23 +343,36 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
   if (failed && !items) return <Alert tone="danger">{t.failed}</Alert>;
   if (!items || !keys) return <LoadingNote>{t.loading}</LoadingNote>;
 
+  const entryOf = (id: string) => (props.isDm ? world.graph?.byWikiId.get(id) : undefined);
+  const remove = async (item: WikiItem, both: boolean) => {
+    const stored = items.find((entry) => entry.id === item.id);
+    if (!stored) return;
+    const node = entryOf(item.id);
+    let pairs: typeof import('../../lib/world/pairs') | null = null;
+    try {
+      // Before the article goes: without this file its entry would stay as it is
+      if (node) pairs = await codeFile(() => import('../../lib/world/pairs'));
+      await deleteWikiEntry(props.campaignId, stored, commentsOf(comments, stored.id));
+      showToast(t.editor.deleted);
+      if (route.page !== 'home') navigate({ page: 'home', view }, true);
+    } catch (err) {
+      console.error('[codex] Deleting the entry failed:', err);
+      showToast(saveProblem(err, dictionary, t.entry.deleteFailed), 'danger');
+      return;
+    }
+    if (node && pairs)
+      try {
+        await (both ? pairs.deleteEntryAlone(props.campaignId, node, keys, identity) : pairs.forgetArticle(props.campaignId, node, keys, identity));
+      } catch (err) {
+        console.error('[codex] Changing the entry of a deleted article failed:', err);
+        if (both) showToast(t.entry.worldLeft, 'warning');
+      }
+    await (node ? settle() : reload());
+  };
   const entryActions: EntryActions = {
+    paired: (item) => entryOf(item.id) !== undefined,
     canEdit: (item) => props.isDm || editors.editable.includes(item.id),
-    onDelete: props.isDm
-      ? async (item) => {
-          const stored = items.find((entry) => entry.id === item.id);
-          if (!stored) return;
-          try {
-            await deleteWikiEntry(props.campaignId, stored, commentsOf(comments, stored.id));
-            showToast(t.editor.deleted);
-            if (route.page !== 'home') navigate({ page: 'home', view }, true);
-            await reload();
-          } catch (err) {
-            console.error('[codex] Deleting the entry failed:', err);
-            showToast(t.entry.deleteFailed, 'danger');
-          }
-        }
-      : undefined,
+    onDelete: props.isDm ? async (item) => (entryOf(item.id) ? setDeleting(item) : remove(item, false)) : undefined,
   };
   const common = { t, lang: props.lang, graph, view, isDm: props.isDm, navigate, openHref, secretView };
   if (route.page !== 'edit') editing.current = null;
@@ -369,7 +403,9 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
         editors={current ? editorsOf(editors.editors, current.id) : { parties: [], characters: [] }}
         onLeave={leaveEditor}
         guard={guard}
-        onSaved={reload}
+        world={world}
+        left={current !== undefined && current !== null && (together.look?.left.includes(current.id) ?? false)}
+        onSaved={settle}
       />
     );
   }
@@ -444,6 +480,13 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
   // Wide: something always stands beside the list; only what the reader opened counts as read
   const current = route.page === 'entry' ? graph.byCode.get(route.code) : ((commentOn && graph.byId.get(commentOn.id)) ?? found[0] ?? graph.items[0]);
   const shown = current && items.find((item) => item.id === current.id);
+  const hints = together.look?.hints ?? [];
+  const context = keys && world.graph && { campaignId: props.campaignId, keys, identity, dictionary, graph: world.graph, onSettled: settle };
+  const missing = shown ? hintsOf(hints, shown.id) : [];
+  const wayToHint = (hint: WorldHint) => {
+    const article = graph.byId.get(('article' in hint ? hint.article.id : hint.node.payload.wikiId) ?? '');
+    return article ? () => navigate({ page: 'entry', code: article.code }) : null;
+  };
   const search = <SearchField label={t.search} value={query} onChange={setQuery} placeholder={t.searchPlaceholder} clearLabel={t.encyclopedia.clear} hideLabel />;
   return (
     <>
@@ -478,6 +521,7 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
             }}
             onReset={resetFilters}
           />
+          {context && collected(hints).length > 0 && <HintRows {...context} hints={hints} wayTo={wayToHint} />}
           {props.isDm && !entryOpen && (
             <ModuleNew>
               <Button variant="primary" className="w-full" onClick={write}>
@@ -501,6 +545,8 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
               origin={{ campaignId: props.campaignId, keys, identity, lang: props.lang }}
               moved={shown?.moved.length ?? 0}
               actions={entryActions}
+              entries={connected.entries}
+              hints={context && missing.length > 0 && <HintRows {...context} hints={missing} />}
               onRemoveAi={
                 props.isDm && shown
                   ? async () => {
@@ -535,6 +581,7 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
         </section>
       </div>
       {filterView}
+      {deleting && <PairDelete what="article" name={deleting.payload.title} dictionary={dictionary} onDelete={(both) => remove(deleting, both)} onClose={() => setDeleting(null)} />}
       {comment.question}
     </>
   );

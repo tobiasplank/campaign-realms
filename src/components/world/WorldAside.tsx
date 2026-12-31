@@ -1,9 +1,9 @@
 /**
  * Beside the family tree and below the folders (redesign): what has no place
- * or no organization yet and what stands alone, and for DM roles the articles
- * that are not in the register.
+ * or no organization yet and what stands alone, and for DM roles the way to
+ * everything that is not linked yet.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
 import { LooseNotes } from './EntryWords';
@@ -20,12 +20,6 @@ import '../../styles/world.css';
 /** Rows shown before "Show all" */
 const SHOWN = 6;
 
-export interface WikiTakeOver {
-  count: number;
-  busy: boolean;
-  run: () => void;
-}
-
 interface WorldAsideProps {
   /** Persons and characters without a place, or without an organization */
   loose: readonly WorldNode[];
@@ -38,7 +32,8 @@ interface WorldAsideProps {
   /** Open, found or left last: its row is always there */
   selected: string | null;
   isDm: boolean;
-  takeOver: WikiTakeOver | null;
+  /** DM roles: what is not linked yet, with the way there */
+  unlinked: ReactNode;
   onSelect: (id: string) => void;
 }
 
@@ -75,9 +70,9 @@ function LooseEntries({ title, hint, nodes, graph, kind, articles, dictionary, s
   );
 }
 
-export default function WorldAside({ loose, lone, isDm, takeOver, ...list }: WorldAsideProps) {
+export default function WorldAside({ loose, lone, isDm, unlinked, ...list }: WorldAsideProps) {
   const t = list.dictionary.world.page;
-  if (loose.length + lone.length === 0 && !takeOver) return null;
+  if (loose.length + lone.length === 0 && !unlinked) return null;
   const byPlace = list.kind === 'geographic';
   const parts = [
     { key: 'lone', title: byPlace ? t.lonePlaces : t.loneGroups, nodes: lone },
@@ -88,14 +83,7 @@ export default function WorldAside({ loose, lone, isDm, takeOver, ...list }: Wor
       {parts.map(
         ({ key, ...part }) => part.nodes.length > 0 && <LooseEntries key={key} {...part} {...list} />,
       )}
-      {takeOver && (
-        <section>
-          <h2 className="realm-section-title">{t.importHeading}</h2>
-          <Button variant="ghost" icon="book-open" className="-ml-2 text-left" busy={takeOver.busy} onClick={takeOver.run} title={t.importHint}>
-            {formatMessage(takeOver.count === 1 ? t.importOne : t.importCount, { count: takeOver.count })}
-          </Button>
-        </section>
-      )}
+      {unlinked}
     </div>
   );
 }
