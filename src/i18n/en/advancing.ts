@@ -12,6 +12,7 @@ export const texts = {
     adjustedJoin: "From joining {campaign}",
     adjustedChange: "Under the rules of {campaign}",
     classes: "Classes",
+    sameValues: "Your values stay the same.",
     onlyMethod: "No values of {name} change, only the method for the ability scores: “{to}” instead of “{from}”.",
     onlyNames: "No values of {name} change. Campaign content keeps only its name.",
     fits: "{name} already fits the rules of “{campaign}”.",
