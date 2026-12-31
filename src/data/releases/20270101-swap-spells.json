@@ -1,0 +1,39 @@
+{
+  "audience": "player",
+  "highlight": false,
+  "area": "character-sheet",
+  "title": {
+    "en": "Swapping spells made easier",
+    "de": "Zauber einfacher tauschen"
+  },
+  "points": [
+    {
+      "en": "To swap a spell, choose it in the list and pick the new one. This works the same after a rest, under “Prepare” in the spells of your sheet, and on a level up.",
+      "de": "Zum Tauschen wählst du einen Zauber in der Liste und dann den neuen dafür. Das geht nach einer Rast, über „Vorbereiten“ bei den Zaubern im Bogen und beim Stufenaufstieg gleich."
+    },
+    {
+      "en": "When you pick the new spell, you can search and filter by level and school. The search also finds “Ritual” and “Concentration”.",
+      "de": "Bei der Auswahl des neuen Zaubers kannst du suchen und nach Grad und Schule filtern. Die Suche findet auch „Ritual“ und „Konzentration“."
+    },
+    {
+      "en": "You can undo each swap on its own, or take back all of them at once.",
+      "de": "Jeden Tausch kannst du einzeln rückgängig machen oder alle zusammen zurücknehmen."
+    },
+    {
+      "en": "Spells that are always prepared, for example through your subclass, no longer take up a place. If that leaves a place free, you can choose another spell for it.",
+      "de": "Zauber, die zum Beispiel durch deine Unterklasse immer vorbereitet sind, belegen keinen Platz mehr. Wird dadurch ein Platz frei, kannst du dafür einen weiteren Zauber wählen."
+    }
+  ],
+  "details": {
+    "en": "Classes that change their spells after a rest, such as Clerics, Druids and Wizards, find the free place at the end of the list under “Prepare”. Sorcerers and Warlocks fill it through “Edit” on the sheet or on their next level up.\n\nWeapon Mastery and other choices you may change after a rest or on a level up are swapped in the same way.",
+    "de": "Klassen, die ihre Zauber nach einer Rast ändern, etwa Kleriker, Druiden und Magier, finden den freien Platz unter „Vorbereiten“ am Ende der Liste. Zauberer und Hexenmeister füllen ihn über „Bearbeiten“ am Bogen oder beim nächsten Stufenaufstieg.\n\nWaffenbeherrschung und andere Wahlen, die du nach einer Rast oder beim Aufstieg ändern darfst, tauschst du genauso."
+  },
+  "image": {
+    "en": "/releases/20270101-swap-spells/swap-en.webp",
+    "de": "/releases/20270101-swap-spells/swap-de.webp"
+  },
+  "alt": {
+    "en": "The window “Prepare spells”: the prepared spells on the left, the choice of a new spell instead of Guiding Bolt on the right",
+    "de": "Das Fenster „Zauber vorbereiten“: links die vorbereiteten Zauber, rechts die Auswahl eines neuen Zaubers statt Lenkendes Geschoss"
+  }
+}
