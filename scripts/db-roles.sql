@@ -7,7 +7,7 @@
 -- party's chest; and the keys of a full campaign; and the last copy of a
 -- campaign key; and the vaults of an account; and fog and figures on maps; and copies of fight events; and what
 -- became of a play request; and edits of DM roles on characters of players; and what they allow on a sheet; and answers to proposals; and the loot of fights; and rows
--- that follow what a member can open; and the second factor; and rests of the group; and new addresses nobody confirmed. Works on accounts and campaigns of its own and rolls
+-- that follow what a member can open; and the second factor; and rests of the group; and new addresses nobody confirmed; and feedback of an account that goes. Works on accounts and campaigns of its own and rolls
 -- everything back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
@@ -4008,5 +4008,29 @@ begin
   delete from public.campaigns where id = v_camp;
 end;
 $ties$;
+
+-- Feedback goes with the account that sent it; anonymous feedback stays (20270101130000)
+do $feedback$
+declare
+  v_leaves uuid := gen_random_uuid();
+  v_stays uuid := gen_random_uuid();
+begin
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at)
+  select u.id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-feedback-' || u.name || '@example.test',
+         jsonb_build_object('username', 'rolesfeedback' || u.name), now()
+    from (values (v_leaves, 'leaves'), (v_stays, 'stays')) u (id, name);
+  insert into public.feedback_reports (kind, message, contact, user_id) values
+    ('idea', 'roles-feedback with contact', 'a word', v_leaves),
+    ('idea', 'roles-feedback without contact', null, v_leaves),
+    ('idea', 'roles-feedback anonymous', null, null),
+    ('idea', 'roles-feedback of another', 'a word', v_stays);
+
+  delete from auth.users where id = v_leaves;
+  perform pg_temp.expect('the account is gone', (select count(*)::text from auth.users where id = v_leaves), '0');
+  perform pg_temp.expect('its feedback too, the rest stays',
+    (select string_agg(message, ', ' order by message) from public.feedback_reports where message like 'roles-feedback %'),
+    'roles-feedback anonymous, roles-feedback of another');
+end;
+$feedback$;
 
 rollback;
