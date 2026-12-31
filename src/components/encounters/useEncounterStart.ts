@@ -17,7 +17,8 @@ import { difficultyOf, partyBudget, type Difficulty } from '../../lib/encounters
 import { COMBATANTS_MAX, type CombatantImage } from '../../lib/encounters/events';
 import { loadCombatantImages, loadCreatureTypes, loadNpcPortraits } from '../../lib/encounters/images';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
-import { isFightStale, reloadedFight } from '../../lib/encounters/liveFight';
+import { isSecretlyLate, withArrival, type Arrival } from '../../lib/encounters/latecomers';
+import { fightSnapshot, isFightStale, reloadedFight } from '../../lib/encounters/liveFight';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { loadOpponentFacts, NO_GEAR } from '../../lib/encounters/opponents';
 import { participantKey, type EncounterPayload, type PreparedParticipant } from '../../lib/encounters/prepared';
@@ -151,10 +152,13 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
 
   /** The difficulty band of an encounter for the lobby header (G7); null when it can't be told */
   const difficultyFor = async (payload: EncounterPayload): Promise<Difficulty | null> => {
-    const levels = levelsOf(payload.participants);
+    // A harder fight than everyone sees would tell of the reinforcements they don't
+    const known = payload.participants.filter((item) => !isSecretlyLate(item));
+    const isAll = known.length === payload.participants.length;
+    const levels = levelsOf(known);
     if (levels.length === 0) return null;
-    const facts = await loadOpponentFacts(opponentGroups(payload.participants).flatMap((item) => factsKey(item) ?? []), creatures, NO_GEAR);
-    return difficultyOf(payload.xp ?? opponentsXp(payload.participants, facts), partyBudget(levels));
+    const facts = await loadOpponentFacts(opponentGroups(known).flatMap((item) => factsKey(item) ?? []), creatures, NO_GEAR);
+    return difficultyOf((isAll ? payload.xp : undefined) ?? opponentsXp(known, facts), partyBudget(levels));
   };
 
   /** Starts a running encounter from a prepared or quick one */
@@ -201,17 +205,16 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
     }
   };
 
-  /** Adds participants to the running encounter (monsters roll at once) */
-  const addToRunning = async (option: SourceOption, label?: string, fromLink = false) => {
+  /** Adds participants to the running encounter (monsters roll at once), or for a later round */
+  const addToRunning = async (option: SourceOption, { label, fromLink = false, arrival = null }: { label?: string; fromLink?: boolean; arrival?: Arrival | null }) => {
     const encounter = running.loaded?.encounter;
     if (!keys || !encounter || !running.loaded || sending.current) return;
     if (isFightStale(props.campaignId, props.userId)) {
       showToast(t.staleLocked, 'warning');
       return;
     }
-    const state = stateOf(running.loaded);
-    const present = new Set(state.combatants.flatMap((item) => (item.characterId ? [item.characterId] : [])));
-    const participant: PreparedParticipant = { key: participantKey(), source: option.source, ref: option.ref, count: 1, side: option.source === 'pc' || option.source === 'party' ? 'players' : 'enemies', ...(label ? { label } : {}) };
+    const present = new Set(stateOf(running.loaded).combatants.flatMap((item) => (item.characterId ? [item.characterId] : [])));
+    const participant = withArrival({ key: participantKey(), source: option.source, ref: option.ref, count: 1, side: option.source === 'pc' || option.source === 'party' ? 'players' : 'enemies', ...(label ? { label } : {}) }, arrival);
     sending.current = true;
     setAdding(true);
     try {
@@ -221,9 +224,17 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
         showToast(t.alreadyIn);
         return;
       }
+      // Another DM role may have added someone, or announced a reinforcement, since
+      await reloadedFight(props.campaignId, props.userId);
+      const newest = fightSnapshot(props.campaignId, props.userId).loaded;
+      if (isFightStale(props.campaignId, props.userId) || newest?.encounter?.id !== encounter.id) {
+        showToast(t.staleLocked, 'warning');
+        return;
+      }
+      const state = stateOf(newest);
       const events = joiningEvents(launch, participant.side, state);
       await appendEvents(props.campaignId, encounter.id, keys, events, state);
-      showToast(formatMessage(t.joined, { name: label || option.name }));
+      showToast(arrival ? formatMessage(t.run.arrivalAdded, { name: label || option.name, round: arrival.round }) : formatMessage(t.joined, { name: label || option.name }));
       if (props.view === 'list' && fromLink) window.location.assign(fightHref(props.campaignBase));
     } catch (err) {
       console.error('[encounters] Adding failed:', err);

@@ -60,7 +60,7 @@ function sizeChunks<T>(items: readonly T[]): T[][] {
 /** Stats entries in events that stay below the size cap */
 export const statsChunks = (entries: readonly StatsEntry[]): StatsEntry[][] => sizeChunks(entries);
 /** Joining combatants in events that stay below the size cap (several join events add up) */
-export const joinChunks = (combatants: readonly JoinedCombatant[]): JoinedCombatant[][] => sizeChunks(combatants);
+export const joinChunks = <T extends JoinedCombatant>(combatants: readonly T[]): T[][] => sizeChunks(combatants);
 /** Initiative rolls in events that stay below the size cap */
 export const initChunks = (rolls: readonly InitEntry[]): InitEntry[][] => sizeChunks(rolls);
 

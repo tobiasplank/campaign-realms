@@ -9,7 +9,8 @@
  */
 import { clip, isObject } from '../validate';
 import type { OutgoingEvent } from './client';
-import { COMBATANT_NAME_MAX, joinChunks, type DmEvent, type EventScope, type JoinedCombatant, type PublicEvent } from './events';
+import { COMBATANT_NAME_MAX, joinChunks, type DmEvent, type EventScope, type InitiativeRoll, type JoinedCombatant, type PublicEvent } from './events';
+import type { RollFor } from './returnToFight';
 import type { Combatant, EncounterState, Reserve } from './stateTypes';
 import { numbered } from './trackView';
 import { turnAfter } from './turns';
@@ -135,6 +136,27 @@ export function moveArrival({ reserve }: Pick<EncounterState, 'reserve'>, pids: 
 /** DM roles: rounds that were set while another DM role announced these; everyone has yet to learn of them */
 export const movedArrivals = ({ combatants, moved }: Pick<EncounterState, 'combatants' | 'moved'>): PublicEvent[] =>
   moved.filter(({ pid }) => combatants.some((item) => item.pid === pid && item.away && !item.there)).map(({ pid, round }) => ({ t: 'arrive', pids: [pid], round }));
+
+/** DM roles: everything that has to be said by now */
+export const dueArrivals = (state: EncounterState): OutgoingEvent[] =>
+  state.ended ? [] : [...reserveJoins(state, dueReserve(state).map(({ item }) => item.pid)), ...movedArrivals(state).map((event) => ({ scope: 'all' as const, event }))];
+
+export const isReserved = ({ reserve }: Pick<EncounterState, 'reserve'>, pid: string): boolean => reserve.some(({ item }) => item.pid === pid);
+
+/** Secret reinforcements as DM roles read them, with the numbers they will have */
+export function reservedCombatants(state: Pick<EncounterState, 'combatants' | 'reserve'>): Reserve['item'][] {
+  const names = reserveNames(state);
+  return state.reserve.map(({ item }) => ({ ...item, name: names.get(item.pid) ?? item.name }));
+}
+
+/** They are there at once, also one players did not know of; `roll` for whoever has no initiative yet */
+export function bringNow(state: EncounterState, pid: string, roll: RollFor): OutgoingEvent[] {
+  const now = (init?: InitiativeRoll): OutgoingEvent => ({ scope: 'all', event: { t: 'away', pid, on: false, ...(init ? { init } : {}) } });
+  // Before the first round nobody arrives yet, so it is said
+  if (isReserved(state, pid)) return [...reserveJoins(state, [pid], Math.max(1, state.round)), ...(state.round === 0 ? [now()] : [])];
+  const item = state.combatants.find((other) => other.pid === pid);
+  return item?.away ? [now(item.initiative === null && state.round > 0 ? roll(item) : undefined)] : [];
+}
 
 /** Whether an event for everyone names a reinforcement players don't know of; one that joins with these events they do know from then on */
 export function tellsOfReserve(events: readonly { scope: EventScope; event: PublicEvent | DmEvent }[], { reserve }: Pick<EncounterState, 'reserve'>): boolean {

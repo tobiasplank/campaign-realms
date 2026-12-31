@@ -483,5 +483,6 @@
   {"name": "join, on the way", "value": {"v": 1, "event": {"t": "join", "combatants": [{"pid": "e9", "name": "Wolf 3", "side": "enemies", "kind": "monster", "arrives": 3}]}}},
   {"name": "arrive in a later round", "value": {"v": 1, "event": {"t": "arrive", "pids": ["a1", "e9"], "round": 4}}},
   {"name": "arrive, not for now", "value": {"v": 1, "event": {"t": "arrive", "pids": ["e9"], "round": null}}},
-  {"name": "join, on the way with its initiative", "value": {"v": 1, "event": {"t": "join", "combatants": [{"pid": "e10", "name": "Wolf 4", "side": "enemies", "kind": "monster", "arrives": 5, "init": {"value": 14, "dice": [12], "mod": 2}}]}}}
+  {"name": "join, on the way with its initiative", "value": {"v": 1, "event": {"t": "join", "combatants": [{"pid": "e10", "name": "Wolf 4", "side": "enemies", "kind": "monster", "arrives": 5, "init": {"value": 14, "dice": [12], "mod": 2}}]}}},
+  {"name": "chaseoff back into the fight, one gets there later", "value": {"v": 1, "event": {"t": "chaseoff", "fates": [{"pid": "a2", "fate": "open"}], "fight": true, "arrives": [["b1", 5]]}}}
 ]

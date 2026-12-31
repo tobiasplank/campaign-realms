@@ -11,7 +11,7 @@ import type { CreatureType } from '../srd/schema';
 import { openNames } from './arrivals';
 import { campOf } from './prepared';
 import type { JoinedCombatant, PublicEvent, StatsEntry } from './events';
-import type { EncounterState } from './state';
+import type { Combatant, EncounterState } from './state';
 
 /** Whether a combatant of the launch is hidden when the switch is on: monsters and NPCs among the opponents */
 const concealable = (item: Pick<JoinedCombatant, 'side' | 'kind'>): boolean => item.kind !== 'pc' && campOf(item.side) === 'foe';
@@ -62,7 +62,10 @@ export function unveilEvent(state: EncounterState, pid: string): PublicEvent | n
  * are left out, as in stored reports, which every member reads in their own language.
  */
 export function playerView(whole: EncounterState, unknown?: (creatureType: CreatureType | null) => string): EncounterState {
-  const state = whole.reserve.length + whole.moved.length > 0 ? { ...whole, reserve: [], moved: [] } : whole;
+  // Announced and called off before they came: to players they were never there
+  const calledOff = (item: Combatant) => item.away && item.arrives === null && !item.there;
+  const open = whole.reserve.length + whole.moved.length > 0 ? { ...whole, reserve: [], moved: [] } : whole;
+  const state = open.combatants.some(calledOff) ? { ...open, combatants: open.combatants.filter((item) => !calledOff(item)) } : open;
   if (!state.combatants.some((item) => item.hidden)) return state;
   if (unknown) {
     const names = unknownNames([...state.combatants].filter((item) => item.hidden).sort((a, b) => a.joined - b.joined), unknown);

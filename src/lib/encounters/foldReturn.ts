@@ -25,10 +25,17 @@ export function endPursuit(fold: Fold, event: ChaseOffEvent, seq: number): void 
   }
   endTrack(fold, event, seq);
   if (!fighters) return;
+  const late = new Map((event.arrives ?? []).filter(([pid, round]) => round > state.round && fighters.has(pid) && track.runners.some((runner) => runner.pid === pid)));
+  // A fight needs somebody who is there
+  if (late.size === fighters.size) late.clear();
   for (const { pid } of track.runners) {
     const item = find(fold, pid);
-    if (item) place(fold, item, !fighters.has(pid));
+    if (!item) continue;
+    place(fold, item, !fighters.has(pid) || late.has(pid));
+    item.arrives = late.get(pid) ?? null;
   }
+  /** Whoever is there when the fight goes on */
+  const isThere = (pid: string) => fighters.has(pid) && !late.has(pid);
   let rolled = false;
   for (const [pid, die, mod] of event.rolls ?? []) {
     const item = fighters.has(pid) ? find(fold, pid) : undefined;
@@ -43,9 +50,9 @@ export function endPursuit(fold: Fold, event: ChaseOffEvent, seq: number): void 
   }
   if (state.turn === null) return;
   if (rolled || track.closing) {
-    const first = state.combatants.find((item) => fighters.has(item.pid) && item.initiative !== null);
+    const first = state.combatants.find((item) => isThere(item.pid) && item.initiative !== null);
     if (first) beginTurn(fold, { pid: first.pid, round: state.round + 1 }, seq);
-  } else if (fighters.size > 0 && !fighters.has(state.turn)) {
+  } else if (fighters.size > 0 && !isThere(state.turn)) {
     const next = nextTurn(state);
     if (next) beginTurn(fold, next, seq);
   }
