@@ -31,13 +31,11 @@
 @layer components {
   /* In a layer, so `absolute`, `sticky` and `fixed` of a caller win */
   .realm-surface,
-  .realm-frame,
   .realm-btn,
   .realm-tab,
   .realm-chosen,
   .realm-segmented__option,
   .realm-option-card,
-  .realm-painted-row,
   .realm-panel {
     position: relative;
   }
@@ -48,7 +46,6 @@
    transparent border keeps the size and shows with forced colors. Its edge
    is drawn out, not repeated: tiles show seams at 125 % and 150 %. */
 .realm-surface,
-.realm-frame,
 .realm-option-card,
 .realm-segmented {
   border: 1px solid transparent;
@@ -57,17 +54,8 @@
   box-shadow: none;
 }
 
-.realm-surface :is(.realm-surface, .realm-frame, .realm-segmented),
-.realm-frame :is(.realm-surface, .realm-frame, .realm-segmented) {
+.realm-surface :is(.realm-surface, .realm-segmented) {
   border-image-source: none;
-}
-
-.realm-frame {
-  isolation: isolate;
-}
-
-.realm-frame__media {
-  overflow: hidden;
 }
 
 .realm-surface--link {
@@ -81,7 +69,6 @@
 }
 
 /* Rows with a painted line between them */
-.realm-painted-row,
 .realm-list-rule > * {
   min-height: 3.125rem;
 }
@@ -90,7 +77,6 @@
   position: relative;
 }
 
-.realm-painted-row + .realm-painted-row::before,
 .realm-list-rule > * + *::before {
   content: "";
   position: absolute;

@@ -1,0 +1,87 @@
+/* The step slider (StepSlider.tsx): a painted line in gold upon a darker one. The
+   locked part (already spent) is hatched and stands left of what is chosen. A file
+   of its own, because only few pages have one. */
+.realm-step-slider {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 2.75rem;
+  margin-block: -0.375rem;
+  touch-action: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.realm-step-slider[aria-disabled='true'] {
+  cursor: default;
+}
+
+.realm-step-slider:focus-visible {
+  outline: none;
+}
+
+.realm-step-slider__track {
+  position: relative;
+  flex: 1;
+  height: 0.625rem;
+  background: var(--realm-slider-track);
+  mask: var(--realm-line-gold);
+}
+
+.realm-step-slider__chosen,
+.realm-step-slider__locked {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+}
+
+.realm-step-slider__chosen {
+  background: var(--realm-lamp);
+  transition: width 80ms;
+}
+
+.realm-step-slider__locked {
+  background: repeating-linear-gradient(115deg, var(--realm-slider-locked) 0 5px, var(--realm-ground) 5px 8px);
+}
+
+/* The end of the line is what is dragged; a handle shows under the pointer and for the keyboard */
+.realm-step-slider__thumb {
+  position: absolute;
+  top: 50%;
+  width: 0.375rem;
+  height: 1.5rem;
+  border-radius: 45% 55% 50% 50%;
+  background: var(--realm-ink);
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  transition: left 80ms, opacity 120ms;
+  pointer-events: none;
+}
+
+.realm-step-slider:not([aria-disabled='true']):is(:hover, :active, :focus-visible, [data-start]) .realm-step-slider__thumb {
+  opacity: 1;
+}
+
+.realm-step-slider:focus-visible .realm-step-slider__thumb {
+  box-shadow: var(--realm-focus-ring);
+}
+
+@media (forced-colors: active) {
+  .realm-step-slider__track {
+    background: GrayText;
+    forced-color-adjust: none;
+  }
+
+  .realm-step-slider__chosen {
+    background: Highlight;
+  }
+
+  .realm-step-slider__locked {
+    background: repeating-linear-gradient(115deg, CanvasText 0 5px, Canvas 5px 8px);
+  }
+
+  .realm-step-slider__thumb {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}

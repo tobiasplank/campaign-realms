@@ -1,0 +1,5 @@
+{
+  "parts": { "design-system": "none" },
+  "reason": "Nobody sees a difference: only rules and values nothing used are gone, and the step slider keeps its look in a file of its own",
+  "summary": "Pages load fewer styles, without the ones nothing used any more and with those of the step slider only where one stands"
+}
