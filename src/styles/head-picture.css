@@ -87,7 +87,7 @@
 
 /* Phones, pages with a way back above their title: the words begin higher, so the painting grows quiet sooner */
 @media (max-width: 799.98px) {
-  :root:has(.realm-on-picture > [class*="btn--ghost"]:first-child, .realm-split__back) .realm-head-picture:not([data-tall])::after {
+  :root:has(.realm-on-picture > [class*="btn--ghost"]:first-child, .realm-split__back, .realm-page__back) .realm-head-picture:not([data-tall])::after {
     background: linear-gradient(
       180deg,
       color-mix(in srgb, var(--realm-head-veil) 68%, transparent) 0,
@@ -96,6 +96,36 @@
       color-mix(in srgb, var(--realm-head-veil) 84%, transparent) 33%,
       color-mix(in srgb, var(--realm-head-veil) 84%, transparent) 55%,
       color-mix(in srgb, var(--realm-head-veil) 88%, transparent) 66%,
+      var(--realm-head-veil) 97%
+    );
+  }
+}
+
+/* Phones by day, pages outside a campaign (PictureLayout.astro): without a header the title begins at the
+   very top, so the painting is quiet there and clears below the words */
+@media (max-width: 799.98px) {
+  :root[data-mode="light"] .realm-page:not([data-stage]):not(:has(.realm-page__back)) > .realm-head-picture::after {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--realm-head-veil) 60%, transparent) 0,
+      color-mix(in srgb, var(--realm-head-veil) 60%, transparent) 34%,
+      color-mix(in srgb, var(--realm-head-veil) 24%, transparent) 48%,
+      color-mix(in srgb, var(--realm-head-veil) 84%, transparent) 62%,
+      var(--realm-head-veil) 97%
+    );
+  }
+}
+
+/* Phones, pages whose painting is what they show: quiet behind title and line on top, clear between them and the words below */
+@media (max-width: 799.98px) {
+  .realm-page[data-stage] > .realm-head-picture::after {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--realm-head-veil) 64%, transparent) 0,
+      color-mix(in srgb, var(--realm-head-veil) 64%, transparent) 26%,
+      color-mix(in srgb, var(--realm-head-veil) 8%, transparent) 40%,
+      color-mix(in srgb, var(--realm-head-veil) 16%, transparent) 56%,
+      color-mix(in srgb, var(--realm-head-veil) 88%, transparent) 70%,
       var(--realm-head-veil) 97%
     );
   }
