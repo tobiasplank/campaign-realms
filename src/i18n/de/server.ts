@@ -707,7 +707,6 @@ export const texts: typeof english = {
       back: "Zurück zum Menü",
       chat: "Chat",
       count: "{count} offen",
-      showPicture: "Bild zeigen",
       ownCharacter: "Dein Charakter",
       ownCharacters: "Deine Charaktere",
       categories: {

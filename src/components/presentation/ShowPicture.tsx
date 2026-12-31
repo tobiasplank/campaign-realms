@@ -1,5 +1,5 @@
 /**
- * Opens "Show a picture" from the head of every tab of "Handouts" (plan 07b):
+ * Opens "Show a picture" from the page "Presentation" (plan 07b):
  * loads only when the button is pressed (WorkspaceParts.tsx) and fetches the
  * keys itself.
  */

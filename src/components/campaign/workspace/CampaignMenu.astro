@@ -28,11 +28,10 @@ interface Props {
   user?: App.Locals['user'];
   current?: CampaignArea;
   counts: Partial<Record<CampaignArea, number>>;
-  showsPictures: boolean;
   canInvite: boolean;
 }
 
-const { categories, isDm, title, campaign, user, current, counts, showsPictures, canInvite } = Astro.props;
+const { categories, isDm, title, campaign, user, current, counts, canInvite } = Astro.props;
 const { t } = Astro.locals;
 const m = (key: string) => t(`campaignWorkspace.menu.${key}`);
 const name = user?.displayName || user?.username || t('dashboard.defaultDisplayName');
@@ -159,14 +158,6 @@ const avatar = toAssetProxyUrl(user?.avatarUrl);
                       </li>
                     );
                   })}
-                  {category.id === 'play' && showsPictures && (
-                    <li>
-                      <button type="button" class="realm-menu__area font-bold text-accent" data-show-picture>
-                        <Icon name="eye" size="1.25rem" />
-                        {m('showPicture')}
-                      </button>
-                    </li>
-                  )}
                   {category.id === 'group' && canInvite && (
                     <li>
                       <button type="button" class="realm-menu__area font-bold text-accent" data-open-campaign-invites>
