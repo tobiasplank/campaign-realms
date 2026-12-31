@@ -131,9 +131,9 @@ export default function ShopOrders(props: ShopOrdersProps) {
           const rolls = Object.values(request.haggle);
           return (
             <li key={request.distributionId} className="realm-surface space-y-3 px-4 py-3 text-sm">
-              <div className="flex items-start gap-3">
+              <div className="flex flex-wrap items-start gap-3">
                 <PortraitImage portrait={face && 'portrait' in face ? face.portrait : null} art={face && 'art' in face ? face.art : null} alt="" className="realm-picture-rows__picture" />
-                <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="min-w-0 flex-1 basis-40 space-y-0.5">
                   <h3 className="realm-picture-rows__name">{name}</h3>
                   {priced && (
                     <>
@@ -152,7 +152,7 @@ export default function ShopOrders(props: ShopOrdersProps) {
                   <p className="text-2xs text-fg-secondary">{timeLabel(request.createdAt, props.lang)}</p>
                 </div>
                 {priced && (
-                  <p className="text-end">
+                  <p className="ml-auto text-end">
                     <span className="block text-2xs text-fg-secondary">{priced.total >= 0 ? t.decisions.pays : t.decisions.gets}</span>
                     <span className="realm-shop-price">{price(Math.abs(priced.total))}</span>
                   </p>

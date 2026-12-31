@@ -387,7 +387,10 @@ export default function ShopEditor(props: ShopEditorProps) {
                 </fieldset>
                 <SelectField label={f.smithBest} value={smith.best} onChange={(best) => setSmith((current) => ({ ...current, best }))} options={context.stages.filter((stage) => !stage.unusable).map((stage) => ({ value: stage.id, label: stageName(stage, dictionary.itemConditions.stages) }))} />
                 <NumberField label={f.smithPercent} value={smith.percent} onChange={(percent) => setSmith((current) => ({ ...current, percent: percent ?? 0 }))} min={SHOP_LIMITS.smithPercent.min} max={SHOP_LIMITS.smithPercent.max} hint={f.smithPercentHint} />
-                <SegmentedControl<SmithMode> label={f.smithMode} value={smith.mode} onChange={(mode) => setSmith((current) => ({ ...current, mode }))} options={SMITH_MODES.map((mode) => ({ value: mode, label: f.smithModes[mode] }))} />
+                <div className="space-y-1.5">
+                  <p className="realm-field-label">{f.smithMode}</p>
+                  <SegmentedControl<SmithMode> label={f.smithMode} value={smith.mode} onChange={(mode) => setSmith((current) => ({ ...current, mode }))} options={SMITH_MODES.map((mode) => ({ value: mode, label: f.smithModes[mode] }))} />
+                </div>
                 {smith.mode === 'rolled' && <NumberField label={f.smithBonus} value={smith.bonus} onChange={(bonus) => setSmith((current) => ({ ...current, bonus: bonus ?? 0 }))} min={SHOP_LIMITS.smithBonus.min} max={SHOP_LIMITS.smithBonus.max} className="max-w-60" />}
               </div>
             )}
