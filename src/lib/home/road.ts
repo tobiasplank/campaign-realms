@@ -39,13 +39,13 @@ export const HERE: Point = [94, 20.4];
 export function roadPlan(done: number, now: number, planned: number) {
   const donePoints = rowPoints(done, 16.5, 9, 80);
   const nowPoints = rowPoints(now, 51, 89, 11);
-  const plannedPoints = rowPoints(planned, 84, 28, 72);
+  const plannedPoints = rowPoints(planned, 81, 11, 89);
   return {
     donePoints,
     nowPoints,
     plannedPoints,
     walked: smoothPath([[2.5, 19], ...donePoints, HERE]),
-    ahead: smoothPath([HERE, [96.5, 29], [97, 40], [94.5, 48], ...nowPoints, [4.5, 53], [2.6, 64], [5, 77], [14, 84.5], ...plannedPoints, [97, 82]]),
+    ahead: smoothPath([HERE, [96.5, 29], [97, 40], [94.5, 48], ...nowPoints, [4.5, 53], [2.6, 64], [4.5, 75], ...plannedPoints, [97, 80]]),
   };
 }
 
