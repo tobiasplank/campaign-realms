@@ -10,8 +10,9 @@ import { emptyWikiDoc } from '../../wiki/doc';
 import type { WikiLinks } from '../../wiki/entry';
 import type { WikiArticle, WorldHint } from '../hints';
 import { buildWorldGraph, loadWorldNodes, saveWorldNode, type WorldNode } from '..';
-import { connect, deleteEntryAlone, enterAgain, forgetArticle, keepApart, linkBoth, linksToStore, putAway, saveArticleEntry, settleClash, takenOver, wordsAfter, wordsOfArticle } from '../pairs';
+import { connect, deleteEntryAlone, enterAgain, forgetArticle, keepApart, linkBoth, putAway, saveArticleEntry, settleChoice, settleClash, takenOver, wordsAfter, wordsOfArticle } from '../pairs';
 import { ChangedMeanwhileError } from '../formBase';
+import { linksToStore } from '../stored';
 import { bringTogether, entryIdOf } from '../together';
 import { NO_TIES, type WorldTies } from '../ties';
 
@@ -31,7 +32,8 @@ const article = (articleId: string, type: string, title: string, links: WikiLink
 };
 const entry = (title: string, type: 'city' | 'military' | 'person', more: { ties?: WorldTies; wikiId?: string; visibility?: 'party' | 'gm'; summary?: string } = {}) =>
   saveWorldNode({ campaignId: 'c', title, type, parentId: null, summary: '', visibility: 'party', wikiId: null, ...more }, null, keys, me);
-const run = async () => (await bringTogether('c', keys, me, 'en'))!;
+const WORDS = { locatedIn: 'Located in', partOf: 'Part of', memberOf: 'Member of' };
+const run = async () => (await bringTogether('c', keys, me, 'en', WORDS))!;
 const nodes = async () => new Map((await loadWorldNodes('c', keys, me)).map((node) => [node.payload.title as string, node]));
 const nodeOf = async (title: string): Promise<WorldNode> => (await nodes()).get(title)!;
 const hint = async <K extends WorldHint['kind']>(kind: K) => (await run()).hints.find((known) => known.kind === kind) as Extract<WorldHint, { kind: K }>;
@@ -105,10 +107,10 @@ describe('links that stay in an article', () => {
     const graph = buildWorldGraph(await loadWorldNodes('c', keys, me), 'en');
     const [city, guard] = [graph.byWikiId.get(CITY)!.id, graph.byWikiId.get(GUARD)!.id];
     const seen = (articleId: string) => rows().find((row) => row.id === articleId)?.visibility;
-    const links = { parentId: null, ties: { ...NO_TIES, places: [city], member: [{ id: guard }] } };
+    const links = { type: 'person', parentId: null, ties: { ...NO_TIES, places: [city], member: [{ id: guard }] } };
     const holt = article(HOLT, 'person', 'Marek Holt', { locatedIn: CITY, memberOf: [TALE] });
-    expect(linksToStore(holt, links, graph, seen)).toEqual({ memberOf: [TALE] });
-    expect(linksToStore({ ...holt, visibility: 'selected' }, links, graph, seen)).toEqual({ locatedIn: CITY, memberOf: [TALE] });
+    expect(linksToStore(holt, links, graph, seen, WORDS)).toEqual({ memberOf: [TALE] });
+    expect(linksToStore({ ...holt, visibility: 'selected' }, links, graph, seen, WORDS)).toEqual({ locatedIn: CITY, memberOf: [TALE] });
   });
 });
 
@@ -127,6 +129,29 @@ describe('answers to hints', () => {
     await keepApart('c', await hint('name'), keys, me);
     expect((await run()).hints).toEqual([]);
     expect(ofKind('world')).toHaveLength(2);
+  });
+
+  it('give the entry the place that was chosen, and keep the other in the article', async () => {
+    article(CITY, 'city', 'Greyport');
+    article(GUARD, 'region', 'The coast');
+    article(TALE, 'building', 'Salt store', { locatedIn: CITY, partOf: { id: GUARD } });
+    const asked = await hint('choice');
+    await settleChoice('c', asked, asked.options[1], keys, me);
+    expect((await run()).hints).toEqual([]);
+    expect((await nodeOf('Salt store')).payload.parentId).toBe((await nodeOf('The coast')).id);
+    expect(ofKind('wiki').find((row) => row.id === TALE)!.payload.links).toEqual({ partOf: { id: CITY } });
+  });
+
+  it('put the rank where it holds', async () => {
+    article(GUARD, 'military', 'Harbour guard', { locatedIn: CITY });
+    article(CITY, 'city', 'Greyport');
+    article(TALE, 'authority', 'Harbour council', { locatedIn: CITY });
+    article(HOLT, 'person', 'Marek Holt', { locatedIn: CITY, memberOf: [GUARD, TALE] }, 'party', { rank: 'Captain' });
+    const asked = await hint('choice');
+    await settleChoice('c', asked, asked.options[1], keys, me);
+    expect((await run()).hints).toEqual([]);
+    const [guard, council] = [await nodeOf('Harbour guard'), await nodeOf('Harbour council')];
+    expect((await nodeOf('Marek Holt')).ties?.member).toEqual([{ id: guard.id }, { id: council.id, rank: 'Captain' }]);
   });
 
   it('put a hint away for good', async () => {

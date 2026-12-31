@@ -1,4 +1,5 @@
 {
-  "parts": { "world": "minor", "codex": "minor", "players": "patch", "content": "patch" },
-  "summary": "Places, organizations and persons of the wiki have their entry in the world by themselves, say once where they belong, and Dungeon Masters see what is not linked yet"
+  "parts": { "world": "major", "codex": "major", "players": "patch", "content": "patch" },
+  "summary": "Places, organizations and persons of the wiki have their entry in the world by themselves, say once where they belong, and Dungeon Masters see what is not linked yet",
+  "minClient": true
 }

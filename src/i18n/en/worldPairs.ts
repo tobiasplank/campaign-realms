@@ -23,6 +23,13 @@ export const texts = {
       rank: 'The article says {rank} in {said}. {counts} counts.',
       member: 'Only readers of the article know of {said}.',
     },
+    choice: {
+      place: 'The article names several places it lies in. Which one counts?',
+      above: 'The article names several organizations above it. Which one counts?',
+      rank: 'In which organization does the rank {rank} hold?',
+      rest: 'The others stay in the article.',
+      stay: 'Stay with {counts}',
+    },
     takeOver: 'Take from the article',
     takeOverOpen: 'If you take it over, everyone who sees the entry knows it.',
     takeOverSecret: 'If you take it over, only DMs see it at the entry.',

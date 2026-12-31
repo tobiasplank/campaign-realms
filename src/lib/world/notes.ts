@@ -8,8 +8,8 @@
 import { keyedRowId } from '../crypto/rowId';
 import { isObject, UUID } from '../validate';
 
-/** Hints a DM can put away: an entry without a place or organization, an article whose name an entry has, one that has no entry on purpose */
-export const HINT_KINDS = ['place', 'group', 'name', 'left'] as const;
+/** Hints a DM can put away: an entry without a place or organization, an article whose name an entry has, one that has no entry on purpose, one that names several things for one line of its entry */
+export const HINT_KINDS = ['place', 'group', 'name', 'left', 'choice'] as const;
 export type HintKind = (typeof HINT_KINDS)[number];
 
 /** `<kind>:<id>` of a hint a DM put away */

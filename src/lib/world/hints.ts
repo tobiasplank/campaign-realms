@@ -25,11 +25,21 @@ export interface Clash {
   ranks?: [string, string];
 }
 
-/** What a DM is told; `id` is the entry, or for `name`, `clash` and `left` the article */
+/** What a DM is told; `id` is the entry, or for the others the article */
 export type WorldHint =
   | { kind: 'place' | 'group'; id: string; node: WorldNode }
   | { kind: 'name'; id: string; article: WikiArticle; node: WorldNode }
   | { kind: 'clash'; id: string; article: WikiArticle; node: WorldNode; clashes: Clash[] }
+  | {
+      kind: 'choice';
+      id: string;
+      article: WikiArticle;
+      node: WorldNode;
+      /** Which line of the entry has room for one only: the place it lies in, the organization above, or where the article's rank holds */
+      slot: 'place' | 'above' | 'rank';
+      /** Entries to choose from; for `place` and `above` the one that counts already comes first, if there is one */
+      options: string[];
+    }
   | { kind: 'left'; id: string; article: WikiArticle };
 
 /** Which hints the collecting place counts: an article without an entry on purpose is told only where it is read */

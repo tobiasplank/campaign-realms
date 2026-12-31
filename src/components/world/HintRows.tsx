@@ -3,7 +3,7 @@
  * organizations, stage 3): a quiet line with what to do about it. At the entry,
  * at the article, and all of them in one place.
  */
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import Button from '../base/Button';
 import Dialog from '../base/Dialog';
 import Icon, { type IconName } from '../base/Icon';
@@ -20,7 +20,7 @@ import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { collected, type Clash, type WorldHint } from '../../lib/world/hints';
 import type { WorldGraph } from '../../lib/world';
-import { connect, enterAgain, keepApart, linkBoth, putAway, settleClash } from '../../lib/world/pairs';
+import { connect, enterAgain, keepApart, linkBoth, putAway, settleChoice, settleClash } from '../../lib/world/pairs';
 import '../../styles/campaign.css';
 
 export interface HintContext {
@@ -33,7 +33,7 @@ export interface HintContext {
   onSettled: () => Promise<void>;
 }
 
-const SIGNS: Record<WorldHint['kind'], IconName> = { place: 'map-pin', group: 'flag', name: 'link', clash: 'link', left: 'link' };
+const SIGNS: Record<WorldHint['kind'], IconName> = { place: 'map-pin', group: 'flag', name: 'link', clash: 'link', left: 'link', choice: 'link' };
 
 const titleOf = (hint: WorldHint): string => ('article' in hint ? hint.article : hint.node).payload.title;
 
@@ -113,6 +113,27 @@ function HintRow({ hint, named, context, onOpen }: { hint: WorldHint; named: boo
       <>
         {action(t.takeOver, () => settleClash(campaignId, hint, 'article', keys, identity))}
         {action(t.keep, () => settleClash(campaignId, hint, 'entry', keys, identity))}
+      </>
+    );
+  } else if (hint.kind === 'choice') {
+    const { slot, options, node, article } = hint;
+    const opens = node.visibility === 'party' && article.visibility !== 'party';
+    const counts = slot === 'place' ? node.payload.parentId : slot === 'above' ? node.ties?.partOf : null;
+    about = (
+      <>
+        {formatMessage(t.choice[slot], { rank: article.payload.rank ?? '' })}
+        {slot !== 'rank' && <span className="block">{t.choice.rest}</span>}
+        {opens && <span className="block">{t.takeOverOpen}</span>}
+      </>
+    );
+    actions = (
+      <>
+        {options
+          .filter((id) => id !== counts)
+          .map((id) => (
+            <Fragment key={id}>{action(graph.byId.get(id)?.payload.title ?? dictionary.world.unknown, () => settleChoice(campaignId, hint, id, keys, identity))}</Fragment>
+          ))}
+        {action(counts ? formatMessage(t.choice.stay, { counts: graph.byId.get(counts)?.payload.title ?? dictionary.world.unknown }) : t.keep, () => putAway(campaignId, 'choice', hint.id, keys, identity))}
       </>
     );
   } else {

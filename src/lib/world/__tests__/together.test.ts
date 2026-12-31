@@ -26,14 +26,15 @@ const article = (articleId: string, type: string, title: string, links: WikiLink
   const payload = { v: 1, lineageId: articleId, title, type, links, doc: emptyWikiDoc(), ...more };
   server.rows.push({ id: articleId, kind: 'wiki', visibility, revision: 1, updatedAt: String(++server.clock).padStart(6, '0'), payload, grants: [], rekeyRequired: false } as unknown as Row);
 };
-const run = () => bringTogether('c', keys, me, 'en');
+const WORDS = { locatedIn: 'Located in', partOf: 'Part of', memberOf: 'Member of' };
+const run = () => bringTogether('c', keys, me, 'en', WORDS);
 const nodes = async () => new Map((await loadWorldNodes('c', keys, me)).map((node) => [node.payload.title, node]));
 const entry = (title: string, type: WorldNode['payload']['type'], more: Partial<{ parentId: string; wikiId: string; visibility: 'party' | 'gm'; ties: WorldTies }> = {}) =>
   saveWorldNode({ campaignId: 'c', title, type, parentId: null, visibility: 'party', ...more }, null, keys, me);
 const notes = (): WorldNotes => ({ ...NO_NOTES, ...ofKind('world_secret').map((row) => parseWorldNotes(row.payload)?.wiki).find(Boolean) });
 
 beforeEach(() => {
-  Object.assign(server, { rows: [], writes: [], clock: 0, dm: true, fail: null });
+  Object.assign(server, { rows: [], writes: [], clock: 0, dm: true, fail: null, asked: null, wrote: null });
 });
 
 describe('articles without an entry', () => {
@@ -92,7 +93,7 @@ describe('articles without an entry', () => {
     article(GUARD, 'military', 'Harbour guard', { locatedIn: CITY });
     article(HOLT, 'person', 'Marek Holt', { locatedIn: CITY, memberOf: [GUARD] });
     const other = { turn: () => new Promise<void>((resolve) => void setTimeout(resolve, 0)) } as unknown as Identity;
-    await Promise.allSettled([run(), bringTogether('c', keys, other, 'en')]);
+    await Promise.allSettled([run(), bringTogether('c', keys, other, 'en', WORDS)]);
     await run();
     const all = await nodes();
     expect(ofKind('world')).toHaveLength(3);
@@ -189,6 +190,169 @@ describe('articles with an entry', () => {
     const [seen] = (await loadWorldNodes('c', playerKeys, me)).filter((node) => node.payload.title === 'Brask');
     expect(seen.ties).toEqual(NO_TIES);
     expect(JSON.stringify(rows().filter((row) => row.visibility !== 'gm').map((row) => row.payload))).not.toContain(await entryIdOf('c', GUARD, DM_KEY));
+  });
+});
+
+/** Changes the rows on the server once, as another DM would */
+const once = (at: (what: string) => boolean, change: () => void) => {
+  let done = false;
+  return (what: string) => {
+    if (done || !at(what)) return;
+    done = true;
+    change();
+  };
+};
+
+describe('while another DM goes on', () => {
+  const set = (articleId: string, change: Partial<Row>) => {
+    server.rows = rows().map((row) => (row.id === articleId ? { ...row, revision: row.revision + 1, ...change } : row));
+  };
+  const drop = (...ids: string[]) => {
+    server.rows = rows().filter((row) => !ids.includes(row.id));
+  };
+
+  it('an entry gets the readers its article has when it is made', async () => {
+    article(CITY, 'city', 'Greyport');
+    // Right after everything was loaded for writing
+    let loads = 0;
+    server.asked = once((what) => what === 'world_secret' && ++loads === 2, () => set(CITY, { visibility: 'gm' }));
+    await run();
+    expect(ofKind('world').map((row) => row.visibility)).toEqual(['gm']);
+  });
+
+  it('an article that is gone gets none', async () => {
+    article(CITY, 'city', 'Greyport');
+    let loads = 0;
+    server.asked = once((what) => what === 'world_secret' && ++loads === 2, () => drop(CITY));
+    await run();
+    expect(ofKind('world')).toEqual([]);
+  });
+
+  it('a long run notices it on the way', async () => {
+    const many = Array.from({ length: 24 }, (_, n) => id(100 + n));
+    many.forEach((articleId, n) => article(articleId, 'city', `Village ${n}`));
+    let made = 0;
+    server.wrote = (row) => {
+      if (row.kind !== 'world' || ++made !== 3) return;
+      set(many[6], { visibility: 'gm' });
+      drop(many[4]);
+    };
+    const opened: string[] = [];
+    const count = server.wrote;
+    server.wrote = (row) => {
+      if (row.kind === 'world') opened.push(`${row.payload.title}:${row.visibility}`);
+      count(row);
+    };
+    await run();
+    expect(ofKind('world')).toHaveLength(23);
+    expect(opened).toContain('Village 6:gm');
+    expect(opened).not.toContain('Village 6:party');
+    expect(opened.some((text) => text.startsWith('Village 4:'))).toBe(false);
+  });
+
+  it('what changed in the very moment of the write follows at once', async () => {
+    article(CITY, 'city', 'Greyport');
+    article(LAND, 'region', 'The coast');
+    let made = 0;
+    server.wrote = (row) => {
+      if (row.kind !== 'world' || ++made !== 1) return;
+      server.wrote = null;
+      set(CITY, { visibility: 'gm' });
+      drop(LAND);
+    };
+    await run();
+    expect(ofKind('world').map((row) => [row.payload.title, row.visibility])).toEqual([['Greyport', 'gm']]);
+  });
+
+  it('an entry deleted while everything loads is not made again', async () => {
+    article(CITY, 'city', 'Greyport');
+    article(LAND, 'region', 'The coast');
+    await run();
+    const node = (await nodes()).get('Greyport')!;
+    // Something to do, so the run loads for writing
+    article(GUARD, 'military', 'Harbour guard');
+    let loads = 0;
+    server.asked = once(
+      (what) => what.startsWith('world,') && ++loads === 2,
+      () => {
+        const row = ofKind('world_secret')[0];
+        const noted = notesPayload({ ...notes(), left: [CITY] });
+        if (row) set(row.id, { payload: noted as unknown as Record<string, unknown> });
+        else server.rows.push({ id: TALE, kind: 'world_secret', visibility: 'gm', revision: 1, updatedAt: '9', payload: noted, grants: [], rekeyRequired: false } as unknown as Row);
+        drop(node.id);
+      },
+    );
+    await run();
+    expect(ofKind('world').map((row) => row.payload.title).sort()).toEqual(['Harbour guard', 'The coast']);
+  });
+
+  it('two DMs with different versions of the DM key leave one entry, and what named the other names it', async () => {
+    article(CITY, 'city', 'Greyport');
+    article(GUARD, 'military', 'Harbour guard', { locatedIn: CITY });
+    const newer = { keys: { ...keys.keys, dm: { key: new Uint8Array(32).fill(8), version: 2 } } } as unknown as CampaignKeys;
+    const slow = { turn: () => new Promise<void>((resolve) => void setTimeout(resolve, 0)) } as unknown as Identity;
+    await Promise.allSettled([bringTogether('c', keys, slow, 'en', WORDS), bringTogether('c', newer, slow, 'en', WORDS)]);
+    await run();
+    expect(ofKind('world')).toHaveLength(2);
+    const all = await nodes();
+    expect(all.get('Harbour guard')!.ties?.places).toEqual([all.get('Greyport')!.id]);
+  });
+});
+
+describe('what an entry has no room for', () => {
+  const linksOf = (articleId: string) => rows().find((row) => row.id === articleId)!.payload.links;
+  const asked = (state: Awaited<ReturnType<typeof run>>) => state!.hints.flatMap((hint) => (hint.kind === 'choice' ? [{ id: hint.id, slot: hint.slot, options: hint.options }] : []));
+
+  it('stays in the article, and a DM is asked which place counts', async () => {
+    article(LAND, 'region', 'The coast');
+    article(CITY, 'city', 'Greyport');
+    article(CROWN, 'authority', 'Harbour council');
+    article(TALE, 'building', 'Salt store', { locatedIn: CITY, partOf: { id: LAND }, memberOf: [CROWN] });
+    const state = await run();
+    const all = await nodes();
+    expect(all.get('Salt store')!.payload.parentId).toBe(all.get('Greyport')!.id);
+    expect(linksOf(TALE)).toMatchObject({ partOf: { id: LAND }, memberOf: [CROWN] });
+    expect(asked(state)).toEqual([{ id: TALE, slot: 'place', options: [all.get('Greyport')!.id, all.get('The coast')!.id] }]);
+    expect((await run())?.changed).toBe(false);
+  });
+
+  it('is asked for organizations above and for the rank', async () => {
+    article(GUARD, 'military', 'Harbour guard');
+    article(CROWN, 'authority', 'Harbour council');
+    article(TALE, 'tribe', 'Smugglers', { memberOf: [GUARD, CROWN] });
+    article(HOLT, 'person', 'Marek Holt', { memberOf: [GUARD, CROWN] }, 'party', { rank: 'Captain' });
+    const state = await run();
+    const all = await nodes();
+    const both = [all.get('Harbour guard')!.id, all.get('Harbour council')!.id];
+    expect(asked(state).sort((a, b) => (a.slot < b.slot ? -1 : 1))).toEqual([
+      { id: TALE, slot: 'above', options: both },
+      { id: HOLT, slot: 'rank', options: both },
+    ]);
+    expect(linksOf(TALE)).toEqual({ memberOf: [GUARD, CROWN] });
+  });
+
+  it('goes to where only Dungeon Masters read it when its target is not for all readers', async () => {
+    article(CROWN, 'authority', 'Harbour council', {}, 'gm');
+    article(CITY, 'city', 'Greyport', { partOf: { id: CROWN, rank: 'Outpost' }, relations: [{ id: LAND, kind: 'hostile' }] });
+    article(LAND, 'region', 'The coast');
+    await run();
+    expect(linksOf(CITY)).toEqual({ relations: [{ id: LAND, kind: 'hostile' }] });
+    const [passage] = ofKind('wiki_fragment');
+    expect(passage).toMatchObject({ visibility: 'gm', payload: { entryId: CITY, part: 'links', audience: 'gm', relations: [{ id: CROWN, kind: 'custom', label: 'Part of, Outpost' }] } });
+    expect((await run())?.changed).toBe(false);
+  });
+
+  it('is never lost when that is interrupted, and stands there once', async () => {
+    article(CROWN, 'authority', 'Harbour council', {}, 'gm');
+    article(CITY, 'city', 'Greyport', { memberOf: [CROWN] });
+    let wiki = 0;
+    server.fail = (what) => (what === 'wiki' && ++wiki === 1 ? new RequestError(503) : null);
+    await run();
+    expect([linksOf(CITY), ofKind('wiki_fragment').length]).toEqual([{ memberOf: [CROWN] }, 1]);
+    server.fail = null;
+    await run();
+    expect(linksOf(CITY)).toEqual({});
+    expect(ofKind('wiki_fragment').map((row) => row.payload.relations)).toEqual([[{ id: CROWN, kind: 'custom', label: 'Member of' }]]);
   });
 });
 

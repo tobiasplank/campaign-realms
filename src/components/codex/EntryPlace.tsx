@@ -16,7 +16,7 @@ import '../../styles/campaign.css';
 import { formatMessage } from '../../lib/ui/format';
 import type { WikiLinks } from '../../lib/wiki/entry';
 import type { WorldGraph, WorldNode } from '../../lib/world';
-import { isWorldType, linksBeside, linksSaid, namesake } from '../../lib/world/articles';
+import { isWorldType, linksBeside, linksSaid, namesake, type Stand } from '../../lib/world/articles';
 import type { WikiArticle } from '../../lib/world/hints';
 import { standsTheSame } from '../../lib/world/formBase';
 import { NO_TIES, type WorldTies } from '../../lib/world/ties';
@@ -84,19 +84,27 @@ export function usePlaceForm(article: WikiArticle, graph: WorldGraph | null, lef
   };
 }
 
-const standsInEntry = ({ place }: PlaceForm) => (articleId: string) => place === null || place.graph.byWikiId.has(articleId);
+/** Where the entry stands with what the form says now */
+export const standIn = (place: Entered, type: string): Stand => ({ type, parentId: place.parentId, ties: place.ties });
 
 /** The connections the article itself shows in its form: where it belongs only as far as the entry can't say it */
-export const linksShown = (form: PlaceForm, links: WikiLinks): WikiLinks =>
-  form.applies ? { ...(links.relations ? { relations: links.relations } : {}), ...linksBeside({ payload: { links } }, standsInEntry(form)) } : links;
+export function linksShown({ applies, place }: PlaceForm, type: string, links: WikiLinks): WikiLinks {
+  if (!applies) return links;
+  return { ...(links.relations ? { relations: links.relations } : {}), ...(place ? linksBeside({ payload: { type, links } }, standIn(place, type), place.graph) : {}) };
+}
 
-/** The links after a change of what `linksShown` gave; what stood behind it stays */
-export function linksChanged(form: PlaceForm, before: WikiLinks, next: WikiLinks): WikiLinks {
+const placesIn = ({ locatedIn, partOf, memberOf }: WikiLinks) => JSON.stringify([locatedIn, partOf?.id, partOf?.rank, memberOf]);
+
+/** The links after a change of what `linksShown` gave. What stands behind them the entry says; the form holds on to that. */
+export function linksChanged(form: PlaceForm, type: string, before: WikiLinks, next: WikiLinks): WikiLinks {
   if (!form.applies) return next;
-  const has = standsInEntry(form);
-  const behind = linksBeside({ payload: { links: before } }, (id) => !has(id));
-  const memberOf = [...(behind.memberOf ?? []), ...(next.memberOf ?? [])];
-  return { ...behind, ...next, ...(memberOf.length > 0 ? { memberOf } : {}) };
+  if (!form.place || placesIn(next) === placesIn(linksShown(form, type, before))) {
+    const { relations: _relations, ...places } = before;
+    return { ...places, ...(next.relations ? { relations: next.relations } : {}) };
+  }
+  // Without an entry the form reads where it belongs from the links that go now
+  if (!form.place.node) form.change({});
+  return next;
 }
 
 interface EntryPlaceProps {

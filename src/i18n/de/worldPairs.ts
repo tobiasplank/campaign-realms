@@ -25,6 +25,13 @@ export const texts: typeof english = {
       rank: 'Im Artikel steht {rank} bei {said}. Es zählt {counts}.',
       member: 'Nur wer den Artikel liest, weiß von {said}.',
     },
+    choice: {
+      place: 'Im Artikel stehen mehrere Orte, in denen es liegt. Welcher zählt?',
+      above: 'Im Artikel stehen mehrere übergeordnete Organisationen. Welche zählt?',
+      rank: 'In welcher Organisation gilt der Rang {rank}?',
+      rest: 'Die anderen bleiben im Artikel stehen.',
+      stay: 'Bei {counts} bleiben',
+    },
     takeOver: 'Aus dem Artikel übernehmen',
     takeOverOpen: 'Übernimmst du es, wissen es alle, die den Eintrag sehen.',
     takeOverSecret: 'Übernimmst du es, sehen es am Eintrag nur DMs.',

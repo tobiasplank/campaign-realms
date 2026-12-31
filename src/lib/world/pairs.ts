@@ -8,9 +8,8 @@ import { campaignChanged } from '../api/shared';
 import type { CampaignKeys } from '../campaign/keys';
 import { ContentRequestError, requestContentOutline } from '../campaignContent/client';
 import type { Identity } from '../crypto/identity';
-import type { WikiLinks } from '../wiki/entry';
 import { deleteWikiEntry, fetchWikiRecipients, loadWiki, saveWikiEntry } from '../wiki/store';
-import { isWorldType, linksBeside } from './articles';
+import { isWorldType } from './articles';
 import { ChangedMeanwhileError, formBase, standsTheSame } from './formBase';
 import type { Clash, WikiArticle, WorldHint } from './hints';
 import { openWorldNodes, type WorldGraph, type WorldNode, type WorldNodeInput } from './index';
@@ -97,26 +96,6 @@ async function storeArticleEntry({ campaignId, article, before, node, graph, par
   }
 }
 
-/**
- * The links that stay in an article whose entry has them: what the register
- * can't say, and for an article some players read (its entry is not theirs)
- * those whose target every member knows.
- */
-export function linksToStore(article: WikiArticle, links: { parentId: string | null; ties: WorldTies }, graph: Pick<WorldGraph, 'byId' | 'byWikiId'>, visibilityOf: (articleId: string) => string | undefined): WikiLinks {
-  const { relations } = article.payload.links;
-  const kept: WikiLinks = { ...(relations ? { relations } : {}), ...linksBeside(article, (id) => graph.byWikiId.has(id)) };
-  if (article.visibility !== 'selected') return kept;
-  const openArticle = (id: string | null | undefined): string | undefined => {
-    const node = graph.byId.get(id ?? '');
-    const articleId = node?.visibility === 'party' ? node.payload.wikiId : null;
-    return articleId && visibilityOf(articleId) === 'party' ? articleId : undefined;
-  };
-  const place = openArticle(links.ties.seat ?? links.ties.places[0] ?? links.parentId);
-  const above = openArticle(links.ties.partOf);
-  const member = links.ties.member.filter((entry) => !entry.secret).flatMap(({ id }) => openArticle(id) ?? []);
-  return { ...kept, ...(place ? { locatedIn: place } : {}), ...(above ? { partOf: { id: above } } : {}), ...(member.length > 0 ? { memberOf: [...new Set(member)] } : {}) };
-}
-
 // ---------------------------------------------------------------------------
 // Answers to hints
 // ---------------------------------------------------------------------------
@@ -145,7 +124,8 @@ export const putAway = (campaignId: string, kind: HintKind, id: string, keys: Ca
 export const enterAgain = (campaignId: string, articleId: string, keys: CampaignKeys, identity: Identity): Promise<void> =>
   changeNotes(campaignId, (notes) => ({ ...notes, left: without(notes.left, articleId), quiet: without(notes.quiet, hintKey('left', articleId)) }), keys, identity);
 
-const noteTaken = (articleId: string) => (notes: WorldNotes): WorldNotes => ({ ...notes, taken: [...notes.taken, articleId] });
+/** Both kinds of question are answered with it: the entry counts as it is now */
+const noteTaken = (articleId: string) => (notes: WorldNotes): WorldNotes => ({ ...notes, taken: [...notes.taken, articleId], quiet: [...notes.quiet, hintKey('choice', articleId)] });
 
 /** The entry with what its article says instead. A membership only the article's readers know of stays a secret. */
 export function takenOver(node: WorldNode, clashes: readonly Clash[]): { parentId: string | null; ties: WorldTies } {
@@ -178,6 +158,19 @@ export async function settleClash(campaignId: string, { node, article, clashes }
       identity,
     );
   await changeNotes(campaignId, noteTaken(article.id), keys, identity);
+}
+
+/** The entry with the one a DM chose of several its article names; the others stay in the article (`linksBeside`) */
+export function chosen(node: WorldNode, { slot, article }: Pick<Extract<WorldHint, { kind: 'choice' }>, 'slot' | 'article'>, target: string): Partial<Pick<WorldNodeInput, 'parentId' | 'ties'>> {
+  if (slot === 'place') return { parentId: target };
+  const { ties = NO_TIES } = node;
+  if (slot === 'above') return { ties: { ...ties, partOf: target } };
+  return { ties: { ...ties, member: ties.member.map((entry) => (entry.id === target && article.payload.rank ? { ...entry, rank: article.payload.rank } : entry)) } };
+}
+
+export async function settleChoice(campaignId: string, hint: Extract<WorldHint, { kind: 'choice' }>, target: string, keys: CampaignKeys, identity: Identity): Promise<void> {
+  await changeEntry(campaignId, hint.node, (now) => chosen(now, hint, target), keys, identity);
+  await putAway(campaignId, 'choice', hint.id, keys, identity);
 }
 
 /** Puts an entry without a place at one, or a person without an organization into one */

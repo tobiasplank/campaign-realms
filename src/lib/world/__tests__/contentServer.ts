@@ -15,7 +15,7 @@ export interface Row {
   closed?: string;
 }
 
-export const server = { rows: [] as unknown[], writes: [] as string[], clock: 0, dm: true, fail: null as null | ((write: string) => unknown) };
+export const server = { rows: [] as unknown[], writes: [] as string[], clock: 0, dm: true, fail: null as null | ((write: string) => unknown), asked: null as null | ((what: string) => void), wrote: null as null | ((row: Row) => void) };
 
 export class RequestError extends Error {
   readonly status: number;
@@ -33,16 +33,23 @@ export const contentClient = (() => {
     if (problem) throw problem;
     server.writes.push(text);
   };
-  const outline = async () => readable().map(({ id, kind, visibility }) => ({ id, kind, visibility, rekeyRequired: false }));
+  const outline = async () => {
+    server.asked?.('outline');
+    return readable().map(({ id, kind, visibility }) => ({ id, kind, visibility, rekeyRequired: false }));
+  };
+  const fetchKinds = async (_campaign: string, kinds: string[]) => {
+    server.asked?.(kinds.join(','));
+    return readable()
+      .filter((row) => kinds.includes(row.kind))
+      .map((row) => ({ ...row, envelope: { keyVersion: 1, revision: row.revision } }))
+      .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+  };
   return {
     ContentRequestError: RequestError,
     fetchContentOutline: outline,
     requestContentOutline: outline,
-    fetchCampaignContent: async (_campaign: string, kinds: string[]) =>
-      readable()
-        .filter((row) => kinds.includes(row.kind))
-        .map((row) => ({ ...row, envelope: { keyVersion: 1, revision: row.revision } }))
-        .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)),
+    fetchCampaignContent: fetchKinds,
+    requestCampaignContent: fetchKinds,
     openCampaignContent: async (kinds: Record<string, (value: unknown) => { ok: boolean; value?: unknown }>, row: Row) => {
       if (row.closed) return { ok: false, reason: row.closed };
       const parsed = kinds[row.kind](row.payload);
@@ -56,6 +63,7 @@ export const contentClient = (() => {
       write(`${input.kind}`);
       const row: Row = { id, kind: input.kind, visibility: input.visibility, revision: (known?.revision ?? 0) + 1, updatedAt: String(++server.clock).padStart(6, '0'), payload: input.payload };
       server.rows = [...list().filter((other) => other.id !== id), row];
+      server.wrote?.(row);
       return { id, revision: row.revision, visibility: row.visibility };
     },
     deleteCampaignContent: async (_campaign: string, id: string) => {

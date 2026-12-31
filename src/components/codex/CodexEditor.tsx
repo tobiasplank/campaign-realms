@@ -25,7 +25,7 @@ import AudiencePicker from './AudiencePicker';
 import { audienceKey, parseAudience, type Audience } from '../../lib/wiki/audience';
 import { saveWikiEditors } from '../../lib/wiki/editors';
 import ConnectionsEditor from './ConnectionsEditor';
-import EntryPlace, { linksChanged, linksShown, usePlaceForm } from './EntryPlace';
+import EntryPlace, { linksChanged, linksShown, standIn, usePlaceForm } from './EntryPlace';
 import GalleryEditor from './GalleryEditor';
 import WriteRights from './WriteRights';
 import EditorHead from '../base/FormHead';
@@ -40,7 +40,8 @@ import WikiTextEditor from './WikiTextEditor';
 import type { WorldGraph } from '../../lib/world';
 import type { WikiArticle } from '../../lib/world/hints';
 import { ChangedMeanwhileError } from '../../lib/world/formBase';
-import { linksToStore, saveArticleEntry } from '../../lib/world/pairs';
+import { saveArticleEntry } from '../../lib/world/pairs';
+import { linksToStore } from '../../lib/world/stored';
 import { articleOf } from '../../lib/world/together';
 import { WikiOriginEditor, takeOverText } from './WikiOrigin';
 import { takenOrigin } from '../../lib/wiki/origin';
@@ -122,7 +123,7 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
   const placing = usePlaceForm(article, world.graph, left, lang, dictionary);
   /** The links that stay in the article itself */
   const linksOf = ({ visibility: readers, payload }: WikiArticle) => {
-    if (placing.place) return linksToStore({ id, visibility: readers, payload }, placing.place, placing.place.graph, (target) => { const item = graph.byId.get(target); return item && reachOf(item); });
+    if (placing.place) return linksToStore({ id, visibility: readers, payload }, standIn(placing.place, payload.type), placing.place.graph, (target) => { const item = graph.byId.get(target); return item && reachOf(item); }, t.entry);
     return payload.links;
   };
   const ownLinks = linksOf(article);
@@ -242,8 +243,8 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
             t={t}
             dictionary={dictionary}
             relationsOnly={placing.applies}
-            links={linksShown(placing, draft.links)}
-            onChange={(links) => update({ links: linksChanged(placing, draft.links, links) })}
+            links={linksShown(placing, draft.type, draft.links)}
+            onChange={(links) => update({ links: linksChanged(placing, draft.type, draft.links, links) })}
             graph={graph} others={others} options={secretView.options} />
         </div>
 

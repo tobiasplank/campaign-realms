@@ -370,7 +370,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
     if (!keys) return;
     try {
       const { deleteEntryAlone, deleteWithArticle } = await pairsFile();
-      if (article === 'none') await deleteWorldNode(props.campaignId, gone);
+      if (article === 'none' && !gone.payload.wikiId) await deleteWorldNode(props.campaignId, gone);
       else await (article === 'goes' ? deleteWithArticle : deleteEntryAlone)(props.campaignId, gone, keys, identity);
       const secret = links?.secrets.get(gone.id);
       if (secret) await saveWorldSecret(props.campaignId, gone.id, NO_PERSON_LINKS, secret, keys, identity).catch(() => undefined);

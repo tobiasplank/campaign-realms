@@ -150,11 +150,12 @@ export default function CodexEntry({ isDm, item, openHref, onBack, secretView, m
   }
   /** What stands in the article itself: everything without an entry, else only what an entry can't name */
   const said = (id: string | undefined, named: readonly ArticleLink[] = []) => id !== undefined && named.every(({ articleId }) => articleId !== id);
-  const places = ancestors(graph, item, 'locatedIn');
-  if (places.length > 0 && said(links.locatedIn, entry?.places)) facts.push({ label: e.locatedIn, value: linksTo(places) });
-  const above = links.partOf && said(links.partOf.id, entry?.above) ? known([links.partOf.id]) : [];
-  if (above.length > 0) facts.push({ label: e.partOf, value: linksTo(above, links.partOf?.rank) });
-  const groups = known((links.memberOf ?? []).filter((id) => said(id, entry?.member)));
+  const own = entry?.beside ?? links;
+  const places = entry ? known(own.locatedIn ? [own.locatedIn] : []) : ancestors(graph, item, 'locatedIn');
+  if (places.length > 0) facts.push({ label: e.locatedIn, value: linksTo(places) });
+  const above = own.partOf && said(own.partOf.id, entry?.above) ? known([own.partOf.id]) : [];
+  if (above.length > 0) facts.push({ label: e.partOf, value: linksTo(above, own.partOf?.rank) });
+  const groups = known(own.memberOf ?? []);
   if (groups.length > 0) facts.push({ label: e.memberOf, value: linksTo(groups) });
   if (payload.aliases) facts.push({ label: e.aliases, value: <dd>{payload.aliases.join(', ')}</dd> });
 

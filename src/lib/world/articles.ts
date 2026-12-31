@@ -38,24 +38,31 @@ interface Said {
   place: string | null;
   partOf: string | null;
   member: Membership[];
+  /** Everything it names for the one place above: the entry has room for one, a DM chooses (`choiceOf`) */
+  above: string[];
   /** A target is to get an entry of its own but has none yet: what is said is not complete */
   waiting: boolean;
 }
 
 /** `entryOf`: the entry of an article; undefined for one without, null where it is still to come */
 function saidBy({ payload: { type, rank, links } }: WikiArticle, entryOf: (articleId: string) => { id: string; type: string } | null | undefined): Said {
-  const said: Said = { place: null, partOf: null, member: [], waiting: false };
+  const said: Said = { place: null, partOf: null, member: [], above: [], waiting: false };
   const target = (id: string | undefined, ...kinds: string[]) => {
     const entry = id ? entryOf(id) : undefined;
     if (entry === null) said.waiting = true;
     return entry && kinds.includes(kindOf(entry.type) ?? '') ? entry : undefined;
   };
   const kind = kindOf(type);
-  said.place = target(links.locatedIn, 'place')?.id ?? (kind === 'place' ? target(links.partOf?.id, 'place')?.id : undefined) ?? null;
-  if (kind === 'place') return said;
+  said.place = target(links.locatedIn, 'place')?.id ?? null;
+  if (kind === 'place') {
+    said.above = [said.place, target(links.partOf?.id, 'place')?.id].filter((id) => id != null);
+    said.place = said.above[0] ?? null;
+    return said;
+  }
   const above = target(links.partOf?.id, 'group');
   const groups = (links.memberOf ?? []).flatMap((id) => target(id, 'group') ?? []);
   if (kind === 'group') {
+    said.above = [...new Set([...(above ? [above.id] : []), ...groups.map(({ id }) => id)])];
     said.partOf = above?.id ?? (groups.length === 1 ? groups[0].id : null);
     return said;
   }
@@ -91,7 +98,7 @@ function merged(node: WorldNode, article: WikiArticle, said: Said): { take: { pa
   const quiet = node.visibility === 'party' && article.visibility !== 'party';
   if (kind === 'place') {
     const { parentId } = node.payload;
-    if (!said.place || said.place === parentId || said.place === node.id) return { take: null, clashes };
+    if (!said.place || (parentId && said.above.includes(parentId)) || said.place === node.id) return { take: null, clashes };
     if (!parentId && !quiet) return { take: { parentId: said.place }, clashes };
     return { take: null, clashes: [{ what: 'place', said: said.place, counts: parentId }] };
   }
@@ -101,7 +108,7 @@ function merged(node: WorldNode, article: WikiArticle, said: Said): { take: { pa
     if (ties.places.length === 0 && !quiet) Object.assign(next, { places: [said.place], seat: kind === 'group' ? said.place : null });
     else clashes.push({ what: 'place', said: said.place, counts: ties.seat ?? ties.places[0] ?? null });
   }
-  if (kind === 'group' && said.partOf && said.partOf !== ties.partOf && said.partOf !== node.id) {
+  if (kind === 'group' && said.partOf && !(ties.partOf && said.above.includes(ties.partOf)) && said.partOf !== node.id) {
     if (!ties.partOf && !quiet) next.partOf = said.partOf;
     else clashes.push({ what: 'above', said: said.partOf, counts: ties.partOf });
   }
@@ -156,6 +163,7 @@ export function planTogether(articles: readonly WikiArticle[], graph: Pick<World
   const own = articles.filter((article) => isWorldType(article.payload.type));
   const ids = new Set(graph.nodes.map((node) => node.id));
   const byId = new Map(own.map((article) => [article.id, article]));
+  const byEntry = new Map(graph.nodes.map((node) => [node.id, node]));
   const asked = new Map<string, WorldNode>();
   const fresh = new Map<string, string>();
   for (const article of own) {
@@ -178,13 +186,21 @@ export function planTogether(articles: readonly WikiArticle[], graph: Pick<World
     const node = graph.byWikiId.get(article.id);
     const id = fresh.get(article.id);
     if (node) {
-      if (!saysLinks(article.payload) || taken.has(article.id)) continue;
-      const said = saidBy(article, entryOf);
-      const { take, clashes } = merged(node, article, said);
-      if (take) plan.fill.push({ node, article, ...take });
-      if (clashes.length > 0) {
-        plan.hints.push({ kind: 'clash', id: article.id, article, node, clashes });
-      } else if (!said.waiting) plan.settled.push(article.id);
+      let after = standOf(node);
+      let clashes: Clash[] = [];
+      if (saysLinks(article.payload) && !taken.has(article.id)) {
+        const said = saidBy(article, entryOf);
+        const { take, clashes: found } = merged(node, article, said);
+        clashes = found;
+        if (take) {
+          plan.fill.push({ node, article, ...take });
+          after = { ...after, ...take };
+        }
+        if (clashes.length > 0) plan.hints.push({ kind: 'clash', id: article.id, article, node, clashes });
+        else if (!said.waiting) plan.settled.push(article.id);
+      }
+      const choice = clashes.length === 0 && !quiet.has(hintKey('choice', article.id)) ? choiceOf(article, after, { byId: byEntry, byWikiId: graph.byWikiId }) : null;
+      if (choice) plan.hints.push({ kind: 'choice', id: article.id, article, node, ...choice });
     } else if (id && isWorldType(type)) {
       const said = saidBy(article, entryOf);
       plan.create.push({
@@ -214,6 +230,85 @@ export function planTogether(articles: readonly WikiArticle[], graph: Pick<World
 }
 
 // ---------------------------------------------------------------------------
+// What an entry can't say
+// ---------------------------------------------------------------------------
+
+/** Where an entry stands, or is to stand after a form */
+export interface Stand {
+  type: string;
+  parentId: string | null;
+  ties: WorldTies;
+}
+
+export const standOf = ({ payload: { type, parentId }, ties = NO_TIES }: WorldNode): Stand => ({ type, parentId, ties });
+
+type Links = Pick<WikiLinks, 'locatedIn' | 'partOf' | 'memberOf'>;
+type Lookup = Pick<WorldGraph, 'byId' | 'byWikiId'>;
+
+/** What stands above, nearest first, without going in circles */
+function wayUp(node: WorldNode | undefined, graph: Pick<WorldGraph, 'byId'>, next: (node: WorldNode) => string | null | undefined): WorldNode[] {
+  const way: WorldNode[] = [];
+  for (let current = node; current && !way.includes(current); current = graph.byId.get(next(current) ?? '')) way.push(current);
+  return way;
+}
+
+/**
+ * Links that stay in an article because its entry has no room for them: to
+ * something without an entry, an organization a place belongs to with the
+ * rank there, a second place or organization above. What the entry has room
+ * for is not among them, also when it says something else by now.
+ */
+export function linksBeside({ payload: { type, links } }: { payload: Pick<WikiArticle['payload'], 'type' | 'links'> }, stand: Stand, graph: Lookup): Links {
+  const { locatedIn, partOf, memberOf = [] } = links;
+  const kind = kindOf(stand.type);
+  const is = (articleId: string, what: string) => kindOf(graph.byWikiId.get(articleId)?.payload.type ?? '') === what;
+  const place = wayUp(graph.byId.get(stand.parentId ?? ''), graph, ({ payload }) => payload.parentId);
+  const group = wayUp(graph.byId.get(stand.ties.partOf ?? ''), graph, (node) => node.ties?.partOf);
+  const above = new Set([...(kind === 'place' ? place : group), ...(kind === kindOf(type) ? [] : place)].map(({ id }) => id));
+  const isAbove = (articleId: string) => above.has(graph.byWikiId.get(articleId)?.id ?? '');
+  const made = (at: string | undefined, over: WikiLinks['partOf'], groups: readonly string[]): Links => ({ ...(at ? { locatedIn: at } : {}), ...(over ? { partOf: over } : {}), ...(groups.length > 0 ? { memberOf: [...new Set(groups)] } : {}) });
+
+  if (kind !== kindOf(type)) {
+    // The entry is of another kind: only what it says anyway needs no second place
+    const { places, member } = stand.ties;
+    const said = (articleId: string) => isAbove(articleId) || [...places, ...member.map(({ id }) => id)].includes(graph.byWikiId.get(articleId)?.id ?? '');
+    return made(locatedIn && !said(locatedIn) ? locatedIn : undefined, partOf && (partOf.rank || !said(partOf.id)) ? partOf : undefined, memberOf.filter((id) => !said(id)));
+  }
+  const at = locatedIn && !is(locatedIn, 'place') ? locatedIn : undefined;
+  if (kind === 'place') {
+    const second = partOf && is(partOf.id, 'place') && isAbove(partOf.id) && !partOf.rank;
+    // Of two places the entry took the other one: the first goes on as what it is part of
+    if (second) return made(at, locatedIn && !at && !isAbove(locatedIn) ? { id: locatedIn } : undefined, memberOf);
+    return made(at, partOf, memberOf);
+  }
+  const over = partOf && (!is(partOf.id, 'group') || (kind === 'group' && partOf.rank)) ? partOf : undefined;
+  if (kind !== 'group') return made(at, over, memberOf.filter((id) => !is(id, 'group')));
+  const isTaken = (id: string) => is(id, 'group') && isAbove(id);
+  const first = partOf && !over && !isAbove(partOf.id) && memberOf.some(isTaken) ? [partOf.id] : [];
+  return made(at, over, [...first, ...memberOf.filter((id) => !isTaken(id))]);
+}
+
+/** Of several things an article names for one line of its entry only a DM knows which one counts; the others stay in the article */
+function choiceOf(article: WikiArticle, stand: Stand, graph: Lookup): Pick<Extract<WorldHint, { kind: 'choice' }>, 'slot' | 'options'> | null {
+  const kind = kindOf(stand.type);
+  if (kind !== kindOf(article.payload.type)) return null;
+  const { rank } = article.payload;
+  const { ties } = stand;
+  if (kind === 'person') {
+    const options = ties.member.filter((entry) => !entry.rank && graph.byId.has(entry.id)).map(({ id }) => id);
+    return rank && ties.member.length > 1 && options.length > 0 && !ties.member.some((entry) => entry.rank === rank) ? { slot: 'rank', options } : null;
+  }
+  const beside = linksBeside(article, stand, graph);
+  const counts = kind === 'place' ? stand.parentId : ties.partOf;
+  const above = wayUp(graph.byId.get(counts ?? ''), graph, (node) => (kind === 'place' ? node.payload.parentId : node.ties?.partOf));
+  const named = (kind === 'place' ? [beside.partOf?.id] : (beside.memberOf ?? [])).flatMap((id) => {
+    const node = graph.byWikiId.get(id ?? '');
+    return node && kindOf(node.payload.type) === kind && !above.includes(node) ? [node.id] : [];
+  });
+  return named.length > 0 ? { slot: kind === 'place' ? 'place' : 'above', options: [...(counts ? [counts] : []), ...named] } : null;
+}
+
+// ---------------------------------------------------------------------------
 // From the entry to the article
 // ---------------------------------------------------------------------------
 
@@ -234,43 +329,41 @@ export interface ArticleConnections {
   /** The organizations above, nearest first */
   above: ArticleLink[];
   member: ArticleLink[];
+  /** What the article says itself, because its entry can't */
+  beside: Links;
 }
 
-/** What stands above, nearest first, without going in circles */
-function wayUp(node: WorldNode | undefined, graph: Pick<WorldGraph, 'byId'>, next: (node: WorldNode) => string | null | undefined): WorldNode[] {
-  const way: WorldNode[] = [];
-  for (let current = node; current && !way.includes(current); current = graph.byId.get(next(current) ?? '')) way.push(current);
-  return way;
+/** Marks what only DM roles know: a link to something kept for them (`isHidden` says it of the nearest), and everything that is only reached over it */
+function marked(way: readonly WorldNode[], isHidden: (entry: WorldNode) => boolean, link: (entry: WorldNode, gmOnly: boolean) => ArticleLink): ArticleLink[] {
+  const from = way.findIndex((entry, index) => entry.visibility === 'gm' || (index === 0 && isHidden(entry)));
+  return way.map((entry, index) => link(entry, from >= 0 && index >= from));
 }
 
-/** Where the entry of an article belongs, for everything the reader can open */
-export function connectionsOf(node: WorldNode, graph: Pick<WorldGraph, 'byId'>, isArticle: (id: string) => boolean): ArticleConnections {
-  const link = (entry: WorldNode, more: Partial<ArticleLink> = {}): ArticleLink => ({ id: entry.id, title: entry.payload.title, articleId: entry.payload.wikiId && isArticle(entry.payload.wikiId) ? entry.payload.wikiId : null, ...more });
+/** Where the entry of an article belongs, for everything the reader can open. `known`: articles its readers know of although the entry is for DM roles only; without it they read the entry */
+export function connectionsOf(node: WorldNode, graph: Pick<WorldGraph, 'byId'>, isArticle: (id: string) => boolean, known: ReadonlySet<string> | null = null): Omit<ArticleConnections, 'beside'> {
+  const link = (entry: WorldNode, gmOnly: boolean, rank?: string): ArticleLink => {
+    const { title, wikiId } = entry.payload;
+    return { id: entry.id, title, articleId: wikiId && isArticle(wikiId) ? wikiId : null, ...(rank ? { rank } : {}), ...(gmOnly ? { gmOnly: true } : {}) };
+  };
+  const isHidden = (entry: WorldNode) => entry.visibility === 'gm' || (known !== null && !known.has(entry.payload.wikiId ?? ''));
   const { ties = NO_TIES } = node;
   const isPlace = matchesKind(node.payload.type, 'place');
-  const known = [...new Set([...(ties.seat ? [ties.seat] : []), ...ties.places])].flatMap((id) => graph.byId.get(id) ?? []);
-  const place = isPlace ? graph.byId.get(node.payload.parentId ?? '') : known[0];
+  const at = [...new Set([...(ties.seat ? [ties.seat] : []), ...ties.places])].flatMap((id) => graph.byId.get(id) ?? []);
+  const place = isPlace ? graph.byId.get(node.payload.parentId ?? '') : at[0];
   const above = matchesKind(node.payload.type, 'group') ? graph.byId.get(ties.partOf ?? '') : undefined;
   return {
-    places: wayUp(place, graph, ({ payload }) => payload.parentId).filter((entry) => entry !== node && matchesKind(entry.payload.type, 'place')).map((entry) => link(entry)),
-    morePlaces: Math.max(0, known.length - 1),
-    above: wayUp(above, graph, (entry) => entry.ties?.partOf).filter((entry) => entry !== node).map((entry) => link(entry)),
+    places: marked(wayUp(place, graph, ({ payload }) => payload.parentId).filter((entry) => entry !== node && matchesKind(entry.payload.type, 'place')), isHidden, link),
+    morePlaces: Math.max(0, at.length - 1),
+    above: marked(wayUp(above, graph, (entry) => entry.ties?.partOf).filter((entry) => entry !== node), isHidden, link),
     member: ties.member.flatMap(({ id, rank, secret }) => {
       const group = graph.byId.get(id);
-      return group ? [link(group, { ...(rank ? { rank } : {}), ...(secret || group.visibility === 'gm' ? { gmOnly: true } : {}) })] : [];
+      return group ? [link(group, Boolean(secret) || isHidden(group), rank)] : [];
     }),
   };
 }
 
-/** Links of an article to something that has no entry and can have none (a person lost in a story): they stay in the article */
-export function linksBeside(article: { payload: Pick<WikiArticle['payload'], 'links'> }, hasEntry: (articleId: string) => boolean): Pick<WikiLinks, 'locatedIn' | 'partOf' | 'memberOf'> {
-  const { locatedIn, partOf, memberOf = [] } = article.payload.links;
-  const beside = memberOf.filter((id) => !hasEntry(id));
-  return { ...(locatedIn && !hasEntry(locatedIn) ? { locatedIn } : {}), ...(partOf && !hasEntry(partOf.id) ? { partOf } : {}), ...(beside.length > 0 ? { memberOf: beside } : {}) };
-}
-
 /** The three links in ids of articles, as trees and lists of the wiki read them: past entries without an article to the next one that has one */
-export function linksOfConnections({ places, above, member }: ArticleConnections): Pick<WikiLinks, 'locatedIn' | 'partOf' | 'memberOf'> {
+export function linksOfConnections({ places, above, member }: Pick<ArticleConnections, 'places' | 'above' | 'member'>): Links {
   const place = places.find(({ articleId }) => articleId)?.articleId;
   const group = above.find(({ articleId }) => articleId)?.articleId;
   const groups = [...new Set(member.flatMap(({ articleId }) => articleId ?? []))];
@@ -278,18 +371,22 @@ export function linksOfConnections({ places, above, member }: ArticleConnections
 }
 
 /** Articles with the links of their entries, and what each entry says; an article without an entry its reader can open keeps its own links */
-export function withEntries<T extends { id: string; payload: WikiArticle['payload'] }>(items: readonly T[], graph: Pick<WorldGraph, 'byId' | 'byWikiId'>): { items: T[]; entries: Map<string, ArticleConnections> } {
+export function withEntries<T extends { id: string; visibility: string; payload: WikiArticle['payload'] }>(items: readonly T[], graph: Lookup): { items: T[]; entries: Map<string, ArticleConnections> } {
   const known = new Set(items.map(({ id }) => id));
   const entries = new Map<string, ArticleConnections>();
   const shown = items.map((item) => {
     const node = graph.byWikiId.get(item.id);
     if (!node || !isWorldType(item.payload.type)) return item;
-    const connections = connectionsOf(node, graph, (id) => known.has(id));
-    entries.set(item.id, connections);
+    const { locatedIn, partOf, memberOf: named = [], relations } = item.payload.links;
+    // Some players read the article, only DM roles its entry: they know what the article itself says
+    const says = node.visibility === 'gm' && item.visibility !== 'gm' ? new Set([locatedIn, partOf?.id, ...named].filter((id) => id !== undefined)) : null;
+    const connections = connectionsOf(node, graph, (id) => known.has(id), says);
+    const beside = linksBeside(item, standOf(node), graph);
+    // The rank of one organization in the other stands only in the article
+    const above = connections.above.map((link) => (beside.partOf?.rank && link.articleId === beside.partOf.id ? { ...link, rank: beside.partOf.rank } : link));
+    entries.set(item.id, { ...connections, above, beside });
     const own = linksOfConnections(connections);
-    const beside = linksBeside(item, (id) => graph.byWikiId.has(id));
     const memberOf = [...new Set([...(own.memberOf ?? []), ...(beside.memberOf ?? [])])];
-    const { relations } = item.payload.links;
     return { ...item, payload: { ...item.payload, links: { ...(relations ? { relations } : {}), ...beside, ...own, ...(memberOf.length > 0 ? { memberOf } : {}) } } };
   });
   return { items: shown, entries };

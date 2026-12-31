@@ -4,6 +4,8 @@
  * decide. Used by both pages; everything it needs loads when it runs.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/codex';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
 import { useRealtime } from '../../lib/realtime/useRealtime';
@@ -20,7 +22,7 @@ export interface TogetherData {
 }
 
 /** `onChanged`: something was stored, so what the page shows is old */
-export function useTogether(campaignId: string, keys: CampaignKeys | null, identity: Identity, lang: string, enabled: boolean, onChanged: () => Promise<void>): TogetherData {
+export function useTogether(campaignId: string, keys: CampaignKeys | null, identity: Identity, lang: Locale, enabled: boolean, onChanged: () => Promise<void>): TogetherData {
   const [look, setLook] = useState<TogetherLook | null>(null);
   const changed = useRef(onChanged);
   useEffect(() => {
@@ -36,7 +38,7 @@ export function useTogether(campaignId: string, keys: CampaignKeys | null, ident
           const { bringTogether, lookTogether } = await import('../../lib/world/together');
           // What is just being saved goes first, and the automat of the page waits for this
           await ownWritesDone();
-          const next = write ? await ownWrite(() => bringTogether(campaignId, keys, identity, lang)) : await lookTogether(campaignId, keys, identity, lang);
+          const next = write ? await ownWrite(() => bringTogether(campaignId, keys, identity, lang, getTranslations(lang).codex.entry)) : await lookTogether(campaignId, keys, identity, lang);
           setLook(next);
           if (next && 'changed' in next && next.changed) await changed.current();
         } catch (err) {
