@@ -82,7 +82,7 @@ interface OpenMapPageProps extends MapsAppProps {
   /** Uploads the map of a place */
   onAdd: (placeId: string) => void;
   /** The drawing the map was made from, for DM roles */
-  drawing: { open: () => void; remove: () => Promise<void> } | null;
+  drawing: { open: () => void; remove: (() => Promise<void>) | undefined } | null;
   /** Waits until it is certain whether there is one; false: that can't be told now */
   knowsDrawing: () => Promise<boolean>;
 }

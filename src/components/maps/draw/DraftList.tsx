@@ -19,11 +19,13 @@ interface DraftListProps {
   query: string;
   /** Stands here when the search finds neither a map nor a draft */
   none: ReactNode;
+  /** The key of the DM roles is missing: nothing opens, and what can't be read may be fine, so it can't be deleted */
+  keyless: boolean;
   onOpen: (id: string) => void;
   onDeleted: () => void;
 }
 
-export default function DraftList({ lang, campaignId, drafts, query, none, onOpen, onDeleted }: DraftListProps) {
+export default function DraftList({ lang, campaignId, drafts, query, none, keyless, onOpen, onDeleted }: DraftListProps) {
   const { drafts: t, setUp } = getTranslations(lang).mapDrawing;
   const { ask, bar } = useConfirmation(setUp.cancel);
   const remove = async (id: string, title: string) => {
@@ -36,7 +38,8 @@ export default function DraftList({ lang, campaignId, drafts, query, none, onOpe
     }
     onDeleted();
   };
-  const found = drafts.filter(({ title }) => hasWords(title ?? t.unread, query, lang));
+  const unread = keyless ? t.keyless : t.unread;
+  const found = drafts.filter(({ title }) => hasWords(title ?? unread, query, lang));
   if (found.length === 0) return none;
   return (
     <section className="space-y-3">
@@ -46,7 +49,7 @@ export default function DraftList({ lang, campaignId, drafts, query, none, onOpe
       </div>
       <ul className="realm-surface realm-list-rule max-w-3xl px-4">
         {found.map(({ id, title }) => {
-          const name = title ?? t.unread;
+          const name = title ?? unread;
           return (
             <li key={id} className="space-y-2 py-2">
               <div className="flex items-center gap-1">
@@ -55,7 +58,7 @@ export default function DraftList({ lang, campaignId, drafts, query, none, onOpe
                   <span className="min-w-0 flex-1 wrap-anywhere font-semibold text-fg">{name}</span>
                   {title !== null && <span className="shrink-0 font-semibold text-accent">{t.goOn}</span>}
                 </button>
-                <ActionMenu label={formatMessage(t.menu, { title: name })} items={[{ id: 'remove', label: t.remove, icon: 'trash', tone: 'danger', onSelect: () => ask({ key: id, text: formatMessage(t.removeText, { title: name }), label: t.removeConfirm, run: () => remove(id, name) }) }]} />
+                {!(keyless && title === null) && <ActionMenu label={formatMessage(t.menu, { title: name })} items={[{ id: 'remove', label: t.remove, icon: 'trash', tone: 'danger', onSelect: () => ask({ key: id, text: formatMessage(t.removeText, { title: name }), label: t.removeConfirm, run: () => remove(id, name) }) }]} />}
               </div>
               {bar(id)}
             </li>

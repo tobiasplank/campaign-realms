@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "planning": "patch",
+    "maps": "patch",
+    "realtime": "patch"
+  },
+  "summary": "Live connections of planning and drawing follow a changed role right away and stay open while the database is silent for a moment"
+}

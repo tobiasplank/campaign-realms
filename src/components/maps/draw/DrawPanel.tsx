@@ -1,5 +1,4 @@
 /** What the chosen tool or the picked part can be set to (plan 20261224_plan_map_drawing.md, step 6). */
-import { useEffect, useState } from 'react';
 import Button from '../../base/Button';
 import SegmentedControl from '../../base/SegmentedControl';
 import TextField from '../../base/TextField';
@@ -19,6 +18,7 @@ import Slider from './Slider';
 import Swatches from './Swatches';
 import Switches from './Switches';
 import type { DrawingInHand } from './useDrawing';
+import { useTypedText } from './useTypedText';
 
 const GROUNDS = materialsFor('ground');
 const FLOORS = materialsFor('floor');
@@ -40,7 +40,7 @@ interface DrawPanelProps {
   picked: Picked | null;
   onRemove: () => void;
   onChange: (part: DrawingPart) => void;
-  /** A text is typed that `onChange` doesn't know yet */
+  /** A text is typed that `onChange` doesn't know yet; called with every key */
   onTyping: (typing: boolean) => void;
   onHide: (of: string, on: boolean) => void;
   onCopy: () => void;
@@ -263,19 +263,11 @@ function OpeningFields({ hint, secretLabel, secret, onHide, remove, onRemove, ch
 
 function RoomFields({ lang, part, onChange, onTyping, onHide, onRemove }: Pick<DrawPanelProps, 'lang' | 'onChange' | 'onTyping' | 'onHide' | 'onRemove'> & { part: RoomPart }) {
   const t = getTranslations(lang).mapDrawing;
-  const [name, setName] = useState(part.name);
-  useEffect(() => setName(part.name), [part.name]);
-  // One step for undo, not one for every letter
-  const typed = name.trim() !== part.name;
-  const store = () => typed && onChange({ ...part, name });
-  useEffect(() => {
-    onTyping(typed);
-    return () => onTyping(false);
-  }, [typed, onTyping]);
+  const name = useTypedText(part.name, () => true, (next) => onChange({ ...part, name: next }), onTyping);
   return (
     <OpeningFields hint={t.panel.secretRoom} secretLabel={t.panel.secret} secret={part.secret ?? false} onHide={(on) => onHide(part.id, on)} remove={t.panel.remove} onRemove={onRemove}>
-      <div onBlur={store} onKeyDown={(event) => event.key === 'Enter' && store()} role="presentation">
-        <TextField label={t.panel.name} value={name} maxLength={DRAWING_LIMITS.name} onChange={setName} />
+      <div {...name.leave} role="presentation">
+        <TextField label={t.panel.name} value={name.value} maxLength={DRAWING_LIMITS.name} onChange={name.onChange} />
       </div>
       <Swatches lang={lang} label={t.panel.walls} choices={WALLS} value={part.wall} onChange={(wall) => onChange({ ...part, wall })} />
       <Swatches lang={lang} label={t.panel.floor} choices={FLOORS} value={part.floor} onChange={(floor) => onChange({ ...part, floor })} />
