@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { resolveBuild } from '../choices.ts';
 import { deriveCharacterSheet } from '../derive.ts';
-import { changedAtRest, draftPicks, filledPicks, picksAtRest, picksToKeep, restChanges, restOverride, restSwapSlots, speciesCantripId, withRestChoices } from '../restChoices.ts';
+import { buildAtTable, changedAtRest, draftPicks, filledPicks, picksAtRest, picksToKeep, restChanges, restOverride, restSwapSlots, speciesCantripId, withRestChoices } from '../restChoices.ts';
 import { makeBuild, ref, srd } from './fixtures.ts';
 
 const spell = (slug: string) => ref('spell', slug);
@@ -100,6 +100,68 @@ describe('withRestChoices', () => {
     const override = { 'class.spells': [...four.slice(0, 3), spell('guiding-bolt')] };
     const leveled = makeBuild({ level: 2, class: ref('class', 'cleric'), abilities, choices: { 'class.spells': [...four, spell('healing-word')] } });
     expect(withRestChoices(leveled, override, srd).choices['class.spells']).toEqual([...override['class.spells'], spell('healing-word')]);
+  });
+
+  describe('with what the sheet said when they were chosen', () => {
+    const id = 'class.spells';
+    const names = (...slugs: string[]) => slugs.map(spell);
+    /** Level 1 has four places, level 2 five */
+    const sheetOf = (picks: string[], level = 1) => makeBuild({ level, class: ref('class', 'cleric'), abilities, choices: { [id]: picks } });
+    const four = names('bless', 'cure-wounds', 'command', 'sanctuary');
+    const table = names('bless', 'cure-wounds', 'command', 'guiding-bolt');
+    const shown = (own: string[], base: string[] | null = four, { level = 1, chosen = table, noted = 5, sheet = 6 } = {}) =>
+      withRestChoices(sheetOf(own, level), { [id]: chosen }, srd, base ? { [id]: { picks: base, sheet: noted } } : undefined, sheet).choices[id];
+
+    it('keeps the choice of the table while the sheet stays as it was', () => {
+      expect(shown(four)).toEqual(table);
+    });
+
+    it('lets a later edit win, spell by spell', () => {
+      // Command by Healing Word on the sheet: that one changes, the choice of the table stays
+      expect(shown(names('bless', 'cure-wounds', 'healing-word', 'sanctuary'))).toEqual(names('bless', 'cure-wounds', 'guiding-bolt', 'healing-word'));
+      // Sanctuary, which gave way at the table, by Healing Word: no place is left, so the choice of the table yields
+      expect(shown(names('bless', 'cure-wounds', 'command', 'healing-word'))).toEqual(names('bless', 'cure-wounds', 'command', 'healing-word'));
+      expect(shown(names('bless', 'cure-wounds', 'command'))).toEqual(table);
+      expect(shown(names('cure-wounds', 'command', 'sanctuary'))).toEqual(names('cure-wounds', 'command', 'guiding-bolt'));
+    });
+
+    it('takes in what a new level brings, and brings nothing back that was replaced', () => {
+      expect(shown([...four, spell('healing-word')], four, { level: 2 })).toEqual([...table, spell('healing-word')]);
+      // The new level brings what the table had already: the place stays free, Sanctuary stays away
+      expect(shown([...four, spell('guiding-bolt')], four, { level: 2 })).toEqual(table);
+      // A place filled at the table
+      const three = four.slice(0, 3);
+      expect(shown([...three, spell('sanctuary')], three, { level: 2, chosen: [...three, spell('guiding-bolt')] })).toEqual([...three, spell('guiding-bolt'), spell('sanctuary')]);
+    });
+
+    it('takes no edit back on a page that still has an older sheet', () => {
+      expect(shown(names('bless', 'cure-wounds', 'command', 'healing-word'), four, { noted: 7 })).toEqual(table);
+    });
+
+    it('says nothing about edits without knowing what the sheet said', () => {
+      expect(shown(names('bless', 'cure-wounds', 'command', 'healing-word'), null)).toEqual(table);
+    });
+
+    it('frees the place of a spell that is always prepared now, also of one chosen at the table', () => {
+      // Life Domain at level 3 always prepares Bless and Cure Wounds
+      const life = makeBuild({ level: 3, class: ref('class', 'cleric'), abilities, choices: { 'class.subclass': [ref('subclass', 'life-domain')], [id]: four } });
+      const effective = withRestChoices(life, { [id]: table }, srd, { [id]: { picks: four, sheet: 5 } }, 6);
+      expect(resolveBuild(effective, srd).picks.get(id)).toEqual(names('command', 'guiding-bolt'));
+      const swap = restSwapSlots(resolveBuild(life, srd), srd).find(({ slot }) => slot.id === id)!;
+      expect(swap).toMatchObject({ picks: names('command', 'sanctuary'), stored: four });
+      expect(swap.slot.options).not.toContain(spell('bless'));
+      expect(swap.slot.count).toBe(6);
+    });
+
+    it('starts a level up from the choices at the table', () => {
+      const chosen = { [id]: table, [speciesCantripId('elven-lineage')]: [spell('fire-bolt')] };
+      const bases = { [id]: { picks: four, sheet: 5 } };
+      expect(buildAtTable(sheetOf(four), { restChoices: chosen, restBase: bases }, srd, 5).choices).toEqual({ [id]: table });
+      expect(buildAtTable(sheetOf(four), {}, srd, 5)).toEqual(sheetOf(four));
+      // What the level up stores and what was chosen at the table come to the same
+      const stored = [...table, spell('healing-word')];
+      expect(shown(stored, four, { level: 2 })).toEqual(expect.arrayContaining(stored));
+    });
   });
 
   it('returns the build itself without overrides', () => {

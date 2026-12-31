@@ -39,7 +39,7 @@ export type PlayPatch = Partial<Record<keyof CharacterPlayState, unknown>>;
  * that changed (audit WP-17), so a DM change never overwrites what the owner
  * changed meanwhile in another entry of the same map.
  */
-export const PLAY_MAP_KEYS = ['spentHitDice', 'spentUses', 'companions', 'restChoices', 'wear', 'repairs', 'equipped', 'packs', 'liquids', 'stowedFuel', 'doses'] as const;
+export const PLAY_MAP_KEYS = ['spentHitDice', 'spentUses', 'companions', 'restChoices', 'restBase', 'wear', 'repairs', 'equipped', 'packs', 'liquids', 'stowedFuel', 'doses'] as const;
 type PlayMapKey = (typeof PLAY_MAP_KEYS)[number];
 /** Maps whose emptiness means something (nothing spent, every slot cleared); the others go when empty */
 const KEEP_EMPTY: readonly PlayMapKey[] = ['spentHitDice', 'spentUses', 'equipped'];
@@ -100,8 +100,8 @@ export function playPatch(before: CharacterPlayState, after: CharacterPlayState)
     // Says on which maximum the damage was counted, so it goes along with that and is no change of its own
     if (key === 'trackers') continue;
     // No choices are the same as an empty map of them: the first change is one entry, too
-    const was: unknown = before[key] ?? (key === 'restChoices' ? {} : undefined);
-    const now: unknown = after[key] ?? (key === 'restChoices' ? {} : undefined);
+    const was: unknown = before[key] ?? (key === 'restChoices' || key === 'restBase' ? {} : undefined);
+    const now: unknown = after[key] ?? (key === 'restChoices' || key === 'restBase' ? {} : undefined);
     if (same(was, now)) continue;
     if (isMapKey(key) && isMap(was) && isMap(now)) {
       const entries: Record<string, unknown> = {};

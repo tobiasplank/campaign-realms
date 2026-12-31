@@ -40,6 +40,8 @@ describe('the refusal', () => {
     for (const method of ['GET', 'HEAD', 'OPTIONS']) expect(refusesClient(method, '/api/campaigns/x/journal', '0.30.0-alpha', since31)).toBe(false);
     expect(refusesClient('POST', '/api/campaigns/x/journal', '0.31.1-alpha', since31)).toBe(false);
     expect(refusesClient('POST', '/campaigns/x', null, since31)).toBe(false);
+    // Also where characters are stored: a page that can't read a new play state never writes over it
+    for (const [method, path] of [['PUT', '/api/characters/x/sections/state'], ['POST', '/api/characters/x/play-requests']]) expect(refusesClient(method, path, '0.30.0-alpha', since31)).toBe(true);
   });
 
   it('leaves signing in and out and reports open', () => {

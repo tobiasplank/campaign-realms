@@ -226,11 +226,11 @@ describe('alignment, details, proficiencies, uses and the lineage cantrip (plan 
   it('replaces the High Elf cantrip outside the proposal', () => {
     const elf = { ...build, species: ref('species', 'elf'), choices: { ...build.choices, 'species.option.elven-lineage': ['high-elf'] } };
     const id = 'species.option.elven-lineage.cantrip';
-    const { steps, others } = planRestChoices(elf, undefined, srd, { [id]: ['Fire Bolt'], 'class.skills': ['history'] }, labels);
+    const { steps, others } = planRestChoices(elf, null, srd, { [id]: ['Fire Bolt'], 'class.skills': ['history'] }, labels);
     expect(others).toEqual({ 'class.skills': ['history'] });
     expect(steps).toMatchObject([{ before: [ref('spell', 'prestidigitation')], after: [ref('spell', 'fire-bolt')], override: [ref('spell', 'fire-bolt')] }]);
-    expect(planRestChoices(elf, { [id]: [ref('spell', 'fire-bolt')] }, srd, { [id]: [] }, labels).steps).toMatchObject([{ after: [ref('spell', 'prestidigitation')], override: null }]);
-    expect(() => planRestChoices(elf, undefined, srd, { [id]: ['Vicious Mockery'] }, labels)).toThrow(/"classes"/);
-    expect(() => planRestChoices(build, undefined, srd, { [id]: ['Fire Bolt'] }, labels)).toThrow(/second call/);
+    expect(planRestChoices(elf, { restChoices: { [id]: [ref('spell', 'fire-bolt')] } }, srd, { [id]: [] }, labels).steps).toMatchObject([{ after: [ref('spell', 'prestidigitation')], override: null }]);
+    expect(() => planRestChoices(elf, null, srd, { [id]: ['Vicious Mockery'] }, labels)).toThrow(/"classes"/);
+    expect(() => planRestChoices(build, null, srd, { [id]: ['Fire Bolt'] }, labels)).toThrow(/second call/);
   });
 });

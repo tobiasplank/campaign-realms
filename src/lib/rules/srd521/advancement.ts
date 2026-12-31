@@ -202,8 +202,10 @@ export function levelUpSwapSlots(before: ResolvedBuild, after: ResolvedBuild, cl
   for (const slot of after.slots) {
     const group = rules.get(slot.id);
     if (group === undefined || !slot.options) continue;
-    const picks = before.picks.get(slot.id) ?? [];
-    if (picks.length > 0) result.push({ slot, picks: [...new Set(picks)], group });
+    // What the class always prepares from this level on takes no place any more: neither to replace nor to learn
+    const placeless = after.placeless.get(slot.id)?.spells;
+    const picks = [...new Set(before.picks.get(slot.id) ?? [])].filter((value) => !placeless?.has(value));
+    if (picks.length > 0) result.push({ slot: placeless ? { ...slot, options: slot.options.filter((value) => !placeless.has(value)) } : slot, picks, group });
   }
   return result;
 }

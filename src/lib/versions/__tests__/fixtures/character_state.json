@@ -297,5 +297,23 @@
       "inspiration": false,
       "groupRest": {"id": "0b7a4c1e-52d8-4e6f-9a3b-71c5d2e8f604", "at": 1798621200000}
     }
+  },
+  {
+    "name": "spells changed at a rest, with what the sheet said then",
+    "value": {
+      "version": 1,
+      "damage": 0,
+      "tempHp": 0,
+      "tempMax": 0,
+      "deathSaves": {"successes": 0, "failures": 0},
+      "spentSlots": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "spentPact": 0,
+      "spentHitDice": {},
+      "spentUses": {},
+      "inspiration": false,
+      "restChoices": {"class.spells": ["srd:spell:bless", "srd:spell:command"], "class.feature.weapon-mastery.weapons": ["srd:item:mace"]},
+      "restBase": {"class.spells": {"picks": ["srd:spell:bless", "srd:spell:cure-wounds"], "sheet": 7}, "class.feature.weapon-mastery.weapons": {"picks": []}},
+      "restWindow": {"rest": "long", "before": {"class.spells": ["srd:spell:bless", "srd:spell:aid"]}, "base": {"class.spells": {"picks": ["srd:spell:bless", "srd:spell:cure-wounds"], "sheet": 7}}}
+    }
   }
 ]

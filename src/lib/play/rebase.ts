@@ -143,6 +143,11 @@ export function rebasePlayState(base: CharacterPlayState, mine: CharacterPlaySta
     if (done.has(key) || !entries) continue;
     if (key in other.patch) return null;
     const changed = theirEntries[key] ?? {};
+    // What the sheet said goes along with the choice it was noted for, and says nothing against one
+    if (key === 'restBase') {
+      merge[key] = Object.fromEntries(Object.entries(entries).filter(([slot]) => !(slot in changed) || slot in (ours.merge.restChoices ?? {})));
+      continue;
+    }
     if (Object.entries(entries).some(([entry, value]) => entry in changed && !agree(key, changed[entry], value))) return null;
     merge[key] = entries;
   }

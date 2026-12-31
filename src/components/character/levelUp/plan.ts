@@ -5,6 +5,7 @@
  */
 import { arr, int, obj, parseWire, record, str, type Parser } from '../../../lib/api/wire';
 import type { CharacterRecord } from '../../../lib/characters/wire';
+import type { TableChoices } from '../../../lib/rules/srd521/restChoices';
 import { applyLevelUp, changesBetween, levelUpSwapSlots, type LevelUpChanges, type LevelUpHitPoints, type LevelUpPlan, type LevelUpSwap, type LevelUpSwapSlot } from '../../../lib/rules/srd521/advancement';
 import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
@@ -26,7 +27,8 @@ export interface LevelInfo {
   changes: LevelUpChanges;
 }
 
-export const storageKey = (character: CharacterRecord, revision: number) => `realm-level-plan:${character.id}:${revision}`;
+/** `table`: choices that count at the table instead of the sheet's; a plan made on others is no longer right */
+export const storageKey = (character: CharacterRecord, revision: number, table: TableChoices['restChoices']) => `realm-level-plan:${character.id}:${revision}${table ? `:${JSON.stringify(Object.entries(table).sort())}` : ''}`;
 
 const hitPointChoice: Parser<LevelUpHitPoints> = (value, path) => (value === null || value === 'fixed' ? value : int(value, path));
 

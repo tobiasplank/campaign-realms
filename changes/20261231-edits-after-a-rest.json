@@ -1,0 +1,7 @@
+{
+  "parts": { "character-sheet": "major", "rules-engine": "patch", "encounters": "patch", "character-wizard": "patch", "assistant": "patch" },
+  "summary": "Edits of prepared spells count after a rest too, always prepared spells take no place, and a level up starts from the choices at the table",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "An older release can not read a play state that notes what the sheet said when a choice was made at a rest"
+}

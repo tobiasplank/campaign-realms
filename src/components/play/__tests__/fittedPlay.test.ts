@@ -6,9 +6,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CharacterApiError, type SectionHandle } from '../../../lib/characters/client';
 import { catchUp } from '../../../lib/play/rebase';
-import { applyDamage, currentHp, emptyPlayState, heal, openedPlayState, parsePlayState, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
+import type { CharacterBuild } from '../../../lib/rules/srd521/types';
+import { makeBuild, ref, srd } from '../../../lib/rules/srd521/__tests__/fixtures';
+import { applyDamage, currentHp, emptyPlayState, heal, openedPlayState, parsePlayState, setRestChoice, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
 import { fakeDocument } from './fakeReact';
 import { useFittedPlay } from '../useFittedPlay';
+import { useSettledChoices } from '../useSettledChoices';
 import { usePlayState, type PlayStateStore } from '../usePlayState';
 
 type Page = ReturnType<(typeof import('./fakeReact'))['fakePage']>;
@@ -33,16 +36,20 @@ interface Device {
   asleep: boolean;
   play: PlayStateStore;
   shown: ReturnType<typeof useFittedPlay>;
+  /** The build of the sheet the device has, where the test looks at choices */
+  build: CharacterBuild | null;
   /** The next save arrives, its answer does not */
   deaf: boolean;
 }
 let devices: Device[] = [];
 const conflict = vi.fn();
+/** Whether the pages are the owner's */
+let owner = true;
 
 const load = () => ({ value: parsePlayState(structuredClone(stored.value))!, revision: stored.revision });
 const open = (index: number, limits: PlayLimits) => {
   react.pages[index].reset();
-  devices[index] = { limits, opened: load(), page: fakeDocument(), asleep: false, deaf: false } as Device;
+  devices[index] = { limits, opened: load(), page: fakeDocument(), asleep: false, deaf: false, build: null } as Device;
   draw(index);
 };
 const draw = (index: number) => {
@@ -69,6 +76,7 @@ const draw = (index: number) => {
       },
     });
     device.shown = useFittedPlay(device.play, device.limits, device.opened.value, true);
+    useSettledChoices(device.play, device.build, srd, device.limits.sheet, owner);
   });
 };
 const wait = async (ms: number) => {
@@ -105,6 +113,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const page of react.pages) page.reset();
   devices = [];
+  owner = true;
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -232,5 +241,96 @@ describe('a DM role lowers the maximum while the sheet is open on two devices', 
     expect(reads(PC)).toEqual([3, 8]);
     await wait(3000);
     expect(stored.revision).toBe(3);
+  });
+});
+
+describe('the sheet is edited after a choice at the table', () => {
+  const id = 'class.spells';
+  const names = (...slugs: string[]) => slugs.map((slug) => ref('spell', slug));
+  const cleric = (...slugs: string[]) => makeBuild({ level: 1, class: ref('class', 'cleric'), abilities: { method: 'standard-array', base: { str: 8, dex: 14, con: 13, int: 15, wis: 12, cha: 10 } }, choices: { [id]: names(...slugs) } });
+  const old = cleric('bless', 'cure-wounds', 'command', 'sanctuary');
+  const edited = cleric('bless', 'cure-wounds', 'healing-word', 'sanctuary');
+  const table = names('bless', 'cure-wounds', 'command', 'guiding-bolt');
+  const both = names('bless', 'cure-wounds', 'guiding-bolt', 'healing-word');
+  const trackers = { maxHp: 19, sheet: 5 };
+  /** As an older release stored it: nobody noted what the sheet said */
+  const before = { ...emptyPlayState(), restChoices: { [id]: table }, trackers };
+  const has = (index: number, build: CharacterBuild, revision: number) => {
+    devices[index].build = build;
+    takesSheet(index, sheet(revision, 19));
+  };
+  const starts = (value: object) => {
+    stored = { value, revision: 3 };
+    open(PC, sheet(5, 19));
+    open(PHONE, sheet(5, 19));
+  };
+
+  it('notes once what the sheet says, on whichever page, and never again', async () => {
+    starts(before);
+    has(PC, old, 5);
+    has(PHONE, old, 5);
+    await wait(10_000);
+    expect(stored.revision).toBe(4);
+    expect(load().value.restBase).toEqual({ [id]: { picks: old.choices[id], sheet: 5 } });
+    open(PC, sheet(5, 19));
+    has(PC, old, 5);
+    await wait(5000);
+    expect(stored.revision).toBe(4);
+    expect(conflict).not.toHaveBeenCalled();
+  });
+
+  it('takes the edit over once, and a page with the older sheet does not undo it', async () => {
+    starts(setRestChoice({ ...emptyPlayState(), trackers }, id, table, { picks: old.choices[id], sheet: 5 }));
+    has(PC, edited, 6);
+    has(PHONE, old, 5);
+    await wait(5000);
+    expect(load().value).toMatchObject({ restChoices: { [id]: both }, restBase: { [id]: { picks: edited.choices[id], sheet: 6 } } });
+    const { revision } = stored;
+    // The phone hears of it, still with its sheet, and gets the new one later
+    devices[PHONE].asleep = true;
+    await wait(31_000);
+    wakes(PHONE);
+    await wait(5000);
+    expect(devices[PHONE].play.state.restBase?.[id].sheet).toBe(6);
+    devices[PHONE].play.update((now) => applyDamage(now, devices[PHONE].shown.limits, 3));
+    await wait(5000);
+    has(PHONE, edited, 6);
+    await wait(10_000);
+    expect(load().value).toMatchObject({ damage: 3, restChoices: { [id]: both }, restBase: { [id]: { picks: edited.choices[id], sheet: 6 } } });
+    expect(stored.revision).toBe(revision + 1);
+    expect(conflict).not.toHaveBeenCalled();
+  });
+
+  it('leaves both what the other page changed meanwhile', async () => {
+    starts(before);
+    // A choice on the phone, damage on the other page, and both note what the sheet says at the same moment
+    const other = names('bless', 'cure-wounds', 'guiding-bolt', 'healing-word');
+    devices[PHONE].play.update((now) => setRestChoice(now, id, other, { picks: old.choices[id], sheet: 5 }));
+    devices[PC].play.update((now) => applyDamage(now, devices[PC].shown.limits, 4));
+    has(PC, old, 5);
+    has(PHONE, old, 5);
+    await wait(15_000);
+    expect(load().value).toMatchObject({ damage: 4, restChoices: { [id]: other }, restBase: { [id]: { picks: old.choices[id], sheet: 5 } } });
+    for (const index of [PC, PHONE]) {
+      devices[index].asleep = true;
+      await wait(31_000);
+      wakes(index);
+      await wait(3000);
+      expect(devices[index].play.state).toMatchObject({ damage: 4, restChoices: { [id]: other } });
+    }
+    expect(conflict).not.toHaveBeenCalled();
+  });
+
+  it('stores nothing where the page is not the owner\'s, nor without a stored sheet', async () => {
+    owner = false;
+    starts(before);
+    has(PC, edited, 6);
+    await wait(5000);
+    expect(stored.revision).toBe(3);
+    owner = true;
+    devices[PC].limits = { ...sheet(6, 19), sheet: undefined };
+    draw(PC);
+    await wait(5000);
+    expect(load().value).not.toHaveProperty('restBase');
   });
 });
