@@ -36,7 +36,7 @@ export interface QuestItem {
   need?: number;
   /** The objective it belongs to; done objectives are always ticked off by hand */
   objective?: string;
-  /** The app asks before it is sold or dropped, and does it all the same after a yes; only for readers of this line */
+  /** The app asks before it is sold or thrown away, and does it all the same after a yes; only for readers of this line */
   keep?: true;
 }
 
@@ -299,5 +299,5 @@ export function questMarks(quests: readonly { id: string; payload: { title: stri
 
 export const marksOf = (marks: ReadonlyMap<string, QuestMark[]>, item: HeldItem | ItemChange): readonly QuestMark[] => ('ref' in item ? (marks.get(contentKey(item.ref)) ?? []) : []);
 
-/** The quest to name before the item is sold or dropped; null when nothing asks */
+/** The quest to name before the item is sold or thrown away; null when nothing asks */
 export const warningOf = (marks: ReadonlyMap<string, QuestMark[]>, item: HeldItem | ItemChange): QuestMark | null => marksOf(marks, item).find(({ keep }) => keep) ?? null;

@@ -1,5 +1,5 @@
 /**
- * Which items belong to a quest, for views that sell or drop them (plan
+ * Which items belong to a quest, for views that sell them or throw them away (plan
  * 20261221_plan_next_stage/07, phase 3b): the shop and the inventory show the
  * quest and ask once with `warningOf`. Only what the reader's own quests name
  * counts. Load it with `import()`, and only while the quests module is on: it

@@ -67,6 +67,7 @@ import type { WikiRecipients } from '../../wiki/store';
 import { loadQuests, reconcileQuestLinks, reconcileQuests, saveQuest, type OpenQuest } from '..';
 import { emptyReward, type QuestObjective, type QuestPayload } from '../quest';
 import { newQuestItem, type QuestItemEntry } from '../questItems';
+import { loadQuestMarks, marksOf, warningOf } from '../questMarks';
 
 const id = (n: number) => `01900000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const [CROWN, TEETH, QUEST, GOAL] = [1, 2, 5, 7].map(id);
@@ -228,6 +229,32 @@ describe('two DM roles at once', () => {
       expect(after.items).toHaveLength(2);
       for (const [at, trace] of [[0, CROWN], [1, TEETH]] as const) expect(playersReceive().includes(trace)).toBe(!after.items[at].hidden);
       expect((await reconcile()).stored).toBe(0);
+    }
+  });
+});
+
+describe('the marks of items in shops and inventories', () => {
+  const held = (item: string) => ({ ref: `campaign:${item}@3`, quantity: 1 });
+  /** What a player's server answers: never a row for DM roles */
+  const asPlayer = () => void (server.rows = server.rows.filter((item) => item.visibility !== 'gm'));
+
+  it('name the quest and ask, for an item players may know of', async () => {
+    await save([crown({ keep: true }), teeth({ keep: false })], null);
+    asPlayer();
+    const marks = await loadQuestMarks('c', keys, me);
+    expect(marksOf(marks, held(CROWN)).map(({ questId, title }) => [questId, title])).toEqual([[QUEST, 'The mill']]);
+    expect(warningOf(marks, held(CROWN))?.title).toBe('The mill');
+    expect(marksOf(marks, held(TEETH))).toHaveLength(1);
+    expect(warningOf(marks, held(TEETH))).toBeNull();
+  });
+
+  it('say nothing about an item that is hidden, to DMs as to players', async () => {
+    await save([crown({ hidden: true, keep: true })], null);
+    for (const reader of [() => undefined, asPlayer]) {
+      reader();
+      const marks = await loadQuestMarks('c', keys, me);
+      expect(marksOf(marks, held(CROWN))).toEqual([]);
+      expect(warningOf(marks, held(CROWN))).toBeNull();
     }
   });
 });

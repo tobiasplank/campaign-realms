@@ -13,8 +13,8 @@
       "en": "A quest lists under “Items” what you are to bring, and how much of it is with you and in your party chest."
     },
     {
-      "de": "Verkaufst du im Laden etwas, das zu einer Quest gehört, fragt die App vorher einmal nach. Verkaufen kannst du es trotzdem.",
-      "en": "When you sell something in a shop that belongs to a quest, the app asks once before. You can still sell it."
+      "de": "Verkaufst du etwas, das zu einer Quest gehört, oder wirfst es weg, fragt die App vorher nach. Beides bleibt möglich.",
+      "en": "When you sell something that belongs to a quest or throw it away, the app asks first. Both stay possible."
     },
     {
       "de": "Als DM fügst du beim Bearbeiten im Schritt „Ziele“ Gegenstände hinzu und legst fest, was Spieler davon sehen.",
@@ -26,7 +26,7 @@
     }
   ],
   "details": {
-    "de": "Als DM siehst du auf der Seite der Quest, wer die Gegenstände gerade hat, auch bei NPCs. Sind genug davon da, fragt die App, ob das Ziel erledigt ist. Von allein hakt sie nichts ab und nimmt niemandem etwas weg.\n\nUnter „Was Spieler sehen“ gibt es drei Möglichkeiten: den Gegenstand mit der Anzahl, nur den Gegenstand oder nichts. Bei „Nichts“ gibt es auch im Laden keine Rückfrage, denn sie würde verraten, dass der Gegenstand wichtig ist. Die Rückfrage schaltest du mit „Vor Verkauf warnen“ ein oder aus.\n\nSpieler sehen nur, was sie selbst tragen und was in der Truhe ihrer Gruppe liegt.",
-    "en": "As DM you see on the page of the quest who has the items right now, NPCs included. When there are enough, the app asks whether the objective is done. It never ticks anything off or takes anything away by itself.\n\nUnder “What players see” there are three choices: the item with its number, only the item, or nothing. With “Nothing” the shop doesn’t ask either, because that would reveal that the item matters. “Warn before selling” switches the question on or off.\n\nPlayers only see what they carry themselves and what lies in the chest of their party."
+    "de": "Als DM siehst du auf der Seite der Quest, wer die Gegenstände gerade hat, auch bei NPCs. Sind genug davon da, fragt die App, ob das Ziel erledigt ist. Von allein hakt sie nichts ab und nimmt niemandem etwas weg.\n\nUnter „Was Spieler sehen“ gibt es drei Möglichkeiten: den Gegenstand mit der Anzahl, nur den Gegenstand oder nichts. Bei „Nichts“ fragt die App auch beim Verkaufen und Wegwerfen nicht nach, denn das würde verraten, dass der Gegenstand wichtig ist. Die Rückfrage schaltest du mit „Vorher nachfragen“ ein oder aus.\n\nSpieler sehen nur, was sie selbst tragen und was in der Truhe ihrer Gruppe liegt.",
+    "en": "As DM you see on the page of the quest who has the items right now, NPCs included. When there are enough, the app asks whether the objective is done. It never ticks anything off or takes anything away by itself.\n\nUnder “What players see” there are three choices: the item with its number, only the item, or nothing. With “Nothing” the app doesn’t ask before selling or throwing away either, because that would reveal that the item matters. “Ask first” switches the question on or off.\n\nPlayers only see what they carry themselves and what lies in the chest of their party."
   }
 }
