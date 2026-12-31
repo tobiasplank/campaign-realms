@@ -109,7 +109,7 @@ export const texts = {
       failed: "Hidden rolls could not be switched.",
       errors: {
         invalidRequest: "The request is invalid.",
-        forbidden: "Only DM roles switch hidden rolls.",
+        forbidden: "Only DMs switch hidden rolls.",
         notFound: "The campaign was not found.",
         saveFailed: "Hidden rolls could not be switched.",
         loadFailed: "Hidden rolls could not be read.",
@@ -336,7 +336,7 @@ export const texts = {
     nameRequired: "Give the encounter a name.",
     notes: "Notes",
     notesPlaceholder: "Terrain, tactics, what the monsters want",
-    notesHint: "Only DM roles see the notes.",
+    notesHint: "Only DMs see the notes.",
     participants: "Participants",
     participantsFull: "An encounter takes at most 60 participants.",
     countOf: "Number of {name}",
@@ -748,7 +748,7 @@ export const texts = {
       turnOf: { other: "{name}'s turn", name: "Your turn" },
       hiddenRollsOn: "The Dungeon Master may roll in secret in this fight.",
       hiddenRolls: "Hidden rolls",
-      hiddenRollsHint: "DM roles may roll in secret in this fight; players see that this is on.",
+      hiddenRollsHint: "DMs may roll in secret in this fight; players see that this is on.",
       partly: {
         head: "Already running",
         preparing: "This fight is being prepared for you",
@@ -924,7 +924,7 @@ export const texts = {
       ownCharacters: "Your characters",
       turnNote: {
         label: "Note for the next turn",
-        hint: "Shows when the turn starts. Only you and the DM roles read it.",
+        hint: "Shows when the turn starts. Only you and the DMs read it.",
         save: "Save note",
         saved: "Note saved for the next turn.",
         clear: "Clear note",
