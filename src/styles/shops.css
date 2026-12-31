@@ -83,13 +83,6 @@
   gap: 1rem 2rem;
 }
 
-/* The quiet part of the painting around the actions reaches further than they do: what stands beside and below lies upon it */
-.realm-shop-head > .realm-on-picture,
-.realm-shop-head ~ * {
-  position: relative;
-  z-index: 1;
-}
-
 /* Beside the scales nothing else is painted: there the painting runs out up to the edge of the page */
 @media (min-width: 800px) {
   .realm-shop-head > .realm-picture-actions::before {
