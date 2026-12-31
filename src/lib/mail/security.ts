@@ -9,6 +9,7 @@
 import type { User } from '@supabase/supabase-js';
 import { translate, type Locale } from '../../i18n';
 import { mailLocale } from './crownRequest';
+import { mailLook, type MailLook } from './colors';
 import { escapeHtml, mailDocument } from './layout';
 import { sendMail, type Mail } from './send';
 
@@ -39,6 +40,7 @@ const BUTTON_PATHS = { reset: '/login/forgot', contact: '/imprint' } as const;
 export interface SecurityMailData {
   to: string;
   locale: Locale;
+  look: MailLook;
   origin: string;
   at: Date;
   /** `newDevice`: browser and system, null when unknown */
@@ -70,7 +72,8 @@ export function securityMail(kind: SecurityMailKind, data: SecurityMailData): Ma
     to: data.to,
     subject: text('heading'),
     text: [...paragraphs, `${button}: ${href}`, footer].join('\n\n'),
-    html: mailDocument({ locale: data.locale, heading: text('heading'), paragraphs, button: { label: button, href: escapeHtml(href), hint: translate(data.locale, 'mails.linkHint') }, footer }),
+    html: mailDocument({ look: data.look, locale: data.locale, heading: text('heading'), paragraphs, button: { label: button, href: escapeHtml(href), hint: translate(data.locale, 'mails.linkHint') }, footer }),
+    wax: data.look.wax,
     idempotencyKey: `security-${crypto.randomUUID()}`,
   };
 }
@@ -81,5 +84,5 @@ export async function sendSecurityMail(
   kind: SecurityMailKind,
   { to = user.email, ...data }: Pick<SecurityMailData, 'origin' | 'device' | 'oldEmail' | 'newEmail'> & { to?: string },
 ): Promise<void> {
-  if (to) await sendMail(securityMail(kind, { ...data, to, locale: mailLocale(user.user_metadata), at: new Date() }));
+  if (to) await sendMail(securityMail(kind, { ...data, to, locale: mailLocale(user.user_metadata), look: mailLook(user.user_metadata), at: new Date() }));
 }

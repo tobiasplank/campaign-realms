@@ -187,10 +187,16 @@ export const texts = {
   },
   auth: {
     scenes: {
-      "auth-tower": "“The tower has waited a thousand years. One more night changes nothing.”",
+      "auth-tower": "“Someone has set lanterns along the path. The tower knows you are coming.”",
       "auth-tavern": "“The lights are still on inside. Someone saved you a seat.”",
       "auth-camp": "“The fire is small, but the stories around it grow large.”",
       "auth-gate": "“Beyond the gate lies a road no one has walked to its end.”",
+      "banner-village": "“Today no one here knows you. Tomorrow they will talk about you by the hearth.”",
+      "banner-road": "“The map ends here. The road goes on.”",
+      "banner-forest": "“One step between the old oaks, and the forest begins to tell its tale.”",
+      "banner-coast": "“The beacon burns for everyone who does not yet know where they will land.”",
+      "banner-outpost": "“Beyond the palisade begins the land known only from stories.”",
+      "banner-mountains": "“Above the mist lies a world that has been waiting for you.”",
     },
     login: {
       title: "Welcome back",

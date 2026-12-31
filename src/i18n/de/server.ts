@@ -189,10 +189,16 @@ export const texts: typeof english = {
   },
   auth: {
     scenes: {
-      "auth-tower": "„Der Turm wartet seit tausend Jahren. Eine Nacht mehr macht nichts.“",
+      "auth-tower": "„Jemand hat Laternen an den Weg gestellt. Der Turm weiß, dass du kommst.“",
       "auth-tavern": "„Drinnen brennt noch Licht. Jemand hat einen Platz für dich frei gehalten.“",
       "auth-camp": "„Das Feuer ist klein, aber die Geschichten daran werden groß.“",
       "auth-gate": "„Hinter dem Tor beginnt der Weg, den noch keiner zu Ende gegangen ist.“",
+      "banner-village": "„Heute kennt dich hier noch niemand. Morgen erzählt man am Herdfeuer von dir.“",
+      "banner-road": "„Hier endet die Karte. Der Weg geht weiter.“",
+      "banner-forest": "„Ein Schritt zwischen die alten Eichen, und der Wald beginnt zu erzählen.“",
+      "banner-coast": "„Das Leuchtfeuer brennt für alle, die noch nicht wissen, wo sie ankommen.“",
+      "banner-outpost": "„Hinter den Palisaden beginnt das Land, das man nur aus Geschichten kennt.“",
+      "banner-mountains": "„Über dem Nebel liegt eine Welt, die auf dich gewartet hat.“",
     },
     login: {
       title: "Willkommen zurück",

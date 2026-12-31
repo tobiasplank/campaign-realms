@@ -12,13 +12,15 @@
  */
 import { logApiError } from '../api/errors';
 import { MAIL_SEAL_CID } from './seal';
-import { MAIL_SEAL } from './seal.generated';
+import { sealPicture } from './sealPicture';
 
 export interface Mail {
   to: string;
   subject: string;
   html: string;
   text: string;
+  /** Wax of its seal (`MailLook`) */
+  wax: string;
   /** The same key never sends twice */
   idempotencyKey: string;
 }
@@ -42,15 +44,15 @@ const setting = (name: 'RESEND_API_KEY' | 'MAIL_FROM'): string => {
 
 export const mailConfig = (): MailConfig => ({ apiKey: setting('RESEND_API_KEY'), from: setting('MAIL_FROM'), inbox: import.meta.env.DEV ? LOCAL_INBOX : null });
 
-/** The request that sends `mail`, null when mails aren't set up */
-export function mailRequest(mail: Mail, config: MailConfig): { url: string; init: RequestInit } | null {
+/** The request that sends `mail` with its seal (base64), null when mails aren't set up */
+export function mailRequest(mail: Mail, config: MailConfig, seal: string): { url: string; init: RequestInit } | null {
   if (config.apiKey && config.from) {
     return {
       url: RESEND_URL,
       init: {
         method: 'POST',
         headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': mail.idempotencyKey },
-        body: JSON.stringify({ from: config.from, to: [mail.to], subject: mail.subject, html: mail.html, text: mail.text, attachments: [{ content: MAIL_SEAL, filename: 'seal.png', content_type: 'image/png', content_id: MAIL_SEAL_CID }] }),
+        body: JSON.stringify({ from: config.from, to: [mail.to], subject: mail.subject, html: mail.html, text: mail.text, attachments: [{ content: seal, filename: 'seal.png', content_type: 'image/png', content_id: MAIL_SEAL_CID }] }),
       },
     };
   }
@@ -60,14 +62,14 @@ export function mailRequest(mail: Mail, config: MailConfig): { url: string; init
     init: {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ From: { Email: 'app@example.test', Name: 'Campaign Realms' }, To: [{ Email: mail.to }], Subject: mail.subject, HTML: mail.html, Text: mail.text, Attachments: [{ Content: MAIL_SEAL, Filename: 'seal.png', ContentType: 'image/png', ContentID: MAIL_SEAL_CID }] }),
+      body: JSON.stringify({ From: { Email: 'app@example.test', Name: 'Campaign Realms' }, To: [{ Email: mail.to }], Subject: mail.subject, HTML: mail.html, Text: mail.text, Attachments: [{ Content: seal, Filename: 'seal.png', ContentType: 'image/png', ContentID: MAIL_SEAL_CID }] }),
     },
   };
 }
 
 /** Sends the mail; false when it was not accepted. Logs codes only, never the address or the text. */
 export async function sendMail(mail: Mail, config: MailConfig = mailConfig(), fetcher: typeof fetch = fetch): Promise<boolean> {
-  const request = mailRequest(mail, config);
+  const request = mailRequest(mail, config, await sealPicture(mail.wax));
   if (!request) {
     logApiError('mail', 'Sending is not configured', { code: 'missing_config' });
     return false;

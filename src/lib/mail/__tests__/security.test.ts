@@ -1,8 +1,9 @@
 // Security mails of an account (plan documentation/20261221_plan_next_stage/03_roles.md)
 import { describe, expect, it } from 'vitest';
+import { mailLook } from '../colors';
 import { SECURITY_MAIL_KINDS, securityMail } from '../security';
 
-const data = { to: 'jonas@example.test', locale: 'de' as const, origin: 'https://realm.example.test', at: new Date('2026-12-22T17:05:00Z'), device: 'Firefox, Windows', oldEmail: 'alt@example.test', newEmail: 'neu@example.test' };
+const data = { to: 'jonas@example.test', locale: 'de' as const, look: mailLook({}), origin: 'https://realm.example.test', at: new Date('2026-12-22T17:05:00Z'), device: 'Firefox, Windows', oldEmail: 'alt@example.test', newEmail: 'neu@example.test' };
 
 describe('securityMail', () => {
   it.each(SECURITY_MAIL_KINDS)('writes %s completely in both languages', (kind) => {
