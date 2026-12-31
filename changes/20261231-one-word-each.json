@@ -1,0 +1,4 @@
+{
+  "parts": { "content": "patch", "players": "patch", "world": "patch", "encounters": "patch", "character-sheet": "patch" },
+  "summary": "Call each thing by one word everywhere, and show what differs between two versions of an entry without the marks of its formatting"
+}

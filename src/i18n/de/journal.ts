@@ -58,7 +58,7 @@ export const texts: typeof english = {
       tooLong: "Der Eintrag ist zu lang.",
     },
     secrets: {
-      intro: "Verbirg eine Stelle dieses Eintrags: Nur die gewählten Gruppen und Charaktere, die DMs und der Autor des Eintrags lesen sie. Nichts wird gelöscht; frühere Fassungen bleiben in der Historie.",
+      intro: "Verbirg eine Stelle dieses Eintrags: Nur die gewählten Gruppen und Charaktere, die DMs und der Autor des Eintrags lesen sie. Nichts wird gelöscht; frühere Fassungen bleiben im Versionsverlauf.",
       audienceHint: "Der Autor des Eintrags liest die Stelle immer mit.",
       dmAndAuthor: "den DM und den Autor",
       withAuthor: "{audience} und den Autor",

@@ -41,7 +41,7 @@ export const texts: typeof english = {
         "species.missing": "Es ist noch keine Spezies gewählt.",
         "content.unknown": "Ein gewählter Eintrag ist in dieser Kampagne nicht mehr verfügbar.",
         "content.former": "„{name}“ stammt aus einer früheren Kampagne und braucht einen Ersatz.",
-        "content.homebrew-not-allowed": "Der Bogen nutzt Kampagneninhalte, die diese Kampagne für Charaktere nicht erlaubt.",
+        "content.homebrew-not-allowed": "Der Bogen nutzt eigene Inhalte, die diese Kampagne für Charaktere nicht erlaubt.",
         "level.out-of-range": "Der Charakter hat Stufe {level}. Möglich sind {min} bis {max}.",
         "level.not-allowed": "Der Charakter hat Stufe {level}. Diese Kampagne erlaubt zum Start höchstens Stufe {max}.",
         "level.not-earned": "Der Charakter hat Stufe {level}, erreicht ist bisher Stufe {earned}.",

@@ -4,8 +4,8 @@ import type { texts as english } from '../en/shops';
 export const texts: typeof english = {
   shops: {
     fight: "{merchant} in den Kampf",
-    fightHint: "Der Encounter wird vorbereitet und der Händler ist gleich dabei.",
-    fightMissing: "Verknüpfe die Person im Weltregister mit einem NPC-Bogen oder Werteblock, damit sie kämpfen kann.",
+    fightHint: "Das Encounter wird vorbereitet und der Händler ist gleich dabei.",
+    fightMissing: "Verknüpfe die Person unter „Welt“ mit einem NPC-Bogen oder Werteblock, damit sie kämpfen kann.",
     plunder: "Laden plündern",
     plunderHint: "Ware und Kasse an die Gruppe verteilen",
     plunderEmpty: "In diesem Laden gibt es nichts zu holen.",
@@ -29,7 +29,7 @@ export const texts: typeof english = {
     noGoods: "Keine Ware passt zur Suche.",
     emptyPage: {
       title: "Noch keine Läden",
-      text: "Lege den ersten an und setze ihn ins Weltregister.",
+      text: "Lege den ersten an und setze ihn unter „Welt“ an seinen Ort.",
       action: "Ersten Laden anlegen",
       playerTitle: "Noch keine Läden",
       playerText: "Mit dir sind noch keine Läden geteilt.",
@@ -287,7 +287,7 @@ export const texts: typeof english = {
       locationHint: "Zieht der Laden weiter, ändere den Ort: Alle, die ihn kennen, lesen es im Protokoll.",
       merchant: "Händler",
       merchantName: "Name des Händlers",
-      merchantNameHint: "Oder nur ein Name, ohne Person im Weltregister.",
+      merchantNameHint: "Oder nur ein Name, ohne Person unter „Welt“.",
       open: "Geöffnet",
       openHint: "Geschlossen heißt: umsehen ja, handeln nein.",
       visibility: "Wer sieht den Laden?",

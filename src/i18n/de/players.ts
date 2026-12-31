@@ -365,7 +365,7 @@ export const texts: typeof english = {
     loading: "Aktuelle Bestände werden geladen...",
     emptyPage: {
       title: "Noch niemand da",
-      text: "Lade Spielende ein, die einen Charakter mitbringen, oder erstelle einen NPC. Danach verteilst du hier Erfahrungspunkte, Münzen und Gegenstände.",
+      text: "Lade Spieler ein, die einen Charakter mitbringen, oder erstelle einen NPC. Danach verteilst du hier Erfahrungspunkte, Münzen und Gegenstände.",
       invite: "Mitglieder einladen",
       createNpc: "NPC erstellen",
     },

@@ -166,21 +166,19 @@
 .realm-catalog__values > div {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
   gap: 1rem;
   padding-block: 0.75rem;
 }
 
 .realm-catalog__values dt {
-  flex: none;
+  flex: 0 0 5.75rem;
   color: var(--realm-ink-soft);
 }
 
 .realm-catalog__values dd {
+  flex: 1;
   min-width: 0;
   color: var(--realm-ink);
-  font-weight: 700;
-  text-align: end;
   overflow-wrap: anywhere;
   white-space: pre-line;
 }

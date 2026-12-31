@@ -208,7 +208,7 @@ export const texts = {
     declined: "Declined.",
     levelUnknown: "Not added yet: the character's level can't be read right now. Please try again later.",
     answerFailed: "The answer could not be saved. Please try again.",
-    unknownParty: "an adventuring party",
+    unknownParty: "a party",
     loadFailed: "The overview could not be loaded.",
   },
   campaignWelcome: {

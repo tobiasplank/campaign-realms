@@ -3,7 +3,7 @@ export const texts = {
   shops: {
     fight: "{merchant} into the fight",
     fightHint: "Prepares an encounter with the merchant in it.",
-    fightMissing: "Link the person in the world register to an NPC sheet or a stat block, so they can fight.",
+    fightMissing: "Link the person under \"World\" to an NPC sheet or a stat block, so they can fight.",
     plunder: "Plunder shop",
     plunderHint: "Hand out goods and cash to the party",
     plunderEmpty: "There is nothing to take in this shop.",
@@ -27,7 +27,7 @@ export const texts = {
     noGoods: "No goods match the search.",
     emptyPage: {
       title: "No shops yet",
-      text: "Create the first one and place it in the world register.",
+      text: "Create the first one and give it its place under \"World\".",
       action: "Create the first shop",
       playerTitle: "No shops yet",
       playerText: "No shops are shared with you yet.",
@@ -285,7 +285,7 @@ export const texts = {
       locationHint: "If the shop moves on, change the place: everyone who knows it reads so in the log.",
       merchant: "Merchant",
       merchantName: "Merchant name",
-      merchantNameHint: "Or just a name, without a person in the world register.",
+      merchantNameHint: "Or just a name, without a person under \"World\".",
       open: "Open",
       openHint: "Closed means: look around, but don't trade.",
       visibility: "Who sees the shop?",

@@ -43,7 +43,7 @@ export const texts = {
     noRecoveryVault: "No vault for the words. No words were ever created for these keys. Use your vault password.",
     backToUnlock: "Back to the vault password",
     unlockLater: "Unlock later",
-    lockedText: "Your keys are locked. Unlock them with your vault password to read your characters and campaign content.",
+    lockedText: "Your keys are locked. Unlock them with your vault password to read your characters and the content of your campaigns.",
     lockedNewTab: "This opens a new tab, so nothing you entered here is lost. This page goes on by itself afterwards.",
     unlockedClose: "Your keys are unlocked. You can close this tab; the other page goes on by itself.",
     notKept: "Your browser keeps nothing. So every page would ask again. Allow website data for this site or leave private mode, then unlock again.",

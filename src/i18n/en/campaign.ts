@@ -126,7 +126,7 @@ export const texts = {
     chip: "Secret: {audience}",
     chipUnknown: "Secret passage",
     title: "Secret passage",
-    intro: "Only the chosen parties and characters (and DM roles) can read this passage; it is encrypted for them alone. Everyone else sees a veil or nothing at this spot.",
+    intro: "Only the chosen parties and characters (and the DMs) can read this passage; it is encrypted for them alone. Everyone else sees a veil or nothing at this spot.",
     text: "Text of the passage",
     audience: "Who reads it",
     veil: "Show a veil to everyone else",
@@ -217,7 +217,7 @@ export const texts = {
     },
   },
   parties: {
-    heading: "Adventuring parties",
+    heading: "Parties",
     manage: "Manage parties",
     create: "New party",
     rename: "Edit",

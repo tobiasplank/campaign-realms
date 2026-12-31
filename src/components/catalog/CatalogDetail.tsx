@@ -20,6 +20,7 @@ import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import type { Identity } from '../../lib/crypto/identity';
 import { campaignPath } from '../../lib/campaign/invites';
 import { isCampaignDm } from '../../lib/rbac';
+import ChangedText from './ChangedText';
 import { compareFields, entryName, fieldText, wearerCount, type FieldPath, type FieldValue } from '../../lib/campaignContent/diff';
 import type { SrdIndexEntry } from '../../lib/campaignContent/resolve';
 import { referenceKind, referenceName, setInCollection, type CatalogGroup, type CatalogIndex } from '../../lib/catalog/model';
@@ -269,8 +270,8 @@ export default function CatalogDetail({ group, name, facts, beside, dictionary, 
                               {fieldLabel(row.path, dictionary)}
                             </div>
                             {row.texts.map((text, position) => (
-                              <div key={compared[position].key} role="cell" className={`whitespace-pre-line text-sm text-fg${text === row.texts[0] ? '' : ' font-bold'}`}>
-                                {text || dictionary.contentHistory.emptyValue}
+                              <div key={compared[position].key} role="cell" className="whitespace-pre-line text-sm text-fg">
+                                <ChangedText text={text} against={row.texts[position === 0 ? 1 : 0]} empty={dictionary.contentHistory.emptyValue} />
                               </div>
                             ))}
                           </div>

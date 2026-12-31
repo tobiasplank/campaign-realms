@@ -12,7 +12,7 @@ export const texts: typeof english = {
     changesHidden: "Nur DMs lesen den Bogen. Spieler sehen den Charakter erst, wenn du ihn aufdeckst.",
     changesParty: "In der Gruppe steht er für Spieler bis dahin als „Unbekanntes Mitglied“.",
     changesLimit: "Er zählt nicht mehr zu deinem Charakterlimit.",
-    changesEncounters: "In vorbereiteten Encountern trägst du ihn neu ein.",
+    changesEncounters: "In vorbereiteten Encounters trägst du ihn neu ein.",
     goes: "Das entfällt",
     goesShares: "Freigaben, Sicherungspunkte und offene Vorschläge",
     goesVotes: "Stimmen für die Anführung, eine gewählte Anführung und die Stellvertretung",
