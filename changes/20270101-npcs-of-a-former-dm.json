@@ -1,0 +1,4 @@
+{
+  "parts": { "players": "patch", "encryption": "patch" },
+  "summary": "NPCs a Dungeon Master saved last appear again after they left the campaign or their role, and so does what a member saved who may no longer play them"
+}

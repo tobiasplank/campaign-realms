@@ -3,8 +3,11 @@
  *
  * Section keys of an NPC are reached through the DM key, the campaign key
  * (card, while revealed) or the controller grant. Signatures are checked
- * against the user who sealed the revision, and that user must be a DM role
- * or the controller with play permission. Storing them stands in saving.ts.
+ * against the user who sealed the revision (`signed_by`). It says that they
+ * were allowed to write when they stored it: the database checks the role
+ * then, enters the signer itself and takes only the next revision. Only the
+ * server vouches for that, so their role today decides nothing here, and an
+ * NPC stays readable after its DM left. Storing them stands in saving.ts.
  */
 import { openSection, type CharacterSectionName } from '../crypto/characterSections';
 import { unwrapKeyForController, unwrapKeyForDm, unwrapKeyWithCampaignKey, type KeyWrapContext } from '../crypto/keyWrap';
@@ -53,13 +56,6 @@ export async function sectionKey(record: NpcRecord, section: CharacterSectionNam
   return null;
 }
 
-/** Signers accepted for an NPC: DM roles, and the controller with play permission */
-export function signerAllowed(record: NpcRecord, signer: string | null, list: NpcListResponse): boolean {
-  if (!signer) return false;
-  if (list.dmIds.includes(signer)) return true;
-  return record.settings.canPlay && record.settings.controllerId === signer;
-}
-
 export type NpcOpenResult<T> =
   | { ok: true; value: T; handle: SectionHandle; rollback: boolean; raw: unknown; plaintext: Uint8Array }
   | { ok: false; reason: 'missing' | 'damaged' | 'locked' };
@@ -76,7 +72,7 @@ export async function openNpcSectionWith<T>(
   const stored = record.sections[section];
   if (!stored) return { ok: false, reason: 'missing' };
   const signerKeys = stored.signedBy ? list.signers[stored.signedBy] : null;
-  if (!signerKeys || !signerAllowed(record, stored.signedBy, list)) return { ok: false, reason: 'damaged' };
+  if (!signerKeys) return { ok: false, reason: 'damaged' };
   const key = await sectionKey(record, section, keys, identity);
   if (!key) return { ok: false, reason: 'locked' };
   const { envelope } = stored;
