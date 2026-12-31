@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "patch" },
+  "summary": "Ask before a dragged picture frame is swiped away, and not after only looking at another view"
+}
