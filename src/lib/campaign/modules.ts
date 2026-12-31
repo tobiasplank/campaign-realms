@@ -61,7 +61,7 @@ export const AREA_EMBLEMS: Record<CampaignArea, IconName> = {
 /** The painting behind the head of an area's page (ModuleHeader.astro); the overview shows the campaign's own cover */
 export const AREA_PICTURES: Partial<Record<CampaignArea, ArtId>> = {
   encounters: 'event-combat',
-  table: 'place-game-table',
+  table: 'place-empty-stage',
   maps: 'place-map-table',
   pictures: 'place-easel',
   quests: 'place-notice-board',
