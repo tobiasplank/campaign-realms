@@ -41,7 +41,7 @@ export function swipeDirection(dx: number, dy: number): 'sideways' | 'other' | '
 
 export const startsAtEdge = (x: number, width: number): boolean => x < EDGE || x > width - EDGE;
 
-const OWN_GESTURE = 'input, textarea, select, dialog, [popover], [contenteditable]:not([contenteditable="false"]), [role="slider"], [role="dialog"]';
+const OWN_GESTURE = 'input, textarea, select, [role="combobox"], dialog, [popover], [contenteditable]:not([contenteditable="false"]), [role="slider"], [role="dialog"]';
 
 /** Whether something between the touched element and `area` uses sideways movement itself: fields, sliders, dialogs, what scrolls sideways or is dragged */
 export function hasOwnGesture(touched: Element, area: Element): boolean {

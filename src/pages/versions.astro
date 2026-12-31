@@ -9,6 +9,7 @@
 import PictureLayout from '../layouts/PictureLayout.astro';
 import EmptyArt from '../components/base/EmptyArt';
 import Icon from '../components/base/Icon.astro';
+import SelectField from '../components/base/SelectField.astro';
 import NoteCard from '../components/releases/NoteCard';
 import NoteRow from '../components/releases/NoteRow';
 import NoteViewer from '../components/releases/NoteViewer';
@@ -40,15 +41,7 @@ const slidesOf = (note: ReleaseNote) => note.slides.map((slide) => slideFor(note
 
 <PictureLayout title={t('versions.page.title')} intro={t('versions.page.current', { version: versionLabel(ownVersion(), t) })} picture="banner-coast">
   <form method="get" slot="tools" class="realm-versions__choice" data-area-form>
-    <label class="block space-y-1.5">
-      <span class="realm-field-label">{t('versions.page.area')}</span>
-      <select name="area" class="realm-input realm-input--field realm-select">
-        <option value="">{t('versions.page.allAreas')}</option>
-        {options.map((option) => (
-          <option value={option.value} selected={option.value === area}>{option.label}</option>
-        ))}
-      </select>
-    </label>
+    <SelectField id="versions-area" name="area" label={t('versions.page.area')} value={area ?? ''} options={[{ value: '', label: t('versions.page.allAreas') }, ...options]} />
     <noscript><button type="submit" class="realm-btn">{t('versions.page.apply')}</button></noscript>
   </form>
 

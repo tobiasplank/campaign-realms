@@ -96,7 +96,7 @@ export function EditRows({ label, rows, editor, dictionary, onRemove, onMove, on
   useEffect(() => {
     if (!focus.current) return;
     focus.current = false;
-    form.current?.querySelector<HTMLElement>('input, textarea, select')?.focus();
+    form.current?.querySelector<HTMLElement>('input, textarea, [role="combobox"]')?.focus();
   }, [open]);
 
   const shown = open !== null && open < rows.length ? open : wide && rows.length > 0 ? 0 : null;

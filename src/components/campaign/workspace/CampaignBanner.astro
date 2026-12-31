@@ -108,9 +108,10 @@ const at = crop && { x: Math.round((crop.x + crop.width / 2) * 100), y: Math.rou
 
 <dialog id={dialogId} class="realm-dialog" aria-labelledby={`${dialogId}-title`}>
   <div class="realm-dialog__panel">
-    <div class="realm-dialog__head flex items-start justify-between gap-3 px-5 pt-4 pb-2">
+    <button type="button" data-sheet-head class="realm-sheet-grip" data-overview-close aria-label={b('close')}></button>
+    <div data-sheet-head class="realm-dialog__head flex items-start justify-between gap-3 px-5 pt-4 pb-2">
       <h2 id={`${dialogId}-title`} class="min-w-0 font-serif text-2xl font-medium leading-tight text-heading break-words">{b('about')}</h2>
-      <button type="button" class="realm-btn realm-btn--icon" data-overview-close aria-label={b('close')}>
+      <button type="button" class="realm-btn realm-btn--icon realm-sheet-x" data-overview-close aria-label={b('close')}>
         <Icon name="close" size="1.5rem" />
       </button>
     </div>
@@ -130,7 +131,7 @@ const at = crop && { x: Math.round((crop.x + crop.width / 2) * 100), y: Math.rou
     const dialog = document.getElementById(button.dataset.overviewOpen ?? '');
     if (!(dialog instanceof HTMLDialogElement)) return;
     button.addEventListener('click', () => openModal(dialog));
-    dialog.querySelector('[data-overview-close]')?.addEventListener('click', () => dialog.close());
+    for (const close of dialog.querySelectorAll('[data-overview-close]')) close.addEventListener('click', () => dialog.close());
     dialog.addEventListener('click', (event) => {
       if (event.target === dialog) dialog.close();
     });

@@ -13,6 +13,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from './Icon';
+import SheetGrip, { useSheetSwipe } from './SheetGrip';
 
 interface DetailDrawerProps {
   open: boolean;
@@ -43,6 +44,8 @@ export default function DetailDrawer({ open, title, subtitle, note, picture, onC
   // A new onClose on every render must not move the focus back to the panel
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+
+  useSheetSwipe(panel, onClose, host);
 
   useLayoutEffect(() => {
     setHost(open ? (topDialog() ?? document.body) : null);
@@ -86,7 +89,8 @@ export default function DetailDrawer({ open, title, subtitle, note, picture, onC
   return createPortal(
     <div ref={root} className="realm-drawer" data-open="true" popover={host === document.body ? undefined : 'manual'}>
       <div ref={panel} className="realm-drawer__panel" role="dialog" aria-modal="false" aria-labelledby={titleId} tabIndex={-1}>
-        <header className="realm-drawer__header">
+        <SheetGrip label={closeLabel} onClose={onClose} />
+        <header data-sheet-head="" className="realm-drawer__header">
           <div className="flex min-w-0 items-center gap-3">
             {picture}
             <div className="min-w-0">
@@ -97,7 +101,7 @@ export default function DetailDrawer({ open, title, subtitle, note, picture, onC
               {subtitle && <p className="text-xs text-fg-muted">{subtitle}</p>}
             </div>
           </div>
-          <button type="button" className="realm-drawer__close" onClick={onClose} aria-label={closeLabel}>
+          <button type="button" className="realm-drawer__close realm-sheet-x" onClick={onClose} aria-label={closeLabel}>
             <Icon name="close" />
           </button>
         </header>

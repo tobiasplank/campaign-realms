@@ -2,6 +2,15 @@
  * Opening and leaving native dialogs (redesign foundation, plan
  * documentation/20261230_plan_redesign_foundation.md), the same for all.
  */
+import { sheetSwipe } from './sheetSwipe';
+
+/** Dialogs that can be swiped away already; they stay in the page while closed */
+const swiped = new WeakSet<HTMLDialogElement>();
+
+/** Closes it as Escape does: the page may ask first */
+const leave = (dialog: HTMLDialogElement) => {
+  if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+};
 
 /**
  * Shows the dialog and starts at its heading, or at the dialog itself where
@@ -12,6 +21,10 @@
 export function openModal(dialog: HTMLDialogElement): void {
   if (dialog.open) return;
   dialog.showModal();
+  if (!swiped.has(dialog)) {
+    swiped.add(dialog);
+    sheetSwipe(dialog, () => leave(dialog));
+  }
   const start = document.getElementById(dialog.getAttribute('aria-labelledby') ?? '') ?? dialog;
   start.tabIndex = -1;
   start.dataset.dialogStart = '';

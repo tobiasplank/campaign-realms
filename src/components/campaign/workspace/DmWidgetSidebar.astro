@@ -70,7 +70,8 @@ const notesLabels = {
     }
   </script>
   <!-- Header / collapse toggle -->
-  <div class="realm-sidebar__head">
+  <button type="button" data-sheet-head data-sidebar-grip class="realm-sheet-grip" aria-label={tr('collapse')}></button>
+  <div data-sheet-head class="realm-sidebar__head">
     <h2 class="realm-sidebar__title">{tr('title')}</h2>
     <div data-dice-chat></div>
     <button
@@ -81,7 +82,7 @@ const notesLabels = {
       aria-expanded="true"
       data-label-collapse={tr('collapse')}
       data-label-expand={tr('expand')}
-      class="realm-btn realm-btn--icon"
+      class="realm-btn realm-btn--icon realm-sheet-x"
     >
       <Icon name="chevron-right" size="1.5rem" class="realm-sidebar__fold" />
       <Icon name="close" size="1.5rem" class="realm-sidebar__close" />
@@ -161,11 +162,13 @@ const notesLabels = {
   import { OPEN_COCKPIT_EVENT } from '../../../lib/ui/cockpit';
   import { WIDE_WORKSPACE } from '../../../lib/ui/media';
   import { scrollBehavior } from '../../../lib/ui/motion';
+  import { sheetSwipe } from '../../../lib/ui/sheetSwipe';
 
   const sidebar = document.getElementById('dm-workspace-sidebar');
   const toggleBtn = document.getElementById('dm-sidebar-toggle');
   const fab = document.getElementById('dm-sidebar-fab');
   const rail = document.getElementById('dm-sidebar-rail');
+  const grip = sidebar?.querySelector<HTMLElement>('[data-sidebar-grip]');
   const wide = window.matchMedia(WIDE_WORKSPACE);
 
   // 1. Collapse / expand (styled through data-collapsed, see .realm-sidebar in campaign.css)
@@ -203,13 +206,16 @@ const notesLabels = {
       // The page behind the sheet can't be reached; dialogs and toasts opened from it lie outside
       for (const part of document.querySelectorAll<HTMLElement>('[data-campaign-head], [data-workspace-main], [data-campaign-foot]')) part.inert = open;
       syncLabel();
-      if (open) toggleBtn.focus();
+      if (open) (grip?.getClientRects().length ? grip : toggleBtn).focus();
     };
+    const closeSheet = () => {
+      setMobileOpen(false);
+      fab?.focus();
+    };
+    grip?.addEventListener('click', closeSheet);
+    sheetSwipe(sidebar, closeSheet);
     toggleBtn.addEventListener('click', () => {
-      if (!wide.matches) {
-        setMobileOpen(false);
-        fab?.focus();
-      }
+      if (!wide.matches) closeSheet();
       else {
         const collapsing = sidebar.dataset.collapsed !== 'true';
         setCollapsed(collapsing);
@@ -239,8 +245,7 @@ const notesLabels = {
       });
     document.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape' || sidebar.dataset.mobileOpen !== 'true' || dialogOpen()) return;
-      setMobileOpen(false);
-      fab?.focus();
+      closeSheet();
     });
     document.addEventListener('pointerdown', (event) => {
       if (sidebar.dataset.mobileOpen !== 'true' || !(event.target instanceof Element)) return;

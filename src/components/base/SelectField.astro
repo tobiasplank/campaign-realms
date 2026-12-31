@@ -1,0 +1,39 @@
+---
+/**
+ * SelectField: the select field of pages without React. A native select, so
+ * forms work without a script too; the script puts the field of the app in
+ * front of it (src/lib/ui/nativeSelect.ts), which looks and works as
+ * SelectField.tsx.
+ */
+import { SEARCH_FROM } from '../../lib/ui/selectList';
+import Icon from './Icon.astro';
+
+interface Props {
+  id: string;
+  label: string;
+  value: string;
+  options: readonly { value: string; label: string }[];
+  name?: string;
+}
+
+const { id, label, value, options, name } = Astro.props;
+const { t } = Astro.locals;
+---
+
+<div class="space-y-1.5">
+  <label id={`${id}-name`} for={id} class="realm-field-label">{label}</label>
+  <div data-select-field data-search={t('ui.search')} data-none={t('ui.noMatches')} data-close={t('ui.close')}>
+    <select id={id} name={name} autocomplete="off" class="realm-input realm-input--field realm-select">
+      {options.map((option) => (
+        <option value={option.value} selected={option.value === value}>{option.label}</option>
+      ))}
+    </select>
+    {options.length >= SEARCH_FROM && <span hidden><Icon name="search" class="realm-search__icon" /></span>}
+  </div>
+</div>
+
+<script>
+  import { dressSelects } from '../../lib/ui/nativeSelect';
+
+  dressSelects();
+</script>

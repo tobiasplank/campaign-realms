@@ -39,6 +39,7 @@ export const texts: typeof english = {
     back: "Zurück",
     backTo: "Zurück zu {page}",
     backToDashboard: "Zurück zur Übersicht",
+    search: "Suchen",
     clearSearch: "Suche leeren",
     close: "Schließen",
     details: "Details",
