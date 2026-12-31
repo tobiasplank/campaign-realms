@@ -31,7 +31,7 @@ export const texts: typeof english = {
       flow: "Der Pfeil zeigt, wohin der Fluss fließt.",
       turn: "Umdrehen",
       hidden: "Nur DMs sehen ihn",
-      hiddenHint: "Spieler sehen ihn auch beim Planen nicht.",
+      hiddenHint: "Spieler sehen ihn auch beim Planen nicht. Ist er auf dem Bild gemalt, bleibt er dort zu sehen.",
       always: "Immer auf der Karte zeigen",
       alwaysHint: "Sonst sieht man ihn nur unter „Wege“ und beim Planen. Nützlich, wenn das Bild den Weg nicht zeigt.",
       course: "Verlauf ändern",
@@ -44,7 +44,7 @@ export const texts: typeof english = {
       removed: "Der Weg ist gelöscht.",
       stored: "Weg gespeichert.",
       shown: "Alle, die diese Karte sehen, sehen jetzt auch den Weg.",
-      hiddenNow: "Den Weg sehen jetzt nur noch DMs.",
+      hiddenNow: "Als Reiseweg sehen ihn jetzt nur noch DMs.",
       back: "Alle Wege",
     },
     draw: {

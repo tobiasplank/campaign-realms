@@ -1,5 +1,6 @@
 /** Roads of a drawing on its finished map: they come over by themselves, and nothing of the DM's own or hidden is lost on the way */
 import { describe, expect, it } from 'vitest';
+import { crossingsOf } from '../../network/graph';
 import { hideLine, NO_ROADS, parseRoads, showLine, splitRoads, type MapRoads, type RoadLine } from '../../network/roads';
 import type { CellPoint } from '../outline';
 import type { DrawingPart, LinePart } from '../parts';
@@ -41,17 +42,17 @@ const bent = line(1, [[10, 10], [20, 25], [30, 10]]);
 describe('roads of a drawing', () => {
   it('come over with "Done", without what is no road', () => {
     const map = drawing();
-    const result = map.done([straight, line(2, [[0, 0], [5, 5]], { line: 'river' }), line(3, [[0, 0], [5, 5]], { line: 'wall' }), line(4, [[1, 0], [5, 5]], { line: 'path' })]);
+    const result = map.done([straight, line(2, [[0, 0], [5, 5]], { line: 'river' }), line(3, [[0, 0], [5, 5]], { line: 'wall' }), line(4, [[4, 0], [5, 5]], { line: 'path' })]);
     expect(result).toMatchObject({ taken: 3, hidden: 0, left: 0, questions: [] });
     expect(map.open().map(({ kind, terrain, points }) => ({ kind, terrain, points }))).toEqual([
       { kind: 'road', terrain: 'grassland', points: [{ x: 100, y: 100 }, { x: 300, y: 100 }] },
       { kind: 'river', terrain: undefined, points: [{ x: 0, y: 0 }, { x: 50, y: 50 }] },
-      { kind: 'path', terrain: 'grassland', points: [{ x: 10, y: 0 }, { x: 50, y: 50 }] },
+      { kind: 'path', terrain: 'grassland', points: [{ x: 40, y: 0 }, { x: 50, y: 50 }] },
     ]);
     // Nothing on the map says which part of the drawing it was
     expect(JSON.stringify(map.state.roads.lines)).not.toContain(idOf(1));
     const before = map.state.roads;
-    expect(map.done([straight, line(2, [[0, 0], [5, 5]], { line: 'river' }), line(4, [[1, 0], [5, 5]], { line: 'path' })]).taken).toBe(0);
+    expect(map.done([straight, line(2, [[0, 0], [5, 5]], { line: 'river' }), line(4, [[4, 0], [5, 5]], { line: 'path' })]).taken).toBe(0);
     expect(map.state.roads).toEqual(before);
   });
 
@@ -62,6 +63,27 @@ describe('roads of a drawing', () => {
     const wild = drawing();
     wild.done([line(1, Array.from({ length: 1000 }, (_, index) => [index / 10, index % 2 ? 10 : 30]))]);
     expect(wild.open()[0].points.length).toBeLessThanOrEqual(200);
+  });
+
+  it('lead onto the line they end beside, but never point at a hidden one', () => {
+    const map = drawing();
+    const path = line(2, [[20, 40], [20, 11]], { line: 'path' });
+    map.done([straight, path]);
+    expect(map.open()[1].points).toEqual([{ x: 200, y: 400 }, { x: 200, y: 110 }, { x: 200, y: 100 }]);
+    expect(crossingsOf(map.open())).toHaveLength(1);
+    const before = map.state.roads;
+    expect(map.done([straight, path]).taken).toBe(0);
+    expect(map.state.roads).toEqual(before);
+    // The road moved away, the path ends where it was drawn
+    map.done([line(1, [[10, 5], [30, 5]]), path]);
+    expect(map.open()[1].points).toEqual([{ x: 200, y: 400 }, { x: 200, y: 110 }]);
+
+    const secret = drawing();
+    secret.done([{ ...straight, secret: true }, path]);
+    expect(secret.open()[0].points).toHaveLength(2);
+    const turned = drawing();
+    turned.done([straight, { ...path, secret: true }]);
+    expect(turned.secret()[0].points).toHaveLength(3);
   });
 
   it('follow the drawing and keep what the DM gave them', () => {

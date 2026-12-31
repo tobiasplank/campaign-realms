@@ -1,5 +1,5 @@
 /** Planning a journey over the roads the reader knows (plan 10, phase 3). Everything of it stays in their browser. */
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Checkbox from '../../base/Checkbox';
@@ -17,6 +17,8 @@ import { ownWay, type MapScale, type Route } from '../../../lib/maps/network/rou
 import { layOut } from '../../../lib/maps/travel/schedule';
 import { compareLabels } from '../../../lib/ui/collate';
 import { formatMessage } from '../../../lib/ui/format';
+import { scrollBehavior } from '../../../lib/ui/motion';
+import { useWide } from '../../../lib/ui/useWide';
 import { MapPanel, MapRow } from '../MapPage';
 import { milesText, roadName, timeText } from './roadTexts';
 import type { Picking, Roads, Stop } from './useRoads';
@@ -65,6 +67,16 @@ export default function RoutePanel({ lang, roads: tool, scale, onScale, onClose 
     setWays({ routes: routes.map(({ route }) => route), chosen });
   }, [routes, chosen, setWays]);
   useEffect(() => () => setWays({ routes: [], chosen: 0 }), [setWays]);
+  // On phones the answer lies below the questions
+  const wide = useWide();
+  const answer = useRef<HTMLDivElement>(null);
+  const answered = routes.length > 0;
+  useEffect(() => {
+    const sheet = answer.current?.closest('[data-map-side]');
+    if (!answered || wide || !answer.current || !sheet) return;
+    // Only the sheet: `scrollIntoView` would move the page below it too
+    sheet.scrollBy({ top: answer.current.getBoundingClientRect().top - sheet.getBoundingClientRect().top - 16, behavior: scrollBehavior() });
+  }, [answered, wide]);
 
   const nameOf = (id: string) => lines.find((line) => line.id === id)?.name;
   const titleOf = ({ route, own }: { route: Route; own: boolean }, index: number): string => {
@@ -144,8 +156,8 @@ export default function RoutePanel({ lang, roads: tool, scale, onScale, onClose 
               )}
             </div>
           </div>
-          {routes.length > 0 && (
-            <>
+          {answered && (
+            <div ref={answer}>
               <ChoiceRows
                 label={t.ways}
                 value={now.own ? 'own' : String(chosen)}
@@ -156,7 +168,7 @@ export default function RoutePanel({ lang, roads: tool, scale, onScale, onClose 
               <p className="sr-only" role="status">
                 {detailOf(now.route)}
               </p>
-            </>
+            </div>
           )}
           {!complete && routes.length === 0 && <p className="text-fg-secondary">{t.start}</p>}
           {same && <p className="text-fg-secondary">{t.same}</p>}

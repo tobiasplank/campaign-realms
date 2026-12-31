@@ -9,14 +9,14 @@
   flex: 1;
   min-width: 0;
   height: 100%;
-  overflow: hidden;
+  overflow: clip;
   background: var(--realm-ground);
 }
 
 .realm-map__screen {
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  overflow: clip;
   cursor: grab;
   /* Fingers move the map, not the page */
   touch-action: none;
@@ -611,6 +611,11 @@
   .realm-map-page {
     padding-inline: 3rem;
   }
+}
+
+/* What moves into sight inside the column never moves the page itself */
+[data-workspace-stage]:has(.realm-map-page) {
+  overflow: clip;
 }
 
 /* Phones: the map takes the whole page, head and tools lie upon it, the column is a sheet at the bottom */

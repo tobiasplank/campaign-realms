@@ -220,7 +220,7 @@ export const texts = {
       shape: "Form",
       brush: "Pinsel",
       area: "Fläche",
-      path: "Weg",
+      path: "Pfad",
       road: "Straße",
       river: "Fluss",
       lake: "See",

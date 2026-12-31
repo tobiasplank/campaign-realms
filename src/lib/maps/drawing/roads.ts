@@ -8,6 +8,7 @@
  */
 import type { Point } from '../grid';
 import type { MapSize } from '../tiles';
+import { closestOn, JOIN } from '../network/graph';
 import { hideLine, isWaterway, onTenth, ROAD_LIMITS, showLine, tooManyRoads, type MapRoads, type RoadKind, type RoadLine } from '../network/roads';
 import type { DrawingPart, LinePart } from './parts';
 import type { DrawingSettings } from './settings';
@@ -95,6 +96,35 @@ function wayOnMap(part: LinePart, pixels: number, size: MapSize): Point[] {
   let thin = thinned(way, reach);
   while (thin.length > ROAD_LIMITS.linePoints) thin = thinned(way, (reach *= 2));
   return thin.map(onTenth);
+}
+
+/** Beside the painted strips themselves, in cells: a hand rarely ends a path right on the road */
+const GAP = 0.5;
+
+/** A line that ends on or right beside another one leads onto it, as the picture shows. Only hidden lines reach hidden ones: a line that ends in nothing would tell players where they are. */
+function endsJoined(roads: MapRoads, ways: ReadonlyMap<string, { base: Point[] | null; width: number }>, pixels: number): MapRoads {
+  const lines = roads.lines.map((line) => ({ ...line, points: ways.get(line.id)?.base ?? line.points }));
+  for (const line of lines) {
+    const way = ways.get(line.id);
+    if (!way?.base) continue;
+    const others = lines.flatMap((other) => {
+      const strip = ways.get(other.id);
+      return strip && other !== line && (roads.hidden.has(line.id) || !roads.hidden.has(other.id)) ? [{ other, reach: ((way.width + strip.width) / 2 + GAP) * pixels }] : [];
+    });
+    for (const start of [true, false]) {
+      const end = start ? line.points[0] : line.points[line.points.length - 1];
+      const near = others.flatMap(({ other, reach }) => {
+        const on = closestOn([other], end);
+        return on && on.distance <= reach ? [on] : [];
+      });
+      if (near.length === 0 || near.some(({ distance }) => distance <= JOIN) || line.points.length >= ROAD_LIMITS.linePoints) continue;
+      const { x, y } = near.reduce((a, b) => (b.distance < a.distance ? b : a));
+      const on = onTenth({ x, y });
+      line.points = start ? [on, ...line.points] : [...line.points, on];
+    }
+  }
+  const next = { ...roads, lines };
+  return tooManyRoads(roads, next) ? roads : next;
 }
 
 const roadsOf = (parts: readonly DrawingPart[]) => parts.flatMap((part) => (part.kind === 'line' && KIND[part.line] ? [{ part, kind: KIND[part.line] ?? 'path' }] : []));
@@ -206,6 +236,17 @@ export function withDrawnRoads({ settings, parts, roads: before, pixels, size, r
         replaceLine(others);
       } else roads = { ...roads, lines: roads.lines.filter(({ id }) => id !== line.id) };
     }
+  }
+  if (on) {
+    const ways = new Map<string, { base: Point[] | null; width: number }>();
+    for (const { part } of drawn) {
+      const source = traces.get(part.id)?.source;
+      const line = source === undefined ? undefined : roads.lines.find((road) => road.source === source);
+      if (!line) continue;
+      const base = line.own ? [] : wayOnMap(part, pixels, size);
+      ways.set(line.id, { base: base.length > 1 ? base : null, width: part.width });
+    }
+    roads = endsJoined(roads, ways, pixels);
   }
   return { roads, traces: [...traces.values()], ...result };
 }

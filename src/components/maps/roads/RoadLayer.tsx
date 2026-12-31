@@ -26,8 +26,8 @@ const at = ({ x, y }: Point): CSSProperties => ({ transform: `translate(calc(${x
 const KEYS: Partial<Record<string, Point>> = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } };
 /** Room between two points for a third one a finger can hit, in pixels of the screen */
 const BETWEEN_PX = 56;
-/** Kept free around what has to be seen */
-const ROOM = { wide: 90, narrow: 36, top: 64 } as const;
+/** Kept free around what has to be seen; on phones the head of the map lies over the top */
+const ROOM = { wide: 90, narrow: 36, top: 88 } as const;
 
 interface Box extends Point {
   width: number;
@@ -45,8 +45,8 @@ function reveal(controls: MapControls, view: MapView, box: Box, covers: number, 
   const room = wide ? ROOM.wide : ROOM.narrow;
   const [left, top] = [(box.x - view.x) * view.scale, (box.y - view.y) * view.scale];
   const free = Math.max(120, view.height - covers);
-  const above = wide ? room : Math.min(ROOM.top, free / 4);
-  if (left >= room / 2 && top >= above / 2 && left + box.width * view.scale <= view.width - room / 2 && top + box.height * view.scale <= free - room / 2) return;
+  const above = wide ? room : Math.min(ROOM.top, free / 3);
+  if (left >= room / 2 && top >= (wide ? above / 2 : above) - 1 && left + box.width * view.scale <= view.width - room / 2 && top + box.height * view.scale <= free - room / 2) return;
   const scale = Math.min(view.scale, (view.width - 2 * room) / Math.max(1, box.width), (free - above - room) / Math.max(1, box.height));
   const [width, height] = [view.width / scale, view.height / scale];
   controls.frame({ x: box.x + box.width / 2 - width / 2, y: box.y + box.height / 2 - (above + (free - above - room) / 2) / scale, width, height }, true);

@@ -29,7 +29,7 @@ export const texts = {
       flow: "The arrow shows where the river flows.",
       turn: "Turn around",
       hidden: "Only DMs see it",
-      hiddenHint: "Players don't see it while planning either.",
+      hiddenHint: "Players don't see it while planning either. If it is painted in the picture, it stays visible there.",
       always: "Always show on the map",
       alwaysHint: "Otherwise it is only seen under “Roads” and while planning. Useful when the picture doesn't show it.",
       course: "Change its course",
@@ -42,7 +42,7 @@ export const texts = {
       removed: "The road is deleted.",
       stored: "Road saved.",
       shown: "Everyone who sees this map now sees the road, too.",
-      hiddenNow: "Only DMs see the road now.",
+      hiddenNow: "Only DMs see it as a road for travelling now.",
       back: "All roads",
     },
     draw: {
