@@ -32,6 +32,7 @@ import {
   DEFAULT_QUEST_SETTINGS,
   isReleased,
   questVeil,
+  parseQuestSecret,
   showsVeil,
   questCategoryOf,
   questEnding,
@@ -214,6 +215,21 @@ export function questStorage(visibility: QuestVisibility, status: QuestPayload['
 
 const objectiveIds = (quest: Pick<QuestPayload, 'objectives'>, hidden: readonly QuestObjective[]) => ({ open: new Set(quest.objectives.map(({ id }) => id)), hidden: new Set(hidden.map(({ id }) => id)) });
 
+/** Stores the secret row of a quest, on top of `previous` or as its first; every browser makes the same first row, so only one of them can */
+async function storeSecret(campaignId: string, questId: string, previous: ContentHandle | undefined, payload: QuestSecretPayload, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
+  const store = (at: { previous: ContentHandle; rekey?: boolean } | { id: string }) =>
+    saveWithRetry(() => saveCampaignContent(QUEST_CONTENT, { campaignId, kind: 'quest_secret', visibility: 'gm', payload, ...at }, keys, identity));
+  if (previous) return store({ previous });
+  const dm = keys.keys.dm;
+  if (!dm) throw new Error('keys-missing');
+  const rowId = await questSecretRowId(campaignId, questId, dm.key);
+  return store({ id: rowId }).catch(async (err: unknown) => {
+    const lost = err instanceof ContentRequestError && err.status === 409 ? await unreadableRow(QUEST_CONTENT, campaignId, 'quest_secret', rowId, keys, identity) : null;
+    if (!lost) throw err;
+    return store({ previous: lost, rekey: true });
+  });
+}
+
 /**
  * Stores the quest row, its secret row, its veil and its secret passages;
  * logs a status change. A draft is stored for DM roles only, and so are its
@@ -250,20 +266,7 @@ export async function saveQuest(input: SaveQuestInput, recipients: QuestRecipien
   if (openItems) payload.items = openItems;
   let secretHandle = previous?.secret?.handle;
   const saveSecret = async (content: QuestSecretPayload) => {
-    const store = (at: { previous: ContentHandle; rekey?: boolean } | { id: string }) =>
-      saveWithRetry(() => saveCampaignContent(QUEST_CONTENT, { campaignId, kind: 'quest_secret', visibility: 'gm', payload: content, ...at }, keys, identity));
-    if (secretHandle) {
-      secretHandle = await store({ previous: secretHandle });
-      return;
-    }
-    const dm = keys.keys.dm;
-    if (!dm) throw new Error('keys-missing');
-    const rowId = await questSecretRowId(campaignId, id, dm.key);
-    secretHandle = await store({ id: rowId }).catch(async (err: unknown) => {
-      const lost = err instanceof ContentRequestError && err.status === 409 ? await unreadableRow(QUEST_CONTENT, campaignId, 'quest_secret', rowId, keys, identity) : null;
-      if (!lost) throw err;
-      return store({ previous: lost, rekey: true });
-    });
+    secretHandle = await storeSecret(campaignId, id, secretHandle, content, keys, identity);
   };
   // The secret row holds a link or an item before the quest stops naming it, so no interruption loses one. It is written even when
   // it holds the link already: another browser that prepared the same and is refused then can't take it back.
@@ -298,8 +301,9 @@ export async function saveQuest(input: SaveQuestInput, recipients: QuestRecipien
   });
 
   const paid = input.paid ?? previous?.secret?.payload.paid ?? [];
+  const paying = Object.fromEntries(Object.entries(previous?.secret?.payload.paying ?? {}).filter(([part]) => !paid.includes(part)));
   const ignored = input.ignoredDeadline ?? previous?.secret?.payload.ignoredDeadline;
-  const secret: QuestSecretPayload = { v: 1, questId: id, notes: input.notes.trim(), objectives: input.hiddenObjectives, ...(paid.length > 0 ? { paid } : {}), ...(ignored ? { ignoredDeadline: ignored } : {}), ...(hidden ? { links: hidden } : {}), ...hiddenItems };
+  const secret: QuestSecretPayload = { v: 1, questId: id, notes: input.notes.trim(), objectives: input.hiddenObjectives, ...(paid.length > 0 ? { paid } : {}), ...(Object.keys(paying).length > 0 ? { paying } : {}), ...(ignored ? { ignoredDeadline: ignored } : {}), ...(hidden ? { links: hidden } : {}), ...hiddenItems };
   // A row is only emptied while its quest exists, never deleted: whoever read it before must find it changed
   if (secretHandle ? JSON.stringify(held) !== JSON.stringify(secret) : !isEmptySecret(secret)) await saveSecret(secret);
 
@@ -518,36 +522,84 @@ export function acceptedPayload(quest: QuestPayload, acceptance: QuestAcceptance
   return { ...quest, status: 'active', contractors };
 }
 
+const REWARD_TRIES = 3;
+
+/** Runs `change` on the quest as it stands, and again when somebody else saved at the same moment; null when there is no such quest */
+async function onFreshQuest<T>(campaignId: string, questId: string, keys: CampaignKeys, identity: Identity, change: (quest: OpenQuest) => Promise<T>): Promise<T | null> {
+  for (let left = REWARD_TRIES; ; left--) {
+    const quest = (await loadQuestBook(campaignId, keys, identity)).quests.find((entry) => entry.id === questId);
+    if (!quest) return null;
+    try {
+      return await change(quest);
+    } catch (err) {
+      if (!(err instanceof ContentRequestError) || err.status !== 409 || left <= 1) throw err;
+    }
+  }
+}
+
+/** Says in the secret row alone what became of the reward: one row, so of two saves on top of the same version one is refused */
+async function saveReward(campaignId: string, quest: OpenQuest, reward: Pick<QuestSecretPayload, 'paid' | 'paying'>, keys: CampaignKeys, identity: Identity): Promise<OpenQuest> {
+  const payload = parseQuestSecret({ ...(quest.secret?.payload ?? emptySecret(quest.id)), ...reward });
+  if (!payload) throw new Error('reward-invalid');
+  const handle = await storeSecret(campaignId, quest.id, quest.secret?.handle, payload, keys, identity);
+  return { ...quest, secret: { ...quest.secret, id: handle.id, payload, handle } };
+}
+
+/**
+ * Says on the quest that `claim` hands these parts out, before anything is
+ * given: the server takes only one save on top of a version, so of two DM
+ * roles one is first and the other learns it here. `paid`: handed out already,
+ * `started`: somebody else began (a distribution that broke off, too, so the
+ * part stays unpaid and can be handed out with `force`).
+ */
+export async function claimQuestParts(campaignId: string, questId: string, parts: readonly PaidPart[], claim: string, force: boolean, keys: CampaignKeys, identity: Identity): Promise<'claimed' | 'paid' | 'started'> {
+  const state = await onFreshQuest(campaignId, questId, keys, identity, async (quest) => {
+    const { paid = [], paying = {} } = quest.secret?.payload ?? {};
+    if (!force && parts.some((part) => paid.includes(part))) return 'paid';
+    if (!force && parts.some((part) => paying[part] !== undefined && paying[part] !== claim)) return 'started';
+    const open = parts.filter((part) => paying[part] !== claim && !paid.includes(part));
+    if (open.length > 0) await saveReward(campaignId, quest, { paying: { ...paying, ...Object.fromEntries(open.map((part) => [part, claim])) } }, keys, identity);
+    return 'claimed';
+  });
+  // Deleted meanwhile: the reward can still be given, and booking it says so
+  return state ?? 'claimed';
+}
+
 /**
  * Marks reward parts handed out (and sets the status) once their distribution
  * is confirmed (audit WP-14); the quest is read fresh, so parts paid
  * meanwhile stay paid. A quest somebody else ended meanwhile keeps its end;
  * `ended` says whether this save ended it, so what depends on the end happens
- * once.
+ * once. The parts come first: were it to break off there, they are not handed
+ * out again, and the quest can still be ended.
  */
 export async function bookQuestParts(campaignId: string, questId: string, parts: PaidPart[], change: { status?: QuestStatus; endNote?: string }, keys: CampaignKeys, identity: Identity): Promise<{ ended: boolean; contractors: QuestPayload['contractors'] }> {
-  const book = await loadQuestBook(campaignId, keys, identity);
-  const quest = book.quests.find((entry) => entry.id === questId);
-  if (!quest) throw new Error('quest-missing');
-  const status = questEnding(quest.payload.status) ? undefined : change.status;
-  const recipients = await fetchWikiRecipients(campaignId, identity);
-  await saveQuest(
-    {
-      campaignId,
-      id: quest.id,
-      payload: { ...quest.payload, ...(status ? { status, endNote: change.endNote } : {}) },
-      visibility: questShare(quest),
-      notes: quest.secret?.payload.notes ?? '',
-      hiddenObjectives: quest.secret?.payload.objectives ?? [],
-      previous: quest,
-      fragments: storedFragments(quest),
-      paid: [...new Set([...(quest.secret?.payload.paid ?? []), ...parts])],
-    },
-    recipients,
-    keys,
-    identity,
-  );
-  return { ended: status !== undefined && questEnding(status) !== null, contractors: quest.payload.contractors };
+  const booked = await onFreshQuest(campaignId, questId, keys, identity, async (stored) => {
+    const { paid = [], paying = {} } = stored.secret?.payload ?? {};
+    const news = parts.some((part) => !paid.includes(part) || paying[part] !== undefined);
+    const quest = news ? await saveReward(campaignId, stored, { paid: [...new Set([...paid, ...parts])], paying: Object.fromEntries(Object.entries(paying).filter(([part]) => !parts.includes(part))) }, keys, identity) : stored;
+    const status = questEnding(quest.payload.status) ? undefined : change.status;
+    if (status && status !== quest.payload.status) {
+      await saveQuest(
+        {
+          campaignId,
+          id: quest.id,
+          payload: { ...quest.payload, status, endNote: change.endNote },
+          visibility: questShare(quest),
+          notes: quest.secret?.payload.notes ?? '',
+          hiddenObjectives: quest.secret?.payload.objectives ?? [],
+          previous: quest,
+          fragments: storedFragments(quest),
+        },
+        await fetchWikiRecipients(campaignId, identity),
+        keys,
+        identity,
+      );
+    }
+    return { ended: status !== undefined && questEnding(status) !== null, contractors: quest.payload.contractors };
+  });
+  if (!booked) throw new Error('quest-missing');
+  return booked;
 }
 
 /** Whether the acceptor already is a contractor of the quest (the acceptance was applied) */

@@ -7,7 +7,7 @@
 import type { CampaignKeys } from '../campaign/keys';
 import type { CampaignCharacterRecord } from '../characters/wire';
 import type { Identity } from '../crypto/identity';
-import { bookQuestParts } from '../quests';
+import { bookQuestParts, claimQuestParts } from '../quests';
 import { plunderFromShop } from '../shops';
 import { plunderPapers, type PlunderedPapers } from '../shops/plunderPapers';
 import type { HandedOver } from '../quests/questItems';
@@ -18,6 +18,10 @@ export interface PaperTo {
   id: string;
   to: string;
 }
+
+/** Before anything is given: whether this distribution (`claim`) is the one that hands the reward out, see `claimQuestParts` */
+export const claimLoot = (campaignId: string, booking: LootBooking, claim: string, force: boolean, keys: CampaignKeys, identity: Identity): ReturnType<typeof claimQuestParts> =>
+  booking.kind === 'quest' ? claimQuestParts(campaignId, booking.questId, booking.parts, claim, force, keys, identity) : Promise.resolve('claimed');
 
 export interface LootBooked {
   papers: PlunderedPapers | null;

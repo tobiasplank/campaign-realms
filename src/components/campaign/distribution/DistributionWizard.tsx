@@ -267,6 +267,7 @@ const withStorages = (known: InventoryResponse, response: InventoryResponse): In
 
 // Only a plundered shop has papers
 const CancelDialog = later(() => import('./CancelDialog'));
+const PaidDialog = later(() => import('./PaidDialog'));
 const PlunderPapers = later(() => import('./PlunderPapers'), { spinner: true });
 /** As in PlunderPapers.tsx, which is loaded late */
 const STAYS = 'stay';
@@ -588,6 +589,9 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   /** Coins and items on their way, and whether they are stored: a second try then only adds what is missing */
   const sending = useRef<LootSending | null>(null);
   const stored = useRef(false);
+  /** This distribution as the quest names it while its reward is handed out, and whether it does by now */
+  const claim = useRef({ id: uuidV7(), held: false });
+  const [handedOut, setHandedOut] = useState<'paid' | 'started' | null>(null);
   const [notice, setNotice] = useState<{ tone: 'danger' | 'warning'; message: string } | null>(null);
   const lackingText = context.lacking ? dictionary.partyStorage.gap.waitingLeader : null;
   const lackingNotice = useMemo(() => (lackingText ? { tone: 'warning' as const, message: lackingText } : null), [lackingText]);
@@ -1262,7 +1266,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   /** Experience points on their way; a second try counts them once */
   const awarding = useRef<Sending<{ amounts: Record<string, number>; reason: string }> | null>(null);
 
-  const submit = async () => {
+  /** `again`: a reward goes out although somebody else handed it out or began to */
+  const submit = async (again = false) => {
     setSubmitting(true);
     setNotice(null);
     const reason = data.reason.trim();
@@ -1281,6 +1286,17 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         );
         if (!sent) return;
       } else {
+        const source = sourceToBook(loot, direction);
+        if (source && !claim.current.held) {
+          const { claimLoot } = await import('../../../lib/items/lootBooking');
+          const state = await claimLoot(campaignId, source, claim.current.id, again, keys, identity);
+          if (state !== 'claimed') {
+            setHandedOut(state);
+            setSubmitting(false);
+            return;
+          }
+          claim.current.held = true;
+        }
         // Where the last try may have arrived the ledger tells; nothing goes out before that is clear
         if (awarding.current?.state === 'unclear') await settleAward(campaignId, keys, identity, awarding.current);
         const xp = { amounts: plan.xp, reason };
@@ -1348,27 +1364,40 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   };
 
   return (
-    <Wizard
-      title={leaderParty ? t.leaderTitle : direction === 'take' ? t.takeTitle : t.wizardTitle}
-      subtitle={data.reason.trim() || (leaderParty ? parties.nameOf(leaderParty.name) : t.wizardSubtitle)}
-      aside={soFar}
-      asideTitle={t.soFar}
-      steps={steps}
-      data={data}
-      onUpdate={update}
-      labels={dictionary.wizard}
-      submitLabel={t.submit}
-      submittingLabel={t.submitting}
-      isSubmitting={submitting}
-      onSubmit={() => void submit()}
-      cancelHref={props.backHref}
-      isDirty={data !== INITIAL}
-      askDiscard={({ stay, leave }) => <CancelDialog dictionary={dictionary} stillOffered={loot?.stillOffered === true} onStay={stay} onLeave={leave} />}
-      notice={lackingNotice ?? notice}
-      contentTopSays={uncertain.length > 0 ? lockedText : null}
-      stopped={!isDm && (locked || context.lacking === true)}
-      contentTop={unread.length > 0 && <UnreadNotice t={t} lang={lang} holders={leftToDm ? [] : unread} states={context.unread} lockedText={uncertain.length > 0 ? lockedText : null} accepted={!locked} onAccept={isDm ? accept : null} />}
-    />
+    <>
+      <Wizard
+        title={leaderParty ? t.leaderTitle : direction === 'take' ? t.takeTitle : t.wizardTitle}
+        subtitle={data.reason.trim() || (leaderParty ? parties.nameOf(leaderParty.name) : t.wizardSubtitle)}
+        aside={soFar}
+        asideTitle={t.soFar}
+        steps={steps}
+        data={data}
+        onUpdate={update}
+        labels={dictionary.wizard}
+        submitLabel={t.submit}
+        submittingLabel={t.submitting}
+        isSubmitting={submitting}
+        onSubmit={() => void submit()}
+        cancelHref={props.backHref}
+        isDirty={data !== INITIAL}
+        askDiscard={({ stay, leave }) => <CancelDialog dictionary={dictionary} stillOffered={loot?.stillOffered === true} onStay={stay} onLeave={leave} />}
+        notice={lackingNotice ?? notice}
+        contentTopSays={uncertain.length > 0 ? lockedText : null}
+        stopped={!isDm && (locked || context.lacking === true)}
+        contentTop={unread.length > 0 && <UnreadNotice t={t} lang={lang} holders={leftToDm ? [] : unread} states={context.unread} lockedText={uncertain.length > 0 ? lockedText : null} accepted={!locked} onAccept={isDm ? accept : null} />}
+      />
+      {handedOut && (
+        <PaidDialog
+          dictionary={dictionary}
+          state={handedOut}
+          onStay={() => setHandedOut(null)}
+          onAgain={() => {
+            setHandedOut(null);
+            void submit(true);
+          }}
+        />
+      )}
+    </>
   );
 }
 

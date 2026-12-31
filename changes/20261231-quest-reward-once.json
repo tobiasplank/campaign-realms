@@ -1,0 +1,4 @@
+{
+  "parts": { "quests": "patch", "inventory": "patch" },
+  "summary": "Handing out the reward of a quest asks first when somebody else already does or did it"
+}

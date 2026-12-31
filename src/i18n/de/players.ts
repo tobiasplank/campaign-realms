@@ -340,6 +340,12 @@ export const texts: typeof english = {
     npcsGone: "Inzwischen hat jemand den NPCs etwas weggenommen, und es ist nichts mehr davon übrig: {what}. Nimm das aus der Verteilung und speichere noch einmal.",
     done: "Verteilung gespeichert.",
     bookingQuestFailed: "Die Verteilung ist gespeichert, aber die Belohnungsteile konnten nicht als ausgegeben markiert werden. Markiere sie in der Quest.",
+    again: {
+      paid: { title: "Diese Belohnung wurde schon verteilt", text: "Verteilst du sie trotzdem, bekommen alle sie noch einmal." },
+      started: { title: "Diese Belohnung verteilt schon jemand", text: "Vielleicht ein anderer DM, vielleicht du selbst beim letzten Versuch. Sieh erst nach, ob sie schon angekommen ist, sonst gibt es sie doppelt." },
+      anyway: "Trotzdem verteilen",
+      stay: "Nicht verteilen",
+    },
     questItemsLate: "Die Quest war schon beendet, als du gespeichert hast. Ihre Gegenstände wurden deshalb nicht noch einmal weggenommen.",
     questItems: { someMissing: "Abgegeben: {given}. Gefehlt haben: {missing}.", allMissing: "Nichts abgegeben. Gefehlt haben: {missing}.", pieces: "{count} × {item}" },
     questItemsKept: "Die Quest ist beendet, aber ihre Gegenstände liegen noch im Inventar. Nimm sie unter „Verteilen“ weg.",

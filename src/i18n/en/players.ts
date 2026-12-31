@@ -338,6 +338,12 @@ export const texts = {
     npcsGone: "Someone has taken something from the NPCs meanwhile, and none of it is left: {what}. Take it out of the distribution and save again.",
     done: "Distribution saved.",
     bookingQuestFailed: "The distribution is saved, but the reward parts could not be marked as handed out. Mark them in the quest.",
+    again: {
+      paid: { title: "This reward was already handed out", text: "If you hand it out anyway, everyone gets it once more." },
+      started: { title: "Somebody is already handing out this reward", text: "Maybe another DM, maybe you on your last try. Check first whether it has arrived already, or it is given twice." },
+      anyway: "Hand out anyway",
+      stay: "Don't hand out",
+    },
     questItemsLate: "The quest had already ended when you saved. So its items were not taken away again.",
     questItems: { someMissing: "Handed over: {given}. Missing: {missing}.", allMissing: "Nothing handed over. Missing: {missing}.", pieces: "{count} × {item}" },
     questItemsKept: "The quest has ended, but its items are still in the inventories. Take them away under “Distribute”.",

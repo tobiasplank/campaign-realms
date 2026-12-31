@@ -66,7 +66,7 @@ vi.mock('../questHoldings', () => ({ loadQuestHoldings: async () => (holdings.as
 import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
 import type { WikiRecipients } from '../../wiki/store';
-import { bookQuestParts, loadQuests, reconcileQuestLinks, reconcileQuests, saveQuest, type OpenQuest } from '..';
+import { bookQuestParts, claimQuestParts, loadQuests, reconcileQuestLinks, reconcileQuests, saveQuest, type OpenQuest } from '..';
 import { emptyReward, type QuestObjective, type QuestPayload } from '../quest';
 import { newQuestItem, type QuestItemEntry } from '../questItems';
 import { loadQuestProtection } from '../questMarks';
@@ -269,9 +269,70 @@ describe('the end of a quest two DM roles book', () => {
     await save([crown()], null);
     let theirs: { ended: boolean } | null = null;
     between('quest', async () => (theirs = await book('completed')));
-    await expect(book('completed')).rejects.toThrow();
+    expect((await book('completed')).ended).toBe(false);
     expect(theirs).toMatchObject({ ended: true });
   });
+
+  for (const kind of ['quest_secret', 'quest']) {
+    it(`counts although somebody else saves the quest at that moment, before the ${kind}`, async () => {
+      await save([crown({ secretNeed: true })], null, { notes: 'Pays late' });
+      between(kind, async () => {
+        const before = await load();
+        await save(undefined, before, { payload: { ...before.payload, title: 'The old mill' }, notes: 'Pays never' });
+      });
+      expect((await book('completed', 'Done')).ended).toBe(true);
+      const after = await load();
+      expect(after.payload).toMatchObject({ status: 'completed', endNote: 'Done', title: 'The old mill' });
+      expect(after.secret?.payload).toMatchObject({ paid: ['final'], notes: 'Pays never' });
+    });
+  }
+
+  it('writes each row once', async () => {
+    await save([crown()], null, { ...HIDDEN, notes: 'Pays late' });
+    await claimQuestParts('c', QUEST, ['final'], id(70), false, keys, me);
+    server.writes.length = 0;
+    await book('completed');
+    expect(server.writes).toEqual(['quest_secret', 'quest']);
+  });
+});
+
+describe('a reward two DM roles hand out', () => {
+  const claim = (n: number, force = false) => claimQuestParts('c', QUEST, ['final'], id(n), force, keys, me);
+
+  it('belongs to the first of them, who may try again', async () => {
+    await save([crown()], null, { notes: 'Pays late' });
+    expect(await claim(70)).toBe('claimed');
+    expect(await claim(70)).toBe('claimed');
+    expect(await claim(71)).toBe('started');
+    // Nothing counts as handed out before it is
+    expect((await load()).secret?.payload).toMatchObject({ paying: { final: id(70) }, notes: 'Pays late' });
+    expect((await load()).secret?.payload).not.toHaveProperty('paid');
+    await bookQuestParts('c', QUEST, ['final'], {}, keys, me);
+    expect((await load()).secret?.payload).toMatchObject({ paid: ['final'] });
+    expect((await load()).secret?.payload).not.toHaveProperty('paying');
+    expect(await claim(71)).toBe('paid');
+    expect(await claim(71, true)).toBe('claimed');
+  });
+
+  it('can be taken over after a distribution that broke off, and other saves keep who has it', async () => {
+    await save([crown()], null);
+    await claim(70);
+    await save(undefined, await load(), { notes: 'Pays never' });
+    expect(await claim(71)).toBe('started');
+    expect(await claim(71, true)).toBe('claimed');
+    expect((await load()).secret?.payload.paying).toEqual({ final: id(71) });
+  });
+
+  for (const notes of ['', 'Pays late']) {
+    it(`belongs to one of them when both begin at once${notes && ', with a secret row'}`, async () => {
+      await save([crown()], null, { notes });
+      let theirs = '';
+      between('quest_secret', async () => (theirs = await claim(71)));
+      expect([await claim(70), theirs]).toEqual(['started', 'claimed']);
+      expect((await load()).secret?.payload.paying).toEqual({ final: id(71) });
+      expect(server.writes.filter((kind) => kind === 'quest')).toHaveLength(1);
+    });
+  }
 });
 
 describe('the marks of items in shops and inventories', () => {
