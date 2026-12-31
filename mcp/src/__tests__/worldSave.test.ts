@@ -111,6 +111,24 @@ describe('who reads what', () => {
   });
 });
 
+describe('when it can\'t be asked who reads what', () => {
+  it('stops and says what is written already', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const plan = await planOf([{ title: 'Port', type: 'city' }, { title: 'Mill', type: 'building' }]);
+    server.wrote = () => {
+      vi.setSystemTime(Date.now() + 4_000);
+      server.asked = (what) => {
+        if (what === 'outline') throw new RequestError(503);
+      };
+    };
+    const [report, failed]: [string[], string[]] = [[], []];
+    expect(await applyWorld(open, plan, 'generated', report, failed)).toBe(false);
+    expect(report).toHaveLength(1);
+    expect(failed.join()).toMatch(/not written, since it could not be checked.*What is listed as written stays/);
+    expect(rows().filter((row) => row.kind === 'world')).toHaveLength(1);
+  });
+});
+
 describe('the article of an entry', () => {
   const linked = async (visibility: 'gm' | 'party', readers: string) => {
     const { ids } = await save([{ key: 'mill', title: 'Mill', type: 'building', visibility }]);

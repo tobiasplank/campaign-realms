@@ -480,7 +480,14 @@ export async function applyWorld(open: OpenCampaign, plan: WorldPlan, stage: AiS
       report.push(`${name}: exists already, not changed: ${id} "${title}". Use this id; to change it, name it as "id".${said}`);
       continue;
     }
-    const options = await readersNow().then(optionsFor, () => optionsFor(plan.readers));
+    let options: SaveWorldOptions;
+    try {
+      options = optionsFor(await readersNow());
+    } catch (err) {
+      // Without knowing who reads what now, nothing more is written
+      failed.push(`${name} "${title}": it was ${how === 'created' ? 'not written' : 'not changed'}, since it could not be checked who reads what: ${explain(err)} Everything after it was not written either. ${REPEAT_TEXT}`);
+      return false;
+    }
     try {
       await saveNode(open, input, previous, options);
     } catch (err) {
