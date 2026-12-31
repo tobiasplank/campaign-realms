@@ -362,6 +362,10 @@ p.realm-sign__board::before {
   max-width: 24rem;
 }
 
+.realm-table-next > .realm-btn {
+  max-width: 100%;
+}
+
 .realm-table-thumb {
   display: block;
   flex-shrink: 0;
@@ -594,20 +598,14 @@ button.realm-table-thumb[aria-pressed='true']::after {
     width: 100%;
   }
 
+  /* As many beside each other as their words have room for */
   .realm-table-tools {
-    display: grid;
-    grid-template-columns: auto auto;
     justify-content: space-between;
-    justify-items: start;
     column-gap: 0.5rem;
   }
 
   .realm-table-tools > .realm-btn {
     padding-inline: 0;
-  }
-
-  .realm-table-tools > :nth-child(even):not(.realm-table-next) {
-    justify-self: end;
   }
 
   .realm-table-desk__head > * {
@@ -779,6 +777,8 @@ button.realm-table-thumb[aria-pressed='true']::after {
 
 .realm-table-screen__name {
   position: absolute;
+  /* A long paper scrolls over it */
+  z-index: -1;
   right: 1.5rem;
   bottom: 10dvh;
   left: 1.5rem;
@@ -859,14 +859,6 @@ button.realm-table-thumb[aria-pressed='true']::after {
 
 /* On very narrow phones the name keeps its line, showing and more stand below it */
 @media (max-width: 22.4rem) {
-  .realm-table-tools {
-    grid-template-columns: auto;
-  }
-
-  .realm-table-tools > :nth-child(even):not(.realm-table-next) {
-    justify-self: start;
-  }
-
   .realm-table-list > li {
     flex-wrap: wrap;
   }
