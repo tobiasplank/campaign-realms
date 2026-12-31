@@ -331,6 +331,7 @@ export const texts = {
     notEnough: "Not enough coins: {characters}. Take fewer or split individually.",
     itemsShort: "Not enough items: {characters}. Take fewer or split individually.",
     notEnoughFor: "Not enough to take",
+    notEnoughInChest: "Not enough in the chest",
     notEnoughShort: "Not enough",
     storageShort: "The chest doesn't hold that much. Missing: {what}",
     npcsShort: "Someone has taken something from the NPCs meanwhile. Of it, only {left} can still be handed out. Take {what} out of the distribution and save again.",

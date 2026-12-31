@@ -353,7 +353,7 @@ export const texts = {
       creature: "This campaign has no creatures yet.",
       npc: "This campaign has no NPCs yet.",
       pc: "No player characters in this campaign yet.",
-      party: "This campaign has no adventuring parties yet.",
+      party: "This campaign has no parties yet.",
     },
     search: "Search",
     searchPlaceholder: "Search by name",

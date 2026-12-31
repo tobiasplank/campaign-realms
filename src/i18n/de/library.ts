@@ -27,7 +27,7 @@ export const texts: typeof english = {
     rollback: "{count} Einträge sind älter als ein Stand, den dieser Browser schon gesehen hat. Vielleicht wurde eine alte Version wiederhergestellt.",
     missingOverrides: "{count} SRD-Einträge haben eine Variante, die du nicht öffnen kannst. Bis dahin gilt das Original.",
     tabs: { library: "Bibliothek", notes: "Notizen", removed: "Entfernt" },
-    tabsLabel: "Inhaltsbereiche",
+    tabsLabel: "Bereiche der Inhalte",
     search: "Suche",
     searchPlaceholder: "Name, jede Sprache",
     kindFilter: "Art",

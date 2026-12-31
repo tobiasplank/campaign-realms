@@ -8,7 +8,7 @@ import { useEditorState, type Editor } from '@tiptap/react';
 import ActionMenu, { type ActionMenuItem } from './ActionMenu';
 import Icon, { type IconName } from './Icon';
 import { insertTable, type TableLabels } from './TableTools';
-import { useAtLeast } from './useSplit';
+import { useWide } from '../../lib/ui/useWide';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../styles/writing.css';
 
@@ -45,8 +45,8 @@ export default function TextToolbar({ editor, labels, tableLabels, headings, ins
     }),
   });
   // On phones the list, on very small ones italic too waits behind the dots, so all stays one row
-  const roomForList = useAtLeast('30rem');
-  const roomForItalic = useAtLeast('22.5rem');
+  const roomForList = useWide('30rem');
+  const roomForItalic = useWide('22.5rem');
   const chain = () => editor.chain().focus();
   const button = (icon: IconName, label: string, active: boolean, run: () => void) => (
     // The cursor stays in the text while a tool is pressed
