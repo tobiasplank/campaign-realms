@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 class FakeSource extends EventTarget {
   static readonly CLOSED = 2;
   static readonly OPEN = 1;
+  static readonly CONNECTING = 0;
   static all: FakeSource[] = [];
   readyState = 0;
   constructor(readonly url: string) {
@@ -41,7 +42,7 @@ vi.mock('../../api/request', () => ({
 }));
 let signals: (AbortSignal | null | undefined)[] = [];
 
-const { retryDelay } = await import('../../api/loadAgain');
+const { loadNow, retryDelay, serverAnswered, STALE_EVENT } = await import('../../api/loadAgain');
 const { subscribeRealtime } = await import('../client');
 const { watchAccess } = await import('../watchAccess');
 const { givingUpAccess } = await import('../access');
@@ -120,7 +121,7 @@ describe('a live stream the browser gave up on', () => {
     expect(one.onChange.mock.calls).toEqual([[null]]);
   });
 
-  it('is not asked for when nobody listens any more, or the browser tries itself', async () => {
+  it('is not asked for when nobody listens any more; while the browser tries itself only once, for whether there is a connection', async () => {
     const leave = subscribeRealtime('c', listener());
     last().opens();
     last().breaks(0);
@@ -128,7 +129,29 @@ describe('a live stream the browser gave up on', () => {
     last().breaks(2);
     leave();
     await vi.advanceTimersByTimeAsync(600_000);
-    expect([asked.mock.calls.length, FakeSource.all.length]).toEqual([0, 1]);
+    expect([asked.mock.calls.length, FakeSource.all.length]).toEqual([1, 1]);
+  });
+
+  it('is what tells that nothing reaches the server, and is tried at once when the reader wants it', async () => {
+    const said: unknown[] = [];
+    window.addEventListener(STALE_EVENT, (event) => said.push(event instanceof CustomEvent && event.detail));
+    answers = ['offline'];
+    vi.setSystemTime(1_000_000);
+    const one = listener();
+    stop = subscribeRealtime('c', one);
+    last().opens();
+    last().says('beat');
+    await vi.advanceTimersByTimeAsync(15_000);
+    last().breaks(0);
+    // The mock stands in for request.ts, which says it
+    serverAnswered(false);
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(said).toEqual([{ stale: true, offline: true, since: 1_000_000 }]);
+    expect(FakeSource.all).toHaveLength(1);
+    expect(loadNow()).toBe(true);
+    expect([FakeSource.all.length, one.onChange.mock.calls.length]).toEqual([2, 1]);
+    last().opens();
+    expect(said.at(-1)).toEqual({ stale: false, offline: false, since: 0 });
   });
 
   it('waits 5 seconds at first and 5 minutes at most', () => {

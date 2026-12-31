@@ -76,6 +76,10 @@ export const texts: typeof english = {
   stale: {
     title: "Der neueste Stand konnte gerade nicht geladen werden.",
     text: "Die Seite versucht es von selbst weiter. Deine Eingaben bleiben stehen.",
+    offline: "Keine Verbindung",
+    since: "Du siehst den Stand von {time}. Wir versuchen es von selbst weiter. Deine Eingaben bleiben stehen.",
+    now: "Jetzt",
+    nowLabel: "Jetzt versuchen",
   },
   outdated: {
     title: "Diese Seite ist zu alt zum Speichern.",

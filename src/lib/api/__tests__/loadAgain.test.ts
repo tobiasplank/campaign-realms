@@ -1,10 +1,14 @@
 /** A read that failed is made up for by the page itself (loadAgain.ts) */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { StaleState } from '../loadAgain';
+
 const say = vi.hoisted(() => ({ answer: 200 as number | 'offline' | 'torn', ms: 0 }));
 vi.mock('../request', () => ({
   apiFetch: async () => {
     if (say.ms) await new Promise((resolve) => setTimeout(resolve, say.ms));
+    // As request.ts does
+    page.serverAnswered(say.answer !== 'offline');
     if (say.answer === 'offline') throw new TypeError('offline');
     return new Response(say.answer === 'torn' ? '{"a' : '{}', { status: say.answer === 'torn' ? 200 : say.answer });
   },
@@ -13,6 +17,7 @@ vi.mock('../request', () => ({
 type Modules = typeof import('../loadAgain') & typeof import('../client') & typeof import('../wire');
 let page: Modules;
 let heard: boolean[];
+let states: StaleState[];
 const round = vi.fn();
 const read = (init?: RequestInit) => page.fetchWire('/api/x', init, () => 'ok', (status) => new Error(String(status))).catch(() => 'failed');
 
@@ -23,7 +28,12 @@ beforeEach(async () => {
   vi.resetModules();
   page = { ...(await import('../loadAgain')), ...(await import('../client')), ...(await import('../wire')) };
   heard = [];
-  window.addEventListener(page.STALE_EVENT, (event) => heard.push((event as CustomEvent<{ stale: boolean }>).detail.stale));
+  states = [];
+  window.addEventListener(page.STALE_EVENT, (event) => {
+    const { detail } = event as CustomEvent<StaleState>;
+    states.push(detail);
+    if (heard.at(-1) !== detail.stale) heard.push(detail.stale);
+  });
   Object.assign(say, { answer: 200, ms: 0 });
   round.mockReset().mockImplementation(() => void read());
   page.onLoadAgain(round);
@@ -138,5 +148,61 @@ describe('a stream that stays away', () => {
     expect(heard).toEqual([true]);
     page.markFresh('stream:c');
     expect(heard).toEqual([true, false]);
+  });
+});
+
+describe('no connection', () => {
+  const START = new Date(2026, 11, 31, 19, 46).getTime();
+  beforeEach(() => void vi.setSystemTime(START));
+
+  it('is named only while nothing answers, with the time of the last good state', async () => {
+    say.answer = 'offline';
+    await vi.advanceTimersByTimeAsync(5_000);
+    await read();
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(states).toEqual([{ stale: true, offline: true, since: START + 5_000 }]);
+    // Reached again, but the server is in trouble
+    say.answer = 503;
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(states.slice(1)).toEqual([{ stale: true, offline: false, since: START + 5_000 }]);
+    say.answer = 200;
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(states.at(-1)).toEqual({ stale: false, offline: false, since: 0 });
+  });
+
+  it('is found out when only a stream stays away', async () => {
+    page.onLoadAgain(round, () => page.serverAnswered(false));
+    page.markOld('stream:c', START - 60_000);
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(states.at(-1)).toEqual({ stale: true, offline: true, since: START - 60_000 });
+  });
+
+  it('lets the reader try at once, but not without a pause', async () => {
+    say.answer = 'offline';
+    await read();
+    await vi.advanceTimersByTimeAsync(40_000);
+    round.mockClear();
+    say.answer = 200;
+    expect([page.loadNow(), page.loadNow()]).toEqual([true, false]);
+    expect(round.mock.calls).toEqual([[true]]);
+    await vi.advanceTimersByTimeAsync(4_900);
+    expect(page.loadNow()).toBe(false);
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(states.at(-1)?.stale).toBe(false);
+    // The round that waited does not come as well
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(round).toHaveBeenCalledTimes(1);
+  });
+
+  it('is over soon after the stream is back, without another round', async () => {
+    say.answer = 'offline';
+    await read();
+    await vi.advanceTimersByTimeAsync(600_000);
+    round.mockClear();
+    say.answer = 200;
+    page.loadsAnyway();
+    void read();
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect([states.at(-1)?.stale, round.mock.calls.length]).toEqual([false, 0]);
   });
 });

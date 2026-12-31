@@ -17,7 +17,7 @@ import { ownBuild, parseBuildSignal, parseChangeSignal, type ChangeSignal, type 
 import { clientState, parseServerVersions } from '../versions/client';
 import { ownVersion } from '../versions/current';
 import { announceOutdated, isPageOutdated } from '../versions/outdated';
-import { isPassing, markFresh, markOld, onLoadAgain, RETRY_MAX_MS, retryDelay } from '../api/loadAgain';
+import { isPassing, loadsAnyway, markFresh, markOld, onLoadAgain, RETRY_MAX_MS, retryDelay, serverAnswered } from '../api/loadAgain';
 import { apiFetch } from '../api/request';
 import { NO_MEMBER_HEADER, parseRoleSignal, REVOKED_EVENT, ROLE_EVENT } from './access';
 import { campaignChanged, setCampaignLive, sharedChanged } from '../api/shared';
@@ -37,6 +37,8 @@ interface Connection {
   gap: boolean;
   /** When the stream began or said something last; null while nothing is to be heard: between two tries, and from a server that does not beat */
   heard: number | null;
+  /** When the reader left the page, until a stream is open again */
+  left?: number;
   /** How often in a row the page had to ask again */
   tries: number;
   retry: number | null;
@@ -102,10 +104,11 @@ function connect(key: string, connection: Connection): void {
   connection.source.close();
   if (connection.retry !== null) window.clearTimeout(connection.retry);
   connection.retry = null;
+  const since = connection.heard ?? connection.left;
   connection.heard = Date.now();
   connection.gap = true;
   if (campaignId) setCampaignLive(campaignId, false);
-  markOld(`stream:${key}`);
+  markOld(`stream:${key}`, since);
   connection.source = new EventSource(urlFor(campaignId));
   hear(connection.source, key, campaignId, connection);
 }
@@ -134,6 +137,7 @@ const onHide = () => {
     if (connection.retry !== null) window.clearTimeout(connection.retry);
     connection.retry = null;
     connection.heard = null;
+    connection.left = Date.now();
     connection.gap = true;
     const campaignId = campaignOf(key);
     // What was loaded before may be old by the time the page is shown again
@@ -177,11 +181,16 @@ function open(key: string, campaignId: string | null): Connection {
 
 function hear(source: EventSource, key: string, campaignId: string | null, connection: Connection): void {
   source.addEventListener('open', () => {
+    serverAnswered(true);
     markFresh(`stream:${key}`);
     connection.heard = null;
+    connection.left = undefined;
     if (campaignId) setCampaignLive(campaignId, true);
     // A reopened stream may have missed signals: everyone reloads once.
-    if (connection.wasOpen || connection.gap) connection.listeners.forEach((listener) => listener.onChange(null));
+    if (connection.wasOpen || connection.gap) {
+      if (campaignId) loadsAnyway();
+      connection.listeners.forEach((listener) => listener.onChange(null));
+    }
     else connection.listeners.forEach((listener) => listener.onOpen?.());
     connection.wasOpen = true;
     connection.gap = false;
@@ -240,7 +249,7 @@ function hear(source: EventSource, key: string, campaignId: string | null, conne
   });
   source.addEventListener('error', () => {
     if (campaignId) setCampaignLive(campaignId, false);
-    markOld(`stream:${key}`);
+    markOld(`stream:${key}`, connection.heard ?? undefined);
     // EventSource tries again by itself unless the answer was no stream (401, 403, 502, 503)
     if (source.readyState !== EventSource.CLOSED || connections.get(key) !== connection) return;
     connection.gap = true;
@@ -260,9 +269,16 @@ export function resyncCampaign(campaignId: string): void {
 }
 
 // A read failed while the streams stay open (loadAgain.ts)
-onLoadAgain(() => {
-  for (const [key, connection] of connections) loadAll(key, connection);
-});
+onLoadAgain(
+  (now) => {
+    if (now) look(true);
+    for (const [key, connection] of connections) loadAll(key, connection);
+  },
+  () => {
+    // After the browser gave up, the page asks anyway
+    if (!hidden) for (const [key, { source }] of connections) if (source.readyState === EventSource.CONNECTING) return void askStream(campaignOf(key));
+  },
+);
 
 /**
  * Subscribes to signals of the signed-in user and, with `campaignId`, of a
