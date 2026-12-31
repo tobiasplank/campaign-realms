@@ -53,7 +53,6 @@ import FightNews from './FightNews';
 import InitiativeTrack from './InitiativeTrack';
 import OwedSaves from './OwedSaves';
 import OwnFighters, { DyingFighters, hasThrown } from './OwnFighters';
-import ReactionPrompt from './ReactionPrompt';
 import { useUpNext } from './UpNext';
 import { useInitiativeCall } from './useInitiativeCall';
 import { combatantOf, useFightState, type EncounterRunProps } from './useFight';
@@ -74,6 +73,8 @@ const PursuitView = later(() => import('./PursuitView'), { spinner: true });
 // Only before the first turn
 const EncounterLobby = later(() => import('./EncounterLobby'), { spinner: true });
 const PursuitSetup = later(() => import('./PursuitSetup'));
+// A reaction runs against the clock: fetched once the page is quiet, before anyone is asked
+const ReactionPrompt = later(() => import('./ReactionPrompt'), { ahead: true });
 const SlipDialog = later(() => import('./SlipDialog'));
 const GrabSaves = later(() => import('./GrabSaves'));
 const InitiativeDialog = later(() => import('./InitiativeDialog'));

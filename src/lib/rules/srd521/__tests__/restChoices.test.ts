@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { resolveBuild } from '../choices.ts';
 import { deriveCharacterSheet } from '../derive.ts';
-import { buildAtTable, changedAtRest, draftPicks, filledPicks, picksAtRest, picksToKeep, restChanges, restOverride, restSwapSlots, speciesCantripId, withRestChoices } from '../restChoices.ts';
+import { buildAtTable } from '../tableBuild.ts';
+import { changedAtRest, draftPicks, filledPicks, picksAtRest, picksToKeep, restChanges, restOverride, restSwapSlots, speciesCantripId, withRestChoices } from '../restChoices.ts';
 import { makeBuild, ref, srd } from './fixtures.ts';
 
 const spell = (slug: string) => ref('spell', slug);

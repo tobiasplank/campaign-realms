@@ -5,7 +5,7 @@
  */
 import { arr, int, obj, parseWire, record, str, type Parser } from '../../../lib/api/wire';
 import type { CharacterRecord } from '../../../lib/characters/wire';
-import type { TableChoices } from '../../../lib/rules/srd521/restChoices';
+import type { TableChoices } from '../../../lib/rules/srd521/tableBuild';
 import { applyLevelUp, changesBetween, levelUpSwapSlots, type LevelUpChanges, type LevelUpHitPoints, type LevelUpPlan, type LevelUpSwap, type LevelUpSwapSlot } from '../../../lib/rules/srd521/advancement';
 import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../../lib/rules/srd521/content';

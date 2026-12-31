@@ -3,7 +3,7 @@
  * device comes to the same hit points, whichever part reaches it first, and
  * what was changed on one of them meanwhile still counts.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CharacterApiError, type SectionHandle } from '../../../lib/characters/client';
 import { catchUp } from '../../../lib/play/rebase';
 import type { CharacterBuild } from '../../../lib/rules/srd521/types';
@@ -103,6 +103,8 @@ const start = (value: object = { ...emptyPlayState(), damage: 15 }) => {
   devices[PHONE].asleep = true;
 };
 
+// Loaded beforehand: the time of the test does not pass while a file is read
+beforeAll(() => import('../../../lib/play/restBase'));
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal('window', Object.assign(new EventTarget(), { setTimeout, clearTimeout }));
