@@ -134,7 +134,9 @@ export function newGains(before: ResolvedBuild, after: ResolvedBuild, texts: Gai
       });
     }
   }
-  const features = changesBetween(before, after, content).features.map((feature): Gain => ({ key: `${feature.source}|${feature.ref}|${feature.key}|${feature.level}`, name: featureName(feature, content, labels), kind: t.feature, entry: null, feature }));
+  // "Rogue Subclass" only announces the subclass that stands here by its own name, and that a feat may be taken again is nothing new on the sheet
+  const named = picked.some(({ entry }) => entry?.kind === 'subclass');
+  const features = changesBetween(before, after, content).features.filter(({ key }) => key !== 'repeatable' && !(named && key.endsWith('-subclass'))).map((feature): Gain => ({ key: `${feature.source}|${feature.ref}|${feature.key}|${feature.level}`, name: featureName(feature, content, labels), kind: t.feature, entry: null, feature }));
   const first = picked.filter(({ entry }) => entry && entry.kind !== 'spell');
   const spells = picked.filter(({ entry }) => entry?.kind === 'spell');
   const others = picked.filter(({ entry }) => !entry);

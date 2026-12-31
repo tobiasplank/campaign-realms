@@ -48,14 +48,14 @@ import '../../../i18n/parts/identity';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CharacterRecord } from '../../../lib/characters/wire';
-import { CharacterApiError, createCheckpoint, openOwnSection, saveSection, saveSectionWithLog, type SectionHandle, type SectionValues } from '../../../lib/characters/client';
+import { CharacterApiError, openOwnSection, type SectionHandle, type SectionValues } from '../../../lib/characters/client';
 import { reportSheetSave } from '../logReport';
 import { characterPath } from '../../../lib/characters/paths';
-import { changesBetween, earnedLevel, levelUpHitPointsDone, withoutSwaps, type Advancement, type LevelUpPlan } from '../../../lib/rules/srd521/advancement';
+import { changesBetween, earnedLevel, levelUpHitPointsDone, netSwaps, withoutSwaps, type Advancement, type LevelUpPlan } from '../../../lib/rules/srd521/advancement';
 import { resolveBuild } from '../../../lib/rules/srd521/choices';
 import { withCurrentRefs, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
 import { collectReferences } from '../../../lib/rules/srd521/references';
-import { freePlacesAsHints } from '../../../lib/rules/srd521/problems';
+import { freePlacesAsHints, slotOfPath } from '../../../lib/rules/srd521/problems';
 import { preparedSpellSlots } from '../../../lib/rules/srd521/restChoices';
 import { isComplete, MAX_LEVEL, validateResolved, type RulesOptions } from '../../../lib/rules/srd521/validate';
 import { formatMessage } from '../../../lib/ui/format';
@@ -67,6 +67,7 @@ import { newGains, valueChanges } from './gains';
 import HitPointsStep from './HitPointsStep';
 import LevelStep from './LevelStep';
 import { fitPlan, levelsOf, loadStoredData, storageKey, type LevelUpData } from './plan';
+import { levelUpSaving } from './saving';
 import SwapStep, { swapIncomplete, swapSlotsOf } from './SwapStep';
 import type LevelUpDoneView from './LevelUpDone';
 import type { CharacterStanding } from '../../../lib/campaign/advancements';
@@ -141,6 +142,8 @@ function Editor({
   /** Saved: the celebration stands over the wizard */
   const [done, setDone] = useState(false);
   const saved = useRef(false);
+  // Remembers what is stored, for a second try
+  const [save] = useState(() => levelUpSaving(record.id, opened, identity));
 
   useEffect(() => {
     if (!saved.current) window.sessionStorage.setItem(key, JSON.stringify(data));
@@ -179,9 +182,9 @@ function Editor({
   const prepared = preparedSpellSlots(finalResolved, content);
   const open = slots.filter(({ slot }) => !prepared.has(slot.id) && isSlotOpen(slot, finalResolved.picks)).length;
   // Replacements that took effect: the replacement is picked in the final build
-  const swaps = (data.plan.swaps ?? []).flatMap((swap) => {
+  const swaps = netSwaps(data.plan, levels.length, finalResolved).flatMap((swap) => {
     const slot = finalResolved.slots.find((candidate) => candidate.id === swap.slot);
-    return slot && swap.level < levels.length && swap.add && (finalResolved.picks.get(slot.id) ?? []).includes(swap.add) ? [{ ...swap, slot }] : [];
+    return slot ? [{ ...swap, slot }] : [];
   });
   const gains = newGains(resolvedBase, finalResolved, texts, new Set(swaps.map(({ add }) => add)));
 
@@ -230,6 +233,7 @@ function Editor({
           onChange={setPlan}
           multiclass={multiclass}
           inCampaign={campaign !== null}
+          problems={issues.filter(({ code }) => code.startsWith('multiclass.')).map((issue) => labels.issue(issue))}
           values={values}
           features={gains.filter(({ feature }) => feature)}
           content={content}
@@ -271,6 +275,13 @@ function Editor({
   }
 
   const blocking = issues.filter((issue) => issue.severity !== 'warning');
+  /** What is open or wrong, with the choice it is about */
+  const issueText = (issue: (typeof issues)[number]) => {
+    const slot = slotOfPath(finalResolved.slots, issue.path ?? '');
+    if (!slot) return labels.issue(issue);
+    const { title } = labels.slotParts(slot);
+    return issue.severity === 'incomplete' ? formatMessage(t.summaryStep.issueOpen, { title }) : formatMessage(t.summaryStep.issueOf, { title, text: labels.issue(issue) });
+  };
   steps.push({
     key: 'summary',
     label: t.steps.summary,
@@ -284,7 +295,7 @@ function Editor({
             <ChoiceHead title={t.summaryStep.issuesTitle} />
             {blocking.map((issue, index) => (
               <Alert key={`${issue.code}|${issue.path}|${index}`} tone="warning">
-                {labels.issue(issue)}
+                {issueText(issue)}
               </Alert>
             ))}
           </section>
@@ -303,8 +314,8 @@ function Editor({
           <section className="space-y-3" aria-label={t.summaryStep.swapsTitle}>
             <ChoiceHead title={t.summaryStep.swapsTitle} />
             <ul className="realm-surface realm-list-rule realm-level-gains">
-              {swaps.map(({ slot, level, add, remove }) => (
-                <li key={`${level}|${slot.id}`}>
+              {swaps.map(({ slot, add, remove }) => (
+                <li key={`${slot.id}|${add}`}>
                   <span className="realm-level-gains__row">
                     <Icon name="swap" className="text-fg-secondary" />
                     {formatMessage(t.summaryStep.swapLine, { add: labels.pick(slot, add, finalResolved), remove: labels.pick(slot, remove, finalResolved) })}
@@ -329,18 +340,16 @@ function Editor({
       const collected = collectReferences(final, content, references ?? {});
       if (Object.keys(collected).length > 0) sheet.references = collected;
       else delete sheet.references;
-      // The state before the level up stays restorable: without its checkpoint nothing is stored
-      await createCheckpoint(record.id, 'level_up');
-      const { logId } = await saveSectionWithLog(record.id, 'sheet', sheet, opened.sheet.handle, identity);
-      if (campaign && record.campaignId === campaign.id) {
-        await reportSheetSave({ campaignId: campaign.id, logId, identity, characterName: name, before: opened.sheet.value, after: sheet, content, labels, dictionary, options: rulesOptions, conform: null, allowed });
-      }
       const card: SectionValues['card'] = {
         ...opened.card.value,
         level: final.level,
         classLabel: labels.classes(finalResolved.classes.map((cls) => ({ ref: cls.entry.ref, level: cls.level }))),
       };
-      await saveSection(record.id, 'card', card, opened.card.handle, identity);
+      await save({ sheet, card }, async ({ logId, before, after }) => {
+        if (campaign && record.campaignId === campaign.id) {
+          await reportSheetSave({ campaignId: campaign.id, logId, identity, characterName: name, before, after, content, labels, dictionary, options: rulesOptions, conform: null, allowed });
+        }
+      });
       // DM roles hear that the character waits for approval; failing only costs the notification
       if (record.campaignId) {
         await apiFetch(`/api/characters/${record.id}/leveled`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch((err) =>

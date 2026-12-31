@@ -8,6 +8,7 @@ import '../../../i18n/parts/advancing';
 import { levelUpClassChoices, type LevelUpPlan } from '../../../lib/rules/srd521/advancement';
 import { refKey, type RulesContent } from '../../../lib/rules/srd521/content';
 import { formatMessage } from '../../../lib/ui/format';
+import Alert from '../../base/Alert';
 import NumberStepper from '../../base/NumberStepper';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { RulesLabels } from '../labels';
@@ -27,6 +28,8 @@ interface LevelStepProps {
   onChange: (plan: LevelUpPlan) => void;
   multiclass: boolean;
   inCampaign: boolean;
+  /** What speaks against the chosen classes */
+  problems: readonly string[];
   values: readonly ValueChange[];
   features: readonly Gain[];
   content: RulesContent;
@@ -35,7 +38,7 @@ interface LevelStepProps {
   pictured: boolean;
 }
 
-export default function LevelStep({ name, levels, available, onCount, plan, onChange, multiclass, inCampaign, values, features, content, labels, dictionary, pictured }: LevelStepProps) {
+export default function LevelStep({ name, levels, available, onCount, plan, onChange, multiclass, inCampaign, problems, values, features, content, labels, dictionary, pictured }: LevelStepProps) {
   const t = dictionary.levelUp;
   const s = t.levelStep;
   const from = levels[0].level;
@@ -55,6 +58,11 @@ export default function LevelStep({ name, levels, available, onCount, plan, onCh
       )}
       {levels.map((info) => (
         <ClassChoice key={info.level} info={info} title={many ? formatMessage(s.classTitleOf, { level: info.level }) : s.classTitle} {...{ plan, onChange, multiclass, inCampaign, content, labels }} t={s} />
+      ))}
+      {problems.map((problem) => (
+        <Alert key={problem} tone="warning">
+          {problem}
+        </Alert>
       ))}
       <section className="space-y-3" aria-label={s.valuesTitle}>
         <ChoiceHead title={s.valuesTitle} />

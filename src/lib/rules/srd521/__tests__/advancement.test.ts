@@ -9,6 +9,7 @@ import {
   levelUpClassChoices,
   levelUpHitPointsDone,
   levelUpSwapSlots,
+  netSwaps,
   withoutSwaps,
   xpForLevel,
   xpChange, xpProgress,
@@ -308,6 +309,23 @@ describe('replacing picks on a level up', () => {
       [`${feat}.cantrips`, `${feat}#spells`],
       [`${feat}.spell`, `${feat}#spells`],
     ]);
+  });
+
+  it('names a replacement of a replacement by its first and last pick', () => {
+    const base = clericAt(1);
+    const swap = (level: number, remove: string, add: string) => ({ level, slot: 'class.cantrips', remove: ref('spell', remove), add: ref('spell', add) });
+    const net = (...swaps: ReturnType<typeof swap>[]) => {
+      const plan = { classes: [cleric, cleric], hitPoints: ['fixed' as const, 'fixed' as const], choices: {}, swaps };
+      return netSwaps(plan, 2, resolveBuild(applyLevelUp(base, plan, 2, srd), srd)).map(({ remove, add }) => [remove, add]);
+    };
+    expect(net(swap(1, 'mending', 'thaumaturgy'), swap(0, 'light', 'mending'))).toEqual([[ref('spell', 'light'), ref('spell', 'thaumaturgy')]]);
+    expect(net(swap(0, 'light', 'mending'), swap(1, 'mending', 'light'))).toEqual([]);
+    expect(net(swap(0, 'light', 'mending'), swap(1, 'guidance', 'resistance'))).toEqual([
+      [ref('spell', 'light'), ref('spell', 'mending')],
+      [ref('spell', 'guidance'), ref('spell', 'resistance')],
+    ]);
+    // Not a cleric cantrip: it did not apply
+    expect(net(swap(0, 'light', 'fire-bolt'))).toEqual([]);
   });
 
   it('stores pick lists before replacements', () => {

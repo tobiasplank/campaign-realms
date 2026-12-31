@@ -87,8 +87,18 @@ describe('newGains', () => {
     const gains = newGains(before, after, texts);
     expect(gains[0].entry).toEqual({ kind: 'subclass', ref: subclass });
     expect(gains.some(({ feature }) => feature)).toBe(true);
+    expect(gains.some(({ feature }) => feature?.key === 'fighter-subclass')).toBe(false);
     expect(new Set(gains.map(({ name }) => name)).size).toBe(gains.length);
     expect(newGains(before, after, texts, new Set([subclass])).some(({ entry }) => entry?.ref === subclass)).toBe(false);
+  });
+
+  it('leaves out that a feat may be taken again', () => {
+    const levels = levelsOf(base, planned(3), srd);
+    const slot = levels[2].resolvedAfter.slots.find(({ id, kind }) => kind === 'feat' && !levels[0].resolvedBefore.slots.some((before) => before.id === id));
+    const [before, after] = ends(planned(3, { choices: { [slot?.id ?? '']: [ref('feat', 'ability-score-improvement')] } }));
+    const gains = newGains(before, after, texts);
+    expect(gains.some(({ entry }) => entry?.ref === ref('feat', 'ability-score-improvement'))).toBe(true);
+    expect(gains.some(({ feature }) => feature?.key === 'repeatable')).toBe(false);
   });
 
   it('is empty when nothing changed', () => {

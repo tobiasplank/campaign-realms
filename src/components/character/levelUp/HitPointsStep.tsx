@@ -127,6 +127,8 @@ const FILL_MS = { roll: 2350, fixed: 150 };
 function Result({ value, die, modifier, before, after, playing, t, labels }: ResultProps) {
   const rolled = value !== 'fixed';
   const total = levelHitPoints(die, value, modifier);
+  // Such as Dwarven Toughness, or a higher Constitution that also counts for the levels before
+  const extra = after - before - total;
   const [filled, setFilled] = useState(!playing);
   useEffect(() => {
     if (!playing) return;
@@ -166,7 +168,7 @@ function Result({ value, die, modifier, before, after, playing, t, labels }: Res
         </HitPointBar>
       </div>
       <p className="realm-level-result__max">
-        {formatMessage(t.max, { before, after })} {rolled && t.locked}
+        {formatMessage(t.max, { before, after })} {extra > 0 && formatMessage(t.extra, { extra: labels.modifier(extra) })} {rolled && t.locked}
       </p>
     </div>
   );
