@@ -1,0 +1,7 @@
+{
+  "parts": {
+    "dashboard": "patch",
+    "realtime": "patch"
+  },
+  "summary": "Campaign pages say when there is no connection and from when they are, and can be asked to try again at once"
+}

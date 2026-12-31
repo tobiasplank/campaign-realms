@@ -1,0 +1,7 @@
+{
+  "parts": {
+    "quests": "patch",
+    "shops": "patch"
+  },
+  "summary": "A removed objective of a quest comes back whole and at its place with Undo"
+}

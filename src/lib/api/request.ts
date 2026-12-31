@@ -16,6 +16,7 @@ import { cryptoMemoryStore } from '../crypto/memoryStore';
 import { announceSessionEnd, announceSignInNeeded, hasSessionEnded, pageAccount } from '../crypto/sessionEnd';
 import { announceOutdated } from '../versions/outdated';
 import { takeEarly } from './early';
+import { serverAnswered } from './loadAgain';
 import { sharedWritten } from './shared';
 
 const reads = (method = 'GET') => ['GET', 'HEAD'].includes(method.toUpperCase());
@@ -36,7 +37,12 @@ export async function apiFetch(url: string, init: RequestInit = {}): Promise<Res
   let ok = false;
   try {
     // eslint-disable-next-line no-restricted-syntax -- the one place that calls fetch
-    const response = await fetch(url, { ...init, headers });
+    const response = await fetch(url, { ...init, headers }).catch((err: unknown) => {
+      // Given up by the page itself, it says nothing about the connection
+      if (!init.signal?.aborted) serverAnswered(false);
+      throw err;
+    });
+    serverAnswered(true);
     ok = response.ok;
     if (response.status === OUTDATED_STATUS) announceOutdated();
     if (response.headers.has(ACCOUNT_CHANGED_HEADER)) announceAccountChange();

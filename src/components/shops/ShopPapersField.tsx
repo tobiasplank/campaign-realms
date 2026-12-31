@@ -26,9 +26,9 @@ import { isUnheld, judgeShelf, loadPaperStore, seenAnew, shelfLook, shelfWax, ty
 import type { OpenShop } from '../../lib/shops';
 import { SHOP_LIMITS, shelfPapers, type ShelfPaper } from '../../lib/shops/shop';
 import { formatMessage } from '../../lib/ui/format';
+import { putBack } from '../../lib/ui/putBack';
 import { showToast, showUndoToast } from '../../lib/ui/toast';
 import { RowDialog } from './StockDialog';
-import { putBack } from './editorRows';
 import '../../styles/campaign.css';
 import '../../styles/shops.css';
 

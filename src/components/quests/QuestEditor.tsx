@@ -17,6 +17,9 @@ import TextField from '../base/TextField';
 import Toggle from '../base/Toggle';
 import { playersUnread } from '../../lib/campaign/playersUnread';
 import { formatMessage } from '../../lib/ui/format';
+import { placeAmong, putBack } from '../../lib/ui/putBack';
+import { ServerMessageError } from '../../lib/ui/serverMessage';
+import { dismissToast, showUndoToast } from '../../lib/ui/toast';
 import AudiencePicker from '../codex/AudiencePicker';
 import WorldPicker from '../world/WorldPicker';
 import MentionField from '../mentions/MentionField';
@@ -117,6 +120,11 @@ const BoardDialog = later(() => import('./BoardDialog'));
 const STEPS = ['task', 'goals', 'paper'] as const;
 type Step = (typeof STEPS)[number];
 
+/** A longer goal is named by its number in a message */
+const NAMED_UP_TO = 80;
+/** The message about a removed goal */
+const goalTopic = (id: string) => `quest-goal:${id}`;
+
 function Section({ title, children, hint }: { title: string; children: ReactNode; hint?: string }) {
   return (
     <fieldset className="min-w-0 space-y-4">
@@ -164,6 +172,27 @@ export default function QuestEditor(props: QuestEditorProps) {
     ...(start?.objectives ?? []).map((objective) => ({ ...objective, hidden: false, reward: objective.reward ? rewardState(objective.reward) : null })),
     ...(quest?.secret?.payload.objectives ?? []).map((objective) => ({ ...objective, hidden: true, reward: objective.reward ? rewardState(objective.reward) : null })),
   ]);
+  // What the list holds when a removal is undone, and every goal in its order, also those removed
+  const goals = useRef(objectives);
+  const goalOrder = useRef<string[]>([]);
+  useEffect(() => {
+    goals.current = objectives;
+    for (const { id } of objectives) if (!goalOrder.current.includes(id)) goalOrder.current.push(id);
+  }, [objectives]);
+  // Nothing to undo any more once the editor is closed
+  useEffect(() => () => goalOrder.current.forEach((id) => dismissToast(goalTopic(id))), []);
+  const removeObjective = (row: ObjectiveRow, number: number) => {
+    setObjectives((list) => list.filter((entry) => entry.id !== row.id));
+    const name = row.text.trim();
+    if (!name && !row.reward) return;
+    const putRowBack = () => {
+      const ids = goals.current.map((entry) => entry.id);
+      const next = putBack(goals.current, row, placeAmong(ids, row.id, goalOrder.current), QUEST_LIMITS.objectives, (entry) => entry.id);
+      if (next) setObjectives(next);
+      else throw new ServerMessageError(f.objectiveNoRoom, 409);
+    };
+    showUndoToast(name && name.length <= NAMED_UP_TO ? formatMessage(f.objectiveRemoved, { name }) : formatMessage(f.objectiveRemovedNumber, { number }), putRowBack, 'success', undefined, goalTopic(row.id));
+  };
   const reward = start?.reward ?? emptyReward();
   const [rewardInput, setRewardInput] = useState<RewardState>(() => rewardState(reward));
   const [rewardText, setRewardText] = useState(reward.text);
@@ -374,7 +403,7 @@ export default function QuestEditor(props: QuestEditorProps) {
                           { id: 'hidden', label: row.hidden ? f.show : f.hide, onSelect: () => update({ hidden: !row.hidden }) },
                           { id: 'partial', label: row.reward ? f.removePartial : f.addPartial, onSelect: () => update({ reward: row.reward ? null : rewardState(undefined) }) },
                           ...OBJECTIVE_STATES.map((state: ObjectiveState, at) => ({ id: state, label: t.objectiveStates[state], selected: row.state === state, separated: at === 0, onSelect: () => update({ state }) })),
-                          { id: 'remove', label: f.remove, tone: 'danger', separated: true, onSelect: () => setObjectives((list) => list.filter((entry) => entry.id !== row.id)) },
+                          { id: 'remove', label: f.remove, tone: 'danger', separated: true, onSelect: () => removeObjective(row, position + 1) },
                         ]}
                       />
                     </div>
