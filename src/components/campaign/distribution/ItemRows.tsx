@@ -113,7 +113,7 @@ function ItemLine({ row, recipients, holders, taking, added, pictures, content, 
                 <HolderFace holder={holder.key} picture={pictures.get(holder.key)} small />
               </span>
               <span className="min-w-0 flex-1 leading-tight">
-                <span className="block truncate text-xs text-fg">{holder.name}</span>
+                <span className="block break-words text-xs text-fg">{holder.name}</span>
                 <span className="block text-2xs text-fg-secondary">
                   {share?.short ? (
                     <span className="font-semibold text-warning">{t.notEnoughShort}</span>
