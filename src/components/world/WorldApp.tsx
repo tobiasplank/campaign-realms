@@ -60,6 +60,7 @@ const WhereaboutsEditor = later(() => import('./WhereaboutsEditor'), { spinner: 
 const WorldEntry = later(() => import('./WorldEntry'), { spinner: true });
 const NodeForm = later(() => import('./NodeForm'), { spinner: true, failed: (props) => props.onCancel() });
 const WorldTree = later(() => import('./WorldTree'), { spinner: true, className: 'min-h-64' });
+const ShownMapWatch = later(() => import('../presentation/ShownMapWatch'), { start: 'idle' });
 const WorldFound = later(() => import('./WorldFound'), { ahead: true });
 
 interface WorldAppProps {
@@ -77,6 +78,8 @@ interface WorldAppProps {
   journalHref?: string | null;
   /** Encounters page (module on): persons with a sheet or stat block join fights from here */
   encountersHref?: string | null;
+  /** Maps can be presented: the DM hears when a hidden place still stands on one */
+  presentsMaps?: boolean;
 }
 
 type Dictionary = TranslationDictionary;
@@ -100,7 +103,12 @@ export default function WorldApp(props: WorldAppProps) {
   const dictionary = getTranslations(props.lang);
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>
-      {(identity) => <World {...props} identity={identity} dictionary={dictionary} />}
+      {(identity) => (
+        <>
+          <World {...props} identity={identity} dictionary={dictionary} />
+          {props.isDm && props.presentsMaps && <ShownMapWatch lang={props.lang} campaignId={props.campaignId} identity={identity} />}
+        </>
+      )}
     </IdentityGate>
   );
 }

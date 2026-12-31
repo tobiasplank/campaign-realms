@@ -53,17 +53,26 @@ async function groupNames({ campaignId, keys, identity }: Opened, lang: Locale):
   return new Map([...parties.map(({ id, name }) => [`p:${id}`, localize(name, lang, ['en'])] as const), ...[...characters].map(([id, name]) => [`c:${id}`, name] as const)]);
 }
 
-export async function loadMapRows(context: Opened, lang: Locale): Promise<PresentMap[]> {
+/** `lying`: only the map with this id on the table, with this one version */
+export async function loadMapRows(context: Opened, lang: Locale, lying?: string): Promise<PresentMap[]> {
   const { campaignId, keys, identity } = context;
   const t = getTranslations(lang).presentation;
-  const [{ maps }, nodes] = await Promise.all([loadMaps(campaignId, keys, identity), loadWorldNodes(campaignId, keys, identity)]);
+  const [{ maps: all }, nodes] = await Promise.all([loadMaps(campaignId, keys, identity), loadWorldNodes(campaignId, keys, identity)]);
   const names = namesForAll(nodes, []).world;
+  const isWanted = async (mapId: string, group: string | null) => lying === undefined || (await stageIdOf(context, mapId, group)) === lying;
+  const only = async <T,>(list: readonly T[], test: (one: T) => Promise<boolean>) => {
+    const answers = await Promise.all(list.map(test));
+    return list.filter((_, index) => answers[index]);
+  };
+  // Whose view of a map with fog lies there is only known once its groups are
+  const maps = await only(all, async (map) => isFogged(map) || isWanted(map.id, null));
   const fogged = maps.filter(isFogged);
   const [fogs, groups] = fogged.length > 0 ? await Promise.all([loadFogsOf(context, fogged), groupNames(context, lang)]) : [new Map<string, PromiseSettledResult<GroupFog[]>>(), new Map<string, string>()];
 
   const version = async (mapId: string, group: string | null, sheet: MapSheet, name: string): Promise<MapVersion> => ({ stageId: await stageIdOf(context, mapId, group), state: await stateOf(context, sheet), sheet, name });
 
-  const heads = [...fogs.values()].flatMap((found) => (found.status === 'fulfilled' ? found.value : [])).filter(({ fog }) => fog.files.length > 0);
+  const drawn = [...fogs].flatMap(([mapId, found]) => (found.status === 'fulfilled' ? found.value.filter(({ fog }) => fog.files.length > 0).map((own) => ({ mapId, ...own })) : []));
+  const heads = await only(drawn, ({ mapId, group }) => isWanted(mapId, group));
   const { views } = heads.length > 0 ? await openViews(campaignId, heads.map(({ view, head }) => ({ id: view, ...head.payload }))) : { views: [] };
   const seenBy = async (map: FoggedMap, { view, group, fog }: GroupFog): Promise<MapVersion | null> => {
     const [seen] = seenMaps(views.filter(({ id }) => id === view));
