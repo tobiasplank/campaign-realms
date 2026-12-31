@@ -23,6 +23,7 @@ import { campaignPath } from '../../../../lib/campaign/invites';
 import { parseWire } from '../../../../lib/api/wire';
 import { limitErrorResponse } from '../../../../lib/storage/media';
 import { createSupabaseServiceClient } from '../../../../lib/supabase';
+import { mailLook } from '../../../../lib/mail/colors';
 import { crownRequestMail, mailLocale } from '../../../../lib/mail/crownRequest';
 import { sendMail } from '../../../../lib/mail/send';
 import type { Locale } from '../../../../i18n';
@@ -79,6 +80,7 @@ async function askForCrown({ supabase, campaignId, userId, locale }: ContentRequ
           requestId: asked.request_id,
           to: address,
           locale: mailLocale(owner.data.user?.user_metadata ?? {}),
+          look: mailLook(owner.data.user?.user_metadata),
           ownerName: nameOf(asked.owner_id),
           requesterName: nameOf(userId),
           title: campaign.data.title,

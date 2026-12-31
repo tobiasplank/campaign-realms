@@ -12,6 +12,7 @@ import type { User } from '@supabase/supabase-js';
 import { translate, type Locale } from '../../i18n';
 import { json } from '../http';
 import { errorCode } from '../api/errors';
+import { mailLook } from '../mail/colors';
 import { mailLocale } from '../mail/crownRequest';
 import { signInCodeMail } from '../mail/signInCode';
 import { sendMail } from '../mail/send';
@@ -44,7 +45,7 @@ export const forgetSecret = ({ cookies }: Pick<Context, 'cookies'>): void => coo
 
 const sendCode = (context: Context, user: Pick<User, 'email' | 'user_metadata'>, code: string, confirms: boolean): Promise<boolean> =>
   user.email
-    ? sendMail(signInCodeMail({ to: user.email, locale: mailLocale(user.user_metadata), origin: context.url.origin, at: new Date(), device: describeDevice(context.request.headers), code, confirms }))
+    ? sendMail(signInCodeMail({ to: user.email, locale: mailLocale(user.user_metadata), look: mailLook(user.user_metadata), origin: context.url.origin, at: new Date(), device: describeDevice(context.request.headers), code, confirms }))
     : Promise.resolve(false);
 
 /** The database's word for "no more mails now": too many got out, or too many didn't */

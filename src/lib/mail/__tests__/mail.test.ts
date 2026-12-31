@@ -1,13 +1,16 @@
 // Mails the application sends itself (plan documentation/20261221_plan_next_stage/03_roles.md, phase 3)
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_THEME, SEAL_THEMES } from '../../brand/colors';
 import { LOCALES } from '../../../i18n';
 import { isStaticPath } from '../../staticPaths';
 import { AUTH_MAIL_NAMES, authTemplate } from '../authTemplates';
 import { crownRequestMail, mailLocale, type CrownMailData } from '../crownRequest';
+import { THEMES } from '../../appearance';
 import { contrast } from '../../themeColors';
-import { MAIL_COLORS } from '../layout';
-import { ATTACHED_SEAL, HOSTED_SEAL, MAIL_SEAL_PATH } from '../seal';
+import { MAIL_BUTTON_INK, MAIL_COLOR_NAMES, mailLook, type MailColors } from '../colors';
+import { ATTACHED_SEAL, hostedSeal, mailSealPath } from '../seal';
+import { sealPicture } from '../sealPicture';
 import { MAIL_SEAL } from '../seal.generated';
 import { signInCodeMail } from '../signInCode';
 import { mailRequest, sendMail, type MailConfig } from '../send';
@@ -16,6 +19,7 @@ const data: CrownMailData = {
   requestId: 'r1',
   to: 'owner@example.test',
   locale: 'de',
+  look: mailLook({}),
   ownerName: 'Jonas',
   requesterName: 'Lena',
   title: 'Die Mark der Eichen',
@@ -59,26 +63,33 @@ describe('sending', () => {
   const mail = crownRequestMail(data);
 
   it('uses the provider once a key is set', () => {
-    const request = mailRequest(mail, { ...resend, inbox: 'http://127.0.0.1/inbox' });
+    const request = mailRequest(mail, { ...resend, inbox: 'http://127.0.0.1/inbox' }, 'seal');
     expect(request?.url).toBe('https://api.resend.com/emails');
     expect(request?.init.headers).toMatchObject({ Authorization: 'Bearer key', 'Idempotency-Key': 'crown-request-r1' });
     expect(JSON.parse(String(request?.init.body))).toMatchObject({ from: resend.from, to: ['owner@example.test'], subject: mail.subject });
   });
 
   it('uses the local inbox only without a key, and nothing without either', () => {
-    expect(mailRequest(mail, { apiKey: '', from: '', inbox: 'http://127.0.0.1/inbox' })?.url).toBe('http://127.0.0.1/inbox');
-    expect(mailRequest(mail, { apiKey: '', from: '', inbox: null })).toBeNull();
-    expect(mailRequest(mail, { apiKey: 'key', from: '', inbox: null })).toBeNull();
+    expect(mailRequest(mail, { apiKey: '', from: '', inbox: 'http://127.0.0.1/inbox' }, 'seal')?.url).toBe('http://127.0.0.1/inbox');
+    expect(mailRequest(mail, { apiKey: '', from: '', inbox: null }, 'seal')).toBeNull();
+    expect(mailRequest(mail, { apiKey: 'key', from: '', inbox: null }, 'seal')).toBeNull();
   });
 
-  it('brings the seal along, so our own mails load nothing', () => {
+  it('brings the seal along, so our own mails load nothing', async () => {
     expect(mail.html.match(/<img src="[^"]*"/g)).toEqual([`<img src="${ATTACHED_SEAL}"`]);
-    const sent = JSON.parse(String(mailRequest(mail, resend)?.init.body)) as { attachments: { content: string; content_id: string }[] };
-    expect(sent.attachments.map((part) => `cid:${part.content_id}`)).toEqual([ATTACHED_SEAL]);
-    // The hosted one is the same picture and needs no sign-in
-    expect(sent.attachments[0].content).toBe(MAIL_SEAL);
-    expect(readFileSync(`public${MAIL_SEAL_PATH}`).toString('base64')).toBe(MAIL_SEAL);
-    expect(isStaticPath(MAIL_SEAL_PATH)).toBe(true);
+    const fetcher = vi.fn<typeof fetch>(async () => new Response('{}'));
+    await sendMail(mail, resend, fetcher);
+    const sent = JSON.parse(String(fetcher.mock.calls[0][1]?.body)) as { attachments: { content: string; content_id: string }[] };
+    expect(sent.attachments.map((part) => [`cid:${part.content_id}`, part.content])).toEqual([[ATTACHED_SEAL, MAIL_SEAL]]);
+  });
+
+  it('draws the seal in the wax of the theme, the same picture the sign-in service names', async () => {
+    for (const theme of SEAL_THEMES) {
+      const path = mailSealPath(theme === DEFAULT_THEME ? '' : `-${theme}`);
+      expect(readFileSync(`public${path}`).toString('base64'), theme).toBe(await sealPicture(mailLook({ theme }).wax));
+      expect(isStaticPath(path)).toBe(true);
+    }
+    expect(await sealPicture('#336699')).not.toBe(MAIL_SEAL);
   });
 
   it('says whether the mail was accepted and logs no address or text', async () => {
@@ -93,21 +104,75 @@ describe('sending', () => {
 });
 
 describe('mailDocument', () => {
-  it.each([0, 1])('keeps every text readable on its ground (light 0, dark 1: %i)', (mode) => {
-    const color = (name: keyof typeof MAIL_COLORS) => MAIL_COLORS[name][mode];
-    for (const ground of ['ground', 'card'] as const) for (const text of ['ink', 'soft', 'action'] as const) expect(contrast(color(text), color(ground)), `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(color('ink'), color('code'))).toBeGreaterThanOrEqual(7);
+  const OWN = [
+    ['#8f7c69', '#ffff00', '#ff0000'],
+    ['#0000ff', '#ffffff', '#000000'],
+    ['#ffffff', '#00ff00', '#00ff00'],
+    ['#ff0000', '#ff0000', '#0000ff'],
+    ['#00ffcc', '#000000', '#ff00ff'],
+  ].map(([ownBase, ownMain, ownAccent]) => ({ appearance: { theme: 'own', ownBase, ownMain, ownAccent } }));
+  const accounts = [...THEMES.filter((theme) => theme !== 'own').map((theme) => ({ theme })), ...OWN];
+
+  it.each(accounts)('keeps text, link, button and line readable in both modes: %j', (account) => {
+    const { dark, light, pale } = mailLook(account);
+    for (const colors of [dark, light, { ...light, ...pale }]) {
+      for (const ground of ['ground', 'card', 'code'] as const) for (const text of ['ink', 'soft', 'action'] as const) expect(contrast(colors[text], colors[ground]), `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(colors.ink, colors.code)).toBeGreaterThanOrEqual(7);
+      expect(contrast(MAIL_BUTTON_INK, colors.button)).toBeGreaterThanOrEqual(4.5);
+      // The button's edge and the line below the heading
+      expect(contrast(colors.line, colors.card)).toBeGreaterThanOrEqual(3);
+    }
   });
 
-  it('gives every light color its dark one, where the program knows dark mails', () => {
-    const { html } = crownRequestMail(data);
+  /** What a mail program makes of a light mail it darkens itself (seen on a phone): grounds keep hue and saturation at low lightness, words turn light */
+  const darkened = (hex: string, lightness: number): string => {
+    const channels = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
+    const [low, high] = [Math.min(...channels), Math.max(...channels)];
+    const span = high === low ? 0 : (high - low) / (1 - Math.abs(high + low - 1));
+    const reach = span * (1 - Math.abs(2 * lightness - 1));
+    return `#${channels.map((c) => Math.round((high === low ? lightness : lightness + ((c - (high + low) / 2) / (high - low)) * reach) * 255).toString(16).padStart(2, '0')).join('')}`;
+  };
+
+  it.each(accounts)('stays readable where a mail program darkens the light mail itself: %j', (account) => {
+    const { light, pale } = mailLook(account);
+    for (const name of ['ground', 'card', 'code'] as const) {
+      const ground = darkened(pale[name], 0.3);
+      for (const text of ['ink', 'soft', 'action'] as const) expect(contrast(darkened(light[text], 0.9), ground), `${text} on ${name}`).toBeGreaterThanOrEqual(4.5);
+      // No mustard: a grey with a hint of the theme
+      const channels = [1, 3, 5].map((at) => parseInt(ground.slice(at, at + 2), 16));
+      expect(Math.max(...channels) - Math.min(...channels), name).toBeLessThanOrEqual(36);
+    }
+  });
+
+  const htmlFor = (metadata: unknown) => crownRequestMail({ ...data, look: mailLook(metadata) }).html;
+  const has = (html: string, colors: MailColors) => html.includes(`background-color:${colors.card};border-radius:12px`);
+
+  it('takes theme and mode of the account, and the default theme without a choice', () => {
+    for (const mode of ['dark', 'light'] as const) {
+      const html = htmlFor({ appearance: { theme: 'plum', colorMode: mode } });
+      const { dark, light, pale } = mailLook({ theme: 'plum' });
+      expect(has(html, mode === 'dark' ? dark : { ...light, ...pale })).toBe(true);
+      expect(html).toContain(`<meta name="color-scheme" content="${mode}">`);
+      expect(html).not.toContain('<style>');
+    }
+    const coal = mailLook({ theme: 'warm-coal' });
+    expect(mailLook(undefined)).toEqual(coal);
+    expect(mailLook({ theme: 'deep-forest' })).toEqual(coal);
+    expect(mailLook(OWN[0]).dark).not.toEqual(coal.dark);
+  });
+
+  it('is dark inline where the device decides, with every light color for programs that ask for it', () => {
+    const html = htmlFor({});
+    const { dark, light } = mailLook({});
+    expect(has(html, dark)).toBe(true);
     expect(html).toContain('<meta name="color-scheme" content="light dark">');
     const style = html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
+    for (const name of MAIL_COLOR_NAMES) expect(style).toContain(light[name]);
     for (const name of new Set([...html.matchAll(/class="([^"]+)"/g)].flatMap((match) => match[1].split(' ')))) expect(style).toContain(`.${name}{`);
   });
 
   it('makes the code the one thing that stands out: the way to a new password is a text link', () => {
-    const { html } = signInCodeMail({ to: 'a@example.test', locale: 'de', origin: 'https://realm.example.test', at: new Date('2026-12-30T01:50:00Z'), device: 'Firefox auf Linux', code: 'K7RM2QXD', confirms: false });
+    const { html } = signInCodeMail({ to: 'a@example.test', locale: 'de', look: mailLook({}), origin: 'https://realm.example.test', at: new Date('2026-12-30T01:50:00Z'), device: 'Firefox auf Linux', code: 'K7RM2QXD', confirms: false });
     expect(html).toContain('>K7RM-2QXD</p>');
     expect(html.match(/<a /g)).toHaveLength(1);
     expect(html).not.toContain('Falls der Button');
@@ -120,14 +185,14 @@ describe('authTemplate', () => {
     await expect(authTemplate(name)).toMatchFileSnapshot(`../../../../supabase/templates/${name}.html`);
   });
 
-  it('keeps the placeholders of the sign-in service and loads nothing but the seal, from our own domain and the same for everyone', () => {
+  it('keeps the placeholders of the sign-in service and loads nothing but the seal, from our own domain and the same for everyone with the theme', () => {
     const html = authTemplate('email_change');
     expect(html).toContain('href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=email_change"');
     expect(html).toContain('{{ .NewEmail }}');
     for (const name of AUTH_MAIL_NAMES) {
       const template = authTemplate(name);
-      expect(template.match(/<img src="[^"]*"/g)).toEqual(Array(LOCALES.length).fill('<img src="https://campaign-realms.eu/mail-seal.png"'));
-      expect(template.replaceAll(HOSTED_SEAL, '')).not.toMatch(/<link|url\(|https?:/);
+      expect(template.match(/<img src="[^"]*"/g)).toEqual(Array(LOCALES.length).fill('<img src="https://campaign-realms.eu/mail-seal{{ $seal }}.png"'));
+      expect(template.replaceAll(hostedSeal('{{ $seal }}'), '')).not.toMatch(/<link|url\(|https?:/);
     }
   });
 });

@@ -1,0 +1,4 @@
+{
+  "parts": { "accounts": "minor", "players": "patch", "design-system": "patch" },
+  "summary": "Mails take the colors of the theme stored in the account, own colors included, and stay readable where a mail program darkens them itself"
+}
