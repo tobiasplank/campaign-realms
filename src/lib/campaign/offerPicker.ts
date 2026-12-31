@@ -55,3 +55,29 @@ export function withCoinCount(line: TransferLine, coin: string, count: number, h
 export const countOf = (line: TransferLine, item: HeldItem): number => line.items.find((entry) => lineKey(entry) === lineKey(item))?.quantity ?? 0;
 
 export const isEmptyOffer = (line: TransferLine) => Object.keys(line.coins).length === 0 && line.items.length === 0;
+
+/** How many of `piece` can go along: never more than held */
+const heldOf = (held: readonly HeldItem[], piece: HeldItem) => held.find((item) => lineKey(item) === lineKey(piece));
+
+/** Whether everything that lies in a container is in the offer too */
+export const hasContents = (line: TransferLine, held: readonly HeldItem[], contents: readonly HeldItem[]): boolean =>
+  contents.every((piece) => countOf(line, piece) >= Math.min(piece.quantity, heldOf(held, piece)?.quantity ?? 0));
+
+/** The line with what lies in a container, or without it; what was chosen besides stays */
+export function withContents(line: TransferLine, held: readonly HeldItem[], contents: readonly HeldItem[], on: boolean): TransferLine {
+  return contents.reduce((next, piece) => {
+    const item = heldOf(held, piece);
+    if (!item) return next;
+    const count = countOf(next, item);
+    return withItemCount(next, item, on ? Math.max(count, piece.quantity) : count - piece.quantity);
+  }, line);
+}
+
+/** An offer without what the character no longer holds */
+export function cappedOffer(offer: TransferLine, held: { coins: Record<string, number>; items: readonly HeldItem[] }): TransferLine {
+  const has = new Map(held.items.map((item) => [lineKey(item), item.quantity]));
+  return {
+    coins: Object.fromEntries(Object.entries(offer.coins).map(([key, count]) => [key, Math.min(count, held.coins[key] ?? 0)] as const).filter(([, count]) => count > 0)),
+    items: offer.items.map((item) => ({ ...item, quantity: Math.min(item.quantity, has.get(lineKey(item)) ?? 0) })).filter((item) => item.quantity > 0),
+  };
+}

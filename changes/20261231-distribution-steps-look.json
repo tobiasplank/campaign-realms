@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "minor" },
+  "summary": "Handing out shows people as rows with portraits, one large amount, who gets which item, what was entered so far and a summary to correct"
+}

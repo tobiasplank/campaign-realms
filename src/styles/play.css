@@ -796,19 +796,19 @@ button.realm-pip:hover::before {
   outline-offset: 3px;
 }
 
-/* Coins as stacks in their metal (CoinStacks, phase F2) */
+/* Coins as stacks in their metal (CoinStacks): painted discs, the metals look the same by day and night */
 .realm-coin-stacks {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 1rem 1.75rem;
+  gap: 1rem 1.25rem;
 }
 
 .realm-coin-stack {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.2rem;
   min-width: 3.5rem;
 }
 
@@ -816,26 +816,42 @@ button.realm-pip:hover::before {
   display: flex;
   flex-direction: column-reverse;
   align-items: center;
-  margin-bottom: 0.3rem;
-}
-
-/* The stacks show real metals (C2): gold stays gold even where the theme's gold is silver */
-.realm-coin-stack.realm-coin--gold {
-  color: #d6a842;
+  margin-bottom: 0.375rem;
 }
 
 .realm-coin-stack__disc {
-  width: 2.6rem;
-  height: 0.7rem;
-  margin-top: -0.32rem;
+  position: relative;
+  width: 2.5rem;
+  height: 1.0625rem;
+  margin-top: -0.75rem;
   border-radius: 50%;
-  background: linear-gradient(180deg, color-mix(in srgb, currentColor 100%, white 35%), currentColor 45%, color-mix(in srgb, currentColor 65%, black));
-  box-shadow: 0 1px 0 color-mix(in srgb, currentColor 50%, black);
+  background:
+    radial-gradient(ellipse 40% 34% at 34% 28%, rgb(255 255 255 / 0.45), transparent),
+    radial-gradient(ellipse closest-side, currentColor 66%, color-mix(in srgb, currentColor 50%, black) 70% 78%, currentColor 82%);
+  box-shadow: 0 2px 0 color-mix(in srgb, currentColor 40%, black);
+}
+
+.realm-coin-stack__disc:last-child {
+  margin-top: 0;
 }
 
 .realm-coin-stack__disc:nth-child(even) {
-  transform: translateX(1.5px);
+  left: 1px;
 }
+
+/* No coin of this kind */
+.realm-coin-stack__none {
+  width: 2.5rem;
+  height: 1rem;
+  border: 1.5px dashed var(--realm-ink-dim);
+  border-radius: 50%;
+}
+
+.realm-coin-stack.realm-coin--copper { color: #b0683a; }
+.realm-coin-stack.realm-coin--silver { color: #b9c0c6; }
+.realm-coin-stack.realm-coin--electrum { color: #cfc37c; }
+.realm-coin-stack.realm-coin--gold { color: #d9a32c; }
+.realm-coin-stack.realm-coin--platinum { color: #dfe6ea; }
 
 @property --realm-hp-loss {
   syntax: '<percentage>';

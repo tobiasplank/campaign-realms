@@ -47,7 +47,7 @@ const ONE_STEP = [
   'campaign/currency/CurrencyEditor.tsx',
   // Runs with every live load of CampaignCharacters, which hands it the characters
   'campaign/dashboard/Vitals.tsx',
-  'campaign/distribution/DistributionHistory.tsx',
+  'campaign/distribution/HandoverBoard.tsx',
   'campaign/distribution/DistributionWizard.tsx',
   // Reads the papers once when the wizard opens; what moves later is read afresh
   'campaign/distribution/PlunderPapers.tsx',

@@ -14,7 +14,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { withRules } from '../../base/withRules';
 import { later } from '../../base/Later';
 import Alert from '../../base/Alert';
-import Icon from '../../base/Icon';
 import { LoadingNote } from '../../base/Placeholder';
 import IdentityGate from '../../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../../i18n';
@@ -276,25 +275,7 @@ function Manager({ identity, dictionary, area, ...props }: PlayerManagementProps
       />
     );
   if (area === 'distribution')
-    return (
-      <div className="space-y-8">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-subtle bg-surface-sunken/40 p-4">
-          <div className="min-w-0 space-y-1">
-            <h2 id="players-distribution" className="font-serif text-lg font-bold text-heading">
-              {dictionary.distribution.heading}
-            </h2>
-            <p className="text-xs text-fg-muted">{dictionary.distribution.openHint}</p>
-          </div>
-          <a className="realm-btn realm-btn--primary realm-btn--md" href={`${campaignPlayersPath(props.campaignPublicId)}/distribute`}>
-            <Icon name="package" />
-            {dictionary.distribution.open}
-          </a>
-        </div>
-        <section aria-labelledby="players-distribution">
-          <DistributionTab campaignId={props.campaignId} campaignPublicId={props.campaignPublicId} identity={identity} records={records} members={members} parties={parties} sources={props.sources} dictionary={dictionary} lang={props.lang} />
-        </section>
-      </div>
-    );
+    return <DistributionTab campaignId={props.campaignId} campaignPublicId={props.campaignPublicId} distributeHref={`${campaignPlayersPath(props.campaignPublicId)}/distribute`} identity={identity} records={records} members={members} parties={parties} sources={props.sources} dictionary={dictionary} lang={props.lang} />;
   return (
     <>
       {failed && (

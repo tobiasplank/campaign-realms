@@ -12,14 +12,14 @@
  * data; this component owns navigation, validation flow, cancel handling
  * and the guard against leaving with unsaved changes.
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import Button from '../Button';
 import { later } from '../Later';
 import Alert from '../Alert';
 import WizardBar from './WizardBar';
 import WizardNav from './WizardNav';
 import { WizardHeadContext } from './WizardStepHeader';
-import { useWizard } from './useWizard';
+import { refusalOf, useWizard } from './useWizard';
 import type { WizardFailure, WizardStep } from './types';
 import type { wizardSearch } from './WizardSearch';
 import type { AlertTone } from '../../../lib/ui/alert';
@@ -156,6 +156,7 @@ export default function Wizard<TData>({
   onIncomplete,
 }: WizardProps<TData>) {
   const wizard = useWizard(steps, data, saveAnytime);
+  const blockedId = useId();
   const step = wizard.currentStep;
   // The search belongs to the step it was typed in
   const [query, setQuery] = useState('');
@@ -259,7 +260,7 @@ export default function Wizard<TData>({
   const showAside = Boolean(aside) && !step.hideAside;
   const isFooterStep = step.placement === 'footer';
   // Only the bar of narrow screens counts them
-  const openSteps = !narrow ? 0 : (openCount ?? wizard.flow.filter((candidate) => candidate.open || candidate.validate?.(data)).length);
+  const openSteps = !narrow ? 0 : (openCount ?? wizard.flow.filter((candidate) => candidate.open || refusalOf(candidate, data)).length);
 
   const messages = (
     <>
@@ -276,7 +277,7 @@ export default function Wizard<TData>({
             )}
           </Alert>
         )}
-        {wizard.error && wizard.error !== contentTopSays && (
+        {wizard.error && wizard.error !== contentTopSays && wizard.error !== step.blocked && (
           <Alert tone="danger" className="mb-5">
             {wizard.error}
           </Alert>
@@ -324,6 +325,9 @@ export default function Wizard<TData>({
           </div>
 
           <footer className="realm-wizard__footer" data-keep-clear>
+            <div id={blockedId} className={step.blocked ? 'realm-wizard__blocked' : undefined} aria-live="polite">
+              {step.blocked !== notice?.message && step.blocked}
+            </div>
             {!wizard.isFirst && (
               <Button variant="ghost" onClick={wizard.back} disabled={isSubmitting}>
                 {labels.back}
@@ -332,12 +336,12 @@ export default function Wizard<TData>({
             {!step.hideFooterActions && !isFooterStep && (
               <div className="realm-wizard__go">
                 {(wizard.isLast || saveAnytime) && (
-                  <Button variant={wizard.isLast ? 'primary' : 'ghost'} busy={isSubmitting} disabled={stopped} onClick={handleSubmit}>
+                  <Button variant={wizard.isLast ? 'primary' : 'ghost'} busy={isSubmitting} disabled={stopped || !!step.blocked} aria-describedby={step.blocked ? blockedId : undefined} onClick={handleSubmit}>
                     {isSubmitting ? submittingLabel : submitLabel}
                   </Button>
                 )}
                 {!wizard.isLast && (
-                  <Button variant="primary" onClick={wizard.next} disabled={isSubmitting || stopped}>
+                  <Button variant="primary" onClick={wizard.next} disabled={isSubmitting || stopped || !!step.blocked} aria-describedby={step.blocked ? blockedId : undefined}>
                     {labels.next}
                   </Button>
                 )}

@@ -142,7 +142,7 @@ export default function Roster({ cast, view, shape, columns, adds, asks, matches
   };
 
   const everyone = [...records.map((record) => record.id), ...props.npcs.filter((entry) => entry.name !== null).map((entry) => entry.id)];
-  const context: PartyContext = { campaignId, campaignPublicId, identity, lang: props.lang, isDm, parties, roster, onRosterChanged: reload, npcIds, own, everyone, nameOf, sources: props.sources, modules: props.modules, dictionary };
+  const context: PartyContext = { campaignId, campaignPublicId, identity, lang: props.lang, isDm, parties, roster, onRosterChanged: reload, npcIds, own, everyone, nameOf, faceOf: (id) => (byId.has(id) ? cards.get(id) : npcById.get(id)), sources: props.sources, modules: props.modules, dictionary };
 
   if (!settled || !(parties.ready || parties.failed)) return <LoadingNote>{dictionary.players.loading}</LoadingNote>;
 

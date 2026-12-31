@@ -5,8 +5,7 @@
  * behind. Taking points away lets the bar shrink. Percentages and individual
  * amounts are typed right beside the bar they move.
  */
-import type { ReactNode } from 'react';
-import Icon from '../../base/Icon';
+import { useEffect, useRef, type ReactNode } from 'react';
 import NumberField from '../../base/NumberField';
 import ProgressBar from '../../base/ProgressBar';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -14,9 +13,11 @@ import type { CardSummary } from '../../../lib/campaign/characterCards';
 import { ADVANCEMENT_LIMITS, clampXp } from '../../../lib/campaign/advancements';
 import type { SplitMode } from '../../../lib/campaign/distribution';
 import { xpChange } from '../../../lib/rules/srd521/advancement';
+import { pulse } from '../../../lib/ui/fly';
 import { formatMessage } from '../../../lib/ui/format';
-import ShareCard from './ShareCard';
-import type { Recipient } from './shared';
+import ShareRow from './ShareRow';
+import { Change, signedNumber, type Recipient } from './shared';
+import '../../../styles/play.css';
 import styles from '../../../styles/shares.late.css?url';
 
 /** Loaded with the view (`later`) */
@@ -50,12 +51,12 @@ export default function XpShares({ recipients, cards, standingOf, shares, mode, 
 
   return (
     <div className="space-y-2">
-      <ul className="grid gap-3 xl:grid-cols-2">
+      <ul className="realm-surface realm-list-rule">
         {recipients.map((recipient) => (
           <XpShare key={recipient.key} recipient={recipient} card={cards.get(recipient.key)} before={standingOf(recipient.key)} amount={shares[recipient.key] ?? 0} field={fieldOf(recipient)} t={t} lang={lang} />
         ))}
       </ul>
-      {remainder && <p className="text-2xs text-fg-muted">{remainder}</p>}
+      {remainder && <p className="text-xs text-fg-secondary">{remainder}</p>}
     </div>
   );
 }
@@ -74,10 +75,10 @@ function XpShare({ recipient, card, before, amount, field, t, lang }: XpSharePro
   const number = (value: number) => value.toLocaleString(lang);
   // What really goes: nobody falls below zero
   const real = before === null ? amount : clampXp(before + amount) - before;
-  const signed = real.toLocaleString(lang, { signDisplay: 'exceptZero' });
+  const signed = signedNumber(real, lang);
   const after = before === null ? null : clampXp(before + amount);
   const change = before !== null && after !== null && card ? xpChange(before, after, card.level) : null;
-  const tone = amount < 0 ? 'text-danger' : 'text-gold';
+  const tone = amount < 0 ? 'realm-loss' : 'realm-gain';
   const total = after === null ? '' : formatMessage(t.xpAmount, { xp: number(after) });
   const reached = change !== null && change.reached !== null ? formatMessage(t.xpBar.reached, { level: change.reached }) : null;
   const way =
@@ -90,42 +91,40 @@ function XpShare({ recipient, card, before, amount, field, t, lang }: XpSharePro
           : change.reached === null
             ? formatMessage(t.xpBar.highest, { level: change.level })
             : null;
+  // Reaching a level is worth a look at who does
+  const mark = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (reached) pulse(mark.current?.closest('li')?.querySelector('[data-face]') ?? null);
+  }, [reached]);
   const spoken = change === null ? t.xpBar.unknown : [total, reached, way].filter(Boolean).join(' · ');
   return (
-    <ShareCard
+    <ShareRow
       spoken={spoken}
       recipient={recipient}
-      face={card}
-      about={
-        <>
-          {card && <span className="text-2xs text-fg-muted">{formatMessage(t.xpBar.level, { level: card.level })}</span>}
-          {reached && (
-            <span className="inline-flex items-center gap-1 text-2xs font-semibold text-gold">
-              <Icon name="sparkles" />
-              {reached}
-            </span>
-          )}
-        </>
-      }
-      aside={field ?? (real !== 0 && <span className={`whitespace-nowrap text-sm font-semibold ${tone}`}>{formatMessage(t.xpAmount, { xp: signed })}</span>)}
+      picture={card}
+      about={card && <span className="text-xs text-fg-secondary">{formatMessage(t.xpBar.level, { level: card.level })}</span>}
+      end={field ?? (real !== 0 && <span className={`realm-num whitespace-nowrap text-lg font-semibold ${tone}`}>{signed}</span>)}
     >
       {change === null || before === null || after === null ? (
-        <p className="text-2xs text-fg-muted">{t.xpBar.unknown}</p>
+        <p className="text-xs text-fg-secondary">{t.xpBar.unknown}</p>
       ) : (
         <>
           <ProgressBar label={`${t.xp}: ${recipient.name}`} value={change.after} before={change.before} max={1} valueText={spoken} />
-          <div className="flex flex-wrap justify-between gap-x-4 text-2xs text-fg-muted">
-            {real === 0 ? (
-              <span>{formatMessage(t.xpBar.same, { xp: number(before) })}</span>
-            ) : (
-              <span>
-                {number(before)} <span className={`font-semibold ${tone}`}>{signed}</span> = <span className="font-semibold text-fg">{total}</span>
+          <p className="text-xs text-fg-secondary">
+            {real === 0 ? formatMessage(t.xpBar.same, { xp: number(before) }) : <Change text={t.xpBar.change} before={number(before)} after={number(after)} />}
+            {field && real !== 0 && <span className={`ml-2 font-semibold ${tone}`}>{signed}</span>}
+          </p>
+          {reached ? (
+            <p>
+              <span ref={mark} className="realm-chosen inline-block pb-1 text-xs font-bold text-gold">
+                {reached}
               </span>
-            )}
-            {way && <span>{way}</span>}
-          </div>
+            </p>
+          ) : (
+            way && <p className="text-xs text-fg-secondary">{way}</p>
+          )}
         </>
       )}
-    </ShareCard>
+    </ShareRow>
   );
 }

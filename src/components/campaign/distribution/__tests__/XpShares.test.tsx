@@ -13,8 +13,8 @@ const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '
 
 describe('the Experience Points of one character', () => {
   it('takes no more than there is', () => {
-    expect(text(shown(120, -500))).toContain('120 -120 = 0 XP');
-    expect(text(shown(0, -500))).not.toContain('-500');
+    expect(text(shown(120, -500))).toContain('−120 120 to 0 XP');
+    expect(text(shown(0, -500))).not.toContain('500');
   });
 
   it('tells name, total and the level reached in one region of its own', () => {

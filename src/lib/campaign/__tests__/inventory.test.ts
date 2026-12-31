@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyInventoryChanges, changeAllowed, conditionMoveAllowed, giftsToBook, holdingsCover, itemKey, parseInventoryChange, piecesOf, textMark, toStoredChange, withKnownDetails, type CountedChange, type HeldItem, type InventoryChange } from '../inventory';
-import { countingChanges, entryValid, openTrades, type OpenedEntry } from '../inventoryStore';
+import { applyInventoryChanges, changeAllowed, conditionMoveAllowed, giftsToBook, holdingsCover, itemKey, parseInventoryChange, piecesOf, textMark, toStoredChange, withKnownDetails, type CountedChange, type HeldItem, type InventoryChange, type TransferLine } from '../inventory';
+import { awaitingCheck, countingChanges, entryValid, openTrades, type OpenedEntry } from '../inventoryStore';
 import { defaultCurrencyBook } from '../currency';
 import { defaultConditionSettings } from '../../items/conditions';
 
@@ -338,9 +338,22 @@ describe('both sides of a trade', () => {
     [CHARACTER]: { coins: { 'srd:gp': -3 }, items: [] },
     [OTHER]: { coins: { 'srd:gp': 3 }, items: [] },
   };
-  const opened = (characterId: string, transfer: typeof deal, authorId = 'author', status: 'pending' | 'applied' = 'pending', id = characterId): OpenedEntry => ({
+  const opened = (characterId: string, transfer: Record<string, TransferLine>, authorId = 'author', status: 'pending' | 'applied' = 'pending', id = characterId): OpenedEntry => ({
     entry: { id, characterId, partyId: null, authorId, authorRole: 'owner', status, distributionId: DIST } as OpenedEntry['entry'],
-    change: { v: 2, id: ID_A, characterId, ...transfer[characterId as keyof typeof transfer], reason: '', kind: 'trade', transfer },
+    change: { v: 2, id: ID_A, characterId, ...transfer[characterId], reason: '', kind: 'trade', transfer },
+  });
+
+  it('sets aside what was handed over until a DM browser checked it, and only what left', () => {
+    const rope = { name: 'Rope', quantity: 1 };
+    const swap = { [CHARACTER]: { coins: { 'srd:gp': -3, 'srd:sp': 2 }, items: [rope] }, [OTHER]: { coins: { 'srd:gp': 3, 'srd:sp': -2 }, items: [{ ...rope, quantity: -1 }] } };
+    const at = (checkState: OpenedEntry['entry']['checkState'], characterId: string) => {
+      const one = opened(characterId, swap, 'author', 'applied');
+      return { ...one, entry: { ...one.entry, checkState } };
+    };
+    expect(awaitingCheck([at('waiting', CHARACTER), at('waiting', OTHER)], CHARACTER, book)).toMatchObject([{ coins: { 'srd:gp': -3 }, items: [] }]);
+    expect(awaitingCheck([at('confirmed', CHARACTER)], CHARACTER, book)).toEqual([]);
+    expect(awaitingCheck([at('declined', CHARACTER)], CHARACTER, book)).toEqual([]);
+    expect(awaitingCheck([opened(CHARACTER, swap)], CHARACTER, book)).toEqual([]);
   });
 
   it('lists open offers and rejects sides that disagree', () => {
