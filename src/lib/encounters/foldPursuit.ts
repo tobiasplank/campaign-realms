@@ -68,7 +68,7 @@ export function applyPursuit(fold: Fold, event: PursuitEvent | HitPointEvent, se
     case 'away': {
       const item = find(fold, event.pid);
       if (!item) break;
-      if (event.on) place(item, true);
+      if (event.on) place(fold, item, true);
       else comesBack(fold, item, event.init, seq);
       break;
     }

@@ -27,7 +27,7 @@ export function endPursuit(fold: Fold, event: ChaseOffEvent, seq: number): void 
   if (!fighters) return;
   for (const { pid } of track.runners) {
     const item = find(fold, pid);
-    if (item) place(item, !fighters.has(pid));
+    if (item) place(fold, item, !fighters.has(pid));
   }
   let rolled = false;
   for (const [pid, die, mod] of event.rolls ?? []) {

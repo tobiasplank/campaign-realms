@@ -18,7 +18,7 @@ export function setArrival(fold: Fold, { pids, round }: ArriveEvent, seq: number
     const item = find(fold, pid);
     // Whoever is there already stays, also when it is told to come
     if (!item || (!item.away && round !== null && round <= Math.max(1, fold.state.round))) continue;
-    place(item, true);
+    place(fold, item, true);
     item.arrives = round;
   }
   told(fold, pids);
@@ -31,13 +31,13 @@ export function arrive(fold: Fold, seq: number): void {
   for (const item of state.combatants) {
     if (!item.away || item.arrives === null || item.arrives > state.round) continue;
     comesBack(fold, item, undefined, seq);
-    told(fold, [item.pid]);
     state.arrivals.push({ seq, pid: item.pid, round: state.round });
   }
 }
 
-/** Puts someone in or out of the fight at once, whatever round it was to come in */
-export function place(item: Combatant, away: boolean): void {
+/** Puts someone in or out of the fight at once, whatever round it was to come in, or was set for it meanwhile */
+export function place(fold: Fold, item: Combatant, away: boolean): void {
+  told(fold, [item.pid]);
   item.away = away;
   item.arrives = null;
   if (!away) item.there = true;
@@ -64,7 +64,7 @@ export function comesBack(fold: Fold, item: Combatant, roll: InitiativeRoll | un
   const { state } = fold;
   // Another window was faster: its roll stays
   if (!item.away) return;
-  place(item, false);
+  place(fold, item, false);
   if (state.turns.some((turn) => turn.pid === item.pid && turn.round === state.round)) item.acted = state.round;
   if (roll) {
     setInitiative(item, roll);

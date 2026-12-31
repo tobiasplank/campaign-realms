@@ -61,7 +61,7 @@ export function applyTrack(fold: Fold, event: PursuitEvent | RunEvent, seq: numb
       // Whoever is on the track keeps its place and its breath
       if (!runnerOf(track, pid)) track.runners.push({ pid, position: at, speed, breath, sprints: 0, before: exhaustion ?? 0, gained: 0, ran: 0, led: 0, out: null, fate: null });
       const item = find(fold, pid);
-      if (item) place(item, false);
+      if (item) place(fold, item, false);
     }
     const { id, quarry, pursuers } = event;
     const known = track.pursuits.find((pursuit) => pursuit.id === id);
@@ -225,7 +225,7 @@ export function endTrack(fold: Fold, event: ChaseOffEvent, seq: number): void {
   });
   for (const { pid } of runners.filter((entry) => entry.fate === 'escaped')) {
     const item = find(fold, pid);
-    if (item) place(item, true);
+    if (item) place(fold, item, true);
   }
   const fights = track.runners.flatMap(({ pid }) => (chosen.get(pid) === 'open' ? [pid] : []));
   state.chaseMarks.push({ seq, kind: 'end', rounds: Math.max(1, state.round - track.since + 1), round: Math.max(1, state.round), runners, ...(fights.length > 0 ? { fights } : {}) });

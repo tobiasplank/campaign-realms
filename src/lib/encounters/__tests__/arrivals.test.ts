@@ -6,6 +6,7 @@ import { en } from '../../../i18n/en';
 import type { CampaignKeys } from '../../campaign/keys';
 import { playerView, unveilEvent } from '../conceal';
 import { describeEncounter } from '../describe';
+import { revealFaction } from '../factionState';
 import { parseDmEvent, parsePublicEvent, type DmEvent, type EncounterEvent, type JoinedCombatant, type PublicEvent } from '../events';
 import { buildReport } from '../reportState';
 import { appendEvents, checkEvents, EventCheckError, movesCourse } from '../sending';
@@ -337,6 +338,27 @@ describe('two DM roles at once', () => {
     }
   });
 
+  it('forget a round set meanwhile once it is in the fight or out of it another way', () => {
+    const set = () => {
+      const course = both();
+      course.next();
+      const before = course.read();
+      course.say(reserveJoins(before, ['b2']));
+      expect(movedArrivals(course.say(moveArrival(before, ['b2'], 7)))).toHaveLength(1);
+      return course;
+    };
+    const back = set();
+    expect(back.add({ t: 'away', pid: 'b2', on: false }).moved).toEqual([]);
+    const chase = set();
+    const run = (pid: string, at: number) => ({ pid, at, speed: 30, breath: 5 });
+    expect(chase.add({ t: 'pursuit', id: 'p', quarry: ['b2'], pursuers: ['mira'], runners: [run('b2', 60), run('mira', 0)], rules: roundRules({ ...DEFAULT_PURSUIT_RULES }) }).moved).toEqual([]);
+    expect(movedArrivals(chase.add({ t: 'chaseoff', fates: [{ pid: 'b2', fate: 'escaped' }], fight: true }))).toEqual([]);
+    // Set by an outdated window after all that
+    expect(movedArrivals(chase.say(moveArrival(both().read(), ['b2'], 7)))).toEqual([]);
+    const gone = set();
+    expect(gone.add({ t: 'leave', pid: 'b2' }).moved).toEqual([]);
+  });
+
   it('bring one at once without a doubt about its round', () => {
     const { say, next, read, players } = both();
     next();
@@ -393,13 +415,17 @@ describe('what DM roles prepare', () => {
     const { add, say, read, players } = fight();
     add({ t: 'factions', factions: [{ id: 'us', name: 'Party', side: 'players' }] as Faction[] });
     add({ t: 'factions', factions: [{ id: 'cult', name: 'Cult', side: 'enemies' }] as Faction[] }, 'dm', 'gm');
-    add({ t: 'reserve', combatants: [{ ...wolf, side: 'neutral', arrives: 2 }] }, 'dm', 'gm');
+    // Prepared as an opponent with a picture; only DM roles know why
+    add({ t: 'reserve', combatants: [{ ...wolf, image: { art: 'monster-beast' }, arrives: 2 }] }, 'dm', 'gm');
     add({ t: 'belong', faction: 'cult', pids: ['wolf'] }, 'dm', 'gm');
     const joins = reserveJoins(read(), ['wolf']);
-    expect(JSON.stringify(joins)).not.toContain('cult');
+    for (const word of ['cult', 'Wolf', 'enemies', 'beast']) expect(JSON.stringify(joins)).not.toContain(word);
+    for (const { event } of joins) expect(parsePublicEvent(event)).toEqual(event);
     say(joins);
-    expect(read().combatants.find((item) => item.pid === 'wolf')).toMatchObject({ faction: { id: 'cult' }, camp: 'foe' });
-    expect(players().combatants.find((item) => item.pid === 'wolf')).toMatchObject({ faction: null, side: 'neutral' });
+    expect(read().combatants.find((item) => item.pid === 'wolf')).toMatchObject({ name: 'Wolf', image: { art: 'monster-beast' }, side: 'enemies', faction: { id: 'cult' }, camp: 'foe' });
+    expect(players().combatants.find((item) => item.pid === 'wolf')).toMatchObject({ name: '', image: null, hidden: true, faction: null, side: 'neutral' });
+    say(revealFaction(read(), 'cult'));
+    expect(players().combatants.find((item) => item.pid === 'wolf')).toMatchObject({ name: 'Wolf', hidden: false, side: 'enemies', camp: 'foe' });
   });
 });
 

@@ -101,11 +101,15 @@ export const reserveNames = ({ combatants, reserve }: Pick<EncounterState, 'comb
  */
 export function reserveJoins(state: Pick<EncounterState, 'combatants' | 'reserve' | 'factions'>, pids: readonly string[], round?: number): OutgoingEvent[] {
   const chosen = state.reserve.filter(({ item }) => pids.includes(item.pid) && (round ?? item.arrives) !== null);
-  const names = openNames(state, chosen.flatMap(({ join }) => (join.hidden ? [] : [join])));
-  const joining = chosen.flatMap(({ join, item }): JoinedCombatant[] => {
+  // Members of a hidden faction join as at the start of a fight (launchEvents.ts): unknown, and without their side
+  const isMasked = ({ item }: Reserve) => item.faction?.hidden === true;
+  const names = openNames(state, chosen.flatMap((entry) => (entry.join.hidden || isMasked(entry) ? [] : [entry.join])));
+  const joining = chosen.flatMap((entry): JoinedCombatant[] => {
+    const { join, item } = entry;
     const arrives = round ?? item.arrives;
-    const { init: _init, ...rest } = join;
-    return arrives === null ? [] : [{ ...rest, name: names.get(join.pid) ?? join.name, arrives, ...(item.initiative !== null ? { init: { value: item.initiative, dice: item.dice, mod: item.initMod } } : {}) }];
+    const { init: _init, image, ...rest } = join;
+    const shown = isMasked(entry) ? { name: '', side: 'neutral' as const, hidden: true as const, ...(join.hidden && image ? { image } : {}) } : { name: names.get(join.pid) ?? join.name, ...(image ? { image } : {}) };
+    return arrives === null ? [] : [{ ...rest, ...shown, arrives, ...(item.initiative !== null ? { init: { value: item.initiative, dice: item.dice, mod: item.initMod } } : {}) }];
   });
   // Said to the DM roles first: a round that differs from theirs is one another DM role set meanwhile
   const moved = chosen.filter(({ item }) => round !== undefined && item.arrives !== round).map(({ item }) => item.pid);
@@ -129,7 +133,8 @@ export function moveArrival({ reserve }: Pick<EncounterState, 'reserve'>, pids: 
 }
 
 /** DM roles: rounds that were set while another DM role announced these; everyone has yet to learn of them */
-export const movedArrivals = ({ moved }: Pick<EncounterState, 'moved'>): PublicEvent[] => moved.map(({ pid, round }) => ({ t: 'arrive', pids: [pid], round }));
+export const movedArrivals = ({ combatants, moved }: Pick<EncounterState, 'combatants' | 'moved'>): PublicEvent[] =>
+  moved.filter(({ pid }) => combatants.some((item) => item.pid === pid && item.away && !item.there)).map(({ pid, round }) => ({ t: 'arrive', pids: [pid], round }));
 
 /** Whether an event for everyone names a reinforcement players don't know of; one that joins with these events they do know from then on */
 export function tellsOfReserve(events: readonly { scope: EventScope; event: PublicEvent | DmEvent }[], { reserve }: Pick<EncounterState, 'reserve'>): boolean {
