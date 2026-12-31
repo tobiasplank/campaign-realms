@@ -28,16 +28,6 @@ svg.realm-crown * {
 }
 
 
-/* The end of a page scrolls free above the strip of the running fight (campaign-head.css) */
-@media (max-width: 68.74rem) {
-  .realm-workspace:has(.realm-live) [data-workspace-main] > .overflow-y-auto::after {
-    content: "";
-    display: block;
-    flex-shrink: 0;
-    height: 4.5rem;
-  }
-}
-
 /* Options in one row that fills the width (longer labels take more room), for narrow
    places such as the session cockpit */
 .realm-segmented--fill {
@@ -507,14 +497,6 @@ aside > .realm-facts > div {
   pointer-events: auto;
 }
 
-/* It fades the page out itself; the fade of the phone's bar would wash the button out */
-@media (max-width: 63.99rem) {
-  .realm-workspace:has(.realm-module-new):not(:has(.realm-split[data-entry-open="true"])) .realm-foot::before {
-    inset: 0;
-    background: var(--realm-ground);
-  }
-}
-
 /* A list and what is open of it side by side (world, journal); narrow: one or the other */
 .realm-split {
   display: grid;
@@ -545,13 +527,25 @@ aside > .realm-facts > div {
     display: none;
   }
 
+  /* As high as the window at most, whatever stands above the entries: those scroll, so the last one is in reach */
   .realm-split__list {
     position: sticky;
     top: calc(var(--realm-head-over) + 1rem);
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - var(--realm-head-height) - 2rem - max(var(--realm-foot-fade), var(--realm-live-inset, 0px)) - var(--realm-bottom-inset));
+  }
+
+  .realm-split__list > * {
+    flex-shrink: 0;
+  }
+
+  .realm-split__list > .realm-split__scroll {
+    flex-shrink: 1;
+    min-height: 10rem;
   }
 
   .realm-split__scroll {
-    max-height: calc(100dvh - 15rem);
     /* Room for the outline of a focused row */
     margin: -0.25rem;
     padding: 0.25rem;

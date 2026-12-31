@@ -188,7 +188,7 @@ export default function NotesTab({ workspace, wanted }: { workspace: ContentWork
         {notes.map((note) => (
           <li key={note.id} className="realm-surface space-y-2 px-4 py-3">
             <div>
-              <h2 className="scroll-mt-28 font-serif text-xl font-medium" {...(note.id === wanted ? { ref: asked, tabIndex: -1 } : {})}>{text(note.payload.name)}</h2>
+              <h2 className="font-serif text-xl font-medium" {...(note.id === wanted ? { ref: asked, tabIndex: -1 } : {})}>{text(note.payload.name)}</h2>
               <p className="text-2xs text-fg-secondary">{formatMessage(t.line, { readers: shared.visibility[note.visibility], date: dates.format(new Date(note.updatedAt)) })}</p>
             </div>
             {text(note.payload.body) && <RulesText text={text(note.payload.body)} />}

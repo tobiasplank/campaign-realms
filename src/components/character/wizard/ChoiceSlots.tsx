@@ -116,7 +116,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
         if (!titleHit && shownOptions.length === 0) return null;
         if (slot.options === null) {
           return (
-            <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="scroll-mt-24 space-y-2">
+            <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="space-y-2">
               <ChoiceHead title={title} />
               <p className="text-sm text-fg-secondary">{t.choices.pending}</p>
             </section>
@@ -144,7 +144,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
             />
           );
           return (
-            <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="scroll-mt-24 space-y-3" aria-label={title}>
+            <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="space-y-3" aria-label={title}>
               {header}
               {/* A matching slot title shows every spell; otherwise the picker filters by the step search */}
               {titleHit && filter.active ? <WizardSearchAll>{picker}</WizardSearchAll> : picker}
@@ -157,7 +157,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
           const scores = resolved.build.abilities ? abilityScoresBefore(resolved, slot.id) : null;
           const limit = slot.maximum ?? SCORE_MAX;
           return (
-            <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="scroll-mt-24 space-y-3" aria-label={title}>
+            <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="space-y-3" aria-label={title}>
               {header}
               <ul className="realm-surface realm-list-rule px-4">
                 {slot.options.map((ability) => {
@@ -212,7 +212,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
           };
         };
         const frame = (children: ReactNode) => (
-          <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="scroll-mt-24 space-y-3" aria-label={title}>
+          <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="space-y-3" aria-label={title}>
             {header}
             {children}
           </section>

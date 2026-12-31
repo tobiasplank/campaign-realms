@@ -1395,6 +1395,25 @@ textarea.realm-input {
   to { opacity: 0.55; }
 }
 
+/* An area with the height of its last visit (KeptArea) holds what stands in for its content: a paper ends
+   there too, and lines there is no room for fade out instead of lying over the next area */
+[data-kept-area][style*="height"] {
+  overflow-y: clip;
+}
+
+[data-kept-area][style*="height"]:has(> .realm-parchment) {
+  overflow-y: visible;
+}
+
+[data-kept-area][style*="height"] :is(.realm-parchment, .realm-parchment__sheet, .realm-zone) {
+  height: 100%;
+}
+
+[data-kept-area][style*="height"] .realm-zone {
+  overflow-y: clip;
+  mask: linear-gradient(black calc(100% - 1.5rem), transparent) no-clip;
+}
+
 .realm-loading-note {
   display: flex;
   align-items: center;

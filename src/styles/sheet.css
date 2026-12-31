@@ -321,12 +321,12 @@
 
 /* Campaign pages scroll in a box of their own; upon the painting it begins behind the header */
 .realm-workspace .realm-sheet {
-  --realm-sheet-over: var(--realm-head-height, 0px);
+  --realm-sheet-over: var(--realm-head-over, 0px);
 }
 
 /* That box is drawn up behind the header, what stands in it begins below */
 .realm-workspace [data-soft-picture] {
-  padding-top: var(--realm-head-height);
+  padding-top: var(--realm-head-over);
 }
 
 /* Values stand all over it: only a breath of the landscape */
@@ -650,7 +650,7 @@
   .realm-sheet-head {
     position: sticky;
     top: var(--realm-sheet-top);
-    max-height: calc(100dvh - var(--realm-sheet-top) - var(--realm-bottom-inset, 0px));
+    max-height: calc(100dvh - var(--realm-sheet-top) - var(--realm-bottom-inset, 0px) - max(var(--realm-foot-fade, 0px), var(--realm-live-inset, 0px)));
     margin-inline: -0.75rem;
     padding: 0.25rem 0.75rem 1rem;
     overflow-y: auto;

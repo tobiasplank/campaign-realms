@@ -455,7 +455,7 @@
   body {
     background-color: var(--realm-bg-canvas);
     color: var(--realm-text-primary);
-    @apply antialiased min-h-screen font-sans;
+    @apply antialiased min-h-dvh font-sans;
     /* Between the weights of the drawings: 400 looks thin on the dark ground */
     font-weight: 500;
   }
@@ -1528,6 +1528,32 @@ html,
 body {
   overflow-x: clip;
 }
+
+/* Pages that scroll as a whole: jumps and the keyboard's focus stop clear of what sticks to the edges
+   (campaign pages scroll inside their frame, campaign-head.css) */
+html {
+  --realm-clear-top: 1rem;
+  --realm-clear-bottom: 1rem;
+  scroll-padding-block: calc(var(--realm-top-inset) + var(--realm-clear-top)) var(--realm-clear-bottom);
+}
+
+html:has(.realm-navbar) {
+  --realm-clear-top: 5rem;
+}
+
+html:has(.realm-sheet-bar, .realm-checkpoint-island) {
+  --realm-clear-top: 12rem;
+}
+
+/* The card of a roll lies over the page's end while it shows (campaign pages: campaign-head.css) */
+body:has(.realm-roll-card):not(.realm-workspace) {
+  padding-bottom: 13rem;
+}
+
+html:has(.realm-wizard__footer) {
+  --realm-clear-bottom: 7rem;
+}
+
 :root {
   --realm-save-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 14C2 6.5 7 2 14.5 1.5C14.5 9 9.5 14 2 14Z'/%3E%3C/svg%3E");
 }

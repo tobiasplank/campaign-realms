@@ -40,10 +40,6 @@
   gap: 1.5rem;
 }
 
-.realm-where-opened {
-  scroll-margin-bottom: 6rem;
-}
-
 @media (min-width: 64rem) {
   .realm-where-page {
     grid-template-columns: minmax(0, 48rem) minmax(0, 27rem);
@@ -303,7 +299,7 @@
 }
 
 .realm-month td > button {
-  scroll-margin-block: 6rem 12rem;
+  scroll-margin-bottom: 6rem;
   cursor: pointer;
 }
 

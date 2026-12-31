@@ -158,7 +158,7 @@ export default function JournalForm(props: {
 
   return (
     <form
-      className="scroll-mt-24 space-y-8"
+      className="space-y-8"
       data-own-head
       onSubmit={(event) => {
         event.preventDefault();

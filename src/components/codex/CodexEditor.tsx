@@ -186,7 +186,7 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
 
   return (
     <div {...unsaved.watch}>
-      <div ref={top} className="max-w-5xl scroll-mt-24 space-y-6" data-own-head>
+      <div ref={top} className="max-w-5xl space-y-6" data-own-head>
         <EditorHead title={current ? e.editTitle : e.createTitle} about={draft.title.trim() || e.whoOrWhat} cancel={e.cancel} busy={busy} onCancel={unsaved.leave} />
         <Tabs tabs={STEPS.map((id) => ({ id, label: e.steps[id] }))} value={step} onChange={setStep} label={e.stepsLabel} idPrefix="codex-step" className="realm-tabs--fill" />
         {changed && <ChangedNotice t={t} latest={changed.latest} replaceable={changed.replaceable} />}

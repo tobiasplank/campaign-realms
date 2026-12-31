@@ -28,7 +28,7 @@ const user = Astro.locals.user;
 ---
 
 <Layout title={title} units={units}>
-  <div class="realm-wizard-page min-h-screen flex flex-col" data-upon-picture={picture ?? (Astro.slots.has('picture') || undefined)}>
+  <div class="realm-wizard-page min-h-dvh flex flex-col" data-upon-picture={picture ?? (Astro.slots.has('picture') || undefined)}>
     {picture && <div data-soft-picture><HeadPicture id={picture} /></div>}
     <slot name="picture" />
     <AppNavbar sticky brandHref="/dashboard">

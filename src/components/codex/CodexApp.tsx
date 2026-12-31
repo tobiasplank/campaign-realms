@@ -460,7 +460,7 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
       )}
       {notice}
       <div className="realm-split" data-entry-open={entryOpen} data-own-head={entryOpen || undefined}>
-        <section ref={list} className="realm-split__list scroll-mt-24 space-y-4" aria-label={t.list.label}>
+        <section ref={list} className="realm-split__list space-y-4" aria-label={t.list.label}>
           {!wide && search}
           <CodexHome
             {...common}
@@ -485,7 +485,7 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
             </div>
           )}
         </section>
-        <section ref={entryArea} className="realm-split__entry scroll-mt-24">
+        <section ref={entryArea} className="realm-split__entry">
           {entryOpen && current && (
             <Button variant="ghost" size="sm" icon="arrow-left" className="realm-split__back -ml-2 mb-2" onClick={toList}>
               {t.entry.back}
