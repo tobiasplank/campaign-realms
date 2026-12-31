@@ -171,7 +171,8 @@ function Editor({ items, lang, access, drawing: source, editors, map, onFinished
   const taken = useMemo(() => new Map(peers.flatMap(({ holds, userId, busy }) => (holds ? [[holds, { userId, name: editors.find(({ id }) => id === userId)?.name || t.together.someone, busy }] as const] : []))), [peers, editors, t]);
   /** They have most likely received what isn't stored yet and store it themselves */
   const withOthers = peers.length > 0 && !broken;
-  const finisher = peers.find((peer) => peer.finishing) ?? null;
+  /** Means something only where one can draw */
+  const finisher = (wide && peers.find((peer) => peer.finishing)) || null;
   const held = picked?.id ?? null;
   const [working, workOn] = useWorking();
   useEffect(() => {
