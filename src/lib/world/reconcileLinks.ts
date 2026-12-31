@@ -14,6 +14,7 @@ import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
 import { ContentRequestError, fetchContentOutline, type ContentOutline } from '../campaignContent/client';
 import { contentVisibility, isScattered, openWorldNodes, storeWorldNode, type WorldNode } from './index';
+import { digestOf, settledStates } from './settled';
 import { LINK_FIELDS, NO_LINKS, sameLinks, splitLinks, stillNamed, type OnHiding, type SplitLinks, type VisibilityOf } from './links';
 
 export interface MisplacedLinks {
@@ -38,36 +39,7 @@ const stateOf = (outline: readonly ContentOutline[]): string =>
     .sort()
     .join();
 
-const SETTLED_PREFIX = 'campaign-realms.world-links.';
-/** The outline shows no change of a link itself, so what another browser left half done is found by looking again now and then */
-const SETTLED_MS = 600_000;
-
-/** Digest of the state the last run of this tab found in order, so the next page opens no entry to learn it again */
-const settledState = {
-  matches(campaignId: string, digest: string): boolean {
-    try {
-      const [stored, at] = (sessionStorage.getItem(`${SETTLED_PREFIX}${campaignId}`) ?? '').split(' ');
-      return stored === digest && Date.now() - Number(at) < SETTLED_MS;
-    } catch {
-      // sessionStorage can be blocked (privacy settings): then every page looks
-      return false;
-    }
-  },
-  /** null: something changed, so the state seen before counts no longer, even if it returns */
-  set(campaignId: string, digest: string | null): void {
-    try {
-      if (digest) sessionStorage.setItem(`${SETTLED_PREFIX}${campaignId}`, `${digest} ${Date.now()}`);
-      else sessionStorage.removeItem(`${SETTLED_PREFIX}${campaignId}`);
-    } catch {
-      // As above
-    }
-  },
-};
-
-async function digestOf(text: string): Promise<string> {
-  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
+const settledState = settledStates('world-links');
 
 /** Another DM may have changed an entry or its row meanwhile; a refused write drops what the page holds, so the next try reads anew */
 const TRIES = 3;

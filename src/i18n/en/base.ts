@@ -9,6 +9,8 @@ export const texts = {
     linksHiding: "Still being hidden: {names}. Until that is stored, players can still read it.",
     whereabouts: "Whereabouts",
     linksExposed: "Not fully hidden from players: {names} in \"World\".",
+    linksExposedTies: "Not fully hidden from players: the ties of {names} in \"World\".",
+    aCharacter: "a character",
     linksExposedShops: "Not fully hidden from players: the place or merchant of {names} in \"Shops\".",
     linksExposedBoards: "Not fully hidden from players: the place of the notice board {names} in \"Quests\".",
     linksExposedQuests: "Not fully hidden from players: the origin or those involved of {names} in \"Quests\".",
