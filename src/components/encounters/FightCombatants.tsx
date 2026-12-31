@@ -12,6 +12,8 @@ import '../../i18n/parts/base';
 import '../../i18n/parts/encounters';
 import '../../i18n/parts/fightField';
 import '../../i18n/parts/vocabulary';
+import { isReserved, reservedCombatants } from '../../lib/encounters/arrivals';
+import type { Combatant } from '../../lib/encounters/state';
 import { hasLeft } from '../../lib/encounters/pause';
 import { formatMessage } from '../../lib/ui/format';
 import CombatantAvatar from './CombatantAvatar';
@@ -37,7 +39,7 @@ interface FightCombatantsProps {
 }
 
 export default function FightCombatants({ fight, picked, onPicked: setPicked, onDetail: setDetail, chosen, onCorrections, correcting }: FightCombatantsProps) {
-  const { dictionary, t, isDm, busy, state, loaded, portraits, pcArmor, changeGroupHp } = fight;
+  const { dictionary, t, isDm, busy, full, state, loaded, portraits, pcArmor, changeGroupHp } = fight;
   const conditionNames = dictionary.vocabulary.conditions;
   const togglePick = (pid: string, on: boolean) =>
     setPicked((previous) => {
@@ -47,7 +49,10 @@ export default function FightCombatants({ fight, picked, onPicked: setPicked, on
       return next;
     });
   /** Stayed out after a pursuit; a DM role brings them back */
-  const outside = state.combatants.filter((item) => item.away);
+  const outside = state.combatants.filter((item) => item.away && item.arrives === null && item.there);
+  /** Whoever comes in a later round, for DM roles also those players don't know of, or who were called off */
+  const coming = [...state.combatants.filter((item) => item.away && (item.arrives !== null || !item.there)), ...(isDm ? reservedCombatants(full) : [])].sort((a, b) => (a.arrives ?? Infinity) - (b.arrives ?? Infinity));
+  const whenOf = (item: Combatant) => (item.arrives === null ? t.notComing : formatMessage(!isDm ? t.arrivesIn : isReserved(full, item.pid) ? t.roundSecret : t.roundShort, { round: item.arrives }));
   const foot = isDm && (
     <div className="flex flex-wrap gap-x-5">
       <Button size="sm" icon="list-checks" aria-pressed={picked !== null} onClick={() => setPicked((previous) => (previous ? null : new Set()))}>
@@ -110,6 +115,26 @@ export default function FightCombatants({ fight, picked, onPicked: setPicked, on
           })}
       </ol>
       {foot}
+      {coming.length > 0 && (
+        <section className="space-y-2 pt-3" aria-labelledby="fight-coming">
+          <h3 id="fight-coming" className="realm-fight-heading">
+            {t.onTheWay}
+          </h3>
+          <ul className="realm-surface realm-list-rule realm-picture-rows">
+            {coming.map((item) => (
+              <li key={item.pid} id={`combatant-${item.pid}`} data-chosen={chosen === item.pid || undefined}>
+                <button type="button" className="realm-picture-rows__link" aria-pressed={chosen === undefined ? undefined : chosen === item.pid} aria-haspopup={chosen === undefined ? 'dialog' : undefined} onClick={() => setDetail(item.pid)}>
+                  <CombatantAvatar combatant={item} portraits={portraits} size="sm" className="realm-fight-portrait" />
+                  <span className="min-w-0 flex-1">
+                    <span className="realm-picture-rows__name">{item.name}</span>
+                    <span className="realm-picture-rows__detail">{whenOf(item)}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {outside.length > 0 && (
         <section className="space-y-2 pt-3" aria-labelledby="fight-outside">
           <h3 id="fight-outside" className="realm-fight-heading">

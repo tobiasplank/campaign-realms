@@ -5,12 +5,11 @@
  * whose turn it is, so a lost connection or a second window never leaves half
  * of it. Changes the fold it is given.
  */
-import type { ChaseOffEvent, InitiativeRoll } from './events';
+import type { ChaseOffEvent } from './events';
 import { find, reorder, type Fold } from './fold';
+import { place, setInitiative } from './foldArrivals';
 import { beginTurn, endTrack } from './foldTrack';
-import { chaseEnds } from './pursuitState';
 import { fightersAfter } from './returnToFight';
-import type { Combatant } from './stateTypes';
 import { nextTurn } from './turns';
 
 /** Ends the pursuit; with `fight` whoever fights on is back, everyone else on the track stays out. Nothing happens once it is over */
@@ -26,10 +25,17 @@ export function endPursuit(fold: Fold, event: ChaseOffEvent, seq: number): void 
   }
   endTrack(fold, event, seq);
   if (!fighters) return;
+  const late = new Map((event.arrives ?? []).filter(([pid, round]) => round > state.round && fighters.has(pid) && track.runners.some((runner) => runner.pid === pid)));
+  // A fight needs somebody who is there
+  if (late.size === fighters.size) late.clear();
   for (const { pid } of track.runners) {
     const item = find(fold, pid);
-    if (item) item.away = !fighters.has(pid);
+    if (!item) continue;
+    place(fold, item, !fighters.has(pid) || late.has(pid));
+    item.arrives = late.get(pid) ?? null;
   }
+  /** Whoever is there when the fight goes on */
+  const isThere = (pid: string) => fighters.has(pid) && !late.has(pid);
   let rolled = false;
   for (const [pid, die, mod] of event.rolls ?? []) {
     const item = fighters.has(pid) ? find(fold, pid) : undefined;
@@ -44,32 +50,10 @@ export function endPursuit(fold: Fold, event: ChaseOffEvent, seq: number): void 
   }
   if (state.turn === null) return;
   if (rolled || track.closing) {
-    const first = state.combatants.find((item) => fighters.has(item.pid) && item.initiative !== null);
+    const first = state.combatants.find((item) => isThere(item.pid) && item.initiative !== null);
     if (first) beginTurn(fold, { pid: first.pid, round: state.round + 1 }, seq);
-  } else if (fighters.size > 0 && !fighters.has(state.turn)) {
+  } else if (fighters.size > 0 && !isThere(state.turn)) {
     const next = nextTurn(state);
     if (next) beginTurn(fold, next, seq);
   }
-}
-
-function setInitiative(item: Combatant, { value, dice, mod }: InitiativeRoll): void {
-  item.initiative = value;
-  item.initMod = mod;
-  item.dice = dice;
-}
-
-/** Someone who stayed out fights again, with the initiative it had or a new one, and never twice in a round */
-export function comesBack(fold: Fold, item: Combatant, roll: InitiativeRoll | undefined, seq: number): void {
-  const { state } = fold;
-  // Another window was faster: its roll stays
-  if (!item.away) return;
-  item.away = false;
-  if (state.turns.some((turn) => turn.pid === item.pid && turn.round === state.round)) item.acted = state.round;
-  if (roll) {
-    setInitiative(item, roll);
-    // Out of an order set by hand, otherwise the new value would not move it; the others keep their places
-    fold.fixed = fold.fixed.filter((pid) => pid !== item.pid);
-    reorder(fold);
-  }
-  if (chaseEnds(state).has(item.pid)) state.chaseMarks.push({ seq, kind: 'back', pid: item.pid });
 }

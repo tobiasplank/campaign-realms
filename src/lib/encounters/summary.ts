@@ -41,7 +41,8 @@ function outcomeOf(item: Combatant, end: ChaseEnd | undefined): CharacterOutcome
 
 export function summarize(state: EncounterState): EncounterSummary {
   // Whoever escaped was away from the fight; its end shows everyone alike
-  const combatants = state.combatants.map((item) => (item.away ? { ...item, away: false } : item));
+  // Reinforcements that never came took no part
+  const combatants = state.combatants.filter((item) => item.kind === 'pc' || item.there).map((item) => (item.away ? { ...item, away: false } : item));
   const seen = new Set<string>();
   const pcs = combatants.filter((item) => {
     if (item.kind !== 'pc' || !item.characterId || seen.has(item.characterId)) return false;

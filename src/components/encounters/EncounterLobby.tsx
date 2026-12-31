@@ -12,6 +12,7 @@
  * band; hidden opponents show to players as unknown (they get `playerView`),
  * DM roles see them marked and may reveal them.
  */
+import { useMemo } from 'react';
 import type { CharacterPicture } from './useCharacterPortraits';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
@@ -27,6 +28,7 @@ import type { FightReader } from '../../lib/encounters/reader';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
 import { formatMessage } from '../../lib/ui/format';
 import SlideViewer from './SlideViewer';
+import { isReserved, onTheWay, reservedCombatants } from '../../lib/encounters/arrivals';
 import CombatantAvatar from './CombatantAvatar';
 import '../../styles/fight.css';
 import styles from '../../styles/lobby.late.css?url';
@@ -72,10 +74,14 @@ interface EncounterLobbyProps {
   lang: string;
 }
 
-export default function EncounterLobby({ dictionary, state, you, isDm, mine, portraits, busy, onRoll, onRollMissing, onStart, onUnveil, onReveal, onWish, onFight, onPursue, onReopen, lang }: EncounterLobbyProps) {
+export default function EncounterLobby({ dictionary, state: all, you, isDm, mine, portraits, busy, onRoll, onRollMissing, onStart, onUnveil, onReveal, onWish, onFight, onPursue, onReopen, lang }: EncounterLobbyProps) {
   const t = dictionary.encounters.lobby;
   const w = dictionary.encounters.wizard;
-  const missing = state.combatants.filter((item) => item.initiative === null);
+  // Whoever comes in a later round stands apart from those the fight begins with
+  const state = useMemo(() => (all.combatants.some((item) => item.away) ? { ...all, combatants: all.combatants.filter((item) => !item.away) } : all), [all]);
+  const coming = [...onTheWay(all), ...(isDm ? reservedCombatants(all) : [])].flatMap((item) => (item.arrives === null ? [] : [{ item, arrives: item.arrives }])).sort((a, b) => a.arrives - b.arrives);
+  const ownLate = coming.filter(({ item }) => mine(item));
+  const missing = all.combatants.filter((item) => item.initiative === null);
   const mode = state.lobbyMode;
   const ownCharacters = state.combatants.filter((item) => item.kind === 'pc' && mine(item));
   /** The wish all own characters share; null while none is chosen */
@@ -83,7 +89,7 @@ export default function EncounterLobby({ dictionary, state, you, isDm, mine, por
   const counts = wishCounts(state.combatants);
   const plural = new Intl.PluralRules(lang);
   const pluralOf = (forms: { one: string; other: string }, count: number) => (plural.select(count) === 'one' ? forms.one : forms.other);
-  const waiting = stillRolling(state.combatants);
+  const waiting = stillRolling(all.combatants);
   const foes = state.combatants.filter((item) => item.camp === 'foe');
   const foesRolled = foes.length > 0 && foes.every((item) => item.initiative !== null);
   const hasNeutral = state.combatants.some((item) => item.side === 'neutral');
@@ -240,7 +246,7 @@ export default function EncounterLobby({ dictionary, state, you, isDm, mine, por
           </div>
         </>
       ) : (
-        ownCharacters.some((item) => item.initiative === null) && (
+        [...ownCharacters, ...ownLate.map(({ item }) => item)].some((item) => item.initiative === null) && (
           <div className="realm-lobby-ways">
             <Button variant="primary" icon="dices" disabled={busy !== null} onClick={onRoll}>
               {dictionary.encounters.run.rollInitiative}
@@ -263,6 +269,23 @@ export default function EncounterLobby({ dictionary, state, you, isDm, mine, por
         {plain ? hasNeutral && camp('neutral', dictionary.encounters.sides.neutral) : lineUps('neutral')}
       </div>
 
+      {coming.length > 0 && (
+        <section className="realm-lobby__coming realm-on-picture" aria-labelledby="lobby-coming">
+          <h4 id="lobby-coming" className="realm-fight-heading">
+            {dictionary.encounters.run.onTheWay}
+          </h4>
+          <ul className="realm-lobby-line">
+            {coming.map(({ item, arrives }) => (
+              <li key={item.pid}>
+                <CombatantAvatar combatant={item} portraits={portraits} size="lg" plain sheetOf={item.name} />
+                <span className="realm-lobby-line__name">{item.name}</span>
+                <span className="text-2xs text-fg-secondary">{formatMessage(isDm && isReserved(all, item.pid) ? dictionary.encounters.run.roundSecret : dictionary.encounters.run.arrivesIn, { round: arrives })}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <div className="realm-lobby__scene">
         {state.brief?.description && <p className="max-w-prose whitespace-pre-line font-serif text-xl">{state.brief.description}</p>}
         {(state.brief?.place || difficulty) && (
@@ -282,7 +305,7 @@ export default function EncounterLobby({ dictionary, state, you, isDm, mine, por
 
       <div className="realm-lobby__choice">
         {mode !== null && <p className="realm-fight-heading">{t.begins[mode]}</p>}
-        {mode === null ? isDm ? choice : ownCharacters.length > 0 ? wishes : <p className="text-sm text-fg-secondary">{t.watching}</p> : rolls}
+        {mode === null ? isDm ? choice : ownCharacters.length > 0 ? wishes : <p className="text-sm text-fg-secondary">{ownLate[0] ? formatMessage(t.late, { round: ownLate[0].arrives }) : t.watching}</p> : rolls}
       </div>
     </section>
   );

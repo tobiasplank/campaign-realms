@@ -26,7 +26,7 @@ function shown(faction: PreparedFaction, sideNames: Record<EncounterSide, string
   return { id, name: name ?? sideNames[side], tone, symbol, side, ...(image && !showSymbol ? { image } : {}) };
 }
 
-export function launchFactions(payload: Pick<EncounterPayload, 'participants' | 'factions' | 'relations'>, launch: Pick<Launch, 'members'>, sideNames: Record<EncounterSide, string>): FactionLaunch {
+export function launchFactions(payload: Pick<EncounterPayload, 'participants' | 'factions' | 'relations'>, launch: Pick<Launch, 'members'>, sideNames: Record<EncounterSide, string>, reserve: ReadonlySet<string> = new Set()): FactionLaunch {
   const factions = payload.factions ?? [];
   if (factions.length === 0) return { events: [], secret: new Set() };
   const byKey = new Map(payload.participants.map((item) => [item.key, factionOf(factions, item)?.id]));
@@ -39,8 +39,9 @@ export function launchFactions(payload: Pick<EncounterPayload, 'participants' | 
     const told = relations.filter((item) => (hidden.has(item.a) || hidden.has(item.b)) === (scope === 'gm'));
     events.push({ scope, event: { t: 'factions', factions: list.map((item) => shown(item, sideNames)), ...(told.length > 0 ? { relations: told } : {}) } });
     for (const item of list) {
+      // Of secret reinforcements players don't read whose they are either
       const pids = pidsOf(item.id);
-      if (pids.length > 0) events.push({ scope, event: { t: 'belong', faction: item.id, pids } });
+      for (const [to, of] of scope === 'gm' ? [[scope, pids] as const] : [[scope, pids.filter((pid) => !reserve.has(pid))] as const, ['gm', pids.filter((pid) => reserve.has(pid))] as const]) if (of.length > 0) events.push({ scope: to, event: { t: 'belong', faction: item.id, pids: of } });
     }
   };
   add('all', factions.filter((item) => !item.hidden));

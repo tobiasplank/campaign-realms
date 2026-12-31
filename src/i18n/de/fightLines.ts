@@ -16,6 +16,16 @@ export const texts: typeof english = {
       name: "Du verlässt das Encounter.",
     },
     unveil: "{name} taucht auf.",
+    arrives: {
+      other: "Kommt in Runde {round} dazu: {names}.",
+      names: "Du kommst in Runde {round} dazu.",
+      namesAlso: "Du kommst in Runde {round} dazu, ebenso {names}.",
+    },
+    arrived: {
+      other: "Ist jetzt dabei: {names}.",
+      names: "Du bist jetzt dabei.",
+      namesAlso: "Du bist jetzt dabei, ebenso {names}.",
+    },
     init: {
       other: "{name} würfelt Initiative {value}.",
       name: "Du würfelst Initiative {value}.",

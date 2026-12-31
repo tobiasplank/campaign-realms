@@ -39,7 +39,7 @@ describe('checkEvents', () => {
   it('refuses more combatants than an encounter holds, counting those present', () => {
     expect(() => checkEvents(join(COMBATANTS_MAX))).not.toThrow();
     expect(() => checkEvents(join(COMBATANTS_MAX + 1))).toThrow(EventCheckError);
-    expect(() => checkEvents(join(1), COMBATANTS_MAX)).toThrow(expect.objectContaining({ problem: 'too-many' }));
+    expect(() => checkEvents(join(1), new Set(Array.from({ length: COMBATANTS_MAX }, (_, index) => `other${index}`)))).toThrow(expect.objectContaining({ problem: 'too-many' }));
   });
 
   it('refuses before anything is sent when one event is broken', () => {

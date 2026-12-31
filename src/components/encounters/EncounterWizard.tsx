@@ -96,6 +96,7 @@ export interface EncounterWizardProps extends PictureSources {
   world: { graph: WorldGraph | null; create?: { campaignId: string; keys: CampaignKeys; identity: Identity; onCreated: () => Promise<void> } };
   /** Adventuring parties, which may become factions */
   parties: Pick<PartyData, 'parties' | 'memberships' | 'nameOf'>;
+  speedOf: (item: PreparedParticipant) => Promise<number | null>;
   /** Details of a participant source (stat block, card) */
   details: (option: Pick<SourceOption, 'source' | 'ref' | 'name'>) => ReactNode;
   /** Items and condition stages for the loot step (null while loading) */
@@ -248,6 +249,8 @@ export default function EncounterWizard(props: EncounterWizardProps) {
           nameOf={nameOf}
           partyMembers={props.partyMembers}
           details={props.details}
+          speedOf={props.speedOf}
+          lang={props.lang}
           factions={current.pursuit ? null : { draft: current, onChange: set, sources: { campaignId: props.campaignId, keys: props.keys, identity: props.identity, graph: props.world.graph, parties: props.parties } }}
           aside={
             rated && (
@@ -314,7 +317,8 @@ export default function EncounterWizard(props: EncounterWizardProps) {
               { key: 'neutral', title: t.sides.neutral, items: current.participants.filter((item) => item.side === 'neutral') },
             ]
       ).filter((side) => side.items.length > 0);
-      const counted = (item: PreparedParticipant) => (item.count > 1 ? `${item.count} × ${nameOf(item)}` : nameOf(item));
+      const several = (item: PreparedParticipant) => (item.count > 1 ? `${item.count} × ${nameOf(item)}` : nameOf(item));
+      const counted = (item: PreparedParticipant) => (item.arrives === undefined || current.pursuit ? several(item) : formatMessage(w.lateNamed, { name: several(item), round: item.arrives }));
       const place = locationId ? props.world.graph?.nodes.find((node) => node.id === locationId)?.payload.title : undefined;
       const context = props.loot.context;
       const extra = context

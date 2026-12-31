@@ -27,7 +27,7 @@ export function applyFactions(fold: Fold, event: FactionEvent, seq: number, secr
         if (index >= 0) state.factions[index] = next;
         else if (state.factions.length < FACTIONS_MAX) state.factions.push(next);
         else continue;
-        for (const item of state.combatants) if (item.faction?.id === next.id) item.faction = next;
+        for (const item of [...state.combatants, ...state.reserve.map((entry) => entry.item)]) if (item.faction?.id === next.id) item.faction = next;
         if (!secret && opened) state.factionMarks.push({ seq, kind: 'reveal', faction: next.id, secret: false });
       }
       for (const entry of event.relations ?? []) state.relations = withRelation(state.relations, entry);
@@ -37,7 +37,7 @@ export function applyFactions(fold: Fold, event: FactionEvent, seq: number, secr
       const faction = state.factions.find((item) => item.id === event.faction);
       if (!faction) return;
       for (const pid of event.pids) {
-        const item = find(fold, pid);
+        const item = find(fold, pid) ?? (secret ? state.reserve.find((entry) => entry.item.pid === pid)?.item : undefined);
         if (!item) continue;
         item.faction = faction;
         item.side = faction.side;

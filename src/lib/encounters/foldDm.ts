@@ -7,10 +7,13 @@
 import type { DmEvent } from './events';
 import { applyFactions, isFactionEvent } from './foldFactions';
 import { changeCreatureHp, damaged, find, spentChanged, type Fold } from './fold';
+import { moveLater } from './foldArrivals';
 import { rollRecord } from './foldAttacks';
+import { newCombatant } from './foldCombatants';
 
 export function applyDm(fold: Fold, event: DmEvent, seq: number) {
   const { state } = fold;
+  const inReserve = (pid: string) => state.reserve.find(({ item }) => item.pid === pid)?.item;
   if (isFactionEvent(event)) {
     applyFactions(fold, event, seq, true);
     return;
@@ -53,6 +56,19 @@ export function applyDm(fold: Fold, event: DmEvent, seq: number) {
     if (resource.spent !== before) spentChanged(fold, item, resource, seq);
     return;
   }
+  if (event.t === 'reserve') {
+    for (const join of event.combatants) if (!find(fold, join.pid) && !inReserve(join.pid)) state.reserve.push({ join, item: newCombatant(join, 0) });
+    return;
+  }
+  if (event.t === 'arrive') {
+    for (const pid of event.pids) {
+      const secret = inReserve(pid);
+      if (secret) secret.arrives = event.round;
+      // Announced in the same moment: only an event for everyone moves it now
+      else if (find(fold, pid)?.away && !find(fold, pid)?.there) moveLater(fold, pid, event.round);
+    }
+    return;
+  }
   if (event.t === 'roll') {
     if (event.pid === undefined || find(fold, event.pid)) state.rolls.push(rollRecord(event, seq, true, true));
     return;
@@ -66,7 +82,7 @@ export function applyDm(fold: Fold, event: DmEvent, seq: number) {
     return;
   }
   for (const entry of event.entries) {
-    const item = find(fold, entry.pid);
+    const item = find(fold, entry.pid) ?? inReserve(entry.pid);
     if (!item) continue;
     item.stats = { ac: entry.ac, hpMax: entry.hpMax };
     if (entry.attacks) item.attacks = entry.attacks;
