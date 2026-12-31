@@ -2,8 +2,9 @@
  * NPCs of a campaign by party, as cards or as a table (players page, area
  * "NPCs"; plan 20261211_plan_phaseP2e_npcs; redesign, stage 9). DM roles
  * create NPCs, reveal or hide them, assign them to a member and add them to
- * parties. Members see the NPCs that are revealed, assigned to them or in one
- * of their parties; an unrevealed NPC shows as "unknown member".
+ * parties. Members see the NPCs that are revealed or that they play; one they
+ * only travel with shows as "unknown member" in their party on the characters
+ * page and not here.
  */
 import { useEffect, useState } from 'react';
 import type { ActionMenuItem } from '../../base/ActionMenu';
@@ -18,6 +19,7 @@ import '../../../i18n/parts/campaign';
 import '../../../i18n/parts/npcs';
 import '../../../i18n/parts/players';
 import type { CampaignPlayer } from '../../../lib/characters/server';
+import { npcsForPlayer } from '../../../lib/campaign/parties';
 import { npcPath } from '../../../lib/campaign/paths';
 import { assignNpc, NpcNotesKept, setNpcRevealed } from '../../../lib/npcs/saving';
 import { canBringCharacters } from '../../../lib/rbac';
@@ -36,7 +38,9 @@ const NpcAssignPanel = later(() => import('./NpcAssignPanel'), { spinner: true }
 
 const same = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
 
-export default function NpcOverview({ shared, npcs: { npcs, loaded, failed, reload }, members }: { shared: RosterShared; npcs: Npcs; members: CampaignPlayer[] }) {
+export default function NpcOverview({ shared: page, npcs: { npcs: all, loaded, failed, reload }, members }: { shared: RosterShared; npcs: Npcs; members: CampaignPlayer[] }) {
+  const { npcs, memberships } = page.isDm ? { npcs: all, memberships: page.parties.memberships } : npcsForPlayer(all, page.parties.memberships, { userId: page.userId, characters: new Set(page.records.map(({ id }) => id)) });
+  const shared: RosterShared = { ...page, npcs, parties: { ...page.parties, memberships } };
   const { campaignId, campaignPublicId, lang, isDm, identity, dictionary } = shared;
   const t = dictionary.npcs;
   const [view, setView] = useOverviewView('realm.players.npcs.view');

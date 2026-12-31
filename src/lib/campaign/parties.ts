@@ -130,6 +130,21 @@ export function knownMemberships(memberships: readonly PartyMembership[], { name
   return memberships.filter((row) => named.has(row.characterId) || parties.has(row.partyId));
 }
 
+/**
+ * What a player's page of NPCs shows: the NPCs they know or play, and of the
+ * memberships only those of them and of player characters. Whom they travel
+ * with without knowing stands in their own party on the characters page.
+ */
+export function npcsForPlayer<T extends { id: string; name: string | null; revealed: boolean; controllerId: string | null }>(
+  npcs: readonly T[],
+  memberships: readonly PartyMembership[],
+  { userId, characters }: { userId: string; characters: ReadonlySet<string> },
+): { npcs: T[]; memberships: PartyMembership[] } {
+  const known = npcs.filter((npc) => npc.name !== null || npc.revealed || npc.controllerId === userId);
+  const ids = new Set([...characters, ...known.map(({ id }) => id)]);
+  return { npcs: known, memberships: memberships.filter((row) => ids.has(row.characterId)) };
+}
+
 /** Who is in which party; islands of a page share one load */
 export async function fetchMemberships(campaignId: string): Promise<PartyMembership[]> {
   const load = shared(`memberships:${campaignId}`, { campaignId, tables: ['campaign_party_members', 'campaign_members', 'characters', 'campaign_content'] }, () =>

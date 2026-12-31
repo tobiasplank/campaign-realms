@@ -159,7 +159,9 @@ export default function Roster({ cast, view, shape, columns, adds, asks, matches
     );
   };
 
-  const shown = parties.parties.filter((party) => party.cast === cast);
+  // Players see no party of NPCs in which they know nobody
+  const filled = new Set(parties.memberships.filter((row) => row.status === 'active').map((row) => row.partyId));
+  const shown = parties.parties.filter((party) => party.cast === cast && (isDm || cast === 'pc' || filled.has(party.id)));
   const active = shown.filter((party) => !isPartyInactive(roster, party.id));
   const resting = shown.filter((party) => isPartyInactive(roster, party.id));
   const candidates = cast === 'pc' ? records.map(({ id }) => id) : props.npcs.map(({ id }) => id);
