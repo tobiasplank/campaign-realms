@@ -686,6 +686,7 @@ button.realm-pip:hover::before {
   /* Above the strip of what runs right now (campaign-head.css) */
   bottom: calc(1rem + var(--realm-bottom-inset) + var(--realm-live-inset, 0px));
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.625rem;
   width: min(23rem, calc(100vw - 2rem));
   padding: 1.125rem 1.25rem 0.875rem;
@@ -702,6 +703,14 @@ button.realm-pip:hover::before {
   z-index: -1;
   background: var(--realm-bg-raised);
   clip-path: var(--realm-cut-panel);
+}
+
+/* Names of features and damage types can be longer than the card is wide */
+.realm-roll-card .realm-btn {
+  max-width: 100%;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .realm-roll-card__total {
