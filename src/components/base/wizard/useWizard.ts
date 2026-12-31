@@ -70,6 +70,9 @@ export function stepDone(flow: readonly { key: string; open?: boolean }[], flowI
   return exists || flowIndex === -1 || index < flowIndex;
 }
 
+/** What keeps a step from being passed; null when nothing does */
+export const refusalOf = <TData>(step: Pick<WizardStep<TData>, 'blocked' | 'validate'>, data: TData): string | null => step.blocked || step.validate?.(data) || null;
+
 export function useWizard<TData>(steps: WizardStep<TData>[], data: TData, exists = false): WizardState<TData> {
   const topLevel = useMemo(() => steps.filter((step) => step.placement !== 'footer'), [steps]);
   const footer = useMemo(() => steps.filter((step) => step.placement === 'footer'), [steps]);
@@ -143,7 +146,7 @@ export function useWizard<TData>(steps: WizardStep<TData>[], data: TData, exists
 
   // What was refused may be put right on the step itself: the message goes with its reason
   useEffect(() => {
-    if (error && !currentStep?.validate?.(data)) setError(null);
+    if (error && !(currentStep && refusalOf(currentStep, data))) setError(null);
   }, [error, currentStep, data]);
 
   const navigate = useCallback((key: string) => {
@@ -156,7 +159,7 @@ export function useWizard<TData>(steps: WizardStep<TData>[], data: TData, exists
   const validateBefore = useCallback(
     (endExclusive: number): boolean => {
       for (let i = 0; i < endExclusive; i++) {
-        const message = flow[i].validate?.(data) ?? null;
+        const message = refusalOf(flow[i], data);
         if (message) {
           if (flow[i].key !== currentKey) navigate(flow[i].key);
           refuse(message);
@@ -189,7 +192,7 @@ export function useWizard<TData>(steps: WizardStep<TData>[], data: TData, exists
 
   const next = useCallback((): boolean => {
     if (flowIndex === -1) return false;
-    const message = flow[flowIndex].validate?.(data) ?? null;
+    const message = refusalOf(flow[flowIndex], data);
     if (message) {
       refuse(message);
       return false;

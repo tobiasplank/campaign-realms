@@ -14,6 +14,7 @@ import NumberStepper from '../../base/NumberStepper';
 import SearchField from '../../base/SearchField';
 import TextField from '../../base/TextField';
 import { formatPurse } from '../../campaign/currency/labels';
+import ItemOption from '../../campaign/shared/ItemOption';
 import type { RulesLabels } from '../labels';
 import ItemSymbol from './ItemSymbol';
 import { entryImage } from '../../../lib/srd/entryImage';
@@ -37,7 +38,6 @@ import { shownMessage } from '../../../lib/ui/serverMessage';
 import { showToast } from '../../../lib/ui/toast';
 import { formatMeasure } from '../../../lib/ui/units';
 import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
-import { chooseByArrow } from '../../../lib/ui/choice-group';
 import { clip } from '../../../lib/validate';
 import '../../../styles/campaign.css';
 
@@ -126,31 +126,29 @@ export default function AskDialog({ characterId, from, openCount, content, label
           <SearchField label={t.which} value={search} onChange={setSearch} placeholder={t.searchPlaceholder} clearLabel={dictionary.ui.clearSearch} />
           {needle && matches.length === 0 && <p className="text-xs text-fg-muted">{t.noMatches}</p>}
           {(shown.length > 0 || free) && (
-            <div role="radiogroup" aria-label={t.which} className="space-y-2">
+            <div role="radiogroup" aria-label={t.which} className="realm-surface realm-list-rule realm-picture-rows">
               {shown.map(({ entry, label }) => (
-                <button key={entry.ref} type="button" role="radio" aria-checked={picked === entry.ref} className="realm-option-card realm-text-item-option" onKeyDown={chooseByArrow} onClick={() => setPicked(entry.ref)}>
-                  <ItemSymbol image={entryImage(entry)} icon={KIND_ICONS[cardKind(entry.ref, entry.data)]} className="realm-text-item-icon" />
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold text-fg">{label}</span>
-                    <span className="block text-2xs text-fg-muted">
-                      {[entry.data.cost ? formatPurse(copperToCoins(entry.data.cost, book), book, dictionary.currencies, lang) : null, formatMeasure(itemWeight(entry), 'pound', lang)].filter(Boolean).join(' · ')}
-                    </span>
+                <ItemOption key={entry.ref} chosen={picked === entry.ref} onChoose={() => setPicked(entry.ref)} picture={<ItemSymbol image={entryImage(entry)} icon={KIND_ICONS[cardKind(entry.ref, entry.data)]} className="realm-text-item-icon" />} name={label}>
+                  <span className="realm-picture-rows__detail">
+                    {[entry.data.cost ? formatPurse(copperToCoins(entry.data.cost, book), book, dictionary.currencies, lang) : null, formatMeasure(itemWeight(entry), 'pound', lang)].filter(Boolean).join(' · ')}
                   </span>
-                  {picked === entry.ref && <Icon name="check-circle" className="text-lg text-accent" />}
-                </button>
+                </ItemOption>
               ))}
-              {matches.length > MATCHES_MAX && <p className="text-2xs text-fg-muted">{formatMessage(t.moreMatches, { count: matches.length - MATCHES_MAX })}</p>}
               {free && (
-                <button type="button" role="radio" aria-checked={picked === OPEN} className="realm-option-card realm-text-item-option" onKeyDown={chooseByArrow} onClick={() => setPicked(OPEN)}>
-                  <span className="realm-text-item-icon" aria-hidden="true">
-                    <Icon name="heart-handshake" />
-                  </span>
-                  <span className="min-w-0 break-words text-sm font-semibold text-fg">{words ? formatMessage(t.chooseFor, { text: words }) : t.choose}</span>
-                  {picked === OPEN && <Icon name="check-circle" className="text-lg text-accent" />}
-                </button>
+                <ItemOption
+                  chosen={picked === OPEN}
+                  onChoose={() => setPicked(OPEN)}
+                  picture={
+                    <span className="realm-text-item-icon" aria-hidden="true">
+                      <Icon name="heart-handshake" />
+                    </span>
+                  }
+                  name={words ? formatMessage(t.chooseFor, { text: words }) : t.choose}
+                />
               )}
             </div>
           )}
+          {matches.length > MATCHES_MAX && <p className="text-2xs text-fg-muted">{formatMessage(t.moreMatches, { count: matches.length - MATCHES_MAX })}</p>}
         </div>
         {!from && (
           <div className="space-y-1.5">

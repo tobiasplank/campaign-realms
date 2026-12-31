@@ -16,9 +16,10 @@ import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import EmptyArt from '../../base/EmptyArt';
 import Icon from '../../base/Icon';
+import { LoadingNote } from '../../base/Placeholder';
+import PictureRow from '../../base/PictureRow';
 import { later } from '../../base/Later';
 import NumberField from '../../base/NumberField';
-import NumberStepper from '../../base/NumberStepper';
 import SearchField from '../../base/SearchField';
 import SegmentedControl from '../../base/SegmentedControl';
 import SelectField from '../../base/SelectField';
@@ -28,11 +29,12 @@ import Wizard from '../../base/wizard/Wizard';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
 import IdentityGate from '../../identity/IdentityGate';
-import RecipientPicker from '../shared/RecipientPicker';
-import CoinIcon from '../currency/CoinIcon';
-import { coinAbbr, coinName, currencyName, formatPurse } from '../currency/labels';
+import HolderChecks, { type CheckableHolder } from '../shared/HolderChecks';
+import { currencyName, formatPurse } from '../currency/labels';
 import { usePartyData } from '../workspace/usePartyData';
-import { ShareControls, itemsText, shareModeOf, signedPurse, type Recipient, type ShareChoice } from './shared';
+import CoinAmounts from './CoinAmounts';
+import type { ReviewedHolder } from './ReviewRows';
+import { ShareControls, changeOf, itemsText, shareModeOf, type ItemRow, type Recipient, type ShareChoice } from './shared';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/identity';
@@ -42,14 +44,14 @@ import '../../../i18n/parts/players';
 import '../../../i18n/parts/trades';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
-import { itemShares } from '../../../lib/campaign/shareHoldings';
+import { itemShares, lackingIn } from '../../../lib/campaign/shareHoldings';
 import { OPEN_INVITES_EVENT } from '../../../lib/ui/campaignEvents';
 import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
 import { ADVANCEMENT_LIMITS, standingOf } from '../../../lib/campaign/advancements';
 import { loadLedger, type OpenLedger } from '../../../lib/campaign/advancementStore';
 import { LevelUnknownError } from '../../../lib/campaign/trustedEntries';
-import { INVENTORY_LIMITS, applyInventoryChanges, itemKey, mayCreateFreeText, negateLine, textDetails, type HeldItem, type Holdings, type InventoryChange, type ItemChange, type TextDetails, type TransferLine } from '../../../lib/campaign/inventory';
+import { INVENTORY_LIMITS, itemKey, negateLine, textDetails, type HeldItem, type Holdings, type ItemChange, type TransferLine } from '../../../lib/campaign/inventory';
 import {
   entryHolder,
   fetchInventory,
@@ -72,9 +74,9 @@ import { prepareAward, settleAward, storeAward } from '../../../lib/campaign/dis
 import { sendingOf, type Sending } from '../../../lib/campaign/distributionSending';
 import { isLootDistributed, recordFightLoot, sendingOf as lootSendingOf, type Sending as LootSending } from '../../../lib/campaign/distributionLoot';
 import { needsConsent, rereadUnread, unreadIds, unreadOf, type UnreadHolders } from '../../../lib/campaign/distributionUnread';
-import { CURRENCY_LIMITS, STANDARD_CURRENCY, activeCoins, addPurses, coinKey, currencyOf, largestCoins, splitCoinKey, takeFromPurse, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
+import { STANDARD_CURRENCY, addPurses, coinKey, currencyOf, largestCoins, splitCoinKey, takeFromPurse, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
 import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
-import { percentsValid, shareAmount, shareCoins, shareItem, type ItemMode } from '../../../lib/campaign/distribution';
+import { percentsValid, shareAmount, shareCoins, shareItem } from '../../../lib/campaign/distribution';
 import type { StartingEquipment } from '../../../lib/campaign/startingEquipment';
 import { fetchRoster, type Roster } from '../../../lib/campaign/roster';
 import { membersOf } from '../../../lib/campaign/parties';
@@ -109,7 +111,8 @@ import '../../../styles/campaign.css';
 // Bars, stacks and pictures come after the first step
 const XpShares = later(() => import('./XpShares'), { ahead: true, spinner: true });
 const CoinShares = later(() => import('./CoinShares'), { ahead: true, spinner: true });
-const ItemShares = later(() => import('./ItemShares'), { ahead: true, spinner: true });
+const ItemRows = later(() => import('./ItemRows'), { ahead: true, spinner: true });
+const ReviewRows = later(() => import('./ReviewRows'), { ahead: true, spinner: true });
 const ItemPicture = later(() => import('./ItemPicture'), { ahead: true });
 
 export interface DistributionWizardProps {
@@ -127,20 +130,6 @@ export interface DistributionWizardProps {
   backHref: string;
   /** DM roles: NPC chosen in advance (from the NPC page) */
   preselectNpc?: string | null;
-}
-
-interface ItemRow {
-  key: string;
-  label: string;
-  ref?: string;
-  name?: string;
-  /** Description and picture of a text item from the storage */
-  details?: TextDetails;
-  /** Stage of the item condition (phase L), for catalog items while conditions are on */
-  condition?: string;
-  quantity: number | null;
-  mode: ItemMode;
-  individual: Record<string, number | null>;
 }
 
 interface DistributionData {
@@ -329,9 +318,6 @@ interface WizardContext {
 const hasLoot = () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('loot');
 
 const MATCHES_SHOWN = 8;
-/** So many pieces of a row */
-const changeOf = (row: ItemRow, quantity: number): ItemChange =>
-  row.ref ? { ref: row.ref, quantity, ...(row.condition ? { condition: row.condition } : {}) } : { name: row.name ?? row.label, quantity, ...row.details };
 const positive = (purse: Record<string, number | null>): Purse =>
   Object.fromEntries(Object.entries(purse).filter((entry): entry is [string, number] => typeof entry[1] === 'number' && entry[1] > 0));
 const negate = (purse: Purse): Purse => Object.fromEntries(Object.entries(purse).map(([key, count]) => [key, -count]));
@@ -519,10 +505,7 @@ function Loader(props: Inner) {
   if (failed && !context) return <Alert tone="danger">{t.loadFailed}</Alert>;
   if (!context || !parties.ready || (isDm && parties.parties.length > 0 && !storageResponse)) {
     return (
-      <p className="flex items-center gap-2 text-sm text-fg-muted">
-        <Icon name="loader" className="animate-spin text-accent" />
-        {t.loading}
-      </p>
+      <LoadingNote>{t.loading}</LoadingNote>
     );
   }
   if (context.nobody) {
@@ -570,8 +553,9 @@ interface Plan {
   short: string[];
   /** Who holds fewer items than would be taken */
   itemsShort: string[];
-  /** Leader mode: what the storage lacks */
-  storageShort: string[];
+  /** Leader mode: the coins and items the chest lacks, as text */
+  chestCoins: string;
+  chestItems: string;
 }
 
 type OnReread = (holders: readonly string[], response: InventoryResponse, entries: OpenedEntry[], unread: UnreadHolders) => void;
@@ -609,6 +593,10 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const [accepted, setAccepted] = useState<readonly string[]>([]);
   const [search, setSearch] = useState('');
   const [freeText, setFreeText] = useState('');
+  /** The field for an item of one's own is open */
+  const [writing, setWriting] = useState(false);
+  /** The item chosen last flies to those who get it */
+  const [added, setAdded] = useState<string | null>(null);
   const update = (patch: Partial<DistributionData>) => {
     setNotice(null);
     setData((current) => ({ ...current, ...patch }));
@@ -630,10 +618,12 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
 
   // Leader mode: members of the party only, from its storage, give only
   const leaderMembers = leaderPartyId ? [...membersOf(leaderPartyId, parties.memberships)] : [];
+  /** Parties of a character, for its row */
+  const partiesOf = (id: string) => parties.parties.filter((party) => !inactive.has(party.id) && membersOf(party.id, parties.memberships).has(id)).map((party) => partyName(party.id)).join(' · ');
   const pickable = props.records
     .filter((record) => (leaderPartyId ? leaderMembers.includes(record.id) : true))
     .filter((record) => record.status === 'complete')
-    .map((record) => ({ id: record.id, name: nameOf(record.id), detail: props.members.find((member) => member.id === record.owner.id)?.name }))
+    .map((record) => ({ id: record.id, name: nameOf(record.id), detail: leaderPartyId ? props.members.find((member) => member.id === record.owner.id)?.name : partiesOf(record.id) || t.noParty }))
     // Leader mode: NPC members receive like characters (their reader holds the key)
     .concat(
       leaderPartyId
@@ -714,7 +704,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         const quantity = shares.shares[key] ?? 0;
         if (quantity > 0) items[key].push(changeOf(row, quantity * sign));
       }
-      if (shares.remainder > 0) itemRemainders.push(`${shares.remainder} ${row.label}`);
+      if (shares.remainder > 0) itemRemainders.push(itemsText([changeOf(row, shares.remainder)], context.labelOf, lang));
     }
     const coins: Record<string, Purse> = {};
     const short: string[] = [];
@@ -733,21 +723,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     // Holdings with entries that don't open may hold more than shows here
     const itemsShort = recipients.filter(({ key }) => !context.unread.has(key) && itemShares(before(key), items[key], context.defaultCondition).some((share) => share.short)).map(({ name }) => name);
     // Leader: the storage hands out exactly the coins and items it holds
-    const storageShort: string[] = [];
-    if (storageHeld) {
-      const total: Purse = {};
-      for (const purse of Object.values(coins)) for (const [key, count] of Object.entries(purse)) total[key] = (total[key] ?? 0) + count;
-      for (const [key, count] of Object.entries(total)) {
-        if ((storageHeld.coins[key] ?? 0) < count) storageShort.push(formatPurse({ [key]: count - (storageHeld.coins[key] ?? 0) }, book, c, lang));
-      }
-      for (const row of data.items) {
-        const sameLine = (item: HeldItem | ItemChange) =>
-          row.ref ? 'ref' in item && item.ref === row.ref && (item.condition ?? null) === (row.condition ?? null) : 'name' in item && itemKey(item) === itemKey({ name: row.name ?? row.label, quantity: 1, ...row.details, ...(item.condition ? { condition: item.condition } : {}) });
-        const given = Object.values(items).reduce((sum, list) => sum + list.filter(sameLine).reduce((part, item) => part + item.quantity, 0), 0);
-        const held = storageHeld.items.find(sameLine)?.quantity ?? 0;
-        if (given > held) storageShort.push(`${given - held} ${row.label}`);
-      }
-    }
+    const lacks = storageHeld ? lackingIn(storageHeld, { coins: addPurses(...Object.values(coins)), items: Object.values(items).flat() }, context.defaultCondition) : null;
     return {
       recipients,
       characterRecipients,
@@ -759,7 +735,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       itemRemainders,
       short,
       itemsShort,
-      storageShort,
+      chestCoins: lacks ? formatPurse(lacks.coins, book, c, lang) : '',
+      chestItems: lacks ? itemsText(lacks.items, context.labelOf, lang) : '',
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `before` reads context, of which only the entries change
   }, [data, book, direction, context.entries, characters.join(), npcs.join(), storages.join()]);
@@ -801,122 +778,102 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   // ---------------------------------------------------------------------------
 
   const storageParties = parties.parties.filter((party) => !inactive.has(party.id));
+  const people: CheckableHolder[] = pickable.filter(({ id }) => !inactive.has(id)).map(({ id, name, detail }) => ({ key: id, name, detail, picture: context.faces.get(id) }));
+  /** "42 GP · Items: 9" */
+  const heldText = (id: string): string | undefined => {
+    if (context.unread.has(partyHolder(id))) return undefined;
+    const held = holdingsOf(context.entries, partyHolder(id), book, undefined, context.conditions);
+    const pieces = held.items.reduce((sum, item) => sum + item.quantity, 0);
+    return [formatPurse(held.coins, book, c, lang), pieces > 0 && formatMessage(t.itemCount, { count: pieces.toLocaleString(lang) })].filter(Boolean).join(' · ') || t.chestEmpty;
+  };
+  const chests: CheckableHolder[] = storageParties.map((party) => ({ key: partyHolder(party.id), name: storageName(party.id), detail: hasMembers(party.id) ? heldText(party.id) : t.storageNoMembers, disabled: !hasMembers(party.id) }));
 
   const stepRecipients: WizardStep<DistributionData> = {
     key: 'recipients',
+    hideAside: true,
     label: t.steps.recipients,
     validate: () => (recipients.length === 0 && !plundered?.papersOnly ? t.chooseRecipients : locked ? lockedText : null),
     render: () => (
       <div className="space-y-6">
-        <WizardStepHeader title={t.steps.recipients} description={t.recipientsIntro} />
+        <WizardStepHeader title={t.steps.recipients} />
         {loot?.result === 'defeat' && <Alert tone="info">{t.afterDefeat}</Alert>}
         {(loot?.trinkets?.length ?? 0) > 0 && <Alert tone="info">{t.trinketFound}</Alert>}
         {carriers.length > 0 && (
           <Alert tone="info">{formatMessage(t.fromNpcs, { names: new Intl.ListFormat(lang).format(carriers.map(({ npcId }) => nameOf(npcId))) })}</Alert>
         )}
         {!leaderPartyId && !loot && (
-          <div className="space-y-2">
-            <p className="text-sm font-semibold text-fg">{t.direction}</p>
-            <SegmentedControl
-              label={t.direction}
-              value={data.direction}
-              onChange={(next) => update({ direction: next })}
-              options={[
-                { value: 'give', label: t.give },
-                { value: 'take', label: t.take },
-              ]}
-            />
-          </div>
+          <SegmentedControl
+            className="realm-segmented--fill"
+            label={t.direction}
+            value={data.direction}
+            onChange={(next) => update({ direction: next })}
+            options={[
+              { value: 'give', label: t.give },
+              { value: 'take', label: t.take },
+            ]}
+          />
         )}
-        <RecipientPicker
-          characters={pickable}
-          parties={leaderPartyId ? { ...parties, parties: parties.parties.filter((party) => party.id === leaderPartyId) } : parties}
-          inactive={inactive}
-          selected={data.characters}
-          onChange={(next) => update({ characters: next })}
-          labels={{ legend: t.recipients, all: t.all, none: t.none, party: t.party, empty: t.noCharacters }}
-        />
-        {!leaderPartyId && context.npcs.length > 0 && (
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-semibold text-fg">{t.npcs}</legend>
-            <p className="text-2xs text-fg-muted">{t.npcsHint}</p>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {context.npcs.map((npc) => (
-                <Checkbox
-                  key={npc.id}
-                  checked={data.npcs.includes(npc.id)}
-                  onChange={(on) => update({ npcs: on ? [...data.npcs, npc.id] : data.npcs.filter((id) => id !== npc.id) })}
-                  label={npc.name}
-                  description={npc.role || undefined}
+        <div className={leaderPartyId ? undefined : 'grid items-start gap-x-8 gap-y-6 xl:grid-cols-2'}>
+          <HolderChecks
+            title={leaderPartyId ? t.partyMembers : t.recipients}
+            holders={people}
+            chosen={data.characters}
+            onChange={(next) => update({ characters: next })}
+            groups={leaderPartyId ? [] : storageParties.map((party) => ({ key: party.id, name: partyName(party.id), members: people.filter(({ key }) => membersOf(party.id, parties.memberships).has(key)).map(({ key }) => key) })).filter(({ members }) => members.length > 0)}
+            empty={t.noCharacters}
+            t={t}
+            lang={lang}
+          />
+          {!leaderPartyId && (
+            <div className="space-y-6">
+              {storageParties.length > 0 && (
+                <HolderChecks title={t.storages} holders={chests} chosen={storages.map(partyHolder)} onChange={(next) => update({ storages: next.map((key) => key.slice('party:'.length)) })} t={t} lang={lang} />
+              )}
+              {context.npcs.length > 0 && (
+                <HolderChecks
+                  title={t.npcs}
+                  holders={context.npcs.map((npc) => ({ key: npc.id, name: npc.name, detail: npc.role || undefined, picture: context.faces.get(npc.id) }))}
+                  chosen={data.npcs}
+                  onChange={(next) => update({ npcs: next })}
+                  first={3}
+                  t={t}
+                  lang={lang}
                 />
-              ))}
+              )}
             </div>
-          </fieldset>
-        )}
-        {!leaderPartyId && (
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-semibold text-fg">{t.storages}</legend>
-            <p className="text-2xs text-fg-muted">{t.storagesHint}</p>
-            {storageParties.length === 0 ? (
-              <p className="text-sm text-fg-muted">{t.noStorages}</p>
-            ) : (
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {storageParties.map((party) => (
-                  <Checkbox
-                    key={party.id}
-                    checked={storages.includes(party.id)}
-                    onChange={(on) => update({ storages: on ? [...data.storages, party.id] : data.storages.filter((id) => id !== party.id) })}
-                    label={storageName(party.id)}
-                    disabled={!hasMembers(party.id)}
-                    description={hasMembers(party.id) ? undefined : t.storageNoMembers}
-                  />
-                ))}
-              </div>
-            )}
-          </fieldset>
-        )}
+          )}
+        </div>
+        <TextField label={t.reason} value={data.reason} onChange={(reason) => update({ reason })} placeholder={t.reasonPlaceholder} maxLength={INVENTORY_LIMITS.reason} />
+        {leaderPartyId && <p className="text-xs text-fg-secondary">{t.leaderHint}</p>}
       </div>
     ),
   };
 
+  const xpLabel = (mode: ReturnType<typeof shareModeOf>) => (mode === 'each' ? (direction === 'take' ? t.xpAmounts.from : t.xpAmounts.each) : t.xpAmounts.total);
+
   const stepXp: WizardStep<DistributionData> = {
     key: 'xp',
+    hideAside: true,
     label: t.steps.xp,
     validate: (current) =>
-      xpUsed && current.xpShare.mode === 'split' && current.xpShare.split === 'percent' && (current.xp ?? 0) > 0 && !percentsValid(characters, current.xpPercents)
+      current.xpShare.mode === 'split' && current.xpShare.split === 'percent' && (current.xp ?? 0) > 0 && !percentsValid(characters, current.xpPercents)
         ? t.percentInvalid
         : null,
     render: () => {
       const mode = shareModeOf(data.xpShare);
       return (
         <div className="space-y-5">
-          <WizardStepHeader title={t.steps.xp} description={t.xpIntro} />
-          {!xpUsed ? (
-            <Alert tone="info">{t.xpMilestones}</Alert>
-          ) : characters.length === 0 ? (
+          <WizardStepHeader title={t.steps.xp} />
+          {characters.length === 0 ? (
             <Alert tone="info">{t.xpNoCharacters}</Alert>
           ) : (
             <>
-              <ShareControls
-                choice={data.xpShare}
-                onChange={(xpShare) => update({ xpShare })}
-                recipients={characterRecipients}
-                percents={data.xpPercents}
-                onPercents={(xpPercents) => update({ xpPercents })}
-                percentElsewhere
-                t={t}
-              />
+              <ShareControls choice={data.xpShare} onChange={(xpShare) => update({ xpShare })} percents={{ recipients: characterRecipients, values: data.xpPercents, onChange: (xpPercents) => update({ xpPercents }) }} t={t} />
               {mode !== 'individual' && (
-                <NumberField
-                  label={mode === 'each' ? t.amountEach : t.amountTotal}
-                  value={data.xp}
-                  onChange={(xp) => update({ xp })}
-                  min={0}
-                  max={ADVANCEMENT_LIMITS.xp}
-                  optional
-                  unit={t.xpShort}
-                  className="w-56"
-                />
+                <div className="realm-share-amount">
+                  <NumberField label={xpLabel(mode)} hideLabel value={data.xp} onChange={(xp) => update({ xp })} min={0} max={ADVANCEMENT_LIMITS.xp} optional />
+                  <span aria-hidden="true">{xpLabel(mode)}</span>
+                </div>
               )}
               <XpShares
                 recipients={characterRecipients}
@@ -932,6 +889,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
                 t={t}
                 lang={lang}
               />
+              {recipients.length > characters.length && <p className="text-sm text-fg-secondary">{t.xpIntro}</p>}
             </>
           )}
         </div>
@@ -946,35 +904,12 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     items: Object.values(plan.items).flat().map((item) => ({ ...item, quantity: -item.quantity })),
   };
   /** As with whoever loses coins: where they don't reach, the stack stays as it is */
-  const chestShort = Object.entries(chestChange.coins).some(([key, count]) => (storageHeld?.coins[key] ?? 0) + count < 0);
+  const chestShort = plan.chestCoins !== '';
+  // Nobody hands out or takes more than there is: the step that asks for it and the last one stay closed
+  const chestLacks = (what: string) => (what ? formatMessage(t.storageShort, { what }) : null);
+  const coinsStop = plan.short.length > 0 ? formatMessage(t.notEnough, { characters: plan.short.join(', ') }) : chestLacks(plan.chestCoins);
+  const itemsStop = plan.itemsShort.length > 0 ? formatMessage(t.itemsShort, { characters: plan.itemsShort.join(', ') }) : chestLacks(plan.chestItems);
   const itemsOf = (key: string, held: Holdings | null, items: readonly ItemChange[]) => ({ items: itemShares(context.unread.has(key) ? null : held, items, context.defaultCondition), known: held !== null && !context.unread.has(key) });
-
-  const coinFields = (values: Record<string, number | null>, onChange: (next: Record<string, number | null>) => void, prefix: string) => (
-    <div className="flex flex-wrap items-start gap-3">
-      {[...activeCoins(currency)]
-        .sort((a, b) => b.value - a.value)
-        .map((coin) => {
-          const key = coinKey(currency.id, coin.id);
-          return (
-            <div key={`${prefix}:${key}`} className="flex items-end gap-2">
-              <span className="mb-3 text-xl">
-                <CoinIcon icon={coin.icon} />
-              </span>
-              <NumberField
-                label={coinAbbr(currency, coin, c)}
-                value={values[key] ?? null}
-                onChange={(value) => onChange({ ...values, [key]: value })}
-                min={0}
-                max={CURRENCY_LIMITS.count}
-                optional
-                hint={coinName(currency, coin, c)}
-                className="w-28"
-              />
-            </div>
-          );
-        })}
-    </div>
-  );
 
   const stepCoins: WizardStep<DistributionData> = {
     key: 'coins',
@@ -982,17 +917,16 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     validate: (current) =>
       current.coinShare.mode === 'split' && current.coinShare.split === 'percent' && Object.keys(positive(current.coins)).length > 0 && !percentsValid(recipients.map((recipient) => recipient.key), current.coinPercents)
         ? t.percentInvalid
-        : plan.short.length > 0
-          ? formatMessage(t.notEnough, { characters: plan.short.join(', ') })
-          : null,
+        : null,
+    blocked: coinsStop,
     render: () => {
       const mode = shareModeOf(data.coinShare);
       return (
         <div className="space-y-5">
-          <WizardStepHeader title={t.steps.coins} description={t.coinsIntro} />
-          {storageHeld && (
+          <WizardStepHeader title={t.steps.coins} />
+          {storageHeld && uncertain.length > 0 && (
             <p className="text-xs text-fg-secondary">
-              {uncertain.length > 0 ? t.unread.held : t.storageItems}: {formatPurse(storageHeld.coins, book, c, lang) || (uncertain.length > 0 ? t.unread.none : dictionary.partyStorage.empty)}
+              {t.unread.held}: {formatPurse(storageHeld.coins, book, c, lang) || t.unread.none}
             </p>
           )}
           {book.currencies.length > 1 && (
@@ -1001,24 +935,11 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
               value={currency.id}
               onChange={(next) => update({ currencyId: next, coins: {}, coinIndividual: {} })}
               options={book.currencies.map((entry) => ({ value: entry.id, label: currencyName(entry, c) }))}
-              className="w-72"
+              className="max-w-md"
             />
           )}
-          <ShareControls
-            choice={data.coinShare}
-            onChange={(coinShare) => update({ coinShare })}
-            recipients={recipients}
-            percents={data.coinPercents}
-            onPercents={(coinPercents) => update({ coinPercents })}
-            percentElsewhere
-            t={t}
-          />
-          {mode !== 'individual' && (
-            <>
-              <p className="text-sm font-medium text-fg">{mode === 'each' ? t.amountEach : t.amountTotal}</p>
-              {coinFields(data.coins, (coins) => update({ coins }), 'total')}
-            </>
-          )}
+          <ShareControls choice={data.coinShare} onChange={(coinShare) => update({ coinShare })} percents={{ recipients, values: data.coinPercents, onChange: (coinPercents) => update({ coinPercents }) }} t={t} />
+          {mode !== 'individual' && <CoinAmounts key={currency.id} currency={currency} values={data.coins} onChange={(coins) => update({ coins })} label={mode !== 'each' ? t.amountTotal : direction === 'take' ? t.amountFrom : t.amountEach} t={t} c={c} />}
           <CoinShares
             shares={[
               ...givingChest.map((chest) => ({ ...chest, held: storageHeld?.coins ?? null, change: chestShort ? {} : chestChange.coins, short: chestShort })),
@@ -1041,10 +962,16 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
                       className="w-28"
                     />
                   ) : mode === 'individual' ? (
-                    <fieldset>
-                      <legend className="sr-only">{formatMessage(t.coinsFor, { name: recipient.name })}</legend>
-                      {coinFields(data.coinIndividual[recipient.key] ?? {}, (next) => update({ coinIndividual: { ...data.coinIndividual, [recipient.key]: next } }), recipient.key)}
-                    </fieldset>
+                    <CoinAmounts
+                      key={currency.id}
+                      currency={currency}
+                      values={data.coinIndividual[recipient.key] ?? {}}
+                      onChange={(next) => update({ coinIndividual: { ...data.coinIndividual, [recipient.key]: next } })}
+                      label={formatMessage(t.coinsFor, { name: recipient.name })}
+                      hideLabel
+                      t={t}
+                      c={c}
+                    />
                   ) : undefined,
               })),
             ]}
@@ -1056,7 +983,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
             c={c}
             lang={lang}
           />
-          {direction === 'take' && <p className="text-2xs text-fg-muted">{t.takeHint}</p>}
+          {(direction === 'take' || data.coinShare.mode === 'split') && <p className="text-xs text-fg-secondary">{direction === 'take' ? t.takeHint : t.splitHint}</p>}
         </div>
       );
     },
@@ -1070,197 +997,137 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const addItem = (row: Omit<ItemRow, 'quantity' | 'mode' | 'individual'>) => {
     if (data.items.some((entry) => entry.key === row.key)) return;
     if (data.items.length >= INVENTORY_LIMITS.items) return;
+    setAdded(row.key);
     update({ items: [...data.items, { ...row, quantity: 1, mode: 'each', individual: {} }] });
   };
   const setItem = (key: string, patch: Partial<ItemRow>) => update({ items: data.items.map((entry) => (entry.key === key ? { ...entry, ...patch } : entry)) });
-  const freeTextAllowed = mayCreateFreeText(rules.freeTextItems, isDm);
+  const setCondition = (row: ItemRow, condition: string) => {
+    const key = `ref:${row.ref}|${condition}`;
+    if (!row.ref || data.items.some((entry) => entry.key === key && entry.key !== row.key)) return;
+    setItem(row.key, { condition, key, label: context.labelOf({ ref: row.ref, quantity: 1, condition }) });
+  };
+  const writeItem = () => {
+    const name = freeText.trim();
+    if (!name) return;
+    addItem({ key: `name:${name.toLocaleLowerCase(lang)}`, label: name, name });
+    setFreeText('');
+    setWriting(false);
+  };
 
   const stepItems: WizardStep<DistributionData> = {
     key: 'items',
     label: t.steps.items,
-    validate: () => (plan.itemsShort.length > 0 ? formatMessage(t.itemsShort, { characters: plan.itemsShort.join(', ') }) : Object.values(paperTo).some((to) => to === '') ? t.papers.undecided : null),
+    blocked: itemsStop,
+    validate: () => (Object.values(paperTo).some((to) => to === '') ? t.papers.undecided : null),
     render: () => (
       <div className="space-y-5">
-        <WizardStepHeader title={t.steps.items} description={t.itemsIntro} />
-        {storageHeld ? (
+        <WizardStepHeader title={t.steps.items} />
+        {!storageHeld && (
           <div className="space-y-2">
-            <p className="text-sm font-semibold text-fg">{uncertain.length > 0 ? t.unread.held : t.storageItems}</p>
+            <SearchField label={t.itemSearch} value={search} onChange={setSearch} placeholder={t.itemSearchPlaceholder} clearLabel={t.itemSearchClear} />
+            {search.trim() &&
+              (matches.length === 0 ? (
+                <p className="text-sm text-fg-secondary">{t.itemNoMatch}</p>
+              ) : (
+                <ul className="realm-surface realm-list-rule realm-picture-rows">
+                  {matches.map((option) => (
+                    <PictureRow
+                      key={option.ref}
+                      picture={<ItemPicture itemRef={option.ref} content={context.content} />}
+                      name={option.label}
+                      onOpen={() => {
+                        const condition = context.defaultCondition;
+                        addItem({
+                          key: `ref:${option.ref}|${condition ?? ''}`,
+                          label: context.labelOf({ ref: option.ref, quantity: 1, ...(condition ? { condition } : {}) }),
+                          ref: option.ref,
+                          ...(condition ? { condition } : {}),
+                        });
+                        setSearch('');
+                      }}
+                    />
+                  ))}
+                </ul>
+              ))}
+          </div>
+        )}
+
+        {data.items.length > 0 ? (
+          <ItemRows
+            rows={data.items}
+            recipients={recipients}
+            holders={[
+              ...givingChest.map((chest) => ({ ...chest, ...itemsOf(chest.key, storageHeld, chestChange.items) })),
+              ...recipients.map((recipient) => ({ ...recipient, ...itemsOf(recipient.key, before(recipient.key), plan.items[recipient.key] ?? []) })),
+            ]}
+            taking={direction === 'take'}
+            added={added}
+            pictures={context.faces}
+            content={context.content}
+            stages={isDm ? context.stages : []}
+            defaultCondition={context.defaultCondition}
+            onChange={setItem}
+            onCondition={setCondition}
+            onRemove={(key) => update({ items: data.items.filter((entry) => entry.key !== key) })}
+            remainderText={remainderLabel}
+            dictionary={dictionary}
+            lang={lang}
+          />
+        ) : (
+          !storageHeld && <p className="text-sm text-fg-secondary">{t.noItems}</p>
+        )}
+
+        {storageHeld ? (
+          <section className="space-y-2">
+            <h3 className="font-serif text-2xl font-medium text-heading">{uncertain.length > 0 ? t.unread.held : t.storageItems}</h3>
             {storageHeld.items.length === 0 ? (
-              <p className="text-xs text-fg-muted">{uncertain.length > 0 ? t.unread.none : t.storageEmpty}</p>
+              <p className="text-sm text-fg-secondary">{uncertain.length > 0 ? t.unread.none : t.storageEmpty}</p>
             ) : (
-              <ul className="flex flex-wrap gap-2">
+              <ul className="realm-surface realm-list-rule realm-picture-rows">
                 {storageHeld.items.map((item) => {
                   const label = context.labelOf(item);
                   const key = 'ref' in item ? `ref:${item.ref}|${item.condition ?? ''}` : itemKey(item);
+                  const chosen = data.items.some((entry) => entry.key === key);
                   return (
-                    <li key={key}>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        icon="plus"
-                        onClick={() => addItem('ref' in item ? { key, label, ref: item.ref, ...(item.condition ? { condition: item.condition } : {}) } : { key, label, name: item.name, details: textDetails(item) })}
-                      >
-                        {`${item.quantity} ${label}`}
-                      </Button>
-                    </li>
+                    <PictureRow
+                      key={key}
+                      picture={<ItemPicture itemRef={'ref' in item ? item.ref : null} content={context.content} />}
+                      name={label}
+                      detail={formatMessage(dictionary.partyStorage.inStorage, { count: item.quantity.toLocaleString(lang) })}
+                      end={
+                        chosen ? (
+                          <Icon name="check" size="1.25rem" className="mr-3 text-gold" />
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            icon="plus"
+                            aria-label={formatMessage(t.addItem, { item: label })}
+                            onClick={() => addItem('ref' in item ? { key, label, ref: item.ref, ...(item.condition ? { condition: item.condition } : {}) } : { key, label, name: item.name, details: textDetails(item) })}
+                          />
+                        )
+                      }
+                    />
                   );
                 })}
               </ul>
             )}
+          </section>
+        ) : writing ? (
+          <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+            <TextField label={t.freeText} value={freeText} onChange={setFreeText} maxLength={INVENTORY_LIMITS.name} placeholder={t.freeTextHint} className="flex-1 basis-60" />
+            <Button size="sm" variant="ghost" disabled={!freeText.trim()} onClick={writeItem}>
+              {t.freeTextAdd}
+            </Button>
           </div>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-2">
-            <div className="space-y-2">
-              <SearchField label={t.itemSearch} value={search} onChange={setSearch} placeholder={t.itemSearchPlaceholder} clearLabel={t.itemSearchClear} />
-              {search.trim() && (
-                <ul className="divide-y divide-line-subtle rounded-lg border border-line-subtle bg-surface">
-                  {matches.length === 0 ? (
-                    <li className="px-3 py-2 text-xs text-fg-muted">{t.itemNoMatch}</li>
-                  ) : (
-                    matches.map((option) => (
-                      <li key={option.ref}>
-                        <button
-                          type="button"
-                          className="realm-dashboard-row w-full px-3 py-2 text-left text-sm text-fg"
-                          onClick={() => {
-                            const condition = context.defaultCondition;
-                            addItem({
-                              key: `ref:${option.ref}|${condition ?? ''}`,
-                              label: context.labelOf({ ref: option.ref, quantity: 1, ...(condition ? { condition } : {}) }),
-                              ref: option.ref,
-                              ...(condition ? { condition } : {}),
-                            });
-                            setSearch('');
-                          }}
-                        >
-                          <ItemPicture itemRef={option.ref} content={context.content} />
-                          <span>{option.label}</span>
-                        </button>
-                      </li>
-                    ))
-                  )}
-                </ul>
-              )}
-            </div>
-            <div className="space-y-2">
-              {freeTextAllowed ? (
-                <div className="flex items-end gap-2">
-                  <TextField label={t.freeText} value={freeText} onChange={setFreeText} maxLength={INVENTORY_LIMITS.name} hint={t.freeTextHint} className="flex-1" />
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    icon="plus"
-                    disabled={!freeText.trim()}
-                    className="mb-7"
-                    onClick={() => {
-                      const name = freeText.trim();
-                      addItem({ key: `name:${name.toLocaleLowerCase(lang)}`, label: name, name });
-                      setFreeText('');
-                    }}
-                  >
-                    {t.freeTextAdd}
-                  </Button>
-                </div>
-              ) : (
-                <p className="text-xs text-fg-muted">{t.freeTextLocked}</p>
-              )}
-            </div>
-          </div>
-        )}
-
-        {data.items.length === 0 ? (
-          <p className="text-xs text-fg-muted">{t.noItems}</p>
-        ) : (
-          <ul className="space-y-3">
-            {data.items.map((row) => {
-              const shares = shareItem(row.quantity ?? 0, recipients.map((recipient) => recipient.key), row.mode, row.individual);
-              return (
-                <li key={row.key} className="space-y-3 rounded-lg border border-line-subtle bg-surface p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <span className="flex items-center gap-2 text-sm font-semibold text-fg">
-                      <ItemPicture itemRef={row.ref ?? null} content={context.content} />
-                      {row.label}
-                      {!row.ref && <span className="text-2xs font-normal text-fg-muted">· {t.freeTextTag}</span>}
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      icon="trash"
-                      aria-label={formatMessage(t.remove, { item: row.label })}
-                      onClick={() => update({ items: data.items.filter((entry) => entry.key !== row.key) })}
-                    />
-                  </div>
-                  {isDm && row.ref && context.stages.length > 0 && (
-                    <SelectField
-                      label={direction === 'give' ? dictionary.itemConditions.newCondition : dictionary.itemConditions.takeCondition}
-                      value={row.condition ?? context.defaultCondition ?? ''}
-                      options={context.stages.map((stage) => ({ value: stage.id, label: stageName(stage, dictionary.itemConditions.stages) }))}
-                      onChange={(condition) => {
-                        const key = `ref:${row.ref}|${condition}`;
-                        if (data.items.some((entry) => entry.key === key && entry.key !== row.key)) return;
-                        setItem(row.key, { condition, key, label: context.labelOf({ ref: row.ref!, quantity: 1, condition }) });
-                      }}
-                      className="max-w-xs"
-                    />
-                  )}
-                  <ShareControls
-                    choice={row.mode === 'each' ? { mode: 'each', split: 'equal' } : { mode: 'split', split: row.mode === 'individual' ? 'individual' : 'equal' }}
-                    onChange={(choice) => setItem(row.key, { mode: choice.mode === 'each' ? 'each' : choice.split === 'individual' ? 'individual' : 'equal' })}
-                    recipients={recipients}
-                    percents={{}}
-                    onPercents={() => undefined}
-                    t={t}
-                    noPercent
-                  />
-                  {row.mode === 'individual' ? (
-                    <div className="flex flex-wrap gap-3">
-                      {recipients.map((recipient) => (
-                        <NumberField
-                          key={recipient.key}
-                          label={formatMessage(t.quantityFor, { item: row.label, name: recipient.name })}
-                          value={row.individual[recipient.key] ?? null}
-                          onChange={(value) => setItem(row.key, { individual: { ...row.individual, [recipient.key]: value } })}
-                          min={0}
-                          max={INVENTORY_LIMITS.quantity}
-                          optional
-                          className="w-48"
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    <>
-                      <NumberStepper
-                        value={row.quantity ?? 1}
-                        min={1}
-                        max={INVENTORY_LIMITS.quantity}
-                        onChange={(quantity) => setItem(row.key, { quantity })}
-                        label={formatMessage(t.quantity, { item: row.label })}
-                        decreaseLabel={`${row.label} -1`}
-                        increaseLabel={`${row.label} +1`}
-                      />
-                      {shares.remainder > 0 && <p className="text-2xs text-fg-muted">{formatMessage(remainderLabel, { remainder: `${shares.remainder} ${row.label}` })}</p>}
-                    </>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {data.items.length > 0 && recipients.length > 0 && (
-          <ItemShares
-            shares={[
-              ...givingChest.map((chest) => ({ ...chest, ...itemsOf(chest.key, storageHeld, chestChange.items) })),
-              ...recipients.map((recipient) => ({ ...recipient, ...itemsOf(recipient.key, before(recipient.key), plan.items[recipient.key] ?? []) })),
-            ]}
-            faces={context.faces}
-            content={context.content}
-            labelOf={context.labelOf}
-            t={t}
-            lang={lang}
-          />
+          <p className="text-center">
+            <Button size="sm" variant="ghost" onClick={() => setWriting(true)}>
+              {t.freeTextOpen}
+            </Button>
+          </p>
         )}
         {papers(true)}
-        <TextField label={t.reason} value={data.reason} onChange={(reason) => update({ reason })} placeholder={t.reasonPlaceholder} maxLength={INVENTORY_LIMITS.reason} />
       </div>
     ),
   };
@@ -1278,88 +1145,62 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   // Only papers find their way without recipients
   const unaddressed = recipients.length === 0 && (data.items.length > 0 || Object.keys(positive(data.coins)).length > 0 || (data.xp ?? 0) > 0);
 
+  const reviewing = { pictures: context.faces, book, labelOf: context.labelOf, defaultCondition: context.defaultCondition, t, c, lang };
+  const reviewed = ({ key, name }: Recipient, items = true): ReviewedHolder => {
+    const amount = plan.xp[key] ?? 0;
+    const partly = context.unread.has(key);
+    return {
+      key,
+      name,
+      before: partly ? null : before(key),
+      unread: partly,
+      change: { coins: plan.coins[key] ?? {}, items: items ? (plan.items[key] ?? []) : [] },
+      xp: amount === 0 || key.startsWith('party:') ? null : { amount, before: xpStanding(key), level: context.levels.get(key) ?? null },
+      short: plan.short.includes(name),
+    };
+  };
+  const chestReviewed = ({ key, name }: Recipient): ReviewedHolder => ({ key, name, before: context.unread.has(key) ? null : storageHeld, unread: context.unread.has(key), change: { ...chestChange, coins: chestShort ? {} : chestChange.coins }, xp: null, short: chestShort });
+  /** A defeated NPC, whose inventory the loot leaves */
+  const npcReviewed = ({ npcId, coins, items }: (typeof fromNpcs)[number]): ReviewedHolder => ({ key: npcId, name: formatMessage(t.leaves, { name: nameOf(npcId) }), before: context.unread.has(npcId) ? null : before(npcId), unread: context.unread.has(npcId), change: { coins, items }, xp: null });
+  /** The step where the first of it was entered */
+  const entered = ({ xp, change }: ReviewedHolder) => (xp ? 'xp' : Object.keys(change.coins).length > 0 ? 'coins' : change.items.length > 0 ? 'items' : 'recipients');
+
   const stepReview: WizardStep<DistributionData> = {
     key: 'review',
     label: t.steps.review,
-    validate: () =>
-      unaddressed
-        ? t.chooseRecipients
-        : nothing
-        ? t.nothing
-        : plan.short.length > 0
-          ? formatMessage(t.notEnough, { characters: plan.short.join(', ') })
-          : plan.storageShort.length > 0
-            ? formatMessage(t.storageShort, { what: plan.storageShort.join(', ') })
-            : goneFromNpcs
-              ? goneFromNpcs
-              : null,
-    render: () => (
+    blocked: coinsStop ?? itemsStop ?? (goneFromNpcs || null),
+    validate: () => (unaddressed ? t.chooseRecipients : nothing ? t.nothing : null),
+    hideAside: true,
+    render: ({ goTo }) => (
       <div className="space-y-5">
-        <WizardStepHeader title={t.steps.review} description={t.reviewIntro} />
+        <WizardStepHeader title={t.steps.review} />
         {!isDm && <Alert tone="info">{t.unknownBefore}</Alert>}
-        {leaderPartyId && storageHeld && (
-          <ReviewCard
-            name={storageName(leaderPartyId)}
-            before={context.unread.has(partyHolder(leaderPartyId)) ? null : storageHeld}
-            unread={context.unread.has(partyHolder(leaderPartyId))}
-            change={chestChange}
-            xp={null}
-            context={context}
-            t={t}
-            c={c}
-            lang={lang}
-          />
-        )}
-        <ul className="grid gap-4 xl:grid-cols-2">
-          {recipients.filter(({ key }) => !onlyPaper(key)).map((recipient) => {
-            const partly = context.unread.has(recipient.key);
-            const held = partly ? null : before(recipient.key);
-            const xp = plan.xp[recipient.key] ?? 0;
-            const standing = xp !== 0 && !recipient.key.startsWith('party:') ? xpStanding(recipient.key) : null;
-            return (
-              <li key={recipient.key}>
-                <ReviewCard
-                  name={recipient.name}
-                  before={held}
-                  unread={partly}
-                  change={{ coins: plan.coins[recipient.key] ?? {}, items: plan.items[recipient.key] ?? [] }}
-                  xp={xp !== 0 ? { amount: xp, before: standing } : null}
-                  short={plan.short.includes(recipient.name)}
-                  context={context}
-                  t={t}
-                  c={c}
-                  lang={lang}
-                />
-              </li>
-            );
-          })}
-          {fromNpcs.map(({ npcId, coins, items }) => (
-            <li key={`from:${npcId}`}>
-              <ReviewCard
-                name={formatMessage(t.leaves, { name: nameOf(npcId) })}
-                before={context.unread.has(npcId) ? null : before(npcId)}
-                unread={context.unread.has(npcId)}
-                change={{ coins, items }}
-                xp={null}
-                context={context}
-                t={t}
-                c={c}
-                lang={lang}
-              />
-            </li>
-          ))}
-        </ul>
-        {papers(false)}
-        {data.reason.trim() && (
-          <p className="text-xs text-fg-secondary">
-            {t.reason}: {data.reason.trim()}
-          </p>
-        )}
+        <div className="max-w-3xl space-y-4">
+          <ReviewRows {...reviewing} holders={[...givingChest.map(chestReviewed), ...recipients.filter(({ key }) => !onlyPaper(key)).map((recipient) => reviewed(recipient)), ...fromNpcs.map(npcReviewed)]} onEdit={(holder) => goTo(entered(holder))} />
+          {papers(false)}
+          <div className="space-y-1 text-sm text-fg-secondary">
+            {data.reason.trim() && (
+              <p>
+                {t.reason}: <b className="font-bold text-fg">{data.reason.trim()}</b>
+              </p>
+            )}
+            <p>{t.reviewIntro}</p>
+          </div>
+        </div>
       </div>
     ),
   };
 
-  const steps = [stepRecipients, ...(leaderPartyId ? [] : [stepXp]), stepCoins, stepItems, stepReview];
+  /** What was entered on the steps before, on wide screens beside the step */
+  const soFar = (step: string) => {
+    if (step === 'coins') return <XpShares recipients={characterRecipients} cards={context.cards} standingOf={xpStanding} shares={plan.xp} mode="each" percents={{}} onPercents={() => undefined} individual={{}} onIndividual={() => undefined} remainder={null} t={t} lang={lang} />;
+    return <ReviewRows {...reviewing} holders={recipients.map((recipient) => reviewed(recipient, false)).filter(({ xp, change }) => xp || Object.keys(change.coins).length > 0)} />;
+  };
+  const xpGiven = Object.values(plan.xp).some((amount) => amount !== 0);
+  stepCoins.hideAside = !xpGiven;
+  stepItems.hideAside = !xpGiven && Object.values(plan.coins).every((purse) => Object.keys(purse).length === 0);
+
+  const steps = [stepRecipients, ...(xpUsed ? [stepXp] : []), stepCoins, stepItems, stepReview];
 
   // ---------------------------------------------------------------------------
   // Saving
@@ -1503,8 +1344,10 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
 
   return (
     <Wizard
-      title={leaderParty ? formatMessage(t.leaderTitle, { party: parties.nameOf(leaderParty.name) }) : t.wizardTitle}
-      subtitle={leaderPartyId ? t.leaderSubtitle : t.wizardSubtitle}
+      title={leaderParty ? t.leaderTitle : direction === 'take' ? t.takeTitle : t.wizardTitle}
+      subtitle={data.reason.trim() || (leaderParty ? parties.nameOf(leaderParty.name) : t.wizardSubtitle)}
+      aside={soFar}
+      asideTitle={t.soFar}
       steps={steps}
       data={data}
       onUpdate={update}
@@ -1554,96 +1397,6 @@ function UnreadNotice({ t, lang, holders, states, lockedText, accepted, onAccept
       </Alert>
     </div>
   );
-}
-
-interface ReviewCardProps {
-  name: string;
-  before: Holdings | null;
-  change: { coins: Purse; items: ItemChange[] };
-  xp: { amount: number; before: number | null } | null;
-  short?: boolean;
-  /** Not all entries open, so what the holder has isn't known */
-  unread?: boolean;
-  context: WizardContext;
-  t: TranslationDictionary['distribution'];
-  c: TranslationDictionary['currencies'];
-  lang: string;
-}
-
-/** One holder: before, change and after */
-function ReviewCard({ name, before, change, xp, short, unread, context, t, c, lang }: ReviewCardProps) {
-  const { book, labelOf } = context;
-  const draft = { v: 2, id: '00000000-0000-7000-8000-000000000000', characterId: '00000000-0000-7000-8000-000000000000', coins: change.coins, items: change.items, reason: '' } as InventoryChange;
-  const after = before ? applyHoldings(before, draft, book, context.defaultCondition) : null;
-  const empty = Object.keys(change.coins).length === 0 && change.items.length === 0 && !xp;
-  // Text items by their name: a typed name takes from all of them
-  const groupKey = (item: HeldItem | ItemChange) => ('ref' in item ? itemKey(item) : item.name.toLocaleLowerCase());
-  const touched = new Set(change.items.map(groupKey));
-  const relevant = (items: readonly HeldItem[]) => items.filter((item) => touched.has(groupKey(item)));
-  return (
-    <div className={`space-y-2 rounded-xl border bg-surface p-4 ${short ? 'border-warning-line' : 'border-line'}`}>
-      <h3 className="font-serif text-base font-bold text-heading">{name}</h3>
-      {short && <p className="text-xs text-warning">{t.notEnoughFor}</p>}
-      {unread && <p className="text-xs text-warning">{t.unread.card}</p>}
-      {empty ? (
-        <p className="text-xs text-fg-muted">{t.noChange}</p>
-      ) : (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
-          {xp && (
-            <>
-              <dt className="text-fg-muted">{t.xpShort}</dt>
-              <dd className="text-fg">
-                {xp.before !== null
-                  ? formatMessage(t.xpChange, { before: xp.before.toLocaleString(lang), after: (xp.before + xp.amount).toLocaleString(lang), amount: `${xp.amount > 0 ? '+' : ''}${xp.amount.toLocaleString(lang)}` })
-                  : `${xp.amount > 0 ? '+' : ''}${xp.amount.toLocaleString(lang)}`}
-              </dd>
-            </>
-          )}
-          {Object.keys(change.coins).length > 0 && (
-            <>
-              <dt className="text-fg-muted">{t.change}</dt>
-              <dd className="text-fg">{signedPurse(change.coins, book, c, lang)}</dd>
-              {before && after && (
-                <>
-                  <dt className="text-fg-muted">{t.before}</dt>
-                  <dd className="text-fg-secondary">{formatPurse(before.coins, book, c, lang) || '0'}</dd>
-                  <dt className="text-fg-muted">{t.after}</dt>
-                  <dd className="font-semibold text-fg">{formatPurse(after.coins, book, c, lang) || '0'}</dd>
-                </>
-              )}
-            </>
-          )}
-          {change.items.length > 0 && (
-            <>
-              <dt className="text-fg-muted">{t.items}</dt>
-              <dd className="text-fg">{itemsText(change.items, labelOf, lang, true)}</dd>
-              {before && after && (
-                <>
-                  <dt className="text-fg-muted">{t.before}</dt>
-                  <dd className="text-fg-secondary">{itemsText(relevant(before.items), labelOf, lang) || '0'}</dd>
-                  <dt className="text-fg-muted">{t.after}</dt>
-                  <dd className="font-semibold text-fg">{itemsText(relevant(after.items), labelOf, lang) || '0'}</dd>
-                </>
-              )}
-            </>
-          )}
-        </dl>
-      )}
-    </div>
-  );
-}
-
-/** Holdings after one more change */
-function applyHoldings(before: Holdings, change: InventoryChange, book: CurrencyBook, defaultCondition: string | null = null): Holdings {
-  const seed: InventoryChange = {
-    v: 2,
-    id: '00000000-0000-7000-8000-000000000001',
-    characterId: change.characterId ?? '00000000-0000-7000-8000-000000000000',
-    coins: before.coins,
-    items: before.items as ItemChange[],
-    reason: '',
-  };
-  return applyInventoryChanges({ items: [], coins: 0 }, [seed, change], book, defaultCondition);
 }
 
 export default withRules(DistributionWizard);

@@ -366,6 +366,12 @@ export const openTrades = (entries: readonly OpenedEntry[], characterId: string,
 export const openOffers = (entries: readonly OpenedEntry[], characterId: string, book: CurrencyBook): OpenedEntry[] =>
   openTrades(entries, characterId, book).filter((opened) => !opened.change.offers);
 
+/** What a character has handed over in trades and deposits that no DM browser checked yet: gone once checked, so nobody promises it a second time */
+export const awaitingCheck = (entries: readonly OpenedEntry[], characterId: string, book: CurrencyBook): InventoryChange[] =>
+  entries
+    .filter((opened) => opened.entry.characterId === characterId && opened.entry.status === 'applied' && opened.entry.checkState === 'waiting' && entryValid(opened, entries, book))
+    .map(({ change }) => ({ ...change, coins: Object.fromEntries(Object.entries(change.coins).filter(([, count]) => count < 0)), items: change.items.filter((item) => item.quantity < 0) }));
+
 /** Bookings of the same gift of the same character that weren't declined, the first one written first */
 export function giftBookings(characterId: string, gift: GiftRef, all: readonly OpenedEntry[]): OpenedEntry[] {
   return all

@@ -6,6 +6,7 @@
  * storage to the members. With ?npc=<id> DM roles start with that NPC chosen.
  */
 import CampaignAreaLayout from '../../../../layouts/CampaignAreaLayout.astro';
+import ModuleHeader from '../../../../components/campaign/workspace/ModuleHeader.astro';
 import DistributionWizard from '../../../../components/campaign/distribution/DistributionWizard';
 import { memberPage } from '../../../../lib/campaignContent/pages';
 import { hasCampaignRight, isCampaignDm } from '../../../../lib/rbac';
@@ -42,6 +43,7 @@ const [players, rulesFiles] = await Promise.all([pageRead(Astro, () => loadCampa
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('distribution.wizardTitle')} current="distribution" width="wide">
+  <ModuleHeader area="distribution" title={t('distribution.wizardTitle')} />
   {players ? <DistributionWizard
     client:only="react"
     lang={locale}

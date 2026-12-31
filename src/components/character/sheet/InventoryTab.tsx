@@ -24,6 +24,7 @@ import '../../../i18n/parts/wearers';
 import '../../../i18n/parts/trades';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
+import { counted } from '../../../lib/ui/counted';
 import { formatMessage } from '../../../lib/ui/format';
 import { nextDose } from '../../../lib/play/state';
 import { canTakeBack, type TakeBack } from './takeBack';
@@ -59,7 +60,7 @@ import { cardKind, cardRarity } from '../../../lib/items/cards';
 import { weaponAttacks } from '../../../lib/play/attacks';
 import { equip, unequip, assumedEquipped, bothHands, consumeOf, curesOf, dosesOf, EQUIPMENT_SLOTS, handednessOf, healingOf, isConsumable, refuel, setFuel, wornFromLines, type DraggedLine, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
 import { slotFor } from '../../../lib/play/slotFor';
-import { assignPack, containersOf, isContainer, moveToPack, packedCount, packsNow, packWeight, renamePack, unpackItem, type Packs } from '../../../lib/play/packs';
+import { assignPack, containersOf, contentsOf, isContainer, moveToPack, packedCount, packsNow, packWeight, renamePack, unpackItem, type Packs } from '../../../lib/play/packs';
 import { readDragged, useOfferToPortrait } from '../../play/itemDrag';
 import PacksPanel, { packName } from './PacksPanel';
 import NeedsBars from './NeedsBars';
@@ -70,7 +71,8 @@ import type { InventoryLedgerView as LedgerView } from '../useInventoryLedger';
 import PaperDoll from './PaperDoll';
 import WearerNotice from './WearerNotice';
 import ItemCards, { type ItemCard } from './ItemCards';
-import TradeDialog, { TradeList } from '../trades/TradeDialog';
+import type { TradeGoods } from '../trades/goods';
+import TradeList from '../trades/TradeList';
 import DmInventoryDialog from './DmInventoryDialog';
 import { SheetPapersContext } from '../../documents/SheetPapers';
 import type { TextItemView } from './TextItems';
@@ -83,6 +85,7 @@ export { styles };
 // Loaded with the first text item someone opens or writes down
 const TextItems = later(() => import('./TextItems'));
 const SheetDocuments = later(() => import('../../documents/SheetDocuments'), { start: 'seen' });
+const TradeDialog = later(() => import('../trades/TradeDialog'));
 const ItemWindow = later(() => import('./ItemWindow'));
 const ConsumablesDialog = later(() => import('./ConsumablesDialog'));
 const ItemNotices = later(() => import('./ItemNotices'));
@@ -229,6 +232,21 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     [items],
   );
   const packs = useMemo(() => packsNow(equipment?.packs, containers, heldOfLine), [equipment?.packs, containers, heldOfLine]);
+  const tradeGoods: TradeGoods = {
+    available,
+    held: { items, coins },
+    book,
+    labelOf: itemLabel,
+    detailOf: (entry) => conditionName(entry.condition) ?? ('name' in entry ? (entry.text ?? null) : null),
+    pictureOf: (entry) => ('ref' in entry ? pictureOf(entry.ref) : null) ?? (
+      <span className="realm-item-picture">
+        <ItemSymbol image={null} icon={KIND_ICONS.text} className="realm-item-picture__frame" />
+      </span>
+    ),
+    categoryOf,
+    contentsOf: (entry, count) => ('ref' in entry ? contentsOf(packs, containers, entry, count) : []),
+    lineText,
+  };
   const savePacks = (next: Packs) => equipment?.onPacks(packsNow(next, containers, heldOfLine));
   const wornCountOf = (line: WornItem) => EQUIPMENT_SLOTS.filter((slot) => worn[slot]?.ref === line.ref && (worn[slot]?.condition ?? null) === (line.condition ?? null)).length;
   const pack = (key: string, line: DraggedLine) => {
@@ -711,12 +729,12 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
                 </Button>
               )}
               {ledger && canTrade && (
-                <Button variant="ghost" size="sm" icon="handshake" disabled={ledger.partners.length === 0 && ledger.parties.length === 0} onClick={() => setTrading({ startNew: true })}>
+                <Button variant="ghost" size="sm" icon="handshake" disabled={ledger.partners.length === 0 && ledger.parties.length === 0} onClick={() => setTrading({ startNew: ledger.trades.length + ledger.negotiations.length === 0 })}>
                   {tr.newTradeOrGift}
                   {ledger.waitingCount > 0 && (
                     <span className="realm-trade-pill__count">
                       {ledger.waitingCount}
-                      <span className="sr-only"> {formatMessage(tr.waitingCount, { count: ledger.waitingCount })}</span>
+                      <span className="sr-only"> {counted(tr.waitingCount, ledger.waitingCount, lang)}</span>
                     </span>
                   )}
                 </Button>
@@ -726,7 +744,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           <CurrencyMenu choice={currency} labels={dictionary.currencies} />
           <ChosenCoins choice={currency} book={book} labels={dictionary.currencies} lang={lang} />
           {exchanging && ledger && <ExchangeDialog purse={currency.shown} book={book} dictionary={dictionary} lang={lang} onExchange={ledger.exchange} onClose={() => setExchanging(false)} />}
-          {ledger && canTrade && <TradeList ledger={guardedLedger ?? ledger} lineText={lineText} dictionary={dictionary} inline onNew={() => setTrading({ startNew: true })} onOpen={(tradeId) => setTrading({ tradeId })} />}
+          {ledger && canTrade && <TradeList ledger={guardedLedger ?? ledger} lineText={lineText} dictionary={dictionary} inline onOpen={(tradeId) => setTrading({ tradeId })} />}
         </section>
       )}
       {equipment && (
@@ -905,19 +923,14 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
       {asking && ledger?.askItem && (
         <AskDialog characterId={ledger.characterId} from={asking.from} openCount={requests.length} content={content} labels={labels} book={book} onAsk={ledger.askItem} onClose={() => setAsking(null)} dictionary={dictionary} lang={lang} />
       )}
-      {ledger && (
+      {ledger && trading && (
         <TradeDialog
-          open={trading !== null}
           onClose={() => setTrading(null)}
-          startNew={trading?.startNew ?? false}
-          initialTrade={trading?.tradeId ?? null}
-          give={trading?.give ?? null}
+          startNew={trading.startNew ?? false}
+          initialTrade={trading.tradeId ?? null}
+          give={trading.give ?? null}
           ledger={guardedLedger ?? ledger}
-          available={available}
-          book={book}
-          labelOf={itemLabel}
-          categoryOf={categoryOf}
-          lineText={lineText}
+          goods={tradeGoods}
           dictionary={dictionary}
           lang={lang}
         />

@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "patch" },
+  "summary": "What someone gave away in a trade can't be offered again while the trade still waits for its check, and open trades show first."
+}

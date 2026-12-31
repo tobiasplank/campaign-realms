@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "minor", "design-system": "patch" },
+  "summary": "Handing out from a chest stops at the step that asks for more than there is, and says what is missing."
+}
