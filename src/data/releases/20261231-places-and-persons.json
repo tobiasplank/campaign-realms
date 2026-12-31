@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "world",
+  "title": {
+    "en": "Places and organizations each get their own view",
+    "de": "Orte und Organisationen haben eigene Ansichten"
+  },
+  "points": [
+    {
+      "en": "On the page “Places and people” you choose what you see: “Geographic” shows what lies where, “Organizational” shows who belongs to whom.",
+      "de": "Auf der Seite „Orte und Personen“ wählst du, was du siehst: „Geografisch“ zeigt, was wo liegt, „Organisatorisch“, wer zu wem gehört."
+    },
+    {
+      "en": "Persons and characters have a rank in each of their organizations. Open an organization to see its hierarchy.",
+      "de": "Personen und Charaktere haben in jeder ihrer Organisationen einen Rang. Öffne eine Organisation, um ihre Hierarchie zu sehen."
+    },
+    {
+      "en": "As a DM you enter places, organizations and people only once. The wiki article and the entry in “Places and people” belong together.",
+      "de": "Als DM trägst du Orte, Organisationen und Personen nur einmal ein. Artikel im Wiki und Eintrag unter „Orte und Personen“ gehören zusammen."
+    },
+    {
+      "en": "If you use the AI assistant, download it again. The old one can only read now.",
+      "de": "Nutzt du den KI-Assistenten, lade ihn einmal neu herunter. Der alte kann ab jetzt nur noch lesen."
+    }
+  ],
+  "details": {
+    "en": "You find the page in the menu under “World”. On a computer it opens as a family tree, on a phone with the folders. You can switch at any time.\n\nFor DMs: an organization can have several places, one of them as its seat, and it can be part of another organization. If players must not know that somebody belongs to it, tick “Only DMs know of it” at the membership. For articles you already have in the wiki, the app makes the entries by itself. What still has no place or no organization is listed under “Not linked yet”.\n\nHow to renew the assistant: open the menu “AI assistant” at the top beside the bell and choose “Open the guide”. There you choose “Update” and follow the steps. Afterwards restart the program in which you use the assistant. It can then enter many places, organizations and persons with their ranks at once.",
+    "de": "Die Seite findest du im Menü unter „Welt“. Am Computer öffnet sie sich als Stammbaum, am Handy mit den Ordnern. Wechseln kannst du jederzeit.\n\nFür DMs: Eine Organisation kann mehrere Orte haben, einen davon als Sitz, und Teil einer anderen Organisation sein. Sollen Spieler nicht wissen, dass jemand dazugehört, kreuze bei der Mitgliedschaft „Nur DMs wissen davon“ an. Für Artikel, die ihr schon im Wiki habt, legt die App die Einträge von selbst an. Was noch keinen Ort oder keine Organisation hat, steht unter „Noch nicht verknüpft“.\n\nSo erneuerst du den Assistenten: Öffne oben neben der Glocke das Menü „KI-Assistent“ und wähle „Anleitung öffnen“. Dort wählst du „Aktualisieren“ und folgst den Schritten. Starte danach das Programm neu, in dem du den Assistenten nutzt. Er kann dann viele Orte, Organisationen und Personen mit ihren Rängen auf einmal eintragen."
+  },
+  "image": {
+    "en": "/releases/20261231-places-and-persons/places-en.webp",
+    "de": "/releases/20261231-places-and-persons/places-de.webp"
+  },
+  "alt": {
+    "en": "The page “Places and people” as a family tree of the organizations: a council with its harbour watch and its members, beside it a guild",
+    "de": "Die Seite „Orte und Personen“ als Stammbaum der Organisationen: ein Rat mit seiner Hafenwache und seinen Mitgliedern, daneben eine Zunft"
+  }
+}

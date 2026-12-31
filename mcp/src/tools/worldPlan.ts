@@ -104,7 +104,7 @@ const rankArg = (value: unknown, field: string): string => {
   return value.trim();
 };
 
-const APP_ONLY = { secret: 'a membership only DMs know of is entered in the app, on the page "Places and persons"' };
+const APP_ONLY = { secret: 'a membership only DMs know of is entered in the app, on the page "Places and people"' };
 
 /** The arguments of one entry */
 export function parseWorldArgs(input: PlainObject): WorldArgs {
@@ -177,7 +177,7 @@ export function parseWorldItems(items: readonly PlainObject[], problems: string[
 
 /** What the model tells the member when players would have to be kept from something */
 export const HIDDEN_LINK_TEXT =
-  'Nothing was written: every member reads this world entry, but it would name something for DM roles only (a place, an organization, a codex article), or change what only DM roles know of it. That is done in the app, on the page "Places and persons". Otherwise use visibility gm for the entry, or name only what every member reads.';
+  'Nothing was written: every member reads this world entry, but it would name something for DM roles only (a place, an organization, a codex article), or change what only DM roles know of it. That is done in the app, on the page "Places and people". Otherwise use visibility gm for the entry, or name only what every member reads.';
 
 /** The register as a plan starts from it */
 export interface WorldState {
@@ -399,7 +399,7 @@ export function planWorld(items: readonly WorldItem[], { nodes: stored, characte
     if (canSaveLocked({ campaignId: '', ...input }, previous, visibilityOf, options)) continue;
     const shown = new Set((previous?.tieRows?.party ?? []).flatMap((row) => row.ties.ranks));
     const secret = input.visibility === 'party' ? (meant[at].args.ranks ?? []).filter((rank) => !shown.has(rank) && options.isHiddenRank?.(rank)) : [];
-    problems.push(`${where(meant[at].at)}: ${secret.length ? `every member would read ${secret.map((rank) => `"${rank}"`).join(', ')} in "ranks", but only somebody for DM roles holds that rank. Leave it out here; it is added in the app, on the page "Places and persons".` : HIDDEN_LINK_TEXT}`);
+    problems.push(`${where(meant[at].at)}: ${secret.length ? `every member would read ${secret.map((rank) => `"${rank}"`).join(', ')} in "ranks", but only somebody for DM roles holds that rank. Leave it out here; it is added in the app, on the page "Places and people".` : HIDDEN_LINK_TEXT}`);
   }
   const aboveOf = (id: string): string | null => {
     const node = nodes.get(id);

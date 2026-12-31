@@ -1,5 +1,6 @@
 {
   "parts": { "world": "major", "codex": "major", "players": "patch", "content": "patch" },
+  "note": "20261231-places-and-persons",
   "summary": "Places, organizations and persons of the wiki have their entry in the world by themselves, say once where they belong, and Dungeon Masters see what is not linked yet",
   "minClient": true
 }
