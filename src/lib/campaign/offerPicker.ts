@@ -1,12 +1,14 @@
 /**
  * Choosing coins and items for a gift or a trade offer: search, filter by
- * kind and the counts of the chosen line. Pure functions for the
+ * kind, sort and the counts of the chosen line. Pure functions for the
  * offer picker (src/components/character/trades/OfferPicker.tsx).
  */
 import { itemKey, type HeldItem, type ItemChange, type TransferLine } from './inventory';
 
 export const ITEM_FILTERS = ['all', 'weapon', 'armor', 'gear', 'tool'] as const;
 export type ItemFilter = (typeof ITEM_FILTERS)[number];
+export const ITEM_SORTS = ['name', 'quantity'] as const;
+export type ItemSort = (typeof ITEM_SORTS)[number];
 
 /** Stable key of a held line: the item, its condition stage and a text item's details */
 export const lineKey = itemKey;
@@ -14,9 +16,10 @@ export const lineKey = itemKey;
 export interface PickerQuery {
   text: string;
   filter: ItemFilter;
+  sort: ItemSort;
 }
 
-/** The held lines that match, by name; `categoryOf` gives a line's kind ('gear' for free text) */
+/** The held lines that match, sorted; `categoryOf` gives a line's kind ('gear' for free text) */
 export function pickItems(
   items: readonly HeldItem[],
   query: PickerQuery,
@@ -27,7 +30,7 @@ export function pickItems(
   const needle = query.text.trim().toLocaleLowerCase(locale);
   return items
     .filter((item) => (query.filter === 'all' || categoryOf(item) === query.filter) && (!needle || labelOf(item).toLocaleLowerCase(locale).includes(needle)))
-    .sort((a, b) => labelOf(a).localeCompare(labelOf(b), locale));
+    .sort((a, b) => (query.sort === 'quantity' && b.quantity !== a.quantity ? b.quantity - a.quantity : labelOf(a).localeCompare(labelOf(b), locale)));
 }
 
 /** The line with `count` of an item (0 removes it), never more than held */

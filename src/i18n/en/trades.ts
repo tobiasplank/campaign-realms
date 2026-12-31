@@ -36,6 +36,11 @@ export const texts = {
     held: "{count} with you",
     items: "Items",
     search: "Search items",
+    sort: "Sort by",
+    sorts: {
+      name: "By name",
+      quantity: "By quantity",
+    },
     filter: "Kind of item",
     filters: {
       all: "All",

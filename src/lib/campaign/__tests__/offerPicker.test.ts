@@ -13,8 +13,9 @@ const category = (item: HeldItem) => ('ref' in item && (item.ref.endsWith('dagge
 
 describe('offer picker', () => {
   it('searches, filters and sorts', () => {
-    expect(pickItems(items, { text: '', filter: 'weapon' }, label, category, 'en').map(label)).toEqual(['arrow', 'dagger']);
-    expect(pickItems(items, { text: 'lo', filter: 'all' }, label, category, 'en').map(label)).toEqual(['Silver locket']);
+    expect(pickItems(items, { text: '', filter: 'weapon', sort: 'name' }, label, category, 'en').map(label)).toEqual(['arrow', 'dagger']);
+    expect(pickItems(items, { text: 'lo', filter: 'all', sort: 'name' }, label, category, 'en').map(label)).toEqual(['Silver locket']);
+    expect(pickItems(items, { text: '', filter: 'all', sort: 'quantity' }, label, category, 'en').map(label)[0]).toBe('arrow');
   });
 
   it('keeps counts within what is held', () => {

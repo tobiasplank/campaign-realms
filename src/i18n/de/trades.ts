@@ -38,6 +38,11 @@ export const texts: typeof english = {
     held: "{count} dabei",
     items: "Gegenstände",
     search: "Gegenstände suchen",
+    sort: "Sortieren nach",
+    sorts: {
+      name: "Nach Name",
+      quantity: "Nach Anzahl",
+    },
     filter: "Art des Gegenstands",
     filters: {
       all: "Alle",
