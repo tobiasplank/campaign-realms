@@ -9,6 +9,7 @@ import { AcceptButton, NameHint } from '../../campaign/workspace/AcceptButton';
 import CoinMark from '../../campaign/currency/CoinMark';
 import { coinMetal, purseLines } from '../../campaign/currency/labels';
 import HolderFace from '../../campaign/shared/HolderFace';
+import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import ConfirmButton from '../../base/ConfirmButton';
 import Icon from '../../base/Icon';
@@ -20,6 +21,7 @@ import '../../../i18n/parts/documents';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/trades';
 import type { Holdings, TransferLine } from '../../../lib/campaign/inventory';
+import { lackingIn } from '../../../lib/campaign/shareHoldings';
 import { isTooLarge } from '../../../lib/campaign/inventoryStore';
 import { mayAccept } from '../../../lib/campaign/nameState';
 import { isEmptyOffer, lineKey } from '../../../lib/campaign/offerPicker';
@@ -51,7 +53,7 @@ interface TradeTableProps extends TradeStep {
 
 export default function TradeTable({ tradeId, ledger, goods, dictionary, lang, onSettled, onBack, onClose }: TradeTableProps) {
   const t = dictionary.trades;
-  const { available } = goods;
+  const { available, held } = goods;
   const open = ledger.negotiations.find((item) => item.trade.id === tradeId) ?? null;
   // The table as it was last seen: a trade that took place is no negotiation any more
   const [last, setLast] = useState(open);
@@ -104,8 +106,13 @@ export default function TradeTable({ tradeId, ledger, goods, dictionary, lang, o
       if (same) same.quantity += entry.quantity;
       else items.push({ ...entry });
     }
-    return { coins, items };
-  }, [available, negotiation?.mine]);
+    // Something of it may be gone since then: no more than the character holds
+    const has = new Map(held.items.map((item) => [lineKey(item), item.quantity]));
+    return {
+      coins: Object.fromEntries(Object.entries(coins).map(([key, count]) => [key, Math.min(count, held.coins[key] ?? 0)])),
+      items: items.map((item) => ({ ...item, quantity: Math.min(item.quantity, has.get(lineKey(item)) ?? 0) })).filter((item) => item.quantity > 0),
+    };
+  }, [available, held, negotiation?.mine]);
 
   if (!negotiation) {
     return (
@@ -205,6 +212,8 @@ export default function TradeTable({ tradeId, ledger, goods, dictionary, lang, o
   const ownEmpty = !!mine && isEmptyOffer(mine) && myPapers.length === 0;
   const paperGone = [...myPapers, ...theirPapers].some((paper) => paper.gone);
   const waits = busy !== null || settled;
+  const lacks = mine && !settled ? lackingIn(held, mine) : null;
+  const lost = lacks && !isEmptyOffer(lacks) ? goods.lineText(lacks) : null;
 
   const sideText = (line: TransferLine, laid: number) => [goods.lineText(line), laid > 0 && counted(t.papersOf, laid, lang)].filter(Boolean).join(', ');
   const ownPapers = (papers ?? myPapers).length;
@@ -244,6 +253,7 @@ export default function TradeTable({ tradeId, ledger, goods, dictionary, lang, o
         <Side name="mine" holder={ledger.characterId} ledger={ledger} title={t.yourOffer} confirmed={myConfirmed} dictionary={dictionary}>
           {!mine ? nothing(t.unreadable) : ownEmpty ? nothing(t.ownFirst) : (!isEmptyOffer(mine) || !ownLaid) && things(mine, ownLaid ? null : paperLines(myPapers), source)}
           {ownLaid && <TradePapers key={negotiation.trade.distributionId} place={place} laid={myPapers} partner={partner} dictionary={dictionary} />}
+          {lost && <Alert tone="warning">{formatMessage(t.lost, { what: lost })}</Alert>}
           <div className="text-center">
             <Button size="sm" variant="ghost" icon="pencil" disabled={waits || !mine || !mayAccept(negotiation.partnerState)} onClick={() => mine && edit(mine)}>
               {t.changeOffer}
@@ -271,7 +281,7 @@ export default function TradeTable({ tradeId, ledger, goods, dictionary, lang, o
             {t.unconfirm}
           </Button>
         ) : (
-          <AcceptButton state={negotiation.partnerState} label={t.confirm} busy={busy === 'confirm'} disabled={waits || theirEmpty || !mine || paperGone || ownEmpty} onAccept={confirm} dictionary={dictionary} />
+          <AcceptButton state={negotiation.partnerState} label={t.confirm} busy={busy === 'confirm'} disabled={waits || theirEmpty || !mine || paperGone || ownEmpty || !!lost} onAccept={confirm} dictionary={dictionary} />
         )}
       </TradeFoot>
     </div>

@@ -73,6 +73,7 @@ export const texts: typeof english = {
     theyGive: "{name} gibt: {what}",
     nothingYet: "Noch nichts",
     ownFirst: "Leg zuerst etwas auf den Tisch.",
+    lost: "Das hast du nicht mehr: {what}. Ändere dein Angebot, dann könnt ihr tauschen.",
     waitingCounter: "Wartet auf ein Gegenangebot.",
     unreadable: "Dieses Angebot ist nicht lesbar.",
     changeOffer: "Angebot ändern",

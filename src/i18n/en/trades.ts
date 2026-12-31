@@ -71,6 +71,7 @@ export const texts = {
     theyGive: "{name} gives: {what}",
     nothingYet: "Nothing yet",
     ownFirst: "Put something on the table first.",
+    lost: "You no longer have this: {what}. Change your offer, then you can trade.",
     waitingCounter: "Waiting for a counter-offer.",
     unreadable: "This offer cannot be read.",
     changeOffer: "Change offer",

@@ -234,6 +234,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const packs = useMemo(() => packsNow(equipment?.packs, containers, heldOfLine), [equipment?.packs, containers, heldOfLine]);
   const tradeGoods: TradeGoods = {
     available,
+    held: { items, coins },
     book,
     labelOf: itemLabel,
     detailOf: (entry) => conditionName(entry.condition) ?? ('name' in entry ? (entry.text ?? null) : null),
