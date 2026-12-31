@@ -326,15 +326,18 @@ body:has([data-own-head] [data-head-picture]) [data-head-picture]:not([data-own-
   .realm-form-top {
     position: sticky;
     z-index: 21;
-    top: calc(var(--realm-head-over, 0px) + var(--realm-top-inset));
+    /* The focus ring stays clear of the head */
+    top: calc(var(--realm-head-over, 0px) + var(--realm-top-inset) + 1rem);
   }
 
+  /* Ground across the whole page, or a box as wide as the form would lie on the painting.
+     A border image reaches out without making the page scroll sideways */
   .realm-form-top[data-stuck]::before {
     content: "";
     position: absolute;
     z-index: -1;
-    inset: -1.5rem -1rem -1rem;
-    background: linear-gradient(var(--realm-ground) calc(100% - 1rem), transparent);
+    inset: -1.5rem 0 -2.25rem;
+    border-image: linear-gradient(var(--realm-ground) calc(100% - 2.25rem), color-mix(in srgb, var(--realm-ground) 60%, transparent) calc(100% - 1.25rem), transparent) 0 fill / 0 / 0 100vw;
     pointer-events: none;
   }
 }
