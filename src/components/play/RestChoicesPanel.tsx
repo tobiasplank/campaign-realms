@@ -17,8 +17,7 @@ import type { RulesContent } from '../../lib/rules/srd521/content';
 import { picksAtRest, restBaseOf, restOverride, restSwapSlots, withRestChoices } from '../../lib/rules/srd521/restChoices';
 import type { CharacterBuild } from '../../lib/rules/srd521/types';
 import type { RestKind } from '../../lib/srd/schema';
-import { resetRestChoices, setRestChoice, type CharacterPlayState, type RestWindow } from '../../lib/play/state';
-import { showToast } from '../../lib/ui/toast';
+import { resetRestChoices, type CharacterPlayState, type RestWindow } from '../../lib/play/state';
 
 interface RestChoicesPanelProps {
   /** The rest that just ended */
@@ -53,7 +52,7 @@ export default function RestChoicesPanel({ rest, since, build, sheetRevision, st
   const titles = swaps.map(({ slot }) => labels.slotParts(slot).title);
   const sections = swaps.map(({ slot, limit, picks }, index): SwapSection => {
     const { id } = slot;
-    const { picks: own, stored } = sheetOf(id);
+    const { picks: own } = sheetOf(id);
     return {
       slot,
       title: titles.filter((title) => title === titles[index]).length > 1 ? labels.slotTitle(slot) : titles[index],
@@ -61,22 +60,18 @@ export default function RestChoicesPanel({ rest, since, build, sheetRevision, st
       start: start.get(id) ?? [],
       limit,
       onSheet: restOverride(own, picks) && restOverride(own, start.get(id) ?? []) ? own : undefined,
-      onPicks: (next) => onChange(setRestChoice(state, id, restOverride(own, next), restBaseOf(stored, sheetRevision))),
     };
   });
-  // Only what this rest changed is taken back: choices of earlier rests, and those of the other kind of rest, stay
-  const reset = () => {
+  const setPicks = (picks: readonly (readonly [string, readonly string[]])[]) =>
     onChange(
       resetRestChoices(
         state,
-        swaps.map(({ slot: { id } }) => {
+        picks.map(([id, values]) => {
           const { picks: own, stored } = sheetOf(id);
-          return [id, restOverride(own, start.get(id) ?? []), restBaseOf(stored, sheetRevision)] as const;
+          return [id, restOverride(own, values), restBaseOf(stored, sheetRevision)] as const;
         }),
       ),
     );
-    showToast(t.resetDone);
-  };
 
   return (
     <SwapDialog
@@ -86,7 +81,8 @@ export default function RestChoicesPanel({ rest, since, build, sheetRevision, st
       hint={t.hint}
       onDone={onClose}
       onHide={onHide}
-      onReset={reset}
+      onPicks={setPicks}
+      resetDone={t.resetDone}
       context={{ resolved, content, labels, dictionary }}
     />
   );

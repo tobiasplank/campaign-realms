@@ -112,15 +112,17 @@ export function SwapRow({ option, line = option.line, marked, action, undo, lock
   );
 }
 
+const FreePlace = () => (
+  <span className="realm-swap-free" aria-hidden="true">
+    <Icon name="plus" />
+  </span>
+);
+
 /** Places nothing stands in yet: a press fills one, without anything going */
 export const FreeRow = ({ name, text, marked, onSelect }: { name: string; text: string; marked: boolean; onSelect: () => void }) => (
   <li className="realm-choice-row">
     <button type="button" className="realm-choice-row__main" onClick={onSelect}>
-      <span className="realm-choice-row__picture" aria-hidden="true">
-        <span className="realm-art realm-swap-free">
-          <Icon name="plus" />
-        </span>
-      </span>
+      <FreePlace />
       <span className="min-w-0 flex-1">
         <span className="realm-choice-row__name">{marked ? <span className="realm-chosen realm-swap-name">{name}</span> : name}</span>
         <span className="realm-choice-row__text">{text}</span>
@@ -146,6 +148,7 @@ export function SwapFilters({ slot, options, filter, onChange, dictionary }: { s
               label={t.level}
               hideLabel
               value={filter.level}
+              className={filter.level === 'all' ? undefined : 'realm-swap-set'}
               options={[{ value: 'all', label: t.allLevels }, ...levels.map((level) => ({ value: String(level), label: spellLevelLabel(level, dictionary) }))]}
               onChange={(level) => onChange({ ...filter, level })}
             />
@@ -155,6 +158,7 @@ export function SwapFilters({ slot, options, filter, onChange, dictionary }: { s
               label={t.school}
               hideLabel
               value={filter.school}
+              className={filter.school === 'all' ? undefined : 'realm-swap-set'}
               options={[{ value: 'all', label: t.allSchools }, ...schools.map((school) => ({ value: school as string, label: dictionary.rules.spellSchools[school] }))]}
               onChange={(school) => onChange({ ...filter, school })}
             />
@@ -194,15 +198,22 @@ function SwapChoice({ question, onInfo, dictionary }: { question: SwapQuestion; 
   const shown = all || filter.query.trim() || sorted.length <= FIRST + 2 ? sorted : sorted.slice(0, FIRST);
   return (
     <div className="space-y-3">
-      {known && (
+      {known ? (
         <p className="realm-swap-known">
           {known.picture && <span className="realm-choice-row__picture">{known.picture}</span>}
           <span>
             <Named text={t.instead} name={known.name} />
           </span>
         </p>
+      ) : (
+        <p className="realm-swap-known">
+          <FreePlace />
+          <span>
+            <Named text={t.forFree.text} name={t.forFree.place} />
+          </span>
+        </p>
       )}
-      {options.length > FIRST && <SwapFilters slot={slot} options={options} filter={filter} onChange={setFilter} dictionary={dictionary} />}
+      {(spells || options.length > FIRST) && <SwapFilters slot={slot} options={options} filter={filter} onChange={setFilter} dictionary={dictionary} />}
       {shown.length === 0 ? (
         <p className="text-sm text-fg-secondary">{spells ? spellPicker.noResults : t.none}</p>
       ) : (

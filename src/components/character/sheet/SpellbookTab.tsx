@@ -491,14 +491,14 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
           sections={prepareSlots.map(({ slot, title, picks, limit }) => {
             const start = panel.start.get(slot.id) ?? [];
             const own = onSheet.get(slot.id)?.picks ?? [];
-            return { slot, title, picks, start, limit: null, unsaid: limit !== null, always, onSheet: restOverride(own, picks) && restOverride(own, start) ? own : undefined, onPicks: (next) => setPicks([[slot.id, next]]) };
+            return { slot, title, picks, start, limit: null, unsaid: limit !== null, always, onSheet: restOverride(own, picks) && restOverride(own, start) ? own : undefined };
           })}
           ask={panel.ask}
           buttons={{ goOn: t.panelDone, done: t.panelDone }}
           hint={t.panelHint}
           onDone={() => setPanel(null)}
           onHide={() => setPanel(null)}
-          onReset={() => setPicks(panel.start)}
+          onPicks={setPicks}
           context={{ resolved: current, content, labels, dictionary }}
         />
       )}

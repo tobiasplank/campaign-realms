@@ -52,6 +52,8 @@ export interface SwapOption {
   line?: string;
   origin?: string;
   picture?: ReactNode;
+  /** Further words the search finds it by: "Ritual", "Concentration" */
+  words: string;
   /** There is something to read about it */
   info: boolean;
 }
@@ -80,6 +82,7 @@ const weaponOf = (slot: ChoiceSlot, value: string, { content }: SwapContext) => 
 export function useSwapOptions(context: SwapContext): (slot: ChoiceSlot, values: readonly string[]) => SwapOption[] {
   const pictured = useOptionPictures();
   const { content, labels, dictionary, resolved } = context;
+  const { spellPicker } = dictionary.characterWizard;
   return (slot, values) => {
     const picture = optionPictures(pictured, content, pictureKindOf(slot), slot.options ?? []);
     return values.map((value) => {
@@ -97,6 +100,7 @@ export function useSwapOptions(context: SwapContext): (slot: ChoiceSlot, values:
         line: level > 0 ? [spellLevelLabel(level, dictionary), fact].filter(Boolean).join(', ') : fact,
         origin: labels.origin(value),
         picture: spell ? thingPicture('spell', spell, SCHOOL_ICONS[spell.data.school]) : weapon ? thingPicture('item', weapon, 'slot-weapon') : picture?.(value),
+        words: spell ? [spell.data.ritual && spellPicker.ritual, spell.data.concentration && spellPicker.concentration].filter(Boolean).join(' ') : '',
         info: Boolean(spell || weapon?.data.weapon || rules),
       };
     });
@@ -116,9 +120,9 @@ export interface SwapFilter {
 
 export const NO_FILTER: SwapFilter = { query: '', level: 'all', school: 'all' };
 
-export function filterOptions<T extends Pick<SwapOption, 'name' | 'level' | 'school'>>(options: readonly T[], { query, level, school }: SwapFilter): T[] {
+export function filterOptions<T extends Pick<SwapOption, 'name' | 'words' | 'level' | 'school'>>(options: readonly T[], { query, level, school }: SwapFilter): T[] {
   const needle = query.trim().toLocaleLowerCase();
-  return options.filter((option) => option.name.toLocaleLowerCase().includes(needle) && (level === 'all' || String(option.level) === level) && (school === 'all' || option.school === school));
+  return options.filter((option) => `${option.name} ${option.words}`.toLocaleLowerCase().includes(needle) && (level === 'all' || String(option.level) === level) && (school === 'all' || option.school === school));
 }
 
 /** What the info button of a pick opens */
