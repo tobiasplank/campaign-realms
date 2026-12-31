@@ -1,14 +1,12 @@
 /**
  * Choosing coins and items for a gift or a trade offer: search, filter by
- * kind, sort and the counts of the chosen line. Pure functions for the
+ * kind and the counts of the chosen line. Pure functions for the
  * offer picker (src/components/character/trades/OfferPicker.tsx).
  */
 import { itemKey, type HeldItem, type ItemChange, type TransferLine } from './inventory';
 
 export const ITEM_FILTERS = ['all', 'weapon', 'armor', 'gear', 'tool'] as const;
 export type ItemFilter = (typeof ITEM_FILTERS)[number];
-export const ITEM_SORTS = ['name', 'quantity'] as const;
-export type ItemSort = (typeof ITEM_SORTS)[number];
 
 /** Stable key of a held line: the item, its condition stage and a text item's details */
 export const lineKey = itemKey;
@@ -16,10 +14,9 @@ export const lineKey = itemKey;
 export interface PickerQuery {
   text: string;
   filter: ItemFilter;
-  sort: ItemSort;
 }
 
-/** The held lines that match, sorted; `categoryOf` gives a line's kind ('gear' for free text) */
+/** The held lines that match, by name; `categoryOf` gives a line's kind ('gear' for free text) */
 export function pickItems(
   items: readonly HeldItem[],
   query: PickerQuery,
@@ -30,7 +27,7 @@ export function pickItems(
   const needle = query.text.trim().toLocaleLowerCase(locale);
   return items
     .filter((item) => (query.filter === 'all' || categoryOf(item) === query.filter) && (!needle || labelOf(item).toLocaleLowerCase(locale).includes(needle)))
-    .sort((a, b) => (query.sort === 'quantity' && b.quantity !== a.quantity ? b.quantity - a.quantity : labelOf(a).localeCompare(labelOf(b), locale)));
+    .sort((a, b) => labelOf(a).localeCompare(labelOf(b), locale));
 }
 
 /** The line with `count` of an item (0 removes it), never more than held */
@@ -55,3 +52,20 @@ export function withCoinCount(line: TransferLine, coin: string, count: number, h
 export const countOf = (line: TransferLine, item: HeldItem): number => line.items.find((entry) => lineKey(entry) === lineKey(item))?.quantity ?? 0;
 
 export const isEmptyOffer = (line: TransferLine) => Object.keys(line.coins).length === 0 && line.items.length === 0;
+
+/** How many of `piece` can go along: never more than held */
+const heldOf = (held: readonly HeldItem[], piece: HeldItem) => held.find((item) => lineKey(item) === lineKey(piece));
+
+/** Whether everything that lies in a container is in the offer too */
+export const hasContents = (line: TransferLine, held: readonly HeldItem[], contents: readonly HeldItem[]): boolean =>
+  contents.every((piece) => countOf(line, piece) >= Math.min(piece.quantity, heldOf(held, piece)?.quantity ?? 0));
+
+/** The line with what lies in a container, or without it; what was chosen besides stays */
+export function withContents(line: TransferLine, held: readonly HeldItem[], contents: readonly HeldItem[], on: boolean): TransferLine {
+  return contents.reduce((next, piece) => {
+    const item = heldOf(held, piece);
+    if (!item) return next;
+    const count = countOf(next, item);
+    return withItemCount(next, item, on ? Math.max(count, piece.quantity) : count - piece.quantity);
+  }, line);
+}

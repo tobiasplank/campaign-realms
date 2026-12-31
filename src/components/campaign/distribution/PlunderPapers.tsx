@@ -98,12 +98,12 @@ export default function PlunderPapers({ campaignId, identity, shopId, paperIds, 
   const labelOf = (value: string | undefined) => targets.find((target) => target.value === value)?.label ?? t.stay;
   return (
     <section className="space-y-2" aria-labelledby="plunder-papers">
-      <h3 id="plunder-papers" className="text-sm font-semibold text-fg">
+      <h3 id="plunder-papers" className="font-serif text-xl font-semibold text-heading">
         {t.heading}
       </h3>
-      {onChoose && <p className="text-2xs text-fg-muted">{t.hint}</p>}
+      {onChoose && <p className="text-xs text-fg-secondary">{t.hint}</p>}
       {onChoose ? (
-        <ul className="space-y-1.5">
+        <ul className="realm-surface realm-list-rule">
           {loaded.papers.map((paper) => (
             <PaperLine key={paper.id} look={paper.look} title={paper.title} dictionary={dictionary}>
               <SelectField

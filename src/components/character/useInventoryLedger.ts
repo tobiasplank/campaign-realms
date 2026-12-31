@@ -45,7 +45,7 @@ import { spentPictures } from '../../lib/campaign/textPictures';
 import { deleteWikiImage } from '../../lib/wiki/images';
 import type { ConditionChangeMode, RequestDecision } from '../../lib/campaign/inventoryWire';
 import { nameStateOf, type NameState } from '../../lib/campaign/nameState';
-import { characterNames } from '../../lib/campaign/characterCards';
+import { openCharacterCards, type CardSummary } from '../../lib/campaign/characterCards';
 import { fetchCampaignRecords } from '../../lib/characters/client';
 import { fetchMemberships, loadParties } from '../../lib/campaign/parties';
 import { localize } from '../../lib/srd/content';
@@ -79,6 +79,10 @@ export interface InventoryLedgerView {
   deposit: (partyId: string, coins: Purse, items: ItemChange[], reason: string) => Promise<void>;
   /** Other complete characters and the NPCs the member knows, to give to or trade with */
   partners: TradePartner[];
+  /** Picture and class or role of everyone whose card opens, by character id */
+  faces: ReadonlyMap<string, Face>;
+  /** States of a table (`distributionId`) both sides confirmed: the trade took place */
+  settled: ReadonlySet<string>;
   /** Open offers the character made or received */
   trades: OpenTrade[];
   /** What open offers of this character set aside (only the parts it gives) */
@@ -151,6 +155,9 @@ export interface OpenTrade {
   gives: TransferLine;
   reason: string;
 }
+
+/** How someone looks in a list to trade with */
+export type Face = Pick<CardSummary, 'portrait' | 'art' | 'classLabel'> & { level?: number };
 
 export interface TradePartner {
   id: string;
@@ -226,11 +233,12 @@ export function useInventoryLedger(
           .catch(() => defaultConditionSettings()),
         fetchTrades(campaignId, characterId).catch(() => ({ trades: [] as StoredTrade[], laid: { papers: [], authors: {} } as TradePapersAnswer })),
       ]);
-      const npcs = await knownNpcNames(campaignId, keys, identity).catch(() => null);
-      const npcNames = npcs ?? new Map<string, { name: string; ownSide: boolean }>();
+      const npcs = await knownNpcs(campaignId, keys, identity).catch(() => null);
+      const npcNames = npcs ?? new Map<string, KnownNpc>();
       const records = found ?? [];
-      const read = await characterNames(campaignId, records, identity).catch(() => null);
-      const names = read ?? new Map<string, string>();
+      const read = await openCharacterCards(campaignId, records, identity).catch(() => null);
+      const names = new Map([...(read ?? [])].map(([id, card]) => [id, card.name]));
+      const faces = new Map<string, Face>([...(read ?? []), ...npcNames]);
       const book = opened?.book ?? defaultCurrencyBook();
       const { entries, unreadable } = await openInventory(campaignId, response, reader === 'dm' ? { kind: 'dm', keys } : { kind: 'owner', identity });
       const mine = new Set(memberships.filter((row) => row.characterId === characterId && row.status === 'active').map((row) => row.partyId));
@@ -301,8 +309,9 @@ export function useInventoryLedger(
       const replacedAt = new Map(entries.flatMap(({ entry, change }) => (change.kind === 'replace' ? [[change.id, entry.createdAt] as const] : [])));
       if (reader === 'dm') {
         // DM roles change the holdings with their own entries; trades and gifts stay with the owner
-        return { textItems: response.textItems ?? 'dm', mayAsk: false, requestEntries: [], spent: [], changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests: [], parties: [], partners: [], trades: [], reserved: [], negotiations: [], waitingCount: 0, gifts: [], replacedAt };
+        return { textItems: response.textItems ?? 'dm', mayAsk: false, requestEntries: [], spent: [], changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests: [], parties: [], partners: [], faces, settled: new Set<string>(), trades: [], reserved: [], negotiations: [], waitingCount: 0, gifts: [], replacedAt };
       }
+      const settled = new Set(entries.flatMap(({ entry, change }) => (entry.status === 'applied' && entry.distributionId && change.offers ? [entry.distributionId] : [])));
       const gifts: GiftBooking[] = entries.flatMap(({ entry, change }) =>
         entry.characterId === characterId && change.kind === 'gift' && change.gift
           ? [{ ...change.gift, line: { coins: change.coins, items: change.items }, declined: entry.status === 'declined' || entry.checkState === 'declined' }]
@@ -314,7 +323,7 @@ export function useInventoryLedger(
         requestEntries: entries.filter(({ change }) => change.kind === 'ask' || change.kind === 'answer'),
         // An entry that can't be opened may be the one that passed a picture on
         spent: unreadable > 0 ? [] : spentPictures(entries, countingChanges(entries, characterId, book, conditions), characterId, identity.userId, Date.now()),
-        changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests, parties: ownParties, partners, trades, reserved, negotiations, waitingCount, gifts, replacedAt };
+        changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests, parties: ownParties, partners, faces, settled, trades, reserved, negotiations, waitingCount, gifts, replacedAt };
     })()
       .then((next) => active && setState(next))
       .catch((err) => console.warn('[inventory] Loading the ledger failed:', err));
@@ -563,19 +572,21 @@ export function useInventoryLedger(
   return { ...view, campaignId, characterId, actor: reader, exchange, deposit, offer, decideTrade, changeCondition, withdrawRepair, negotiate, reviseOffer, confirmTrade: confirm, cancelTrade: cancel, use, recover: reader === 'dm' ? null : recover, writeText: mayCreateFreeText(textItems, dmRole) ? writeText : null, freePictures, undo, bookGift, askItem: mayAsk && !dmRole ? askItem : null, withdrawItem, dmChange: dmRole ? recordAsDm : null, allowWearer: dmRole ? allowWearer : null, textBoardHref: dmRole ? textBoardHref : null };
 }
 
+type KnownNpc = Face & { name: string; ownSide: boolean };
+
 /**
  * The NPCs whose card the reader may open (revealed or assigned ones; DM
  * roles: all) and whether the reader acts for them as well (DM roles, the
  * member an NPC is assigned to): a trade needs someone else on the other side.
  */
-async function knownNpcNames(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<Map<string, { name: string; ownSide: boolean }>> {
+async function knownNpcs(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<Map<string, KnownNpc>> {
   const list = await fetchNpcs(campaignId);
   const isDm = list.dmIds.includes(identity.userId);
-  const names = new Map<string, { name: string; ownSide: boolean }>();
+  const names = new Map<string, KnownNpc>();
   await Promise.all(
     list.records.map(async (record) => {
       const card = await openNpcSection(record, 'card', list, keys, identity).catch(() => null);
-      if (card?.ok && card.value.name) names.set(record.id, { name: card.value.name, ownSide: isDm || record.settings.controllerId === identity.userId });
+      if (card?.ok && card.value.name) names.set(record.id, { name: card.value.name, portrait: card.value.portrait ?? null, art: card.value.art, classLabel: card.value.classLabel, ownSide: isDm || record.settings.controllerId === identity.userId });
     }),
   );
   return names;
