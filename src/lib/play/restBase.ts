@@ -22,11 +22,14 @@ export function settleRestChoices(state: CharacterPlayState, build: CharacterBui
     return restChoices[slot.id] && !(base && ((base.sheet ?? 0) > sheet || restOverride(base.picks, stored) === null));
   });
   return slots.reduce((next, swap) => {
-    const { slot, picks, stored } = swap;
+    const { slot, picks, stored, always } = swap;
     const base = restBase?.[slot.id];
     const chosen = restChoices[slot.id];
     // Something chosen is not offered now, its content may only be away: the choice stays as it is and is put together on display
-    if (chosen.some((value) => !slot.options?.includes(value))) return base ? next : setRestChoice(next, slot.id, chosen, restBaseOf(stored, sheet));
-    return setRestChoice(next, slot.id, restOverride(picks, restPicks(swap, chosen, base, sheet)), restBaseOf(stored, sheet));
+    if (chosen.some((value) => !slot.options?.includes(value) && !always.has(value))) return base ? next : setRestChoice(next, slot.id, chosen, restBaseOf(stored, sheet));
+    const own = restOverride(picks, restPicks(swap, chosen, base, sheet));
+    // Always prepared spells take no place, but count again once what prepares them goes
+    const resting = chosen.filter((value) => always.has(value) && !(base?.picks.includes(value) && !stored.includes(value)));
+    return setRestChoice(next, slot.id, own && [...resting, ...own], restBaseOf(stored, sheet));
   }, state);
 }

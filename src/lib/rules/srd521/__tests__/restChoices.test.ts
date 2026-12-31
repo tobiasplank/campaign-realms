@@ -154,6 +154,20 @@ describe('withRestChoices', () => {
       expect(swap.slot.count).toBe(6);
     });
 
+    it('keeps what a level up brought together with spells that are always prepared from then on, also without a base', () => {
+      const level3 = (picks: string[]) => makeBuild({ level: 3, class: ref('class', 'cleric'), abilities, choices: { 'class.subclass': [ref('subclass', 'life-domain')], [id]: picks } });
+      const picksOf = (sheet: string[], chosen: string[]) => resolveBuild(withRestChoices(level3(sheet), { [id]: chosen }, srd), srd).picks.get(id);
+      const news = names('healing-word', 'detect-evil-and-good');
+      // Bless by Bane at the table before the level up; Life Domain always prepares Bless and Cure Wounds
+      expect(picksOf([...four, ...news], names('bane', 'cure-wounds', 'command', 'sanctuary'))).toEqual(names('bane', 'command', 'sanctuary', 'healing-word', 'detect-evil-and-good'));
+      // Sanctuary, replaced at the table, stays away
+      expect(picksOf([...four, ...news], table)).toEqual([...names('command', 'guiding-bolt'), ...news]);
+      // A level up that brought nothing new
+      expect(picksOf(four, table)).toEqual(names('command', 'guiding-bolt'));
+      // An always prepared spell chosen at the table counts as the place it took
+      expect(picksOf([...names('command', 'sanctuary', 'guiding-bolt', 'shield-of-faith'), ...news], names('bless', 'sanctuary', 'guiding-bolt', 'shield-of-faith'))).toEqual([...names('sanctuary', 'guiding-bolt', 'shield-of-faith'), ...news]);
+    });
+
     it('starts a level up from the choices at the table', () => {
       const chosen = { [id]: table, [speciesCantripId('elven-lineage')]: [spell('fire-bolt')] };
       const bases = { [id]: { picks: four, sheet: 5 } };
