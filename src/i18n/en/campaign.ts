@@ -45,7 +45,7 @@ export const texts = {
     fromNow: "Counted from now.",
     savePlan: "Save",
     invalidPlannedEnd: "The planned end must lie in the future and at most 24 hours after the start.",
-    clock: { headHours: "{hours} h {minutes} min left", headMinutes: "{minutes} min left", playedShort: "{time} played", playedHours: "{hours} h {minutes} min", minutes: "{minutes} min", played: "Played so far", leftHours: "{hours}:{minutes} h left", leftMinutes: "{minutes} min left", over: "End reached", time: "Time of day", hours: "{hours}:{minutes} h", now: "{time}", show: "Show time played and time of day", hide: "Hide time played and time of day" },
+    clock: { headHours: "{hours} h {minutes} min left", headMinutes: "{minutes} min left", playedShort: "{time} played", playedHours: "{hours} h {minutes} min", minutes: "{minutes} min", hours: "{hours}:{minutes} h", leftHours: "{hours}:{minutes} h left", over: "End reached", now: "{time}", show: "Show time played and time of day", hide: "Hide time played and time of day" },
     barLabel: "Time left in the session",
     overdue: "Planned end reached ({time})",
     overdueToast: "The planned end of the session is reached.",

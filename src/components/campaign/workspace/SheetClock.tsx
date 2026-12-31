@@ -6,10 +6,9 @@
 import { later } from '../../base/Later';
 import type { Locale } from '../../../i18n';
 import type { RunningSession } from '../../../lib/campaign/sessionTimer';
-import SessionRoom from './SessionRoom';
 import { useRunningSession } from './useRunningSession';
 
-const SessionClock = later(() => import('./SessionClock'), { placeholder: () => <SessionRoom /> });
+const SessionClock = later(() => import('./SessionClock'));
 
 export default function SheetClock({ lang, campaignId, initial }: { lang: Locale; campaignId: string; initial: RunningSession | null }) {
   const { session } = useRunningSession(campaignId, initial);
