@@ -1,8 +1,10 @@
 /** What the windows of gifts and trades need to know about the things of the character (redesign step 19) */
+import '../../../i18n/parts/trades';
 import type { ReactNode } from 'react';
 import type { CurrencyBook } from '../../../lib/campaign/currency';
 import type { HeldItem, Holdings, TransferLine } from '../../../lib/campaign/inventory';
-import type { ItemFilter } from '../../../lib/campaign/offerPicker';
+import { isEmptyOffer, type ItemFilter } from '../../../lib/campaign/offerPicker';
+import { counted } from '../../../lib/ui/counted';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { InventoryLedgerView } from '../useInventoryLedger';
 
@@ -21,6 +23,10 @@ export interface TradeGoods {
   contentsOf: (item: HeldItem, count: number) => HeldItem[];
   lineText: (line: TransferLine) => string;
 }
+
+/** What one side gives in a line of text: its papers by number, they have no names for the other side */
+export const offerText = (goods: TradeGoods, line: TransferLine, papers: number, t: TranslationDictionary['trades'], lang: string): string =>
+  [(!isEmptyOffer(line) || papers === 0) && goods.lineText(line), papers > 0 && counted(t.papersOf, papers, lang)].filter(Boolean).join(', ');
 
 /** What every step of the window gets */
 export interface TradeStep {

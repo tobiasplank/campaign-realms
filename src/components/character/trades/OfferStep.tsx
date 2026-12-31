@@ -15,7 +15,7 @@ import type { PaperDraft } from '../../../lib/campaign/tradePapers';
 import { EMPTY_LINE } from '../../../lib/campaign/trades';
 import { formatMessage } from '../../../lib/ui/format';
 import { showFailure, showToast } from '../../../lib/ui/toast';
-import type { TradeStep } from './goods';
+import { offerText, type TradeStep } from './goods';
 import OfferPicker from './OfferPicker';
 import type { Target } from './TargetStep';
 import TradeFoot from './TradeFoot';
@@ -90,7 +90,7 @@ export default function OfferStep({ target, give, ledger, goods, dictionary, lan
       {place && mode === 'trade' && target.kind === 'npc' && <p className="text-xs text-fg-secondary">{dictionary.documents.trade.npcHint}</p>}
       {mode === 'gift' && <TextField label={t.reason} value={reason} onChange={setReason} maxLength={INVENTORY_LIMITS.reason} />}
       <TradeFoot>
-        {!isEmptyOffer(offer) && <p className="basis-full text-center text-xs text-fg-secondary">{formatMessage(t.youGive, { what: goods.lineText(offer) })}</p>}
+        {(!isEmptyOffer(offer) || papers.length > 0) && <p className="basis-full text-center text-xs text-fg-secondary">{formatMessage(t.youGive, { what: offerText(goods, offer, papers.length, t, lang) })}</p>}
         <Button variant="ghost" onClick={onBack} disabled={busy}>
           {t.back}
         </Button>

@@ -27,11 +27,10 @@ import { mayAccept } from '../../../lib/campaign/nameState';
 import { isEmptyOffer, lineKey } from '../../../lib/campaign/offerPicker';
 import type { PaperDraft, TablePaper } from '../../../lib/campaign/tradePapers';
 import { fly, FLIGHT_GAP_MS, pulse } from '../../../lib/ui/fly';
-import { counted } from '../../../lib/ui/counted';
 import { formatMessage } from '../../../lib/ui/format';
 import { reducedMotion } from '../../../lib/ui/motion';
 import { showFailure, showToast } from '../../../lib/ui/toast';
-import type { TradeStep } from './goods';
+import { offerText, type TradeStep } from './goods';
 import OfferPicker from './OfferPicker';
 import PaperLine from './PaperLine';
 import TradeFoot from './TradeFoot';
@@ -42,6 +41,12 @@ const TradePapers = later(() => import('./TradePapers'), { spinner: true });
 const CHECK_MS = 500;
 /** So many things of each side fly; more would only be a swarm */
 const FLYING = 4;
+
+/** Not scrolled away or below the buttons: only what one sees sets off */
+function inSight(thing: Element): boolean {
+  const { left, top, width, height } = thing.getBoundingClientRect();
+  return thing.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+}
 
 interface TradeTableProps extends TradeStep {
   tradeId: string;
@@ -80,7 +85,7 @@ export default function TradeTable({ tradeId, ledger, goods, dictionary, lang, o
     let active = true;
     const side = (name: string) => view.current?.querySelector(`[data-side="${name}"]`);
     const cross = (from: string, to: string) =>
-      [...(side(from)?.querySelectorAll('[data-thing]') ?? [])].slice(0, FLYING).map((thing, index) => fly(thing, side(to)?.querySelector('[data-face]') ?? null, { delay: index * FLIGHT_GAP_MS }));
+      [...(side(from)?.querySelectorAll('[data-thing]') ?? [])].filter(inSight).slice(0, FLYING).map((thing, index) => fly(thing, side(to)?.querySelector('[data-face]') ?? null, { delay: index * FLIGHT_GAP_MS }));
     const timer = window.setTimeout(() => void Promise.all([...cross('mine', 'theirs'), ...cross('theirs', 'mine')]).then(() => active && arrive.current()), CHECK_MS);
     return () => {
       active = false;
@@ -215,7 +220,7 @@ export default function TradeTable({ tradeId, ledger, goods, dictionary, lang, o
   const lacks = mine && !settled ? lackingIn(held, mine) : null;
   const lost = lacks && !isEmptyOffer(lacks) ? goods.lineText(lacks) : null;
 
-  const sideText = (line: TransferLine, laid: number) => [goods.lineText(line), laid > 0 && counted(t.papersOf, laid, lang)].filter(Boolean).join(', ');
+  const sideText = (line: TransferLine, laid: number) => offerText(goods, line, laid, t, lang);
   const ownPapers = (papers ?? myPapers).length;
 
   if (editing && !settled) {
