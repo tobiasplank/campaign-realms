@@ -437,7 +437,7 @@ body:has([data-head-picture]) .realm-wizard[data-narrow] .realm-wizard__body {
   isolation: isolate;
 }
 
-.realm-wizard-page:has(.realm-wizard) .realm-navbar {
+.realm-wizard-page:has(.realm-wizard, [data-clear-motif]) .realm-navbar {
   border-bottom: 0;
   background: none;
   box-shadow: none;
@@ -445,7 +445,7 @@ body:has([data-head-picture]) .realm-wizard[data-narrow] .realm-wizard__body {
 }
 
 /* Its ground runs out below it, as under the header of a campaign (campaign-head.css) */
-.realm-wizard-page:has(.realm-wizard) .realm-navbar::before {
+.realm-wizard-page:has(.realm-wizard, [data-clear-motif]) .realm-navbar::before {
   content: "";
   position: absolute;
   inset: 0 0 -1rem;
@@ -455,7 +455,7 @@ body:has([data-head-picture]) .realm-wizard[data-narrow] .realm-wizard__body {
   pointer-events: none;
 }
 
-.realm-wizard-page[data-upon-picture]:not([data-scrolled]):has(.realm-wizard) .realm-navbar::before {
+.realm-wizard-page[data-upon-picture]:not([data-scrolled]):has(.realm-wizard, [data-clear-motif]) .realm-navbar::before {
   opacity: 0;
 }
 

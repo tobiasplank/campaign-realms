@@ -43,6 +43,7 @@ export const texts: typeof english = {
       saveFailed: "Die Verweise der Person konnten nicht gespeichert werden.",
     },
     none: "Kein Ort gewählt",
+    nonePerson: "Keine Person gewählt",
     unknown: "Unbekannter Ort",
     unknownPerson: "Unbekannte Person",
     hidden: "Für Spieler verborgen",
