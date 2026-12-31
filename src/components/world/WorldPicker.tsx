@@ -118,7 +118,7 @@ export function WorldChoice(props: Omit<WorldPickerProps, 'label'>) {
     nodes.flatMap((node) => [row(node.node.id, node.node.payload.title, depth), ...renderTree(node.children, depth + 1)]);
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" data-choice={props.value ?? ''}>
       <SearchField label={labels.search} value={query} onChange={setQuery} placeholder={labels.searchShort} clearLabel={labels.clearSearch} hideLabel />
       {!graph ? (
         <p className="text-xs text-fg-muted">{labels.loading}</p>

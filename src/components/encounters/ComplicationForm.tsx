@@ -62,6 +62,7 @@ export default function ComplicationForm({ dictionary, lang, entry, words, dc, o
     <Dialog
       open
       title={words ? t.form.title : t.form.own}
+      unsaved={ways !== entry.ways}
       description={t.form.thisRound}
       closeLabel={dictionary.ui.close}
       onClose={onClose}

@@ -13,8 +13,14 @@ const leave = (dialog: HTMLDialogElement) => {
   if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
 };
 
-/** A sheet that can be swiped away and asks before that loses anything (`choices`: sheetInput.ts, which loads with the first sheet). Returns how to stop. */
-export function swipeAway(sheet: HTMLElement, choices: boolean, close: () => void): () => void {
+export interface SwipedSheet {
+  stop: () => void;
+  /** For other ways to leave a sheet by mistake: what asks before it closes, null where it may close at once */
+  question: () => (() => void) | null;
+}
+
+/** A sheet that can be swiped away and asks before that loses anything (`choices`: sheetInput.ts, which loads with the first sheet) */
+export function swipeAway(sheet: HTMLElement, choices: boolean, close: () => void): SwipedSheet {
   let guard: SheetGuard | null = null;
   let stopped = false;
   import('./sheetInput').then(
@@ -24,10 +30,13 @@ export function swipeAway(sheet: HTMLElement, choices: boolean, close: () => voi
     (err: unknown) => console.error('[ui] Loading the watch over a sheet failed:', err),
   );
   const stop = sheetSwipe(sheet, close, () => guard);
-  return () => {
-    stopped = true;
-    stop();
-    guard?.stop();
+  return {
+    stop: () => {
+      stopped = true;
+      stop();
+      guard?.stop();
+    },
+    question: () => (guard?.isChanged() && sheet.querySelector('.realm-sheet-grip')?.getClientRects().length ? guard.ask : null),
   };
 }
 

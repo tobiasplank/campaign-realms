@@ -191,6 +191,7 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
     <Dialog
       open
       key="first"
+      unsaved={missing.some((id) => changed.has(id))}
       title={formatMessage(handover ? t.handover.title : t.deleteTitle, { title })}
       onClose={onClose}
       closeLabel={dictionary.ui.close}

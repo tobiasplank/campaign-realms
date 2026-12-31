@@ -47,6 +47,7 @@ export default function NpcPictureDialog({
     <Dialog
       open
       title={formatMessage(t.pictureTitle, { name })}
+      unsaved={changed}
       onClose={onClose}
       closeLabel={dictionary.ui.close}
       footer={

@@ -60,7 +60,7 @@ export function FilterDialog({ count, onReset, onClose, ...filters }: FilterDial
   const { dictionary } = filters;
   const t = dictionary.contentManager;
   return (
-    <Dialog open size="sm" title={t.filterTitle} onClose={onClose} closeLabel={dictionary.ui.close}>
+    <Dialog open keepsInput size="sm" title={t.filterTitle} onClose={onClose} closeLabel={dictionary.ui.close}>
       <div className="space-y-5">
         <LibraryFilters {...filters} />
         <div className="flex flex-col items-center gap-1">

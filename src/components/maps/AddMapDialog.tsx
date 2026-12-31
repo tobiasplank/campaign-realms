@@ -111,6 +111,7 @@ export default function AddMapDialog({ lang, access, items, graph, reloadGraph, 
       open
       size="lg"
       title={t.addTitle}
+      unsaved={chosen !== null}
       description={t.addText}
       closeLabel={t.cancel}
       // While uploading only the stop button ends it

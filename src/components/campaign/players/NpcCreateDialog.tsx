@@ -94,7 +94,7 @@ export default function NpcCreateDialog({
 
   const pictureLabel = picture ? dictionary.npcPage.picture : dictionary.npcPage.pictureAdd;
   return (
-    <Dialog open title={t.createTitle} description={t.createIntro} onClose={() => !busy && onClose()} closeLabel={dictionary.ui.close}>
+    <Dialog open unsaved={picture !== null || template !== null} title={t.createTitle} description={t.createIntro} onClose={() => !busy && onClose()} closeLabel={dictionary.ui.close}>
       <form
         className="space-y-4"
         onSubmit={(event) => {

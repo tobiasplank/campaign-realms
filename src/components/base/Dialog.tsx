@@ -32,9 +32,11 @@ interface DialogProps {
   iconClassName?: string;
   /** What is entered takes effect at once or is still there next time: swiping it away asks nothing */
   keepsInput?: boolean;
+  /** Something is entered that no field shows (a picture, a list, a row that was folded): swiping it away asks. `false`: fields that went away have been stored (sheetInput.ts) */
+  unsaved?: boolean;
 }
 
-export default function Dialog({ open, title, description, onClose, closeLabel, children, footer, scene, size = 'md', icon, iconClassName = 'text-accent', keepsInput }: DialogProps) {
+export default function Dialog({ open, title, description, onClose, closeLabel, children, footer, scene, size = 'md', icon, iconClassName = 'text-accent', keepsInput, unsaved }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -57,6 +59,7 @@ export default function Dialog({ open, title, description, onClose, closeLabel, 
       ref={ref}
       className={['realm-dialog', size !== 'md' && `realm-dialog--${size}`].filter(Boolean).join(' ')}
       data-keeps-input={keepsInput || undefined}
+      data-unsaved={unsaved}
       aria-labelledby={titleId}
       onCancel={ownCancel(onClose)}
       onClick={(event) => {

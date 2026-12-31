@@ -105,7 +105,7 @@ export default function ImageCropEditor<U extends ImageUse>({ src, alt, uses, va
   const percent = (fraction: number) => `${fraction * 100}%`;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" data-choice={JSON.stringify(value)}>
       {uses.length > 1 && (
         <SegmentedControl<U> label={labels.cropUse} options={uses.map((entry) => ({ value: entry, label: labels.uses[entry] }))} value={use} onChange={setUse} />
       )}

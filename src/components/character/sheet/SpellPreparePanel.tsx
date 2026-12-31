@@ -116,6 +116,7 @@ export default function SpellPreparePanel({ slots, active, onActive, onPrepare, 
     <Dialog
       open
       title={t.panelTitle}
+      keepsInput
       onClose={onClose}
       closeLabel={dictionary.ui.close}
       footer={

@@ -43,6 +43,7 @@ class FakeSheet extends FakeElement {
   offsetHeight = 700;
   style = { setProperty: () => {}, removeProperty: () => {} } as unknown as CSSStyleDeclaration;
   querySelectorAll(selector: string): FakeElement[] {
+    for (const field of this.fields) field.parentElement ??= this;
     return this.fields.filter((field) => field.isConnected && field.matches(selector));
   }
   querySelector(selector: string): FakeElement | null {
@@ -72,17 +73,13 @@ const enter = (sheet: FakeSheet, change: () => void) => {
 };
 
 describe('what was entered in a sheet', () => {
-  it('is text that differs from what stood there, and nothing once it is back or saved', () => {
+  it('is text that differs from what stood there, and nothing once it is back', () => {
     const field = text('Before');
     const { sheet, input } = watch([field]);
     expect(input.isChanged()).toBe(false);
     enter(sheet, () => (field.value = 'Before and after'));
     expect(input.isChanged()).toBe(true);
     enter(sheet, () => (field.value = 'Before'));
-    expect(input.isChanged()).toBe(false);
-    enter(sheet, () => (field.value = 'More'));
-    // The form is gone: it was sent
-    field.isConnected = false;
     expect(input.isChanged()).toBe(false);
   });
 
@@ -108,6 +105,61 @@ describe('what was entered in a sheet', () => {
     enter(sheet, () => (list.textContent = 'One'));
     enter(sheet, () => (segment.attributes['aria-checked'] = 'true'));
     expect(input.isChanged()).toBe(true);
+  });
+
+  it('stays entered when its field goes away, unless the window says that it was stored', () => {
+    const run = (names: string[], choices = true) => {
+      const field = text('12');
+      const { sheet, input } = watch([field, main()], { choices, names });
+      enter(sheet, () => (field.value = '7'));
+      field.isConnected = false;
+      return input.isChanged();
+    };
+    expect(run(['dialog'])).toBe(true);
+    expect(run(['dialog', '[data-unsaved="false"]'])).toBe(false);
+    // Panels beside a page store such fields themselves
+    expect(run(['aside'], false)).toBe(false);
+    const list = new FakeElement(['button[role="combobox"]'], { textContent: 'One' });
+    const chosen = watch([list, main()]);
+    enter(chosen.sheet, () => (list.textContent = 'Two'));
+    list.isConnected = false;
+    expect(chosen.input.isChanged()).toBe(false);
+    const untouched = text('12');
+    const { sheet, input } = watch([untouched]);
+    enter(sheet, () => {});
+    untouched.isConnected = false;
+    expect(input.isChanged()).toBe(false);
+  });
+
+  it('is also what only the window knows of, on itself or on a part of it', () => {
+    expect(watch([], { names: ['dialog', '[data-unsaved="true"]'] }).input.isChanged()).toBe(true);
+    const part = new FakeElement(['[data-unsaved="true"]']);
+    const { input } = watch([part]);
+    expect(input.isChanged()).toBe(true);
+    part.isConnected = false;
+    expect(input.isChanged()).toBe(false);
+  });
+
+  it('counts the number of a stepper and the value of a control without a field', () => {
+    const count = new FakeElement(['[role="group"] > output'], { textContent: '1' });
+    const list = new FakeElement(['[data-choice]'], { attributes: { 'data-choice': '' } });
+    for (const [field, change] of [
+      [count, () => (count.textContent = '2')],
+      [list, () => (list.attributes['data-choice'] = 'a,b')],
+    ] as const) {
+      const { sheet, input } = watch([field, main()]);
+      enter(sheet, change);
+      expect(input.isChanged()).toBe(true);
+    }
+  });
+
+  it('leaves the fields of a window over it to that window', () => {
+    const over = new FakeElement(['dialog']);
+    const field = text();
+    field.parentElement = over;
+    const { sheet, input } = watch([field]);
+    enter(sheet, () => (field.value = 'x'));
+    expect(input.isChanged()).toBe(false);
   });
 
   it('asks nothing where it is kept, or after the dialog closed', () => {

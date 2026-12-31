@@ -168,6 +168,7 @@ export default function ParticipantBoard({ dictionary, options, participants, on
         <Dialog
           open
           title={formatMessage(w.addTo, { name: adding.name })}
+          keepsInput
           onClose={() => setAdding(null)}
           closeLabel={dictionary.ui.close}
           footer={
