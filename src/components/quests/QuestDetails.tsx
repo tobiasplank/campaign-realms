@@ -21,6 +21,9 @@ import { WorldLink } from '../world/WorldLink';
 import DeadlineOffer from './DeadlineOffer';
 import QuestAcceptance from './QuestAcceptance';
 import { CharacterFace, cycle, useQuestFacts, type DetailsProps } from './questFacts';
+import { ownCount } from './questHolders';
+import { itemLine } from './questItemLine';
+import { useQuestHoldings } from './useQuestHoldings';
 import { STATUS_ICONS } from './statusIcons';
 import { useQuestImage } from './QuestPaper';
 import '../../i18n/parts/campaign';
@@ -43,6 +46,7 @@ import {
   type QuestObjective,
   categoryOfOne,
 } from '../../lib/quests/quest';
+import { countQuestItem } from '../../lib/quests/questItems';
 
 const OBJECTIVE_ICONS: Record<QuestObjective['state'], IconName> = { open: 'circle', done: 'check', failed: 'ban' };
 
@@ -79,10 +83,16 @@ export default function QuestDetails(props: DetailsProps) {
   const { nameOfParty, nameOfCharacter, hidden, left, stageLabel, involvedName, audience, unnamed, released, kind, due, paid, veilScope, origin, rewardLines } = useQuestFacts(props);
 
   const e = t.ending;
+  const hiddenGoals = new Set(hidden.map(({ id }) => id));
   const picture = payload.image ? <Picture image={payload.image} /> : null;
   // Every answer changes the quest, so the open question goes with the stored state it asked about
   useEffect(() => setAsk(null), [payload.status, payload.endNote]);
+  const { holdings } = useQuestHoldings(props.reader, quest.items.length > 0 && !ending);
   const start = (next: Ask) => {
+    if (next.kind === 'end' && quest.items.length > 0) {
+      props.onAskEnd(next.ending);
+      return;
+    }
     setNote(next.kind === 'note' ? (payload.endNote ?? '') : '');
     setAsk(next);
   };
@@ -322,6 +332,27 @@ export default function QuestDetails(props: DetailsProps) {
                   </li>
                 ))}
             </ul>
+          </Section>
+        )}
+
+        {quest.items.length > 0 && (
+          <Section title={t.items.title}>
+            <ul className="space-y-1 text-sm text-fg">
+              {quest.items.map((entry) => {
+                const count = holdings && countQuestItem(entry, holdings.holders);
+                const amount = count ? (entry.need === null ? String(count.total) : formatMessage(t.items.countOf, { count: count.total, need: entry.need })) : entry.need;
+                return (
+                  <li key={entry.id}>
+                    <span className="flex justify-between gap-3">
+                      <span>{context.itemLabel(entry.ref)}</span>
+                      <span className="shrink-0">{amount}</span>
+                    </span>
+                    <span className="block text-2xs text-fg-muted">{isDm ? itemLine(entry, { hidden: hiddenGoals }, quest.stored.items, context, t.items) : count ? ownCount(count.held, t.items) : t.items.uses[entry.use]}</span>
+                  </li>
+                );
+              })}
+            </ul>
+            {!isDm && holdings && <p className="text-2xs text-fg-muted">{t.items.counted}</p>}
           </Section>
         )}
 

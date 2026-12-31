@@ -4,13 +4,14 @@
  * which opens as everywhere. DM roles pay out, reveal, change and end it
  * here; how it ends is asked in a view of its own.
  */
-import { useEffect, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
 import Button from '../base/Button';
 import ChoiceRows from '../base/ChoiceRows';
 import { useConfirmation } from '../base/ConfirmBar';
 import HeadPicture from '../base/HeadPicture';
 import Icon, { type IconName } from '../base/Icon';
+import { LoadingNote } from '../base/Placeholder';
 import PictureRow from '../base/PictureRow';
 import TextField from '../base/TextField';
 import { useUnsaved } from '../base/useUnsaved';
@@ -22,8 +23,11 @@ import { useWorldPicture, type Articles } from '../world/WorldPicture';
 import { formatPurse } from '../campaign/currency/labels';
 import DeadlineOffer from './DeadlineOffer';
 import QuestAcceptance from './QuestAcceptance';
+import QuestItems from './QuestItems';
+import QuestItemsEnd, { handedItems, type ItemChoices } from './QuestItemsEnd';
 import QuestPaperView, { type PaperContent, type PaperLabels } from './QuestPaper';
 import { CharacterFace, cycle, useQuestFacts, type DetailsProps } from './questFacts';
+import { useQuestHoldings } from './useQuestHoldings';
 import { useArticles, usePicturedPlace } from './questPictures';
 import '../../i18n/parts/base';
 import '../../i18n/parts/campaign';
@@ -35,6 +39,7 @@ import { AREA_PICTURES } from '../../lib/campaign/modules';
 import { formatGameDate } from '../../lib/calendar';
 import type { Identity } from '../../lib/crypto/identity';
 import { MAIN_CATEGORY, categoryOfOne, QUEST_ENDINGS, QUEST_LIMITS, deadlinePassed, hasReward, questEnding, shownStatus, type QuestEnding, type QuestObjective } from '../../lib/quests/quest';
+import { readyObjectives } from '../../lib/quests/questItems';
 import { formatMessage } from '../../lib/ui/format';
 import { parseWorldRef, type WorldNode } from '../../lib/world';
 import '../../styles/campaign.css';
@@ -46,6 +51,8 @@ interface QuestPageProps extends DetailsProps {
   paperLabels: PaperLabels;
   onOpenPaper: () => void;
   onBack: () => void;
+  /** Opens with the question how it ends */
+  endingAs: QuestEnding | null;
   /** Set while a view of its own lies on the page: closes that and says whether it is still open */
   inner: RefObject<(() => boolean) | null>;
 }
@@ -71,11 +78,15 @@ export default function QuestPage(props: QuestPageProps) {
   const ending = questEnding(payload.status);
   const articles = useArticles(props.campaignId, context.keys, props.identity, props.codexHref !== null);
   const place = usePicturedPlace(payload, props.graph, articles);
-  const [endingAs, setEndingAs] = useState<QuestEnding | null>(null);
+  const [endingAs, setEndingAs] = useState<QuestEnding | null>(props.endingAs);
+  const [choices, setChoices] = useState<ItemChoices>({});
+  const itemState = useQuestHoldings(props.reader, quest.items.length > 0 && !ending);
+  const { holdings } = itemState;
   const [note, setNote] = useState<string | null>(null);
   const openEnding = (as: QuestEnding | null) => {
     setEndingAs(as);
     setNote(null);
+    setChoices({});
   };
   const unsaved = useUnsaved(endingAs === null ? null : ENDING_FORM, () => openEnding(null), dictionary.ui.close);
   // The browser's back button leads from here to the quest, not past it
@@ -88,7 +99,11 @@ export default function QuestPage(props: QuestPageProps) {
   });
   const confirmation = useConfirmation(t.form.cancel);
   // An answer changes the quest, so the open question goes with the state it asked about
+  const asked = useRef(`${payload.status} ${payload.endNote}`);
   useEffect(() => {
+    const state = `${payload.status} ${payload.endNote}`;
+    if (asked.current === state) return;
+    asked.current = state;
     setEndingAs(null);
     setNote(null);
   }, [payload.status, payload.endNote]);
@@ -101,6 +116,8 @@ export default function QuestPage(props: QuestPageProps) {
 
   if (endingAs) {
     const pays = endingAs === 'completed' && props.canDistribute && hasReward(payload.reward) && !paid.has('final');
+    const counting = quest.items.length > 0 && !holdings && !itemState.failed;
+    const end = (withoutReward: boolean) => props.onEnd(endingAs, note ?? '', { withoutReward, handed: handedItems(quest.items, choices, endingAs, holdings) });
     return (
       <div className="space-y-6" data-own-head>
         {painting}
@@ -114,12 +131,15 @@ export default function QuestPage(props: QuestPageProps) {
           <div {...unsaved.watch}>
             <TextField label={e.note} value={note ?? ''} onChange={setNote} rows={2} maxLength={QUEST_LIMITS.endNote} hint={e.noteHint} />
           </div>
+          {holdings && <QuestItemsEnd {...props} ending={endingAs} holdings={holdings} choices={choices} onChoose={setChoices} />}
+          {counting && <LoadingNote>{t.items.counting}</LoadingNote>}
+          {itemState.failed && <p className="text-fg-secondary">{t.items.end.uncounted}</p>}
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            <Button variant="primary" onClick={() => props.onEnd(endingAs, note ?? '')} busy={busy} className="max-sm:w-full">
+            <Button variant="primary" onClick={() => end(false)} busy={busy} disabled={counting} className="max-sm:w-full">
               {pays ? p.completeAndReward : e.actions[endingAs]}
             </Button>
             {pays && (
-              <Button variant="ghost" onClick={() => props.onEnd('completed', note ?? '', true)} disabled={busy} className="max-sm:w-full">
+              <Button variant="ghost" onClick={() => end(true)} disabled={busy || counting} className="max-sm:w-full">
                 {p.completeWithoutReward}
               </Button>
             )}
@@ -130,6 +150,7 @@ export default function QuestPage(props: QuestPageProps) {
     );
   }
 
+  const ready = new Set(isDm && !ending && holdings ? readyObjectives(payload.objectives, quest.items, holdings.holders) : []);
   const setGoal = (objective: QuestObjective) => props.onPatch({ payload: { objectives: payload.objectives.map((entry) => (entry.id === objective.id ? cycle(entry) : entry)) } });
   const payOut = (part: string) => {
     const owed = due.filter((entry) => entry.part === part);
@@ -308,7 +329,13 @@ export default function QuestPage(props: QuestPageProps) {
                             {isDm && paid.has(objective.id) ? `, ${t.handedOut}` : ''}
                           </span>
                         )}
+                        {ready.has(objective.id) && <span className="realm-picture-rows__detail">{t.items.ready}</span>}
                       </span>
+                      {ready.has(objective.id) && (
+                        <Button variant="ghost" size="sm" aria-label={formatMessage(t.items.doneOf, { goal: objective.text })} disabled={busy} onClick={() => setGoal(objective)}>
+                          {t.items.done}
+                        </Button>
+                      )}
                       {payOut(objective.id)}
                     </li>
                   );
@@ -335,6 +362,7 @@ export default function QuestPage(props: QuestPageProps) {
         </div>
 
         <div className="space-y-6">
+          {(quest.items.length > 0 || (isDm && !ending)) && <QuestItems {...props} holdings={itemState} />}
           {(pays.length > 0 || ownAdvance) && (
             <section>
               <h2 className="realm-section-title">{t.reward}</h2>

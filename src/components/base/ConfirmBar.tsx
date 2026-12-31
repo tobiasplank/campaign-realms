@@ -10,19 +10,21 @@ export interface Confirmation {
   key: string;
   text: string;
   label: string;
+  /** `warning`: nothing is lost for good, so the answer isn't red (default `danger`) */
+  tone?: 'danger' | 'warning';
   run: () => Promise<void>;
 }
 
 export default function ConfirmBar({ confirm, onClose, cancel }: { confirm: Confirmation; onClose: () => void; cancel: string }) {
   return (
-    <div className="realm-alert w-full flex-wrap items-center justify-between" data-tone="danger" role="alertdialog" aria-label={confirm.text}>
+    <div className="realm-alert w-full flex-wrap items-center justify-between" data-tone={confirm.tone ?? 'danger'} role="alertdialog" aria-label={confirm.text}>
       <p className="text-sm text-fg">{confirm.text}</p>
       <div className="flex gap-2">
         <Button variant="ghost" size="sm" onClick={onClose}>
           {cancel}
         </Button>
         <Button
-          variant="danger"
+          variant={confirm.tone === 'warning' ? 'secondary' : 'danger'}
           size="sm"
           onClick={() => {
             onClose();

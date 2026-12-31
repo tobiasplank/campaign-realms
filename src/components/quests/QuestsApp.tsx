@@ -30,6 +30,7 @@ import { createRulesLabels } from '../character/labels';
 import type { QuestDraft } from './QuestEditor';
 import { SealedText } from './VeiledQuest';
 import type { DetailsProps } from './questFacts';
+import type { HoldingsReader } from './useQuestHoldings';
 import PaperDialog from '../paper/LaterPaperDialog';
 import QuestHome, { BoardPage, type HomeBoard } from './QuestHome';
 import { NEW_BOARD, boardDraftOf, boardPlaceLabel, type BoardDraft } from './boardDraft';
@@ -58,10 +59,12 @@ import { uuidV7 } from '../../lib/crypto/campaignContent';
 import { activeStages, type ConditionStage } from '../../lib/items/conditions';
 import { loadConditionSettings } from '../../lib/items/conditionStore';
 import { storeLootPrefill } from '../../lib/items/lootPrefill';
-import { createRulesContent, type ContentSource } from '../../lib/rules/srd521/content';
+import { createRulesContent, type ContentSource, type RulesContent } from '../../lib/rules/srd521/content';
 import { localize } from '../../lib/srd/content';
 import type { GameDate } from '../../lib/calendar';
 import { worldPath } from '../../lib/world';
+import type { VisibilityOf } from '../../lib/world/links';
+import type { HandOverLine, QuestItemEntry } from '../../lib/quests/questItems';
 import { boardPlaceOf, boardQuestPlace, questBoardOf } from '../../lib/quests/board';
 import { placeKeys } from '../../lib/quests/placeKeys';
 import type { QuestNames } from '../../lib/quests/search';
@@ -69,6 +72,8 @@ import { EMPTY_WHEREABOUTS, placeOfCharacter } from '../../lib/world/whereabouts
 import { deleteBoard, loadPlaces, type OpenBoard, type Places } from '../../lib/quests/places';
 import type { OpenShop } from '../../lib/shops';
 import { useRealtime } from '../../lib/realtime/useRealtime';
+import { INVENTORY_LIMITS } from '../../lib/campaign/inventory';
+import { clip } from '../../lib/validate';
 import { formatMessage } from '../../lib/ui/format';
 import { showFailure, showToast } from '../../lib/ui/toast';
 import '../../styles/campaign.css';
@@ -155,6 +160,10 @@ export interface QuestContext {
   /** `disabled`: only a reward that has it already keeps it */
   items: { ref: string; label: string; disabled?: true }[];
   itemLabel: (ref: string) => string;
+  /** The rules and the campaign's own, for the pictures of items */
+  content: RulesContent;
+  /** Who knows an item of the campaign, by its id */
+  itemVisibility: VisibilityOf;
   stages: readonly ConditionStage[];
   book: CurrencyBook;
 }
@@ -217,6 +226,8 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   const [onPaper, setOnPaper] = useState(false);
   const [selected, setSelected] = useState<string | null>(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('quest')));
   const [editing, setEditing] = useState<{ quest: OpenQuest | null } | null>(null);
+  /** The paper asked how its quest ends: its page goes on with that */
+  const [askedEnd, setAskedEnd] = useState<{ questId: string; ending: QuestEnding; time: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [managing, setManaging] = useState(false);
   const [allPassed, setAllPassed] = useState(false);
@@ -267,6 +278,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
       const content = createRulesContent(
         campaign ? characterContentSources(props.sources, campaign.library.ruleset.manifest, campaign.library.entries, campaign.revisions, { characterId: null, partyIds: [] }) : props.sources,
       );
+      const visibilities = new Map(campaign?.library.entries.map((entry) => [entry.id, entry.visibility]));
       const labels = createRulesLabels(dictionary, props.lang, content);
       const items = content
         .all('item')
@@ -280,6 +292,8 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         memberships: own?.memberships ?? [],
         items,
         itemLabel: (ref) => labels.entry('item', ref),
+        content,
+        itemVisibility: (id) => visibilities.get(id),
         stages: activeStages(conditions),
         book: currencies?.book ?? defaultCurrencyBook(),
       });
@@ -340,6 +354,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     },
     [settings, t],
   );
+  const reader = useMemo<HoldingsReader>(() => ({ campaignId: props.campaignId, identity, isDm, records: props.records }), [props.campaignId, identity, isDm, props.records]);
   const ownCharacters = useMemo(() => (context ? context.characters.filter((character) => props.records.some((record) => record.id === character.id && record.owner.id === props.userId)) : []), [context, props.records, props.userId]);
   useEffect(() => {
     setSeen(storedIds(SEEN_KEY(props.campaignId)));
@@ -360,6 +375,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
 
   const select = (id: string | null) => {
     setSelected(id);
+    setAskedEnd(null);
     setOnPaper(false);
     if (id && seen && !seen.has(id)) {
       const next = new Set(seen);
@@ -434,7 +450,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         payload.place = previous.payload.place;
       }
       const id = await saveQuest(
-        { campaignId: props.campaignId, id: previous?.id ?? uuidV7(), payload, visibility: draft.visibility, notes: draft.notes, hiddenObjectives: draft.hiddenObjectives, previous, fragments: draft.fragments },
+        { campaignId: props.campaignId, id: previous?.id ?? uuidV7(), payload, visibility: draft.visibility, notes: draft.notes, hiddenObjectives: draft.hiddenObjectives, items: draft.items, previous, fragments: draft.fragments },
         recipients,
         context.keys,
         identity,
@@ -454,7 +470,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   /** Quick changes from the details (status, objective states, reveal) */
   const patch = async (
     quest: OpenQuest,
-    change: { payload?: Partial<QuestPayload>; hiddenObjectives?: QuestObjective[]; paid?: PaidPart[]; visibility?: QuestVisibility; ignoredDeadline?: GameDate },
+    change: { payload?: Partial<QuestPayload>; hiddenObjectives?: QuestObjective[]; items?: QuestItemEntry[]; paid?: PaidPart[]; visibility?: QuestVisibility; ignoredDeadline?: GameDate },
   ): Promise<boolean> => {
     if (!context || !recipients) return false;
     setBusy(true);
@@ -468,6 +484,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
           notes: quest.secret?.payload.notes ?? '',
           hiddenObjectives: change.hiddenObjectives ?? quest.secret?.payload.objectives ?? [],
           previous: quest,
+          ...(change.items ? { items: change.items } : {}),
           fragments: storedFragments(quest),
           ...(change.paid ? { paid: change.paid } : {}),
           ...(change.ignoredDeadline ? { ignoredDeadline: change.ignoredDeadline } : {}),
@@ -497,7 +514,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
    * out (and the status set) only when the distribution is confirmed. Without
    * anything to distribute they are marked at once.
    */
-  const handOut = async (quest: OpenQuest, parts: { part: PaidPart; reward: QuestReward }[], ended?: { status: QuestEnding; endNote?: string }) => {
+  const handOut = async (quest: OpenQuest, parts: { part: PaidPart; reward: QuestReward }[], ended?: { status: QuestEnding; endNote?: string }, handed: readonly QuestItemEntry[] = []) => {
     if (!context) return;
     const memberships = recipients?.memberships ?? context.memberships;
     const characters = rewardCharacters(quest.payload, memberships);
@@ -507,11 +524,11 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     );
     if (!props.distributeHref || !hasReward(total)) {
       const paid = [...new Set([...(quest.secret?.payload.paid ?? []), ...parts.map((entry) => entry.part)])];
-      await patch(quest, { paid, ...(ended ? { payload: ended } : {}) });
+      if (await patch(quest, { paid, ...(ended ? { payload: ended } : {}) })) await takeItems(quest, handed);
       return;
     }
     storeLootPrefill(props.campaignId, {
-      booking: { kind: 'quest', questId: quest.id, parts: parts.map((entry) => entry.part), ...ended },
+      booking: { kind: 'quest', questId: quest.id, parts: parts.map((entry) => entry.part), ...ended, ...(handed.length > 0 ? { handOver: handOverLines(quest, handed) } : {}) },
       v: 1,
       title: formatMessage(t.rewardReason, { title: quest.payload.title }),
       characters,
@@ -575,15 +592,36 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     }
   };
 
+  /** What the ledger says about an item names the quest only where everyone who reads the ledger may know both */
+  const handOverLines = (quest: OpenQuest, handed: readonly QuestItemEntry[]): HandOverLine[] =>
+    handed.map(({ id, ref, need }) => {
+      const known = quest.visibility === 'party' && quest.stored.items?.some((line) => line.id === id);
+      return { ref, need: need ?? 1, reason: clip(known ? formatMessage(t.items.end.reason, { quest: quest.payload.title }) : t.items.end.reasonPlain, INVENTORY_LIMITS.reason) };
+    });
+
+  /** After the end is stored, so nobody loses anything for a quest that still runs */
+  const takeItems = async (quest: OpenQuest, handed: readonly QuestItemEntry[]) => {
+    if (handed.length === 0) return;
+    setBusy(true);
+    try {
+      await (await import('../../lib/quests/questHoldings')).handOverItems(reader, handOverLines(quest, handed));
+    } catch (err) {
+      console.error('[quests] Handing the items over failed:', err);
+      showToast(t.items.end.kept, 'warning');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   /** Ends a quest; a completed one hands out the final reward, unless it was paid before it was reopened or the DM ends it without */
-  const end = async (quest: OpenQuest, status: QuestEnding, sentence: string, withoutReward = false) => {
+  const end = async (quest: OpenQuest, status: QuestEnding, sentence: string, { withoutReward = false, handed = [] }: { withoutReward?: boolean; handed?: QuestItemEntry[] } = {}) => {
     const endNote = sentence.trim() || undefined;
     if (status !== 'completed' || withoutReward) {
-      await patch(quest, { payload: { status, endNote } });
+      if (await patch(quest, { payload: { status, endNote } })) await takeItems(quest, handed);
       return;
     }
     const paid = new Set(quest.secret?.payload.paid ?? []);
-    await handOut(quest, paid.has('final') ? [] : [{ part: 'final', reward: quest.payload.reward }], { status, endNote });
+    await handOut(quest, paid.has('final') ? [] : [{ part: 'final', reward: quest.payload.reward }], { status, endNote }, handed);
   };
 
   const reopen = async (quest: OpenQuest) => {
@@ -769,7 +807,19 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     onEdit: () => setEditing({ quest: quest }),
     onRemoveAi: () => patch(quest, { payload: { ai: false } }),
     onPatch: (change) => void patch(quest, change),
-    onEnd: (ending, note, withoutReward) => void end(quest, ending, note, withoutReward),
+    onEnd: (ending, note, options) => void end(quest, ending, note, options),
+    onAskEnd: (ending) => {
+      setRoute({ view: 'list', board: null });
+      setQuery('');
+      setOnPaper(false);
+      setAskedEnd((before) => ({ questId: quest.id, ending, time: (before?.time ?? 0) + 1 }));
+      const url = new URL(window.location.href);
+      url.searchParams.set('view', 'list');
+      url.searchParams.delete('board');
+      window.history.replaceState(window.history.state, '', url);
+    },
+    reader,
+    shopName: (id) => shops?.find((shop) => shop.id === id)?.payload.name ?? null,
     onReopen: () => void reopen(quest),
     onExtend: (deadline) => void extend(quest, deadline),
     onIgnoreDeadline: () => void ignoreDeadline(quest),
@@ -979,7 +1029,8 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     <MentionProvider value={mentions}>
       {page ? (
         <QuestPage
-          key={page.quest.id}
+          key={`${page.quest.id} ${askedEnd?.time ?? 0}`}
+          endingAs={askedEnd?.questId === page.quest.id ? askedEnd.ending : null}
           {...detailsOf(page.quest)}
           campaignId={props.campaignId}
           identity={identity}

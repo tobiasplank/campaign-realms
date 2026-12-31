@@ -19,7 +19,7 @@ import type { OpenShop } from '../../lib/shops';
 import type { WorldGraph } from '../../lib/world';
 import { formatMessage } from '../../lib/ui/format';
 import ShopCart, { Trader, styles } from './ShopCart';
-import ShopGoods from './ShopGoods';
+import ShopGoods, { type QuestMarks } from './ShopGoods';
 import ShopHead from './ShopHead';
 import ShopList from './ShopList';
 import { merchantName, priceLabel, type ShopContext, type ShopRoom } from './context';
@@ -56,6 +56,8 @@ export interface ShopViewProps {
 }
 
 interface PlayerShopsProps extends ShopViewProps {
+  /** See ShopGoods */
+  loadMarks: (() => Promise<QuestMarks>) | null;
   userId: string;
   ownRecords: CharacterRecord[];
   sources: ContentSource[];
@@ -141,7 +143,7 @@ export default function PlayerShops(props: PlayerShopsProps) {
     </>
   );
   const search = hasWareSearch(shop) && <WareSearch ware={props.ware} onWare={props.onWare} dictionary={dictionary} className={isBeside ? 'w-64' : undefined} />;
-  const goods = <ShopGoods key={shop.id} shop={shop} customer={customer} context={context} dictionary={dictionary} lang={lang} query={props.ware} merchant={merchant} search={isBeside ? undefined : search} onRead={props.onRead} reading={props.reading} />;
+  const goods = <ShopGoods key={shop.id} shop={shop} customer={customer} context={context} dictionary={dictionary} lang={lang} query={props.ware} merchant={merchant} search={isBeside ? undefined : search} onRead={props.onRead} loadMarks={props.loadMarks} reading={props.reading} />;
   return (
     <div className="space-y-6">
       <ShopHead title={props.title} line={props.line} back={room === 'three' ? undefined : { label: t.title, onBack: () => props.onOpen(null) }}>

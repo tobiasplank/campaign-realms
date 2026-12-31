@@ -71,6 +71,7 @@ import {
   type QuestStatus,
   categoryOfOne,
 } from '../../lib/quests/quest';
+import type { QuestItemEntry } from '../../lib/quests/questItems';
 import { questShare, releaseShare, type OpenQuest, type QuestRecipients, type QuestVisibility } from '../../lib/quests';
 
 export interface QuestDraft {
@@ -78,6 +79,7 @@ export interface QuestDraft {
   visibility: QuestVisibility;
   notes: string;
   hiddenObjectives: QuestObjective[];
+  items: QuestItemEntry[];
   fragments: FragmentDraft[];
 }
 
@@ -119,6 +121,7 @@ interface InvolvedRow {
 
 // Loaded when it opens
 const BoardDialog = later(() => import('./BoardDialog'));
+const QuestItemsField = later(() => import('./QuestItemsField'), { spinner: true });
 
 const STEPS = ['task', 'goals', 'paper'] as const;
 type Step = (typeof STEPS)[number];
@@ -175,6 +178,7 @@ export default function QuestEditor(props: QuestEditorProps) {
     ...(start?.objectives ?? []).map((objective) => ({ ...objective, hidden: false, reward: objective.reward ? rewardState(objective.reward) : null })),
     ...(quest?.secret?.payload.objectives ?? []).map((objective) => ({ ...objective, hidden: true, reward: objective.reward ? rewardState(objective.reward) : null })),
   ]);
+  const [items, setItems] = useState<QuestItemEntry[]>(() => [...(quest?.items ?? [])]);
   // What the list holds when a removal is undone, and every goal in its order, also those removed
   const goals = useRef(objectives);
   const goalOrder = useRef<string[]>([]);
@@ -295,6 +299,7 @@ export default function QuestEditor(props: QuestEditorProps) {
       visibility,
       notes,
       hiddenObjectives: cleanObjectives.filter((objective) => objective.hidden).map(({ hidden: _hidden, ...objective }) => objective),
+      items,
       fragments: passages.drafts,
     });
   };
@@ -433,6 +438,18 @@ export default function QuestEditor(props: QuestEditorProps) {
               {f.addObjective}
             </Button>
           )}
+        </Section>
+
+        <Section title={t.items.title} hint={t.items.form.hint}>
+          <QuestItemsField
+            value={items}
+            onChange={setItems}
+            context={context}
+            dictionary={dictionary}
+            options={itemOptions}
+            goals={objectives.filter(({ text }) => text.trim()).map(({ id, text, hidden }) => ({ id, text: text.trim(), hidden }))}
+            stored={quest?.stored.items}
+          />
         </Section>
 
         <Section title={t.reward} hint={f.rewardHint}>
