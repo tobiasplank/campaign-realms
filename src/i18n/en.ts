@@ -32,6 +32,7 @@ import { texts as levelUpMoment } from './en/levelUpMoment';
 import { texts as rest } from './en/rest';
 import { texts as restChoices } from './en/restChoices';
 import { texts as rests } from './en/rests';
+import { texts as questMarks } from './en/questMarks';
 import { texts as wearers } from './en/wearers';
 import { texts as handover } from './en/handover';
 import { texts as supplies } from './en/supplies';
@@ -108,6 +109,7 @@ export const en = {
   ...rest,
   ...restChoices,
   ...rests,
+  ...questMarks,
   ...wearers,
   ...handover,
   ...supplies,

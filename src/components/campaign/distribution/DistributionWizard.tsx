@@ -100,7 +100,7 @@ import { activeStages, stageName, type ConditionSettings, type ConditionStage } 
 import { loadConditionSettings } from '../../../lib/items/conditionStore';
 import { defaultConditionOf } from '../../../lib/items/carried';
 import { lootCondition, matchGear, mergeLoot } from '../../../lib/items/loot';
-import { sourceToBook, type LootPrefill } from '../../../lib/items/lootPrefill';
+import { ItemsKeptError, sourceToBook, type LootPrefill } from '../../../lib/items/lootPrefill';
 import type { NpcHoldings } from '../../../lib/items/npcLoot';
 import { takeLootPrefill } from '../../../lib/items/lootPrefillRead';
 import { trinketOf } from '../../../lib/encounters/trinkets';
@@ -1326,11 +1326,11 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         try {
           // Only loot needs the writers of quests and shops
           const { bookLoot } = await import('../../../lib/items/lootBooking');
-          const moved = await bookLoot(campaignId, source, leaving, keys, identity);
+          const moved = await bookLoot(campaignId, source, leaving, keys, identity, props.records);
           if (moved && moved.given.length < leaving.length) queueToast(formatMessage(moved.unsure.length > 0 ? t.papers.unsure : moved.left.length > 0 ? t.papers.left : t.papers.gone, { given: moved.given.length, total: leaving.length }), 'warning');
         } catch (err) {
           console.error('[distribution] Booking the source failed:', err);
-          queueToast(source.kind === 'quest' ? t.bookingQuestFailed : t.bookingShopFailed, 'warning');
+          queueToast(err instanceof ItemsKeptError ? t.questItemsKept : source.kind === 'quest' ? t.bookingQuestFailed : t.bookingShopFailed, 'warning');
         }
       }
       if (xpChanged) queueToast(t.xpStored, 'warning');

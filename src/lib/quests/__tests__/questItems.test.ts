@@ -1,6 +1,6 @@
 /** Items of a quest: strict lines, what players may know, and counting (questItems.ts) */
 import { describe, expect, it } from 'vitest';
-import { countQuestItem, handOver, hiddenBecause, marksOf, mergeQuestItems, newQuestItem, parseQuestItems, parseQuestNeeds, parseSecretQuestItems, questMarks, readyObjectives, splitQuestItems, suggestsHandOver, type QuestItem, type QuestItemEntry } from '../questItems';
+import { countQuestItem, handOver, hiddenBecause, marksOf, mergeQuestItems, newQuestItem, parseQuestItems, parseQuestNeeds, parseSecretQuestItems, questMarks, readyObjectives, splitQuestItems, suggestsHandOver, warningOf, type QuestItem, type QuestItemEntry } from '../questItems';
 
 const id = (n: number) => `01900000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const [CROWN, TEETH] = [1, 2].map(id);
@@ -22,7 +22,7 @@ describe('lines of a quest', () => {
     for (const bad of [null, [], { x: 1 }, { [id(10)]: 0 }, { [id(10)]: '3' }]) expect(parseQuestNeeds(bad)).toBeNull();
   });
 
-  it('keep only items of the campaign from sale when they are new', () => {
+  it('warn only about items of the campaign when they are new', () => {
     expect(newQuestItem(id(1), crown).keep).toBe(true);
     expect(newQuestItem(id(1), 'srd:item:dagger').keep).toBe(false);
   });
@@ -89,11 +89,15 @@ describe('counting', () => {
   });
 
   it('hands over no more than needed, piece by piece with its condition', () => {
-    expect(handOver({ ref: teeth, need: 4 }, holders)).toEqual([
-      { holder: 'party:p', items: [{ ref: `campaign:${TEETH}@4`, quantity: -2, condition: 'worn' }, { ref: teeth, quantity: -1 }] },
-      { holder: 'a', items: [{ ref: teeth, quantity: -1 }] },
+    const teethLine = (need: number, reason = 'Quest') => ({ ref: teeth, need, reason });
+    expect(handOver([teethLine(4)], holders)).toEqual([
+      { holder: 'party:p', reason: 'Quest', items: [{ ref: `campaign:${TEETH}@4`, quantity: -2, condition: 'worn' }, { ref: teeth, quantity: -1 }] },
+      { holder: 'a', reason: 'Quest', items: [{ ref: teeth, quantity: -1 }] },
     ]);
-    expect(handOver({ ref: teeth, need: null }, holders)).toEqual([]);
+    // A second line about the same item takes what the first one left, under its own reason
+    expect(handOver([teethLine(3), teethLine(100, 'Other')], holders)[1]).toMatchObject({ holder: 'a', reason: 'Other' });
+    expect(handOver([teethLine(3), teethLine(100, 'Other')], holders).flatMap(({ items }) => items).reduce((sum, { quantity }) => sum - quantity, 0)).toBe(countQuestItem({ ref: teeth }, holders).total);
+    expect(handOver([], holders)).toEqual([]);
     expect(suggestsHandOver('bring', 'completed')).toBe(true);
     expect(suggestsHandOver('bring', 'failed')).toBe(false);
     expect(suggestsHandOver('given', 'completed')).toBe(false);
@@ -107,5 +111,8 @@ describe('the mark on an item', () => {
     expect(marksOf(marks, { ref: `campaign:${CROWN}@9`, quantity: 1 })).toEqual([{ questId: id(30), title: 'Quest 30', use: 'bring', keep: true }]);
     expect(marksOf(marks, { ref: teeth, quantity: 1 })).toEqual([]);
     expect(marksOf(marks, { name: 'Crown', quantity: 1 })).toEqual([]);
+    expect(warningOf(marks, { ref: crown, quantity: 1 })?.title).toBe('Quest 30');
+    const quiet = questMarks([{ id: id(30), payload: { title: 'Quest', status: 'active', items: [{ id: id(10), ref: crown, use: 'bring' }] } }]);
+    expect(warningOf(quiet, { ref: crown, quantity: 1 })).toBeNull();
   });
 });

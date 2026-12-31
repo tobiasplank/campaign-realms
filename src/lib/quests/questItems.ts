@@ -36,7 +36,7 @@ export interface QuestItem {
   need?: number;
   /** The objective it belongs to; done objectives are always ticked off by hand */
   objective?: string;
-  /** Merchants don't buy it and dropping it asks first; only for readers of this line */
+  /** The app asks before it is sold or dropped, and does it all the same after a yes; only for readers of this line */
   keep?: true;
 }
 
@@ -64,7 +64,7 @@ export interface QuestItemEntry {
   secretNeed: boolean;
 }
 
-/** How a new line starts: an ordinary item of the rules is not kept from sale, or every dagger of the group would be */
+/** How a new line starts: an ordinary item of the rules gives no warning, or every dagger of the group would */
 export const newQuestItem = (id: string, ref: string): QuestItemEntry => ({ id, ref, use: 'bring', need: 1, objective: null, keep: parseContentRef(ref)?.source === 'campaign', hidden: false, secretNeed: false });
 
 const ITEM_KEYS = ['id', 'ref', 'use', 'need', 'objective', 'keep'];
@@ -230,20 +230,39 @@ export function readyObjectives(objectives: readonly { id: string; state: string
   });
 }
 
-/** What leaves which holder when a line is handed over: as many as needed, in the order of the holders, each piece with its condition */
-export function handOver(item: { ref: string; need: number | null }, holders: readonly QuestItemHolder[]): { holder: string; items: ItemChange[] }[] {
-  let left = item.need ?? 0;
-  const key = contentKey(item.ref);
-  return holders.flatMap(({ holder, items }) => {
-    const goes: ItemChange[] = [];
-    for (const line of items) {
-      if (left === 0 || !('ref' in line) || contentKey(line.ref) !== key) continue;
-      const count = Math.min(left, line.quantity);
-      goes.push({ ref: line.ref, quantity: -count, ...(line.condition ? { condition: line.condition } : {}) });
-      left -= count;
+/** A line that is handed over, with what the ledger says about it */
+export interface HandOverLine {
+  ref: string;
+  need: number;
+  reason: string;
+}
+
+/**
+ * What leaves which holder: as many as needed, in the order of the holders,
+ * each piece with its condition. Two lines about the same item never take the
+ * same piece.
+ */
+export function handOver(lines: readonly HandOverLine[], holders: readonly QuestItemHolder[]): { holder: string; reason: string; items: ItemChange[] }[] {
+  const goes = new Map<string, { holder: string; reason: string; items: ItemChange[] }>();
+  const taken = new Map<HeldItem, number>();
+  for (const { ref, need, reason } of lines) {
+    let left = need;
+    const key = contentKey(ref);
+    for (const { holder, items } of holders) {
+      for (const item of items) {
+        if (left === 0 || !('ref' in item) || contentKey(item.ref) !== key) continue;
+        const count = Math.min(left, item.quantity - (taken.get(item) ?? 0));
+        if (count <= 0) continue;
+        const id = `${holder} ${reason}`;
+        const part = goes.get(id) ?? { holder, reason, items: [] };
+        part.items.push({ ref: item.ref, quantity: -count, ...(item.condition ? { condition: item.condition } : {}) });
+        goes.set(id, part);
+        taken.set(item, (taken.get(item) ?? 0) + count);
+        left -= count;
+      }
     }
-    return goes.length > 0 ? [{ holder, items: goes }] : [];
-  });
+  }
+  return [...goes.values()];
 }
 
 /** Suggested when a quest ends: only what was to be brought, and only when it was done */
@@ -263,8 +282,8 @@ export interface QuestMark {
 /**
  * The quests an item belongs to, by `contentKey`, as readers of these quests
  * know them. Takes only what the quests themselves name, never a secret row,
- * so views of players and DM roles that ask "may this be sold" agree, and
- * a sale is never refused for a reason the seller can't read.
+ * so players and DM roles get the same warning, and nobody is asked about a
+ * quest they can't read. A mark only warns: a sale is never refused for it.
  */
 export function questMarks(quests: readonly { id: string; payload: { title: string; status: string; items?: readonly QuestItem[] } }[]): Map<string, QuestMark[]> {
   const marks = new Map<string, QuestMark[]>();
@@ -279,3 +298,6 @@ export function questMarks(quests: readonly { id: string; payload: { title: stri
 }
 
 export const marksOf = (marks: ReadonlyMap<string, QuestMark[]>, item: HeldItem | ItemChange): readonly QuestMark[] => ('ref' in item ? (marks.get(contentKey(item.ref)) ?? []) : []);
+
+/** The quest to name before the item is sold or dropped; null when nothing asks */
+export const warningOf = (marks: ReadonlyMap<string, QuestMark[]>, item: HeldItem | ItemChange): QuestMark | null => marksOf(marks, item).find(({ keep }) => keep) ?? null;

@@ -32,6 +32,7 @@ import { texts as levelUpMoment } from './de/levelUpMoment';
 import { texts as rest } from './de/rest';
 import { texts as restChoices } from './de/restChoices';
 import { texts as rests } from './de/rests';
+import { texts as questMarks } from './de/questMarks';
 import { texts as wearers } from './de/wearers';
 import { texts as handover } from './de/handover';
 import { texts as supplies } from './de/supplies';
@@ -108,6 +109,7 @@ export const de: TranslationDictionary = {
   ...rest,
   ...restChoices,
   ...rests,
+  ...questMarks,
   ...wearers,
   ...handover,
   ...supplies,
