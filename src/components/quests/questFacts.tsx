@@ -124,7 +124,7 @@ export function useQuestFacts(props: DetailsProps) {
       ...(Object.keys(reward.coins).length > 0 ? [formatPurse(reward.coins, context.book, dictionary.currencies, props.lang)] : []),
       ...reward.items.map((item) => {
         const stage = stageLabel(item.condition);
-        return `${item.quantity > 1 ? `${item.quantity} x ` : ''}${context.itemLabel(item.ref)}${stage ? ` (${stage})` : ''}`;
+        return `${item.quantity > 1 ? `${item.quantity} × ` : ''}${context.itemLabel(item.ref)}${stage ? ` (${stage})` : ''}`;
       }),
     ].join(', ');
     return reward.share === 'each' && line ? formatMessage(t.rewardEach, { reward: line }) : line;

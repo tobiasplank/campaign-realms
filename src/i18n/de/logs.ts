@@ -80,10 +80,10 @@ export const texts: typeof english = {
         actorCharacter: "Du hast die Geschichte deines Charakters geändert.",
       },
       "character.card_changed": {
-        other: "{actor} hat Name oder Porträt von {character} geändert.",
-        actor: "Du hast Name oder Porträt von {character} geändert.",
-        character: "{actor} hat Name oder Porträt deines Charakters geändert.",
-        actorCharacter: "Du hast Name oder Porträt deines Charakters geändert.",
+        other: "{actor} hat Name, Porträt oder Stufe von {character} geändert.",
+        actor: "Du hast Name, Porträt oder Stufe von {character} geändert.",
+        character: "{actor} hat Name, Porträt oder Stufe deines Charakters geändert.",
+        actorCharacter: "Du hast Name, Porträt oder Stufe deines Charakters geändert.",
       },
       "character.edited": {
         other: "{actor} hat {character} bearbeitet. Die Änderung gilt, sobald sie übernommen ist.",

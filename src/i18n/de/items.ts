@@ -146,7 +146,7 @@ export const texts: typeof english = {
     repairsNone: "Kein Reparaturmaterial",
     repairsGrade: "Güte",
     repairsPoints: "Wiederhergestellte Nutzungen pro Stück",
-    materialPieces: "{count} x {material}",
+    materialPieces: "{count} × {material}",
     materialGradeKind: "{material} ({grade})",
     materialGrades: { plain: "einfach", fine: "fein", masterwork: "meisterhaft" },
     materialKinds: { metal: "Metall", leather: "Leder", wood: "Holz", cloth: "Stoff", mechanism: "Mechanik" },

@@ -1,6 +1,6 @@
 /** Haggling results stay for the tab, each with its shop, character and item */
 import { describe, expect, it } from 'vitest';
-import { haggleTotals, parseHaggled, readHaggled, storeHaggled } from '../haggled';
+import { haggleOutcome, haggleTotals, parseHaggled, readHaggled, storeHaggled } from '../haggled';
 
 function memory() {
   const kept = new Map<string, string>();
@@ -33,5 +33,15 @@ describe('haggling after the page is loaded again', () => {
     };
     expect([parseHaggled(null), parseHaggled('no'), parseHaggled('[1]'), parseHaggled('null'), readHaggled(closed, 'shop', 'bram')]).toEqual([{}, {}, {}, {}, {}]);
     expect(() => storeHaggled(closed, 'shop', 'bram', {})).not.toThrow();
+  });
+});
+
+describe('what the customer reads about a check', () => {
+  it('names no change where rounding swallows it, for discount and surcharge', () => {
+    expect([haggleOutcome(-5, 1, 1), haggleOutcome(10, 1, 1)]).toEqual(['same', 'same']);
+  });
+
+  it('tells better, worse and unchanged apart', () => {
+    expect([haggleOutcome(-5, 100, 95), haggleOutcome(10, 100, 110), haggleOutcome(0, 100, 100)]).toEqual(['better', 'worse', 'stays']);
   });
 });

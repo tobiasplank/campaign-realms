@@ -144,7 +144,7 @@ export const texts = {
     repairsNone: "Not a repair material",
     repairsGrade: "Grade",
     repairsPoints: "Uses mended per piece",
-    materialPieces: "{count} x {material}",
+    materialPieces: "{count} × {material}",
     materialGradeKind: "{grade} {material}",
     materialGrades: { plain: "plain", fine: "fine", masterwork: "masterwork" },
     materialKinds: { metal: "metal", leather: "leather", wood: "wood", cloth: "cloth", mechanism: "mechanism" },

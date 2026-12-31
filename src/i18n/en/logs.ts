@@ -78,10 +78,10 @@ export const texts = {
         actorCharacter: "You changed the story of your character.",
       },
       "character.card_changed": {
-        other: "{actor} changed the name or portrait of {character}.",
-        actor: "You changed the name or portrait of {character}.",
-        character: "{actor} changed the name or portrait of your character.",
-        actorCharacter: "You changed the name or portrait of your character.",
+        other: "{actor} changed the name, portrait or level of {character}.",
+        actor: "You changed the name, portrait or level of {character}.",
+        character: "{actor} changed the name, portrait or level of your character.",
+        actorCharacter: "You changed the name, portrait or level of your character.",
       },
       "character.edited": {
         other: "{actor} edited {character}. The change counts once it is taken over.",

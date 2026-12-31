@@ -75,7 +75,7 @@ export const texts = {
       none: "None",
       noCast: "No slot left",
     },
-    area: { sphere: "{size} Sphere", cone: "{size} Cone", cube: "{size} Cube", line: "{size} Line", lineWide: "{size} x {width} Line", cylinder: "{size} Cylinder", emanation: "{size} Emanation" },
+    area: { sphere: "{size} Sphere", cone: "{size} Cone", cube: "{size} Cube", line: "{size} Line", lineWide: "{size} × {width} Line", cylinder: "{size} Cylinder", emanation: "{size} Emanation" },
     sources: {
       heading: "Where it comes from",
       origins: { cantrip: "Cantrip", prepared: "Prepared", always: "Always prepared", feature: "Feature", book: "Spellbook", item: "Item" },
