@@ -336,6 +336,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         onSkip={() => void skip(finished.id)}
         skippedAt={running.loaded.lootSkipped}
         busy={distributing || working !== null}
+        xpUsed={props.xpUsed}
         extra={props.maps && <TakeFoesOff lang={props.lang} campaignId={props.campaignId} identity={identity} encounter={finished.id} state={shown.state} />}
         note={shown.note}
         changed={shown.changed}

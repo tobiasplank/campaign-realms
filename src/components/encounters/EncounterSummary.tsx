@@ -1,8 +1,8 @@
 /**
  * End screen of an encounter (plan 20261215_plan_encounter_gui.md, G7):
- * result, rounds, XP in total and per character, defeated, fled and
- * remaining opponents. Loot stays with DM roles until the distribution
- * ("To distribution"); players only learn that it follows.
+ * result, rounds, defeated, fled and remaining opponents. Loot and XP stay
+ * with DM roles until the distribution; what the encounter is worth is never
+ * shown as if a character had it already.
  */
 import type { CharacterPicture } from './useCharacterPortraits';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -48,6 +48,8 @@ interface EncounterSummaryProps {
   /** DM roles: when it was skipped; null while it wasn't */
   skippedAt?: string | null;
   busy?: boolean;
+  /** Characters level up by XP; otherwise nothing speaks of them */
+  xpUsed: boolean;
   /** DM roles: what else the end asks for, a row of its own above the loot */
   extra?: ReactNode;
   /** A fight of the history (S1b): title and result stand at the left, players read no loot line */
@@ -62,8 +64,9 @@ interface EncounterSummaryProps {
   received?: ReactNode;
 }
 
-export default function EncounterSummary({ dictionary, lang, state, endedAt, portraits, onClose, onDistribute, distributedAt = null, onSkip, skippedAt = null, busy = false, extra, past = false, note, changed = false, you, received }: EncounterSummaryProps) {
+export default function EncounterSummary({ dictionary, lang, state, endedAt, portraits, onClose, onDistribute, distributedAt = null, onSkip, skippedAt = null, busy = false, xpUsed, extra, past = false, note, changed = false, you, received }: EncounterSummaryProps) {
   const t = dictionary.encounters.run.summary;
+  const words = xpUsed ? { reward: t.reward, dm: t.lootDm, player: t.lootPlayer } : t.lootAlone;
   const summary = useMemo(() => summarize(state), [state]);
   const number = useMemo(() => new Intl.NumberFormat(lang), [lang]);
   const times = useMemo(() => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }), [lang]);
@@ -143,7 +146,6 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
               <b id="encounter-summary-title" className="realm-encounter-summary__title">
                 {heading}
               </b>
-              {summary.xp !== null && <b className="realm-encounter-summary__xp">{formatMessage(t.xpEach, { xp: number.format(summary.xp) })}</b>}
             </p>
           </>
         ) : (
@@ -170,7 +172,6 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
                   picture={picture(character.combatant)}
                   name={character.combatant.name}
                   detail={<span className={character.outcome === 'standing' || character.outcome === 'escaped' ? undefined : 'text-warning'}>{outcomeText(character)}</span>}
-                  end={character.xp !== null && <b className="realm-encounter-summary__share">{formatMessage(t.xpEach, { xp: number.format(character.xp) })}</b>}
                 />
               ))}
             </ul>
@@ -206,7 +207,7 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
               <Icon name="package" />
             </span>
             <span className="min-w-0 flex-1 basis-40">
-              <span className="realm-picture-rows__name">{t.reward}</span>
+              <span className="realm-picture-rows__name">{words.reward}</span>
               <span className="realm-picture-rows__detail">{reward === 'given' ? formatMessage(t.distributedAt, { time: when(distributedAt) }) : reward === 'skipped' ? formatMessage(t.skippedAt, { time: when(skippedAt) }) : t.open}</span>
             </span>
             {buttons(true)}
@@ -219,13 +220,14 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
               received
             ) : (
               <p>
+                {onDistribute && reward === 'open' && xpUsed && summary.xp ? `${formatMessage(t.worth, { xp: number.format(summary.xp) })} ` : null}
                 {reward === 'given'
                   ? formatMessage(t.distributedAt, { time: when(distributedAt) })
                   : reward === 'skipped'
                     ? formatMessage(t.skippedAt, { time: when(skippedAt) })
                     : onDistribute
-                      ? t.lootDm
-                      : t.lootPlayer}
+                      ? words.dm
+                      : words.player}
               </p>
             )}
             {buttons(false)}

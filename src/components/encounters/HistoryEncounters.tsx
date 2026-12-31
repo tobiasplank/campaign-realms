@@ -13,5 +13,5 @@ export default function HistoryEncounters({ identity, dictionary, ...props }: Op
   const portraits = useCharacterPortraits(props.records, keys);
   const own = useMemo(() => new Set(props.isDm ? [] : props.ownRecords.map((record) => record.id)), [props.isDm, props.ownRecords]);
   const { history, failed, reload } = useFightHistory(props.campaignId, keys, identity, props.isDm && props.history !== 0, dictionary.encounters.history.blocked);
-  return <FightHistory dictionary={dictionary} lang={props.lang} campaignId={props.campaignId} campaignBase={props.campaignBase} keys={keys} identity={identity} sources={props.sources} isDm={props.isDm} onChanged={reload} history={history} failed={failed || keysFailed} portraits={portraits} own={own} />;
+  return <FightHistory xpUsed={props.xpUsed} dictionary={dictionary} lang={props.lang} campaignId={props.campaignId} campaignBase={props.campaignBase} keys={keys} identity={identity} sources={props.sources} isDm={props.isDm} onChanged={reload} history={history} failed={failed || keysFailed} portraits={portraits} own={own} />;
 }
