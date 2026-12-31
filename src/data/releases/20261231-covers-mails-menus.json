@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "design",
+  "title": {
+    "de": "Titelbilder, Mails und Menüs",
+    "en": "Campaign pictures, mails and menus"
+  },
+  "points": [
+    {
+      "de": "Als DM wählst du für das Bild der Kampagne einen eigenen Ausschnitt fürs Handy und siehst gleich, wie er dort aussieht.",
+      "en": "As a DM you choose a separate crop of the campaign picture for phones and see right away how it looks there."
+    },
+    {
+      "de": "Neu hochgeladene Bilder der Kampagne bleiben auch auf großen Bildschirmen scharf. Ältere lädst du dafür einmal neu hoch.",
+      "en": "Newly uploaded campaign pictures stay sharp on large screens too. Upload older ones once more to get this."
+    },
+    {
+      "de": "Mails von uns kommen in den Farben deines Themes, zum Beispiel der Code zum Anmelden.",
+      "en": "Our mails come in the colors of your theme, for example the code to sign in."
+    },
+    {
+      "de": "Am Computer öffnen sich die Menüs einer Kampagne, sobald du mit der Maus darauf zeigst.",
+      "en": "On a computer the menus of a campaign open as soon as you point at them with the mouse."
+    }
+  ],
+  "details": {
+    "de": "Das Bild der Kampagne änderst du unter „Leitung“, „Kampagne einstellen“, „Allgemein“. Mit „Ausschnitt“ legst du fest, was am Computer, am Handy und auf der Karte der Kampagne zu sehen ist. Am schärfsten wird ein Bild, das mindestens 2560 Pixel breit ist.\n\nDein Theme wählst du in deinen Einstellungen unter „Aussehen“. Hast du dir dort eigene Farben gemischt, ändere dort einmal irgendetwas, zum Beispiel die Abstände, und stell es wieder zurück. Dann haben auch alle Mails deine Farben.\n\nEin Klick hält ein Menü offen, auch wenn die Maus es verlässt. Am Handy und mit der Tastatur bleibt alles wie bisher.",
+    "en": "You change the campaign picture under “Manage”, “Campaign settings”, “General”. With “Crop” you decide what is shown on computers, on phones and on the card of the campaign. A picture that is at least 2560 pixels wide looks sharpest.\n\nYou choose your theme in your settings under “Appearance”. If you mixed your own colors there, change anything there once, for example the spacing, and set it back. Then all mails have your colors too.\n\nA click keeps a menu open even when the mouse leaves it. On phones and with the keyboard everything stays as it was."
+  },
+  "image": {
+    "en": "/releases/20261231-covers-mails-menus/look-en.webp",
+    "de": "/releases/20261231-covers-mails-menus/look-de.webp"
+  },
+  "alt": {
+    "de": "Der Ausschnitt fürs Handy mit Vorschau, die Übersicht einer Kampagne mit geöffnetem Menü und eine Mail in den Farben des grünen Themes",
+    "en": "The crop for phones with a preview, the overview of a campaign with an open menu and a mail in the colors of the green theme"
+  }
+}

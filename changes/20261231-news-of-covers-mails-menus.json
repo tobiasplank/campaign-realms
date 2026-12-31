@@ -1,0 +1,6 @@
+{
+  "parts": { "design-system": "none" },
+  "summary": "Release note for campaign pictures, mails and menus",
+  "reason": "Only texts and pictures of the release note; the changes themselves have entries of their own",
+  "note": "20261231-covers-mails-menus"
+}
