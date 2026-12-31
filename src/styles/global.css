@@ -99,8 +99,6 @@
     --realm-bg-canvas: var(--realm-ground);
     --realm-bg-card: color-mix(in srgb, var(--realm-tint) 8.5%, var(--realm-ground));
     --realm-bg-card-hover: color-mix(in srgb, var(--realm-tint) 13%, var(--realm-ground));
-    --realm-bg-card-hero: var(--realm-bg-card);
-    --realm-bg-field: color-mix(in srgb, var(--realm-tint) 11%, var(--realm-ground));
     /* Panels that lie over the page: menus, dialogs, drawers */
     --realm-bg-panel: color-mix(in srgb, var(--realm-well) 35%, var(--realm-ground));
     /* Menus and lists over the page: lighter than the cards behind them, with a fine edge */
@@ -126,11 +124,6 @@
     --realm-screen-text: #efe6d2;
     --realm-dropdown-border: color-mix(in srgb, var(--realm-ink) 14%, transparent);
     --realm-dropdown-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.85);
-    --realm-dropdown-trigger-bg: transparent;
-    --realm-dropdown-trigger-bg-hover: color-mix(in srgb, var(--realm-ink) 8%, transparent);
-    --realm-dropdown-trigger-border: transparent;
-    --realm-dropdown-trigger-border-hover: transparent;
-    --realm-dropdown-divider: var(--realm-border-default);
 
     /* Borders */
     --realm-border-default: color-mix(in srgb, var(--realm-ink) 20%, transparent);
@@ -145,9 +138,7 @@
 
     /* Typography & Branding */
     --realm-text-brand: var(--realm-action);
-    --realm-text-brand-hover: var(--realm-action-hover);
     --realm-text-heading: var(--realm-ink);
-    --realm-text-heading-accent: var(--realm-ink);
     --realm-text-subheading: var(--realm-ink-soft);
     --realm-text-accent: var(--realm-action);
     --realm-text-accent-hover: var(--realm-action-hover);
@@ -180,8 +171,6 @@
     /* The two crowns of a campaign: the same metals in every theme */
     --realm-crown-gold: #e2c275;
     --realm-crown-silver: #c3cad1;
-
-    --realm-rarity-mundane: var(--realm-border-default);
     --realm-rarity-uncommon: #6fae7c;
     --realm-rarity-rare: #6b9bd1;
     --realm-rarity-very-rare: #a487c9;
@@ -192,10 +181,6 @@
     --realm-status-info-text: var(--realm-info);
     --realm-status-info-bg: color-mix(in srgb, var(--realm-info) 12%, transparent);
     --realm-status-info-border: color-mix(in srgb, var(--realm-info) 55%, transparent);
-    /* A fight on hold: white in both modes */
-    --realm-status-hold-text: #ffffff;
-    --realm-status-hold-bg: rgba(255, 255, 255, 0.08);
-    --realm-status-hold-border: rgba(255, 255, 255, 0.75);
     /* Factions of a fight (plan 20261221/05, phase 1): ring, symbol and line; `on` is a sign upon the tone */
     --realm-faction-moss: #5fae7e;
     --realm-faction-ruby: #d9695f;
@@ -215,25 +200,10 @@
     --realm-selection-text: var(--realm-ink);
 
     /* Buttons: Primary (Natural Woodland & High Fantasy Adventure - High Contrast & Accessible) */
-    --btn-primary-bg: var(--realm-button);
-    --btn-primary-bg-hover: var(--realm-button-hover);
-    --btn-primary-border: transparent;
-    --btn-primary-border-hover: transparent;
     --btn-primary-color: var(--realm-button-ink);
-    --btn-primary-shadow: none;
-    --btn-primary-shadow-hover: none;
-
-    /* Buttons: Ghost & Secondary */
-    --btn-ghost-hover-color: var(--realm-action-hover);
-    --btn-ghost-hover-bg: transparent;
 
     /* Focus: a gold ring that keeps a gap */
     --realm-focus-ring: 0 0 0 3px var(--realm-ground), 0 0 0 5.5px var(--realm-lamp);
-
-    /* Card depth (Card.astro) */
-    --realm-card-shadow: none;
-    --realm-card-shadow-raised: none;
-    --realm-card-shadow-hover: none;
 
     /* Headings (Heading.astro): the drawings' sizes from the phone to the wide page */
     --realm-heading-display: clamp(2.75rem, 1.9rem + 3.6vw, 4.25rem);
@@ -243,15 +213,7 @@
     --realm-heading-group: 1.5rem;
     --realm-heading-entry: 1.34375rem;
 
-    /* Inputs */
-    --input-focus-border: var(--realm-border-accent-strong);
-    --input-focus-ring: transparent;
-    --input-inset-shadow: none;
-
     /* Form Alerts & Feedback */
-    --alert-success-bg: var(--realm-status-success-bg);
-    --alert-success-border: var(--realm-status-success-border);
-    --alert-success-text: var(--realm-status-success-text);
     --alert-success-icon: var(--realm-status-success-text);
 
     /* Hit point ring: the ring blends from the accent to this color as
@@ -263,16 +225,6 @@
        differ in brightness, too, for eyes that don't tell green from red */
     --realm-more: #7fdc9c;
     --realm-less: #ff755e;
-
-    /* Heroic Inspiration frame around the portrait: grey while the
-       character has none, a gold glow while it has it. Derived from the
-       palette, so every data-theme recolors it. */
-    --realm-inspiration-frame: var(--realm-border-default);
-    --realm-inspiration-icon: var(--realm-text-faint);
-    --realm-inspiration-frame-active: var(--realm-gold-light);
-    --realm-inspiration-icon-active: var(--realm-gold-shimmer);
-    --realm-inspiration-glow: 0 0 18px color-mix(in srgb, var(--realm-gold-light) 55%, transparent), 0 0 6px color-mix(in srgb, var(--realm-gold) 80%, transparent);
-    --realm-inspiration-flash: 0 0 36px color-mix(in srgb, var(--realm-gold-shimmer) 85%, transparent), 0 0 12px var(--realm-gold-light);
 
     /* Co-editing in planning (phase R): caret, name label and avatar ring
        of each person editing the same entry. Derived from the palette, so
@@ -307,12 +259,6 @@
     --realm-coin-platinum: #e3eaee;
     --realm-coin-neutral: var(--realm-text-secondary);
 
-    /* Colors of the aura around a sheet (sheet.css), built from the theme palette */
-    --realm-veil-amber: color-mix(in oklab, color-mix(in oklab, var(--realm-gold) 65%, #d99a3c), var(--realm-bg-canvas) 30%);
-    --realm-veil-violet: color-mix(in oklab, color-mix(in oklab, var(--realm-forest) 40%, #7466cf), var(--realm-bg-canvas) 34%);
-    --realm-veil-rose: color-mix(in oklab, color-mix(in oklab, var(--realm-gold-dark) 35%, #cf7aa0), var(--realm-bg-canvas) 30%);
-    --realm-veil-teal: color-mix(in oklab, color-mix(in oklab, var(--realm-forest-light) 50%, #3a91a8), var(--realm-bg-canvas) 34%);
-    --realm-veil-indigo: color-mix(in oklab, color-mix(in oklab, var(--realm-forest-dark) 45%, #4b57bb), var(--realm-bg-canvas) 36%);
     /* Secret passages the reader can open */
     --realm-wiki-secret-bg: color-mix(in srgb, var(--realm-lamp) 28%, transparent);
     --realm-wiki-secret-line: color-mix(in srgb, var(--realm-gold) 70%, transparent);
@@ -386,9 +332,6 @@
 
     --realm-crown-gold: #77540f;
     --realm-crown-silver: #56616b;
-    --realm-status-hold-text: #2b2a26;
-    --realm-status-hold-bg: #ffffff;
-    --realm-status-hold-border: #8b8577;
     --realm-faction-moss: #2f6f4a;
     --realm-faction-ruby: #a63a33;
     --realm-faction-gold: #80600f;
@@ -1050,13 +993,6 @@
   align-content: start;
 }
 
-/* Cards with pictures: as many beside each other as the step has room for, not the window */
-.realm-option-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
-  gap: 0.75rem;
-}
-
 .realm-option-card__body {
   flex: 1 1 9rem;
   align-self: center;
@@ -1136,37 +1072,6 @@
   }
 }
 
-/* Editor of the release notes: an open note takes the list's place, so form
-   and preview get the width; very wide windows show the list beside them */
-.realm-note-editor,
-.realm-note-form {
-  display: grid;
-  gap: 1.25rem;
-  align-items: start;
-}
-
-@media (min-width: 64rem) {
-  .realm-note-form {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-}
-
-@media (min-width: 110rem) {
-  .realm-note-editor[data-open] {
-    grid-template-columns: 18rem minmax(0, 1fr);
-  }
-
-  .realm-note-form .realm-note-back {
-    display: none;
-  }
-}
-
-@media (max-width: 109.99rem) {
-  .realm-note-editor[data-open] > nav {
-    display: none;
-  }
-}
-
 /* Presence badge of UserAvatar (top right): online a green disc, offline a
    grey ring, so the state never rests on color alone */
 .realm-presence {
@@ -1187,10 +1092,6 @@
   height: 0.5rem;
   border-radius: 9999px;
   background-color: var(--realm-border-accent-strong);
-}
-
-.realm-cover-shade {
-  background: linear-gradient(to top, color-mix(in srgb, var(--realm-bg-canvas) 85%, transparent) 0%, transparent 60%);
 }
 
 /* Brand wordmark (BrandLogo). The font holds only its letters: Alegreya Bold (OFL-1.1), cut down with
@@ -1279,109 +1180,6 @@
   }
 }
 
-/* Spell slots (SpellbookTab.tsx): one ring per slot level, like the hit
-   point ring. The ring has a segment per slot, separated by small gaps;
-   spent slots turn grey from the top, clockwise. The value fades from the
-   accent to grey as slots are spent (never to the danger color: spending
-   slots is normal play). The component sets --realm-slot-spent (0%..100%)
-   and --realm-slot-count. */
-
-@keyframes realm-inspiration-flash {
-  0% {
-    box-shadow: var(--realm-inspiration-flash);
-  }
-  100% {
-    box-shadow: var(--realm-inspiration-glow);
-  }
-}
-
-/* Step slider (StepSlider.tsx): a painted line in gold upon a darker one. The locked
-   part (already spent) is hatched and stands left of what is chosen. */
-.realm-step-slider {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 2.75rem;
-  margin-block: -0.375rem;
-  touch-action: none;
-  cursor: pointer;
-  user-select: none;
-}
-
-.realm-step-slider[aria-disabled='true'] {
-  cursor: default;
-}
-
-.realm-step-slider:focus-visible {
-  outline: none;
-}
-
-.realm-step-slider__track {
-  position: relative;
-  flex: 1;
-  height: 0.625rem;
-  background: var(--realm-slider-track);
-  mask: var(--realm-line-gold);
-}
-
-.realm-step-slider__chosen,
-.realm-step-slider__locked {
-  position: absolute;
-  inset-block: 0;
-  left: 0;
-}
-
-.realm-step-slider__chosen {
-  background: var(--realm-lamp);
-  transition: width 80ms;
-}
-
-.realm-step-slider__locked {
-  background: repeating-linear-gradient(115deg, var(--realm-slider-locked) 0 5px, var(--realm-ground) 5px 8px);
-}
-
-/* The end of the line is what is dragged; a handle shows under the pointer and for the keyboard */
-.realm-step-slider__thumb {
-  position: absolute;
-  top: 50%;
-  width: 0.375rem;
-  height: 1.5rem;
-  border-radius: 45% 55% 50% 50%;
-  background: var(--realm-ink);
-  opacity: 0;
-  transform: translate(-50%, -50%);
-  transition: left 80ms, opacity 120ms;
-  pointer-events: none;
-}
-
-.realm-step-slider:not([aria-disabled='true']):is(:hover, :active, :focus-visible, [data-start]) .realm-step-slider__thumb {
-  opacity: 1;
-}
-
-.realm-step-slider:focus-visible .realm-step-slider__thumb {
-  box-shadow: var(--realm-focus-ring);
-}
-
-@media (forced-colors: active) {
-  .realm-step-slider__track {
-    background: GrayText;
-    forced-color-adjust: none;
-  }
-
-  .realm-step-slider__chosen {
-    background: Highlight;
-  }
-
-  .realm-step-slider__locked {
-    background: repeating-linear-gradient(115deg, CanvasText 0 5px, Canvas 5px 8px);
-  }
-
-  .realm-step-slider__thumb {
-    background: Highlight;
-    forced-color-adjust: none;
-  }
-}
-
 /* ==========================================================================
    Image upload drop zone (src/components/base/ImageUploadField.tsx)
    ========================================================================== */
@@ -1451,11 +1249,6 @@
 @media (prefers-reduced-motion: reduce) {
   .realm-bubble { animation: none; }
 }
-@keyframes realm-veil-flow {
-  0% { background-position: 0% 0%; }
-  50% { background-position: 100% 40%; }
-  100% { background-position: 30% 100%; }
-}
 /* Split button (SplitButton.tsx): main action plus a narrow arrow menu */
 .realm-split-button {
   display: flex;
@@ -1478,8 +1271,8 @@
   border-left-color: color-mix(in srgb, var(--realm-bg-canvas) 40%, transparent);
 }
 
-/* Encounter sides face to face (wizard, list, run view): our side, the
-   opponents and the neutral rest. The tokens follow the theme's accent and
+/* Encounter sides face to face (wizard, list, run view): our side and the
+   opponents. The tokens follow the theme's accent and
    status colors, so light mode needs no values of its own. */
 :root {
   /* Room the floating phone navigation takes at the bottom (campaign pages raise it) */
@@ -1488,15 +1281,6 @@
   --realm-top-inset: 0px;
   --realm-side-friend: var(--realm-border-accent);
   --realm-side-foe: var(--realm-status-danger-border);
-  --realm-side-neutral: var(--realm-border-default);
-}
-
-/* Fight cards (plan 20261221_plan_next_stage/02, phase 3): the strongest
-   opponent stands on the right and fades out under the text on the left. The
-   square pictures of today start behind the first fifth; wide ones (plan 08)
-   have the creature there already. */
-:root {
-  --realm-fight-base: var(--realm-bg-card);
 }
 
 /* Wide screens: the page moves aside, so the bar covers none of the spells */
@@ -1566,10 +1350,6 @@ html:has(.realm-wizard__footer) {
   scroll-margin-block: var(--realm-clear-under) calc(-1 * var(--realm-clear-under));
 }
 
-:root {
-  --realm-save-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 14C2 6.5 7 2 14.5 1.5C14.5 9 9.5 14 2 14Z'/%3E%3C/svg%3E");
-}
-
 /* Default artwork (phase 6, base/Artwork.tsx). The paintings are neutral;
    `data-tint` (opaque images only) lays the theme accent over them */
 .realm-art {
@@ -1617,16 +1397,6 @@ html:has(.realm-wizard__footer) {
   pointer-events: none;
 }
 
-/* The sealed letter above the join form (campaigns/join.astro) */
-.realm-invite-letter {
-  width: min(13rem, 70%);
-  aspect-ratio: 4 / 3;
-}
-
-.realm-invite-letter img {
-  object-fit: contain;
-}
-
 /* Empty lists with a drawing (base/EmptyArt.tsx) */
 .realm-empty-art {
   display: flex;
@@ -1663,10 +1433,6 @@ html:has(.realm-wizard__footer) {
   justify-items: center;
   padding-bottom: 0.75rem;
   container-type: inline-size;
-}
-
-.realm-frame .realm-empty-stage {
-  --realm-stage-ground: var(--color-surface);
 }
 
 .realm-empty-stage__art {
