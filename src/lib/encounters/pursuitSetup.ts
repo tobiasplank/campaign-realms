@@ -37,14 +37,16 @@ export interface RunnerBody {
  * Who flees and who pursues before a DM role changes it: a pursuit that runs
  * keeps its roles; otherwise the players' side flees from its opponents,
  * except characters who want to fight while others want to flee. Neutral and
- * defeated combatants stay out. `planned`: who flees in a prepared pursuit.
+ * defeated combatants stay out, and so does whoever is not in the fight yet or
+ * any more, until a DM role takes them along. `planned`: who flees in a prepared pursuit.
  */
 export function defaultRoles(state: Pick<EncounterState, 'combatants' | 'track'>, planned: PursuitQuarry = 'players'): Map<string, PursuitRole> {
   const running = state.track?.pursuits[0];
-  const anyFlees = state.combatants.some((item) => item.wish === 'flee');
+  const anyFlees = state.combatants.some((item) => item.wish === 'flee' && !item.away);
   const role = (item: Combatant): PursuitRole => {
     if (!canMove(item) || item.camp === 'neutral') return 'out';
     if (running) return running.quarry.includes(item.pid) ? 'quarry' : running.pursuers.includes(item.pid) ? 'pursuer' : 'out';
+    if (item.away) return 'out';
     if (planned === 'opponents') return item.camp === 'foe' ? 'quarry' : 'pursuer';
     if (item.camp === 'foe') return 'pursuer';
     return anyFlees && item.wish === 'fight' ? 'out' : 'quarry';
