@@ -7,7 +7,7 @@
 -- party's chest; and the keys of a full campaign; and the last copy of a
 -- campaign key; and the vaults of an account; and fog and figures on maps; and copies of fight events; and what
 -- became of a play request; and edits of DM roles on characters of players; and what they allow on a sheet; and answers to proposals; and the loot of fights; and rows
--- that follow what a member can open; and the second factor; and rests of the group; and new addresses nobody confirmed; and feedback of an account that goes. Works on accounts and campaigns of its own and rolls
+-- that follow what a member can open; and the second factor; and rests of the group; and new addresses nobody confirmed; and what an account that goes takes along. Works on accounts and campaigns of its own and rolls
 -- everything back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
@@ -4032,5 +4032,99 @@ begin
     'roles-feedback anonymous, roles-feedback of another');
 end;
 $feedback$;
+
+-- An account that goes leaves the campaigns of others in order (20270101130100)
+do $goes$
+declare
+  v_goes uuid := gen_random_uuid();
+  v_host uuid := gen_random_uuid();
+  v_camp uuid;
+  v_own uuid;
+  v_npc uuid;
+  v_played uuid;
+  v_given uuid;
+  v_taken uuid;
+  v_entry uuid;
+  v_quest uuid := gen_random_uuid();
+  v_ours uuid := gen_random_uuid();
+  v_party uuid := gen_random_uuid();
+  v_before text;
+begin
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at)
+  select u.id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-' || u.name || '@example.test',
+         jsonb_build_object('username', 'roles' || u.name), now()
+    from (values (v_goes, 'goes'), (v_host, 'goeshost')) u (id, name);
+  insert into t_users (name, id) values ('goeshost', v_host);
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+  select v_host, 'Goes test', 1, c.campaign_key_check, 1, c.dm_key_check, c.dm_public_key_x25519, c.dm_public_key_mlkem
+    from public.campaigns c where c.campaign_key_version > 0 and c.owner_id in (select id from t_users) limit 1
+  returning id into strict v_camp;
+  insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, v_goes, 'dm');
+
+  insert into public.characters (owner_id, campaign_id) values (v_goes, v_camp) returning id into v_own;
+  insert into public.characters (owner_id, campaign_id, kind) values (v_goes, v_camp, 'npc') returning id into v_npc;
+  insert into public.characters (owner_id, campaign_id, kind) values (v_host, v_camp, 'npc') returning id into v_played;
+  insert into public.campaign_npcs (character_id, campaign_id, controller_id, controller_can_play) values
+    (v_npc, v_camp, null, false), (v_played, v_camp, v_goes, true);
+  insert into public.character_sections (character_id, owner_id, section, key_version, revision, iv, ciphertext, owner_signature, signed_by)
+  select c.id, c.owner_id, 'card', c.key_version, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode(repeat('00', 3500), 'hex'), v_goes
+    from public.characters c where c.id in (v_own, v_npc, v_played);
+  insert into public.character_key_grants (character_id, owner_id, section, key_version, recipient_kind, recipient_id, campaign_key_version, wrapped_key)
+  select c.id, c.owner_id, 'card', c.key_version, 'campaign_gm', v_camp, 1, decode(repeat('00', 1181), 'hex') from public.characters c where c.id = v_npc;
+  -- The picture of an NPC is a file of the campaign
+  insert into public.media_objects (bucket_id, object_path, subject_type, subject_id, byte_size, uploaded_by) values ('character-avatars', v_npc || '/goes.webp', 'campaign', v_camp, 1000, v_goes);
+  -- Handovers under way, to them and from them
+  insert into public.characters (owner_id, campaign_id, handover_from, rekey_required) values (v_goes, v_camp, v_host, true) returning id into v_taken;
+  insert into public.characters (owner_id, campaign_id, handover_from, rekey_required) values (v_host, v_camp, v_goes, true) returning id into v_given;
+  -- An entry they decided and checked
+  perform set_config('app.inventory_check', 'on', true);
+  insert into public.campaign_inventory_entries (campaign_id, author_id, author_role, status, dm_key_version, dm_wrapped_key, iv, ciphertext, signature, decided_by, decided_at, check_state, checked_by, checked_at)
+  values (v_camp, v_host, 'owner', 'applied', 1, decode(repeat('00', 1181), 'hex'), decode(repeat('00', 12), 'hex'), decode(repeat('00', 256), 'hex'), decode(repeat('00', 3375), 'hex'), v_goes, now(), 'confirmed', v_goes, now())
+  returning id into v_entry;
+  perform set_config('app.inventory_check', 'off', true);
+  select string_agg(md5(s.ciphertext) || md5(s.owner_signature) || s.revision || s.updated_at, ' ' order by s.character_id) into v_before
+    from public.character_sections s where s.character_id in (v_npc, v_played);
+  perform pg_temp.expect('nobody empties the signer by hand', (pg_temp.try_as('goeshost', format('update public.character_sections set signed_by = null where character_id = %L', v_played)) = 'ok')::text, 'false');
+
+  -- Quests accepted alone and for a party, by the owner of the campaign
+  insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+  select q.id, v_camp, v_host, q.kind, 'party', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode('00', 'hex')
+    from (values (v_quest, 'quest'), (v_ours, 'quest'), (v_party, 'party')) q (id, kind);
+  insert into public.campaign_quest_acceptances (quest_id, campaign_id, character_id, party_id, accepted_by) values
+    (v_quest, v_camp, v_own, null, v_host), (v_ours, v_camp, v_own, v_party, v_host);
+
+  update public.campaign_inventory_entries set check_state = null, checked_by = null where id = v_entry;
+  perform pg_temp.expect('a check stays while its account does', (select concat_ws(' ', e.check_state, e.checked_by) from public.campaign_inventory_entries e where e.id = v_entry), 'confirmed ' || v_goes);
+
+  delete from auth.users where id = v_goes;
+  perform pg_temp.expect('the account is gone', (select count(*)::text from auth.users where id = v_goes), '0');
+  perform pg_temp.expect('with its own character', (select count(*)::text from public.characters where id = v_own), '0');
+  perform pg_temp.expect('its NPC stays with the owner', (select string_agg(c.owner_id::text, ',') from public.characters c where c.id = v_npc), v_host::text);
+  perform pg_temp.expect('with the key for DM roles', (select string_agg(g.recipient_kind, ',') from public.character_key_grants g where g.character_id = v_npc), 'campaign_gm');
+  perform pg_temp.expect('and its picture', (select count(*)::text from public.media_objects m where m.object_path = v_npc || '/goes.webp' and m.uploaded_by is null), '1');
+  perform pg_temp.expect('nobody controls the other', (select concat_ws(' ', coalesce(n.controller_id::text, 'nobody'), n.controller_can_play) from public.campaign_npcs n where n.character_id = v_played), 'nobody f');
+  perform pg_temp.expect('their sections are as they were',
+    (select string_agg(md5(s.ciphertext) || md5(s.owner_signature) || s.revision || s.updated_at, ' ' order by s.character_id) from public.character_sections s where s.character_id in (v_npc, v_played)), v_before);
+  perform pg_temp.expect('without a signer', (select count(s.signed_by)::text from public.character_sections s where s.character_id in (v_npc, v_played)), '0');
+  perform pg_temp.expect('the quest of the character is open again, the one of the party is not', (select string_agg(a.quest_id::text, ',') from public.campaign_quest_acceptances a where a.campaign_id = v_camp), v_ours::text);
+  perform pg_temp.expect('a character just handed to them goes', (select count(*)::text from public.characters where id = v_taken), '0');
+  perform pg_temp.expect('one they gave stays', (select concat_ws(' ', c.owner_id, coalesce(c.handover_from::text, 'nobody')) from public.characters c where c.id = v_given), v_host || ' nobody');
+  perform pg_temp.expect('the entry stays confirmed, by nobody', (select concat_ws(' ', e.status, e.check_state, coalesce(e.checked_by, e.decided_by)::text) from public.campaign_inventory_entries e where e.id = v_entry), 'applied confirmed');
+  -- A character is removed by its player, quest and all
+  update public.characters set handover_from = null, rekey_required = false where id = v_given;
+  insert into public.campaign_quest_acceptances (quest_id, campaign_id, character_id, accepted_by) values (v_quest, v_camp, v_given, v_host);
+  perform pg_temp.expect('a player deletes a character with a quest', pg_temp.try_as('goeshost', format('delete from public.characters where id = %L', v_given)), 'ok');
+  perform pg_temp.expect('which is open again', (select count(*)::text from public.campaign_quest_acceptances a where a.quest_id = v_quest), '0');
+  -- The owner reads it and stores the next revision, signed by them
+  set local session_replication_role = replica;
+  update public.character_sections set updated_at = now() - interval '1 minute' where character_id = v_npc;
+  set local session_replication_role = origin;
+  perform pg_temp.expect('the owner reads it', pg_temp.try_as('goeshost', format('select 1 from public.character_sections where character_id = %L', v_npc)), 'ok');
+  perform pg_temp.expect('and its key', pg_temp.try_as('goeshost', format('select 1 from public.character_key_grants where character_id = %L', v_npc)), 'ok');
+  perform pg_temp.expect('and stores it anew', pg_temp.try_as('goeshost', format('update public.character_sections set revision = 2 where character_id = %L', v_npc)), 'ok');
+  perform pg_temp.expect('as its signer', (select s.signed_by::text from public.character_sections s where s.character_id = v_npc), v_host::text);
+  delete from public.campaigns where id = v_camp;
+end;
+$goes$;
 
 rollback;

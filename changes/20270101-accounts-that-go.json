@@ -1,0 +1,9 @@
+{
+  "parts": {
+    "accounts": "patch",
+    "character-sheet": "patch",
+    "inventory": "patch",
+    "quests": "patch"
+  },
+  "summary": "Leave the campaigns of others in order when an account is deleted, and let characters go that accepted a quest"
+}
