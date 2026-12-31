@@ -9,6 +9,7 @@
 import PictureLayout from '../layouts/PictureLayout.astro';
 import Icon from '../components/base/Icon.astro';
 import SegmentedControl from '../components/base/SegmentedControl.astro';
+import SelectField from '../components/base/SelectField.astro';
 import CommandBlock from '../components/campaign/assistant/CommandBlock.astro';
 import GuideSteps, { type GuideStep } from '../components/campaign/assistant/GuideSteps.astro';
 import { DEFAULT_SERVER, GUIDE_CLIENTS, GUIDE_SYSTEMS, REMOVE_COMMAND, VERIFY_COMMANDS, guideWays, systemOf, type GuideStepPlan } from '../lib/campaign/assistantGuide';
@@ -49,14 +50,9 @@ const heading = 'font-serif text-2xl font-medium leading-tight text-heading';
 
       <div class="grid gap-4 sm:grid-cols-2">
         {choices.map(({ group, label, chosen, options }) => (
-          <label class="block space-y-1.5" data-guide-choice={group} hidden={group === 'system' && client !== 'code'}>
-            <span class="realm-field-label">{label}</span>
-            <select class="realm-input realm-input--field realm-select" autocomplete="off">
-              {options.map((option) => (
-                <option value={option.value} selected={option.value === chosen}>{option.label}</option>
-              ))}
-            </select>
-          </label>
+          <div data-guide-choice={group} hidden={group === 'system' && client !== 'code'}>
+            <SelectField id={`guide-${group}`} label={label} value={chosen} options={options} />
+          </div>
         ))}
       </div>
 

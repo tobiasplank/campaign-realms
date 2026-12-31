@@ -28,7 +28,7 @@ const SRD_ITEM = 'srd:item:';
 
 /** Items the campaign doesn't have are left out: nobody could look at them */
 export function blockGear(data: MonsterData, content: RulesContent): BlockGear {
-  const words = itemWords(content.list('item').map(({ ref, name }) => ({ name, ...(ref.startsWith(SRD_ITEM) ? { slug: ref.slice(SRD_ITEM.length) } : {}) })));
+  const words = itemWords(content.all('item').map(({ ref, name }) => ({ name, ...(ref.startsWith(SRD_ITEM) ? { slug: ref.slice(SRD_ITEM.length) } : {}) })));
   const itemOf = (ref: string) => content.get('item', ref)?.data ?? null;
   const { items, attacks } = creatureGear(null, data, itemOf, words);
   const carried = items.filter(({ ref }) => itemOf(ref));

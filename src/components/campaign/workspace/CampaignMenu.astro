@@ -107,7 +107,8 @@ const avatar = toAssetProxyUrl(user?.avatarUrl);
 
 <dialog id="campaign-menu" class="realm-dialog realm-menu" aria-labelledby="campaign-menu-title" data-view="areas">
   <div class="realm-dialog__panel">
-    <div class="realm-dialog__head realm-menu__head">
+    <button type="button" data-sheet-head class="realm-sheet-grip" data-menu-close aria-label={m('close')}></button>
+    <div data-sheet-head class="realm-dialog__head realm-menu__head">
       <button type="button" class="realm-btn realm-btn--icon" data-menu-back aria-label={m('back')} title={m('back')}>
         <Icon name="arrow-left" size="1.5rem" />
       </button>
@@ -115,7 +116,7 @@ const avatar = toAssetProxyUrl(user?.avatarUrl);
         <span data-view-of="areas">{title}</span>
         <span data-view-of="account">{name}</span>
       </h2>
-      <button type="button" class="realm-btn realm-btn--icon" data-menu-close aria-label={m('close')} title={m('close')}>
+      <button type="button" class="realm-btn realm-btn--icon realm-sheet-x" data-menu-close aria-label={m('close')} title={m('close')}>
         <Icon name="close" size="1.5rem" />
       </button>
     </div>

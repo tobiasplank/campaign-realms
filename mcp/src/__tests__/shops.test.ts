@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ownKey } from '../../../src/lib/campaignContent/resolve';
 import { findItem, goodsLines, lockedNote, mergeBase, mergeStock, newShopPayload, parseGoods, parseShopArgs, withCampaignItems, withGoods, type StockItem } from '../tools/shops';
 import { InputError } from '../input';
 import { emptyShop, emptyShopSecret, parseShop, parseShopSecret, shelfPapers } from '../../../src/lib/shops/shop';
@@ -96,7 +97,7 @@ describe('shop tools (plan MCP server, shops as drafts)', () => {
     const row = (id: string, name: string, revision: number, lineageId?: string) => ({ id, kind: 'item', visibility: 'party', payload: { name: { en: name }, data: { cost: 700 }, ...(lineageId ? { lineageId } : {}) }, handle: { id, revision } });
     const library = {
       entries: [row(ITEM, 'Ferry Lantern', 4), row(VARIANT, 'River Rope', 2, 'srd:item:rope'), row(UNUSED, 'Old Sword', 1, 'srd:item:longsword')],
-      ruleset: { manifest: { characterOptions: {}, overrides: { 'srd:item:rope': VARIANT } } },
+      ruleset: { manifest: { excluded: [], characterOptions: {}, overrides: { 'srd:item:rope': VARIANT } } },
     } as unknown as Parameters<typeof withCampaignItems>[1];
     const found = withCampaignItems(items.slice(0, 2), library);
     expect(found.map(({ ref }) => ref)).toEqual(['srd:item:longsword', 'srd:item:rope', `campaign:${ITEM}@4`]);
@@ -106,6 +107,9 @@ describe('shop tools (plan MCP server, shops as drafts)', () => {
     expect(findItem(found, 'Old Sword')).toBeNull();
     expect(lockedNote(found, [{ ref: `campaign:${ITEM}@4` }])).toContain('Ferry Lantern');
     expect(lockedNote(found, [{ ref: 'srd:item:rope' }])).toBe('');
+    // Nothing the campaign disabled is sold anew
+    library.ruleset.manifest.excluded.push('srd:item:longsword', ownKey(ITEM), ownKey(VARIANT));
+    expect(withCampaignItems(items.slice(0, 2), library)).toEqual([]);
   });
 
   it('adds to goods already there, whatever revision they were stocked with', () => {

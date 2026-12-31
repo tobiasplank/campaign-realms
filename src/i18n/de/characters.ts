@@ -392,6 +392,7 @@ export const texts: typeof english = {
       rulesNew: "Es gibt etwas Neues auf diesem Bogen.",
       changeWaits: "Deine Änderung wartet",
       rulesHeading: "Regelprüfung",
+      usesDisabled: "Nutzt Inhalte, die in dieser Kampagne deaktiviert sind: {names}. Sie zählen weiter.",
       rulesOk: "Keine Regelverstöße gefunden.",
       rulesOkShort: "keine Regelverstöße",
       proposalSent: "Ein Vorschlag wartet auf die Antwort des Spielers.",

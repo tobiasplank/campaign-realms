@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "minor", "accounts": "patch", "quests": "patch", "dashboard": "patch", "maps": "patch", "content": "patch", "character-wizard": "patch", "assistant": "patch" },
+  "summary": "Choose from lists in the look of the app, with a search in long ones, and swipe windows away on phones that come from the bottom"
+}

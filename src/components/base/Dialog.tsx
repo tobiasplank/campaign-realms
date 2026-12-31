@@ -10,6 +10,7 @@
  */
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import Icon, { type IconName } from './Icon';
+import SheetGrip from './SheetGrip';
 import { openModal, ownCancel } from '../../lib/ui/modal';
 
 interface DialogProps {
@@ -63,7 +64,8 @@ export default function Dialog({ open, title, description, onClose, closeLabel, 
       {open && (
         <div className="realm-dialog__panel">
           {scene}
-          <header className="realm-dialog__head flex items-start justify-between gap-3 px-5 pt-4 pb-2">
+          <SheetGrip label={closeLabel} onClose={onClose} />
+          <header data-sheet-head="" className="realm-dialog__head flex items-start justify-between gap-3 px-5 pt-4 pb-2">
             <div className="min-w-0">
               <h2 id={titleId} className="flex items-center gap-2 font-serif text-2xl font-medium leading-tight text-heading">
                 {icon && <Icon name={icon} className={iconClassName} />}
@@ -71,7 +73,7 @@ export default function Dialog({ open, title, description, onClose, closeLabel, 
               </h2>
               {description && <p className="mt-0.5 text-xs text-fg-muted">{description}</p>}
             </div>
-            <button type="button" className="realm-btn realm-btn--icon -mr-2 shrink-0" aria-label={closeLabel} title={closeLabel} onClick={onClose}>
+            <button type="button" className="realm-btn realm-btn--icon realm-sheet-x -mr-2 shrink-0" aria-label={closeLabel} title={closeLabel} onClick={onClose}>
               <Icon name="close" />
             </button>
           </header>

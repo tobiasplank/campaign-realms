@@ -9,6 +9,7 @@ import { saveCampaignContent, type ContentHandle } from '../campaignContent/clie
 import { LIBRARY_CONTENT } from '../campaignContent/kinds';
 import type { ContentRecord } from '../campaignContent/wire';
 import { saveWithRetry, updateRulesetManifest, type CampaignLibrary } from '../campaignContent/library';
+import { withVariants } from '../campaignContent/resolve';
 import { uuidV7 } from '../crypto/campaignContent';
 import type { Identity } from '../crypto/identity';
 import type { CampaignContentVisibility } from '../../types/database.types';
@@ -54,10 +55,7 @@ export async function copyIntoCampaign({ contentId, from, to, identity, onStored
   // A copied SRD variant takes the place of its original, unless the target already has a variant there
   const variants = Object.entries(plan.variants).filter(([key]) => !Object.hasOwn(to.library.ruleset.manifest.overrides, key));
   if (variants.length > 0) {
-    await updateRulesetManifest(to.campaignId, to.keys, identity, to.library.ruleset, (manifest) => ({
-      ...manifest,
-      overrides: { ...Object.fromEntries(variants), ...manifest.overrides },
-    }));
+    await updateRulesetManifest(to.campaignId, to.keys, identity, to.library.ruleset, (manifest) => withVariants(manifest, { ...Object.fromEntries(variants), ...manifest.overrides }));
   }
   const main = plan.steps.find((step) => step.sourceId === contentId);
   return { ok: true, newId: main?.newId ?? '', total, unruled: plan.unruled };

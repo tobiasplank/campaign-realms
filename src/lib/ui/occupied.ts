@@ -6,7 +6,7 @@
  */
 import { hasTypedText } from './unsavedText';
 
-const FIELDS = 'input:not([type="checkbox"], [type="radio"], [type="button"]), textarea, select, [contenteditable="true"]';
+const FIELDS = 'input:not([type="checkbox"], [type="radio"], [type="button"]), textarea, select, [role="combobox"], [contenteditable="true"]';
 
 /** Stands on a view as long as the member is at something there: `<section {...OCCUPIED}>` */
 export const OCCUPIED = { 'data-occupied': '' } as const;

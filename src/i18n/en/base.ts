@@ -37,6 +37,7 @@ export const texts = {
     back: "Back",
     backTo: "Back to {page}",
     backToDashboard: "Back to the overview",
+    search: "Search",
     clearSearch: "Clear search",
     close: "Close",
     details: "Details",

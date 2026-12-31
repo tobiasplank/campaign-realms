@@ -2,8 +2,9 @@
  * Rules content of a character in a campaign (phase 10.5b): the SRD as the
  * campaign changed it, plus the campaign content the DM unlocked.
  *
- * - SRD entries the campaign removed are left out (character options and
- *   spells; items stay, because class and background equipment names them).
+ * - What the campaign disabled is marked: nothing offers it any more, but
+ *   whoever holds it keeps it, and class features and equipment that name it
+ *   still work (`RulesContent.list` and `get`).
  * - A variant takes its original's place under the SRD reference, so builds
  *   keep naming `srd:<kind>:<slug>`.
  * - Unlocked campaign content joins as `campaign:<id>@<revision>`.
@@ -19,7 +20,7 @@ import type { ContentSource, RulesContent } from '../rules/srd521/content';
 import type { CharacterBuild, ContentEntry } from '../rules/srd521/types';
 import type { CampaignContentKind } from '../../types/database.types';
 import type { CharacterOptionRule, RulesetManifest } from './payload';
-import { srdKey, type OpenEntry } from './resolve';
+import { ownKey, srdKey, type OpenEntry } from './resolve';
 
 /** Campaign content kinds characters can use */
 export const CHARACTER_OPTION_KINDS = ['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item', 'language'] as const satisfies readonly (ContentKind &
@@ -27,9 +28,6 @@ export const CHARACTER_OPTION_KINDS = ['class', 'subclass', 'species', 'backgrou
 export type CharacterOptionKind = (typeof CHARACTER_OPTION_KINDS)[number];
 
 export const isCharacterOptionKind = (kind: string): kind is CharacterOptionKind => (CHARACTER_OPTION_KINDS as readonly string[]).includes(kind);
-
-/** SRD kinds a campaign can remove from character building */
-const REMOVABLE_KINDS: ReadonlySet<string> = new Set(['class', 'subclass', 'species', 'background', 'feat', 'spell', 'language']);
 
 /** Whom an unlock applies to */
 export interface CharacterScope {
@@ -81,11 +79,12 @@ export function characterContentSources(
       result.push(source);
       continue;
     }
-    if (excluded.has(key) && REMOVABLE_KINDS.has(source.kind)) continue;
     const overrideId = manifest.overrides[key];
     const variant = overrideId ? party.get(overrideId) : undefined;
+    const off = excluded.has(key) || (overrideId !== undefined && excluded.has(ownKey(overrideId)));
     // A variant the party can't read leaves the original in place
-    result.push(variant && variant.kind === source.kind && isCharacterOptionKind(variant.kind) ? { ...toSource(variant, variant.kind, source), slug: source.slug } : source);
+    const used = variant && variant.kind === source.kind && isCharacterOptionKind(variant.kind) ? { ...toSource(variant, variant.kind, source), slug: source.slug } : source;
+    result.push(off ? { ...used, disabled: true } : used);
   }
 
   for (const [id, rule] of Object.entries(manifest.characterOptions)) {
@@ -99,6 +98,7 @@ export function characterContentSources(
       ref: campaignRef(row, revision),
       lineageId: row.payload.lineageId,
       ...(rule.requiresApproval ? { requiresApproval: true } : {}),
+      ...(excluded.has(ownKey(id)) ? { disabled: true } : {}),
     });
   }
   return result;
@@ -180,14 +180,21 @@ export const unlockVisibility = (rule: CharacterOptionRule): 'party' | 'selected
  * Campaign content in a build that the DM wants to approve explicitly
  * (`requiresApproval`), for the review. Scans every reference of the build.
  */
-export function approvalRequiredPicks(build: CharacterBuild, content: RulesContent): ContentEntry[] {
+export const approvalRequiredPicks = (build: CharacterBuild, content: RulesContent): ContentEntry[] =>
+  pickedEntries(build, content).filter((entry) => entry.requiresApproval && parseContentRef(entry.ref)?.source === 'campaign');
+
+/** Choices of a build the campaign disabled, for the review: they count, but the DM should know */
+export const disabledPicks = (build: CharacterBuild, content: RulesContent): ContentEntry[] =>
+  content.disabled.length === 0 ? [] : pickedEntries(build, content).filter((entry) => entry.disabled);
+
+function pickedEntries(build: CharacterBuild, content: RulesContent): ContentEntry[] {
   const refs = new Set<string>([build.class, ...(build.multiclass ?? []).map((entry) => entry.class), build.background, build.species, ...Object.values(build.choices).flat(), ...build.purchases.map((purchase) => purchase.item)].filter((value): value is string => typeof value === 'string'));
   const found = new Map<string, ContentEntry>();
   for (const ref of refs) {
-    if (parseContentRef(ref)?.source !== 'campaign') continue;
+    if (!parseContentRef(ref)) continue;
     for (const kind of CHARACTER_OPTION_KINDS) {
       const entry = content.get(kind, ref);
-      if (entry?.requiresApproval) found.set(entry.ref, entry);
+      if (entry) found.set(entry.ref, entry);
     }
   }
   return [...found.values()];

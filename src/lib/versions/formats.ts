@@ -277,7 +277,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   // Notes, parties and campaign settings
   note: { ...v1('content', 'src/lib/campaignContent/payload.ts', '0.4.0-alpha'), optional: {} },
   party: { ...v1('players', 'src/lib/campaign/party.ts', '0.15.0-alpha'), changed: { entry: '20261223-party-pictures' }, optional: { cast: true, picture: true, 'picture.crop': true } },
-  ruleset: { ...v1('content', 'src/lib/campaignContent/payload.ts', '0.4.0-alpha'), optional: { 'characterOptions.*.requiresApproval': true } },
+  ruleset: { ...v1('content', 'src/lib/campaignContent/payload.ts', '0.4.0-alpha'), changed: { entry: '20261231-disable-content' }, optional: { 'characterOptions.*.requiresApproval': true } },
   advancements: { ...v1('character-sheet', 'src/lib/campaign/advancements.ts', '0.23.0-alpha'), optional: { gifts: true, 'log[].request': true } },
   currencies: { ...v1('inventory', 'src/lib/campaign/currency.ts', '0.11.0-alpha'), optional: { 'currencies[].coins[].archived': true, 'currencies[].coins[].noChange': true } },
   text_item_notes: { part: 'inventory', file: 'src/lib/items/textNotes.ts', writes: 1, reads: [1], changed: { entry: '20261224-text-items-replace' }, optional: { 'prepared[].mark': true, 'left[].mark': true } },

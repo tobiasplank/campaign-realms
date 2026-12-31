@@ -151,7 +151,8 @@ export interface QuestContext {
   parties: NamedOption[];
   characters: NamedOption[];
   memberships: QuestRecipients['memberships'];
-  items: { ref: string; label: string }[];
+  /** `disabled`: only a reward that has it already keeps it */
+  items: { ref: string; label: string; disabled?: true }[];
   itemLabel: (ref: string) => string;
   stages: readonly ConditionStage[];
   book: CurrencyBook;
@@ -267,8 +268,8 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
       );
       const labels = createRulesLabels(dictionary, props.lang, content);
       const items = content
-        .list('item')
-        .map((entry) => ({ ref: entry.ref, label: labels.entry('item', entry.ref) }))
+        .all('item')
+        .map((entry) => ({ ref: entry.ref, label: labels.entry('item', entry.ref), ...(entry.disabled ? { disabled: true as const } : {}) }))
         .sort((a, b) => a.label.localeCompare(b.label, props.lang));
       if (!active) return;
       setContext({

@@ -79,7 +79,7 @@ import { hasRolls, loadRollProofs, rollIssues } from '../../lib/characters/rollP
 import { validateResolved } from '../../lib/rules/srd521/validate';
 import { checkedLevel } from '../../lib/characters/approvalNeed';
 import { useApprovalNeed } from './useApprovalNeed';
-import { approvalRequiredPicks } from '../../lib/campaignContent/characterContent';
+import { approvalRequiredPicks, disabledPicks } from '../../lib/campaignContent/characterContent';
 import { toRulesOptions, type CampaignCharacterRules } from '../../lib/campaign/rules';
 import type { SheetChange } from '../../lib/rules/srd521/diff';
 import DetailDrawer from '../base/DetailDrawer';
@@ -283,7 +283,11 @@ function Review({
   // Choices nobody made: no violation, but approving them unseen would settle a half-finished character
   const missing = points.length - violations;
   // No violation, but the Dungeon Master should know that nobody bought these values or saw them rolled
-  const hints = checked.filter((issue) => issue.severity === 'warning' && HINTS.has(issue.code)).map((issue) => labels.issue(issue));
+  const disabled = useMemo(() => (sheetValue ? disabledPicks(sheetValue.build, content) : []), [sheetValue, content]);
+  const hints = [
+    ...checked.filter((issue) => issue.severity === 'warning' && HINTS.has(issue.code)).map((issue) => labels.issue(issue)),
+    ...(disabled.length > 0 ? [formatMessage(t.usesDisabled, { names: new Intl.ListFormat(lang).format(disabled.map((entry) => labels.text(entry.name))) })] : []),
+  ];
   const needsApproval = useMemo(() => (sheetValue ? approvalRequiredPicks(sheetValue.build, content) : []), [sheetValue, content]);
   const companions = sheetValue?.companions ?? [];
   const creatureName = useCreatureNames(companions.length > 0 || (changes ?? []).some((change) => change.field === 'companion') || isDm, lang);

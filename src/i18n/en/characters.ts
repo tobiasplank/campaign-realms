@@ -390,6 +390,7 @@ export const texts = {
       rulesNew: "There is something new on this sheet.",
       changeWaits: "Your change waits",
       rulesHeading: "Rules check",
+      usesDisabled: "Uses content that is disabled in this campaign: {names}. It still counts.",
       rulesOk: "No rule violations found.",
       rulesOkShort: "no rule violations",
       proposalSent: "A proposal waits for the player's answer.",

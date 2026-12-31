@@ -539,6 +539,7 @@ export const PARTS = {
       'src/styles/head-picture.css',
       'src/styles/parchment.css',
       'src/styles/paint.css',
+      'src/styles/select-list.late.css',
       'src/styles/paint/',
       'src/styles/themes.generated.css',
       'src/styles/wizard.css',

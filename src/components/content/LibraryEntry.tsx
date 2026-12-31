@@ -1,9 +1,9 @@
 /**
  * The open entry of the campaign's library (redesign, plan
  * 20261230_plan_redesign_foundation.md, stage 10): its rules, who may use it
- * and what a DM can do with it. SRD entries become variants or templates and
- * can be taken out of the campaign, own content is edited, restored and
- * deleted.
+ * and what a DM can do with it. SRD entries become variants or templates,
+ * own content is edited, restored and deleted. Everything can be disabled in
+ * this campaign and comes back from the tab "Disabled".
  */
 import { useState } from 'react';
 import { later } from '../base/Later';
@@ -22,9 +22,10 @@ import type { WizardKind } from '../../lib/campaignContent/drafts';
 import { contentDependencies, isCharacterOptionKind, setCharacterOption } from '../../lib/campaignContent/characterContent';
 import { reconcileUnlocks } from '../../lib/campaignContent/unlocks';
 import { loadCampaignLibrary, saveWithRetry } from '../../lib/campaignContent/library';
+import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import type { CharacterOptionRule } from '../../lib/campaignContent/payload';
-import { excludeSrdEntries, forgetContent, type LibraryKind, type ResolvedEntry } from '../../lib/campaignContent/resolve';
+import { disableEntries, disableKeyOf, forgetContent, type LibraryKind, type ResolvedEntry } from '../../lib/campaignContent/resolve';
 import '../../i18n/parts/base';
 import '../../i18n/parts/library';
 import '../../styles/library.css';
@@ -60,9 +61,10 @@ export default function LibraryEntry({ workspace, entry, name, targets }: Librar
     }
   };
 
-  const removeSrd = () =>
+  const disable = () =>
     run(async () => {
-      if (entry.srdKey) await workspace.changeManifest((manifest) => excludeSrdEntries(manifest, [entry.srdKey as string]));
+      await workspace.changeManifest((manifest) => disableEntries(manifest, [disableKeyOf(entry)]));
+      showToast(formatMessage(t.disabledDone, { name }));
     });
 
   // The manifest forgets the row first: if deleting fails, the row shows up again as own content.
@@ -151,14 +153,13 @@ export default function LibraryEntry({ workspace, entry, name, targets }: Librar
           ))}
         </ul>
       )}
-      {entry.source === 'srd' ? (
-        <div>
-          <ConfirmButton variant="danger" icon="ban" confirmLabel={t.removeConfirm} busy={busy} disabled={busy} onConfirm={removeSrd}>
-            {t.remove}
-          </ConfirmButton>
-          <p className="text-2xs text-fg-secondary">{t.removeHint}</p>
-        </div>
-      ) : (
+      <div>
+        <ConfirmButton variant="secondary" icon="ban" confirmLabel={t.disableConfirm} busy={busy} disabled={busy} onConfirm={disable}>
+          {t.disable}
+        </ConfirmButton>
+        <p className="text-2xs text-fg-secondary">{t.disableHint}</p>
+      </div>
+      {entry.source !== 'srd' && (
         <div className="flex flex-wrap items-center gap-x-4">
           {entry.contentId && (
             <>

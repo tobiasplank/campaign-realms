@@ -1,0 +1,4 @@
+{
+  "parts": { "content": "minor", "character-wizard": "patch", "character-sheet": "patch", "rules-engine": "patch", "encounters": "patch", "players": "patch", "world": "patch", "inventory": "patch", "quests": "patch", "assistant": "patch" },
+  "summary": "Disable own content and variants in a campaign like SRD entries; whoever already has something disabled keeps it"
+}

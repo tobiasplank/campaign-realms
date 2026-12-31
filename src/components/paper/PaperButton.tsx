@@ -68,7 +68,7 @@ interface PaperAskProps {
 export function PaperAsk({ question, confirm, cancel, icon, danger = false, busy, disabled, onConfirm, onCancel, children }: PaperAskProps) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const target = box.current?.querySelector<HTMLElement>('input, textarea, select') ?? box.current?.querySelector<HTMLElement>('button:last-of-type');
+    const target = box.current?.querySelector<HTMLElement>('input, textarea, [role="combobox"]') ?? box.current?.querySelector<HTMLElement>('button:last-of-type');
     target?.focus();
     box.current?.scrollIntoView({ block: 'nearest' });
   }, []);

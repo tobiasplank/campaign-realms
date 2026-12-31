@@ -49,7 +49,7 @@ export default function ParticipantPicker({ dictionary, options, taken, locked =
   const [query, setQuery] = useState('');
   const matches = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
-    const inSource = (from: ParticipantSource) => options[from].filter((option) => !taken.has(sourceKey(option.source, option.ref)) && (!needle || option.name.toLocaleLowerCase().includes(needle)));
+    const inSource = (from: ParticipantSource) => options[from].filter((option) => !option.disabled && !taken.has(sourceKey(option.source, option.ref)) && (!needle || option.name.toLocaleLowerCase().includes(needle)));
     return { here: inSource(source), elsewhere: needle ? PARTICIPANT_SOURCES.filter((from) => from !== source && inSource(from).length > 0) : [] };
   }, [options, source, query, taken]);
   const shown = matches.here.slice(0, SHOWN);

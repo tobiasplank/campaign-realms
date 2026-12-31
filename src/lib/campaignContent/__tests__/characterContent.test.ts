@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { loadSrdSources, makeBuild, ref } from '../../rules/srd521/__tests__/fixtures';
-import { createRulesContent } from '../../rules/srd521/content';
+import { fighterBuild, loadSrdSources, makeBuild, ref } from '../../rules/srd521/__tests__/fixtures';
+import { createRulesContent, withHeld } from '../../rules/srd521/content';
 import { resolveBuild } from '../../rules/srd521/choices';
+import { deriveCharacterSheet } from '../../rules/srd521/derive';
+import { validateCharacterBuild } from '../../rules/srd521/validate';
 import { emptyRulesetManifest, type EntryPayload, type RulesetManifest } from '../payload';
-import type { OpenEntry } from '../resolve';
-import { characterContentSources, contentDependencies, ruleApplies, unlockForCharacters } from '../characterContent';
+import { ownKey, type OpenEntry } from '../resolve';
+import { characterContentSources, contentDependencies, disabledPicks, ruleApplies, unlockForCharacters } from '../characterContent';
 
 const sources = loadSrdSources();
 const srdData = (kind: string, slug: string) => sources.find((source) => source.kind === kind && source.slug === slug)!.data as Record<string, unknown>;
@@ -45,12 +47,45 @@ const build = (value: RulesetManifest, characterId: string | null = CHARACTER) =
   createRulesContent(characterContentSources(sources, value, rows, revisions, { characterId }));
 
 describe('characterContentSources', () => {
-  it('leaves out removed SRD options and spells, but keeps items for equipment', () => {
+  it('offers nothing the campaign disabled, but keeps it for whoever holds it', () => {
     const content = build(manifest({ excluded: ['srd:class:wizard', 'srd:spell:fireball', 'srd:item:longsword'] }));
-    expect(content.get('class', 'wizard')).toBeNull();
-    expect(content.get('spell', 'fireball')).toBeNull();
+    const offered = (kind: 'class' | 'spell' | 'item') => content.list(kind).map((entry) => entry.ref);
+    expect(offered('class')).not.toContain('srd:class:wizard');
+    expect(offered('class')).toContain('srd:class:fighter');
+    expect(offered('spell')).not.toContain('srd:spell:fireball');
+    expect(offered('item')).not.toContain('srd:item:longsword');
+    // Names, equipment and sheets still find it
+    expect(content.get('class', 'wizard')?.disabled).toBe(true);
+    expect(content.get('spell', 'fireball')).not.toBeNull();
     expect(content.get('item', 'longsword')).not.toBeNull();
-    expect(content.get('class', 'fighter')).not.toBeNull();
+    expect(content.all('item').map((entry) => entry.ref)).toContain('srd:item:longsword');
+  });
+
+  it('leaves the sheet of whoever has it as it was', () => {
+    const stored = fighterBuild();
+    const before = build(manifest({}));
+    const after = build(manifest({ excluded: [...new Set(JSON.stringify(stored).match(/srd:[a-z]+:[a-z0-9-]+/g))] }));
+    expect(after.disabled.length).toBeGreaterThan(2);
+    expect(validateCharacterBuild(stored, after)).toEqual(validateCharacterBuild(stored, before));
+    expect(deriveCharacterSheet(stored, after)).toEqual(deriveCharacterSheet(stored, before));
+    expect(disabledPicks(stored, after).map((entry) => entry.ref)).toContain('srd:class:fighter');
+    expect(disabledPicks(stored, before)).toEqual([]);
+    // It stays among its own choices only
+    expect(withHeld(after, stored).list('class').map((entry) => entry.ref)).toContain('srd:class:fighter');
+    expect(after.list('class').map((entry) => entry.ref)).not.toContain('srd:class:fighter');
+  });
+
+  it('disables own content and variants the same way', () => {
+    const own = build(manifest({ characterOptions: { [LANGUAGE]: { scope: 'all' } }, excluded: [ownKey(LANGUAGE)] }));
+    const ref = `campaign:${LANGUAGE}@1`;
+    expect(own.list('language').map((entry) => entry.ref)).not.toContain(ref);
+    expect(own.get('language', ref)?.disabled).toBe(true);
+    const variant = build(manifest({ overrides: { 'srd:species:human': VARIANT }, excluded: [ownKey(VARIANT)] }));
+    expect(variant.list('species').map((entry) => entry.ref)).not.toContain('srd:species:human');
+    expect(variant.get('species', 'human')?.name).toEqual({ de: 'Mensch der Küste' });
+    // Players who can't read the variant don't get the original offered instead
+    const hidden = build(manifest({ overrides: { 'srd:feat:alert': HIDDEN }, excluded: [ownKey(HIDDEN)] }));
+    expect(hidden.list('feat').map((entry) => entry.ref)).not.toContain('srd:feat:alert');
   });
 
   it('puts variants the party can read in place of their original', () => {
@@ -85,12 +120,11 @@ describe('characterContentSources', () => {
     expect(content.get('subclass', `campaign:${SUBCLASS}@2`)?.ai).toBeUndefined();
   });
 
-  it('offers unlocked campaign languages among the standard languages, and SRD languages can be removed', () => {
+  it('offers unlocked campaign languages among the standard languages, and SRD languages can be disabled', () => {
     const locked = build(manifest({}));
     expect(locked.get('language', `campaign:${LANGUAGE}@1`)).toBeNull();
     const content = build(manifest({ characterOptions: { [LANGUAGE]: { scope: 'all' } }, excluded: ['srd:language:dwarvish'] }));
     expect(content.get('language', `campaign:${LANGUAGE}@1`)?.name).toEqual({ de: 'Riffzunge' });
-    expect(content.get('language', 'dwarvish')).toBeNull();
     const slot = resolveBuild(makeBuild(), content).slots.find((entry) => entry.id === 'languages');
     expect(slot?.options).toContain(`campaign:${LANGUAGE}@1`);
     expect(slot?.options).not.toContain('srd:language:dwarvish');

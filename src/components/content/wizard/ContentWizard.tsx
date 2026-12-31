@@ -66,7 +66,7 @@ import type { GiftChoices } from './GrantEditor';
 import GrantEditor from './LateGrantEditor';
 import { blankDraft, draftData, isStashedDraftData, textOf, withData, type ContentDraft } from './draft';
 import { clearEditTarget, dropStashedDraft, getEditTarget, readStashedDraft, setEditTarget, stashDraft, type StashedDraft } from './handoff';
-import { statBlockChoices } from './statBlockRefs';
+import { offeredChoices, statBlockChoices } from './statBlockRefs';
 import type { SrdName } from '../../../lib/srd/load';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/base';
@@ -96,7 +96,7 @@ import { LIBRARY_CONTENT } from '../../../lib/campaignContent/kinds';
 import { loadCampaignLibrary, saveWithRetry, updateRulesetManifest, type CampaignLibrary } from '../../../lib/campaignContent/library';
 import { SOURCE_KINDS, SOURCE_TEXT_MAX, type EntryPayload } from '../../../lib/campaignContent/payload';
 import { parseContentPayload } from '../../../lib/campaignContent/registry';
-import { restoreSrdEntries, srdKey, type SrdIndexEntry } from '../../../lib/campaignContent/resolve';
+import { srdKey, withVariants, type SrdIndexEntry } from '../../../lib/campaignContent/resolve';
 import { contentDependencies, isCharacterOptionKind, setCharacterOption, unlockForCharacters } from '../../../lib/campaignContent/characterContent';
 import type { CharacterOptionRule } from '../../../lib/campaignContent/payload';
 import { emptyUnlockSelection, UnlockScopeFields, useUnlockTargets } from '../UnlockEditor';
@@ -223,7 +223,7 @@ async function openSession(props: ContentWizardProps, identity: Identity): Promi
   }
   if (!stash) return state;
   const { session } = state;
-  const names = statBlockChoices(props.srd, props.srdLanguages, session.library, session.lang).names;
+  const names = statBlockChoices(props.srd, props.srdLanguages, { entries: session.library.entries, excluded: new Set() }, session.lang).names;
   const created = session.library.entries.find((entry) => entry.id === params.get('created') && entry.kind === 'item');
   const ref = created ? `campaign:${created.handle.id}@${created.handle.revision}` : null;
   return { kind: 'ready', session: { ...session, initial: withCreatedGear(stash, ref, names, session.lang), resumeStep: stash.step } };
@@ -248,7 +248,7 @@ async function openStored(props: ContentWizardProps, identity: Identity): Promis
       .then((loaded) => loaded.book)
       .catch(() => defaultCurrencyBook()),
   ]);
-  const namesIn = (lang: string) => statBlockChoices(props.srd, props.srdLanguages, library, lang).names;
+  const namesIn = (lang: string) => statBlockChoices(props.srd, props.srdLanguages, { entries: library.entries, excluded: new Set() }, lang).names;
 
   if (props.mode.type === 'new') {
     const kind = props.kind ?? 'creature';
@@ -374,7 +374,8 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   const initialJson = useMemo(() => JSON.stringify(session.initial), [session.initial]);
   const isNew = props.mode.type === 'new';
   const templateKind = templateKindOf(kind);
-  const excluded = useMemo(() => new Set(library.ruleset.manifest.excluded), [library]);
+  // What the entry already names stays among its choices, also after the campaign disabled it
+  const { entries: offered, excluded } = useMemo(() => offeredChoices(library, initialJson), [library, initialJson]);
 
   const srdOf = (of: ContentKind) => props.srd.filter((entry) => entry.kind === of);
   const monsters = useMemo(() => props.srd.filter((entry) => entry.kind === 'monster'), [props.srd]);
@@ -410,7 +411,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   const [requestedStep] = useState<{ key: string; nonce: number } | null>(() =>
     session.resumeStep ? { key: session.resumeStep, nonce: Date.now() } : null,
   );
-  const refs = useMemo(() => statBlockChoices(props.srd, props.srdLanguages, library, lang), [props.srd, props.srdLanguages, library, lang]);
+  const refs = useMemo(() => statBlockChoices(props.srd, props.srdLanguages, { entries: offered, excluded }, lang), [props.srd, props.srdLanguages, offered, excluded, lang]);
   /** Leaving for another wizard; unsaved changes are stashed, so no warning */
   const [leaveTo, setLeaveTo] = useState<string | null>(null);
   useEffect(() => {
@@ -478,10 +479,10 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   const spellOptions = useMemo(
     () => [
       ...srdOf('spell').filter((entry) => !excluded.has(srdKey('spell', entry.slug))).map((entry) => ({ value: entry.slug, label: name(entry) })),
-      ...library.entries.filter((entry) => entry.kind === 'spell' && !parseContentRef(entry.payload.lineageId)).map((entry) => ({ value: campaignRef(entry.handle), label: name(entry.payload) })),
+      ...offered.filter((entry) => entry.kind === 'spell' && !parseContentRef(entry.payload.lineageId)).map((entry) => ({ value: campaignRef(entry.handle), label: name(entry.payload) })),
     ].sort((a, b) => a.label.localeCompare(b.label, lang)),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- labels only depend on the language; srdOf follows props.srd
-    [props.srd, library, excluded, lang],
+    [props.srd, offered, excluded, lang],
   );
 
   // SRD weapons and armor a magic item can be built on
@@ -490,12 +491,12 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   const classChoices: ClassChoice[] = useMemo(
     () => [
       ...srdClasses.filter((entry) => !excluded.has(srdKey('class', entry.slug))).map((entry) => ({ value: entry.slug, label: name(entry) })),
-      ...library.entries
+      ...offered
         .filter((entry) => entry.kind === 'class' && !parseContentRef(entry.payload.lineageId))
         .map((entry) => ({ value: campaignRef(entry.handle), label: name(entry.payload) })),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- labels only depend on the language
-    [srdClasses, library, excluded, lang],
+    [srdClasses, offered, excluded, lang],
   );
   const subclassClass = useEntryData(library, 'class', kind === 'subclass' ? data.subclass.classRef || null : null);
   const subclassLevels = subclassClass ? subclassClass.subclassFeatureLevels : null;
@@ -506,12 +507,12 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       ...srdOf('feat')
         .filter((entry) => !excluded.has(srdKey('feat', entry.slug)))
         .map((entry) => ({ value: entry.slug, label: name(entry), variants: null, origin: entry.facts.category === 'origin' })),
-      ...library.entries
+      ...offered
         .filter((entry) => entry.kind === 'feat' && !parseContentRef(entry.payload.lineageId))
         .map((entry) => ({ value: campaignRef(entry.handle), label: name(entry.payload), variants: null, origin: parseContentData('feat', entry.payload.data)?.category === 'origin' })),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- labels only depend on the language; srdOf follows props.srd
-    [props.srd, library, excluded, lang],
+    [props.srd, offered, excluded, lang],
   );
   const featChoices = useMemo(() => allFeats.filter((feat) => feat.origin), [allFeats]);
   const backgroundFeat = useEntryData(library, 'feat', kind === 'background' ? data.background.feat || null : null);
@@ -836,7 +837,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
               value={data.item.wearers}
               onChange={(wearers) => setItem({ wearers })}
               srd={props.srd}
-              library={library}
+              own={offered}
               excluded={excluded}
               characters={targets?.characters ?? null}
               campaignId={props.campaignId}
@@ -1035,7 +1036,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       if (variantKey || ruleChanged || (unlockable && rule && needed.length > 0) || variantNeeds) {
         await updateRulesetManifest(props.campaignId, keys, identity, library.ruleset, (manifest) => {
           let next = manifest;
-          if (variantKey) next = restoreSrdEntries({ ...next, overrides: { ...next.overrides, [variantKey]: main.id } }, [variantKey]);
+          if (variantKey) next = withVariants(next, { [variantKey]: main.id });
           if (unlockable) next = setCharacterOption(next, [main.id, ...(rule ? needed : [])], rule);
           if (isVariant) next = unlockForCharacters(next, needed);
           return next;

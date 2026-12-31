@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { emptyRulesetManifest, type EntryPayload } from '../payload';
+import { emptyRulesetManifest, parseRulesetManifest, type EntryPayload } from '../payload';
 import {
-  excludeSrdEntries,
+  disableEntries,
+  disableKeyOf,
+  enableEntries,
   forgetContent,
   manifestEquals,
   resolveCampaignContent,
-  restoreSrdEntries,
+  withVariants,
   type OpenEntry,
   type SrdIndexEntry,
 } from '../resolve';
@@ -44,10 +46,10 @@ describe('resolveCampaignContent', () => {
     expect(resolved.entries[3].facts).toEqual({ level: 1, school: 'evocation' });
   });
 
-  it('hides removed entries and puts variants in place of their original', () => {
+  it('hides disabled entries and puts variants in place of their original', () => {
     const manifest = { ...emptyRulesetManifest(), excluded: ['srd:spell:wish'], overrides: { 'srd:monster:goblin-warrior': VARIANT } };
     const resolved = resolveCampaignContent(srd, manifest, content);
-    expect(resolved.removed.map((entry) => entry.slug)).toEqual(['wish']);
+    expect(resolved.disabled.map((entry) => entry.key)).toEqual(['srd:spell:wish']);
     const goblin = resolved.entries.find((entry) => entry.srdKey === 'srd:monster:goblin-warrior');
     expect(goblin).toMatchObject({ source: 'variant', contentId: VARIANT, kind: 'monster', facts: { challengeRating: 1 } });
     // The variant is not listed a second time as own content
@@ -85,12 +87,40 @@ describe('commoners', () => {
 });
 
 describe('manifest changes', () => {
-  it('removes and restores SRD entries', () => {
-    const base = { ...emptyRulesetManifest(), overrides: { 'srd:monster:goblin-warrior': VARIANT } };
-    const removed = excludeSrdEntries(base, ['srd:monster:goblin-warrior', 'srd:spell:wish', 'srd:spell:wish', `campaign:${OWN}@1`]);
-    expect(removed.excluded).toEqual(['srd:monster:goblin-warrior', 'srd:spell:wish']);
-    expect(removed.overrides).toEqual({});
-    expect(restoreSrdEntries(removed, ['srd:spell:wish']).excluded).toEqual(['srd:monster:goblin-warrior']);
+  it('disables and enables SRD entries', () => {
+    const off = disableEntries(emptyRulesetManifest(), ['srd:monster:goblin-warrior', 'srd:spell:wish', 'srd:spell:wish', `campaign:${OWN}@1`]);
+    expect(off.excluded).toEqual(['srd:monster:goblin-warrior', 'srd:spell:wish']);
+    expect(enableEntries(off, ['srd:spell:wish']).excluded).toEqual(['srd:monster:goblin-warrior']);
+  });
+
+  it('disables own content and variants without losing them, in the shape every page reads', () => {
+    const base = { ...emptyRulesetManifest(), overrides: { 'srd:monster:goblin-warrior': VARIANT }, characterOptions: { [OWN]: { scope: 'all' as const } } };
+    const all = resolveCampaignContent(srd, base, content);
+    const keys = all.entries.filter((entry) => entry.source !== 'srd').map(disableKeyOf);
+    const off = disableEntries(base, keys);
+    expect(off).toMatchObject({ overrides: base.overrides, characterOptions: base.characterOptions });
+    // Only SRD keys stand in the list: pages from before refuse anything else
+    expect(off.excluded.every((key) => key.startsWith('srd:'))).toBe(true);
+    expect(parseRulesetManifest(off)).toEqual({ ok: true, value: off });
+    const resolved = resolveCampaignContent(srd, off, content);
+    expect(resolved.disabled.map((entry) => [entry.contentId, entry.source])).toEqual([[VARIANT, 'variant'], [OWN, 'campaign']]);
+    expect(resolved.entries.map((entry) => entry.key)).toEqual(['srd:spell:fireball', 'srd:spell:wish']);
+    expect(resolveCampaignContent(srd, enableEntries(off, keys), content)).toEqual(all);
+    // The key of the original takes its variant with it
+    expect(disableEntries(base, ['srd:monster:goblin-warrior']).excluded).toEqual([keys[0]]);
+  });
+
+  it('keeps a disabled variant away also from those who cannot open it', () => {
+    const off = disableEntries({ ...emptyRulesetManifest(), overrides: { 'srd:monster:goblin-warrior': VARIANT } }, ['srd:monster:goblin-warrior']);
+    const resolved = resolveCampaignContent(srd, off, []);
+    expect(resolved.disabled.map((entry) => entry.key)).toEqual(['srd:monster:goblin-warrior']);
+  });
+
+  it('brings a disabled SRD entry back with a new variant', () => {
+    const off = disableEntries(emptyRulesetManifest(), ['srd:spell:wish']);
+    const next = withVariants(off, { 'srd:spell:wish': OWN });
+    expect(next).toMatchObject({ excluded: [], overrides: { 'srd:spell:wish': OWN } });
+    expect(parseRulesetManifest(next).ok).toBe(true);
   });
 
   it('forgets deleted content in overrides and character options', () => {
@@ -99,7 +129,8 @@ describe('manifest changes', () => {
       overrides: { 'srd:monster:goblin-warrior': VARIANT },
       characterOptions: { [VARIANT]: { scope: 'all' as const }, [OWN]: { scope: 'all' as const } },
     };
-    const next = forgetContent(base, VARIANT);
+    const next = forgetContent(disableEntries(base, ['srd:monster:goblin-warrior']), VARIANT);
+    expect(next.excluded).toEqual([]);
     expect(next.overrides).toEqual({});
     expect(Object.keys(next.characterOptions)).toEqual([OWN]);
     expect(manifestEquals(forgetContent(next, VARIANT), next)).toBe(true);
