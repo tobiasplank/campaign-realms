@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { forgetParty, knownMemberships, membersOf, outsideParties, partiesOf, type PartyMembership } from '../parties';
+import { forgetParty, knownMemberships, membersOf, npcsForPlayer, outsideParties, partiesOf, type PartyMembership } from '../parties';
 import { emptyRulesetManifest } from '../../campaignContent/payload';
 
 const row = (partyId: string, characterId: string, status: PartyMembership['status'] = 'active'): PartyMembership => ({ partyId, characterId, status, createdAt: '2026-12-04T00:00:00Z' });
@@ -22,6 +22,14 @@ describe('party memberships', () => {
     const named = new Set(['c1', 'c2']);
     expect(knownMemberships([...rows, ...stranger], { named, own: new Set(['c1']) })).toEqual([...rows, stranger[0]]);
     expect(knownMemberships([...rows, ...stranger], { named, own: new Set() })).toEqual(rows);
+  });
+
+  it('lists for players only the NPCs they know or play, with their parties', () => {
+    const npc = (id: string, patch: Partial<{ name: string; revealed: boolean; controllerId: string }> = {}) => ({ id, name: null, revealed: false, controllerId: null, ...patch });
+    const known = [npc('named', { name: 'Ada' }), npc('revealed', { revealed: true }), npc('mine', { controllerId: 'me' })];
+    const members = [row('p1', 'c1'), row('p1', 'named'), row('p1', 'revealed'), row('p2', 'mine')];
+    const others = [npc('other'), npc('played', { controllerId: 'someone' })];
+    expect(npcsForPlayer([...known, ...others], [...members, row('p1', 'other'), row('p3', 'played'), row('p1', 'not-listed')], { userId: 'me', characters: new Set(['c1']) })).toEqual({ npcs: known, memberships: members });
   });
 
   it('names everyone the parties of one cast do not hold, once', () => {
