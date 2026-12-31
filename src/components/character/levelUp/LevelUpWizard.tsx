@@ -69,6 +69,7 @@ import LevelStep from './LevelStep';
 import { fitPlan, levelsOf, loadStoredData, storageKey, type LevelUpData } from './plan';
 import { levelUpSaving } from './saving';
 import SwapStep, { swapIncomplete, swapSlotsOf } from './SwapStep';
+import { strokesOf } from './strokes';
 import type LevelUpDoneView from './LevelUpDone';
 import type { CharacterStanding } from '../../../lib/campaign/advancements';
 import '../../../styles/level-up.css';
@@ -415,6 +416,7 @@ function Editor({
           name={name}
           portrait={portrait ?? null}
           art={art}
+          strokes={strokesOf(final)}
           line={[labels.text(finalResolved.species?.name), classes].filter(Boolean).join(', ')}
           from={base.level}
           to={final.level}

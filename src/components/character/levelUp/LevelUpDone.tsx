@@ -1,7 +1,7 @@
 /**
  * "Done": the character with its new level, once the level up is saved
- * (redesign, step 17). Two golden strokes behind the portrait, the coin turns
- * to the new level, the values count up and the new things turn over. A press
+ * (redesign, step 17). Two strokes in the colors of class and background
+ * (strokes.ts) stand behind the portrait, the coin turns to the new level, the values count up and the new things turn over. A press
  * anywhere shows the end of the movement (usePlay.ts); closing leads to the
  * sheet.
  */
@@ -30,6 +30,8 @@ interface Props {
   name: string;
   portrait: PortraitRef | null;
   art?: string;
+  /** Colors of the strokes; null for gold */
+  strokes: readonly [string | null, string | null];
   /** Species and classes */
   line: string;
   from: number;
@@ -44,7 +46,7 @@ interface Props {
 
 const at = (index: number) => ({ '--at': index }) as CSSProperties;
 
-export default function LevelUpDone({ name, portrait, art, line, from, to, values, gains, content, pictured, lang, onClose }: Props) {
+export default function LevelUpDone({ name, portrait, art, strokes, line, from, to, values, gains, content, pictured, lang, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const { play, skip } = usePlay(dialog);
   const t = getTranslations(lang).levelUp;
@@ -64,8 +66,9 @@ export default function LevelUpDone({ name, portrait, art, line, from, to, value
     <dialog ref={dialog} className="realm-level-up realm-level-done" data-play={play} aria-labelledby="realm-level-done-title" onClose={onClose} onCancel={ownCancel(onClose)} onClick={skip}>
       <div className="realm-level-done__inner">
         <div className="realm-level-done__portrait">
-          <i />
-          <i />
+          {strokes.map((color, index) => (
+            <i key={index} style={color ? ({ '--stroke': color } as CSSProperties) : undefined} />
+          ))}
           <PortraitImage portrait={portrait} art={art} alt="" className="realm-art" />
           <LevelCoin from={from} to={to} />
         </div>
