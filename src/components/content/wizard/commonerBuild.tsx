@@ -109,10 +109,10 @@ export function useCommonerBuild({
         <WizardStepHeader title={t.sheetStep} description={t.sheetText} />
         <BuildIssues
           issues={steps.issues}
+          // The commoner's name has a step of its own outside the build
+          checklist={steps.checklist.filter(({ task }) => task.kind !== 'name')}
           labels={labels}
-          t={dictionary.characterWizard.summaryStep}
-          issueTarget={steps.issueTarget}
-          resolved={steps.resolved}
+          dictionary={dictionary}
           stepLabels={stepLabelsOf(inner)}
           goTo={goTo}
         />

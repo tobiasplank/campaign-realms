@@ -2,7 +2,8 @@
  * What is still open while a character is built (plan
  * 20261215_plan_session_one_feedback.md, S5): the open tasks as rows, each
  * opens its step and flashes the field. It stands beside the steps on wide
- * screens; narrow ones count the open steps in the wizard's bar. The tasks
+ * screens; narrow ones count them in the wizard's bar, the summary lists
+ * them with what is wrong. The tasks
  * come from `wizardChecklist` (src/lib/characters/wizardChecklist.ts).
  */
 import Icon from '../../base/Icon';
@@ -35,10 +36,20 @@ export function taskText({ task }: WizardTask, labels: RulesLabels, dictionary: 
   return dictionary.characterWizard.checklist.tasks[task.kind];
 }
 
+/** What is left to do, in step order; the same words for the same step stand once, wherever they are listed or counted */
+export function leftTasks(items: readonly WizardTask[], labels: RulesLabels, dictionary: TranslationDictionary): WizardTask[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const key = `${item.step}|${item.state}|${taskText(item, labels, dictionary)}`;
+    if (item.state === 'done' || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export default function OpenTasks({ items, stepLabels, labels, dictionary, goTo }: ChecklistProps) {
   const t = dictionary.characterWizard.checklist;
-  // The same words for the same step stand once
-  const rows = [...new Map(items.filter(({ state }) => state !== 'done').map((item) => [`${item.step}|${item.state}|${taskText(item, labels, dictionary)}`, item])).values()];
+  const rows = leftTasks(items, labels, dictionary);
   return (
     <section aria-label={t.title} className="space-y-1">
       <h3 className="font-serif text-lg font-medium text-heading">{rows.some(({ state }) => state === 'open') ? t.title : t.allDone}</h3>

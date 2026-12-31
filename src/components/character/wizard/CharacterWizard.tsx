@@ -59,7 +59,7 @@ import { useAllowances } from '../useAllowances';
 import StepParty, { type WizardParties } from './StepParty';
 import { BuildIssues, stepLabelsOf, useBuildSteps } from './buildSteps';
 import SoFar, { DraftPicture } from './SoFar';
-import OpenTasks, { openTask } from './WizardChecklist';
+import OpenTasks, { leftTasks, openTask } from './WizardChecklist';
 import { anchorOf, firstOpen } from '../../../lib/characters/wizardChecklist';
 import { focusTarget } from '../../../lib/ui/focusTarget';
 import { RollStreamProvider } from '../../play/RollStream';
@@ -403,8 +403,9 @@ export function Editor({
   const jump = useCallback((key: string) => setRequestedStep((previous) => ({ key, nonce: (previous?.nonce ?? 1) + 1 })), []);
 
   const stepOpen = (key: string) => build.checklist.some((item) => item.step === key && item.state === 'open');
-  // A step keeps its circle while a task in it is open, also one that lets the player go on
-  const marked = (step: WizardStep<CharacterDraft>): WizardStep<CharacterDraft> => ({ ...step, open: stepOpen(step.key), children: step.children?.map(marked) });
+  const stepSettled = (key: string) => !stepOpen(key) && build.checklist.some((item) => item.step === key);
+  // The mark follows what is chosen, not the way: a circle while a task is open, also one that lets the player go on, a check once all are settled
+  const marked = (step: WizardStep<CharacterDraft>): WizardStep<CharacterDraft> => ({ ...step, open: stepOpen(step.key), done: step.done || stepSettled(step.key), children: step.children?.map(marked) });
   const steps = ([
     ...(parties && parties.data.parties.length > 0
       ? [{ key: 'party', label: t.steps.party, noSearch: true, render: () => <StepParty parties={parties} t={t.partyStep} dictionary={dictionary} /> }]
@@ -424,6 +425,8 @@ export function Editor({
           ? [
               {
                 key: 'sharing',
+                // Asks for nothing: it doesn't keep its group open
+                done: !stepOpen('details'),
                 label: t.steps.sharing,
                 noSearch: true,
                 render: () => (
@@ -452,7 +455,7 @@ export function Editor({
     return (
       <div className="space-y-6">
         <WizardStepHeader title={t.summaryStep.title} description={t.summaryStep.text} />
-        <BuildIssues issues={issues} labels={labels} t={t.summaryStep} issueTarget={build.issueTarget} resolved={resolved} stepLabels={stepLabels} goTo={goTo} missingName={stepOpen('details') ? t.validation.nameRequired : undefined} />
+        <BuildIssues issues={issues} checklist={build.checklist} labels={labels} dictionary={dictionary} stepLabels={stepLabels} goTo={goTo} />
         <CharacterSheetView sheet={sheet} content={content} labels={labels} dictionary={dictionary} />
       </div>
     );
@@ -588,7 +591,7 @@ export function Editor({
       aside={aside}
       asidePlain
       headPicture={DraftPicture({ data, resolved, npc: Boolean(forPlayer?.npc) })}
-      openCount={new Set(build.checklist.filter(({ state }) => state === 'open').map(({ step }) => step)).size}
+      openCount={leftTasks(build.checklist, labels, dictionary).filter(({ state }) => state === 'open').length}
       contentTop={
         allowedUnknown &&
         issues.some(({ severity }) => severity === 'error') && (

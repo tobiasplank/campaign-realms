@@ -63,11 +63,9 @@ function writeStepToUrl(key: string, mode: 'push' | 'replace') {
   else window.history.replaceState({ ...window.history.state, wizardStep: key }, '', url);
 }
 
-/** Whether a step shows as done: passed (all are on a footer step, `flowIndex` -1, or in something that exists already) and not marked open */
-export function stepDone(flow: readonly { key: string; open?: boolean }[], flowIndex: number, key: string, exists = false): boolean {
-  const index = flow.findIndex((step) => step.key === key);
-  if (index === -1 || flow[index].open) return false;
-  return exists || flowIndex === -1 || index < flowIndex;
+/** Whether a step shows as done: passed once (going back takes nothing away) or settled by what is there, not marked open and with nothing it refuses */
+export function stepDone(step: { open?: boolean; done?: boolean } | undefined, passed: boolean, refusal: string | null | undefined): boolean {
+  return step !== undefined && !step.open && !refusal && (passed || step.done === true);
 }
 
 /** What keeps a step from being passed; null when nothing does */
@@ -214,9 +212,19 @@ export function useWizard<TData>(steps: WizardStep<TData>[], data: TData, exists
 
   const validateAll = useCallback(() => validateBefore(flow.length), [validateBefore, flow.length]);
 
+  // Steps someone has gone past, by key: the flow may change behind them
+  const [passed, setPassed] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    const before = (flowIndex === -1 ? flow : flow.slice(0, flowIndex)).map(({ key }) => key);
+    setPassed((known) => (before.every((key) => known.has(key)) ? known : new Set([...known, ...before])));
+  }, [flow, flowIndex]);
+
   const isComplete = useCallback(
-    (key: string) => stepDone(flow, flowIndex, key, exists) && !(exists && flow.find((step) => step.key === key)?.validate?.(data)),
-    [flow, flowIndex, exists, data]
+    (key: string) => {
+      const step = flow.find((candidate) => candidate.key === key);
+      return stepDone(step, exists || passed.has(key), step?.validate?.(data));
+    },
+    [flow, passed, exists, data]
   );
 
   const topKey = parentOf.get(currentKey) ?? currentKey;

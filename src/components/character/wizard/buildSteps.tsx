@@ -15,8 +15,7 @@ import type { WizardStep, WizardStepContext } from '../../base/wizard/types';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/characterWizard';
 import { formatMessage } from '../../../lib/ui/format';
-import { focusTarget } from '../../../lib/ui/focusTarget';
-import { isClassOptionSlot, isClassSpellSlot, isSlotOpen, isSubclassSlot, issueTarget as targetOf, slotAnchorId, wizardChecklist, type ChecklistItem } from '../../../lib/characters/wizardChecklist';
+import { isClassOptionSlot, isClassSpellSlot, isSlotOpen, isSubclassSlot, wizardChecklist, type ChecklistItem } from '../../../lib/characters/wizardChecklist';
 import { useAllowances } from '../useAllowances';
 import { withoutAllowed } from '../../../lib/characters/allowances';
 import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
@@ -38,6 +37,7 @@ import {
 } from './StepContent';
 import StepAbilities from './StepAbilities';
 import { ChoiceHead } from './choice';
+import { leftTasks, openTask, taskText } from './WizardChecklist';
 import { StepAlignment } from './alignment';
 import type { CharacterDraft, StepProps } from './types';
 
@@ -68,8 +68,6 @@ export interface BuildSteps {
   originStep: WizardStep<CharacterDraft>;
   abilitiesStep: WizardStep<CharacterDraft>;
   alignmentStep: WizardStep<CharacterDraft>;
-  /** Step (with prefix) and element where an issue is fixed (feedback 3.4) */
-  issueTarget: (issue: Issue) => { step: string; selector: string | null };
   /** Every task of the build with its state (S5); `step` with prefix */
   checklist: WizardTask[];
 }
@@ -185,51 +183,28 @@ export function useBuildSteps({ data, update, content, labels, dictionary, rules
 
   const alignmentStep: WizardStep<CharacterDraft> = { key: key('alignment'), label: t.steps.alignment, noSearch: true, render: () => <StepAlignment {...stepProps} /> };
 
-  const issueTarget = (issue: Issue): { step: string; selector: string | null } => {
-    const target = targetOf(issue, resolved);
-    return { step: key(target.step), selector: target.selector };
-  };
-
-  return { resolved, sheet, issues, classStep, originStep, abilitiesStep, alignmentStep, issueTarget, checklist };
+  return { resolved, sheet, issues, classStep, originStep, abilitiesStep, alignmentStep, checklist };
 }
 
 /** Open points and warnings with a jump to the step that fixes them */
 export function BuildIssues({
   issues,
+  checklist,
   labels,
-  t,
-  issueTarget,
-  resolved,
+  dictionary,
   stepLabels,
   goTo,
-  missingName,
 }: {
-  issues: Issue[];
+  issues: readonly Issue[];
+  checklist: readonly WizardTask[];
   labels: RulesLabels;
-  t: TranslationDictionary['characterWizard']['summaryStep'];
-  issueTarget: BuildSteps['issueTarget'];
-  resolved: ResolvedBuild;
+  dictionary: TranslationDictionary;
   stepLabels: ReadonlyMap<string, string>;
   goTo: (key: string) => void;
-  /** Says that the name is missing, which the rules don't ask for */
-  missingName?: string;
 }) {
-  const open = issues.filter((issue) => issue.severity !== 'warning');
+  const t = dictionary.characterWizard.summaryStep;
   const warnings = issues.filter((issue) => issue.severity === 'warning');
-  // One entry per message and place; the same problem in one slot counts once.
-  const todos = [
-    ...new Map(
-      open.map((issue) => {
-        const target = issueTarget(issue);
-        // A choice goes by its name; what is wrong with it stands beside, unless it only waits
-        const slot = target.selector ? resolved.slots.find(({ id }) => `#${slotAnchorId(id)}` === target.selector) : undefined;
-        const message = slot ? labels.slotTitle(slot) : labels.issue(issue);
-        const detail = slot && !isSlotOpen(slot, resolved.picks) ? labels.issue(issue) : null;
-        return [`${message}|${target.selector ?? target.step}`, { message, detail, target }] as const;
-      }),
-    ).values(),
-    ...(missingName ? [{ message: missingName, detail: null, target: { step: 'details', selector: null } }] : []),
-  ];
+  const todos = leftTasks(checklist, labels, dictionary).filter(({ state }) => state === 'open');
   const hints = [...new Set(warnings.map(labels.issue))];
   return (
     <>
@@ -239,21 +214,15 @@ export function BuildIssues({
         <section className="space-y-3" aria-labelledby="summary-issues">
           <ChoiceHead id="summary-issues" title={t.issuesTitle} hint={t.issuesText} />
           <ol className="realm-surface realm-list-rule px-4">
-            {todos.map(({ message, detail, target }) => (
-              <li key={`${message}|${target.selector ?? target.step}`} className="flex items-center gap-3 py-2">
+            {todos.map((task) => (
+              <li key={task.id} className="flex items-center gap-3 py-2">
                 <Icon name="circle" className="shrink-0 text-warning" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm text-fg hyphens-auto break-words">{message}</p>
-                  {detail && <p className="text-xs text-fg">{detail}</p>}
-                  <p className="text-xs text-fg-secondary">{formatMessage(t.inStep, { step: stepLabels.get(target.step) ?? target.step })}</p>
+                  <p className="text-sm text-fg hyphens-auto break-words">{taskText(task, labels, dictionary)}</p>
+                  {task.issue && <p className="text-xs text-fg">{labels.issue(task.issue)}</p>}
+                  <p className="text-xs text-fg-secondary">{formatMessage(t.inStep, { step: stepLabels.get(task.step) ?? task.step })}</p>
                 </div>
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    goTo(target.step);
-                    if (target.selector) focusTarget(target.selector);
-                  }}
-                >
+                <Button size="sm" onClick={() => openTask(task, goTo)}>
                   {t.fix}
                 </Button>
               </li>
