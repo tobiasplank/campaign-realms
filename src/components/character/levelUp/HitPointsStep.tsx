@@ -26,6 +26,8 @@ interface HitPointsStepProps {
   levels: readonly LevelInfo[];
   plan: LevelUpPlan;
   onChange: (plan: LevelUpPlan) => void;
+  /** While the die is in the air nothing on the page may tell what it will show */
+  onRolling: (rolling: boolean) => void;
   content: RulesContent;
   t: TranslationDictionary['levelUp']['hitPointsStep'];
   labels: RulesLabels;
@@ -34,13 +36,26 @@ interface HitPointsStepProps {
 /** The Hit Die of a new level */
 const dieOf = (info: LevelInfo) => laterLevelDice(info.resolvedAfter)[info.level - 2] ?? 0;
 
-export default function HitPointsStep({ levels, plan, onChange, content, t, labels }: HitPointsStepProps) {
+export default function HitPointsStep({ levels, plan, onChange, onRolling, content, t, labels }: HitPointsStepProps) {
   /** The level whose hit points move right now */
   const [moving, setMoving] = useState<number | null>(null);
+  /** The die in the air: the page still shows what stood before it */
+  const [flies, setFlies] = useState(false);
+  useEffect(() => {
+    if (!flies) return;
+    const timer = window.setTimeout(() => setFlies(false), FILL_MS.roll);
+    return () => {
+      window.clearTimeout(timer);
+      onRolling(false);
+    };
+  }, [flies, onRolling]);
   const stream = useRollStream();
   useEffect(() => {
     if (moving === null) return;
-    const stop = () => setMoving(null);
+    const stop = () => {
+      setMoving(null);
+      setFlies(false);
+    };
     // Not the press that rolls: it is still on its way to the window
     const timer = window.setTimeout(() => window.addEventListener('click', stop));
     return () => {
@@ -50,8 +65,13 @@ export default function HitPointsStep({ levels, plan, onChange, content, t, labe
   }, [moving]);
 
   const set = (index: number, value: LevelUpHitPoints) => {
+    const flying = value !== 'fixed' && !reducedMotion();
+    // Together with the roll, or the page would draw its result once
+    if (flying) onRolling(true);
     onChange({ ...plan, hitPoints: plan.hitPoints.map((entry, at) => (at === index ? value : entry)) });
-    if (!reducedMotion()) setMoving(index);
+    if (reducedMotion()) return;
+    setMoving(index);
+    setFlies(flying);
   };
   const roll = (info: LevelInfo) => {
     const die = dieOf(info);
@@ -97,6 +117,7 @@ export default function HitPointsStep({ levels, plan, onChange, content, t, labe
                 before={deriveFromResolved(info.resolvedBefore, content).hitPoints.max}
                 after={deriveFromResolved(info.resolvedAfter, content).hitPoints.max}
                 playing={moving === info.index}
+                flies={moving === info.index && flies}
                 t={t}
                 labels={labels}
               />
@@ -116,31 +137,34 @@ interface ResultProps extends Pick<HitPointsStepProps, 't' | 'labels'> {
   before: number;
   after: number;
   playing: boolean;
+  /** Its die has not come to rest yet */
+  flies: boolean;
 }
 
 /** What the die shows in flight: every side can come, the same way every time */
 const flying = (die: number) => Array.from({ length: 8 }, (_, index) => ((index * 7 + 2) % die) + 1);
 
-/** When the bar begins to fill: after a roll once its sum stands */
+/** When the bar begins to fill: after a roll once its sum stands, and only then the page names the new maximum */
 const FILL_MS = { roll: 2350, fixed: 150 };
 
-function Result({ value, die, modifier, before, after, playing, t, labels }: ResultProps) {
+function Result({ value, die, modifier, before, after, playing, flies, t, labels }: ResultProps) {
   const rolled = value !== 'fixed';
   const total = levelHitPoints(die, value, modifier);
   // Such as Dwarven Toughness, or a higher Constitution that also counts for the levels before
   const extra = after - before - total;
-  const [filled, setFilled] = useState(!playing);
+  const [begun, setBegun] = useState(!playing);
   useEffect(() => {
     if (!playing) return;
-    const timer = window.setTimeout(() => setFilled(true), rolled ? FILL_MS.roll : FILL_MS.fixed);
+    const timer = window.setTimeout(() => setBegun(true), FILL_MS.fixed);
     return () => window.clearTimeout(timer);
-  }, [playing, rolled]);
+  }, [playing]);
+  const filled = begun && !flies;
   const [lead, tail] = t.bar.split('{value}');
   return (
     <div className="realm-level-result" data-play={playing ? 'on' : undefined} aria-live="polite">
       {rolled && (
         <>
-          <div className="realm-level-die" aria-hidden="true">
+          <div className="realm-level-die" data-sides={die} aria-hidden="true">
             {playing && (
               <span className="realm-level-die__flight">
                 <span className="realm-level-die__body" />
@@ -167,7 +191,7 @@ function Result({ value, die, modifier, before, after, playing, t, labels }: Res
           {tail}
         </HitPointBar>
       </div>
-      <p className="realm-level-result__max">
+      <p className={`realm-level-result__max${flies ? ' invisible' : ''}`}>
         {formatMessage(t.max, { before, after })} {extra > 0 && formatMessage(t.extra, { extra: labels.modifier(extra) })} {rolled && t.locked}
       </p>
     </div>

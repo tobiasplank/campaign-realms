@@ -19,6 +19,16 @@
   display: flex;
 }
 
+/* Wider than the square a portrait is cut to: what has to go goes at the
+   bottom, whatever place the cut itself names, so no head loses its top */
+.realm-level-face.realm-level-face--beside.realm-art {
+  aspect-ratio: 5 / 4;
+}
+
+.realm-level-face--beside img {
+  object-position: 50% 14% !important;
+}
+
 .realm-level-count {
   display: flex;
   align-items: center;
@@ -290,6 +300,48 @@ button.realm-level-gains__row:focus-visible {
 .realm-level-die__body::after {
   background: rgb(0 0 0 / 0.25);
   clip-path: polygon(94% 42%, 94% 58%, 50% 97%, 50% 73%, 76% 57%);
+}
+
+/* Each die its own shape: a side to read, lighter, and those in the shade. Without a rule it has ten sides */
+.realm-level-die[data-sides="6"] .realm-level-die__body {
+  clip-path: polygon(8% 26%, 27% 8%, 92% 8%, 92% 73%, 73% 92%, 8% 92%);
+}
+
+.realm-level-die[data-sides="6"] .realm-level-die__body::before {
+  clip-path: polygon(8% 26%, 73% 26%, 73% 92%, 8% 92%);
+}
+
+.realm-level-die[data-sides="6"] .realm-level-die__body::after {
+  clip-path: polygon(73% 26%, 92% 8%, 92% 73%, 73% 92%);
+}
+
+/* The side to read of a cube lies left of the middle and lower */
+.realm-level-die[data-sides="6"] .realm-level-die__flight > i {
+  translate: -0.7rem 0.65rem;
+}
+
+.realm-level-die[data-sides="8"] .realm-level-die__body {
+  clip-path: polygon(50% 2%, 93% 27%, 93% 74%, 50% 98%, 7% 74%, 7% 27%);
+}
+
+.realm-level-die[data-sides="8"] .realm-level-die__body::before {
+  clip-path: polygon(50% 2%, 93% 74%, 7% 74%);
+}
+
+.realm-level-die[data-sides="8"] .realm-level-die__body::after {
+  clip-path: polygon(50% 2%, 93% 27%, 93% 74%, 50% 98%, 7% 74%, 93% 74%);
+}
+
+.realm-level-die[data-sides="12"] .realm-level-die__body {
+  clip-path: polygon(50% 2%, 78.2% 11.2%, 95.7% 35.2%, 95.7% 64.8%, 78.2% 88.8%, 50% 98%, 21.8% 88.8%, 4.3% 64.8%, 4.3% 35.2%, 21.8% 11.2%);
+}
+
+.realm-level-die[data-sides="12"] .realm-level-die__body::before {
+  clip-path: polygon(50% 18%, 80.4% 40.1%, 68.8% 75.9%, 31.2% 75.9%, 19.6% 40.1%);
+}
+
+.realm-level-die[data-sides="12"] .realm-level-die__body::after {
+  clip-path: polygon(80.4% 40.1%, 95.7% 35.2%, 95.7% 64.8%, 78.2% 88.8%, 50% 98%, 21.8% 88.8%, 31.2% 75.9%, 68.8% 75.9%);
 }
 
 [data-play="on"] .realm-level-die__flight {
