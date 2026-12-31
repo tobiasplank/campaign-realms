@@ -7,6 +7,8 @@
  * elsewhere `menuPlace` finds its place. Long lists have a search field, which
  * never takes the focus by itself: on phones the keyboard would cover the list.
  */
+import styles from '../../styles/select-list.late.css?url';
+import { loadStyles } from './lateStyles';
 import { menuPlace, outOfSight } from './menuPlace';
 import { searchable } from './searchable';
 import { stepTo, typedEntry } from './selectKeys';
@@ -39,6 +41,18 @@ export const SEARCH_FROM = 12;
 const SHEET_TOP = 32;
 /** Letters typed after this pause begin a new word */
 const WORD_ENDS = 700;
+
+let styled = false;
+let styling: Promise<void> | null = null;
+/** Brings the look of the list, once for all fields of the page; without it the list still opens */
+const bringStyles = (): Promise<void> =>
+  (styling ??= loadStyles(styles).then(
+    () => void (styled = true),
+    (err: unknown) => {
+      console.error('[select] Loading the look of the list failed:', err);
+      styled = true;
+    },
+  ));
 
 /** Like the browser's own field, a value that is not among the choices shows the first one */
 export const chosenIndex = ({ options, value }: Pick<Choices, 'options' | 'value'>): number =>
@@ -176,7 +190,8 @@ export function selectList(button: HTMLButtonElement, read: () => Choices, choos
   };
 
   const open = () => {
-    if (layer || button.disabled) return;
+    if (layer || button.disabled || !button.isConnected) return;
+    if (!styled) return void bringStyles().then(open);
     layer = document.createElement('div');
     layer.className = 'realm-select-list';
     // Closes by itself with the back gesture of a phone
@@ -292,6 +307,7 @@ export function selectList(button: HTMLButtonElement, read: () => Choices, choos
     button.focus();
   };
 
+  void bringStyles();
   button.addEventListener('keydown', onKeyDown);
   button.addEventListener('keyup', onKeyUp);
   button.addEventListener('click', onClick);

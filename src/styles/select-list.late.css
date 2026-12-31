@@ -1,0 +1,177 @@
+/* The open list of a select field (src/lib/ui/selectList.ts); loads by address
+   as soon as a page has such a field */
+
+/* The list of a select field: a layer over the whole page takes the tap beside it */
+.realm-select-list {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: none;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+}
+
+.realm-select-list::backdrop {
+  background: none;
+}
+
+.realm-select-list__panel {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  max-width: min(32rem, calc(100vw - 1rem));
+  max-height: 24rem;
+  padding: 0.5rem;
+}
+
+.realm-select-list__heading {
+  display: none;
+}
+
+/* A search changes the entries, not the size of the list */
+.realm-select-list__panel:has(.realm-select-list__search) {
+  height: 24rem;
+}
+
+.realm-select-list__search {
+  flex-shrink: 0;
+  margin: 0.25rem 0.25rem 0.5rem;
+}
+
+.realm-select-list__search > .realm-search__input {
+  padding-right: 0.875rem;
+}
+
+.realm-select-list__none {
+  padding: 0.75rem;
+  color: var(--realm-ink-soft);
+}
+
+.realm-select-list__entries {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--realm-ink-dim) transparent;
+  scrollbar-width: thin;
+}
+
+.realm-select-list__entry {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.75rem;
+  color: var(--realm-ink);
+  cursor: pointer;
+  /* Hundreds of entries: only those in sight are drawn */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 2.75rem;
+}
+
+.realm-select-list__entry > span {
+  position: relative;
+  min-width: 0;
+  padding-block: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.realm-select-list__entry > .realm-chosen {
+  font-weight: 700;
+}
+
+.realm-select-list__entry > .realm-chosen::after {
+  inset: auto -0.125rem -0.125rem;
+}
+
+.realm-select-list__entry[data-marked] {
+  border-image: var(--realm-leaf-strong) 24 fill / 12px / 0 stretch;
+}
+
+/* Phones: a sheet from the bottom, wide rows for the thumb */
+.realm-select-list[data-sheet] {
+  touch-action: none;
+}
+
+.realm-select-list[data-sheet]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--realm-overlay-backdrop);
+}
+
+.realm-select-list[data-sheet] .realm-select-list__panel {
+  inset: auto 0 0;
+  max-width: none;
+  padding: 0 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
+}
+
+.realm-select-list[data-sheet] .realm-select-list__panel:has(.realm-select-list__search) {
+  height: 36rem;
+}
+
+.realm-select-list[data-sheet] .realm-sheet-grip {
+  display: block;
+}
+
+.realm-select-list[data-sheet] .realm-select-list__search {
+  margin: 0 0.5rem 0.25rem;
+}
+
+.realm-select-list[data-sheet] .realm-select-list__panel::before {
+  inset: 0 -8px -8px;
+  clip-path: var(--realm-cut-sheet);
+}
+
+.realm-select-list[data-sheet] .realm-select-list__heading {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  padding: 0 0.75rem 0.5rem;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--realm-ink-soft);
+}
+
+/* What scrolls stays clear of the name or the search above it and fades out
+   there. No mask: with content-visibility Chrome takes taps for entries that
+   lie scrolled away above it */
+.realm-select-list[data-sheet] .realm-select-list__entries {
+  padding-block: 0.625rem 0.75rem;
+  scroll-padding-block: 0.75rem;
+  touch-action: pan-y;
+}
+
+.realm-select-list[data-sheet] :has(+ .realm-select-list__entries)::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 100% 0 auto;
+  height: 0.75rem;
+  background: linear-gradient(var(--realm-bg-raised), transparent);
+  pointer-events: none;
+}
+
+.realm-select-list[data-sheet] .realm-select-list__entry {
+  min-height: 3.125rem;
+  font-size: 1.125rem;
+  contain-intrinsic-size: auto 3.125rem;
+}
+
+@media (forced-colors: active) {
+  .realm-select-list__entry[data-marked] {
+    outline: 2px solid;
+    outline-offset: -2px;
+  }
+}
