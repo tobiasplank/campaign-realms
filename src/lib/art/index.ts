@@ -31,6 +31,8 @@ export const AUTH_SCENES = {
 } as const satisfies Record<string, Record<'dark' | 'light', readonly [ArtId, string]>>;
 
 export type AuthScene = keyof typeof AUTH_SCENES;
+/** The paintings of these pages; each has a sentence of our own beside it (`auth.scenes`) */
+export type AuthPainting = (typeof AUTH_SCENES)[AuthScene]['dark' | 'light'][0];
 
 /** Banner presets of the campaign wizard: only painted ones */
 export const BANNER_PRESETS: readonly BannerPreset[] = BANNER_SLOTS.filter((id) => artFor(id) !== null);
