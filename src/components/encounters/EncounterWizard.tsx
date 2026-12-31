@@ -108,6 +108,8 @@ export interface EncounterWizardProps extends PictureSources {
   busy: boolean;
   /** The last save failed; nothing typed is lost */
   failed?: boolean;
+  /** Something to know above the step, such as lists that may be old */
+  note?: ReactNode;
   cancelHref: string;
   /** Everyone who would stand in the fight, for the choice of who is surprised */
   seatsOf: (participants: readonly PreparedParticipant[]) => SurpriseSeat[];
@@ -404,6 +406,7 @@ export default function EncounterWizard(props: EncounterWizardProps) {
       submittingLabel={w.saving}
       isSubmitting={props.busy}
       failure={props.failed ? { message: t.saveFailed, action: { label: dictionary.srdEntry.retry, onClick: (again) => again() } } : null}
+      contentTop={props.note}
       onSubmit={submit}
       cancelHref={props.cancelHref}
       isDirty={dirty && !props.busy}

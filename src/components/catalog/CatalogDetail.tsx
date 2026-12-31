@@ -21,6 +21,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import { campaignPath } from '../../lib/campaign/invites';
 import { isCampaignDm } from '../../lib/rbac';
 import ChangedText from './ChangedText';
+import { contentEntryPath } from '../../lib/campaignContent/entryAddress';
 import { compareFields, entryName, fieldText, wearerCount, type FieldPath, type FieldValue } from '../../lib/campaignContent/diff';
 import type { SrdIndexEntry } from '../../lib/campaignContent/resolve';
 import { referenceKind, referenceName, setInCollection, type CatalogGroup, type CatalogIndex } from '../../lib/catalog/model';
@@ -206,7 +207,7 @@ export default function CatalogDetail({ group, name, facts, beside, dictionary, 
                 </span>
                 {campaign && (
                   <a
-                    href={dm ? `${campaignPath(campaign.publicId)}/content` : campaignPath(campaign.publicId)}
+                    href={dm ? contentEntryPath(campaign.publicId, member.contentId) : campaignPath(campaign.publicId)}
                     className="realm-btn realm-btn--ghost shrink-0"
                     aria-label={`${title(member.campaignId)}: ${dm ? t.detail.openContent : t.detail.openCampaign}`}
                   >

@@ -402,6 +402,7 @@ export const texts = {
       otherFields: "Other fields",
       before: "Before",
       after: "New",
+      likeNew: "Like \"New\", only the formatting is different.",
       there: "There now",
       states: { apply: "Will be applied", same: "Already equal", conflict: "Changed there", blocked: "Needs content this campaign lacks" },
       /** A list of "Only for" that can't go, because nothing else would be left */

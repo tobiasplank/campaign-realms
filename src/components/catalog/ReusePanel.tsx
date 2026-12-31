@@ -30,6 +30,7 @@ import type { CampaignSource, CatalogCampaign } from '../../lib/catalog/sync';
 import ChangedText from './ChangedText';
 import { applyFields, decidedFields, planTransfer, type ConflictDecision, type PlannedField } from '../../lib/catalog/transfer';
 import { copyIntoCampaign, rowsOf, type LibraryRow } from '../../lib/catalog/copy';
+import { onlyFormattingDiffers } from '../../lib/campaignContent/shownText';
 import { showToast } from '../../lib/ui/toast';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import '../../styles/catalog.css';
@@ -351,18 +352,29 @@ function TransferDialog({ name, onClose, dictionary, identity, sources, own, lib
     if (done > 0) onChanged();
   };
 
-  const values = (field: PlannedField) => (
-    <dl className="realm-surface realm-list-rule realm-catalog__values">
-      {([[t.before, field.before, field.after], [t.after, field.after, field.before], [t.there, field.target, field.before]] as const).map(([label, value, against]) => (
-        <div key={label}>
-          <dt>{label}</dt>
-          <dd>
-            <ChangedText text={valueText(value, field.path)} against={valueText(against, field.path)} empty={dictionary.contentHistory.emptyValue} alike={label === t.before ? undefined : dictionary.contentHistory.onlyFormatting} />
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
+  const values = (field: PlannedField) => {
+    const [before, after, there] = [field.before, field.after, field.target].map((value) => valueText(value, field.path));
+    const { onlyFormatting, emptyValue } = dictionary.contentHistory;
+    // What stands there may be the new text already, only written differently: then nothing is left to decide but the look
+    const likeNew = onlyFormattingDiffers(there, after);
+    const rows = [
+      { label: t.before, text: before, against: after },
+      { label: t.after, text: after, against: before, alike: onlyFormatting },
+      { label: t.there, text: there, against: likeNew ? after : before, alike: likeNew ? t.likeNew : onlyFormatting },
+    ];
+    return (
+      <dl className="realm-surface realm-list-rule realm-catalog__values">
+        {rows.map(({ label, ...row }) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>
+              <ChangedText {...row} empty={emptyValue} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    );
+  };
   const stateText = (field: PlannedField) => (field.state === 'blocked' && field.after === undefined ? t.staysClosed : t.states[field.state]);
 
   return (
