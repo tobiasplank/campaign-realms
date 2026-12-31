@@ -113,6 +113,7 @@ function LevelSwaps({ info, slots, heading, plan, onChange, content, labels, dic
             <ChoiceRow
               key={value}
               role="radio"
+              circle
               title={name}
               text={spell ? spellLevelLabel(spell.data.level, dictionary) : rules ? teaser(rules) : undefined}
               origin={labels.origin(value)}
@@ -126,11 +127,12 @@ function LevelSwaps({ info, slots, heading, plan, onChange, content, labels, dic
         };
         return (
           <section key={slot.id} className="space-y-4" aria-label={heading ? `${heading}: ${title}` : title} data-open-choice={(swap && !swap.add) || undefined}>
-            <ChoiceHead title={parts.title} hint={[heading, parts.source].filter(Boolean).join(' · ') || undefined} />
+            <ChoiceHead title={parts.title} hint={[heading, parts.source].filter(Boolean).join(', ') || undefined} />
             {shared(slot.id).length > 0 && <p className="text-xs text-fg-secondary">{formatMessage(t.shared, { slots: shared(slot.id).join(', ') })}</p>}
             <ChoiceList label={title} role="radio">
               <ChoiceRow
                 role="radio"
+                circle
                 title={t.keep}
                 checked={!swap && !open}
                 onSelect={() => {
@@ -138,7 +140,7 @@ function LevelSwaps({ info, slots, heading, plan, onChange, content, labels, dic
                   setSwap(slot.id, null);
                 }}
               />
-              <ChoiceRow role="radio" title={t.replace} checked={Boolean(swap) || open} onSelect={() => !swap && ask(slot.id, true)} />
+              <ChoiceRow role="radio" circle title={t.replace} checked={Boolean(swap) || open} onSelect={() => !swap && ask(slot.id, true)} />
             </ChoiceList>
             {(swap || open) && (
               <div className="space-y-2">

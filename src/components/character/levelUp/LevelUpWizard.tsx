@@ -164,6 +164,11 @@ function Editor({
   const { points: allowed, unknown: allowedUnknown } = useAllowances();
   const issues = useMemo(() => freePlacesAsHints(withoutAllowed(validateResolved(finalResolved, content, rulesOptions), finalResolved, allowed), finalResolved, content), [finalResolved, content, rulesOptions, allowed]);
 
+  /** While the Hit Die rolls, the values beside it stay as they were before it */
+  const [rolling, setRolling] = useState(false);
+  const shownValues = useRef(values);
+  if (!rolling) shownValues.current = values;
+
   const pictured = useOptionPictures();
 
   if (available === 0) {
@@ -248,7 +253,7 @@ function Editor({
       label: t.steps.hitPoints,
       noSearch: true,
       validate: ({ plan, count }) => (levelUpHitPointsDone(plan, count) ? null : t.validation.hitPointsRequired),
-      render: () => <HitPointsStep levels={levels} plan={data.plan} onChange={setPlan} content={content} t={t.hitPointsStep} labels={labels} />,
+      render: () => <HitPointsStep levels={levels} plan={data.plan} onChange={setPlan} onRolling={setRolling} content={content} t={t.hitPointsStep} labels={labels} />,
     },
   ];
   if (slots.length > 0) {
@@ -367,18 +372,18 @@ function Editor({
   };
 
   const classes = labels.classes(finalResolved.classes.map((cls) => ({ ref: cls.entry.ref, level: cls.level })));
-  const picture = <PortraitImage portrait={portrait ?? null} art={art} alt="" className="realm-art realm-level-face" />;
+  const picture = (beside = '') => <PortraitImage portrait={portrait ?? null} art={art} alt="" className={`realm-art realm-level-face${beside}`} />;
   const aside = (plain: boolean) => (
     <div className="space-y-4">
       <div className="realm-sofar__picture" aria-hidden="true">
-        {picture}
+        {picture(' realm-level-face--beside')}
       </div>
       <div>
         <p className="font-serif text-2xl leading-tight font-medium break-words text-heading">{name}</p>
         <p className="text-sm text-fg-secondary">{formatMessage(t.becomes, { from: base.level, to: final.level })}</p>
       </div>
-      {!plain && <ValueRows rows={values.slice(0, ASIDE_MAX)} t={t} />}
-      {!plain && values.length > ASIDE_MAX && <p className="text-xs text-fg-secondary">{formatMessage(t.levelStep.more, { count: values.length - ASIDE_MAX })}</p>}
+      {!plain && <ValueRows rows={shownValues.current.slice(0, ASIDE_MAX)} t={t} />}
+      {!plain && shownValues.current.length > ASIDE_MAX && <p className="text-xs text-fg-secondary">{formatMessage(t.levelStep.more, { count: shownValues.current.length - ASIDE_MAX })}</p>}
     </div>
   );
 
@@ -403,7 +408,7 @@ function Editor({
         // The first step and the summary show the same values themselves
         aside={(step) => aside(step === 'level' || step === 'summary')}
         asidePlain
-        headPicture={picture}
+        headPicture={picture()}
       />
       {done && (
         <LevelUpDone
