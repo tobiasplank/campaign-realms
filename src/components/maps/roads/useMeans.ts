@@ -11,17 +11,21 @@ export function useMeans({ campaignId, keys, identity }: MapAccess) {
   const [all, setAll] = useState<readonly StoredMeans[]>([]);
   const [failed, setFailed] = useState(false);
   const newest = useRef(0);
-  const reload = useCallback(async () => {
+  /** What it found; null when that can't be read */
+  const reload = useCallback(async (): Promise<readonly StoredMeans[] | null> => {
     const asked = ++newest.current;
     try {
       const found = await loadMeans(campaignId, keys, identity);
       // An answer from before a change must not bring back what was taken away
-      if (asked !== newest.current) return;
-      setAll(found);
-      setFailed(false);
+      if (asked === newest.current) {
+        setAll(found);
+        setFailed(false);
+      }
+      return found;
     } catch (err) {
       console.error('[maps] Loading means of travel failed:', err instanceof Error ? err.name : 'unknown');
       if (asked === newest.current) setFailed(true);
+      return null;
     }
   }, [campaignId, keys, identity]);
   useEffect(() => void reload(), [reload]);
@@ -30,8 +34,8 @@ export function useMeans({ campaignId, keys, identity }: MapAccess) {
     all,
     failed,
     reload,
-    save: async (payload: TravelMeans, shared: boolean, before: StoredMeans | null): Promise<string> => {
-      const id = await saveMeans(campaignId, payload, shared, before, keys, identity);
+    save: async (payload: TravelMeans, shared: boolean, before: StoredMeans | null, newId: string): Promise<string> => {
+      const id = await saveMeans(campaignId, payload, shared, before, newId, keys, identity);
       await reload();
       return id;
     },

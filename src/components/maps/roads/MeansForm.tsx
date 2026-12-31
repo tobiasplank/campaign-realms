@@ -1,5 +1,5 @@
 /** A means of travel a DM role makes up or changes (plan 10, step 1b). Players learn of it only once they may choose it. */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import ConfirmButton from '../../base/ConfirmButton';
@@ -10,8 +10,9 @@ import Toggle from '../../base/Toggle';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapRoads';
 import { ContentRequestError } from '../../../lib/campaignContent/client';
-import { lengthFrom, typedLength } from '../../../lib/maps/measure';
-import { isMeansHours, isMeansSpeed, MEANS_LIMITS, MEANS_WAYS, type MeansWay } from '../../../lib/maps/travel/means';
+import { uuidV7 } from '../../../lib/crypto/campaignContent';
+import { isMeansHours, isMeansSpeed, MEANS_LIMITS, MEANS_WAYS, type TravelMeans } from '../../../lib/maps/travel/means';
+import { draftOf, isSame, milesOf, NEW_MEANS, takenIn, type MeansDraft, type SharedMeans } from '../../../lib/maps/travel/meansDraft';
 import type { StoredMeans } from '../../../lib/maps/travel/meansStore';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
@@ -23,39 +24,74 @@ import type { MeansOfCampaign } from './useMeans';
 interface MeansFormProps {
   lang: Locale;
   own: MeansOfCampaign;
-  /** Null for new ones */
-  stored: StoredMeans | null;
+  /** What it opens with; null for new ones. Later changes of it come from `own`. */
+  opened: StoredMeans | null;
   /** `id` of what was stored; null when nothing is left or nothing changed */
   onDone: (id: string | null) => void;
   onClose: () => void;
 }
 
-export default function MeansForm({ lang, own, stored, onDone, onClose }: MeansFormProps) {
+export default function MeansForm({ lang, own, opened, onDone, onClose }: MeansFormProps) {
   const all = getTranslations(lang).mapRoads;
   const { meansForm: t } = all.route;
-  const before = stored?.means;
-  const [name, setName] = useState(before?.name ?? '');
-  const [way, setWay] = useState<MeansWay>(before?.way ?? 'land');
-  const [slowed, setSlowed] = useState(before ? before.slowed === true : true);
-  const [typed, setTyped] = useState<number | null>(before ? typedLength({ value: before.speed, unit: 'mi' }, lang).typed : null);
-  const [hours, setHours] = useState<number | null>(before?.hours ?? 8);
-  const [shared, setShared] = useState(stored?.shared ?? false);
+  /** The version the form is about: only what another DM stored after it makes a conflict */
+  const [before, setBefore] = useState(opened);
+  const [newId] = useState(() => opened?.means.id ?? uuidV7());
+  const [draft, setDraft] = useState<MeansDraft>(() => (opened ? draftOf(opened, lang) : NEW_MEANS));
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [changed, setChanged] = useState(false);
+  /** What was sent last: found again as stored, its answer only got lost */
+  const sent = useRef<SharedMeans | null>(null);
+  const set = (part: Partial<MeansDraft>) => setDraft((old) => ({ ...old, ...part }));
+  const { name, way, slowed, hours, shared } = draft;
 
-  const speed = typed === null ? null : before && typedLength({ value: before.speed, unit: 'mi' }, lang).typed === typed ? before.speed : (lengthFrom(typed, true, lang)?.value ?? null);
+  const newest = own.all.find(({ means }) => means.id === newId);
+  const now = useRef({ draft, before, lang, t, onDone });
+  now.current = { draft, before, lang, t, onDone };
+  useEffect(() => {
+    const { before: old, ...form } = now.current;
+    if (busy) return;
+    if (!newest) {
+      if (!old) return;
+      showToast(formatMessage(form.t.gone, { name: old.means.name }));
+      return form.onDone(null);
+    }
+    if (old && newest.handle.revision <= old.handle.revision) return;
+    setBefore(newest);
+    if (!old || isSame(newest, old) || (sent.current && isSame(newest, sent.current))) return;
+    setDraft(takenIn(form.draft, old, newest, form.lang));
+    setChanged(true);
+  }, [newest, busy]);
+
+  const speed = milesOf(draft, before, lang);
   const fits = isMeansSpeed(speed) && isMeansHours(hours);
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
     setProblem(null);
+    setChanged(false);
     try {
       await work();
     } catch (err) {
       console.error('[maps] Storing a means of travel failed:', err instanceof ContentRequestError ? err.status : err instanceof Error ? err.name : 'unknown');
-      const conflict = err instanceof ContentRequestError && err.status === 409;
-      if (conflict) await own.reload();
-      setProblem(conflict ? t.conflict : t.failed);
+      // What another DM stored is taken in as soon as this is no longer busy
+      const found = err instanceof ContentRequestError && (err.status === 409 || err.status === 404) ? await own.reload() : null;
+      const other = found?.find(({ means }) => means.id === newId);
+      if (!found || other?.handle.revision === before?.handle.revision) setProblem(t.failed);
       setBusy(false);
+    }
+  };
+  const store = async (payload: TravelMeans): Promise<string> => {
+    const [wanted, earlier] = [{ means: payload, shared }, sent.current];
+    sent.current = wanted;
+    try {
+      return await own.save(payload, shared, before, newId);
+    } catch (err) {
+      if (!(err instanceof ContentRequestError) || err.status !== 409) throw err;
+      const found = (await own.reload())?.find(({ means }) => means.id === newId);
+      if (found && isSame(found, wanted)) return newId;
+      if (!found || !earlier || !isSame(found, earlier)) throw err;
+      return own.save(payload, shared, found, newId);
     }
   };
   const save = () => {
@@ -63,13 +99,13 @@ export default function MeansForm({ lang, own, stored, onDone, onClose }: MeansF
     if (!wanted) return setProblem(t.nameMissing);
     if (!fits) return setProblem(t.numbersWrong);
     void run(async () => {
-      const id = await own.save({ v: 1, name: wanted, way, speed, hours, ...(way === 'land' && slowed ? { slowed: true as const } : {}) }, shared, stored);
-      showToast(formatMessage(stored ? t.stored : t.added, { name: wanted }));
+      const id = await store({ v: 1, name: wanted, way, speed, hours, ...(way === 'land' && slowed ? { slowed: true as const } : {}) });
+      showToast(formatMessage(opened ? t.stored : t.added, { name: wanted }));
       onDone(id);
     });
   };
   return (
-    <MapPanel title={stored ? stored.means.name : t.title} closeLabel={all.close} onClose={onClose} id="means-form">
+    <MapPanel title={opened ? (before ?? opened).means.name : t.title} closeLabel={all.close} onClose={onClose} id="means-form">
       <form
         className="space-y-5"
         noValidate
@@ -78,14 +114,14 @@ export default function MeansForm({ lang, own, stored, onDone, onClose }: MeansF
           if (!busy) save();
         }}
       >
-        <TextField label={t.name} value={name} maxLength={MEANS_LIMITS.name} onChange={setName} />
+        <TextField label={t.name} value={name} maxLength={MEANS_LIMITS.name} onChange={(value) => set({ name: value })} />
         <div className="space-y-1.5">
-          <SegmentedControl label={t.way} value={way} onChange={setWay} options={MEANS_WAYS.map((one) => ({ value: one, label: t.ways[one] }))} />
+          <SegmentedControl label={t.way} value={way} onChange={(value) => set({ way: value })} options={MEANS_WAYS.map((one) => ({ value: one, label: t.ways[one] }))} />
           <p className="text-2xs text-fg-muted">{t.wayHint[way]}</p>
         </div>
         <div className="grid grid-cols-2 items-end gap-4">
-          <NumberField label={unitSystemFor(lang) === 'metric' ? t.speedMetric : t.speedImperial} value={typed} step={0.1} optional onChange={setTyped} />
-          <NumberField label={t.hours} value={hours} step={0.5} optional onChange={setHours} />
+          <NumberField label={unitSystemFor(lang) === 'metric' ? t.speedMetric : t.speedImperial} value={draft.speed} step={0.1} optional onChange={(value) => set({ speed: value })} />
+          <NumberField label={t.hours} value={hours} step={0.5} optional onChange={(value) => set({ hours: value })} />
         </div>
         {fits && (
           <p className="text-fg-secondary" role="status">
@@ -95,17 +131,18 @@ export default function MeansForm({ lang, own, stored, onDone, onClose }: MeansF
         <div className="realm-surface realm-list-rule px-4">
           {way === 'land' && (
             <div className="py-3">
-              <Toggle label={t.slowed} description={t.slowedHint} checked={slowed} onChange={setSlowed} />
+              <Toggle label={t.slowed} description={t.slowedHint} checked={slowed} onChange={(value) => set({ slowed: value })} />
             </div>
           )}
           <div className="py-3">
-            <Toggle label={t.shared} description={shared ? t.sharedOn : t.sharedOff} checked={shared} onChange={setShared} />
+            <Toggle label={t.shared} description={shared ? t.sharedOn : t.sharedOff} checked={shared} onChange={(value) => set({ shared: value })} />
           </div>
         </div>
         <p className="text-2xs text-fg-muted">{t.note}</p>
+        {changed && <Alert tone="warning">{t.conflict}</Alert>}
         {problem && <Alert tone="danger">{problem}</Alert>}
         <div className="flex flex-wrap items-center justify-end gap-3">
-          {stored && (
+          {opened && before && (
             <ConfirmButton
               variant="danger"
               size="md"
@@ -115,8 +152,8 @@ export default function MeansForm({ lang, own, stored, onDone, onClose }: MeansF
               className="mr-auto"
               onConfirm={() =>
                 run(async () => {
-                  await own.remove(stored);
-                  showToast(formatMessage(t.removed, { name: stored.means.name }));
+                  await own.remove(before);
+                  showToast(formatMessage(t.removed, { name: before.means.name }));
                   onDone(null);
                 })
               }
@@ -124,11 +161,11 @@ export default function MeansForm({ lang, own, stored, onDone, onClose }: MeansF
               {t.remove}
             </ConfirmButton>
           )}
-          <Button variant="ghost" disabled={busy} onClick={() => onDone(stored?.means.id ?? null)}>
+          <Button variant="ghost" disabled={busy} onClick={() => onDone(opened?.means.id ?? null)}>
             {t.cancel}
           </Button>
           <Button type="submit" variant="primary" disabled={busy}>
-            {stored ? t.save : t.create}
+            {opened ? t.save : t.create}
           </Button>
         </div>
       </form>

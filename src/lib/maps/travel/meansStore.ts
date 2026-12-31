@@ -30,10 +30,10 @@ export async function loadMeans(campaignId: string, keys: CampaignKeys, identity
   return opened.flat();
 }
 
-/** Returns the id of the row */
-export async function saveMeans(campaignId: string, payload: TravelMeans, shared: boolean, before: StoredMeans | null, keys: CampaignKeys, identity: Identity): Promise<string> {
+/** New ones are stored under `id`, so sending them once more after a lost answer never makes a second row. Returns the id of the row. */
+export async function saveMeans(campaignId: string, payload: TravelMeans, shared: boolean, before: StoredMeans | null, newId: string, keys: CampaignKeys, identity: Identity): Promise<string> {
   const { id } = await saveWithRetry(() =>
-    saveCampaignContent(MEANS_CONTENT, { campaignId, kind: 'travel_means', visibility: shared ? 'party' : 'gm', payload, ...(before ? { previous: before.handle, rekey: before.rekeyRequired } : {}) }, keys, identity),
+    saveCampaignContent(MEANS_CONTENT, { campaignId, kind: 'travel_means', visibility: shared ? 'party' : 'gm', payload, ...(before ? { previous: before.handle, rekey: before.rekeyRequired } : { id: newId }) }, keys, identity),
   );
   return id;
 }

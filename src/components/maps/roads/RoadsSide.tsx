@@ -28,6 +28,9 @@ export default function RoadsSide({ lang, access, roads, scale, drawn, busy, onS
   const page = mode?.kind === 'plan' ? mode.page : undefined;
   const edited = typeof page === 'object' && roads.canEdit ? page.edit : undefined;
   const stored = own.all.find(({ means }) => means.id === edited);
+  // The form stays when another DM deletes what it is about, to say so
+  const form = useRef<string>(undefined);
+  form.current = stored?.means.id ?? (form.current === edited ? form.current : undefined);
   const id = mode?.kind === 'road' || mode?.kind === 'course' ? mode.id : null;
   const line = id === null ? undefined : roads.roads.lines.find((one) => one.id === id);
   // Each of them begins at its top; on phones the sheet would stay where the last one was left. Before a route scrolls to its answer.
@@ -40,12 +43,12 @@ export default function RoadsSide({ lang, access, roads, scale, drawn, busy, onS
   return (
     // While a road is set point by point the column only shows where it leads back to
     <div ref={root} inert={roads.busy}>
-      {page && (edited === null || stored) ? (
+      {page && (edited === null || (edited !== undefined && form.current === edited)) ? (
         <MeansForm
           key={edited}
           lang={lang}
           own={own}
-          stored={stored ?? null}
+          opened={stored ?? null}
           onDone={(id) => {
             if (id !== null) roads.change({ means: id });
             setMode({ kind: 'plan', picking: null, page: 'means' });

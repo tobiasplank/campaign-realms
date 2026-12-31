@@ -70,7 +70,7 @@ describe('planning a route', () => {
 });
 
 describe('means of travel of the campaign', () => {
-  const own = (all: StoredMeans[]): MeansOfCampaign => ({ all, failed: false, reload: () => Promise.resolve(), save: () => Promise.resolve(''), remove: () => Promise.resolve() });
+  const own = (all: StoredMeans[]): MeansOfCampaign => ({ all, failed: false, reload: () => Promise.resolve([]), save: () => Promise.resolve(''), remove: () => Promise.resolve() });
   const panel = (all: StoredMeans[], change: Partial<Roads> = {}) => renderToStaticMarkup(<MeansPanel lang="en" roads={tool(change)} own={own(all)} onClose={nothing} />);
 
   it('are marked as homebrew and planned with', () => {
@@ -105,7 +105,7 @@ describe('means of travel of the campaign', () => {
   });
 
   it('are not for players until a DM says so', () => {
-    const form = (stored: StoredMeans | null) => renderToStaticMarkup(<MeansForm lang="en" own={own([])} stored={stored} onDone={nothing} onClose={nothing} />);
+    const form = (stored: StoredMeans | null) => renderToStaticMarkup(<MeansForm lang="en" own={own(stored ? [stored] : [])} opened={stored} onDone={nothing} onClose={nothing} />);
     expect(form(null)).toContain('Only DMs see it.');
     expect(form({ ...griffon, shared: true })).toContain('Everyone in the campaign sees it.');
     expect(form(griffon)).toContain('This takes you 64 mi. in one day.');
