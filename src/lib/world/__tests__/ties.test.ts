@@ -9,7 +9,8 @@ import type { Identity } from '../../crypto/identity';
 import { deleteWorldNode, loadWorldNodes, saveWorldNode, type WorldNode, type WorldNodeInput } from '..';
 import { reconcileWorldLinks } from '../reconcileLinks';
 import { reconcileWorldTies } from '../reconcileTies';
-import { loadCharacterTies, saveCharacterTies } from '../tieRows';
+import { loadCharacterTies } from '../tieRows';
+import { saveCharacterTies } from '../tieSaving';
 import { cleanTies, hiddenRanks, mirrorOf, NO_TIES, parseWorldTies, splitTies, tiesOf, tiesRowId, TIE_LIMITS, type TieBearer, type WorldTies } from '../ties';
 
 const id = (n: number) => `01900000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -297,6 +298,43 @@ describe('storing ties', () => {
       await expect(withRanks(['Master', 'Spy'], [{ ...spy, ties: hand.ties }, { visibility: 'party', ties: ties({ member: [{ id: GUILD, rank: 'Spy' }] }) }])).rejects.toThrow('offline');
       server.fail = null;
       expect(await read()).toEqual(['Master', 'Spy']);
+    });
+
+    it('of an organization that is opened stay with DM roles while the caller names none, until somebody is seen to bear them openly', async () => {
+      openTo(GUILD, 'gm');
+      await withRanks(['Master', 'Spy', 'Hand'], []);
+      await save(SMITH, { member: [{ id: GUILD, rank: 'Hand' }] });
+      const node = await load(GUILD);
+      await saveWorldNode({ campaignId: 'c', ...node.payload, visibility: 'party', ties: node.ties }, node, dm, me);
+      expect(await read(player)).toEqual([]);
+      expect(playersReceive()).not.toMatch(/Spy|Master/);
+      await reconcileWorldTies('c', dm, me);
+      expect(await read(player)).toEqual(['Hand']);
+      expect(await read()).toEqual(['Master', 'Spy', 'Hand']);
+    });
+
+    it('follow what a DM says of them, both ways, and stay so', async () => {
+      const mark = async (marks: [string, boolean][]) => {
+        const node = await load(GUILD);
+        await saveWorldNode({ campaignId: 'c', ...node.payload, visibility: 'party', ties: node.ties }, node, dm, me, { isHiddenRank: hiddenRanks(node, []), rankMarks: new Map(marks) });
+        await reconcileWorldTies('c', dm, me);
+      };
+      await withRanks(['Master', 'Hand'], []);
+      expect(await read(player)).toEqual(['Master', 'Hand']);
+      await mark([['Hand', true]]);
+      expect(await read(player)).toEqual(['Master']);
+      expect(playersReceive()).not.toContain('Hand');
+      await mark([]);
+      expect(await read(player)).toEqual(['Master']);
+      expect(await read()).toEqual(['Master', 'Hand']);
+      await mark([['Hand', false]]);
+      expect(await read(player)).toEqual(['Master', 'Hand']);
+    });
+
+    it('of a new organization can be marked before it is stored', async () => {
+      const made = await saveWorldNode({ campaignId: 'c', title: 'Watch', type: 'organization', parentId: null, visibility: 'party', ties: ties({ ranks: ['Captain', 'Spy'] }) }, null, dm, me, { rankMarks: new Map([['Spy', true]]) });
+      expect((await load(made, player)).ties?.ranks).toEqual(['Captain']);
+      expect((await load(made)).ties?.ranks).toEqual(['Captain', 'Spy']);
     });
 
     it('of an organization that is opened as a whole are open, except those borne in secret', async () => {

@@ -10,11 +10,13 @@
 import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
 import { ContentRequestError, fetchCampaignContent, fetchContentOutline, type ContentOutline } from '../campaignContent/client';
-import { contentVisibility, openWorldNodes, saveWorldNode, type WorldNode } from './index';
+import { contentVisibility, openWorldNodes, type WorldNode } from './index';
+import { saveWorldNode } from './saving';
 import type { LinksRun } from './reconcileLinks';
 import type { OnHiding, VisibilityOf } from './links';
 import { digestOf, settledStates } from './settled';
-import { openTies, storeTies, tiesInRows, tiesSettled, type StoreTiesInput } from './tieRows';
+import { openTies, tiesInRows } from './tieRows';
+import { storeTies, tiesSettled, type StoreTiesInput } from './tieSaving';
 import { hasTies, hiddenRanks, mergeTies, mirrorOf, NO_TIES, splitTies } from './ties';
 
 const settledState = settledStates('world-ties');

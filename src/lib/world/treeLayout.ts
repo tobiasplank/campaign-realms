@@ -1,13 +1,12 @@
 /**
  * The world register as a family tree (plan
  * documentation/20261224_plan_world_tree.md, phase 3): where every card and
- * every line stands. Entries with something inside stand side by side below
- * the one they lie in, also a few with nothing inside; many places with
- * nothing inside and the bundles of persons and organizations hang below each
- * other beside them. Pure; lengths are
- * pixels at a zoom of 100 %.
+ * every line stands. Entries with something below them stand side by side
+ * under the one they belong to, also a few with nothing; many with nothing
+ * and the bundles of persons hang below each other beside them. Pure;
+ * lengths are pixels at a zoom of 100 %.
  */
-import { bundleId, sortedFolders, topFolders, type BundleKind } from './folders';
+import { bundleId, sortedFolders } from './folders';
 import type { WorldTreeNode } from './index';
 
 /** A picture with the name and the type below it. `picture`: where a line from the side meets it */
@@ -32,6 +31,8 @@ interface Placed {
 }
 
 export interface EntryCard extends Placed {
+  /** Of this card alone: a person may have several, one for each place or organization */
+  key: string;
   entry: WorldTreeNode;
   /** Everything below it, at any depth; 0 when it can't be opened */
   inside: number;
@@ -40,7 +41,6 @@ export interface EntryCard extends Placed {
 
 export interface BundleCard extends Placed {
   id: string;
-  kind: BundleKind;
   entries: WorldTreeNode[];
   width: number;
   height: number;
@@ -79,19 +79,18 @@ const countInside = (entry: WorldTreeNode): number => entry.children.reduce((sum
 const heightOf = (item: Hanging): number => ('entry' in item ? CARD.height : item.bundle.height);
 const widthOf = (item: Hanging): number => ('entry' in item ? CARD.width : item.bundle.width);
 
-function bundleOf(parent: string, kind: BundleKind, entries: WorldTreeNode[], open: ReadonlySet<string>): Hanging[] {
+function bundleOf(parent: string, entries: WorldTreeNode[], open: ReadonlySet<string>): Hanging[] {
   if (entries.length === 0) return [];
   // One alone needs no bundle around it
   if (entries.length === 1) return [{ entry: entries[0] }];
-  const id = bundleId(parent, kind);
-  if (!open.has(id)) return [{ bundle: { id, kind, entries, width: CARD.width, height: BUNDLE.height, columns: 0, open: false } }];
+  const id = bundleId(parent);
+  if (!open.has(id)) return [{ bundle: { id, entries, width: CARD.width, height: BUNDLE.height, columns: 0, open: false } }];
   const columns = entries.length > 4 ? 4 : 2;
   const rows = Math.ceil(entries.length / columns);
   return [
     {
       bundle: {
         id,
-        kind,
         entries,
         columns,
         open: true,
@@ -103,15 +102,9 @@ function bundleOf(parent: string, kind: BundleKind, entries: WorldTreeNode[], op
 }
 
 function belowOf(entry: WorldTreeNode, open: ReadonlySet<string>): Below {
-  const { group, person, place } = sortedFolders(entry.children);
-  const holds = (item: WorldTreeNode) => item.children.length > 0;
-  const empty = (item: WorldTreeNode) => item.children.length === 0;
-  const items: Hanging[] = [
-    ...bundleOf(entry.node.id, 'group', group.filter(empty), open),
-    ...bundleOf(entry.node.id, 'person', person.filter(empty), open),
-    ...place.filter(empty).map((item) => ({ entry: item })),
-  ];
-  const branches = [...place, ...group, ...person].filter(holds);
+  const { persons, rest } = sortedFolders(entry.children);
+  const items: Hanging[] = [...bundleOf(entry.node.id, persons, open), ...rest.filter((item) => item.children.length === 0).map((item) => ({ entry: item }))];
+  const branches = rest.filter((item) => item.children.length > 0);
   if (branches.length + items.length <= BESIDE_MAX) return { branches, beside: items, columns: [], alone: false };
   const columns: Below['columns'] = [];
   let height = 0;
@@ -127,16 +120,6 @@ function belowOf(entry: WorldTreeNode, open: ReadonlySet<string>): Below {
     }
   }
   return { branches, beside: [], columns, alone: branches.length === 0 && columns.length === 1 };
-}
-
-/** The entries of the tree, and those that belong to nothing and hold nothing: they stand beside it */
-export function treeRoots(tree: readonly WorldTreeNode[]): { roots: WorldTreeNode[]; loose: WorldTreeNode[] } {
-  const { places, loose } = topFolders(tree);
-  const all = [...places, ...loose];
-  const roots = all.filter((entry) => entry.children.length > 0);
-  // Nothing lies in anything yet: the places are the tree
-  if (roots.length === 0 && places.length > 0) return { roots: places, loose };
-  return { roots, loose: all.filter((entry) => entry.children.length === 0) };
 }
 
 export function layoutTree(roots: readonly WorldTreeNode[], open: ReadonlySet<string>): TreeLayout {
@@ -160,8 +143,8 @@ export function layoutTree(roots: readonly WorldTreeNode[], open: ReadonlySet<st
     return { entry, width: Math.max(CARD.width, width), below, branches };
   };
 
-  const card = (entry: WorldTreeNode, x: number, y: number, isOpen: boolean) => {
-    cards.push({ entry, x, y, inside: countInside(entry), open: isOpen });
+  const card = (entry: WorldTreeNode, x: number, y: number, isOpen: boolean, parent = '') => {
+    cards.push({ key: `${parent} ${entry.node.id}`, entry, x, y, inside: countInside(entry), open: isOpen });
     height = Math.max(height, y + CARD.height + (entry.children.length > 0 ? FOLD : 0));
   };
 
@@ -173,15 +156,17 @@ export function layoutTree(roots: readonly WorldTreeNode[], open: ReadonlySet<st
     /** Below the circle that closes it */
     const foot = y + CARD.height + FOLD - 1;
     const top = y + CARD.height + GAP.level;
-    /** Swings from the card over to `x`, as drawn by hand */
+    /** From the card down, over to `x` and down again, with round corners; all of an entry turn at the same height */
     const down = (x: number) => {
-      if (Math.abs(x - middle) < 1) return `M${middle} ${foot}V${top}`;
-      const drop = top - foot;
-      return `M${middle} ${foot}C${middle} ${foot + drop * 0.6} ${x} ${foot + drop * 0.25} ${x} ${top}`;
+      const aside = Math.abs(x - middle);
+      if (aside < 1) return `M${middle} ${foot}V${top}`;
+      const bend = Math.min(BEND, aside / 2);
+      const [turn, to] = [(foot + top) / 2, Math.sign(x - middle) * bend];
+      return `M${middle} ${foot}V${turn - bend}Q${middle} ${turn} ${middle + to} ${turn}H${x - to}Q${x} ${turn} ${x} ${turn + bend}V${top}`;
     };
     const from = entry.node.id;
     const hang = (item: Hanging, x: number, itemY: number, d: string) => {
-      if ('entry' in item) card(item.entry, x, itemY, false);
+      if ('entry' in item) card(item.entry, x, itemY, false, from);
       else {
         bundles.push({ ...item.bundle, x, y: itemY });
         height = Math.max(height, itemY + item.bundle.height);
@@ -220,7 +205,7 @@ export function layoutTree(roots: readonly WorldTreeNode[], open: ReadonlySet<st
   return { width, height, cards, bundles, lines };
 }
 
-/** The middle of an entry or a bundle; an entry in an open bundle lies on its tile. Null while it is folded away */
+/** The middle of an entry or a bundle; an entry in an open bundle lies on its tile. Null while it is folded away. Of several the first */
 export function pointOf({ cards, bundles }: TreeLayout, id: string): Placed | null {
   const card = cards.find((item) => item.entry.node.id === id);
   if (card) return { x: card.x + CARD.width / 2, y: card.y + CARD.height / 2 };

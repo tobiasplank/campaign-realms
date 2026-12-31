@@ -251,20 +251,28 @@ export interface TieBearer {
   ties?: WorldTies;
 }
 
+/** Ranks of an organization that its members read at somebody who bears them */
+export function openlyBorne(groupId: string, bearers: Iterable<TieBearer>): Set<string> {
+  const ranks = new Set<string>();
+  for (const { visibility, ties } of bearers) {
+    const entry = ties?.member.find(({ id }) => id === groupId);
+    if (entry?.rank && !entry.secret && visibility !== 'gm') ranks.add(entry.rank);
+  }
+  return ranks;
+}
+
 /**
  * Which ranks of an organization only DM roles know of: those that nobody
  * bears openly although somebody bears them, and those that stood only in
  * the row for DM roles so far. One a DM entered and nobody bears is open.
  */
 export function hiddenRanks(group: { id: string; visibility: CampaignContentVisibility; tieRows?: { party: readonly { ties: WorldTies }[]; gm: readonly { ties: WorldTies }[] } }, bearers: Iterable<TieBearer>): (rank: string) => boolean {
-  const borne = new Map<string, boolean>();
-  for (const { visibility, ties } of bearers) {
-    const entry = ties?.member.find(({ id }) => id === group.id);
-    if (entry?.rank) borne.set(entry.rank, borne.get(entry.rank) === true || (visibility !== 'gm' && !entry.secret));
-  }
+  const all = [...bearers];
+  const open = openlyBorne(group.id, all);
+  const borne = new Set(all.flatMap(({ ties }) => ties?.member.find(({ id }) => id === group.id)?.rank ?? []));
   // Of an entry that was for DM roles as a whole its row says nothing about single ranks
   const apart = group.visibility === 'gm' ? [] : (group.tieRows?.gm ?? []).flatMap((row) => row.ties.ranks).filter((rank) => !group.tieRows?.party.some((row) => row.ties.ranks.includes(rank)));
-  return (rank) => (borne.has(rank) ? !borne.get(rank) : apart.includes(rank));
+  return (rank) => (borne.has(rank) ? !open.has(rank) : apart.includes(rank));
 }
 
 /**

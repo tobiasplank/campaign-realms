@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildWorldGraph, descendantIds, matchesKind, planWikiImport, parseWorldRef, searchWorld, typesOf, worldPath, worldRef, worldTree, type WorldNode } from '..';
+import { buildWorldGraph, descendantIds, matchesKind, parseWorldRef, searchWorld, typesOf, worldPath, worldRef, worldTree, type WorldNode } from '..';
+import { planWikiImport } from '../wikiImport';
 import { parseWorldNode, type WorldType } from '../node';
 import { parseJournalEntry } from '../../journal/entry';
 

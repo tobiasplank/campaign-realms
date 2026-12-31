@@ -107,6 +107,7 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   'components/rests/RestList.tsx': { area: 'rest.late', by: [], inside: ['components/rests/RestPreparing.tsx', 'components/rests/RestRoster.tsx'] },
   'components/rests/RestSetting.tsx': { area: 'rest.late', by: [], inside: ['components/rests/RestPreparing.tsx'] },
   'components/rests/HitPointRise.tsx': { area: 'rest.late', by: [], inside: ['components/rests/RestPassing.tsx', 'components/rests/RestRecovery.tsx'] },
+  'components/world/RankTree.tsx': { area: 'world.late', by: ['components/world/WorldEntry.tsx'] },
   'components/world/WorldBranch.tsx': { area: 'world-tree.late', by: ['components/world/WorldTree.tsx'] },
   // The character sheet shows documents that load later
   'components/codex/Veil.tsx': {

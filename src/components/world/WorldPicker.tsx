@@ -19,7 +19,8 @@ import type { CampaignKeys } from '../../lib/campaign/keys';
 import { ContentRequestError } from '../../lib/campaignContent/client';
 import { wikiCode } from '../../lib/wiki/graph';
 import { WORLD_LIMITS, type WorldType } from '../../lib/world/node';
-import { createWorldNode, searchWorld, typesOf, worldPath, worldTree, type WorldGraph, type WorldKind, type WorldTreeNode } from '../../lib/world';
+import { buildWorldView, onlyKind } from '../../lib/world/views';
+import { createWorldNode, matchesKind, searchWorld, typesOf, worldPath, worldTree, type WorldGraph, type WorldKind, type WorldTreeNode } from '../../lib/world';
 
 type Labels = TranslationDictionary['world'];
 type TypeLabels = TranslationDictionary['codex']['types'];
@@ -88,9 +89,13 @@ interface WorldPickerProps {
   kind: WorldKind;
   labels: Labels;
   types: TypeLabels;
+  /** Chosen already elsewhere: not offered */
+  taken?: readonly string[];
   /** DM roles: create a node right here */
   create?: { campaignId: string; keys: CampaignKeys; identity: Identity; onCreated: () => Promise<void> };
 }
+
+const signs = { place: 'map-pin', group: 'flag', person: 'user', any: 'map-pin' } as const;
 
 /** The places to choose from: a search, the register as a list, and for DM roles a new one */
 export function WorldChoice(props: Omit<WorldPickerProps, 'label'>) {
@@ -98,22 +103,32 @@ export function WorldChoice(props: Omit<WorldPickerProps, 'label'>) {
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
 
-  const results = useMemo(() => (graph && query.trim() ? searchWorld(graph, query, props.kind) : []), [graph, query, props.kind]);
-  const tree = useMemo(() => (graph ? worldTree(graph, props.kind) : []), [graph, props.kind]);
+  const results = useMemo(() => (graph && query.trim() ? searchWorld(graph, query, props.kind).filter((item) => !props.taken?.includes(item.id)) : []), [graph, query, props.kind, props.taken]);
+  const tree = useMemo(() => {
+    if (!graph) return [];
+    // Organizations stand below each other, whatever places they are at (views.ts)
+    if (props.kind === 'group') return onlyKind(buildWorldView(graph, [], 'organizational', document.documentElement.lang).tree, 'group');
+    return worldTree(graph, props.kind);
+  }, [graph, props.kind]);
 
-  const row = (id: string, title: string, depth: number) => (
-    <li key={id}>
-      <button
-        type="button"
-        className={`flex min-h-11 w-full items-center gap-2 px-2 text-left hover:text-accent ${props.value === id ? 'text-accent' : 'text-fg'}`}
-        style={{ paddingLeft: `${0.5 + depth * 1.25}rem` }}
-        onClick={() => props.onChange(id)}
-      >
-        <Icon name={props.value === id ? 'check' : 'map-pin'} className="shrink-0 text-fg-muted" />
-        <span className="min-w-0 break-words">{title}</span>
-      </button>
-    </li>
-  );
+  const row = (id: string, title: string, depth: number) => {
+    // What only shows where the wanted ones are, and what is chosen already, can't be chosen
+    const off = !matchesKind(graph?.byId.get(id)?.payload.type ?? '', props.kind) || props.taken?.includes(id);
+    return (
+      <li key={id}>
+        <button
+          type="button"
+          className={`flex min-h-11 w-full items-center gap-2 px-2 text-left ${off ? 'text-fg-muted' : props.value === id ? 'text-accent' : 'text-fg hover:text-accent'}`}
+          style={{ paddingLeft: `${0.5 + depth * 1.25}rem` }}
+          disabled={off}
+          onClick={() => props.onChange(id)}
+        >
+          <Icon name={props.value === id ? 'check' : signs[matchesKind(graph?.byId.get(id)?.payload.type ?? '', props.kind) ? props.kind : 'any']} className="shrink-0 text-fg-muted" />
+          <span className="min-w-0 break-words">{title}</span>
+        </button>
+      </li>
+    );
+  };
   const renderTree = (nodes: WorldTreeNode[], depth: number): ReactElement[] =>
     nodes.flatMap((node) => [row(node.node.id, node.node.payload.title, depth), ...renderTree(node.children, depth + 1)]);
 
@@ -168,7 +183,7 @@ export default function WorldPicker({ label, ...props }: WorldPickerProps) {
       <span className="realm-field-label">{label}</span>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="realm-input realm-input--field flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
-          <Icon name={props.kind === 'person' ? 'user' : 'map-pin'} className="text-fg-muted" />
+          <Icon name={signs[props.kind]} className="text-fg-muted" />
           {props.value ? <WorldBreadcrumb graph={graph} id={props.value} labels={labels} className="w-0 flex-1 truncate" /> : <span className="text-fg-muted">{props.kind === 'person' ? labels.nonePerson : labels.none}</span>}
         </button>
         {props.value && (

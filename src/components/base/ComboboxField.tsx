@@ -109,7 +109,14 @@ export default function ComboboxField({
   };
   const choose = (index: number) => {
     if (index < matches.length) add(matches[index].value);
-    else if (canCreate && create) create.onCreate(query.trim());
+    else if (canCreate && create) {
+      create.onCreate(query.trim());
+      // What was made is the value now
+      if (single) {
+        setQuery('');
+        setOpen(false);
+      }
+    }
   };
 
   return (

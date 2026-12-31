@@ -10,7 +10,8 @@
 import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
 import { ContentRequestError, deleteCampaignContent, fetchContentOutline } from '../campaignContent/client';
-import { contentVisibility, loadWhereabouts, stillPlaced, storeWhereabouts, whereaboutsInPlace, type OpenWhereabouts } from './index';
+import { contentVisibility, loadWhereabouts, type OpenWhereabouts } from './index';
+import { stillPlaced, storeWhereabouts, whereaboutsInPlace } from './saving';
 import { NO_PLACES, samePlaces, splitWhereabouts } from './hiddenWhereabouts';
 import type { VisibilityOf } from './links';
 

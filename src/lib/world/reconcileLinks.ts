@@ -13,7 +13,8 @@
 import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
 import { ContentRequestError, fetchContentOutline, type ContentOutline } from '../campaignContent/client';
-import { contentVisibility, isScattered, openWorldNodes, storeWorldNode, type WorldNode } from './index';
+import { contentVisibility, openWorldNodes, type WorldNode } from './index';
+import { isScattered, storeWorldNode } from './saving';
 import { digestOf, settledStates } from './settled';
 import { LINK_FIELDS, NO_LINKS, sameLinks, splitLinks, stillNamed, type OnHiding, type SplitLinks, type VisibilityOf } from './links';
 

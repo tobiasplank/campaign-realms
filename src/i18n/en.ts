@@ -54,6 +54,7 @@ import { texts as fightLines } from './en/fightLines';
 import { texts as complications } from './en/complications';
 import { texts as codex } from './en/codex';
 import { texts as world } from './en/world';
+import { texts as worldEdit } from './en/worldEdit';
 import { texts as maps } from './en/maps';
 import { texts as mapDrawing } from './en/mapDrawing';
 import { texts as unnamed } from './en/unnamed';
@@ -128,6 +129,7 @@ export const en = {
   ...complications,
   ...codex,
   ...world,
+  ...worldEdit,
   ...maps,
   ...mapDrawing,
   ...mapFog,

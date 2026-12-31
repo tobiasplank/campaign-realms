@@ -1,0 +1,4 @@
+{
+  "parts": { "world": "minor", "design-system": "patch", "assistant": "patch" },
+  "summary": "See places and persons by geography or by organization with its ranks, and take in members straight from the entry of an organization"
+}

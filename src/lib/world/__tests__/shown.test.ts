@@ -3,7 +3,8 @@ import type { WikiGallerySlot } from '../../wiki/entry';
 import type { WikiImage } from '../../wiki/imagePayload';
 import { buildWorldGraph, type WorldNode } from '../index';
 import { parseWorldNode, WORLD_LIMITS, type WorldNodePayload } from '../node';
-import { shownMemberships, shownPicture } from '../shown';
+import { shownMemberships, shownPicture, shownPlaces } from '../shown';
+import { NO_TIES } from '../ties';
 
 const id = (nr: number) => `00000000-0000-7000-8000-${String(nr).padStart(12, '0')}`;
 const image = (nr: number): WikiImage => ({ path: `${id(900)}/${id(nr)}.bin`, key: `${'A'.repeat(43)}=`, width: 800, height: 600 });
@@ -43,7 +44,7 @@ describe('the organizations an entry shows', () => {
   const watch = node(2, { wikiId: id(102) });
   const guild = node(3);
   const graph = buildWorldGraph([node(1), watch, guild], 'en');
-  const names = (ids: { own?: string[]; article?: string[] }) => shownMemberships(node(1, ids.own ? { memberOf: ids.own } : {}), ids.article ? { links: { memberOf: ids.article } } : null, graph).map((group) => group.id);
+  const names = (ids: { own?: string[]; article?: string[] }) => shownMemberships(node(1, ids.own ? { memberOf: ids.own } : {}), ids.article ? { links: { memberOf: ids.article } } : null, graph).map(({ group }) => group.id);
 
   it('are those of the article and its own, each once', () => {
     expect(names({})).toEqual([]);
@@ -51,7 +52,23 @@ describe('the organizations an entry shows', () => {
     expect(names({ own: [id(2), id(3)], article: [id(102)] })).toEqual([id(2), id(3)]);
   });
 
+  it('are first of all its ties, with rank and secrecy', () => {
+    const member = { ...node(1), ties: { ...NO_TIES, member: [{ id: id(3), rank: 'Cook', secret: true as const }] } };
+    expect(shownMemberships(member, { links: { memberOf: [id(102)] }, rank: 'Captain' }, graph).map(({ group, rank, gmOnly }) => [group.id, rank, gmOnly])).toEqual([
+      [id(3), 'Cook', true],
+      [id(2), 'Captain', false],
+    ]);
+  });
+
   it('leave out what the reader cannot open, and the entry itself', () => {
     expect(names({ own: [id(99), id(1)], article: [id(199)] })).toEqual([]);
+  });
+});
+
+describe('the places an entry shows', () => {
+  it('start with the seat and leave out what the reader cannot open', () => {
+    const graph = buildWorldGraph([node(5), node(6)], 'en');
+    expect(shownPlaces({ ties: { ...NO_TIES, places: [id(5), id(7), id(6)], seat: id(6) } }, graph).map((place) => place.id)).toEqual([id(6), id(5)]);
+    expect(shownPlaces({}, graph)).toEqual([]);
   });
 });

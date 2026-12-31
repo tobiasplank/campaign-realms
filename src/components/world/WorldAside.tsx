@@ -1,25 +1,24 @@
 /**
- * Beside the family tree and below the folders (redesign): what belongs to no
- * place yet, and for DM roles the articles that are not in the register.
+ * Beside the family tree and below the folders (redesign): what has no place
+ * or no organization yet and what stands alone, and for DM roles the articles
+ * that are not in the register.
  */
 import { useState } from 'react';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
+import { LooseNotes } from './EntryWords';
 import WorldPicture, { type Articles } from './WorldPicture';
 import '../../i18n/parts/codex';
 import '../../i18n/parts/world';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
-import { matchesKind, type WorldNode } from '../../lib/world';
+import type { WorldGraph, WorldNode } from '../../lib/world';
+import type { WorldViewKind } from '../../lib/world/views';
 import '../../styles/campaign.css';
 import '../../styles/world.css';
 
 /** Rows shown before "Show all" */
 const SHOWN = 6;
-
-/** The line under a name: its type, what the caller adds, and that only DM roles see it */
-export const entryFacts = (node: WorldNode, dictionary: TranslationDictionary, ...more: (string | undefined)[]): string =>
-  [dictionary.codex.types[node.payload.type], ...more, node.visibility !== 'party' ? dictionary.world.page.gmOnlyShort : undefined].filter(Boolean).join(', ');
 
 export interface WikiTakeOver {
   count: number;
@@ -28,7 +27,12 @@ export interface WikiTakeOver {
 }
 
 interface WorldAsideProps {
+  /** Persons and characters without a place, or without an organization */
   loose: readonly WorldNode[];
+  /** Places or organizations with nothing above and below them */
+  lone: readonly WorldNode[];
+  graph: WorldGraph;
+  kind: WorldViewKind;
   articles: Articles;
   dictionary: TranslationDictionary;
   /** Open, found or left last: its row is always there */
@@ -38,7 +42,7 @@ interface WorldAsideProps {
   onSelect: (id: string) => void;
 }
 
-function LooseEntries({ title, hint, nodes, articles, dictionary, selected, onSelect }: Pick<WorldAsideProps, 'articles' | 'dictionary' | 'selected' | 'onSelect'> & { title: string; hint?: string; nodes: readonly WorldNode[] }) {
+function LooseEntries({ title, hint, nodes, graph, kind, articles, dictionary, selected, onSelect }: Pick<WorldAsideProps, 'graph' | 'kind' | 'articles' | 'dictionary' | 'selected' | 'onSelect'> & { title: string; hint?: string; nodes: readonly WorldNode[] }) {
   const t = dictionary.world.page;
   const [all, setAll] = useState(false);
   const everything = all || nodes.length <= SHOWN || nodes.findIndex((node) => node.id === selected) >= SHOWN;
@@ -55,7 +59,7 @@ function LooseEntries({ title, hint, nodes, articles, dictionary, selected, onSe
               <WorldPicture node={node} articles={articles} />
               <span className="min-w-0 flex-1">
                 <span className="realm-picture-rows__name">{node.payload.title}</span>
-                <span className="realm-picture-rows__detail">{entryFacts(node, dictionary)}</span>
+                <LooseNotes node={node} graph={graph} kind={kind} dictionary={dictionary} />
               </span>
               <Icon name="chevron-right" className="shrink-0 text-fg-secondary" />
             </button>
@@ -71,18 +75,18 @@ function LooseEntries({ title, hint, nodes, articles, dictionary, selected, onSe
   );
 }
 
-export default function WorldAside({ loose, articles, dictionary, selected, isDm, takeOver, onSelect }: WorldAsideProps) {
-  const t = dictionary.world.page;
-  if (loose.length === 0 && !takeOver) return null;
-  // A kingdom at the very top belongs to nothing and needs no place
+export default function WorldAside({ loose, lone, isDm, takeOver, ...list }: WorldAsideProps) {
+  const t = list.dictionary.world.page;
+  if (loose.length + lone.length === 0 && !takeOver) return null;
+  const byPlace = list.kind === 'geographic';
   const parts = [
-    { key: 'lone', title: t.lonePlaces, nodes: loose.filter((node) => matchesKind(node.payload.type, 'place')) },
-    { key: 'loose', title: t.loose, hint: isDm ? t.looseHint : undefined, nodes: loose.filter((node) => !matchesKind(node.payload.type, 'place')) },
+    { key: 'lone', title: byPlace ? t.lonePlaces : t.loneGroups, nodes: lone },
+    { key: 'loose', title: byPlace ? t.loose : t.looseGroup, hint: isDm ? t.looseHint : undefined, nodes: loose },
   ];
   return (
     <div className="realm-world-aside">
       {parts.map(
-        ({ key, ...part }) => part.nodes.length > 0 && <LooseEntries key={key} {...part} articles={articles} dictionary={dictionary} selected={selected} onSelect={onSelect} />,
+        ({ key, ...part }) => part.nodes.length > 0 && <LooseEntries key={key} {...part} {...list} />,
       )}
       {takeOver && (
         <section>

@@ -28,8 +28,6 @@ import { commonerContentSources } from '../../../lib/campaignContent/characterCo
 import { createRulesContent, withCurrentRefs, type ContentSource } from '../../../lib/rules/srd521/content';
 import { resolveBuild } from '../../../lib/rules/srd521/choices';
 import { fetchNpcs, openNpcSection, openNpcSectionWith } from '../../../lib/npcs/client';
-import { saveNpcSheet } from '../../../lib/npcs/saving';
-import { changeNpcCard, NpcProfileChanged, withLevel } from '../../../lib/npcs/profileStore';
 import { parseNpcStatBlockSheet } from '../../../lib/npcs/statBlock';
 
 export interface NpcEditorProps {
@@ -92,6 +90,11 @@ function NpcEditor({ loaded, lang, campaignId, campaignPublicId, identity, dicti
     const save = async (draft: CharacterDraft) => {
       const labels = createRulesLabels(dictionary, lang, content, draft.references);
       const { sheet } = toSections(draft, labels, resolveBuild(draft.build, content), content);
+      // Only saving needs them, so the page opens without
+      const [{ changeNpcCard, NpcProfileChanged, withLevel }, { saveNpcSheet }] = await Promise.all([import('../../../lib/npcs/profileStore'), import('../../../lib/npcs/saving')]).catch((err: unknown) => {
+        console.error('[npc sheet] Loading failed:', err instanceof Error ? err.name : 'unknown');
+        throw new CharacterApiError(500, n.failedAction);
+      });
       try {
         card.current = await changeNpcCard(record, card.current, (newest) => withLevel(newest, loaded.card.value.name, draft.name, draft.build.level), keys, identity);
         await saveNpcSheet(record, sheet, stored, null, list, keys, identity);

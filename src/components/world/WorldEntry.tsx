@@ -2,9 +2,10 @@
  * An entry of the world register: a page beside the folders, on phones in
  * their place (plan
  * documentation/20261224_plan_world_tree.md, phase 2; redesign): its picture
- * as the painting of the page, the way to it, and tiles for the persons,
- * organizations and places in it; quests, shops and texts that name it below.
- * A person stands before the picture of the place.
+ * as the painting of the page, the way to it, and what belongs to it: persons,
+ * organizations and places for a place, members by rank for an organization
+ * (views.ts); quests, shops and texts that name it below. A person stands
+ * before the picture of the place.
  */
 import { useState, type ReactNode } from 'react';
 import Artwork from '../base/Artwork';
@@ -14,8 +15,10 @@ import HeadPicture from '../base/HeadPicture';
 import Icon, { type IconName } from '../base/Icon';
 import Tag from '../base/Tag';
 import AiTag from '../campaign/assistant/AiTag';
-import { PersonLinkSummary, type PersonLinkData } from './PersonLinks';
-import { entryFacts } from './WorldAside';
+import { PersonLinkSummary } from './PersonLinks';
+import type { PersonLinkData } from './usePersonLinks';
+import EntryNotes, { entryFacts } from './EntryWords';
+import RankTree from './RankTree';
 import WorldPicture, { hasPicture, useWorldPicture, type Articles } from './WorldPicture';
 import { fightHref, rememberFightLabel } from './fightLinks';
 import type { Locale } from '../../i18n';
@@ -33,9 +36,10 @@ import { shopArt } from '../../lib/shops/art';
 import { AREA_PICTURES } from '../../lib/campaign/modules';
 import { formatMessage } from '../../lib/ui/format';
 import { wikiCode } from '../../lib/wiki/graph';
-import { matchesKind, worldPath, type WorldGraph, type WorldNode } from '../../lib/world';
-import { sortedEntries } from '../../lib/world/folders';
-import { shownMemberships } from '../../lib/world/shown';
+import PortraitImage from '../character/PortraitImage';
+import { matchesKind, type WorldGraph, type WorldNode, type WorldTreeNode } from '../../lib/world';
+import { shownMemberships, shownPlaces } from '../../lib/world/shown';
+import { entryIn, rankLevels, wayTo, type WorldView } from '../../lib/world/views';
 import '../../styles/world.css';
 import styles from '../../styles/world.late.css?url';
 
@@ -75,11 +79,12 @@ function Tiles<T>({ items, title, all: allLabel, tile }: { items: readonly T[]; 
   );
 }
 
-const words = (name: string, detail: string | undefined) => (
+const words = (name: string, detail: string | undefined, notes?: ReactNode) => (
   <>
     <span className="min-w-0 flex-1">
       <span className="realm-picture-rows__name">{name}</span>
       {detail && <span className="realm-picture-rows__detail">{detail}</span>}
+      {notes}
     </span>
     <Icon name="chevron-right" className="realm-world-tiles__sign" />
   </>
@@ -108,15 +113,17 @@ function PlacePainting({ node, articles }: { node: WorldNode; articles: Articles
   return url ? <HeadPicture id={AREA_PICTURES.world ?? 'place-map-table'} own={{ src: url }} /> : null;
 }
 
-function EntryHead({ node, graph, articles, dictionary, onSelect, aiTag }: { node: WorldNode; graph: WorldGraph; articles: Articles; dictionary: Dictionary; onSelect: (id: string) => void; aiTag: ReactNode }) {
+function EntryHead({ node, graph, places, view, articles, dictionary, onSelect, aiTag }: { node: WorldNode; graph: WorldGraph; places: WorldView; view: WorldView; articles: Articles; dictionary: Dictionary; onSelect: (id: string) => void; aiTag: ReactNode }) {
   const url = useWorldPicture(node, articles);
   const isPerson = matchesKind(node.payload.type, 'person');
-  const way = worldPath(graph, node.id);
-  const above = way.at(-2);
-  const type = dictionary.codex.types[node.payload.type];
+  const way = wayTo(view, node.id);
+  const above = way.at(-1);
+  const type = node.character ? dictionary.world.page.character : dictionary.codex.types[node.payload.type];
+  const [at] = node.ties ? shownPlaces(node, graph) : [node];
   return (
     <header className="realm-world-head realm-on-picture">
-      <EntryPainting way={way} articles={articles} />
+      <EntryPainting way={[...(at ? [...wayTo(places, at.id), at] : []), ...(isPerson ? [] : [node])]} articles={articles} />
+      {node.character && <PortraitImage {...node.character} alt="" className="realm-world-side rounded-none! border-0!" />}
       {isPerson && url && <img src={url} alt="" className="realm-world-side" />}
       <div>
         <p className="realm-world-way" data-short>
@@ -129,7 +136,7 @@ function EntryHead({ node, graph, articles, dictionary, onSelect, aiTag }: { nod
           )}
         </p>
         <p className="realm-world-way">
-          {way.slice(0, -1).map((step) => (
+          {way.map((step) => (
             <span key={step.id}>
               <button type="button" onClick={() => onSelect(step.id)}>
                 {step.payload.title}
@@ -156,6 +163,10 @@ export default function WorldEntry(props: {
   node: WorldNode;
   articles: Articles;
   graph: WorldGraph;
+  /** What stands where, and who belongs to what; `view`: the one the reader chose */
+  places: WorldView;
+  groups: WorldView;
+  view: WorldView;
   dictionary: Dictionary;
   lang: Locale;
   isDm: boolean;
@@ -173,31 +184,44 @@ export default function WorldEntry(props: {
   onSelect: (id: string) => void;
   onEdit: () => void;
   onAddInside: () => void;
+  onAddMember: () => void;
   onDelete: () => Promise<void>;
   /** DM roles: stores the node without its AI mark */
   onRemoveAi?: () => Promise<void>;
 }) {
   const { node, dictionary } = props;
   const t = dictionary.world.page;
-  const children = props.graph.children.get(node.id) ?? [];
-  const inside = sortedEntries(children);
-  const nodeTile = (detailed: boolean) => (item: WorldNode) => (
+  const isPerson = matchesKind(node.payload.type, 'person');
+  const isGroup = matchesKind(node.payload.type, 'group');
+  const isPlace = !isPerson && !isGroup;
+  const nodeTile = (detail?: (item: WorldNode) => string | undefined) => (item: WorldNode) => (
     <li key={item.id}>
       <button type="button" onClick={() => props.onSelect(item.id)}>
         <WorldPicture node={item} articles={props.articles} large />
-        {words(item.payload.title, detailed && item.visibility === 'party' && item.payload.summary ? item.payload.summary : entryFacts(item, dictionary))}
+        {words(item.payload.title, detail ? detail(item) : entryFacts(item, dictionary), matchesKind(item.payload.type, 'person') && <EntryNotes node={item} graph={props.graph} kind="geographic" dictionary={dictionary} otherwise={item.payload.summary} />)}
       </button>
     </li>
   );
+  const ofKind = (list: readonly WorldTreeNode[], kind: 'place' | 'group' | 'person') => list.flatMap((entry) => (matchesKind(entry.node.payload.type, kind) ? [entry.node] : []));
+  const members = isGroup ? entryIn(props.groups.tree, node.id) : null;
+  const levels = members ? rankLevels(members) : [];
+  const subgroups = ofKind(members?.children ?? [], 'group');
+  const here = isPlace ? (entryIn(props.places.tree, node.id)?.children ?? []) : [];
+  const [persons, inside] = [ofKind(here, 'person'), ofKind(here, 'place')];
+  const groupsHere = isPlace ? props.graph.nodes.filter((group) => matchesKind(group.payload.type, 'group') && group.ties?.places.includes(node.id)) : [];
+  const groupSize = (group: WorldNode) => {
+    const count = ofKind(entryIn(props.groups.tree, group.id)?.children ?? [], 'person').length;
+    return entryFacts(group, dictionary, count === 0 ? undefined : count === 1 ? t.membersOne : formatMessage(t.membersCount, { count }));
+  };
   const confirmation = useConfirmation(dictionary.world.cancel);
   const askDelete = () =>
-    confirmation.ask({ key: node.id, text: formatMessage(children.length > 0 ? t.deleteAskInside : t.deleteAsk, { name: node.payload.title }), label: t.delete, run: props.onDelete });
-  const isPerson = matchesKind(node.payload.type, 'person');
+    confirmation.ask({ key: node.id, text: formatMessage(isGroup && levels.length > 0 ? t.deleteAskMembers : isPlace && persons.length + inside.length > 0 ? t.deleteAskInside : t.deleteAsk, { name: node.payload.title }), label: t.delete, run: props.onDelete });
   const secret = props.isDm && isPerson ? props.links?.secrets.get(node.id) : undefined;
   const fight = fightHref(props.encountersHref, secret?.payload);
   const { questsHref, shopsHref } = props;
   const article = props.articles.get(node.payload.wikiId ?? '') ?? null;
-  const groups = shownMemberships(node, article, props.graph);
+  const memberships = shownMemberships(node, article, props.graph);
+  const itsPlaces = shownPlaces(node, props.graph);
   return (
     <article className="space-y-8">
       <EntryHead {...props} aiTag={<AiTag lang={props.lang} marked={node.payload.ai} onRemove={props.onRemoveAi} />} />
@@ -210,8 +234,8 @@ export default function WorldEntry(props: {
           )}
           {/* In a person nothing lies */}
           {props.isDm && !isPerson && (
-            <Button variant="primary" onClick={props.onAddInside}>
-              {t.newInside}
+            <Button variant="primary" onClick={isGroup ? props.onAddMember : props.onAddInside}>
+              {isGroup ? t.addMember : t.newInside}
             </Button>
           )}
           {node.payload.wikiId && props.codexHref && (
@@ -225,29 +249,46 @@ export default function WorldEntry(props: {
               <Button variant="ghost" icon="pencil" className="max-sm:-ml-2" onClick={props.onEdit}>
                 {t.edit}
               </Button>
-              <Button variant="danger" onClick={askDelete}>
-                {t.delete}
-              </Button>
+              {!node.character && (
+                <Button variant="danger" onClick={askDelete}>
+                  {t.delete}
+                </Button>
+              )}
             </div>
           )}
         </div>
       )}
       {confirmation.bar(node.id)}
-      {(groups.length > 0 || article?.rank) && (
+      {isPerson && (memberships.length > 0 || itsPlaces.length > 0 || article?.rank) && (
         <dl className="realm-facts max-w-2xl">
-          {groups.length > 0 && (
+          {itsPlaces.length > 0 && (
             <div>
-              <dt>{t.partOf}</dt>
+              <dt>{t.placesOf}</dt>
               <dd>
-                {groups.map((group) => (
-                  <button key={group.id} type="button" onClick={() => props.onSelect(group.id)}>
-                    {group.payload.title}
+                {itsPlaces.map((place) => (
+                  <button key={place.id} type="button" onClick={() => props.onSelect(place.id)}>
+                    {place.payload.title}
                   </button>
                 ))}
               </dd>
             </div>
           )}
-          {article?.rank && (
+          {memberships.length > 0 && (
+            <div>
+              <dt>{t.memberOf}</dt>
+              <dd>
+                {memberships.map(({ group, rank, gmOnly }) => (
+                  <span key={group.id} className="realm-membership">
+                    <button type="button" onClick={() => props.onSelect(group.id)}>
+                      {group.payload.title}
+                    </button>
+                    {(rank || gmOnly) && <span>{[rank, gmOnly ? t.gmOnlyShort : undefined].filter(Boolean).join(', ')}</span>}
+                  </span>
+                ))}
+              </dd>
+            </div>
+          )}
+          {article?.rank && memberships.every(({ rank }) => rank !== article.rank) && (
             <div>
               <dt>{t.rank}</dt>
               <dd>{article.rank}</dd>
@@ -263,9 +304,19 @@ export default function WorldEntry(props: {
           <PersonLinkSummary labels={dictionary.world.combat} data={props.links} secret={secret} />
         </section>
       )}
-      <Tiles items={inside.person} title={t.filterPersons} all={t.showAll} tile={nodeTile(true)} />
-      <Tiles items={inside.group} title={t.filterGroups} all={t.showAll} tile={nodeTile(true)} />
-      <Tiles items={inside.place} title={t.placesInside} all={t.showAll} tile={nodeTile(false)} />
+      {levels.length > 0 && (
+        <section>
+          <h2 className="realm-section-title">
+            {t.members} <span>{levels.reduce((sum, level) => sum + level.members.length, 0)}</span>
+          </h2>
+          <RankTree levels={levels} graph={props.graph} articles={props.articles} dictionary={dictionary} onSelect={props.onSelect} />
+        </section>
+      )}
+      <Tiles items={subgroups} title={t.subgroups} all={t.showAll} tile={nodeTile(groupSize)} />
+      {isGroup && <Tiles items={itsPlaces} title={t.placesOf} all={t.showAll} tile={nodeTile((place) => (place.id === node.ties?.seat ? t.seat : entryFacts(place, dictionary)))} />}
+      <Tiles items={persons} title={t.filterPersons} all={t.showAll} tile={nodeTile()} />
+      <Tiles items={groupsHere} title={t.filterGroups} all={t.showAll} tile={nodeTile((group) => entryFacts(group, dictionary, group.ties?.seat === node.id ? t.seat : undefined))} />
+      <Tiles items={inside} title={t.placesInside} all={t.showAll} tile={nodeTile()} />
       {shopsHref && <Tiles items={props.shops} title={dictionary.shops.board} all={t.showAll} tile={(shop) => linkTile(shop.id, `${shopsHref}?shop=${shop.id}`, { art: shopArt(shop.payload.type) }, shop.payload.name, dictionary.shops.types[shop.payload.type ?? 'general'])} />}
       {questsHref && <Tiles items={props.board} title={dictionary.quests.board} all={t.showAll} tile={(quest) => linkTile(quest.id, `${questsHref}?quest=${quest.id}`, 'scroll-text', quest.payload.title, quest.payload.summary)} />}
       <Tiles
