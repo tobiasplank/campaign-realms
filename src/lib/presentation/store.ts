@@ -239,6 +239,21 @@ export async function keepPicture(context: Opened, file: Blob | null, words: Pic
 }
 
 /**
+ * Before a quest or document is deleted: off the table and out of the queue,
+ * so nobody looks at something that is gone. A table this browser can't read
+ * keeps no one from deleting.
+ */
+export async function takeOff(context: Opened, id: string): Promise<void> {
+  for (const step of [() => changeStage(context, (stage) => withoutPiece(stage, id)), () => changeQueue(context, (queue) => unqueued(queue, id))]) {
+    try {
+      await step();
+    } catch (err) {
+      if (!(err instanceof StageUnreadableError)) throw err;
+    }
+  }
+}
+
+/**
  * Takes pictures off the table first, so nobody looks at a file that is gone,
  * then out of queue and albums; the files go last. Stops at the first that
  * can't be deleted; those before it are gone.

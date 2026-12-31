@@ -167,6 +167,7 @@ export const texts: typeof en = {
       askShow: "Allen zeigen",
       askQuest: "Die Quest „{title}“ dürfen noch nicht alle lesen. Zeigst du sie jetzt, sehen sie alle in der Kampagne.",
       askDocument: "Das Dokument „{title}“ dürfen noch nicht alle lesen. Zeigst du es jetzt, sehen es alle in der Kampagne.",
+      askSealed: "Das Dokument „{title}“ ist versiegelt und noch nicht freigegeben. Alle sehen nur den Umschlag, nie, was darin steht.",
       askAfter: "Freigegeben wird dadurch nichts: Nimmst du es vom Tisch, kann es hier niemand mehr öffnen. Notizen für DMs und versteckte Ziele werden nie gezeigt.",
     },
     dialog: {

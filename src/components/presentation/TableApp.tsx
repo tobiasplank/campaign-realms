@@ -16,6 +16,8 @@ import '../../i18n/parts/identity';
 import '../../i18n/parts/presentation';
 import type { Identity } from '../../lib/crypto/identity';
 import { beside, NO_ALBUMS, sorted, titleOf } from '../../lib/presentation/albums';
+import type { PaperPiece } from '../../lib/presentation/paper';
+import { agreedTo } from '../../lib/presentation/sheet';
 import { nextInQueue, shownToday } from '../../lib/presentation/stage';
 import type { Opened } from '../../lib/presentation/store';
 import { counted } from '../../lib/ui/counted';
@@ -175,7 +177,7 @@ function DmTable({ context, table, reload, t, lang, picturesHref, tools, today, 
   const { pictures, queue } = table;
   const [picking, setPicking] = useState(false);
   /** Shown to everyone only after the DM said so */
-  const [asking, setAsking] = useState<{ paper: PresentPaper; page: number } | null>(null);
+  const [asking, setAsking] = useState<{ paper: PresentPaper; page: number; turning?: PaperPiece } | null>(null);
   const shown = table.stage?.shown ?? null;
   const shownId = shown?.id ?? null;
   const onlyPictures = shown?.type !== 'paper' && queue.items.every((id) => pictures.some((picture) => picture.id === id));
@@ -200,10 +202,23 @@ function DmTable({ context, table, reload, t, lang, picturesHref, tools, today, 
   const started = open !== null && open.pictures.some(({ id }) => id === last);
   const showRow = async (row: TableRow, page = 0) => {
     if (row.picture) await actions.show(row.picture);
-    else if (!row.paper.open || !(await actions.present(row, page, false))) {
+    else if (!row.paper.open || !(await actions.present(row, page, null))) {
       setAsking({ paper: row.paper, page });
       return;
     }
+    setPicking(false);
+  };
+  const lying = shown?.type === 'paper' ? (papers.list?.find(({ id }) => id === shown.id) ?? null) : null;
+  const turn = async (piece: PaperPiece, paper: PresentPaper, page: number) => {
+    if (!busy && !(await actions.turn(piece, page, null))) setAsking({ paper, page, turning: piece });
+  };
+  /** As it is now: its seal may have been broken since the question came up */
+  const askedPaper = asking && (papers.list?.find(({ id }) => id === asking.paper.id) ?? asking.paper);
+  const agree = async () => {
+    if (!asking || !askedPaper) return;
+    const agreed = agreedTo(askedPaper.sheet);
+    if (!(await (asking.turning ? actions.turn(asking.turning, asking.page, agreed) : actions.present(askedPaper, asking.page, agreed)))) return;
+    setAsking(null);
     setPicking(false);
   };
   const leaf = (row: TableRow | undefined) => {
@@ -218,7 +233,7 @@ function DmTable({ context, table, reload, t, lang, picturesHref, tools, today, 
     <div className="realm-table-desk">
       <div className="realm-table-desk__stage">
         {children}
-        {shown?.type === 'paper' && papers.list?.some(({ id }) => id === shown.id) && <PageButtons page={shown.page} count={shown.count} t={t} onTurn={(page) => !busy && void actions.turn(shown, page)} />}
+        {shown?.type === 'paper' && lying && <PageButtons page={shown.page} count={shown.count} t={t} onTurn={(page) => void turn(shown, lying, page)} />}
         <div className="realm-table-tools">
           {shownId && (
             <Button variant="ghost" icon="eye-off" busy={actions.busy === 'table'} disabled={busy} onClick={() => void actions.clear()}>
@@ -296,20 +311,7 @@ function DmTable({ context, table, reload, t, lang, picturesHref, tools, today, 
       </section>
       {today}
       {picking && <PresentDialog lang={lang} table={table} papers={papers} areas={areas} actions={actions} picturesHref={picturesHref} onShow={(row, page) => void showRow(row, page)} onClose={() => setPicking(false)} />}
-      {asking && (
-        <AskShow
-          paper={asking.paper}
-          lang={lang}
-          busy={busy}
-          onClose={() => setAsking(null)}
-          onShow={() =>
-            void actions.present(asking.paper, asking.page, true).then(() => {
-              setAsking(null);
-              setPicking(false);
-            })
-          }
-        />
-      )}
+      {askedPaper && <AskShow paper={askedPaper} lang={lang} busy={busy} onClose={() => setAsking(null)} onShow={() => void agree()} />}
     </div>
   );
 }

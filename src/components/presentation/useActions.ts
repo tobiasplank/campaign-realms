@@ -1,9 +1,10 @@
 /** What DM roles do with pictures and the table, with feedback and one at a time (plan 07b) */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
 import { movedTo, type AlbumsPayload } from '../../lib/presentation/albums';
 import { changeAlbums, changeQueue, changeStage, deletePictures, enqueueRows, showPaper, showPicture, type Opened, type OpenPicture } from '../../lib/presentation/store';
-import { pieceOn } from '../../lib/presentation/sheet';
+import type { PaperPiece } from '../../lib/presentation/paper';
+import { mayShow, pieceOn, type Agreed } from '../../lib/presentation/sheet';
 import { clearTable, moved, STAGE_LIMITS, turned, unqueued, withoutPiece } from '../../lib/presentation/stage';
 import { formatMessage } from '../../lib/ui/format';
 import { showFailure, showToast } from '../../lib/ui/toast';
@@ -17,6 +18,8 @@ interface Row {
 export function useActions(context: Opened, pictures: readonly OpenPicture[], t: TranslationDictionary['presentation'], reload: () => Promise<void>, papers?: Papers) {
   /** Id of the row something runs for, or `table` */
   const [busy, setBusy] = useState<string | null>(null);
+  /** When the paper on the table was shown, if the DM was asked about its writing then: turning doesn't ask again */
+  const asked = useRef<string | null>(null);
   const run = async (key: string, work: () => Promise<unknown>, done?: string) => {
     setBusy(key);
     try {
@@ -36,10 +39,10 @@ export function useActions(context: Opened, pictures: readonly OpenPicture[], t:
     busy,
     /**
      * Puts a quest or document on the table, as it is now. One that not
-     * everyone may read is only shown when the DM was `asked`: otherwise
+     * everyone may read is only shown when the DM `agreed` to it: otherwise
      * nothing happens and the answer is false.
      */
-    present: async ({ id }: Row, page: number, asked: boolean): Promise<boolean> => {
+    present: async ({ id }: Row, page: number, agreed: Agreed): Promise<boolean> => {
       let done = true;
       await run(id, async () => {
         const paper = await papers?.fresh(id);
@@ -47,18 +50,32 @@ export function useActions(context: Opened, pictures: readonly OpenPicture[], t:
           showToast(t.present.gone, 'warning');
           return;
         }
-        if (!paper.open && !asked) done = false;
-        else await showPaper(context, pieceOn(paper.sheet, page, new Date()));
+        if (!mayShow(paper, agreed)) {
+          done = false;
+          return;
+        }
+        const now = new Date();
+        await showPaper(context, pieceOn(paper.sheet, page, now));
+        asked.current = !paper.open && agreed === 'writing' ? now.toISOString() : null;
       });
       return done;
     },
-    /** Another page of the paper on the table; it was asked about when it was shown */
-    turn: ({ id }: Row, page: number) =>
-      run(id, async () => {
+    /** Another page of the paper on the table. False as above: it may have been taken back since it was shown */
+    turn: async ({ id, at }: PaperPiece, page: number, agreed: Agreed): Promise<boolean> => {
+      let done = true;
+      await run(id, async () => {
         const paper = await papers?.fresh(id);
-        if (paper) await changeStage(context, (stage) => turned(stage, pieceOn(paper.sheet, page, new Date())));
-        else showToast(t.present.gone, 'warning');
-      }),
+        if (!paper) {
+          showToast(t.present.gone, 'warning');
+          return;
+        }
+        if (paper.open) asked.current = null;
+        else if (agreed === 'writing') asked.current = at;
+        if (!mayShow(paper, asked.current === at ? 'writing' : agreed)) done = false;
+        else await changeStage(context, (stage) => turned(stage, pieceOn(paper.sheet, page, new Date())));
+      });
+      return done;
+    },
     show: ({ id, payload }: OpenPicture, once?: boolean) => run(id, () => showPicture(context, id, payload, once)),
     clear: () => run('table', () => changeStage(context, clearTable)),
     enqueue: (chosen: readonly Row[]) =>

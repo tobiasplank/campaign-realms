@@ -1,7 +1,7 @@
 {
-  "parts": { "presentation": "major" },
+  "parts": { "presentation": "major", "quests": "patch", "documents": "patch", "players": "patch" },
   "summary": "The Dungeon Master presents quests, documents and pictures of the albums from one list, and an abandoned stage shows when nothing is presented",
   "minClient": true,
   "rollback": false,
-  "rollbackReason": "An older release can't read a table on which a quest or document lies, so nobody would see the table until the next picture is shown"
+  "rollbackReason": "An older release can't read a table on which a quest or document lies, so nobody sees the table and the Dungeon Master can neither show anything on it nor clear it"
 }

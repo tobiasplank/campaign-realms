@@ -19,7 +19,7 @@ vi.mock('../../campaignContent/client', async (original) => ({
 vi.mock('../../campaign/sessionsClient', () => ({ fetchRunningSession: async () => null }));
 vi.mock('../pictures', () => ({ uploadPicture: () => upload(), deletePictureFiles: (files: unknown) => removed(files) }));
 
-const { deletePictures, enqueueRows, keepPicture, showPicture } = await import('../store');
+const { deletePictures, enqueueRows, keepPicture, showPicture, takeOff } = await import('../store');
 const { ContentRequestError } = await import('../../campaignContent/client');
 const id = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const context = { campaignId: id(1), keys: {}, identity: {} } as unknown as Opened;
@@ -167,5 +167,30 @@ describe('deleting several pictures', () => {
     saved.mockRejectedValue(new ContentRequestError(403, ''));
     await expect(deletePictures(context, one)).rejects.toThrow();
     expect(gone).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('deleting a quest or document that is presented', () => {
+  it('clears the table and the queue, and writes nothing when it stands nowhere', async () => {
+    const rows: Record<string, unknown> = { stage: { v: 1, shown: { type: 'paper', id: id(1) }, session: null, today: [] }, stage_queue: { v: 1, items: [id(1), id(3)] } };
+    let kind = '';
+    fetched.mockImplementation(async ([asked]: string[]) => [{ kind: (kind = asked ?? '') }]);
+    opened.mockImplementation(async () => ({ ok: true, value: { kind, payload: rows[kind] }, handle: {} }));
+    await takeOff(context, id(7));
+    expect(saved).not.toHaveBeenCalled();
+    await takeOff(context, id(1));
+    expect(saved.mock.calls.map(([input]) => [input.kind, input.payload])).toEqual([
+      ['stage', { v: 1, shown: null, session: null, today: [] }],
+      ['stage_queue', { v: 1, items: [id(3)] }],
+    ]);
+  });
+
+  it('goes on when the table can not be read, and stops when it could not be cleared', async () => {
+    fetched.mockResolvedValue([{}]);
+    opened.mockResolvedValue({ ok: false, reason: 'locked' });
+    await takeOff(context, id(1));
+    opened.mockResolvedValue({ ok: true, value: { kind: 'stage', payload: { v: 1, shown: { type: 'paper', id: id(1) }, session: null, today: [] } }, handle: {} });
+    saved.mockRejectedValue(new ContentRequestError(403, ''));
+    await expect(takeOff(context, id(1))).rejects.toThrow();
   });
 });

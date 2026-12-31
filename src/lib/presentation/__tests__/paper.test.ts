@@ -4,7 +4,7 @@ import type { OpenDocument } from '../../documents';
 import type { OpenQuest } from '../../quests';
 import { OBJECTIVE_STATES } from '../../quests/quest';
 import { GOAL_STATES, PAPER_HANDS, PAPER_INKS, PAPER_LIMITS, PAPER_WEARS, parsePaperPiece, type PaperPiece } from '../paper';
-import { documentSheet, namesForAll, PAGE_ROOM, pagesIn, pieceOn, questIsOpen, questSheet, splitText, type KnownNames } from '../sheet';
+import { agreedTo, documentSheet, mayShow, namesForAll, PAGE_ROOM, pagesIn, pieceOn, questIsOpen, questSheet, splitText, type KnownNames } from '../sheet';
 import { clearTable, EMPTY_STAGE, isOnStage, parseStage, reworded, show, shownToday, turned } from '../stage';
 
 const id = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -96,6 +96,22 @@ describe('what everyone sees of a document', () => {
 
   it('shows nothing of a document this browser cannot open', () => {
     expect(documentSheet({ ...document(), inside: { state: 'unreadable' } } as OpenDocument, names)).toBeNull();
+  });
+});
+
+describe('asking before something is shown', () => {
+  const sealed = documentSheet(document({}, { brokenAt: null }), names)!;
+  const broken = documentSheet(document({}, { brokenAt: '2026-12-31T10:00:00Z' }), names)!;
+
+  it('shows what is open to all, and the rest only after a yes to exactly that', () => {
+    expect(mayShow({ open: true, sheet: broken }, null)).toBe(true);
+    expect(mayShow({ open: false, sheet: broken }, null)).toBe(false);
+    expect(mayShow({ open: false, sheet: broken }, agreedTo(broken))).toBe(true);
+    expect(mayShow({ open: false, sheet: sealed }, agreedTo(sealed))).toBe(true);
+  });
+
+  it('asks again when the seal was broken after a yes to the envelope', () => {
+    expect(mayShow({ open: false, sheet: broken }, agreedTo(sealed))).toBe(false);
   });
 });
 

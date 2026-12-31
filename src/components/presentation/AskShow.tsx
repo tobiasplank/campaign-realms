@@ -29,7 +29,7 @@ export default function AskShow({ paper, lang, busy, onShow, onClose }: { paper:
       }
     >
       <div className="space-y-3 text-sm">
-        <p>{formatMessage(paper.source === 'quest' ? t.askQuest : t.askDocument, { title: paper.title })}</p>
+        <p>{formatMessage(paper.sheet.pages === null ? t.askSealed : paper.source === 'quest' ? t.askQuest : t.askDocument, { title: paper.title })}</p>
         <p className="text-fg-secondary">{t.askAfter}</p>
       </div>
     </Dialog>

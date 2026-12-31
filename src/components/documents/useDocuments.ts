@@ -241,7 +241,16 @@ export function useDocuments({ lang, campaignId, identity, dictionary, isDm, rec
         t.takenBack,
         t.saveFailed,
       ),
-    remove: (document: OpenDocument) => run(() => deleteDocument(campaignId, document), t.deleted, t.deleteFailed),
+    remove: (document: OpenDocument) =>
+      run(
+        async (campaignKeys) => {
+          // Only DM roles present
+          if (isDm) await (await import('../../lib/presentation/store')).takeOff({ campaignId, keys: campaignKeys, identity }, document.id);
+          await deleteDocument(campaignId, document);
+        },
+        t.deleted,
+        t.deleteFailed,
+      ),
     openSeal: (document: OpenDocument) => run(() => breakSeal(campaignId, document.payload.textId), null, t.seal.breakFailed),
     putInFolder: (list: readonly OpenDocument[], folder: string) =>
       run(

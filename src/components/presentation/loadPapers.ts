@@ -19,6 +19,7 @@ import { isWhole, loadDocuments } from '../../lib/documents';
 import type { PaperSource } from '../../lib/presentation/paper';
 import { documentIsOpen, documentSheet, namesForAll, questIsOpen, questSheet, type KnownNames, type Sheet } from '../../lib/presentation/sheet';
 import type { Opened } from '../../lib/presentation/store';
+import { npcNamesForAll } from '../../lib/npcs/client';
 import { loadQuestBook } from '../../lib/quests';
 import { categoryOfOne, MAIN_CATEGORY, questPaperOf, SIDE_CATEGORY, type QuestReward } from '../../lib/quests/quest';
 import { fetchSrdNames } from '../../lib/srd/client';
@@ -58,18 +59,29 @@ const srdNames = async (lang: Locale): Promise<Map<string, string>> => {
   }
 };
 
+/** NPCs that were revealed to everyone; without them each is unknown for once */
+const knownNpcs = async (...of: Parameters<typeof npcNamesForAll>): Promise<Map<string, string>> => {
+  try {
+    return await npcNamesForAll(...of);
+  } catch (err) {
+    console.error('[presentation] Loading the names of NPCs failed:', err instanceof Error ? err.name : 'unknown');
+    return new Map();
+  }
+};
+
 export async function loadPapers({ campaignId, keys, identity }: Opened, areas: PaperAreas, lang: Locale): Promise<PresentPaper[]> {
   const dictionary = getTranslations(lang);
   const { quests: q, documents: d, presentation: t } = dictionary;
-  const [book, documents, nodes, characters, srd, currencies] = await Promise.all([
+  const [book, documents, nodes, characters, npcs, srd, currencies] = await Promise.all([
     loadQuestBook(campaignId, keys, identity),
     areas.documents ? loadDocuments(campaignId, keys, identity) : [],
     loadWorldNodes(campaignId, keys, identity),
     fetchCampaignRecords(campaignId).then((records) => characterNames(campaignId, records, identity)),
+    knownNpcs(campaignId, keys, identity),
     srdNames(lang),
     loadCurrencyBook(campaignId, keys, identity),
   ]);
-  const names: KnownNames = { ...namesForAll(nodes, areas.quests ? book.quests : []), characters, srd, unknown: dictionary.mentions.unknown };
+  const names: KnownNames = { ...namesForAll(nodes, areas.quests ? book.quests : []), characters: new Map([...npcs, ...characters]), srd, unknown: dictionary.mentions.unknown };
 
   const categoryName = (id: string) => book.settings.categories.find((category) => category.id === id)?.name || (id === SIDE_CATEGORY ? q.categories.side : q.categories.main);
   const rewardWords = (reward: QuestReward): string => {

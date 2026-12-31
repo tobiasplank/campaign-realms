@@ -166,3 +166,9 @@ export function pieceOn({ outside, pages }: Sheet, page: number, now: Date): Pap
   const at = Math.max(0, Math.min(page, (pages?.length ?? 1) - 1));
   return { type: 'paper', ...outside, at: now.toISOString(), page: at, count: pages?.length ?? 1, writing: pages?.[at] ?? null };
 }
+
+/** What a DM agreed to show although not everyone may read it: what is written there, or only the envelope of a sealed document */
+export type Agreed = 'writing' | 'envelope' | null;
+export const agreedTo = ({ pages }: Sheet): Agreed => (pages === null ? 'envelope' : 'writing');
+/** A seal that was broken since the question needs a new one */
+export const mayShow = ({ open, sheet }: { open: boolean; sheet: Sheet }, agreed: Agreed): boolean => open || agreed === 'writing' || (agreed === 'envelope' && sheet.pages === null);

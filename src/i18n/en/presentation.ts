@@ -165,6 +165,7 @@ export const texts = {
       askShow: "Show to everyone",
       askQuest: "Not everyone may read the quest “{title}” yet. If you show it now, everyone in the campaign sees it.",
       askDocument: "Not everyone may read the document “{title}” yet. If you show it now, everyone in the campaign sees it.",
+      askSealed: "The document “{title}” is sealed and not shared yet. Everyone sees only the envelope, never what is written inside.",
       askAfter: "It isn't shared by that: when you take it off the table, nobody can open it here any more. DM notes and hidden objectives are never shown.",
     },
     dialog: {

@@ -114,6 +114,24 @@ export async function npcFaces(campaignId: string, keys: CampaignKeys, identity:
   return faces;
 }
 
+/**
+ * Names every member can read: of revealed NPCs, opened with nothing but the
+ * campaign key, as a member's browser does. One that is only assigned to a
+ * member is known to that member alone.
+ */
+export async function npcNamesForAll(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<Map<string, string>> {
+  const list = await fetchNpcs(campaignId);
+  const names = new Map<string, string>();
+  for (const record of list.records) {
+    const { card } = record.sections;
+    if (!record.settings.revealed || !card) continue;
+    const shared = { ...record, sections: { card: { ...card, grants: card.grants.filter(({ recipientKind }) => recipientKind === 'campaign') } } };
+    const opened = await openNpcSection(shared, 'card', list, keys, identity).catch(() => null);
+    if (opened?.ok) names.set(record.id, opened.value.name);
+  }
+  return names;
+}
+
 /** Names of the NPCs whose card the caller can open (campaign log, lists) */
 export async function npcNames(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<Map<string, string>> {
   return new Map([...(await npcFaces(campaignId, keys, identity))].map(([id, face]) => [id, face.name]));
