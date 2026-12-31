@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "patch", "realtime": "patch" },
+  "summary": "Keep the page still when a button that sticks to its edge gets the focus, and say sooner that the connection is lost"
+}

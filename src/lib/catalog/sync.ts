@@ -10,6 +10,7 @@
 import { ensureCampaignKeys, type CampaignKeys } from '../campaign/keys';
 import { fetchCampaignContent, openCampaignContent, ContentRequestError, type ContentHandle } from '../campaignContent/client';
 import { LIBRARY_CONTENT } from '../campaignContent/kinds';
+import { isOwnDisabled } from '../campaignContent/resolve';
 import { isCharacterOptionKind } from '../campaignContent/characterContent';
 import type { ContentRecord } from '../campaignContent/wire';
 import { kindsOf, type ContentIn } from '../campaignContent/registry';
@@ -139,13 +140,13 @@ async function rowsInScope(campaign: CatalogCampaign, records: readonly ContentR
   if (isCampaignDm(campaign.role)) {
     return records.filter((record) => isCatalogRowKind(record.kind) && record.creatorId === identity.userId).map((record) => ({ record, readonly: false }));
   }
-  // Players: what the DM unlocked for characters, and the SRD variants in use, as far as the whole party can read them
+  // Players: what the DM unlocked for characters and didn't disable, and the SRD variants in use, as far as the whole party can read them
   const ruleset = records.find((record) => record.kind === 'ruleset');
   if (!ruleset) return [];
   const opened = await openCampaignContent(LIBRARY_CONTENT, ruleset, keys, identity);
   if (!opened.ok || opened.value.kind !== 'ruleset') return [];
   const manifest = opened.value.payload;
-  const unlocked = new Set([...Object.keys(manifest.characterOptions), ...Object.values(manifest.overrides)]);
+  const unlocked = new Set([...Object.keys(manifest.characterOptions), ...Object.values(manifest.overrides)].filter((id) => !isOwnDisabled(manifest, id)));
   return records
     .filter((record) => unlocked.has(record.id) && record.visibility === 'party' && isCharacterOptionKind(record.kind))
     .map((record) => ({ record, readonly: true }));

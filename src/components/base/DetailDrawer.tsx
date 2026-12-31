@@ -13,6 +13,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from './Icon';
+import SheetGrip, { useSheetSwipe } from './SheetGrip';
 
 interface DetailDrawerProps {
   open: boolean;
@@ -44,6 +45,8 @@ export default function DetailDrawer({ open, title, subtitle, note, picture, onC
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
+  const swiped = useSheetSwipe(panel, onClose, host);
+
   useLayoutEffect(() => {
     setHost(open ? (topDialog() ?? document.body) : null);
   }, [open]);
@@ -63,30 +66,42 @@ export default function DetailDrawer({ open, title, subtitle, note, picture, onC
     const onHostClose = () => closeRef.current();
     // A press outside closes it (the page stays usable: pressing another entry closes this one and its click opens that one).
     // Presses in other layers opened on top (dialogs, menus, toasts) do not count as outside.
-    const onPress = (event: PointerEvent) => {
-      const target = event.target;
-      if (!(target instanceof Element) || panel.current?.contains(target)) return;
+    const isOutside = (target: EventTarget | null) => {
+      if (!(target instanceof Element) || panel.current?.contains(target)) return false;
       const layer = target.closest('dialog, [role="dialog"], [role="menu"], [role="listbox"], .realm-toaster');
-      if (layer && layer !== dialog) return;
-      closeRef.current();
+      return !layer || layer === dialog;
+    };
+    const onPress = (event: PointerEvent) => {
+      if (isOutside(event.target) && !swiped.current?.question()) closeRef.current();
+    };
+    // On phones a press beside what was typed asks first; the question waits for the click, or that would answer it
+    const onClick = (event: MouseEvent) => {
+      const ask = isOutside(event.target) ? swiped.current?.question() : null;
+      if (!ask) return;
+      event.preventDefault();
+      event.stopPropagation();
+      ask();
     };
     document.addEventListener('keydown', onKey);
     document.addEventListener('pointerdown', onPress);
+    document.addEventListener('click', onClick, true);
     dialog?.addEventListener('close', onHostClose);
     return () => {
       dialog?.removeEventListener('close', onHostClose);
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('pointerdown', onPress);
+      document.removeEventListener('click', onClick, true);
       if (opener.current instanceof HTMLElement) opener.current.focus();
     };
-  }, [host]);
+  }, [host, swiped]);
 
   if (!open || !host) return null;
 
   return createPortal(
     <div ref={root} className="realm-drawer" data-open="true" popover={host === document.body ? undefined : 'manual'}>
       <div ref={panel} className="realm-drawer__panel" role="dialog" aria-modal="false" aria-labelledby={titleId} tabIndex={-1}>
-        <header className="realm-drawer__header">
+        <SheetGrip label={closeLabel} onClose={onClose} />
+        <header data-sheet-head="" className="realm-drawer__header">
           <div className="flex min-w-0 items-center gap-3">
             {picture}
             <div className="min-w-0">
@@ -97,7 +112,7 @@ export default function DetailDrawer({ open, title, subtitle, note, picture, onC
               {subtitle && <p className="text-xs text-fg-muted">{subtitle}</p>}
             </div>
           </div>
-          <button type="button" className="realm-drawer__close" onClick={onClose} aria-label={closeLabel}>
+          <button type="button" className="realm-drawer__close realm-sheet-x" onClick={onClose} aria-label={closeLabel}>
             <Icon name="close" />
           </button>
         </header>

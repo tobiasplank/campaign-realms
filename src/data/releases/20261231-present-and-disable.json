@@ -1,0 +1,39 @@
+{
+  "audience": "dm",
+  "highlight": true,
+  "area": "presentation",
+  "title": {
+    "de": "Quests und Dokumente präsentieren, Inhalte deaktivieren",
+    "en": "Present quests and documents, disable content"
+  },
+  "points": [
+    {
+      "de": "In der Präsentation kannst du mit „Präsentieren“ jetzt auch Quests und Dokumente zeigen. Alle in der Kampagne sehen sie sofort.",
+      "en": "With “Present” in the presentation you can now show quests and documents too. Everyone in the campaign sees them at once."
+    },
+    {
+      "de": "Du kannst auch zeigen, was noch nicht freigegeben ist. Die anderen sehen es nur, solange du es präsentierst.",
+      "en": "You can also show what is not shared yet. The others see it only as long as you present it."
+    },
+    {
+      "de": "Mit „In den Ablauf“ legst du Quests, Dokumente und Bilder schon vor der Session der Reihe nach bereit.",
+      "en": "With “Add to the queue” you lay out quests, documents and pictures in order before the session."
+    },
+    {
+      "de": "Unter „Inhalte“ kannst du jetzt auch eigene Einträge und Varianten deaktivieren. Wer einen davon schon hat, behält ihn.",
+      "en": "Under “Content” you can now disable your own entries and variants too. Whoever already has one keeps it."
+    }
+  ],
+  "details": {
+    "de": "Ist etwas noch nicht freigegeben, fragt die App vor dem Zeigen nach. Notizen für DMs und versteckte Ziele werden beim Präsentieren nie gezeigt. Von einem versiegelten Dokument sehen alle nur den Umschlag. Mit „Zweiter Bildschirm“ öffnest du die Präsentation ohne Knöpfe, zum Beispiel für einen Fernseher.\n\nZum Deaktivieren öffnest du in der Bibliothek einen Eintrag und wählst „Deaktivieren“. Alles Deaktivierte findest du im Reiter „Deaktiviert“. Dort kannst du es einzeln oder auf einmal wieder aktivieren.",
+    "en": "If something is not shared yet, the app asks before showing it. Notes for DMs and hidden objectives are never shown when you present. Of a sealed document everyone sees only the envelope. “Second screen” opens the presentation without buttons, for example for a television.\n\nTo disable an entry, open it in the library and choose “Disable”. Everything disabled is in the tab “Disabled”. There you can enable entries one by one or all at once."
+  },
+  "image": {
+    "en": "/releases/20261231-present-and-disable/present-en.webp",
+    "de": "/releases/20261231-present-and-disable/present-de.webp"
+  },
+  "alt": {
+    "de": "Das Fenster „Präsentieren“ mit einer Liste von Quests und der Vorschau eines Aushangs",
+    "en": "The window “Present” with a list of quests and the preview of a notice"
+  }
+}

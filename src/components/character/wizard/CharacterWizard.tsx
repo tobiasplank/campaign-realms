@@ -52,7 +52,7 @@ import { characterEditPath, characterPath } from '../../../lib/characters/paths'
 import { assignSections, CharacterApiError, createCharacter, createCheckpoint, saveSectionWithLog, setCharacterStatus, type SectionValues, setCharacterReserve, deletePortrait } from '../../../lib/characters/client';
 import { saveDraft, type StoredDraft } from '../../../lib/characters/ownSave';
 import { replacedPictures } from '../../../lib/characters/replacedPictures';
-import { type RulesContent } from '../../../lib/rules/srd521/content';
+import { withHeld, type RulesContent } from '../../../lib/rules/srd521/content';
 import { collectReferences, relinkFormerRefs } from '../../../lib/rules/srd521/references';
 import Alert from '../../base/Alert';
 import { useAllowances } from '../useAllowances';
@@ -143,7 +143,7 @@ function usesCampaignContent(build: CharacterBuild): boolean {
 export function Editor({
   lang,
   identity,
-  content,
+  content: offered,
   dictionary,
   initial,
   initialStored,
@@ -181,6 +181,8 @@ export function Editor({
 }) {
   const t = dictionary.characterWizard;
   useEffect(() => whenIdle(StepDetails.preload), []);
+  // What the character had when it was opened can be chosen again, also after the campaign disabled it
+  const content = useMemo(() => withHeld(offered, initial.build), [offered, initial.build]);
   const [data, setData] = useState<CharacterDraft>(initial);
   const { points: allowed, unknown: allowedUnknown } = useAllowances();
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content, data.references), [dictionary, lang, content, data.references]);

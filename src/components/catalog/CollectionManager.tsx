@@ -30,7 +30,7 @@ export default function CollectionManager({ dictionary, index, changeIndex, onCl
 
   return (
     <>
-      <Dialog open size="sm" title={editing ? t.rename : t.heading} description={dictionary.catalog.pageTitle} closeLabel={dictionary.ui.close} onClose={onClose}>
+      <Dialog open size="sm" unsaved={false} title={editing ? t.rename : t.heading} description={dictionary.catalog.pageTitle} closeLabel={dictionary.ui.close} onClose={onClose}>
         {editing ? (
           <form
             className="space-y-5 pb-2"

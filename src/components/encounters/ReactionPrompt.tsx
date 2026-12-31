@@ -11,6 +11,7 @@ import '../../i18n/parts/encounters';
 import type { Say } from '../../lib/ui/address';
 import { formatMessage } from '../../lib/ui/format';
 import type { ReactionTrigger } from '../../lib/encounters/reactions';
+import { isInField } from '../../lib/ui/occupied';
 import '../../styles/fight.css';
 
 interface ReactionPromptProps {
@@ -30,10 +31,9 @@ export default function ReactionPrompt({ dictionary, trigger, say, spells, featu
   const t = dictionary.encounters.run.reactPrompt;
   const what = say(trigger.kind === 'save' ? t.saving : t.attacked, { target: trigger.target, actor: trigger.actor }, { action: trigger.name });
   const place = useRef<HTMLElement>(null);
-  // Time is short: the keyboard goes on from here, unless somebody is writing
+  // Time is short: the keyboard goes on from here, unless somebody is writing or choosing
   useEffect(() => {
-    const active = document.activeElement;
-    if (!(active instanceof HTMLElement) || !active.matches('input, textarea, select, [contenteditable]')) place.current?.focus();
+    if (!isInField()) place.current?.focus();
   }, []);
   const [whole] = useState(secondsLeft);
   const named = spells.length + features.length > 0;

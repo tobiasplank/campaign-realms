@@ -15,6 +15,7 @@ import { later } from '../base/Later';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ConfirmDialog from '../base/ConfirmDialog';
+import ModuleNew from '../base/ModuleNew';
 import { LoadingNote } from '../base/Placeholder';
 import SearchField from '../base/SearchField';
 import { useBackStep } from '../base/useBackStep';
@@ -483,11 +484,11 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
             <PlanFolders t={t} lang={props.lang} folders={folders} entries={allEntries} running={running} playedAt={playedAt} current={wide ? folder.id : null} onOpen={showFolder} onNew={() => newFolder(wide)} />
           )}
           {!wide && level === 'folders' && !hits && (
-            <div className="realm-module-new">
+            <ModuleNew>
               <Button variant="primary" className="w-full" onClick={() => newFolder(true)}>
                 {t.planSession}
               </Button>
-            </div>
+            </ModuleNew>
           )}
         </section>
         <section data-part="folder" className="space-y-6" aria-label={folder.payload.title}>
@@ -522,7 +523,7 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
             onRelease={() => void sessionAction({ action: 'folder', planFolderId: null }, t.sessionUnlinked)}
             onMoveOpen={next && openEntries(allEntries, folder.id).length > 0 ? () => void moveOpen(folder, next) : undefined}
           />
-          {!wide && level === 'folder' && <div className="realm-module-new">{addEntry}</div>}
+          {!wide && level === 'folder' && <ModuleNew>{addEntry}</ModuleNew>}
         </section>
         <section data-part="entry" aria-label={entry?.payload.title ?? t.entryTitle}>
           {entry && (

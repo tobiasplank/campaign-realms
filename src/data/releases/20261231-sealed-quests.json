@@ -1,0 +1,40 @@
+{
+  "version": "0.84.0-alpha",
+  "audience": "all",
+  "highlight": true,
+  "area": "quests",
+  "title": {
+    "de": "Versiegelte Quests und klare Stempel",
+    "en": "Sealed quests and clear stamps"
+  },
+  "points": [
+    {
+      "de": "Eine Quest, die nicht für dich bestimmt ist, hängt als verschlossener Umschlag oder Schriftrolle am Brett, ohne Titel und ohne Hinweis.",
+      "en": "A quest that is not meant for you hangs on the board as a closed envelope or scroll, without a title and without a hint."
+    },
+    {
+      "de": "Tippst du einen versiegelten Aushang an, liest du den Hinweis, falls dein DM einen geschrieben hat.",
+      "en": "Tap a sealed notice to read its hint, if your DM has written one."
+    },
+    {
+      "de": "Ist eine Quest zu Ende, liegt ein Stempel auf dem Papier: „Erledigt“, „Gescheitert“ oder „Verworfen“.",
+      "en": "When a quest has ended, a stamp lies on the paper: “Completed”, “Failed” or “Abandoned”."
+    },
+    {
+      "de": "Als DM siehst du beim Bearbeiten im Schritt „Aushang“, wie das Papier mit dem gewählten Status aussieht.",
+      "en": "As DM you see in the step “Paper” of the quest form how the paper looks with the chosen status."
+    }
+  ],
+  "details": {
+    "de": "So versiegelst du als DM eine Quest: Wähle beim Bearbeiten unter „Wer sieht die Quest“ die Auswahl „Gruppen oder Charaktere“ und schalte „Den anderen Mitgliedern einen Schleier zeigen“ ein. Darunter kannst du einen Hinweis schreiben, etwa ein Gerücht oder ein Rätsel. Zeigst du in der Vorschau mit der Maus auf den versiegelten Aushang oder tippst ihn an, siehst du den Titel. Nur du siehst ihn dort.\n\n„Ungültig“ und „Verfallen“ gibt es nicht mehr. Ungültige Quests heißen jetzt „Verworfen“, verfallene „Gescheitert“.",
+    "en": "How to seal a quest as DM: choose “Parties or characters” under “Who sees the quest” in the quest form and switch on “Show a veil to the other members”. Below it you can write a hint, for example a rumour or a riddle. Point at the sealed notice in the preview or tap it to see the title. Only you see it there.\n\n“Void” and “Expired” no longer exist. Void quests are now “Abandoned”, expired ones “Failed”."
+  },
+  "image": {
+    "en": "/releases/20261231-sealed-quests/quests-en.webp",
+    "de": "/releases/20261231-sealed-quests/quests-de.webp"
+  },
+  "alt": {
+    "de": "Ein Anschlagbrett mit einer offenen Quest, zwei versiegelten Aushängen und zwei beendeten Quests mit Stempel",
+    "en": "A quest board with an open quest, two sealed notices and two ended quests with stamps"
+  }
+}

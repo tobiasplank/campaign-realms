@@ -9,6 +9,7 @@
  */
 import { withRules } from '../base/withRules';
 import { later } from '../base/Later';
+import ModuleNew from '../base/ModuleNew';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -151,7 +152,8 @@ export interface QuestContext {
   parties: NamedOption[];
   characters: NamedOption[];
   memberships: QuestRecipients['memberships'];
-  items: { ref: string; label: string }[];
+  /** `disabled`: only a reward that has it already keeps it */
+  items: { ref: string; label: string; disabled?: true }[];
   itemLabel: (ref: string) => string;
   stages: readonly ConditionStage[];
   book: CurrencyBook;
@@ -267,8 +269,8 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
       );
       const labels = createRulesLabels(dictionary, props.lang, content);
       const items = content
-        .list('item')
-        .map((entry) => ({ ref: entry.ref, label: labels.entry('item', entry.ref) }))
+        .all('item')
+        .map((entry) => ({ ref: entry.ref, label: labels.entry('item', entry.ref), ...(entry.disabled ? { disabled: true as const } : {}) }))
         .sort((a, b) => a.label.localeCompare(b.label, props.lang));
       if (!active) return;
       setContext({
@@ -600,6 +602,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   const remove = async (quest: OpenQuest) => {
     setBusy(true);
     try {
+      if (context) await (await import('../../lib/presentation/store')).takeOff({ campaignId: props.campaignId, keys: context.keys, identity }, quest.id);
       await deleteQuest(props.campaignId, quest);
       showToast(t.deleted);
       select(null);
@@ -806,14 +809,11 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   // DM roles: open quests whose deadline the calendar passed, asked about on every view
   const passed = isDm && recipients && calendar ? quests.filter((quest) => isReleased(quest.payload, quest.visibility) && deadlinePassed(quest.payload, quest.secret?.payload ?? null, calendar.payload)) : [];
   const searching = query.trim() !== '';
-  const newQuest = (className: string) =>
-    isDm && (
-      <div className={className}>
-        <Button variant="primary" className="w-full" onClick={() => setEditing({ quest: null })}>
-          {t.create}
-        </Button>
-      </div>
-    );
+  const newQuest = isDm && (
+    <Button variant="primary" className="w-full" onClick={() => setEditing({ quest: null })}>
+      {t.create}
+    </Button>
+  );
   // What is seldom needed: beside the tabs, on phones behind three dots, so the first quest stands high on the page
   const seldom: ActionMenuItem[] =
     isDm && !onStage && keys
@@ -840,7 +840,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
           <div className={`realm-module-search ${shownView === 'list' || searching ? '' : 'max-lg:hidden'}`}>
             <SearchField value={query} onChange={setQuery} placeholder={t.searchShort} label={t.search} clearLabel={t.clearSearch} hideLabel />
           </div>
-          {newQuest('max-lg:hidden')}
+          <div className="max-lg:hidden">{newQuest}</div>
         </div>
       )}
       <div className="mb-6 flex items-center justify-between gap-x-6 gap-y-1 sm:flex-wrap">
@@ -1027,7 +1027,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
             ) : (
               <LoadingNote>{t.loading}</LoadingNote>
             ))}
-          {newQuest('realm-module-new mt-6 lg:hidden')}
+          {newQuest && <ModuleNew>{newQuest}</ModuleNew>}
         </>
       )}
       <PaperDialog

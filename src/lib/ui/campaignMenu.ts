@@ -167,7 +167,7 @@ export function startPhoneMenu(): void {
     show('areas');
     openModal(sheet);
   });
-  sheet.querySelector('[data-menu-close]')?.addEventListener('click', () => sheet.close());
+  for (const close of sheet.querySelectorAll('[data-menu-close]')) close.addEventListener('click', () => sheet.close());
   sheet.querySelector('[data-menu-account]')?.addEventListener('click', () => {
     show('account');
     title?.focus();

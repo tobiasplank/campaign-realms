@@ -260,6 +260,7 @@ function TextItemForm({ campaignId, item: opened, changeId, items, write, undo, 
     <Dialog
       open
       title={item ? t.editTitle : t.createTitle}
+      unsaved={file !== null || stored !== (item?.image ?? null)}
       description={t.intro}
       onClose={onClose}
       closeLabel={dictionary.ui.close}

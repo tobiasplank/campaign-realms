@@ -31,13 +31,11 @@
 @layer components {
   /* In a layer, so `absolute`, `sticky` and `fixed` of a caller win */
   .realm-surface,
-  .realm-frame,
   .realm-btn,
   .realm-tab,
   .realm-chosen,
   .realm-segmented__option,
   .realm-option-card,
-  .realm-painted-row,
   .realm-panel {
     position: relative;
   }
@@ -48,7 +46,6 @@
    transparent border keeps the size and shows with forced colors. Its edge
    is drawn out, not repeated: tiles show seams at 125 % and 150 %. */
 .realm-surface,
-.realm-frame,
 .realm-option-card,
 .realm-segmented {
   border: 1px solid transparent;
@@ -57,17 +54,8 @@
   box-shadow: none;
 }
 
-.realm-surface :is(.realm-surface, .realm-frame, .realm-segmented),
-.realm-frame :is(.realm-surface, .realm-frame, .realm-segmented) {
+.realm-surface :is(.realm-surface, .realm-segmented) {
   border-image-source: none;
-}
-
-.realm-frame {
-  isolation: isolate;
-}
-
-.realm-frame__media {
-  overflow: hidden;
 }
 
 .realm-surface--link {
@@ -81,7 +69,6 @@
 }
 
 /* Rows with a painted line between them */
-.realm-painted-row,
 .realm-list-rule > * {
   min-height: 3.125rem;
 }
@@ -90,7 +77,6 @@
   position: relative;
 }
 
-.realm-painted-row + .realm-painted-row::before,
 .realm-list-rule > * + *::before {
   content: "";
   position: absolute;
@@ -752,12 +738,11 @@ textarea.realm-input {
   resize: vertical;
 }
 
-/* Native select: the option list takes the colors of the panel */
+/* A field that opens a list (src/lib/ui/selectList.ts) */
 .realm-select {
-  color-scheme: dark;
-  appearance: none;
+  display: block;
   padding-right: 2.75rem;
-  text-overflow: ellipsis;
+  text-align: left;
   cursor: pointer;
   /* The two lines of a field, and an arrow of two strokes as far from the rim as the words */
   background-image:
@@ -770,21 +755,52 @@ textarea.realm-input {
   background-repeat: no-repeat;
 }
 
-@media (forced-colors: active) {
-  .realm-select {
-    appearance: auto;
-    padding-right: 0.5rem;
-    background: none;
-  }
+.realm-select[aria-expanded="true"] {
+  --realm-field-line: var(--realm-lamp);
+  --realm-field-weight: 2px;
 }
 
-:root[data-mode="light"] .realm-select {
+.realm-select > span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* An empty value keeps the height of a line; the longest one gives the width only */
+.realm-select > span:empty::before {
+  content: "\200b";
+}
+
+.realm-select > [aria-hidden] {
+  height: 0;
+  visibility: hidden;
+}
+
+.realm-select[hidden] {
+  display: none;
+}
+
+/* The select of a page before its script runs, or without one */
+select.realm-select {
+  appearance: none;
+  color-scheme: dark;
+  text-overflow: ellipsis;
+}
+
+:root[data-mode="light"] select.realm-select {
   color-scheme: light;
 }
 
 .realm-select option {
   background-color: var(--realm-bg-panel);
   color: var(--realm-ink);
+}
+
+@media (forced-colors: active) {
+  .realm-select {
+    border: 1px solid;
+  }
 }
 
 .realm-field-label {
@@ -1294,8 +1310,91 @@ textarea.realm-input {
   max-height: min(100% - 1.5rem, 94dvh);
 }
 
+/* The angle at the top of a sheet from the bottom (SheetGrip.tsx): two strokes of the brush that point down, where a swipe leads */
+.realm-sheet-grip {
+  position: relative;
+  display: none;
+  flex-shrink: 0;
+  width: 8rem;
+  height: 2.75rem;
+  margin-inline: auto;
+  color: var(--realm-ink-soft);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.realm-sheet-grip::before,
+.realm-sheet-grip::after {
+  content: "";
+  position: absolute;
+  top: 1.0625rem;
+  width: 2.1875rem;
+  height: 0.5625rem;
+  background: currentColor;
+  mask: var(--realm-line-gold);
+}
+
+.realm-sheet-grip::before {
+  right: calc(50% - 0.125rem);
+  transform: rotate(13deg);
+}
+
+.realm-sheet-grip::after {
+  left: calc(50% - 0.125rem);
+  transform: rotate(-13deg) scaleX(-1);
+}
+
+.realm-sheet-grip:focus-visible {
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: -5px;
+}
+
+@media (forced-colors: active) {
+  .realm-sheet-grip::before,
+  .realm-sheet-grip::after {
+    background: ButtonText;
+    forced-color-adjust: none;
+  }
+}
+
+@media (max-width: 639.98px) {
+  :is(.realm-dialog, .realm-drawer, .realm-sidebar, .realm-map-side) .realm-sheet-grip {
+    display: block;
+  }
+
+  :is(.realm-dialog, .realm-drawer, .realm-sidebar, .realm-map-side) .realm-sheet-x {
+    display: none;
+  }
+
+  /* The grip brings the distance to the torn edge along */
+  .realm-sheet-grip ~ :is(.realm-dialog__head, .realm-drawer__header) {
+    padding-top: 0;
+  }
+
+  :is(.realm-sidebar, .realm-map-side):has(.realm-sheet-grip) {
+    padding-top: 0.25rem;
+  }
+
+  .realm-map-sheet > .realm-sheet-grip {
+    margin-bottom: -0.75rem;
+  }
+
+  [data-sheet-head] {
+    touch-action: none;
+  }
+}
+
 /* On phones a dialog is a sheet at the bottom, where the thumb is */
 @media (max-width: 639.98px) {
+  .realm-dialog[open] {
+    animation: realm-sheet-in 240ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+
+  /* Lighter while a finger draws the sheet away (sheetSwipe.ts) */
+  .realm-dialog::backdrop {
+    opacity: var(--realm-sheet-shown, 1);
+  }
+
   .realm-dialog {
     width: 100%;
     max-width: none;
@@ -1310,6 +1409,12 @@ textarea.realm-input {
 
   .realm-dialog__panel {
     padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+@keyframes realm-sheet-in {
+  from {
+    translate: 0 100%;
   }
 }
 

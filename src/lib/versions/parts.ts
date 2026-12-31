@@ -110,7 +110,7 @@ export const PARTS = {
   presentation: {
     group: 'modules',
     nameKey: 'versions.parts.presentation',
-    paths: ['src/components/presentation/', 'src/lib/presentation/', 'src/styles/table.css', 'src/styles/table.late.css', `${CAMPAIGN}/table.astro`, `${CAMPAIGN}/pictures.astro`, `${CAMPAIGN_API}/table-viewers.ts`, `${CAMPAIGN_API}/picture-files.ts`],
+    paths: ['src/components/presentation/', 'src/lib/presentation/', 'src/styles/table.css', 'src/styles/present.late.css', `${CAMPAIGN}/table.astro`, `${CAMPAIGN}/pictures.astro`, `${CAMPAIGN_API}/table-viewers.ts`, `${CAMPAIGN_API}/picture-files.ts`],
   },
   shops: {
     group: 'modules',
@@ -539,6 +539,8 @@ export const PARTS = {
       'src/styles/head-picture.css',
       'src/styles/parchment.css',
       'src/styles/paint.css',
+      'src/styles/step-slider.css',
+      'src/styles/select-list.late.css',
       'src/styles/paint/',
       'src/styles/themes.generated.css',
       'src/styles/wizard.css',

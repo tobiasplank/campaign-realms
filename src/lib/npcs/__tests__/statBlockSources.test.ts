@@ -5,7 +5,7 @@ import type { MonsterData } from '../../srd/schema';
 import { copiedStatBlock, srdCandidates, type Candidate } from '../statBlockSources';
 
 describe('stat blocks an NPC can copy', () => {
-  it('leaves out SRD monsters the campaign excluded', () => {
+  it('leaves out SRD monsters the campaign disabled', () => {
     const index = ['wolf', 'goblin-warrior'].map((slug) => ({ slug, name: { en: slug }, challengeRating: 0.25 })) as unknown as MonsterIndexEntry[];
     const library = { ruleset: { manifest: { excluded: ['srd:monster:wolf'] } } } as unknown as CampaignLibrary;
     expect(srdCandidates(index, library, 'en').map((entry) => entry.key)).toEqual(['srd:goblin-warrior']);

@@ -56,7 +56,7 @@ import {
   type SpeciesOption,
   type Size,
 } from '../../srd/schema.ts';
-import { refKey, withCurrentRefs, type RulesContent } from './content.ts';
+import { refKey, withCurrentRefs, withHeld, type RulesContent } from './content.ts';
 import { classSlotPrefix, initialClassLevel, multiclassesOf, subclassFeaturePrefix, subclassSlotId } from './multiclass.ts';
 import type { CharacterBuild, ChoiceSlot, ContentEntry, DerivedFeature, ExtraTraining } from './types.ts';
 
@@ -437,7 +437,8 @@ interface GrantContext {
   origin?: true;
 }
 
-export function resolveBuild(stored: CharacterBuild, content: RulesContent): ResolvedBuild {
+export function resolveBuild(stored: CharacterBuild, given: RulesContent): ResolvedBuild {
+  const content = withHeld(given, stored);
   // A build may name an older revision of campaign content
   const build = withCurrentRefs(stored, content);
   const classEntry = content.get('class', build.class);
@@ -821,8 +822,9 @@ export function proficientWeapons(resolved: ResolvedBuild, content: RulesContent
   const categories = proficientWeaponCategories(resolved);
   const extra = new Set(extraTraining(resolved, content).weapons);
   const withProperty = resolved.classEntry?.data.weapons.martialWithAnyProperty ?? [];
+  // A disabled weapon someone still carries counts too
   return content
-    .list('item')
+    .all('item')
     .filter((item) => {
       const weapon = item.data.weapon;
       if (!weapon) return false;

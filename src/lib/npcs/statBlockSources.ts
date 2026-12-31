@@ -6,7 +6,7 @@
  */
 import type { CampaignKeys } from '../campaign/keys';
 import type { CampaignLibrary } from '../campaignContent/library';
-import { srdKey } from '../campaignContent/resolve';
+import { isOwnDisabled, srdKey } from '../campaignContent/resolve';
 import { loadStatBlock, type MonsterIndexEntry } from '../companions/creatures';
 import type { Identity } from '../crypto/identity';
 import type { PortraitRef } from '../rules/srd521/parse';
@@ -47,6 +47,9 @@ export async function campaignCandidates(record: Pick<NpcRecord, 'id'> | null, l
   const candidates: Candidate[] = [];
   const byId = new Map(library.entries.map((entry) => [entry.id, entry]));
   for (const entry of library.entries) {
+    // The DM part of a commoner follows its profile
+    const shown = entry.payload.data.part === 'gm' && typeof entry.payload.data.profile === 'string' ? entry.payload.data.profile : entry.id;
+    if (isOwnDisabled(library.ruleset.manifest, shown)) continue;
     if (entry.kind === 'creature' && validMonster(entry.payload.data)) {
       const data = entry.payload.data;
       candidates.push({

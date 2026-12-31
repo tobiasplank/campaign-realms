@@ -7,6 +7,8 @@
  */
 import { hasOnly, isObject, isText, isUuid } from '../validate';
 import { parseWikiImage, type WikiImage } from '../wiki/imagePayload';
+import { isMoment } from './moment';
+import { parsePaperPiece, type PaperPiece } from './paper';
 
 export const PICTURE_LIMITS = {
   /** What DM roles call the picture */
@@ -41,7 +43,7 @@ export interface ScenePicturePayload extends SceneSight {
   once?: true;
 }
 
-/** Something on the table; `id` is the row it was shown from */
+/** A picture on the table; `id` is the row it was shown from */
 export interface StagePiece extends SceneSight {
   type: 'picture';
   id: string;
@@ -49,7 +51,8 @@ export interface StagePiece extends SceneSight {
   at: string;
 }
 
-const isMoment = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) && !Number.isNaN(Date.parse(value));
+/** What can lie on the table: a picture, or a view of a quest or document (paper.ts) */
+export type Shown = StagePiece | PaperPiece;
 
 function parseSight(value: Record<string, unknown>): SceneSight | null {
   const image = parseWikiImage(value.image);
@@ -73,6 +76,8 @@ export function parseStagePiece(value: unknown): StagePiece | null {
   if (!sight || value.type !== 'picture' || !isUuid(value.id) || !isMoment(value.at)) return null;
   return { type: 'picture', id: value.id, at: value.at, ...sight };
 }
+
+export const parseShown = (value: unknown): Shown | null => parseStagePiece(value) ?? parsePaperPiece(value);
 
 /** The picture as it lies on the table: without what only DM roles read */
 export const pieceOf = (id: string, { image, preview, line }: ScenePicturePayload, now: Date): StagePiece => ({

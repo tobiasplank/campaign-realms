@@ -9,7 +9,7 @@
 import { PLACE_TOASTS } from './toast';
 import { covered, toastPlace, type Box, type Taken } from './toastPlace';
 
-const FIELDS = 'input, select, textarea, [contenteditable="true"]';
+const FIELDS = 'input, select, textarea, [role="combobox"], [contenteditable="true"]';
 /** Something a message must not lie over at all, also while it still fades in (the card with a roll) */
 const KEEP_CLEAR = '[data-keep-clear]';
 const CONTROLS = `button, a[href], [role="button"], ${KEEP_CLEAR}, ${FIELDS}`;

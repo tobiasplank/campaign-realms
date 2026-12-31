@@ -23,6 +23,7 @@ import type { CampaignPlayer } from '../../../lib/characters/server';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { ContentSource } from '../../../lib/rules/srd521/content';
 import type { PartyData } from '../workspace/usePartyData';
+import ModuleNew from '../../base/ModuleNew';
 import HeaderPart from '../workspace/HeaderPart';
 import { openItemRequests } from '../../../lib/campaign/itemRequests';
 import { dayTime } from '../../../lib/ui/dayTime';
@@ -120,17 +121,18 @@ export default function DistributionTab({ campaignId, campaignPublicId, distribu
   }
 
   const latest = groups.filter(({ entries }) => entries.every(({ entry, change }) => entry.status === 'applied' && HANDED_OUT.has(change.kind ?? 'dm'))).slice(0, LATEST);
-  const handOut = (className: string) => (
-    <div className={className}>
-      <a className="realm-btn realm-btn--primary realm-btn--md w-full min-w-60" href={distributeHref}>
-        {o.start}
-      </a>
-    </div>
+  const handOut = (
+    <a className="realm-btn realm-btn--primary realm-btn--md w-full" href={distributeHref}>
+      {o.start}
+    </a>
   );
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <HeaderPart place="line">{dictionary.distribution.openHint}</HeaderPart>
-      <div className="space-y-6">
+    <div className="space-y-6">
+      <div className="realm-module-top max-lg:hidden!">
+        <div>{handOut}</div>
+      </div>
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <HeaderPart place="line">{dictionary.distribution.openHint}</HeaderPart>
         <ul className="realm-surface realm-list-rule">
           {PARTS.map((name) => (
             <li key={name}>
@@ -145,21 +147,20 @@ export default function DistributionTab({ campaignId, campaignPublicId, distribu
             </li>
           ))}
         </ul>
-        {handOut('max-lg:hidden flex *:w-auto!')}
+        {latest.length > 0 && (
+          <section aria-labelledby="distribution-latest">
+            <h2 id="distribution-latest" className="realm-section-title">
+              {o.latestHeading}
+            </h2>
+            <ul className="realm-surface realm-list-rule">
+              {latest.map((group) => (
+                <LogRow key={group.id} group={group} ledger={ledger} parties={parties} members={members} dictionary={dictionary} lang={lang} plain />
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
-      {latest.length > 0 && (
-        <section aria-labelledby="distribution-latest">
-          <h2 id="distribution-latest" className="realm-section-title">
-            {o.latestHeading}
-          </h2>
-          <ul className="realm-surface realm-list-rule">
-            {latest.map((group) => (
-              <LogRow key={group.id} group={group} ledger={ledger} parties={parties} members={members} dictionary={dictionary} lang={lang} plain />
-            ))}
-          </ul>
-        </section>
-      )}
-      {handOut('realm-module-new lg:hidden')}
+      <ModuleNew>{handOut}</ModuleNew>
     </div>
   );
 }

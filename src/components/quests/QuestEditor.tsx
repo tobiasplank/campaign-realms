@@ -224,7 +224,10 @@ export default function QuestEditor(props: QuestEditorProps) {
 
   const worldCreate = useMemo(() => ({ campaignId: props.campaignId, keys: context.keys, identity: props.identity, onCreated: props.reloadGraph }), [props.campaignId, context.keys, props.identity, props.reloadGraph]);
   const toggle = (list: string[], id: string, on: boolean) => (on ? [...new Set([...list, id])] : list.filter((other) => other !== id));
-  const itemOptions = useMemo(() => context.items.map((item) => ({ value: item.ref, label: item.label })), [context.items]);
+  const itemOptions = useMemo(() => {
+    const stored = JSON.stringify(start ?? quest ?? null);
+    return context.items.filter((item) => !item.disabled || stored.includes(`"${item.ref}"`)).map((item) => ({ value: item.ref, label: item.label }));
+  }, [context.items, start, quest]);
   const stageOptions = useMemo(() => [{ value: '', label: f.noCondition }, ...context.stages.map((stage) => ({ value: stage.id, label: stageName(stage, dictionary.itemConditions.stages) }))], [context.stages, dictionary, f.noCondition]);
 
   const originLabel = (originId ? props.graph?.byId.get(originId)?.payload.title : undefined) ?? originText.trim();

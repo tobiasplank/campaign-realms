@@ -14,18 +14,16 @@ import '../../styles/table.css';
 
 interface Props {
   pieces: readonly StagePiece[];
-  /** The one to begin with */
-  first?: string;
   lang: Locale;
   onClose: () => void;
   /** DM roles may take a picture out again; `shownId` lies on the table */
   dm: { context: Opened; shownId: string | null; reload: () => Promise<void> } | null;
 }
 
-export default function TodayDialog({ pieces, first, lang, onClose, dm }: Props) {
+export default function TodayDialog({ pieces, lang, onClose, dm }: Props) {
   const dictionary = getTranslations(lang);
   const t = dictionary.presentation;
-  const [chosen, setChosen] = useState(first ?? pieces[0]?.id);
+  const [chosen, setChosen] = useState(pieces[0]?.id);
   const piece = pieces.find(({ id }) => id === chosen) ?? pieces[0];
   // The DM took the last one out, or the session ended: an empty dialog would come back with the next picture
   const empty = pieces.length === 0;
@@ -36,7 +34,7 @@ export default function TodayDialog({ pieces, first, lang, onClose, dm }: Props)
   return (
     <Dialog open title={t.today} description={t.todayHint} size="wide" closeLabel={dictionary.ui.close} onClose={onClose}>
       <div className="space-y-4">
-        {piece && <StageView piece={piece} t={t} />}
+        {piece && <StageView piece={piece} lang={lang} />}
         {piece && dm && <Unshow {...dm} piece={piece} t={t} />}
         {pieces.length > 1 && (
           <ul className="flex flex-wrap justify-center gap-2">

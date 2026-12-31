@@ -62,4 +62,15 @@ describe('the celebration of a level', () => {
     listeners.dispatchEvent(new Event(LEVEL_UP_EVENT));
     expect(shows({ waits: true })).toBe(true);
   });
+
+  it('waits while somebody stands in a field that opens a list', () => {
+    const field = { matches: (selector: string) => selector.split(', ').includes('[role="combobox"]') };
+    vi.stubGlobal('document', { querySelector: () => null, activeElement: field });
+    expect(shows({})).toBe(false);
+    vi.advanceTimersByTime(60_000);
+    expect(shows({})).toBe(false);
+    vi.stubGlobal('document', { querySelector: () => null, activeElement: { matches: () => false } });
+    vi.advanceTimersByTime(2000);
+    expect(shows({})).toBe(true);
+  });
 });

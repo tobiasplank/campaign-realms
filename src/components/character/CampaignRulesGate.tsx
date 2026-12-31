@@ -23,6 +23,7 @@ import { createRulesContent, type ContentSource, type RulesContent } from '../..
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { fetchMemberships, partiesOf } from '../../lib/campaign/parties';
 import { onCampaignKeysChanged } from '../../lib/realtime/events';
+import { DisabledEntriesContext } from './disabledEntries';
 import { ALLOWANCES_UNKNOWN, AllowancesContext, NOTHING_ALLOWED, type Allowances } from './useAllowances';
 
 interface CampaignRulesGateProps {
@@ -113,6 +114,9 @@ export default function CampaignRulesGate({ sources, campaignId, characterId, pa
     return createRulesContent(characterContentSources(sources, library.ruleset.manifest, library.entries, revisions, { characterId, partyIds: parties }));
   }, [state, sources, characterId, partyKey]);
 
+  const excluded = state.kind === 'ready' ? state.loaded?.library.ruleset.manifest.excluded : undefined;
+  const disabled = useMemo(() => new Set(excluded), [excluded]);
+
   if (!content || state.kind !== 'ready') {
     return (
       <p className="flex items-center justify-center gap-2 py-16 text-sm text-fg-muted">
@@ -128,7 +132,7 @@ export default function CampaignRulesGate({ sources, campaignId, characterId, pa
           <Alert tone="warning">{t.failed}</Alert>
         </div>
       )}
-      {children(content)}
+      <DisabledEntriesContext.Provider value={disabled}>{children(content)}</DisabledEntriesContext.Provider>
     </AllowancesContext.Provider>
   );
 }

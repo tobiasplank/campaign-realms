@@ -76,7 +76,7 @@ export function PersonLinkFields(props: {
   const npcOptions = [{ value: '', label: labels.npcNone }, ...data.npcs.map((option) => ({ value: option.ref, label: option.name }))];
   const statOptions = [
     { value: '', label: labels.statBlockNone },
-    ...data.statBlocks.map((option) => ({ value: `${option.source}:${option.ref}`, label: option.detail ? `${option.name} (${formatMessage(labels.challenge, { cr: option.detail })})` : option.name })),
+    ...data.statBlocks.filter((option) => !option.disabled || `${option.source}:${option.ref}` === statKey).map((option) => ({ value: `${option.source}:${option.ref}`, label: option.detail ? `${option.name} (${formatMessage(labels.challenge, { cr: option.detail })})` : option.name })),
   ];
   // A link to something that no longer exists keeps its value until changed
   if (value.npcId && !data.npcs.some((option) => option.ref === value.npcId)) npcOptions.push({ value: value.npcId, label: labels.missing });

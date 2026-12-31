@@ -6,9 +6,13 @@
  */
 import { hasTypedText } from './unsavedText';
 
-const FIELDS = 'input:not([type="checkbox"], [type="radio"], [type="button"]), textarea, select, [contenteditable="true"]';
+/** Anything that is filled in or chosen from; the field of a list is a button (SelectField.tsx) */
+const FIELDS = 'input:not([type="checkbox"], [type="radio"], [type="button"]), textarea, select, [role="combobox"], [contenteditable="true"]';
 
 /** Stands on a view as long as the member is at something there: `<section {...OCCUPIED}>` */
 export const OCCUPIED = { 'data-occupied': '' } as const;
 
-export const isOccupied = (): boolean => document.querySelector('dialog[open], [data-occupied]') !== null || !!document.activeElement?.matches(FIELDS) || hasTypedText();
+/** The focus stands in a field, also in one that opens a list */
+export const isInField = (): boolean => document.activeElement?.matches(FIELDS) === true;
+
+export const isOccupied = (): boolean => document.querySelector('dialog[open], [data-occupied]') !== null || isInField() || hasTypedText();

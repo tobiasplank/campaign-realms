@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "design",
+  "title": {
+    "de": "Leichter bedienen am Handy",
+    "en": "Easier to use on phones"
+  },
+  "points": [
+    {
+      "de": "Der wichtigste Knopf eines Bereichs, etwa „Neue Quest“, steht am Handy immer unten. Beim Herunterwischen macht er Platz.",
+      "en": "The main button of an area, such as “New quest”, always stands at the bottom on phones. It makes room while you scroll down."
+    },
+    {
+      "de": "Quests, Wiki-Artikel, Tagebucheinträge und Läden kannst du jetzt oben und unten im Formular speichern.",
+      "en": "You can now save quests, wiki articles, journal entries and shops at the top and at the bottom of the form."
+    },
+    {
+      "de": "Auswahllisten öffnen sich am Handy von unten und haben große Zeilen. Lange Listen haben eine Suche.",
+      "en": "Lists to choose from open from the bottom on phones and have large rows. Long lists have a search."
+    },
+    {
+      "de": "Fenster von unten kannst du nach unten wegwischen. Die Leiste am unteren Rand verdeckt keine Knöpfe und Texte mehr.",
+      "en": "You can swipe windows from the bottom down to close them. The bar at the lower edge no longer covers buttons and texts."
+    }
+  ],
+  "details": {
+    "de": "Beim Hochwischen kommt der große Knopf wieder. Ganz oben und am Ende einer Seite ist er immer zu sehen. Knöpfe, mit denen du etwas abschließt, bleiben immer stehen, zum Beispiel „Speichern“ oder der Warenkorb.\n\nDie neuen Auswahllisten gibt es auch am Computer. Dort öffnen sie sich direkt am Feld, und du kannst sie mit den Pfeiltasten bedienen.",
+    "en": "The big button comes back when you scroll up. At the top and at the end of a page it is always visible. Buttons that complete something always stay, for example “Save” or the cart.\n\nThe new lists are there on computers too. They open right at the field, and you can use them with the arrow keys."
+  },
+  "image": {
+    "en": "/releases/20261231-easier-on-phones/phones-en.webp",
+    "de": "/releases/20261231-easier-on-phones/phones-de.webp"
+  },
+  "alt": {
+    "de": "Drei Ansichten am Handy: der Knopf „Neue Quest“ unten, eine Auswahlliste mit Suche und ein Formular mit „Speichern“ oben",
+    "en": "Three views on a phone: the button “New quest” at the bottom, a list with a search and a form with “Save” at the top"
+  }
+}

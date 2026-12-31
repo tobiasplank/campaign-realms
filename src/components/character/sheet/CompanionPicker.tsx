@@ -21,6 +21,8 @@ import { COMPANION_LIMITS, srdMonsterRef } from '../../../lib/rules/srd521/compa
 import { searchWords, wordMatches } from '../../../lib/sheetSearch/search';
 import { localize } from '../../../lib/srd/content';
 import { formatMessage } from '../../../lib/ui/format';
+import { srdKey } from '../../../lib/campaignContent/resolve';
+import { useDisabledEntries } from '../disabledEntries';
 import CreaturePicture from './CreaturePicture';
 
 /** Most creatures listed at once */
@@ -54,6 +56,7 @@ export default function CompanionPicker({
   defaultName?: string;
 }) {
   const t = dictionary.characters.companions;
+  const disabled = useDisabledEntries();
   const [index, setIndex] = useState<MonsterIndexEntry[] | null>(null);
   const [query, setQuery] = useState('');
   const [chosen, setChosen] = useState<MonsterIndexEntry | null>(null);
@@ -74,7 +77,7 @@ export default function CompanionPicker({
   const tokens = searchWords(query);
   const nameOf = (entry: MonsterIndexEntry) => localize(entry.name, lang, ['en']);
   const matches = (index ?? [])
-    .filter((entry) => !filter || filter(entry))
+    .filter((entry) => !disabled.has(srdKey('monster', entry.slug)) && (!filter || filter(entry)))
     .filter((entry) => tokens.every((token) => (words.get(entry.slug) ?? []).some((word) => wordMatches(token, word))))
     .sort((a, b) => nameOf(a).localeCompare(nameOf(b), lang));
 

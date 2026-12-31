@@ -8,6 +8,7 @@
 import { useEffect, useState, type ComponentProps } from 'react';
 import { LEVEL_UP_EVENT } from '../../../lib/characters/levelUpEvent';
 import { levelUpUnseen, markLevelUpSeen } from '../../../lib/characters/levelUpMoment';
+import { isInField } from '../../../lib/ui/occupied';
 import { later } from '../../base/Later';
 import type LevelUpMoment from './LevelUpMoment';
 
@@ -18,8 +19,8 @@ const Moment = later<MomentProps>(() => import('./LevelUpMoment'), { failed: (pr
 /** How long to wait before asking again whether the page is free */
 const LOOK_AGAIN_MS = 1500;
 
-/** Nobody types and no other dialog waits for an answer */
-const pageIsFree = () => !document.querySelector('dialog[open]') && !document.activeElement?.matches('input, textarea, select, [contenteditable="true"]');
+/** Nobody types or chooses and no other dialog waits for an answer */
+const pageIsFree = () => !document.querySelector('dialog[open]') && !isInField();
 
 export interface LevelUpNoticeProps extends Omit<MomentProps, 'onClose' | 'onFailed'> {
   characterId: string;

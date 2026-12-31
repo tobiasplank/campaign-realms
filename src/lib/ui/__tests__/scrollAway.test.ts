@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterScroll, atRest, AWAY_AFTER_PX, coveredBelow, type ScrollAway } from '../scrollAway';
+import { afterScroll, afterScrollNear, atPageEdge, atRest, AWAY_AFTER_PX, coveredBelow, type ScrollAway } from '../scrollAway';
 
 const along = (start: ScrollAway, ...tops: number[]) => tops.reduce(afterScroll, start);
 
@@ -21,6 +21,40 @@ describe('a bar that makes room while reading on', () => {
 
   it('measures the way back from the furthest point', () => {
     expect(along({ away: true, from: 300 }, 500, 500 - AWAY_AFTER_PX).away).toBe(false);
+  });
+});
+
+describe('atPageEdge', () => {
+  const page = (scrollTop: number) => ({ scrollTop, scrollHeight: 2000, clientHeight: 700 });
+
+  it('holds at the start and where the bar would stand at the end anyway', () => {
+    expect(atPageEdge(page(0), 80)).toBe(true);
+    expect(atPageEdge(page(1300), 80)).toBe(true);
+    expect(atPageEdge(page(1220), 80)).toBe(true);
+    // Pulled beyond the edge by a finger
+    expect(atPageEdge(page(-30), 80)).toBe(true);
+  });
+
+  it('does not hold in between', () => {
+    expect(atPageEdge(page(AWAY_AFTER_PX), 80)).toBe(false);
+    expect(atPageEdge(page(1200), 80)).toBe(false);
+  });
+
+  it('holds on a page with nothing to scroll', () => {
+    expect(atPageEdge({ scrollTop: 0, scrollHeight: 700, clientHeight: 700 }, 80)).toBe(true);
+  });
+});
+
+describe('afterScrollNear', () => {
+  const EDGE = 1200;
+  const along = (start: ScrollAway, ...tops: number[]) => tops.map((top) => (start = afterScrollNear(start, top, () => top >= EDGE)).away);
+
+  it('does not flicker while a finger trembles just before the page ends', () => {
+    expect(along({ away: true, from: 1190 }, 1202, 1197, 1202, 1197, 1202)).toEqual([false, false, false, false, false]);
+  });
+
+  it('goes away again after a real way down before the edge', () => {
+    expect(along(atRest(1100), 1105, 1100 + AWAY_AFTER_PX)).toEqual([false, true]);
   });
 });
 

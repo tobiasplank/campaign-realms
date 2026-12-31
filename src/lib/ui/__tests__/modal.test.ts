@@ -36,7 +36,7 @@ describe('ownCancel', () => {
 });
 
 describe('openModal', () => {
-  const element = () => ({ tabIndex: 0, dataset: {} as Record<string, string>, focus: vi.fn() });
+  const element = () => ({ addEventListener: vi.fn(), tabIndex: 0, dataset: {} as Record<string, string>, focus: vi.fn() });
   const dialogOf = (label: string | null) => ({ ...element(), open: false, showModal: vi.fn(), getAttribute: () => label });
 
   it('starts at the heading that names the dialog, else at the dialog, never at a button', () => {

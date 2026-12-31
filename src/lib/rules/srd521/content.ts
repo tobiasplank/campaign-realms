@@ -29,6 +29,8 @@ export interface ContentSource {
   category?: string;
   /** Campaign content the DM wants to approve explicitly (plan section 7.9) */
   requiresApproval?: boolean;
+  /** The campaign disabled it: only those who hold it still use it */
+  disabled?: true;
   /** Campaign content: lineage across campaigns and copies (plan section 7.9) */
   lineageId?: string;
   /** SRD entries a platform admin changed: shown with the adaptation note (audit WP-07) */
@@ -44,7 +46,11 @@ export interface ContentSource {
 
 export interface RulesContent {
   get<K extends ContentKind>(kind: K, value: string | null | undefined): ContentEntry<K> | null;
+  /** What can be chosen; `get` also finds disabled entries */
   list<K extends ContentKind>(kind: K): ContentEntry<K>[];
+  /** Every entry, disabled ones too: for names and for what counts, never to choose from */
+  all<K extends ContentKind>(kind: K): ContentEntry<K>[];
+  readonly disabled: readonly ContentEntry[];
   /** Full reference for a slug or reference found in content data */
   resolve(kind: ContentKind, value: string): string | null;
   /** A campaign reference moved to the revision in the index; anything else unchanged */
@@ -92,6 +98,7 @@ export function createRulesContent(sources: Iterable<ContentSource>): RulesConte
       description: source.description ?? {},
       ...(source.category ? { category: source.category } : {}),
       ...(source.requiresApproval ? { requiresApproval: true } : {}),
+      ...(source.disabled ? { disabled: true } : {}),
       ...(source.lineageId ? { lineageId: source.lineageId } : {}),
       ...(source.modified ? { modified: true } : {}),
       ...(source.ai ? { ai: source.ai } : {}),
@@ -106,6 +113,9 @@ export function createRulesContent(sources: Iterable<ContentSource>): RulesConte
     list.push(entry);
     byKind.set(source.kind, list);
   }
+
+  const disabled = [...byRef.values()].filter((entry) => entry.disabled);
+  const offered = new Map([...byKind].map(([kind, entries]) => [kind, disabled.some((entry) => entry.kind === kind) ? entries.filter((entry) => !entry.disabled) : entries]));
 
   /** Full reference, with campaign references moved to the revision in the index */
   const resolve = (kind: ContentKind, value: string): string | null => {
@@ -124,14 +134,38 @@ export function createRulesContent(sources: Iterable<ContentSource>): RulesConte
       return entry && entry.kind === kind ? (entry as ContentEntry<K>) : null;
     },
     list<K extends ContentKind>(kind: K) {
+      return (offered.get(kind) ?? []) as ContentEntry<K>[];
+    },
+    all<K extends ContentKind>(kind: K) {
       return (byKind.get(kind) ?? []) as ContentEntry<K>[];
     },
+    disabled,
     resolve,
     current(value: string) {
       const parsed = parseContentRef(value);
       return parsed?.source === 'campaign' ? (byContentId.get(parsed.contentId)?.ref ?? value) : value;
     },
     rejected,
+  };
+}
+
+/**
+ * The content as a character with this build may choose from it: disabled
+ * entries the build already names stay among the options, so they remain
+ * valid and can be kept. The same object when it names none.
+ */
+export function withHeld(content: RulesContent, build: CharacterBuild): RulesContent {
+  if (content.disabled.length === 0) return content;
+  const stored = JSON.stringify(withCurrentRefs(build, content));
+  const held = content.disabled.filter((entry) => stored.includes(`"${entry.ref}"`));
+  if (held.length === 0) return content;
+  return {
+    ...content,
+    list<K extends ContentKind>(kind: K) {
+      const offered = content.list(kind);
+      const more = held.filter((entry): entry is ContentEntry<K> => entry.kind === kind && !offered.some(({ ref }) => ref === entry.ref));
+      return more.length > 0 ? [...offered, ...more] : offered;
+    },
   };
 }
 

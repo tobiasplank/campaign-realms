@@ -127,6 +127,8 @@ export interface ContentEntry<K extends ContentKind = ContentKind> {
   category?: string;
   /** Campaign content the DM wants to approve explicitly (plan section 7.9) */
   requiresApproval?: boolean;
+  /** The campaign disabled it: only those who hold it still use it */
+  disabled?: true;
   /** Campaign content: lineage across campaigns and copies (plan section 7.9) */
   lineageId?: string;
   /** SRD entries a platform admin changed (audit WP-07) */

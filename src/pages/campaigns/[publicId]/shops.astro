@@ -40,6 +40,7 @@ const ownRecords = (own?.value ?? []).filter((record) => record.campaignId === c
     <ModuleHeader area="shops" title={t('shops.title')}>
       {/* How many shops there are, once they are open */}
       <p class="min-h-6 text-fg" data-head-line />
+      <div slot="actions" data-head-actions />
     </ModuleHeader>
     {(!loaded || !own) && <Unread players title={t('unread.players')} />}
     <ShopsApp

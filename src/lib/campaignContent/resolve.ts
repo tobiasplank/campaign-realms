@@ -1,10 +1,12 @@
 /**
  * Effective content of a campaign (plan section 7.5, phase 10.3):
- * the SRD without removed and overridden entries, plus the campaign's own
- * content. Variants of SRD entries take the place of their original.
+ * the SRD without disabled and overridden entries, plus the campaign's own
+ * content. Variants of SRD entries take the place of their original. Own
+ * content and variants can be disabled like SRD entries: they stay stored,
+ * whoever holds them keeps them, but nothing offers them any more.
  *
  * Everything here works on data the browser has already decrypted; the
- * server never learns which SRD entries a campaign removed or changed.
+ * server never learns which SRD entries a campaign disabled or changed.
  * The DM area, the wizard, the rules engine and the catalog share this
  * function, so they always agree on what a campaign contains.
  */
@@ -16,7 +18,7 @@ import type { EntryKind, EntryPayload, RulesetManifest } from './payload';
 export const LIBRARY_KINDS = ['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item', 'language', 'monster', 'commoner'] as const;
 export type LibraryKind = (typeof LIBRARY_KINDS)[number];
 
-/** Kinds of SRD entries a campaign can remove or override */
+/** Kinds of SRD entries a campaign can disable or override */
 export const SRD_LIBRARY_KINDS = ['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item', 'language', 'monster'] as const satisfies readonly (LibraryKind &
   ContentKind)[];
 export type SrdLibraryKind = (typeof SRD_LIBRARY_KINDS)[number];
@@ -72,13 +74,24 @@ export interface ResolvedEntry {
 
 export interface ResolvedContent {
   entries: ResolvedEntry[];
-  /** SRD entries the campaign removed, for "restore" */
-  removed: SrdIndexEntry[];
+  /** What the campaign disabled: SRD entries, variants and own content */
+  disabled: ResolvedEntry[];
   /** Manifest overrides whose variant the caller can't open (deleted, no key or damaged) */
   missingOverrides: string[];
 }
 
 export const srdKey = (kind: ContentKind, slug: string): string => `srd:${kind}:${slug}`;
+
+/**
+ * Stands for own content or a variant in the manifest's list of disabled
+ * entries. That list holds SRD keys only, and pages from before own content
+ * could be disabled refuse anything else; no SRD slug has this form, so they
+ * keep the key and pass over it.
+ */
+export const ownKey = (contentId: string): string => srdKey('item', `own-${contentId}`);
+
+/** Whether the campaign disabled this own entry or variant */
+export const isOwnDisabled = (manifest: Pick<RulesetManifest, 'excluded'>, contentId: string): boolean => manifest.excluded.includes(ownKey(contentId));
 
 /** Library kind of a campaign content kind; null for notes and the ruleset */
 export function libraryKindOf(kind: CampaignContentKind): LibraryKind | null {
@@ -99,7 +112,7 @@ export function resolveCampaignContent(srd: readonly SrdIndexEntry[], manifest: 
   const variantIds = new Set<string>();
   const missingOverrides: string[] = [];
   const entries: ResolvedEntry[] = [];
-  const removed: SrdIndexEntry[] = [];
+  const disabled: ResolvedEntry[] = [];
 
   const toEntry = (row: OpenEntry, kind: LibraryKind, source: ResolvedSource, srdRef?: string): ResolvedEntry => ({
     key: row.id,
@@ -115,20 +128,18 @@ export function resolveCampaignContent(srd: readonly SrdIndexEntry[], manifest: 
 
   for (const entry of srd) {
     const key = srdKey(entry.kind, entry.slug);
-    if (excluded.has(key)) {
-      removed.push(entry);
-      continue;
-    }
     const overrideId = manifest.overrides[key];
     const variant = overrideId ? byId.get(overrideId) : undefined;
+    const off = excluded.has(key) || (overrideId !== undefined && excluded.has(ownKey(overrideId)));
+    const list = off ? disabled : entries;
     if (variant && libraryKindOf(variant.kind) === entry.kind) {
       variantIds.add(variant.id);
-      entries.push(toEntry(variant, entry.kind, 'variant', key));
+      list.push(toEntry(variant, entry.kind, 'variant', key));
       continue;
     }
     // Without a readable variant the original stays in use, so a lost key never hides an entry
     if (overrideId) missingOverrides.push(key);
-    entries.push({ key, kind: entry.kind, source: 'srd', name: entry.name, facts: entry.facts, srdKey: key });
+    list.push({ key, kind: entry.kind, source: 'srd', name: entry.name, facts: entry.facts, srdKey: key });
   }
 
   // Commoners: the DM part is listed with its profile; without a readable profile it stands alone
@@ -149,33 +160,40 @@ export function resolveCampaignContent(srd: readonly SrdIndexEntry[], manifest: 
     if (!kind) continue;
     const entry = toEntry(row, kind, 'campaign');
     const gm = row.kind === 'commoner' ? gmParts.get(row.id) : undefined;
-    entries.push(gm ? { ...entry, gmContentId: gm.id } : entry);
+    (excluded.has(ownKey(row.id)) ? disabled : entries).push(gm ? { ...entry, gmContentId: gm.id } : entry);
   }
 
-  return { entries, removed, missingOverrides };
+  return { entries, disabled, missingOverrides };
 }
 
 // ---------------------------------------------------------------------------
 // Manifest changes (pure; the caller seals and stores the result)
 // ---------------------------------------------------------------------------
 
-/** Removes SRD entries from the campaign; a variant of a removed entry is no longer used */
-export function excludeSrdEntries(manifest: RulesetManifest, keys: readonly string[]): RulesetManifest {
-  const valid = keys.filter((key) => parseContentRef(key)?.source === 'srd');
-  const overrides = Object.fromEntries(Object.entries(manifest.overrides).filter(([key]) => !valid.includes(key)));
-  return { ...manifest, excluded: [...new Set([...manifest.excluded, ...valid])], overrides };
+/** What disables an entry of the library: a variant keeps its place, so it returns as it was */
+export const disableKeyOf = (entry: Pick<ResolvedEntry, 'key' | 'contentId'>): string => (entry.contentId ? ownKey(entry.contentId) : entry.key);
+
+/** Disables entries by their keys (`disableKeyOf`); an SRD entry takes its variant with it */
+export function disableEntries(manifest: RulesetManifest, keys: readonly string[]): RulesetManifest {
+  const valid = keys.filter((key) => parseContentRef(key)?.source === 'srd').map((key) => (manifest.overrides[key] ? ownKey(manifest.overrides[key]) : key));
+  return { ...manifest, excluded: [...new Set([...manifest.excluded, ...valid])] };
 }
 
-/** Brings removed SRD entries back */
-export function restoreSrdEntries(manifest: RulesetManifest, keys: readonly string[]): RulesetManifest {
+/** Brings disabled entries back */
+export function enableEntries(manifest: RulesetManifest, keys: readonly string[]): RulesetManifest {
   return { ...manifest, excluded: manifest.excluded.filter((key) => !keys.includes(key)) };
+}
+
+/** Lets variants stand in for their SRD entries, which are part of the campaign again if they were disabled */
+export function withVariants(manifest: RulesetManifest, variants: Record<string, string>): RulesetManifest {
+  return enableEntries({ ...manifest, overrides: { ...manifest.overrides, ...variants } }, Object.keys(variants));
 }
 
 /** Forgets a campaign content row everywhere in the manifest (after deleting it) */
 export function forgetContent(manifest: RulesetManifest, contentId: string): RulesetManifest {
   const overrides = Object.fromEntries(Object.entries(manifest.overrides).filter(([, id]) => id !== contentId));
   const characterOptions = Object.fromEntries(Object.entries(manifest.characterOptions).filter(([id]) => id !== contentId));
-  return { ...manifest, overrides, characterOptions };
+  return { ...enableEntries(manifest, [ownKey(contentId)]), overrides, characterOptions };
 }
 
 /** Whether a manifest change actually changes anything */

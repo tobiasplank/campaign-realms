@@ -171,7 +171,7 @@ export default function PartyBlock({ party, context, children }: { party: OpenPa
         </Dialog>
       )}
       {open === 'storage' && (
-        <Dialog open size="lg" title={formatMessage(dictionary.partyStorage.title, { party: name })} onClose={close} closeLabel={t.close}>
+        <Dialog open unsaved={false} size="lg" title={formatMessage(dictionary.partyStorage.title, { party: name })} onClose={close} closeLabel={t.close}>
           <PartyStorage
             campaignId={campaignId}
             campaignPublicId={context.campaignPublicId}

@@ -4,9 +4,10 @@
  * place beside it. On phones the map takes the whole page, the tools stand at
  * its foot in reach of the thumb and the column becomes a sheet.
  */
-import { useEffect, useRef, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import Button from '../base/Button';
 import Icon, { type IconName } from '../base/Icon';
+import SheetGrip, { useSheetSwipe } from '../base/SheetGrip';
 
 interface MapPageProps {
   ref?: Ref<HTMLDivElement>;
@@ -100,14 +101,21 @@ interface MapPanelProps {
 /** What stands in the column: a title, the way to close it, its contents */
 export function MapPanel({ title, closeLabel, onClose, id, menu, children }: MapPanelProps) {
   const root = useRef<HTMLElement>(null);
+  // On phones the column is a sheet over the map
+  const side = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    side.current = root.current?.closest<HTMLElement>('[data-map-side]') ?? null;
+  }, []);
+  useSheetSwipe(side, onClose, id);
   useEffect(() => root.current?.focus({ preventScroll: true }), [id]);
   return (
     <section ref={root} className="realm-map-sheet" aria-label={title} tabIndex={-1}>
-      <header className="flex items-start justify-between gap-2">
+      <SheetGrip label={closeLabel} onClose={onClose} />
+      <header data-sheet-head="" className="flex items-start justify-between gap-2">
         <h2 className="min-w-0 pt-1 font-serif text-2xl font-medium text-heading wrap-anywhere">{title}</h2>
         <span className="flex shrink-0">
           {menu}
-          <Button variant="ghost" size="sm" aria-label={closeLabel} title={closeLabel} onClick={onClose}>
+          <Button variant="ghost" size="sm" className="realm-sheet-x" aria-label={closeLabel} title={closeLabel} onClick={onClose}>
             <Icon name="close" />
           </Button>
         </span>

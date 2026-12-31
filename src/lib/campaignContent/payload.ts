@@ -101,7 +101,7 @@ export interface RulesetManifest {
   v: typeof PAYLOAD_VERSION;
   /** Pinned SRD version (plan section 7.5) */
   ruleset: typeof SRD_RULESET;
-  /** SRD entries removed from the campaign, as `srd:<kind>:<slug>` */
+  /** Entries disabled in the campaign: SRD entries as `srd:<kind>:<slug>`, own content as `ownKey` (resolve.ts) */
   excluded: string[];
   /** SRD entry (`srd:<kind>:<slug>`) -> campaign_content id of its variant */
   overrides: Record<string, string>;

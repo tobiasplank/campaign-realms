@@ -36,7 +36,8 @@ interface WearerFieldsProps {
   value: ItemWearers | null;
   onChange: (value: ItemWearers | null) => void;
   srd: readonly SrdIndexEntry[];
-  library: CampaignLibrary;
+  /** The campaign's own entries that can be chosen */
+  own: CampaignLibrary['entries'];
   excluded: ReadonlySet<string>;
   /** The campaign's characters; null while they load */
   characters: readonly CharacterName[] | null;
@@ -47,7 +48,7 @@ interface WearerFieldsProps {
   lang: string;
 }
 
-export default function WearerFields({ value, onChange, srd, library, excluded, characters, campaignId, keys, identity, dictionary, lang }: WearerFieldsProps) {
+export default function WearerFields({ value, onChange, srd, own, excluded, characters, campaignId, keys, identity, dictionary, lang }: WearerFieldsProps) {
   const t = dictionary.wearers.form;
   const on = value !== null;
   const [npcs, setNpcs] = useState<CharacterName[]>([]);
@@ -67,12 +68,12 @@ export default function WearerFields({ value, onChange, srd, library, excluded, 
     const of = (kind: (typeof FIELDS)[number][1]) =>
       new Map<string, { ref: string; name: LocalizedText }>([
         ...srd.filter((entry) => entry.kind === kind && !excluded.has(srdKey(kind, entry.slug))).map((entry) => [entry.slug, { ref: `srd:${kind}:${entry.slug}`, name: entry.name }] as const),
-        ...library.entries
+        ...own
           .filter((entry) => entry.kind === kind && !parseContentRef(entry.payload.lineageId))
           .map((entry) => [entry.id, { ref: `campaign:${entry.id}@${entry.handle.revision}`, name: entry.payload.name }] as const),
       ]);
     return { species: of('species'), classes: of('class'), backgrounds: of('background') };
-  }, [srd, library, excluded]);
+  }, [srd, own, excluded]);
 
   /** One field changed; an empty one goes */
   const set = <K extends keyof ItemWearers>(key: K, list: NonNullable<ItemWearers[K]>) => {

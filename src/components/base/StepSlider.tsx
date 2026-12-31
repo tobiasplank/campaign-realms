@@ -2,10 +2,10 @@
  * StepSlider: a painted line of whole steps that is dragged from left to right
  * (e.g. hit dice to spend). Steps below `min` are locked: they show hatched as
  * already used and the line can't be dragged back over them. Pointer, touch
- * and keyboard (arrows, Home, End) work; styled by .realm-step-slider in
- * global.css.
+ * and keyboard (arrows, Home, End) work; styled by step-slider.css.
  */
 import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
+import '../../styles/step-slider.css';
 
 interface StepSliderProps {
   value: number;

@@ -314,7 +314,7 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
         )}
       </div>
 
-      <Dialog open={open === 'filter'} size="sm" title={t.filter} onClose={() => setOpen(null)} closeLabel={t.close}>
+      <Dialog keepsInput open={open === 'filter'} size="sm" title={t.filter} onClose={() => setOpen(null)} closeLabel={t.close}>
         <div className="space-y-4 pb-3">
           {selects}
           {sort}
@@ -331,7 +331,7 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
           </div>
         </div>
       </Dialog>
-      <Dialog open={open === 'notify'} size="sm" title={t.notifyLabel} onClose={() => setOpen(null)} closeLabel={t.close}>
+      <Dialog keepsInput open={open === 'notify'} size="sm" title={t.notifyLabel} onClose={() => setOpen(null)} closeLabel={t.close}>
         <div className="pb-3">
           <ChoiceRows label={t.notifyLabel} hideLabel value={notifyLevel} onChange={(level) => void changeNotify(level)} options={LOG_NOTIFY_LEVELS.map((level) => ({ value: level, label: t.notifyLevels[level] }))} />
         </div>

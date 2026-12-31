@@ -12,9 +12,10 @@ import type { Identity } from '../crypto/identity';
 import { NO_ALBUMS, withoutPictures, type AlbumsPayload } from './albums';
 import { PICTURE_CONTENT, STAGE_CONTENT } from './kinds';
 import { fetchRunningSession } from '../campaign/sessionsClient';
+import type { PaperPiece } from './paper';
 import { pieceOf, type ScenePicturePayload } from './piece';
 import { deletePictureFiles, uploadPicture } from './pictures';
-import { EMPTY_QUEUE, EMPTY_STAGE, onlyOnTable, queued, reworded, show, unqueued, withoutPiece, type StagePayload, type StageQueuePayload } from './stage';
+import { cleared, EMPTY_QUEUE, EMPTY_STAGE, onlyOnTable, queued, reworded, show, unqueued, withoutPiece, type StagePayload, type StageQueuePayload } from './stage';
 
 export interface Opened {
   campaignId: string;
@@ -145,14 +146,17 @@ export async function showPicture(context: Opened, id: string, payload: ScenePic
   });
 }
 
-/** Puts pictures at the end of the queue in one step; how many of them stand there now */
-export async function enqueuePictures(context: Opened, ids: readonly string[]): Promise<number> {
-  const { items } = await changeQueue(context, (queue) => ids.reduce(queued, queue));
-  return ids.filter((id) => items.includes(id)).length;
+/** Puts one page of a quest or document on the table for everyone */
+export async function showPaper(context: Opened, piece: PaperPiece): Promise<StagePayload> {
+  const running = (await fetchRunningSession(context.campaignId))?.id ?? null;
+  return changeStage(context, (stage) => show(stage, piece, running, new Date()));
 }
 
-/** False when the queue is full */
-export const enqueuePicture = async (context: Opened, id: string): Promise<boolean> => (await enqueuePictures(context, [id])) === 1;
+/** Puts pictures, quests and documents at the end of the queue in one step; how many of them stand there now */
+export async function enqueueRows(context: Opened, ids: readonly string[], exists: (id: string) => boolean = () => true): Promise<number> {
+  const { items } = await changeQueue(context, (queue) => ids.reduce(queued, cleared(queue, exists)));
+  return ids.filter((id) => items.includes(id)).length;
+}
 
 /** Stores a picture; the words on the table follow in `keepPicture` */
 async function savePicture({ campaignId, keys, identity }: Opened, id: string, payload: ScenePicturePayload, previous: OpenPicture | null): Promise<OpenPicture> {
@@ -232,6 +236,21 @@ export async function keepPicture(context: Opened, file: Blob | null, words: Pic
       return words.once ? onlyOnTable(next, stored.id) : next;
     });
   return stored;
+}
+
+/**
+ * Before a quest or document is deleted: off the table and out of the queue,
+ * so nobody looks at something that is gone. A table this browser can't read
+ * keeps no one from deleting.
+ */
+export async function takeOff(context: Opened, id: string): Promise<void> {
+  for (const step of [() => changeStage(context, (stage) => withoutPiece(stage, id)), () => changeQueue(context, (queue) => unqueued(queue, id))]) {
+    try {
+      await step();
+    } catch (err) {
+      if (!(err instanceof StageUnreadableError)) throw err;
+    }
+  }
 }
 
 /**

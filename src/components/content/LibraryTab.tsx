@@ -11,6 +11,7 @@ import Button from '../base/Button';
 import DetailDrawer from '../base/DetailDrawer';
 import EmptyArt from '../base/EmptyArt';
 import Icon from '../base/Icon';
+import ModuleNew from '../base/ModuleNew';
 import PictureRow from '../base/PictureRow';
 import SearchField from '../base/SearchField';
 import { tabPanelProps } from '../base/Tabs';
@@ -126,12 +127,10 @@ export default function LibraryTab({ workspace, entries, tabs, wanted, onCreate 
   const kindsHere = LIBRARY_GROUPS[group].kinds.filter((value) => counts.has(value));
   const filters = { dictionary, kinds: group === 'all' ? [] : kindsHere, kind, onKind: list(setKind), source, onSource: list(setSource) };
   const narrowed = [source !== 'all' && t.sources[source], kind !== 'all' && t.kinds[kind]].filter((word) => word !== false);
-  const newContent = (className: string) => (
-    <div className={className}>
-      <Button variant="primary" icon="plus" className="max-sm:w-full sm:max-lg:w-80" aria-haspopup="dialog" onClick={onCreate}>
-        {t.create.title}
-      </Button>
-    </div>
+  const newContent = (
+    <Button variant="primary" className="w-full" aria-haspopup="dialog" onClick={onCreate}>
+      {t.create.title}
+    </Button>
   );
 
   return (
@@ -140,7 +139,7 @@ export default function LibraryTab({ workspace, entries, tabs, wanted, onCreate 
         <div className="realm-module-search">
           <SearchField label={t.search} hideLabel value={query} onChange={list(setQuery)} placeholder={t.searchPlaceholder} clearLabel={dictionary.ui.clearSearch} />
         </div>
-        {newContent('max-lg:hidden')}
+        <div className="max-lg:hidden">{newContent}</div>
       </div>
 
       <div className="realm-library__tabs">{tabs}</div>
@@ -228,7 +227,7 @@ export default function LibraryTab({ workspace, entries, tabs, wanted, onCreate 
           {entryParts}
         </DetailDrawer>
       )}
-      {newContent('realm-module-new lg:hidden')}
+      <ModuleNew>{newContent}</ModuleNew>
       {filtering && <FilterDialog {...filters} count={filtered.length} onReset={() => reset(undefined)} onClose={() => setFiltering(false)} />}
     </div>
   );

@@ -11,6 +11,8 @@ import Button from '../base/Button';
 import HeaderPart from '../campaign/workspace/HeaderPart';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
 import { later } from '../base/Later';
+import ModuleNew from '../base/ModuleNew';
+import { useSplit } from '../base/useSplit';
 import IdentityGate from '../identity/IdentityGate';
 import { MentionProvider, useMentionDirectory } from '../mentions/mentions';
 import { SheetLinkProvider } from '../character/SheetLink';
@@ -100,6 +102,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
   const [beside, setBeside] = useState<string | null>(null);
   /** What to begin a new document with */
   const [starting, setStarting] = useState(false);
+  const wide = useSplit();
   const isNew = useSeenDocuments({ campaignId, userId, isDm, documents, selected: selected ?? beside });
 
   const select = useCallback((id: string | null) => {
@@ -354,7 +357,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
 
   const create = (
     <span data-document="new">
-      <Button variant="primary" onClick={() => setStarting(true)}>
+      <Button variant="primary" className="w-full" onClick={() => setStarting(true)}>
         {isDm ? t.create : t.write}
       </Button>
     </span>
@@ -377,7 +380,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
   return (
     <MentionProvider value={mentions}>
       <HeaderPart place="line">{unread > 0 ? formatMessage(t.unreadCount, { count: unread }) : counted(t.count, papers.length, lang)}</HeaderPart>
-      <HeaderPart place="actions">{create}</HeaderPart>
+      {wide ? <HeaderPart place="actions">{create}</HeaderPart> : <ModuleNew>{create}</ModuleNew>}
       <div className="space-y-5">
         {lockedNote}
         <DocumentList

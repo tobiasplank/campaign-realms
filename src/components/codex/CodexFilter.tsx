@@ -86,6 +86,7 @@ export default function CodexFilter({ t, isDm, asDialog, filter, onFilter, chara
     return (
       <Dialog
         open
+        keepsInput
         title={f.title}
         description={about}
         onClose={onClose}

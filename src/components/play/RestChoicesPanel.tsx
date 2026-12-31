@@ -93,7 +93,7 @@ export default function RestChoicesPanel({ rest, since, build, state, onChange, 
   };
 
   return (
-    <Dialog open title={text.title} description={text.text} onClose={onHide} closeLabel={dictionary.ui.close}>
+    <Dialog keepsInput open title={text.title} description={text.text} onClose={onHide} closeLabel={dictionary.ui.close}>
       <div className="space-y-4">
       <ul className="realm-surface realm-list-rule px-4">
       {swaps.map((swap) => {

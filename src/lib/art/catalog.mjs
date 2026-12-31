@@ -39,6 +39,8 @@ export const ART_CATALOG = [
     ...MONSTER_TYPES.map((name) => `monster-${name}`),
   ]),
   ...list('place', [...PLACES.map((name) => `place-${name}`), 'event-combat']),
+  // The whole picture behind words (TableSign.tsx in src/components/presentation/)
+  ...list('stage', ['place-empty-stage']),
   ...list('event', ['event-session', 'event-victory', 'event-defeat', 'event-escape', 'event-caught', 'event-ended', 'event-level-up', 'event-death', 'page-404', 'page-maintenance']),
 ];
 
@@ -99,7 +101,7 @@ export const ART_WORDS = [
   'monster', ...MONSTER_TYPES,
   'event', 'session', 'combat', 'victory', 'defeat', 'escape', 'caught', 'ended', 'level', 'up', 'death',
   'page', 'maintenance',
-  'place', ...new Set(PLACES.flatMap((name) => name.split('-'))),
+  'place', 'stage', ...new Set(PLACES.flatMap((name) => name.split('-'))),
 ];
 
 /**
@@ -177,6 +179,13 @@ export const ART_ORIGINS = [
     ids: ['event-combat', ...PLACES.map((name) => `place-${name}`)],
     tool: 'Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, images API at 4K, impressionist oil painting in 21:9 with a calm left third, no paper edge; event-combat with its former picture as reference)',
     date: '2026-12-30',
+    terms:
+      'Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.',
+  },
+  {
+    ids: ['place-empty-stage'],
+    tool: 'Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, images API at 4K, impressionist oil painting in 16:9 with a calm upper middle, no paper edge)',
+    date: '2026-12-31',
     terms:
       'Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.',
   },

@@ -21,6 +21,8 @@ import { whenIdle } from '../../lib/ui/whenIdle';
 
 export interface LootItemOption extends PoolItem {
   label: string;
+  /** The campaign disabled it: loot that names it keeps it, nothing offers it */
+  disabled?: true;
   /** SRD slug (gear of stat blocks is matched by it) */
   slug?: string;
   /** Its picture, or the symbol of its kind */

@@ -21,7 +21,7 @@ import IdentityGate from '../../identity/IdentityGate';
 import StatBlock from '../../content/StatBlock';
 import { formatChallengeRating } from '../../content/statBlockLines';
 import { CreatureAbilityFields, creatureProblem, CreatureSectionFields, CreatureTypeFields, CreatureVitalsFields } from '../../content/wizard/CreatureFields';
-import { statBlockChoices } from '../../content/wizard/statBlockRefs';
+import { offeredChoices, statBlockChoices } from '../../content/wizard/statBlockRefs';
 import { getTranslations } from '../../../i18n';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characterWizard';
@@ -186,7 +186,7 @@ function Editor(props: NpcBlockEditorProps & { identity: Identity; dictionary: T
   const npcName = loaded.card?.name || n.unnamed;
   /** The stat block it has is changed; otherwise the first step picks one */
   const editing = loaded.sheet !== null && !props.anew;
-  const refs = useMemo(() => statBlockChoices(props.srd, props.srdLanguages, loaded.library, lang), [props.srd, props.srdLanguages, loaded.library, lang]);
+  const refs = useMemo(() => statBlockChoices(props.srd, props.srdLanguages, offeredChoices(loaded.library, JSON.stringify(loaded.sheet?.value ?? null)), lang), [props.srd, props.srdLanguages, loaded.library, loaded.sheet, lang]);
 
   const initial = useMemo<Draft>(() => {
     const sheet = loaded.sheet?.value;

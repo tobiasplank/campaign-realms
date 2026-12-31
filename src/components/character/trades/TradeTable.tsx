@@ -228,8 +228,9 @@ export default function TradeTable({ tradeId, ledger, goods, dictionary, lang, o
   const ownPapers = (papers ?? myPapers).length;
 
   if (editing && !settled) {
+    const changed = papers !== undefined || JSON.stringify(editing) !== JSON.stringify(mine && cappedOffer(mine, held));
     return (
-      <div className="space-y-5">
+      <div className="space-y-5" data-unsaved={changed || undefined}>
         {!theirEmpty && theirs && <p className="text-xs text-fg-secondary">{formatMessage(t.theyGive, { name: partner, what: sideText(theirs, theirPapers.length) })}</p>}
         <OfferPicker source={source} value={editing} onChange={setEditing} goods={goods} papers={place && withPlayer ? { place, laid: myPapers, onChange: setPapers, partner } : null} dictionary={dictionary} lang={lang} />
         <TradeFoot>

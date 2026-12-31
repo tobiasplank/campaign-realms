@@ -57,7 +57,7 @@ export default function TradeDialog({ onClose, ledger, goods, dictionary, lang, 
   const step = { ledger, goods, dictionary, lang };
 
   return (
-    <Dialog open onClose={onClose} title={title} closeLabel={dictionary.ui.close} size="lg" footer={<div ref={setFoot} className="contents" />}>
+    <Dialog open unsaved={false} onClose={onClose} title={title} closeLabel={dictionary.ui.close} size="lg" footer={<div ref={setFoot} className="contents" />}>
       <TradeFootContext value={foot}>
         {view.kind === 'list' && (
           <>

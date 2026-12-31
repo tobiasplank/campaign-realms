@@ -113,7 +113,7 @@ export default function ComboboxField({
   };
 
   return (
-    <fieldset className={`space-y-1.5${className ? ` ${className}` : ''}`}>
+    <fieldset className={`space-y-1.5${className ? ` ${className}` : ''}`} data-choice={value.join()}>
       <legend className="realm-field-label">{label}</legend>
       {!single && value.length > 0 && (
         <ul className="flex flex-wrap gap-2">

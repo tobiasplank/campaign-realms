@@ -6,6 +6,7 @@ import type { StageQueuePayload } from '../../lib/presentation/stage';
 import type { OpenPicture } from '../../lib/presentation/store';
 import { formatMessage } from '../../lib/ui/format';
 import PictureList from './PictureList';
+import { pictureRow } from './rows';
 import type { TableActions } from './useActions';
 
 export interface FilledAlbum {
@@ -36,12 +37,13 @@ export default function AlbumBeside({ albums, open, onOpen, queue, shownId, next
         <p className="text-xs text-fg-secondary">{at < 0 ? count : formatMessage(t.album.position, { at: at + 1, total: open.pictures.length })}</p>
       </div>
       <PictureList
-        pictures={open.pictures}
+        rows={open.pictures.map(pictureRow)}
+        onShow={({ picture }) => void actions.show(picture)}
         shownId={shownId}
         nextId={nextId}
         actions={actions}
         t={t}
-        menu={(picture) => {
+        menu={({ picture }) => {
           const { once } = picture.payload;
           const shown = picture.id === shownId;
           return [
