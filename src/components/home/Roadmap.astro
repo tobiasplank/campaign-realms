@@ -5,10 +5,10 @@
  * as a list; the script at the end draws the way beside it, through the marks
  * of the steps, wherever their texts put them. Steps: src/lib/home/roadmap.ts.
  */
+import BrandSeal from '../base/BrandSeal.astro';
 import Heading from '../base/Heading.astro';
 import { deckle, HERE, roadPlan, type Point } from '../../lib/home/road';
 import { ROAD_DONE, ROAD_NOW, ROAD_PLANNED, type RoadItemPicture } from '../../lib/home/roadmap';
-import seal from './pictures/seal.webp?url';
 import backpack from './pictures/item-backpack.webp?url';
 import horn from './pictures/item-horn.webp?url';
 import tent from './pictures/item-tent.webp?url';
@@ -60,7 +60,7 @@ const months = [...new Set(ROAD_DONE.map(({ date }) => month.format(new Date(dat
 
   <p class="realm-road__here" style={at(HERE)}>
     <b>{t('home.road.here')}</b>
-    <img src={seal} width="60" height="60" alt="" loading="lazy" decoding="async" />
+    <span><BrandSeal size={60} class="block" /></span>
   </p>
 
   {coming.map(({ part, steps, points }) => (
@@ -87,7 +87,7 @@ const months = [...new Set(ROAD_DONE.map(({ date }) => month.format(new Date(dat
   const road = document.querySelector<HTMLElement>('.realm-road');
   const way = road?.querySelector<SVGElement>('[data-narrow]');
   const here = road?.querySelector<HTMLElement>('.realm-road__here');
-  const seal = here?.querySelector('img');
+  const seal = here?.querySelector('span');
   if (road && way && here && seal) {
     const [walked, ahead] = way.querySelectorAll('path');
     /** Where the mark of a step stands, on the parchment */
