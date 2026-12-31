@@ -68,6 +68,8 @@ export const texts: typeof english = {
       inGameShort: "im Spiel {date}",
       assignedShort: "für {name} bestimmt",
       markedFor: "Markierte Stellen sind nur für {audiences}.",
+      markedForEach: "Markierte Stellen sind je nach Stelle nur für {audiences}.",
+      markedDms: "die DMs",
       markedSome: "Markierte Stellen lesen nicht alle.",
       comments: "{count} Kommentare",
       commentsOne: "1 Kommentar",

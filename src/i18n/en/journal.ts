@@ -65,7 +65,9 @@ export const texts = {
     entry: {
       inGameShort: "in game {date}",
       assignedShort: "meant for {name}",
-      markedFor: "Marked passages are read only by: {audiences}.",
+      markedFor: "Marked passages are only for {audiences}.",
+      markedForEach: "Depending on the passage, marked text is only for {audiences}.",
+      markedDms: "DMs",
       markedSome: "Not everyone can read the marked passages.",
       comments: "{count} comments",
       commentsOne: "1 comment",
