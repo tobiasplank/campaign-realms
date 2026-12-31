@@ -77,7 +77,7 @@ export default function ShopOrders(props: ShopOrdersProps) {
   const lineText = (line: TradeLine) => {
     const stage = stageLabel(context, dictionary, line.condition);
     const name = line.stockId ? (shop.payload.stock.find((entry) => entry.id === line.stockId)?.name ?? context.itemLabel(line.ref)) : context.itemLabel(line.ref);
-    return `${line.quantity} x ${name}${stage ? ` (${stage})` : ''}`;
+    return `${line.quantity} × ${name}${stage ? ` (${stage})` : ''}`;
   };
 
   const paperText = (id: string) => {

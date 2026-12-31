@@ -239,7 +239,7 @@ export default function QuestDetails(props: DetailsProps) {
                 const stage = stageLabel(item.condition);
                 return (
                   <li key={`${item.ref}-${index}`}>
-                    {item.quantity > 1 ? `${item.quantity} x ` : ''}
+                    {item.quantity > 1 ? `${item.quantity} × ` : ''}
                     {context.itemLabel(item.ref)}
                     {stage ? ` (${stage})` : ''}
                   </li>

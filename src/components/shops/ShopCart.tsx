@@ -21,6 +21,7 @@ import '../../i18n/parts/shops';
 import { STANDARD_CURRENCY, currencyOf, purseValue } from '../../lib/campaign/currency';
 import { defaultStage } from '../../lib/items/conditions';
 import type { OpenShop } from '../../lib/shops';
+import { haggleOutcome } from '../../lib/shops/haggled';
 import { buyPrice, haggleKey, paperHaggleKey, paperPrice, sellPrice } from '../../lib/shops/order';
 import { formatMessage } from '../../lib/ui/format';
 import { OCCUPIED } from '../../lib/ui/occupied';
@@ -178,10 +179,11 @@ export default function ShopCart({ shop, customer, context, dictionary, lang, me
     if (total === undefined) return null;
     const shift = shiftOf(shop, total);
     const prices = { item: name, price: price(now), before: price(before), percent: Math.abs(shift) };
-    if (shift === 0) return { icon: 'minus' as const, title: formatMessage(t.haggleEven, { merchant }), text: formatMessage(t.haggleStays, prices) };
+    const text = formatMessage({ stays: t.haggleStays, same: t.haggleSame, better: t.haggleBetter, worse: t.haggleWorse }[haggleOutcome(shift, before, now)], prices);
+    if (shift === 0) return { icon: 'minus' as const, title: formatMessage(t.haggleEven, { merchant }), text };
     return shift < 0
-      ? { icon: 'check' as const, title: formatMessage(t.haggleWon, { merchant }), text: formatMessage(t.haggleBetter, prices) }
-      : { icon: 'close' as const, title: formatMessage(t.haggleLost, { merchant }), text: formatMessage(t.haggleWorse, prices) };
+      ? { icon: 'check' as const, title: formatMessage(t.haggleWon, { merchant }), text }
+      : { icon: 'close' as const, title: formatMessage(t.haggleLost, { merchant }), text };
   };
 
   const currency = currencyOf(context.book, STANDARD_CURRENCY);

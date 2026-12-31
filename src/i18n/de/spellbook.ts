@@ -77,7 +77,7 @@ export const texts: typeof english = {
       none: "Keine",
       noCast: "Kein Platz frei",
     },
-    area: { sphere: "Kugel {size}", cone: "Kegel {size}", cube: "Würfel {size}", line: "Linie {size}", lineWide: "Linie {size} x {width}", cylinder: "Zylinder {size}", emanation: "Ausstrahlung {size}" },
+    area: { sphere: "Kugel {size}", cone: "Kegel {size}", cube: "Würfel {size}", line: "Linie {size}", lineWide: "Linie {size} × {width}", cylinder: "Zylinder {size}", emanation: "Ausstrahlung {size}" },
     sources: {
       heading: "Herkunft",
       origins: { cantrip: "Zaubertrick", prepared: "Vorbereitet", always: "Immer vorbereitet", feature: "Merkmal", book: "Zauberbuch", item: "Gegenstand" },

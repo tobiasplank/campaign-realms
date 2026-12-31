@@ -157,7 +157,7 @@ export default function QuestPage(props: QuestPageProps) {
   const pays: { key: string; icon: IconName; name: string; detail?: string }[] = [
     ...(Object.keys(reward.coins).length > 0 ? [{ key: 'coins', icon: 'coins' as const, name: formatPurse(reward.coins, context.book, dictionary.currencies, props.lang), detail: coinsDetail }] : []),
     ...(reward.xp > 0 ? [{ key: 'xp', icon: 'sparkles' as const, name: formatMessage(t.rewardXp, { xp: reward.xp.toLocaleString(props.lang) }), detail: share }] : []),
-    ...reward.items.map((item, index) => ({ key: `${item.ref}-${index}`, icon: 'package' as const, name: `${item.quantity > 1 ? `${item.quantity} x ` : ''}${context.itemLabel(item.ref)}`, detail: stageLabel(item.condition) ?? undefined })),
+    ...reward.items.map((item, index) => ({ key: `${item.ref}-${index}`, icon: 'package' as const, name: `${item.quantity > 1 ? `${item.quantity} × ` : ''}${context.itemLabel(item.ref)}`, detail: stageLabel(item.condition) ?? undefined })),
     ...(reward.text ? [{ key: 'text', icon: 'handshake' as const, name: reward.text }] : []),
   ];
   const seen = !released ? t.notReleasedHint : quest.visibility === 'party' ? t.visibleAll : quest.visibility === 'selected' && audience ? formatMessage(t.visibleTo, { names: audience }) : t.visibleDm;

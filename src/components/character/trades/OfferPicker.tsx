@@ -25,6 +25,7 @@ import { mainCoin } from '../../../lib/campaign/currency';
 import type { HeldItem, Holdings, TransferLine } from '../../../lib/campaign/inventory';
 import { countOf, hasContents, ITEM_FILTERS, ITEM_SORTS, lineKey, pickItems, withCoinCount, withContents, withItemCount, type ItemFilter, type ItemSort } from '../../../lib/campaign/offerPicker';
 import { formatMessage } from '../../../lib/ui/format';
+import '../../../styles/campaign.css';
 import type { TradeGoods } from './goods';
 import type { TradePapersProps } from './TradePapers';
 
@@ -70,7 +71,7 @@ export default function OfferPicker({ source, value, onChange, goods, papers, di
     onChange(along ? withContents(withContents(next, source.items, before, false), source.items, contentsOf(item, count), true) : next);
   };
   const stepper = (name: string, count: number, max: number, change: (count: number) => void, typeable = max > TYPED_FROM) => (
-    <NumberStepper value={count} min={0} max={max} typeable={typeable} onChange={change} label={name} decreaseLabel={formatMessage(t.less, { item: name })} increaseLabel={formatMessage(t.more, { item: name })} />
+    <NumberStepper className="realm-trade-amount" value={count} min={0} max={max} typeable={typeable} onChange={change} label={name} decreaseLabel={formatMessage(t.less, { item: name })} increaseLabel={formatMessage(t.more, { item: name })} />
   );
   const held = (count: number) => formatMessage(t.held, { count: count.toLocaleString(lang) });
 

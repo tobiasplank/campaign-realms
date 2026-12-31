@@ -59,7 +59,7 @@ export default function ShopDeals(props: ShopDealsProps) {
   const listed = (items: string[]) => new Intl.ListFormat(lang, { type: 'conjunction' }).format(items);
   const lineText = (line: ShopEvent['bought'][number]) => {
     const stage = stageLabel(context, dictionary, line.condition);
-    return `${line.quantity} x ${line.stockId ? (shop.payload.stock.find((entry) => entry.id === line.stockId)?.name ?? context.itemLabel(line.ref)) : context.itemLabel(line.ref)}${stage ? ` (${stage})` : ''}`;
+    return `${line.quantity} × ${line.stockId ? (shop.payload.stock.find((entry) => entry.id === line.stockId)?.name ?? context.itemLabel(line.ref)) : context.itemLabel(line.ref)}${stage ? ` (${stage})` : ''}`;
   };
   // Old repairs keep the names of their stages while item conditions are off
   const stages = recordedStages(context.conditions);
@@ -227,7 +227,7 @@ function UndoDialog({ event, preview, intro, onAgain, onClose, ...props }: ShopD
         {preview === null && <Alert tone="danger">{t.undoMissing}</Alert>}
         {preview && (
           <>
-            {preview.missingItems.length > 0 && <p className="text-warning">{formatMessage(t.undoMissingItems, { name, items: preview.missingItems.map((item) => `${item.quantity} x ${context.itemLabel(item.ref)}`).join(', ') })}</p>}
+            {preview.missingItems.length > 0 && <p className="text-warning">{formatMessage(t.undoMissingItems, { name, items: preview.missingItems.map((item) => `${item.quantity} × ${context.itemLabel(item.ref)}`).join(', ') })}</p>}
             {preview.missingCoins && <p className="text-warning">{formatMessage(t.undoMissingCoins, { name })}</p>}
             <ChoiceRows
               label={t.undoWhat}

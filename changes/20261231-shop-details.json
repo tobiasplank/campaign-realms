@@ -1,0 +1,4 @@
+{
+  "parts": { "shops": "patch", "inventory": "patch", "quests": "patch", "character-sheet": "patch", "maps": "patch", "streams": "patch" },
+  "summary": "Haggling says when a small price stays the same, typed amounts in trades show no browser arrows, counts use a real multiplication sign and the log names the level"
+}
