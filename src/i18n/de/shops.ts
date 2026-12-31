@@ -360,6 +360,7 @@ export const texts: typeof english = {
       notesDm: "Notizen, nur für DMs",
       remove: "Entfernen",
       removed: "{name} entfernt.",
+      noRoom: "Die Liste ist inzwischen voll. Nimm erst etwas anderes heraus, dann kannst du {name} neu hinzufügen.",
       save: "Speichern",
       cancel: "Abbrechen",
     },

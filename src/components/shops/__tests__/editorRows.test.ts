@@ -4,7 +4,7 @@ import type { OpenShop } from '../../../lib/shops';
 import type { ItemInfo } from '../../../lib/shops/order';
 import { emptyShop, emptyShopSecret, parseShop, type ShopPayload } from '../../../lib/shops/shop';
 import { matches } from '../context';
-import { adjustmentRows, newStockRow, stockRows, storedAdjustments, storedStock } from '../editorRows';
+import { adjustmentRows, newStockRow, putBack, stockRows, storedAdjustments, storedStock } from '../editorRows';
 
 const ID = (end: number) => `0190a000-0000-7000-8000-${String(end).padStart(12, '0')}`;
 const ITEM = ID(1);
@@ -55,4 +55,11 @@ describe('rows of discounts', () => {
 
 describe('the search', () => {
   it('finds every word anywhere', () => expect([matches('DEW tar', 'Tar and Dew'), matches('', 'x'), matches('tar moon', 'Tar and Dew')]).toEqual([true, true, false]));
+});
+
+describe('a removed row that comes back', () => {
+  const back = (list: string[], max = 5) => putBack(list, 'rope', 1, max, (entry) => entry);
+  it('leaves alone what changed since', () => expect(back(['oil', 'torch', 'lamp'])).toEqual(['oil', 'rope', 'torch', 'lamp']));
+  it('comes back once', () => expect(back(['oil', 'rope'])).toEqual(['oil', 'rope']));
+  it('has no room in a full list', () => expect(back(['oil', 'torch'], 2)).toBeNull());
 });

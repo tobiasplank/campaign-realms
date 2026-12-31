@@ -77,7 +77,7 @@ export default function ShopDesk(props: ShopDeskProps) {
   const papers = props.hasDocuments ? (payload.papers ?? []) : [];
 
   const search = <WareSearch ware={props.ware} onWare={props.onWare} dictionary={dictionary} className={room === 'one' ? 'mb-3' : 'w-64'} />;
-  const orders = <ShopOrders shop={shop} dictionary={dictionary} lang={lang} context={context} campaignId={props.campaignId} identity={props.identity} characterName={characterName} portraits={portraits} titleOf={titleOf} nameState={(id) => nameStateOf(id, context.namesUnread ? null : { has: isNamed }, props.records)} onChanged={props.onChanged} />;
+  const orders = <ShopOrders key={shop.id} shop={shop} dictionary={dictionary} lang={lang} context={context} campaignId={props.campaignId} identity={props.identity} characterName={characterName} portraits={portraits} titleOf={titleOf} nameState={(id) => nameStateOf(id, context.namesUnread ? null : { has: isNamed }, props.records)} onChanged={props.onChanged} />;
   const stock = (
     <section aria-labelledby="shop-stock">
       <h2 id="shop-stock" className="realm-section-title !items-center">

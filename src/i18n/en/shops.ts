@@ -358,6 +358,7 @@ export const texts = {
       notesDm: "Notes, for DMs only",
       remove: "Remove",
       removed: "{name} removed.",
+      noRoom: "The list is full by now. Take something else out first, then you can add {name} again.",
       save: "Save",
       cancel: "Cancel",
     },

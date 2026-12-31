@@ -29,6 +29,15 @@ export interface StockRow {
   base: number | null;
 }
 
+/**
+ * The list with a removed row at its old place again, whatever else changed
+ * since; null when so many came meanwhile that it has no room.
+ */
+export function putBack<T>(list: readonly T[], row: T, at: number, max: number, idOf: (row: T) => string): T[] | null {
+  if (list.some((entry) => idOf(entry) === idOf(row))) return [...list];
+  return list.length >= max ? null : list.toSpliced(at, 0, row);
+}
+
 export const toGp = (copper: number | undefined | null) => (copper === undefined || copper === null ? null : copper / 100);
 export const toCopper = (gp: number | null) => (gp === null ? null : Math.round(gp * 100));
 

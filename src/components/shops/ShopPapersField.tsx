@@ -3,7 +3,7 @@
  * redesign): documents nobody has yet, each with its price, or a new one
  * written right here. A dialog changes price and wax of one. Which document a paper is stands only in the secret row of the shop.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import ActionMenu from '../base/ActionMenu';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
@@ -26,8 +26,9 @@ import { isUnheld, judgeShelf, loadPaperStore, seenAnew, shelfLook, shelfWax, ty
 import type { OpenShop } from '../../lib/shops';
 import { SHOP_LIMITS, shelfPapers, type ShelfPaper } from '../../lib/shops/shop';
 import { formatMessage } from '../../lib/ui/format';
-import { showUndoToast } from '../../lib/ui/toast';
+import { showToast, showUndoToast } from '../../lib/ui/toast';
 import { RowDialog } from './StockDialog';
+import { putBack } from './editorRows';
 import '../../styles/campaign.css';
 import '../../styles/shops.css';
 
@@ -72,12 +73,15 @@ export default function ShopPapersField({ shop, taken, documentsHref, onChange, 
   const t = dictionary.shops.papers;
   const [store, setStore] = useState<PaperStore | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
+  // What the shelf holds when a removal is undone or a new paper has loaded, long after the click
+  const latest = useRef(rows);
   const [failed, setFailed] = useState(false);
   const [adding, setAdding] = useState(false);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Row | null>(null);
 
   const change = (next: Row[]) => {
+    latest.current = next;
     setRows(next);
     const kept = next.filter((row) => row.note !== 'gone');
     onChange(
@@ -129,7 +133,7 @@ export default function ShopPapersField({ shop, taken, documentsHref, onChange, 
   const add = (document: OpenDocument | undefined, copper: number) => {
     if (document) {
       const paper = { id: uuidV7(), look: shelfLook(document), price: copper, documentId: document.id };
-      edit([...rows, { paper, before: paper }]);
+      edit([...latest.current, { paper, before: paper }]);
     }
     setAdding(false);
   };
@@ -149,9 +153,14 @@ export default function ShopPapersField({ shop, taken, documentsHref, onChange, 
   const nameOf = ({ paper }: Row) => titleOf(byId.get(paper.documentId)) || paperName(paper.look, dictionary);
   const remove = (row: Row) => {
     const name = nameOf(row);
-    const before = rows;
-    edit(rows.filter((entry) => entry.paper.id !== row.paper.id));
-    showUndoToast(formatMessage(dictionary.shops.form.removed, { name }), () => edit(before));
+    const at = rows.indexOf(row);
+    edit(rows.filter((entry) => entry !== row));
+    showUndoToast(formatMessage(dictionary.shops.form.removed, { name }), () => {
+      // The same document may have been put on the shelf again
+      const next = putBack(latest.current, row, at, SHOP_LIMITS.papers, (entry) => entry.paper.documentId);
+      if (next) edit(next);
+      else showToast(formatMessage(dictionary.shops.form.noRoom, { name }), 'warning');
+    });
   };
 
   return (

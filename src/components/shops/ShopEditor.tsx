@@ -39,12 +39,12 @@ import type { IconName } from '../base/Icon';
 import type { WorldGraph } from '../../lib/world';
 import { formatMessage } from '../../lib/ui/format';
 import { scrollBehavior } from '../../lib/ui/motion';
-import { showUndoToast } from '../../lib/ui/toast';
+import { showToast, showUndoToast } from '../../lib/ui/toast';
 import ItemPicture from './ItemPicture';
 import ShopHead from './ShopHead';
 import SignWords from './SignWords';
 import { priceLabel, stageLabel, type ShopContext } from './context';
-import { adjustmentName, adjustmentRows, newAdjustmentRow, newStockRow, stockRows, storedAdjustments, storedStock, toCopper, toGp, type AdjustmentRow, type StockRow } from './editorRows';
+import { adjustmentName, adjustmentRows, newAdjustmentRow, newStockRow, putBack, stockRows, storedAdjustments, storedStock, toCopper, toGp, type AdjustmentRow, type StockRow } from './editorRows';
 import '../../styles/campaign.css';
 import '../../styles/shops.css';
 
@@ -201,10 +201,19 @@ export default function ShopEditor(props: ShopEditorProps) {
   }, [stock, adjustments]);
 
   const put = <T extends { id: string }>(row: T) => (list: T[]) => (list.some((entry) => entry.id === row.id) ? list.map((entry) => (entry.id === row.id ? row : entry)) : [...list, row]);
-  const takeOut = <T extends { id: string }>(setList: (change: (list: T[]) => T[]) => void, list: readonly T[], row: T, label: string) => {
-    const at = list.findIndex((entry) => entry.id === row.id);
-    setList((current) => current.filter((entry) => entry.id !== row.id));
-    showUndoToast(formatMessage(f.removed, { name: label }), () => setList((current) => (current.some((entry) => entry.id === row.id) ? current : current.toSpliced(at, 0, row))));
+  // What the lists hold when a removal is undone, long after the click that removed
+  const latest = useRef({ stock, adjustments });
+  useEffect(() => {
+    latest.current = { stock, adjustments };
+  }, [stock, adjustments]);
+  const takeOut = <T extends { id: string }>(setList: (change: (list: T[]) => T[]) => void, current: () => readonly T[], max: number, row: T, label: string) => {
+    const at = current().findIndex((entry) => entry.id === row.id);
+    setList((list) => list.filter((entry) => entry.id !== row.id));
+    showUndoToast(formatMessage(f.removed, { name: label }), () => {
+      const next = putBack(current(), row, at, max, (entry) => entry.id);
+      if (next) setList(() => next);
+      else showToast(formatMessage(f.noRoom, { name: label }), 'warning');
+    });
   };
 
   const price = (copper: number) => priceLabel(copper, context, dictionary, props.lang);
@@ -226,7 +235,7 @@ export default function ShopEditor(props: ShopEditorProps) {
               label={formatMessage(f.actionsFor, { name: label })}
               items={[
                 { id: 'change', label: f.change, icon: 'pencil', onSelect: () => setStockDialog({ row, isNew: false }) },
-                { id: 'remove', label: f.remove, icon: 'trash', tone: 'danger', separated: true, onSelect: () => takeOut(setStock, stock, row, label) },
+                { id: 'remove', label: f.remove, icon: 'trash', tone: 'danger', separated: true, onSelect: () => takeOut(setStock, () => latest.current.stock, SHOP_LIMITS.stock, row, label) },
               ]}
             />
           </span>
@@ -245,7 +254,7 @@ export default function ShopEditor(props: ShopEditorProps) {
             label={formatMessage(f.actionsFor, { name: label })}
             items={[
               { id: 'change', label: f.change, icon: 'pencil', onSelect: () => setAdjustmentDialog({ row, isNew: false }) },
-              { id: 'remove', label: f.remove, icon: 'trash', tone: 'danger', separated: true, onSelect: () => takeOut(setAdjustments, adjustments, row, label) },
+              { id: 'remove', label: f.remove, icon: 'trash', tone: 'danger', separated: true, onSelect: () => takeOut(setAdjustments, () => latest.current.adjustments, SHOP_LIMITS.adjustments, row, label) },
             ]}
           />
         </span>
