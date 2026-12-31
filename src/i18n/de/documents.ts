@@ -49,6 +49,7 @@ export const texts: typeof en = {
     filters: { all: "Alle", unread: "Ungelesen", own: "Von mir", given: "Bei anderen", kept: "Bei niemandem" },
     folders: "Ordner",
     allDocuments: "Alle",
+    allFolders: "Alle Ordner",
     loose: "Ohne Ordner",
     atNpcs: "Bei NPCs",
     pickOne: "Wähle ein Papier, dann liegt es hier.",

@@ -17,11 +17,13 @@ import { reportOutcome, reportSides } from '../../lib/encounters/card';
 import { deleteEncounter, loadBookings, type PastFight } from '../../lib/encounters/pastFights';
 import { showToast } from '../../lib/ui/toast';
 import { formatMessage } from '../../lib/ui/format';
+import { otherHits } from '../../lib/ui/otherHits';
 import { NOBODY, readerAmong } from '../../lib/encounters/reader';
 import { logCount } from '../../lib/encounters/fightLog';
 import { reportState } from '../../lib/encounters/reportState';
 import FightLog from './FightLog';
 import EncounterSummary from './EncounterSummary';
+import OtherHits from '../base/OtherHits';
 import SearchField from '../base/SearchField';
 import FightRow, { FIGHT_LIST } from './FightRow';
 import { pastTitle, useFightManager, type FightManagerInput } from './useFightManager';
@@ -39,6 +41,7 @@ const DeleteFightsDialog = later(() => import('./DeleteFightsDialog'));
 const FIGHT_PARAM = 'fight';
 
 const KINDS = ['all', 'victory', 'defeat', 'pursuit'] as const;
+type Kind = (typeof KINDS)[number];
 /** So many fights are seen at a glance */
 const FILTER_FROM = 6;
 
@@ -66,7 +69,7 @@ export default function FightHistory({ history, failed, own, ...manager }: Fight
   const [selected, setSelected] = useState<ReadonlySet<string> | null>(null);
   const [asking, setAsking] = useState(false);
   const [query, setQuery] = useState('');
-  const [kind, setKind] = useState<(typeof KINDS)[number]>('all');
+  const [kind, setKind] = useState<Kind>('all');
   const [busy, setBusy] = useState(false);
   // Who is missing in the chosen fights, by the names of their reports
   const [missingNames, setMissingNames] = useState<ReadonlyMap<string, string[]>>(new Map());
@@ -179,13 +182,28 @@ export default function FightHistory({ history, failed, own, ...manager }: Fight
   };
 
   const needle = query.trim().toLocaleLowerCase();
-  // What was chosen to be deleted stays in sight
-  const listed = history.fights.filter((item) => {
-    if (selected?.has(item.id)) return true;
+  const passes = (item: PastFight, wanted: Kind): boolean => {
     const report = history.reports.get(item.id)?.report;
-    if (kind !== 'all' && (!report || reportOutcome(report) !== kind)) return false;
+    if (wanted !== 'all' && (!report || reportOutcome(report) !== wanted)) return false;
     return needle === '' || `${pastTitle(dictionary, history.reports.get(item.id))} ${report?.place ?? ''}`.toLocaleLowerCase().includes(needle);
-  });
+  };
+  // What was chosen to be deleted stays in sight
+  const listed = history.fights.filter((item) => selected?.has(item.id) || passes(item, kind));
+  const elsewhere = otherHits(query, KINDS.map((value) => ({ value, label: t.kinds[value] })), kind, (wanted) => history.fights.filter((item) => passes(item, wanted)));
+  const others = elsewhere && (
+    <OtherHits
+      dictionary={dictionary}
+      query={query}
+      chosen={t.kinds[kind]}
+      hits={elsewhere}
+      onShow={() => setKind(elsewhere.value)}
+      onReset={() => {
+        setQuery('');
+        setKind('all');
+      }}
+      stage
+    />
+  );
 
   return (
     <div className="space-y-4">
@@ -228,7 +246,7 @@ export default function FightHistory({ history, failed, own, ...manager }: Fight
           {t.emptyPage.text}
         </EmptyArt>
       ) : listed.length === 0 ? (
-        <p className="text-sm text-fg-secondary">{t.noMatches}</p>
+        (others ?? <p className="text-sm text-fg-secondary">{t.noMatches}</p>)
       ) : (
         <ul className={FIGHT_LIST} aria-label={t.title}>
           {listed.map((item) => {
@@ -269,6 +287,7 @@ export default function FightHistory({ history, failed, own, ...manager }: Fight
           })}
         </ul>
       )}
+      {listed.length > 0 && others}
       {asking && (
         <DeleteFightsDialog
           dictionary={dictionary}

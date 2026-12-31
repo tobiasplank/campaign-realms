@@ -13,6 +13,7 @@ import { later } from '../base/Later';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import { LoadingNote } from '../base/Placeholder';
+import OtherHits from '../base/OtherHits';
 import SearchField from '../base/SearchField';
 import { useBackStep } from '../base/useBackStep';
 import { useSplit } from '../base/useSplit';
@@ -34,6 +35,7 @@ import { audienceLabel, DM_ONLY } from '../../lib/wiki/audience';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { isObject } from '../../lib/validate';
+import { unfilteredHits } from '../../lib/ui/otherHits';
 import { filterCount, NO_FILTER, passesFilter, shownTo, type WikiFilter } from '../../lib/wiki/filter';
 import { buildWikiGraph, searchWiki } from '../../lib/wiki/graph';
 import { deleteWikiEntry, fetchWikiRecipients, loadWiki, saveWikiEntry, type OpenWikiItem } from '../../lib/wiki/store';
@@ -281,6 +283,9 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
 
   const graph = useMemo(() => buildWikiGraph(viewItems ?? [], props.lang), [viewItems, props.lang]);
   const found = useMemo(() => searchWiki(graph, query).filter((item) => passesFilter(item, filter, newIds)), [graph, query, filter, newIds]);
+  // What one character knows is a filter as well: without it everything the player reads counts
+  const wholeGraph = useMemo(() => (viewItems === items ? graph : buildWikiGraph(items ?? [], props.lang)), [graph, viewItems, items, props.lang]);
+  const leftOut = useMemo(() => unfilteredHits(query, found.length, searchWiki(wholeGraph, query).length), [wholeGraph, query, found]);
 
   // Narrow: an entry takes the place of the list and gives it back
   const list = useRef<HTMLElement>(null);
@@ -464,6 +469,7 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
             actions={entryActions}
             found={found}
             searching={searching}
+            others={leftOut && <OtherHits dictionary={dictionary} query={query} chosen={null} hits={leftOut} onShow={resetFilters} />}
             filter={filterLink}
             onView={(next) => {
               setQuery('');

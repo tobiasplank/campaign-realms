@@ -16,6 +16,7 @@ import EmptyArt from '../base/EmptyArt';
 import Icon from '../base/Icon';
 import { LoadingNote, PlaceholderRows } from '../base/Placeholder';
 import SegmentedControl from '../base/SegmentedControl';
+import OtherHits from '../base/OtherHits';
 import SearchField from '../base/SearchField';
 import IdentityGate from '../identity/IdentityGate';
 import { usePageView } from '../navigation/usePageView';
@@ -27,6 +28,7 @@ import '../../i18n/parts/identity';
 import '../../i18n/parts/library';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
+import { otherHits, unfilteredHits } from '../../lib/ui/otherHits';
 import { compareLabels } from '../../lib/ui/collate';
 import { dismissToast, showLastingToast } from '../../lib/ui/toast';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
@@ -233,6 +235,33 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
   const filtering = activeFilters(filters);
   const tabs = CATALOG_TABS.filter((value) => value === 'all' || value === tab || groups.some((group) => tabOf(group.kind) === value));
   const collections = index.collections.length;
+  // Another tab drops the exact kind, which belongs to this one
+  const listOf = (value: CatalogTab) => filterGroups(groups, value, query, value === tab ? filters : { ...filters, kind: 'all' }, index.collections);
+  const byTab = otherHits(query, tabs.map((value) => ({ value, label: t.kinds[value] })), tab, listOf);
+  const byFilter = byTab ? null : unfilteredHits(query, filtered.length, filterGroups(groups, tab, query, NO_FILTERS, index.collections).length);
+  const elsewhere = byTab ?? byFilter;
+  const resetFilter = () => fromStart(setFilters)(NO_FILTERS);
+  const others = elsewhere && (
+    <OtherHits
+      dictionary={dictionary}
+      query={query}
+      chosen={byTab ? t.kinds[tab] : null}
+      hits={elsewhere}
+      onShow={() => {
+        if (!byTab) return resetFilter();
+        fromStart(setTab)(byTab.value);
+        setFilters({ ...filters, kind: 'all' });
+      }}
+      stage
+      more={
+        byTab && !byTab.more && filtering > 0 && (
+          <Button variant="ghost" onClick={resetFilter}>
+            {t.filterReset}
+          </Button>
+        )
+      }
+    />
+  );
   const search = <SearchField hideLabel label={t.search} value={query} onChange={fromStart(setQuery)} placeholder={t.searchPlaceholder} clearLabel={dictionary.ui.clearSearch} />;
   // Beside the title where there is room for it
   const tools = beside ? document.getElementById('catalog-search') : null;
@@ -312,19 +341,21 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
               </div>
 
               {filtered.length === 0 ? (
-                <EmptyArt
-                  size="stage"
-                  title={t.noMatchesTitle}
-                  more={
-                    filtering > 0 && (
-                      <Button variant="ghost" onClick={() => fromStart(setFilters)(NO_FILTERS)}>
-                        {t.filterReset}
-                      </Button>
-                    )
-                  }
-                >
-                  {t.noMatches}
-                </EmptyArt>
+                others || (
+                  <EmptyArt
+                    size="stage"
+                    title={t.noMatchesTitle}
+                    more={
+                      filtering > 0 && (
+                        <Button variant="ghost" onClick={resetFilter}>
+                          {t.filterReset}
+                        </Button>
+                      )
+                    }
+                  >
+                    {t.noMatches}
+                  </EmptyArt>
+                )
               ) : (
                 <ul className="realm-surface realm-list-rule realm-catalog__list">
                   {shown.map((group) => (
@@ -357,6 +388,7 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
                   {t.showMore}
                 </Button>
               )}
+              {filtered.length > 0 && others}
 
               <button type="button" className="realm-surface realm-catalog__more" aria-haspopup="dialog" onClick={() => setDialog('collections')}>
                 <Icon name="folder" className="shrink-0 text-xl text-fg-secondary" />

@@ -14,6 +14,23 @@ export const texts = {
     linksExposedQuests: "Not fully hidden from players: the origin or those involved of {names} in \"Quests\".",
     linksExposedWhereabouts: "Not fully hidden from players: whereabouts of parties or characters in \"World\".",
     noMatches: "Nothing matches your search.",
+    otherHits: {
+      title: "Nothing found",
+      reset: "Reset search and filter",
+      filtered: {
+        none: {
+          one: "Nothing under \"{chosen}\" matches \"{query}\". There is one hit in \"{filter}\".",
+          many: "Nothing under \"{chosen}\" matches \"{query}\". There are {count} hits in \"{filter}\".",
+        },
+        more: { one: "There is one more hit in \"{filter}\".", many: "There are {count} more hits in \"{filter}\"." },
+        show: "Show hits in \"{filter}\"",
+      },
+      unfiltered: {
+        none: { one: "Nothing matches \"{query}\" with this filter. There is one hit without it.", many: "Nothing matches \"{query}\" with this filter. There are {count} hits without it." },
+        more: { one: "There is one more hit without the filter.", many: "There are {count} more hits without the filter." },
+        show: "Reset filter",
+      },
+    },
     options: "Options",
     required: "Required",
     showPassword: "Show password",
