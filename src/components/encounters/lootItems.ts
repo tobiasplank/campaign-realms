@@ -43,13 +43,14 @@ export async function loadLootItems(
   );
   const { entry: nameOf } = createEntryNames(dictionary, lang, content);
   const items = content
-    .list('item')
+    .all('item')
     .map((entry): LootItemOption => {
       const data = entry.data;
       const rarity: ItemRarity | undefined = data.magic?.rarity;
       return {
         ref: entry.ref,
         label: nameOf('item', entry.ref),
+        ...(entry.disabled ? { disabled: true } : {}),
         ...(entry.ref.startsWith('srd:item:') ? { slug: entry.ref.slice('srd:item:'.length) } : {}),
         ...(data.cost ? { cost: data.cost } : {}),
         ...(rarity ? { rarity } : {}),

@@ -28,6 +28,8 @@ import { deriveState, type Combatant, type EncounterState } from '../../../src/l
 import { defaultSide, ENCOUNTER_DESCRIPTION_MAX, ENCOUNTER_NAME_MAX, ENCOUNTER_NOTES_MAX, ENCOUNTER_PARTICIPANTS_MAX, ENCOUNTER_SIDES, ENCOUNTER_TAG_MAX, ENCOUNTER_TAGS_MAX, PARTICIPANT_COUNT_MAX, PARTICIPANT_LABEL_MAX, parseEncounterPayload, participantKey, type EncounterPayload, type EncounterSide, type PreparedParticipant } from '../../../src/lib/encounters/prepared';
 import { savePreparedEncounter, sourceKey } from '../../../src/lib/encounters/sources';
 import { encountersPath } from '../../../src/lib/campaign/paths';
+import { disabledKeys } from '../../../src/lib/campaignContent/library';
+import { ownKey, srdKey } from '../../../src/lib/campaignContent/resolve';
 import { loadMonsterIndex } from '../../../src/lib/companions/creatures';
 import { fetchCampaignContent } from '../../../src/lib/campaignContent/client';
 import { characterNames } from '../../../src/lib/campaign/characterCards';
@@ -183,7 +185,7 @@ export function opponentParticipant(opponent: OpponentArg, monsters: readonly Mo
   if (creatures.has(opponent.monster)) return { ...base, source: 'creature', ref: opponent.monster };
   const wanted = fold(opponent.monster);
   const found = monsters.find((monster) => monster.slug === wanted) ?? monsters.find((monster) => monster.names.some((name) => fold(name) === wanted));
-  if (!found) throw new InputError(`"${opponent.monster}" is neither an SRD monster nor a creature of this campaign. Use the SRD name (for example "Goblin Warrior") or create the creature in the app first.`);
+  if (!found) throw new InputError(`"${opponent.monster}" is neither an SRD monster nor a creature of this campaign, or the campaign disabled it. Use the SRD name (for example "Goblin Warrior") or create the creature in the app first.`);
   return { ...base, source: 'srd', ref: found.slug };
 }
 
@@ -303,10 +305,12 @@ export function encounterTools({ session, origin }: ToolContext): Tool[] {
           const open = await session.open(publicId);
           requireDm(open);
           requireModule(open, 'encounters');
-          const [index, creatureRows, nodes, names] = await Promise.all([loadMonsterIndex(), fetchCampaignContent(open.summary.id, ['creature']), loadWorldNodes(open.summary.id, open.keys, open.identity), loadPersonNames(open, args.participants)]);
+          const [index, rows, nodes, names] = await Promise.all([loadMonsterIndex(), fetchCampaignContent(open.summary.id, ['creature', 'ruleset']), loadWorldNodes(open.summary.id, open.keys, open.identity), loadPersonNames(open, args.participants)]);
           if (args.opponents.length > 0 && index.length === 0) return fail('The SRD monster list could not be loaded. Try again.');
-          const monsters = index.map((entry) => ({ slug: entry.slug, names: Object.values(entry.name) }));
-          const creatures = new Set(creatureRows.map((row) => row.id));
+          // What the campaign disabled is in no new encounter
+          const disabled = await disabledKeys(rows, open.keys, open.identity);
+          const monsters = index.filter((entry) => !disabled.has(srdKey('monster', entry.slug))).map((entry) => ({ slug: entry.slug, names: Object.values(entry.name) }));
+          const creatures = new Set(rows.filter((row) => row.kind === 'creature' && !disabled.has(ownKey(row.id))).map((row) => row.id));
           const opponents = args.opponents.map((opponent) => opponentParticipant(opponent, monsters, creatures, participantKey()));
           const persons = personParticipants(args.participants, names, participantKey);
           const payload = preparedPayload(args, [...opponents, ...persons], nodes);

@@ -7,7 +7,7 @@
  */
 import { localize, parseContentRef, type LocalizedText } from '../../../lib/srd/content';
 import { refKey } from '../../../lib/rules/srd521/content';
-import { srdKey, type SrdIndexEntry } from '../../../lib/campaignContent/resolve';
+import { ownKey, srdKey, type SrdIndexEntry } from '../../../lib/campaignContent/resolve';
 import type { CampaignLibrary } from '../../../lib/campaignContent/library';
 import type { StatBlockNames } from '../../../lib/campaignContent/drafts';
 import type { SrdName } from '../../../lib/srd/load';
@@ -20,16 +20,29 @@ export interface StatBlockChoices {
   names: StatBlockNames;
 }
 
+/** What the campaign offers to choose from: its own entries, and the keys that are off */
+export interface OfferedChoices {
+  entries: CampaignLibrary['entries'];
+  excluded: ReadonlySet<string>;
+}
+
+/** Without what the campaign disabled, except what `named` (the JSON of a draft or sheet) already holds */
+export function offeredChoices({ entries, ruleset }: Pick<CampaignLibrary, 'entries' | 'ruleset'>, named: string): OfferedChoices {
+  const own = new Set(entries.filter((entry) => named.includes(entry.id)).map((entry) => ownKey(entry.id)));
+  const excluded = new Set(ruleset.manifest.excluded.filter((key) => !own.has(key) && !named.includes(`"${key}"`) && !named.includes(`"${refKey(key)}"`)));
+  return { entries: entries.filter((entry) => !excluded.has(ownKey(entry.id))), excluded };
+}
+
 interface Named {
   value: string;
   name: LocalizedText;
 }
 
-/** Without a library (SRD editing by platform admins, phase I2) only SRD entries are offered */
-export function statBlockChoices(srd: readonly SrdIndexEntry[], srdLanguages: readonly SrdName[], library: CampaignLibrary | null, lang: string): StatBlockChoices {
-  const excluded = new Set(library?.ruleset.manifest.excluded ?? []);
+/** `campaign`: what it offers of its own and the keys it disabled. Without one (SRD editing by platform admins, phase I2) only SRD entries are offered */
+export function statBlockChoices(srd: readonly SrdIndexEntry[], srdLanguages: readonly SrdName[], campaign: OfferedChoices | null, lang: string): StatBlockChoices {
+  const excluded = campaign?.excluded ?? new Set<string>();
   const own = (kind: 'language' | 'item'): Named[] =>
-    (library?.entries ?? [])
+    (campaign?.entries ?? [])
       .filter((entry) => entry.kind === kind && !parseContentRef(entry.payload.lineageId))
       .map((entry) => ({ value: `campaign:${entry.handle.id}@${entry.handle.revision}`, name: entry.payload.name }));
   const languages: Named[] = [

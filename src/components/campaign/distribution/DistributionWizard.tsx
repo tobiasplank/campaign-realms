@@ -290,7 +290,8 @@ interface WizardContext {
   /** Pictures of characters and NPCs */
   faces: ReadonlyMap<string, Pick<CardSummary, 'portrait' | 'art'>>;
   content: RulesContent;
-  itemOptions: { ref: string; label: string; armor: boolean }[];
+  /** `disabled`: loot that names it keeps it, the search leaves it out */
+  itemOptions: { ref: string; label: string; armor: boolean; disabled?: true }[];
   /** Item name, with its condition while conditions are on */
   labelOf: (item: HeldItem | ItemChange) => string;
   /** Stages of the item conditions in force; empty while they are off */
@@ -363,8 +364,8 @@ function Loader(props: Inner) {
       );
       const labels = createEntryNames(dictionary, lang, content);
       const itemOptions = content
-        .list('item')
-        .map((entry) => ({ ref: entry.ref, label: labels.entry('item', entry.ref), armor: Boolean(entry.data.armor) }))
+        .all('item')
+        .map((entry) => ({ ref: entry.ref, label: labels.entry('item', entry.ref), armor: Boolean(entry.data.armor), ...(entry.disabled ? { disabled: true as const } : {}) }))
         .sort((a, b) => a.label.localeCompare(b.label, lang));
       const labelOf = (item: HeldItem | ItemChange) => {
         if (!('ref' in item)) return item.name;
@@ -993,7 +994,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const matches = useMemo(() => {
     const query = search.trim().toLocaleLowerCase(lang);
     if (!query) return [];
-    return context.itemOptions.filter((option) => option.label.toLocaleLowerCase(lang).includes(query)).slice(0, MATCHES_SHOWN);
+    return context.itemOptions.filter((option) => !option.disabled && option.label.toLocaleLowerCase(lang).includes(query)).slice(0, MATCHES_SHOWN);
   }, [search, context.itemOptions, lang]);
   const addItem = (row: Omit<ItemRow, 'quantity' | 'mode' | 'individual'>) => {
     if (data.items.some((entry) => entry.key === row.key)) return;

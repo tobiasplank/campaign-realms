@@ -72,6 +72,16 @@ export class LibraryError extends Error {
   }
 }
 
+/**
+ * Keys of what the campaign disabled (`excluded` of the manifest), for lists
+ * that read only a few kinds; `records` needs the ruleset row. An unreadable
+ * manifest hides nothing here: the content area says so.
+ */
+export async function disabledKeys(records: readonly ContentRecord[], keys: CampaignKeys, identity: Identity): Promise<ReadonlySet<string>> {
+  const ruleset = await openRuleset(records, keys, identity, []).catch(() => null);
+  return new Set(ruleset?.manifest.excluded);
+}
+
 export async function loadCampaignLibrary(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<CampaignLibrary> {
   const records = await fetchCampaignContent(campaignId, kindsOf(LIBRARY_CONTENT));
   const library: CampaignLibrary = { entries: [], notes: [], ruleset: { manifest: emptyRulesetManifest(), handle: null }, unreadable: [], rollbacks: [] };

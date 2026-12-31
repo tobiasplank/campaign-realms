@@ -52,7 +52,7 @@ function LinesEditor({ dictionary, context, lines, onChange, emptyStage, label }
   const [query, setQuery] = useState('');
   const matches = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
-    return needle ? context.items.filter((item) => item.label.toLocaleLowerCase().includes(needle)).slice(0, MATCHES) : [];
+    return needle ? context.items.filter((item) => !item.disabled && item.label.toLocaleLowerCase().includes(needle)).slice(0, MATCHES) : [];
   }, [context.items, query]);
   const stageOptions = [{ value: '', label: emptyStage === 'random' ? l.stageRandom : l.stageDefault }, ...context.stages.map((stage) => ({ value: stage.id, label: context.stageLabel(stage.id) }))];
   const update = (index: number, change: Partial<LootLine>) =>
@@ -194,7 +194,7 @@ export default function LootStep(props: LootStepProps) {
       const found = key ? facts.get(key) : undefined;
       return found ? Array.from({ length: item.count }, () => ({ ...found, xp: item.xp ?? found.xp })) : [];
     });
-    const generated = generateLoot(opponents, context.items, () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32);
+    const generated = generateLoot(opponents, context.items.filter((item) => !item.disabled), () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32);
     const coins = Object.fromEntries(Object.entries(generated.coins).filter(([, amount]) => (amount ?? 0) > 0)) as Record<string, number>;
     props.onChange({ loot: { ...(generated.items.length > 0 ? { items: generated.items } : {}), ...(Object.keys(coins).length > 0 ? { coins } : {}) } });
   };

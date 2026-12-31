@@ -27,6 +27,7 @@ import { contentDependencies } from '../../../src/lib/campaignContent/characterC
 import { isObject, type PlainObject } from '../../../src/lib/validate';
 import type { Locale } from '../../../src/i18n';
 import { SOURCE_TEXT_MAX, type EntryPayload, type EntrySource } from '../../../src/lib/campaignContent/payload';
+import { isOwnDisabled } from '../../../src/lib/campaignContent/resolve';
 import { parseContentPayload, PAYLOAD_VERSION } from '../../../src/lib/campaignContent/registry';
 import { saveCampaignContent } from '../../../src/lib/campaignContent/client';
 import { LIBRARY_CONTENT } from '../../../src/lib/campaignContent/kinds';
@@ -289,6 +290,7 @@ const referenceOf = (library: CampaignLibrary, entry: LibraryEntry): string => v
 
 /** Who sees or uses the entry now */
 function standing(library: CampaignLibrary, entry: LibraryEntry): string {
+  if (isOwnDisabled(library.ruleset.manifest, entry.id)) return 'disabled in this campaign: offered nowhere, characters that have it keep it; a DM enables it in the content area';
   const variant = variantOf(library, entry.id);
   if (variant) return `variant that stands in for ${variant} for every character of the campaign`;
   if (Object.hasOwn(library.ruleset.manifest.characterOptions, entry.id)) return 'unlocked for characters';
@@ -318,7 +320,7 @@ export function homebrewTools({ session }: ToolContext): Tool[] {
     {
       name: 'homebrew_list',
       title: 'List homebrew',
-      description: 'DM roles: lists the campaign\'s own backgrounds, feats, species, classes, subclasses, languages, items, spells and creatures with their ids (for shop_create, shop_stock_add and encounter_prepare) and references (for other entries and characters), where they come from, which SRD entry a variant stands in for, whether they are unlocked for characters and whether they are still drafts only DM roles see.',
+      description: 'DM roles: lists the campaign\'s own backgrounds, feats, species, classes, subclasses, languages, items, spells and creatures with their ids (for shop_create, shop_stock_add and encounter_prepare) and references (for other entries and characters), where they come from, which SRD entry a variant stands in for, whether they are unlocked for characters, whether the campaign disabled them (offered nowhere, so leave them out of new things) and whether they are still drafts only DM roles see.',
       inputSchema: { type: 'object', properties: { ...CAMPAIGN_PROPERTY, kind: { type: 'string', enum: [...HOMEBREW_KINDS] } }, required: ['campaign'], additionalProperties: false },
       readOnly: true,
       async call(input) {
@@ -333,7 +335,7 @@ export function homebrewTools({ session }: ToolContext): Tool[] {
           const rows = library.entries.filter((entry) => (kind ? entry.kind === kind : (HOMEBREW_KINDS as readonly string[]).includes(entry.kind)));
           if (!rows.length) return { text: 'No homebrew of this kind yet.' };
           const lines = rows.map((entry) => {
-            const marks = [entry.kind, entry.handle.visibility === 'gm' ? 'DM only' : '', Object.hasOwn(unlocked, entry.id) ? 'unlocked' : '', variantOf(library, entry.id) ? `variant of ${variantOf(library, entry.id)}` : '', entry.payload.ai ? `AI ${entry.payload.ai}` : '', entry.payload.source?.kind === 'book' ? `from a book${entry.payload.source.text ? `: ${entry.payload.source.text}` : ''}` : ''].filter(Boolean);
+            const marks = [entry.kind, isOwnDisabled(library.ruleset.manifest, entry.id) ? 'disabled' : '', entry.handle.visibility === 'gm' ? 'DM only' : '', Object.hasOwn(unlocked, entry.id) ? 'unlocked' : '', variantOf(library, entry.id) ? `variant of ${variantOf(library, entry.id)}` : '', entry.payload.ai ? `AI ${entry.payload.ai}` : '', entry.payload.source?.kind === 'book' ? `from a book${entry.payload.source.text ? `: ${entry.payload.source.text}` : ''}` : ''].filter(Boolean);
             return `- ${entry.id} [${marks.join(', ')}] ${localize(entry.payload.name, 'en')} (reference ${referenceOf(library, entry)}, version ${entry.handle.revision})`;
           });
           return { text: lines.join('\n') };

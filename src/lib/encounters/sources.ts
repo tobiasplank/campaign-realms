@@ -16,7 +16,8 @@ import { characterNames } from '../campaign/characterCards';
 import { fetchNpcs, openNpcSection } from '../npcs/client';
 import { loadMonsterIndex } from '../companions/creatures';
 import { localize } from '../srd/content';
-import { saveWithRetry } from '../campaignContent/library';
+import { disabledKeys, saveWithRetry } from '../campaignContent/library';
+import { ownKey, srdKey } from '../campaignContent/resolve';
 import { keepAiMark } from '../campaignContent/aiMark';
 import type { EncounterPayload, ParticipantSource } from './prepared';
 import { multiattackOf, savesOf, statBlockActions } from './actions';
@@ -31,6 +32,8 @@ export interface SourceOption {
   source: ParticipantSource;
   ref: string;
   name: string;
+  /** The campaign disabled it: encounters that have it keep it, nothing offers it */
+  disabled?: true;
   /** Challenge rating of monsters and creatures, as the list shows it */
   detail?: string;
   /** Creature type of monsters and creatures */
@@ -153,15 +156,17 @@ export async function loadEncounterSources(
   records: readonly CampaignCharacterRecord[],
   locale: string,
 ): Promise<EncounterSources> {
-  const [index, creatureRows, npcs, characters] = await Promise.all([
+  const [index, rows, npcs, characters] = await Promise.all([
     loadMonsterIndex(),
-    fetchCampaignContent(campaignId, ['creature']),
+    fetchCampaignContent(campaignId, ['creature', 'ruleset']),
     npcDirectory(campaignId, keys, identity).catch(() => new Map<string, { name: string; publicId: string }>()),
     characterNames(campaignId, records, identity).catch(() => new Map<string, string>()),
   ]);
   const creatures: SourceOption[] = [];
+  const excluded = await disabledKeys(rows, keys, identity);
+  const off = (key: string) => (excluded.has(key) ? { disabled: true as const } : {});
   await Promise.all(
-    creatureRows.map(async (record) => {
+    rows.filter((record) => record.kind === 'creature').map(async (record) => {
       const opened = await openCampaignContent(LIBRARY_CONTENT, record, keys, identity).catch(() => null);
       if (opened?.ok && opened.value.kind === 'creature') {
         const challenge = Number(opened.value.payload.data.challengeRating);
@@ -176,6 +181,7 @@ export async function loadEncounterSources(
           source: 'creature',
           ref: record.id,
           name: localize(opened.value.payload.name, locale),
+          ...off(ownKey(record.id)),
           ...(monster ? { creatureType: monster.creatureType } : {}),
           ...(Number.isFinite(challenge) ? { detail: formatChallenge(challenge) } : {}),
         });
@@ -185,7 +191,7 @@ export async function loadEncounterSources(
   const byName = (a: SourceOption, b: SourceOption) => a.name.localeCompare(b.name, locale);
   return {
     srd: index
-      .map((entry) => ({ source: 'srd' as const, ref: entry.slug, name: localize(entry.name, locale), detail: formatChallenge(entry.challengeRating), ...(entry.creatureType ? { creatureType: entry.creatureType } : {}), ...(entry.edition ? { edition: entry.edition } : {}) }))
+      .map((entry) => ({ source: 'srd' as const, ref: entry.slug, name: localize(entry.name, locale), ...off(srdKey('monster', entry.slug)), detail: formatChallenge(entry.challengeRating), ...(entry.creatureType ? { creatureType: entry.creatureType } : {}), ...(entry.edition ? { edition: entry.edition } : {}) }))
       .sort(byName),
     creatures: creatures.sort(byName),
     npcs: [...npcs].map(([ref, npc]) => ({ source: 'npc' as const, ref, name: npc.name, publicId: npc.publicId })).sort(byName),

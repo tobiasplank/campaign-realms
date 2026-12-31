@@ -34,7 +34,7 @@ import { onCampaignKeysChanged } from '../../lib/realtime/events';
 // Loaded when they are shown (fix plan S8)
 const NotesTab = later(() => import('./NotesTab'), { spinner: true });
 const NewContent = later(() => import('./NewContent'));
-const RemovedTab = later(() => import('./RemovedTab'), { spinner: true });
+const DisabledTab = later(() => import('./DisabledTab'), { spinner: true });
 
 interface ContentManagerProps {
   lang: Locale;
@@ -44,7 +44,7 @@ interface ContentManagerProps {
   srd: SrdIndexEntry[];
 }
 
-type Tab = 'library' | 'notes' | 'removed';
+type Tab = 'library' | 'notes' | 'disabled';
 
 type LoadState = { kind: 'loading' } | { kind: 'failed'; reason: 'load' | 'ruleset' } | { kind: 'ready'; workspace: Omit<ContentWorkspace, 'library' | 'setLibrary' | 'changeManifest'>; library: CampaignLibrary };
 
@@ -121,7 +121,7 @@ function Manager({ lang, campaignId, publicId, srd, identity }: Omit<ContentMana
   };
   const workspace: ContentWorkspace = { ...state.workspace, library, setLibrary, changeManifest };
 
-  const tab = chosenTab ?? (library.notes.some((note) => note.id === wanted) ? 'notes' : 'library');
+  const tab = chosenTab ?? (library.notes.some((note) => note.id === wanted) ? 'notes' : resolved.disabled.some((entry) => entry.contentId !== undefined && entry.contentId === wanted) ? 'disabled' : 'library');
   const tabs = (
     <Tabs<Tab>
       idPrefix="content"
@@ -134,7 +134,7 @@ function Manager({ lang, campaignId, publicId, srd, identity }: Omit<ContentMana
       tabs={[
         { id: 'library', label: t.tabs.library },
         { id: 'notes', label: t.tabs.notes },
-        { id: 'removed', label: t.tabs.removed },
+        { id: 'disabled', label: t.tabs.disabled },
       ]}
     />
   );
@@ -151,7 +151,7 @@ function Manager({ lang, campaignId, publicId, srd, identity }: Omit<ContentMana
         <div className="realm-library-page">
           {tabs}
           <div {...tabPanelProps('content', tab, true)} className="realm-library-page__panel">
-            {tab === 'notes' ? <NotesTab workspace={workspace} wanted={wanted} /> : <RemovedTab workspace={workspace} removed={resolved.removed} />}
+            {tab === 'notes' ? <NotesTab workspace={workspace} wanted={wanted} /> : <DisabledTab workspace={workspace} entries={resolved.disabled} />}
           </div>
         </div>
       )}

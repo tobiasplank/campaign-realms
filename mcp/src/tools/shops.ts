@@ -18,6 +18,7 @@ import { itemInfoOf } from '../../../src/lib/shops/order';
 import { loadWorldNodes, matchesKind, type WorldNode } from '../../../src/lib/world';
 import { loadCampaignLibrary, type CampaignLibrary } from '../../../src/lib/campaignContent/library';
 import { campaignRef, contentKey, parseContentRef } from '../../../src/lib/srd/content';
+import { isOwnDisabled } from '../../../src/lib/campaignContent/resolve';
 import { parseContentData } from '../../../src/lib/srd/schema';
 import { fetchSrdNames } from '../../../src/lib/srd/client';
 import { uuidV7 } from '../../../src/lib/crypto/campaignContent';
@@ -176,12 +177,18 @@ async function stockItems(open: OpenCampaign): Promise<StockItem[]> {
  * SRD items plus the campaign's own. A variant is the SRD item it stands in
  * for, found by its own name and id as well; one that is not in use is no
  * item to sell. Everything else is named with its current revision, as the
- * app does.
+ * app does. What the campaign disabled is nothing new to sell.
  */
 export function withCampaignItems(srd: readonly StockItem[], { entries, ruleset }: Pick<CampaignLibrary, 'entries' | 'ruleset'>): StockItem[] {
   const items = new Map(srd.map((item) => [item.ref, item]));
+  for (const key of ruleset.manifest.excluded) items.delete(key);
   for (const entry of entries) {
     if (entry.kind !== 'item') continue;
+    if (isOwnDisabled(ruleset.manifest, entry.id)) {
+      const original = Object.entries(ruleset.manifest.overrides).find(([, id]) => id === entry.id)?.[0];
+      if (original) items.delete(original);
+      continue;
+    }
     const data = parseContentData('item', entry.payload.data);
     if (!data) continue;
     const names = Object.values(entry.payload.name).filter((name): name is string => typeof name === 'string' && name.length > 0);
