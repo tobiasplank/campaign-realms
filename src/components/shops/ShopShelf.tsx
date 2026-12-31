@@ -50,7 +50,7 @@ export default function ShopShelf({ papers, price, titleOf, chosen = null, onCho
               </span>
               <span className="block break-words text-sm font-semibold text-fg">{title ? formatMessage(t.papers.named, { title }) : name}</span>
               <span className="block break-words text-2xs text-fg-secondary">{[title && name, cover && formatMessage(dictionary.documents.trade.outside, { text: cover })].filter(Boolean).join(', ')}</span>
-              <span className="mt-1 flex flex-wrap items-center justify-between gap-x-3">
+              <span className="mt-1 flex min-h-9 flex-wrap items-center justify-between gap-x-3">
                 <span className="realm-shop-price">{price(paper)}</span>
                 {onChoose &&
                   (chosen === paper.id ? (

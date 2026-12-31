@@ -135,9 +135,14 @@
 
 .realm-shop-shelf__paper {
   display: grid;
-  height: 8.5rem;
+  height: 7.5rem;
   margin-bottom: 0.75rem;
-  place-items: center;
+  place-items: end start;
+}
+
+/* Papers are drawn small for lines (documents.css); here they are what is for sale */
+.realm-shop-shelf__paper > * {
+  zoom: 1.8;
 }
 
 /* Phones: the cart at hand however long the list is, on dense ground */
