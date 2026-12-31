@@ -258,6 +258,12 @@
        hit points drop */
     --realm-hp-empty: #dc2626;
 
+    /* What comes and what goes in a handing out or a trade (shares.late.css), always
+       with its sign beside it. Both read as text on every surface of every theme and
+       differ in brightness, too, for eyes that don't tell green from red */
+    --realm-more: #7fdc9c;
+    --realm-less: #ff755e;
+
     /* Heroic Inspiration frame around the portrait: grey while the
        character has none, a gold glow while it has it. Derived from the
        palette, so every data-theme recolors it. */
@@ -395,6 +401,8 @@
     --realm-need-half: #c8901a;
     --realm-need-empty: #a8302a;
     --realm-hp-empty: #c62828;
+    --realm-more: #0a6848;
+    --realm-less: #951c10;
     --realm-rarity-uncommon: #3f8a50;
     --realm-rarity-rare: #3b6fb0;
     --realm-rarity-very-rare: #7a55a8;

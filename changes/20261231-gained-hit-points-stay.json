@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch" },
+  "summary": "Gained hit points stay light red on the stroke until the red has grown over them, instead of falling back for a moment"
+}

@@ -115,7 +115,7 @@ export const texts = {
       drop: "Let go to add the pictures",
       space: "{used} of {limit} used for pictures",
       spaceHere: "{size} are here",
-      spaceOther: "{size} belong to the codex, quests, documents and other parts of the campaign",
+      spaceOther: "{size} belong to the wiki, quests, documents and other parts of the campaign",
     },
     album: {
       beside: "Beside the table",
@@ -155,7 +155,7 @@ export const texts = {
       keptQueueFull: "The picture is now among your “Albums”. The queue is full with {count} pictures, take one out there first.",
     },
     pill: {
-      label: "On the table",
+      label: "Presentation",
       text: "The DM shows a picture",
       open: "Look",
       hide: "Hide this hint",

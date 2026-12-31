@@ -41,6 +41,8 @@ import { formatMessage } from '../../lib/ui/format';
 import type { Identity } from '../../lib/crypto/identity';
 import { isStateShared, PLAY_STATE_SHARE, type ApprovalRecord, type CharacterRecord } from '../../lib/characters/wire';
 import { shareSection } from '../../lib/characters/sharing';
+import { mayFollow } from '../../lib/characters/cardFollow';
+import { resolveBuild } from '../../lib/rules/srd521/choices';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { campaignPath, textBoardPath } from '../../lib/campaign/invites';
 import { characterConformPath, characterEditPath, characterLevelUpPath, characterPath, characterCheckpointsPath } from '../../lib/characters/paths';
@@ -75,6 +77,7 @@ import { useAllowances } from './useAllowances';
 import { useCampaignSheet } from './useCampaignSheet';
 import { useOwnRecord } from './useOwnRecord';
 import { useApprovalNeed } from './useApprovalNeed';
+import { useCardFollow } from './useCardFollow';
 import { useGiftBooking } from './useGiftBooking';
 import { queueToast, showToast } from '../../lib/ui/toast';
 import { whenIdle } from '../../lib/ui/whenIdle';
@@ -109,6 +112,7 @@ const NOTHING_ASKED: ReadonlySet<string> = new Set();
 
 interface Opened {
   card: SectionValues['card'] | null;
+  cardHandle: SectionHandle | null;
   sheet: SectionValues['sheet'] | null;
   /** Key and revision of the sheet, to store companion changes */
   sheetHandle: SectionHandle | null;
@@ -131,6 +135,7 @@ async function openAll(record: CharacterRecord, identity: Identity): Promise<Ope
   const [card, sheet, story] = results;
   return {
     card: card.ok ? card.value : null,
+    cardHandle: card.ok ? card.handle : null,
     sheet: sheet.ok ? sheet.value : null,
     sheetHandle: sheet.ok ? sheet.handle : null,
     story: story.ok ? story.value : null,
@@ -150,7 +155,9 @@ function View({
   lang,
   campaign,
   approvals,
+  onCardStored,
 }: {
+  onCardStored: () => Promise<void>;
   campaign: CharacterPageProps['campaign'];
   approvals: ApprovalRecord[];
   record: CharacterRecord;
@@ -231,6 +238,17 @@ function View({
   const ownerIsDm = campaign?.ownerIsDm === true;
   const approval = useApprovalNeed(ownerIsDm ? null : approvalOf, openedSheet, content, identity);
   const everyChangeWaits = inCampaign && !ownerIsDm && approval?.mode === 'always';
+  // A level up that stopped after the sheet left the card behind; only a sheet that counts is followed
+  const sheetCounts = record.campaignId === null || (inCampaign && (ownerIsDm || approval?.settled === true));
+  const cardFollow = useMemo(() => {
+    if (!openedSheet || !opened?.card || !opened.cardHandle || opened.damaged || opened.rollback || !sheetCounts || !mayFollow(record)) return null;
+    const { build } = openedSheet.value;
+    // Only one that stayed behind needs its classes named
+    if (opened.card.level === build.level) return null;
+    const classes = resolveBuild(build, content).classes.map((cls) => ({ ref: cls.entry.ref, level: cls.level }));
+    return { record, card: { value: opened.card, handle: opened.cardHandle }, sheet: { build, handle: openedSheet.handle }, classes, classLabel: labels.classes(classes) };
+  }, [opened, openedSheet, sheetCounts, record, content, labels]);
+  useCardFollow(cardFollow, openedSheet?.handle.revision ?? null, identity, onCardStored);
   // Gifts of homebrew grants the sheet owes go into the ledger (phase M6)
   useGiftBooking({
     inventory,
@@ -685,6 +703,7 @@ function CharacterPage({ lang, userId, sources, record: initialRecord, campaign,
           lang={lang}
           campaign={campaign}
           approvals={approvals}
+          onCardStored={reloadRecord}
         />
         </SheetPapersProvider>
           )}

@@ -313,6 +313,7 @@ function Editor({
             picture={picture}
             before={{ title: t.original, caption: formatMessage(t.originalVersion, { revision: opened.sheet.handle.revision }), line: lines.before }}
             after={{ title: t.adjusted, caption: formatMessage(joining ? t.adjustedJoin : t.adjustedChange, { campaign: campaign.title }), line: lines.after }}
+            waiting={!result.ready}
             t={t}
           />
         </div>

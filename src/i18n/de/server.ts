@@ -518,7 +518,7 @@ export const texts: typeof english = {
       heading: "Kämpfe ohne Zettelwirtschaft",
       text: "Initiative, Treffer, Schaden und Zustände stehen für alle bereit. Wer dran ist, sieht sofort, was gerade möglich ist.",
       points: {
-        prepare: "Encounter vorher vorbereiten, samt Beute",
+        prepare: "Encounters vorher vorbereiten, samt Beute",
         pursuits: "Verfolgungen mit Hindernissen und Zwischenfällen",
         pause: "Pausieren und am nächsten Abend weiterspielen",
       },
@@ -602,7 +602,7 @@ export const texts: typeof english = {
     },
     dms: {
       heading: "Für DMs",
-      prepare: "Encounter vorbereiten und leiten",
+      prepare: "Encounters vorbereiten und leiten",
       handOut: "Quests, Läden und Beute verteilen",
       visibility: "Selbst bestimmen, was Spieler sehen",
       notes: "Notizen und Pläne neben der Session",
@@ -676,7 +676,7 @@ export const texts: typeof english = {
       reserve_characters: "Du hast bereits die maximale Anzahl an Charakteren in Reserve. Übergib oder lösche einen, um einen weiteren zu parken.",
       character_grants: "Dieser Charakter hat die maximale Anzahl an Schlüsselfreigaben erreicht.",
       campaign_npcs: "Diese Kampagne hat die maximale Anzahl an NPCs erreicht. Lösche einen NPC, um einen weiteren anzulegen.",
-      member_pictures: "Deine Bilder füllen die 10 MB, die Spielende in einer Kampagne haben. Entferne Bilder, die du nicht mehr brauchst, von deinen Textgegenständen. Ihr Platz kann nach etwa 20 Minuten wieder frei werden. Bilder von weitergegebenen Gegenständen bleiben gespeichert.",
+      member_pictures: "Deine Bilder füllen die 10 MB, die Spieler in einer Kampagne haben. Entferne Bilder, die du nicht mehr brauchst, von deinen Textgegenständen. Ihr Platz kann nach etwa 20 Minuten wieder frei werden. Bilder von weitergegebenen Gegenständen bleiben gespeichert.",
       member_picture_size: "Dieses Bild ist zu groß. Versuche ein kleineres.",
     },
   },

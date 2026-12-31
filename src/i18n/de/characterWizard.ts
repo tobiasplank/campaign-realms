@@ -171,7 +171,7 @@ export const texts: typeof english = {
       kept: "Auf einer früheren Stufe gewählt.",
       needsApproval: "Dein DM gibt diese Wahl persönlich frei.",
       formerCampaign: "aus einer früheren Kampagne",
-      unavailableContent: "Kampagneninhalt, der für diesen Charakter nicht freigeschaltet ist",
+      unavailableContent: "Eigener Inhalt der Kampagne, der für diesen Charakter nicht freigeschaltet ist",
       unavailableNamed: "{name} (nicht verfügbar)",
       campaignOrigin: "Kampagne",
       sourceKinds: { class: "Klasse", subclass: "Unterklasse", species: "Spezies", background: "Hintergrund", feat: "Talent" },
@@ -277,7 +277,7 @@ export const texts: typeof english = {
       notes: "Notizen zum Charakterbogen",
     },
     partyStep: {
-      title: "Abenteurergruppe",
+      title: "Gruppe",
       text: "Wähle die Gruppen, in denen dein Charakter spielt. Optionen, die dein DM für diese Gruppen freigegeben hat, stehen dann zur Wahl.",
       loading: "Gruppen werden geladen ...",
       newHint: "Dein Charakter fragt den Beitritt an, sobald er der Kampagne beitritt. Der DM entscheidet; bis dahin warten Auswahlen aus diesen Gruppen auf die Freigabe.",

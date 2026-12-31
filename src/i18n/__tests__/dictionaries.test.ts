@@ -43,7 +43,7 @@ const SHARED_WORDS = new Set(
    npc npcs alternative finesse aberration verbal deep forest frost ancient gold midnight realm amethyst sanctum cinzel eb garamond alegreya inter png jpeg webp max
    marker mb h fa optional reserve in ring original trivial temp bank info codex wiki person planet region register quest browser kg km
    imperial standard chat checks encounter encounters streams claude desktop code linux macos windows
-   owner co dm session sessions
+   owner co dm dms session sessions
    alpha beta build
    english deutsch
    roadmap one shots edda marn

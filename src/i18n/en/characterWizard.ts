@@ -169,7 +169,7 @@ export const texts = {
       kept: "Chosen at an earlier level.",
       needsApproval: "Your DM approves this choice personally.",
       formerCampaign: "from a previous campaign",
-      unavailableContent: "Campaign content not unlocked for this character",
+      unavailableContent: "Content of the campaign not unlocked for this character",
       unavailableNamed: "{name} (not available)",
       campaignOrigin: "Campaign",
       sourceKinds: { class: "class", subclass: "subclass", species: "species", background: "background", feat: "feat" },
@@ -275,7 +275,7 @@ export const texts = {
       notes: "Notes on the character sheet",
     },
     partyStep: {
-      title: "Adventuring party",
+      title: "Party",
       text: "Choose the parties your character plays in. Options your DM unlocked for these parties become available.",
       loading: "Loading parties...",
       newHint: "Your character asks to join when it joins the campaign. The DM decides; until then, choices from these parties wait for approval.",

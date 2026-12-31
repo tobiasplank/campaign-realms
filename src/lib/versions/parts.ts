@@ -115,7 +115,7 @@ export const PARTS = {
   shops: {
     group: 'modules',
     nameKey: 'versions.parts.shops',
-    paths: ['src/components/shops/', 'src/lib/shops/', `${CAMPAIGN}/shops.astro`, `${CAMPAIGN_API}/shop-event.ts`, `${CAMPAIGN_API}/shop-rows.ts`, `${CAMPAIGN_API}/shop-papers.ts`],
+    paths: ['src/components/shops/', 'src/lib/shops/', 'src/styles/shops.css', `${CAMPAIGN}/shops.astro`, `${CAMPAIGN_API}/shop-event.ts`, `${CAMPAIGN_API}/shop-rows.ts`, `${CAMPAIGN_API}/shop-papers.ts`],
   },
   dashboard: {
     group: 'areas',
@@ -170,6 +170,7 @@ export const PARTS = {
       'src/styles/campaign-head.css',
       'src/styles/session-clock.late.css',
       'src/styles/campaign-setup.css',
+      'src/styles/welcome.css',
       `${CAMPAIGN}/index.astro`,
       `${CAMPAIGN}/settings.astro`,
       `${CAMPAIGN}/welcome.astro`,

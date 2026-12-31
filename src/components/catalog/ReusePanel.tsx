@@ -27,6 +27,7 @@ import { loadCampaignLibrary, saveWithRetry, type CampaignLibrary } from '../../
 import type { FieldPath, FieldValue } from '../../lib/campaignContent/diff';
 import type { CatalogEntry, CatalogGroup } from '../../lib/catalog/model';
 import type { CampaignSource, CatalogCampaign } from '../../lib/catalog/sync';
+import ChangedText from './ChangedText';
 import { applyFields, decidedFields, planTransfer, type ConflictDecision, type PlannedField } from '../../lib/catalog/transfer';
 import { copyIntoCampaign, rowsOf, type LibraryRow } from '../../lib/catalog/copy';
 import { showToast } from '../../lib/ui/toast';
@@ -352,10 +353,12 @@ function TransferDialog({ name, onClose, dictionary, identity, sources, own, lib
 
   const values = (field: PlannedField) => (
     <dl className="realm-surface realm-list-rule realm-catalog__values">
-      {([[t.before, field.before], [t.after, field.after], [t.there, field.target]] as const).map(([label, value]) => (
+      {([[t.before, field.before, field.after], [t.after, field.after, field.before], [t.there, field.target, field.before]] as const).map(([label, value, against]) => (
         <div key={label}>
           <dt>{label}</dt>
-          <dd>{valueText(value, field.path) || dictionary.contentHistory.emptyValue}</dd>
+          <dd>
+            <ChangedText text={valueText(value, field.path)} against={valueText(against, field.path)} empty={dictionary.contentHistory.emptyValue} alike={label === t.before ? undefined : dictionary.contentHistory.onlyFormatting} />
+          </dd>
         </div>
       ))}
     </dl>

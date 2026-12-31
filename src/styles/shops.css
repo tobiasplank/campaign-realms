@@ -1,0 +1,275 @@
+/**
+ * Shops (redesign, plan documentation/20261230_plan_redesign_foundation.md):
+ * list, goods and cart beside each other, papers on the shelf, the bar with
+ * the cart on phones.
+ */
+
+/* The picture of a ware, or the sign of its kind */
+.realm-shop-item {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--realm-ink) 10%, transparent);
+  color: var(--realm-ink-soft);
+  font-size: 1.375rem;
+}
+
+.realm-shop-picture {
+  display: block;
+  overflow: hidden;
+}
+
+.realm-shop-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* What is known about a shop, in one line */
+.realm-shop-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.625rem;
+}
+
+/* Price above, what to do with it below */
+.realm-shop-end {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  align-items: flex-end;
+  text-align: end;
+}
+
+.realm-shop-price {
+  font-family: var(--realm-font-numeric);
+  font-variant-numeric: lining-nums;
+  font-size: 1.1875rem;
+  line-height: 1.3;
+  color: var(--realm-ink);
+}
+
+.realm-shop-sum {
+  font-family: var(--realm-font-numeric);
+  font-variant-numeric: lining-nums;
+  font-size: 1.6875rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.realm-shop-purse {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+}
+
+.realm-shop-stepper {
+  flex-shrink: 0;
+  gap: 0;
+}
+
+.realm-shop-stepper output {
+  min-width: 1.75rem;
+  font-size: 1.125rem;
+}
+
+.realm-shop-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+}
+
+/* Beside the scales nothing else is painted: there the painting runs out up to the edge of the page */
+@media (min-width: 800px) {
+  .realm-shop-head > .realm-picture-actions::before {
+    inset: -10rem -8rem -4.5rem -9rem;
+    mask:
+      linear-gradient(90deg, transparent, rgb(0 0 0 / 0.08) 1.5rem, rgb(0 0 0 / 0.5) 5rem, rgb(0 0 0 / 0.92) 8rem, #000 9rem),
+      linear-gradient(#000 calc(100% - 4.5rem), rgb(0 0 0 / 0.92) calc(100% - 4rem), rgb(0 0 0 / 0.5) calc(100% - 2.5rem), rgb(0 0 0 / 0.08) calc(100% - 0.75rem), transparent);
+    mask-composite: intersect;
+  }
+}
+
+.realm-shop-columns {
+  display: grid;
+  gap: 2rem;
+  align-items: start;
+}
+
+.realm-shop-columns[data-room="two"] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 19rem);
+}
+
+.realm-shop-columns[data-room="three"] {
+  grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) minmax(0, 22rem);
+}
+
+/* Names beside an open shop: the open one carries the golden stroke */
+.realm-shop-names button {
+  display: block;
+  width: 100%;
+  padding: 0.75rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.realm-shop-names__name {
+  display: inline-block;
+  padding-bottom: 0.25rem;
+  color: var(--realm-ink);
+  overflow-wrap: anywhere;
+}
+
+.realm-shop-names button:hover .realm-shop-names__name {
+  color: var(--realm-action);
+}
+
+.realm-shop-names__name.realm-chosen {
+  padding-bottom: 0.625rem;
+  font-weight: 700;
+}
+
+/* Papers as large as they are read from outside */
+.realm-shop-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 1.5rem 1.25rem;
+}
+
+.realm-shop-shelf > li {
+  min-width: 0;
+}
+
+.realm-shop-shelf__paper {
+  display: grid;
+  height: 7.5rem;
+  margin-bottom: 0.75rem;
+  place-items: end start;
+}
+
+/* Papers are drawn small for lines (documents.css); here they are what is for sale */
+.realm-shop-shelf__paper > * {
+  zoom: 1.8;
+}
+
+/* Kinds of paper to choose from: the chosen one carries the golden stroke */
+.realm-shop-kinds-of-paper {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: 0.75rem 0.5rem;
+}
+
+.realm-shop-kinds-of-paper > button {
+  display: grid;
+  gap: 0.375rem;
+  justify-items: center;
+  padding: 0.5rem 0.25rem;
+  color: var(--realm-ink);
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.realm-shop-kinds-of-paper > button:hover {
+  color: var(--realm-action);
+}
+
+.realm-shop-kinds-of-paper > button > :first-child {
+  display: grid;
+  min-height: 4rem;
+  place-items: center;
+  zoom: 1.3;
+}
+
+.realm-shop-kinds-of-paper > button > :last-child {
+  padding-bottom: 0.625rem;
+}
+
+.realm-shop-kinds-of-paper .realm-chosen {
+  font-weight: 700;
+}
+
+/* Every coin changes when something is paid, so none is marked as the chosen one (shares.late.css) */
+.realm-shop-coins .realm-coin-stack[data-change]::after {
+  content: none;
+}
+
+/* Phones: the cart at hand however long the list is, on dense ground */
+.realm-shop-bar {
+  /* Above the strip of what runs (campaign-head.css) */
+  --realm-bar-rest: calc(0.5rem + var(--realm-live-inset, 0px));
+
+  position: sticky;
+  z-index: 20;
+  bottom: var(--realm-bar-rest);
+  display: flex;
+  padding-block: 0.25rem;
+  isolation: isolate;
+}
+
+.realm-shop-bar::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -0.75rem -1rem calc(-1 * var(--realm-bar-rest));
+  background: linear-gradient(transparent, var(--realm-ground) 0.75rem);
+}
+
+.realm-shop-bar > .realm-btn {
+  flex: 1;
+}
+
+/* Phones: the actions stand beside the way back, so the title has the whole width */
+@media (max-width: 639.98px) {
+  .realm-shop-head {
+    position: relative;
+    hyphens: auto;
+  }
+
+  .realm-shop-head > .realm-picture-actions {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+}
+
+/* What is rarely done: a sign, words and an arrow or a switch */
+.realm-shop-more > span,
+.realm-shop-more > li > * {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.75rem;
+  text-align: start;
+}
+
+.realm-shop-more > li > :is(a, button) {
+  cursor: pointer;
+}
+
+/* Two kinds beside each other on phones too, as far as their words fit */
+@media (min-width: 360px) {
+  .realm-shop-kinds {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 0.75rem;
+  }
+}
+
+/* Narrowest phones: a price breaks after a coin and leaves the name its room */
+@media (max-width: 359.98px) {
+  .realm-shop-price {
+    max-width: 5.25rem;
+    font-size: 1.0625rem;
+    text-align: end;
+  }
+
+  .realm-shop-bar > .realm-btn {
+    padding-inline: 1rem;
+    font-size: 0.9375rem;
+  }
+}

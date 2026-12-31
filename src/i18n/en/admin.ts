@@ -152,7 +152,7 @@ export const texts = {
       rangeMb: "In MB, {min} to {max}",
       rangeCount: "{min} to {max}",
       rangeSeats: "Including the owner, {min} to {max}",
-      rangeReserve: "DM roles, counted separately, {min} to {max}",
+      rangeReserve: "DMs, counted separately, {min} to {max}",
       lowerNote: "Lowering a limit never deletes anything. Existing content stays; whoever is above the new limit can still read, change and delete, but not add more. Full campaigns keep their members but accept no one new.",
       saveBtn: "Save limits",
       groups: { account: "Per account", campaign: "Per campaign", both: "For both" },

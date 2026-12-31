@@ -1,19 +1,5 @@
 /* Shares of a distribution (XpShares.tsx, CoinShares.tsx, ItemRows.tsx, ReviewRows.tsx): bars, coin stacks and items that show a change while it is typed, and fields with their unit */
-/* What comes is green, what goes is red, always with its sign beside it. Hit points keep their own colors */
-.realm-progress--change,
-.realm-coin-stack[data-change],
-.realm-gain,
-.realm-loss,
-.realm-item-gone {
-  --realm-more: #8fcf78;
-  --realm-less: #ff7f6a;
-}
-
-:root[data-mode="light"] :is(.realm-progress--change, .realm-coin-stack[data-change], .realm-gain, .realm-loss, .realm-item-gone) {
-  --realm-more: #2b6626;
-  --realm-less: #a82616;
-}
-
+/* What comes is green, what goes is red (--realm-more, --realm-less in global.css), always with its sign beside it. Hit points keep their own colors */
 .realm-gain {
   color: var(--realm-more);
 }
@@ -39,7 +25,8 @@
   position: relative;
   border-radius: 0;
   background: var(--realm-lamp);
-  box-shadow: none;
+  /* A gap to the change behind it: the lamp of some themes is close to its green */
+  box-shadow: 2px 0 0 var(--realm-ground);
   transition: width 700ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 

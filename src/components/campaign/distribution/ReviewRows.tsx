@@ -111,7 +111,7 @@ export default function ReviewRows({ holders, pictures, book, labelOf, defaultCo
             <HolderFace holder={holder.key} picture={pictures.get(holder.key)} />
             <div className="min-w-0 flex-1 space-y-0.5 text-xs text-fg-secondary">
               <h3 className="realm-picture-rows__name">{holder.name}</h3>
-              {holder.short && <p className="font-semibold text-warning">{t.notEnoughFor}</p>}
+              {holder.short && <p className="font-semibold text-warning">{holder.key.startsWith('party:') ? t.notEnoughInChest : t.notEnoughFor}</p>}
               {holder.unread && <p className="text-warning">{t.unread.card}</p>}
               {changes.length === 0 && !holder.short && <p>{t.noChange}</p>}
               {changes.map((line, index) => (

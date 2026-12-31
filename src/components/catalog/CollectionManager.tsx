@@ -2,7 +2,7 @@
  * Own collections of the catalog: create, rename, delete. Collections hold
  * lineage ids and live in the encrypted index only.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import ActionMenu from '../base/ActionMenu';
 import Button from '../base/Button';
 import ConfirmDialog from '../base/ConfirmDialog';
@@ -18,10 +18,12 @@ interface CollectionManagerProps {
   dictionary: TranslationDictionary;
   index: CatalogIndex;
   changeIndex: (change: (value: CatalogIndex) => CatalogIndex) => void;
+  /** That the last change was not saved, and the way to try again */
+  notice?: ReactNode;
   onClose: () => void;
 }
 
-export default function CollectionManager({ dictionary, index, changeIndex, onClose }: CollectionManagerProps) {
+export default function CollectionManager({ dictionary, index, changeIndex, notice, onClose }: CollectionManagerProps) {
   const t = dictionary.catalog.collections;
   const [name, setName] = useState('');
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
@@ -31,6 +33,7 @@ export default function CollectionManager({ dictionary, index, changeIndex, onCl
   return (
     <>
       <Dialog open size="sm" title={editing ? t.rename : t.heading} description={dictionary.catalog.pageTitle} closeLabel={dictionary.ui.close} onClose={onClose}>
+        {notice && <div className="mb-5">{notice}</div>}
         {editing ? (
           <form
             className="space-y-5 pb-2"

@@ -45,7 +45,7 @@ export const texts: typeof english = {
     noRecoveryVault: "Kein Tresor für die Wörter. Für diese Schlüssel wurden nie Wörter angelegt. Nimm dein Tresor-Passwort.",
     backToUnlock: "Zurück zum Tresor-Passwort",
     unlockLater: "Später entsperren",
-    lockedText: "Deine Schlüssel sind gesperrt. Entsperre sie mit deinem Tresor-Passwort, um deine Charaktere und Kampagneninhalte zu lesen.",
+    lockedText: "Deine Schlüssel sind gesperrt. Entsperre sie mit deinem Tresor-Passwort, um deine Charaktere und die Inhalte deiner Kampagnen zu lesen.",
     lockedNewTab: "Dafür öffnet sich ein neuer Tab, damit deine Eingaben hier erhalten bleiben. Danach geht es auf dieser Seite von selbst weiter.",
     unlockedClose: "Deine Schlüssel sind entsperrt. Du kannst diesen Tab schließen, die andere Seite macht von selbst weiter.",
     notKept: "Dein Browser behält nichts. Deshalb würde jede Seite erneut fragen. Erlaube Websitedaten für diese Seite oder verlasse den privaten Modus und entsperre dann noch einmal.",

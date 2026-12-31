@@ -1,0 +1,4 @@
+{
+  "parts": { "players": "patch", "character-sheet": "patch", "maps": "patch", "content": "patch", "encounters": "patch", "codex": "patch" },
+  "summary": "Say that the chest doesn't hold enough when something is handed out from it, and use the last leftover names of areas no more"
+}

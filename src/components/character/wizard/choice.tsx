@@ -70,6 +70,8 @@ interface ChoiceRowProps {
   /** The character has it from elsewhere: a lock instead of the circle */
   locked?: boolean;
   picture?: ReactNode;
+  /** Begins with its circle also without a text or beside a picture, where the lists around it do */
+  circle?: boolean;
   /** Where the option comes from when that is not the normal case */
   origin?: string;
   /** Why it can't be chosen, or what has to happen first */
@@ -82,9 +84,9 @@ interface ChoiceRowProps {
   end?: ReactNode;
 }
 
-export function ChoiceRow({ role, title, text, more, checked, onSelect, disabled = false, locked = false, picture, origin, hint, hintTone, children, info, end }: ChoiceRowProps) {
+export function ChoiceRow({ role, title, text, more, checked, onSelect, disabled = false, locked = false, picture, circle = false, origin, hint, hintTone, children, info, end }: ChoiceRowProps) {
   // Without a picture a single choice begins with its circle, as everywhere
-  const leads = role === 'radio' && !picture && Boolean(text || children);
+  const leads = role === 'radio' && (circle || (!picture && Boolean(text || children)));
   const mark = locked ? (
     <Icon name="lock" className="realm-choice-row__lock" />
   ) : (

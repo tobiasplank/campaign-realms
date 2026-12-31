@@ -20,16 +20,25 @@ const FORBIDDEN: { term: RegExp; use: string }[] = [
   { term: /begegnung/i, use: 'Encounter' },
   { term: /sitzung/i, use: 'Session' },
   { term: /hausrege/i, use: 'Homebrew' },
+  { term: /kampagneninhalt|inhaltsbereich/i, use: 'Inhalte / eigene Inhalte' },
+  { term: /DM-Rollen/, use: 'DMs' },
+  { term: /spielende[ns]?\b(?! person)/i, use: 'Spieler' },
+  { term: /kodex|\bcodex/i, use: 'Wiki' },
+  { term: /spieler (?:&|und) charaktere/i, use: 'Charaktere' },
+  { term: /weltregister|registereintr/i, use: 'Welt' },
+  { term: /abenteu(?:r?er)gruppe/i, use: 'Gruppe' },
+  { term: /gruppenlager/i, use: 'Truhe' },
+  { term: /feedback/i, use: 'Rückmeldung' },
 ];
 
-/** Login sessions are not game sessions */
-const ALLOWED = new Set(['auth.errors.sessionExpired']);
+/** Login sessions are not game sessions; what members agreed to keeps its words */
+const ALLOWED = (path: string) => path === 'auth.errors.sessionExpired' || path.startsWith('assistant.');
 
 describe('German glossary', () => {
   const all = strings(de);
 
   it.each(FORBIDDEN)('uses no old term $term (use $use)', ({ term }) => {
-    const found = all.filter((entry) => term.test(entry.text) && !ALLOWED.has(entry.path)).map((entry) => `${entry.path}: ${entry.text}`);
+    const found = all.filter((entry) => term.test(entry.text) && !ALLOWED(entry.path)).map((entry) => `${entry.path}: ${entry.text}`);
     expect(found).toEqual([]);
   });
 

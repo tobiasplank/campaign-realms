@@ -11,7 +11,7 @@ export const texts = {
       unnamed: "Unknown",
       leftOutOne: "1 character whose name can't be read is not included.",
       leftOut: "{count} characters whose names can't be read are not included.",
-      nobody: "There is no party and no character yet for whom you could uncover something. Create a party under Players and characters.",
+      nobody: "There is no party and no character yet for whom you could uncover something. Create a party under \"Characters\".",
       saving: "Saving...",
       saved: "Saved",
       notSaved: "Not saved",

@@ -332,10 +332,7 @@ export default function CampaignSettings({ lang, campaignId, userId, publicId, c
       <div ref={top} className="realm-setup-page">
         <header className="realm-module-header realm-on-picture">
           <div className="min-w-0 max-w-2xl space-y-2">
-            <h1 className="realm-module-header__title">{wide ? t.settingsTitle : (view?.title ?? labelOf(current))}</h1>
-            {wide || !backTo ? (
-              <p className="text-fg">{initial.title}</p>
-            ) : view ? (
+            {wide || !backTo ? null : view ? (
               <button type="button" className="realm-setup-back" onClick={() => window.history.back()}>
                 <Icon name="arrow-left" />
                 {view.back}
@@ -346,6 +343,8 @@ export default function CampaignSettings({ lang, campaignId, userId, publicId, c
                 {backTo.label}
               </a>
             )}
+            <h1 className="realm-module-header__title">{wide ? t.settingsTitle : (view?.title ?? labelOf(current))}</h1>
+            {(wide || !backTo) && <p className="text-fg">{initial.title}</p>}
           </div>
           {wide && <div ref={setSlot} className="realm-setup-actions" />}
         </header>

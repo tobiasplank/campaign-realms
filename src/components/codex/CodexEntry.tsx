@@ -11,7 +11,7 @@ import { useConfirmation } from '../base/ConfirmBar';
 import EmptyArt from '../base/EmptyArt';
 import Icon from '../base/Icon';
 import PictureRow from '../base/PictureRow';
-import { useAtLeast } from '../base/useSplit';
+import { useWide } from '../../lib/ui/useWide';
 import { formatMessage } from '../../lib/ui/format';
 import { shortDay } from '../../lib/ui/dayDividers';
 import { docHeadings } from '../../lib/wiki/doc';
@@ -73,7 +73,7 @@ function Others({ title, rows, list }: { title: string; rows: readonly Other[]; 
 export default function CodexEntry({ isDm, item, openHref, onBack, secretView, moved = 0, comments, origin, onRemoveAi, actions, ...list }: CodexEntryProps) {
   const { t, lang, graph, navigate, view } = list;
   const e = t.entry;
-  const beside = useAtLeast('80rem');
+  const beside = useWide('80rem');
   const confirmation = useConfirmation(e.cancel);
   if (!item)
     return (
