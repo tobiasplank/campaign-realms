@@ -1,0 +1,7 @@
+{
+  "parts": {
+    "inventory": "patch",
+    "players": "patch"
+  },
+  "summary": "Say that containers change hands empty with their contents beside them, and keep every action in the head of an NPC without values on phones."
+}

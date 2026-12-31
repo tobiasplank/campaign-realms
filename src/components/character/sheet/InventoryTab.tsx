@@ -60,7 +60,7 @@ import { cardKind, cardRarity } from '../../../lib/items/cards';
 import { weaponAttacks } from '../../../lib/play/attacks';
 import { equip, unequip, assumedEquipped, bothHands, consumeOf, curesOf, dosesOf, EQUIPMENT_SLOTS, handednessOf, healingOf, isConsumable, refuel, setFuel, wornFromLines, type DraggedLine, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
 import { slotFor } from '../../../lib/play/slotFor';
-import { assignPack, containersOf, contentsOf, isContainer, moveToPack, packedCount, packsNow, packWeight, renamePack, unpackItem, type Packs } from '../../../lib/play/packs';
+import { arrivesLoose, assignPack, containersOf, contentsOf, isContainer, moveToPack, packedCount, packsNow, packWeight, renamePack, unpackItem, type Packs } from '../../../lib/play/packs';
 import { readDragged, useOfferToPortrait } from '../../play/itemDrag';
 import PacksPanel, { packName } from './PacksPanel';
 import NeedsBars from './NeedsBars';
@@ -245,6 +245,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     ),
     categoryOf,
     contentsOf: (entry, count) => ('ref' in entry ? contentsOf(packs, containers, entry, count) : []),
+    arrivesLoose: ({ items: given }) => arrivesLoose(given, itemOf),
     lineText,
   };
   const savePacks = (next: Packs) => equipment?.onPacks(packsNow(next, containers, heldOfLine));
@@ -744,7 +745,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           <CurrencyMenu choice={currency} labels={dictionary.currencies} />
           <ChosenCoins choice={currency} book={book} labels={dictionary.currencies} lang={lang} />
           {exchanging && ledger && <ExchangeDialog purse={currency.shown} book={book} dictionary={dictionary} lang={lang} onExchange={ledger.exchange} onClose={() => setExchanging(false)} />}
-          {ledger && canTrade && <TradeList ledger={guardedLedger ?? ledger} lineText={lineText} dictionary={dictionary} inline onOpen={(tradeId) => setTrading({ tradeId })} />}
+          {ledger && canTrade && <TradeList ledger={guardedLedger ?? ledger} goods={tradeGoods} dictionary={dictionary} inline onOpen={(tradeId) => setTrading({ tradeId })} />}
         </section>
       )}
       {equipment && (

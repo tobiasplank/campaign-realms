@@ -87,11 +87,20 @@ body:has([data-head-picture]) .realm-wizard-head__picture .realm-art {
   mask: var(--realm-picture-edge);
 }
 
+/* The ground behind the search has the field's own brushed edge, so nothing shines around it */
 .realm-wizard-head__search {
-  --realm-wizard-ground: color-mix(in srgb, var(--realm-ground) 88%, transparent);
+  position: relative;
+  isolation: isolate;
+}
 
-  background: var(--realm-wizard-ground);
-  box-shadow: 0 0 0.5rem 0.25rem var(--realm-wizard-ground);
+.realm-wizard-head__search::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 1px;
+  background: color-mix(in srgb, var(--realm-ground) 88%, transparent);
+  mask: var(--realm-picture-edge);
+  pointer-events: none;
 }
 
 .realm-wizard-head__search input::placeholder {

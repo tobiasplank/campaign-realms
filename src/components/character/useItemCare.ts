@@ -52,6 +52,8 @@ export interface ItemCare {
   spells: readonly RepairSpell[];
   /** Carried rules item lines with their stage (Mending's item choice) */
   lines: readonly { ref: string; condition: string; quantity: number }[];
+  /** Where the entries of the lines stand, for their pictures */
+  content: RulesContent;
 }
 
 export const ItemCareContext = createContext<ItemCare | null>(null);
@@ -272,5 +274,5 @@ export function useItemCare({ sheet, content, ledger, state, update, taken, roll
     const uses = durability(ref, condition);
     return ['worn', 'unusable'].includes(conditionLevel(stages, condition)?.kind ?? '') || (uses !== null && uses.stageLeft < uses.stageTotal) || optionsFor(ref, condition).length > 0;
   };
-  return { stages, weaponUsed, optionsFor, needsRepair, spellBlocked: blocked, spells: ownSpells, repair, byRequest: !automatic, durability, lines };
+  return { stages, weaponUsed, optionsFor, needsRepair, spellBlocked: blocked, spells: ownSpells, repair, byRequest: !automatic, durability, lines, content };
 }

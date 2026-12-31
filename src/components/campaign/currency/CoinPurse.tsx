@@ -30,14 +30,14 @@ export default function CoinPurse({ purse, book, labels: t, lang }: CoinPursePro
         const currency = group[0]?.currency;
         return (
           <div key={currencyId} className="space-y-1">
-            {grouped && <p className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{currency ? currencyName(currency, t) : t.unknownCoin}</p>}
+            {grouped && <p className="text-2xs text-fg-secondary">{currency ? currencyName(currency, t) : t.unknownCoin}</p>}
             <ul className="flex flex-wrap gap-x-4 gap-y-1">
               {group.map((line) => {
                 const name = line.currency && line.coin ? coinName(line.currency, line.coin, t) : t.unknownCoin;
                 return (
                   <li key={line.key} className="flex items-center gap-1.5 text-sm text-fg" title={name}>
                     {line.coin ? <CoinIcon icon={line.coin.icon} /> : null}
-                    <span className="font-mono">{line.count.toLocaleString(lang)}</span>
+                    <span className="realm-num">{line.count.toLocaleString(lang)}</span>
                     <span className="text-fg-secondary">{line.currency && line.coin ? coinAbbr(line.currency, line.coin, t) : t.unknownCoin}</span>
                     <span className="sr-only">{name}</span>
                   </li>

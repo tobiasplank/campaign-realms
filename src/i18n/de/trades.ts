@@ -57,6 +57,8 @@ export const texts: typeof english = {
     less: "Ein {item} weniger",
     more: "Ein {item} mehr",
     withContents: "Samt Inhalt weitergeben",
+    contentsLoose: "{items}. Der Inhalt kommt lose an, der Behälter leer.",
+    arriveLoose: "Behälter kommen leer an, alles andere liegt lose dabei.",
     showAll: "Alle {count} anzeigen",
     showFewer: "Weniger anzeigen",
     tableTitle: "Tausch mit {name}",

@@ -3,7 +3,7 @@
  * left while the tabs beside it scroll; where there is no room for both it
  * lies above them, on phones with the portrait as its background. There the
  * first tab shows the whole head and the others a short one: name, hit
- * points and Armor Class (`SheetBrief`). Styles in sheet.css.
+ * points and Armor Class (`SheetBrief`), unless `whole`. Styles in sheet.css.
  */
 import type { ReactNode } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -31,9 +31,9 @@ export function BriefValues({ brief, dictionary }: { brief: SheetBrief; dictiona
   );
 }
 
-export default function SheetLayout({ head, down = false, children }: { head: ReactNode; /** At 0 hit points the portrait loses its color */ down?: boolean; children: ReactNode }) {
+export default function SheetLayout({ head, down = false, whole = false, children }: { head: ReactNode; /** At 0 hit points the portrait loses its color */ down?: boolean; /** Every tab shows the whole head: a sheet without values has no first tab that would */ whole?: boolean; children: ReactNode }) {
   return (
-    <div className="realm-sheet" data-down={down || undefined}>
+    <div className="realm-sheet" data-down={down || undefined} data-whole={whole || undefined}>
       <div className="realm-sheet__grid">
         {head}
         <div className="min-w-0 space-y-6">{children}</div>

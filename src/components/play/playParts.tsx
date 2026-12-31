@@ -1,10 +1,10 @@
 /**
  * Small play controls that the sheet, companions, NPCs, fights and maps share:
- * use pips, hit point pills, class resources and the switch
+ * use pips, class resources and the switch
  * for advantage. The panel in the head of a sheet is PlayPanel.tsx.
  */
 import InfoDot from '../character/sheet/InfoDot';
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
 import NumberStepper from '../base/NumberStepper';
@@ -15,7 +15,6 @@ import '../../i18n/parts/vocabulary';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/sheetInfo';
 import {
-  PLAY_LIMITS,
   setSpentUses,
   spentHitDice,
   spentUses,
@@ -88,184 +87,12 @@ export function Uses({
   );
 }
 
-/** Editing of a hit point pill: the value turns into a number field with steppers */
-export interface PillEdit {
-  /** `base` is the value when editing started (temporary hit points compare with it) */
-  onChange: (value: number, base: { value: number; max: number }) => void;
-  disabled: boolean;
-  /** Highest value the field accepts */
-  limit: number;
-  upLabel: string;
-  downLabel: string;
-}
-
-/**
- * Hit points as a compact pill with a ring that shrinks clockwise and
- * blends from the accent to the danger color as `ratio` drops (CSS
- * `.realm-hp-ring`). With `edit` a click on the pill edits the value, which
- * applies while typing.
- */
-export function HitPointPill({
-  label,
-  loss,
-  shade,
-  value,
-  max,
-  empty = false,
-  edit,
-  temp = false,
-  ringMax,
-}: {
-  label: string;
-  loss: number;
-  shade: number;
-  value: number;
-  /** Shown as " / max"; null hides it (temporary hit points) */
-  max: number | null;
-  empty?: boolean;
-  edit?: PillEdit;
-  /** Temporary hit points: fades to grey instead of the danger color */
-  temp?: boolean;
-  /** 100% of the ring when it isn't `max` (temporary hit points); handed to `edit` as `base.max` */
-  ringMax?: number;
-}) {
-  const baseMax = ringMax ?? max ?? 0;
-  const [text, setText] = useState<string | null>(null);
-  const [base, setBase] = useState({ value, max: baseMax });
-  const editing = text !== null;
-  const ring = ['realm-hp-ring', temp && 'realm-hp-ring--temp', empty && 'realm-hp-ring--empty', edit && 'realm-hp-ring--input', editing && 'realm-hp-ring--editing'].filter(Boolean).join(' ');
-  const total = max !== null && <span className="text-sm text-fg-muted font-normal"> / {max}</span>;
-
-  if (!edit) {
-    return (
-      <div className={ring} style={ringStyle(loss, shade)}>
-        <span className="realm-hp-ring__face flex flex-col justify-center px-4 min-w-28">
-          <span className="block text-2xs text-fg-muted">{label}</span>
-          <span className="block font-mono text-2xl font-bold leading-tight" aria-live="polite">
-            <span className="realm-hp-ring__value">{value}</span>
-            {total}
-          </span>
-        </span>
-      </div>
-    );
-  }
-
-  const step = (delta: number) => {
-    const next = Math.min(edit.limit, Math.max(0, value + delta));
-    setText(String(next));
-    edit.onChange(next, base);
-  };
-  return (
-    // eslint-disable-next-line jsx-a11y-x/label-has-associated-control -- the label wraps the input and names it with the text span
-    <label className={ring} style={ringStyle(loss, shade)}>
-      <span className="realm-hp-ring__face flex flex-col justify-center px-4 min-w-28">
-        <span className="block text-2xs text-fg-muted">{label}</span>
-        <span className="realm-hp-ring__field font-mono text-2xl font-bold leading-tight">
-          <input
-            type="text"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            maxLength={4}
-            disabled={edit.disabled}
-            className="realm-hp-ring__input realm-hp-ring__value"
-            // At rest as wide as its digits, so " / max" follows directly
-            style={editing ? undefined : { width: `${Math.max(String(value).length, 1)}ch` }}
-            value={text ?? String(value)}
-            onFocus={(event) => {
-              setBase({ value, max: baseMax });
-              setText(String(value));
-              event.target.select();
-            }}
-            onChange={(event) => {
-              const next = event.target.value.replace(/[^0-9]/g, '');
-              setText(next);
-              if (next !== '') edit.onChange(Math.min(edit.limit, Number(next)), base);
-            }}
-            onBlur={() => setText(null)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur();
-              else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-                event.preventDefault();
-                step(event.key === 'ArrowUp' ? 1 : -1);
-              }
-            }}
-          />
-          {editing ? (
-            <span className="realm-hp-ring__steps">
-              {/* mousedown keeps the focus in the field */}
-              <button type="button" tabIndex={-1} aria-label={edit.upLabel} onMouseDown={(event) => event.preventDefault()} onClick={() => step(1)}>
-                <Icon name="chevron-up" />
-              </button>
-              <button type="button" tabIndex={-1} aria-label={edit.downLabel} onMouseDown={(event) => event.preventDefault()} onClick={() => step(-1)}>
-                <Icon name="chevron-down" />
-              </button>
-            </span>
-          ) : (
-            total
-          )}
-        </span>
-      </span>
-    </label>
-  );
-}
-
-/** Ring variables: lost share of the ring and color blend, as 0..1 */
-export function ringStyle(loss: number, shade: number): CSSProperties {
-  const percent = (value: number) => `${Math.round(Math.min(1, Math.max(0, value)) * 1000) / 10}%`;
-  return { '--realm-hp-loss': percent(loss), '--realm-hp-shade': percent(shade) } as CSSProperties;
-}
-
-/**
- * Temporary hit points: the editable pill. The ring is the share of the
- * highest value since they last ran out. The color only fades from the
- * accent to grey, never to the danger color: temporary hit points often
- * stay low for a long time.
- */
-export function TempHitPointPill({
-  label,
-  value,
-  max,
-  onChange,
-  disabled,
-  t,
-}: {
-  label: string;
-  value: number;
-  max: number;
-  /** `base` is the value when editing started */
-  onChange: (value: number, base: { tempHp: number; tempMax: number }) => void;
-  disabled: boolean;
-  t: PlayLabels;
-}) {
-  const loss = max > 0 ? 1 - value / max : 1;
-  return (
-    <HitPointPill
-      temp
-      label={label}
-      loss={loss}
-      shade={loss}
-      value={value}
-      max={null}
-      ringMax={max}
-      empty={value === 0}
-      edit={{
-        onChange: (next, base) => onChange(next, { tempHp: base.value, tempMax: base.max }),
-        disabled,
-        limit: PLAY_LIMITS.hitPoints,
-        upLabel: t.tempUp,
-        downLabel: t.tempDown,
-      }}
-    />
-  );
-}
-
 export function rechargeLabel(recharge: CounterRecharge, t: PlayLabels): string {
   if (recharge === 'short') return t.rechargeShort;
   if (recharge === 'short-one') return t.rechargeShortOne;
   if (recharge === 'long') return t.rechargeLong;
   return t.rechargeNone;
 }
-
 
 /** Class uses with their recharge, as pips (Actions tab of the sheet) */
 export function ClassResources({

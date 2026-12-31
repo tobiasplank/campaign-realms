@@ -2,7 +2,8 @@
  * What is still open while a character is built (plan
  * 20261215_plan_session_one_feedback.md, S5): the open tasks as rows, each
  * opens its step and flashes the field. It stands beside the steps on wide
- * screens; narrow ones count the open steps in the wizard's bar. The tasks
+ * screens; narrow ones count them in the wizard's bar, the summary lists
+ * them with what is wrong. The tasks
  * come from `wizardChecklist` (src/lib/characters/wizardChecklist.ts).
  */
 import Icon from '../../base/Icon';
@@ -35,30 +36,46 @@ export function taskText({ task }: WizardTask, labels: RulesLabels, dictionary: 
   return dictionary.characterWizard.checklist.tasks[task.kind];
 }
 
+/** What is left to do, in step order; the same words for the same step stand once, wherever they are listed or counted */
+export function leftTasks(items: readonly WizardTask[], labels: RulesLabels, dictionary: TranslationDictionary): WizardTask[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const key = `${item.step}|${item.state}|${taskText(item, labels, dictionary)}`;
+    if (item.state === 'done' || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export default function OpenTasks({ items, stepLabels, labels, dictionary, goTo }: ChecklistProps) {
   const t = dictionary.characterWizard.checklist;
-  // The same words for the same step stand once
-  const rows = [...new Map(items.filter(({ state }) => state !== 'done').map((item) => [`${item.step}|${item.state}|${taskText(item, labels, dictionary)}`, item])).values()];
+  const left = leftTasks(items, labels, dictionary);
+  const open = left.filter(({ state }) => state === 'open');
+  const hints = left.filter(({ state }) => state === 'warning');
+  const list = (rows: readonly WizardTask[]) => (
+    <ul className="realm-list-rule">
+      {rows.map((item) => (
+        <li key={item.id}>
+          <button type="button" className="realm-choice-fold" onClick={() => openTask(item, goTo)}>
+            <span className="min-w-0 flex-1 py-1.5 leading-tight hyphens-auto break-words">
+              {taskText(item, labels, dictionary)}
+              <span className="block text-2xs text-fg-secondary">{stepLabels.get(item.step) ?? item.step}</span>
+            </span>
+            <Icon name="chevron-right" className="shrink-0 text-fg-secondary" />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <section aria-label={t.title} className="space-y-1">
-      <h3 className="font-serif text-lg font-medium text-heading">{rows.some(({ state }) => state === 'open') ? t.title : t.allDone}</h3>
-      {rows.length > 0 && (
-        <ul className="realm-list-rule">
-          {rows.map((item) => (
-            <li key={item.id}>
-              <button type="button" className="realm-choice-fold" onClick={() => openTask(item, goTo)}>
-                <span className="min-w-0 flex-1 py-1.5 leading-tight hyphens-auto break-words">
-                  {taskText(item, labels, dictionary)}
-                  <span className="block text-2xs text-fg-secondary">
-                    {stepLabels.get(item.step) ?? item.step}
-                    {item.state === 'warning' && `, ${t.states.warning}`}
-                  </span>
-                </span>
-                <Icon name="chevron-right" className="shrink-0 text-fg-secondary" />
-              </button>
-            </li>
-          ))}
-        </ul>
+      <h3 className="font-serif text-lg font-medium text-heading">{open.length > 0 ? t.title : t.allDone}</h3>
+      {open.length > 0 && list(open)}
+      {hints.length > 0 && (
+        <>
+          <h3 className="pt-3 font-serif text-lg font-medium text-heading">{dictionary.characterWizard.summaryStep.warningsTitle}</h3>
+          {list(hints)}
+        </>
       )}
     </section>
   );

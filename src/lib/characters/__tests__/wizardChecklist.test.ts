@@ -55,6 +55,16 @@ describe('the character wizard checklist (S5)', () => {
     expect(items.filter((item) => item.task.kind === 'issue' && item.task.issue.path.startsWith('class.skills'))).toEqual([]);
   });
 
+  it('says what is wrong with something chosen, and nothing where the choice is only missing', () => {
+    const build = fighterBuild();
+    const picks = [...(build.choices['class.skills'] ?? [])];
+    const wrong = checklistOf({ ...build, choices: { ...build.choices, 'class.skills': [...picks.slice(0, -1), 'athletics'] } }).items;
+    expect(wrong.find((item) => item.id === 'slot:class.skills')).toMatchObject({ state: 'open', issue: { path: expect.stringMatching(/^class\.skills/) } });
+    const missing = checklistOf({ ...build, choices: { ...build.choices, 'class.skills': [] } }).items.find((item) => item.id === 'slot:class.skills');
+    expect(missing).toMatchObject({ state: 'open' });
+    expect(missing?.issue).toBeUndefined();
+  });
+
   it('links to the step and the single choice, and reads only such an anchor back', () => {
     const { resolved } = checklistOf(fighterBuild());
     const skills = { severity: 'error', code: 'choice.duplicate', path: 'class.skills' } as const;

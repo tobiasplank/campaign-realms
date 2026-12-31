@@ -172,7 +172,7 @@ export default function ActionsTab({ sheet, content, labels, dictionary, roller,
           <div className="space-y-4">
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
               <dt className="text-fg-muted">{info.use.left}</dt>
-              <dd className="font-mono font-semibold text-fg">{formatMessage(info.use.leftValue, { left: Math.max(0, detail.use.max - spentUses(play.state, detail.use.key)), max: detail.use.max })}</dd>
+              <dd className="realm-num font-semibold text-fg">{formatMessage(info.use.leftValue, { left: Math.max(0, detail.use.max - spentUses(play.state, detail.use.key)), max: detail.use.max })}</dd>
               <dt className="text-fg-muted">{info.use.recharge}</dt>
               <dd className="text-fg">{rechargeLabel(detail.use.recharge, dictionary.characters.play)}</dd>
             </dl>

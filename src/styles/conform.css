@@ -42,6 +42,11 @@
   padding: 0.5rem 0.75rem;
 }
 
+/* A portrait that is not there yet shows its symbol in the middle, here and in the head on phones */
+.realm-conform-face.realm-art {
+  display: flex;
+}
+
 .realm-conform__picture .realm-art {
   width: 4.5rem;
   aspect-ratio: 1;

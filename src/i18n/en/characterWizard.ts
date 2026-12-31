@@ -4,7 +4,6 @@ export const texts = {
     checklist: {
       title: "Still open",
       allDone: "Everything is chosen",
-      states: { done: "done", open: "open", warning: "check" },
       tasks: { class: "Class", background: "Background", species: "Species", method: "Ability score method", increases: "Ability score increase from the background", name: "Name" },
     },
     createTitle: "Create Character",
