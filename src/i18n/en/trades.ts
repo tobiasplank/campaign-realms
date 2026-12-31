@@ -12,7 +12,7 @@ export const texts = {
     stateYourTurn: "Your turn",
     stateTheirTurn: "Waiting for {name}",
     stateYouConfirmed: "You confirmed, waiting for {name}",
-    stateTheyConfirmed: "{name} confirmed, your turn",
+    stateTheyConfirmed: "Confirmed, your turn",
     chooseTarget: "With whom?",
     searchTarget: "Characters, NPCs and chests",
     targetCharacters: "Characters",

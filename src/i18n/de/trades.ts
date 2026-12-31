@@ -14,7 +14,7 @@ export const texts: typeof english = {
     stateYourTurn: "Du bist dran",
     stateTheirTurn: "Wartet auf {name}",
     stateYouConfirmed: "Du hast bestätigt, {name} ist dran",
-    stateTheyConfirmed: "{name} hat bestätigt, du bist dran",
+    stateTheyConfirmed: "Hat bestätigt, du bist dran",
     chooseTarget: "Mit wem?",
     searchTarget: "Charaktere, NPCs und Truhen",
     targetCharacters: "Charaktere",

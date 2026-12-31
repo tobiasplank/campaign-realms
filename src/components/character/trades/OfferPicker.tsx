@@ -31,7 +31,7 @@ const TradePapers = later(() => import('./TradePapers'), { spinner: true });
 
 /** Items shown before "Show all" */
 const VISIBLE = 6;
-/** From so many on a count is typed as well */
+/** From so many on a number of items is typed as well, as coins always are */
 const TYPED_FROM = 20;
 
 interface OfferPickerProps {
@@ -67,8 +67,8 @@ export default function OfferPicker({ source, value, onChange, goods, papers, di
     const next = withItemCount(value, item, count);
     onChange(along ? withContents(withContents(next, source.items, before, false), source.items, contentsOf(item, count), true) : next);
   };
-  const stepper = (name: string, count: number, max: number, change: (count: number) => void) => (
-    <NumberStepper value={count} min={0} max={max} typeable={max > TYPED_FROM} onChange={change} label={name} decreaseLabel={formatMessage(t.less, { item: name })} increaseLabel={formatMessage(t.more, { item: name })} />
+  const stepper = (name: string, count: number, max: number, change: (count: number) => void, typeable = max > TYPED_FROM) => (
+    <NumberStepper value={count} min={0} max={max} typeable={typeable} onChange={change} label={name} decreaseLabel={formatMessage(t.less, { item: name })} increaseLabel={formatMessage(t.more, { item: name })} />
   );
   const held = (count: number) => formatMessage(t.held, { count: count.toLocaleString(lang) });
 
@@ -80,7 +80,7 @@ export default function OfferPicker({ source, value, onChange, goods, papers, di
           <ul className="realm-surface realm-list-rule realm-picture-rows">
             {shownCoins.map(({ key, count, currency, coin }) => {
               const name = coinMetal(currency, coin, dictionary.currencies);
-              return <PictureRow key={key} picture={<CoinMark coin={coin} />} name={name} detail={held(count)} end={stepper(name, value.coins[key] ?? 0, count, (next) => onChange(withCoinCount(value, key, next, count)))} />;
+              return <PictureRow key={key} picture={<CoinMark coin={coin} />} name={name} detail={held(count)} end={stepper(name, value.coins[key] ?? 0, count, (next) => onChange(withCoinCount(value, key, next, count)), true)} />;
             })}
           </ul>
           {!moreCoins && shownCoins.length < coins.length && (

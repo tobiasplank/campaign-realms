@@ -125,6 +125,6 @@ function negotiationState(item: Negotiation, dictionary: TranslationDictionary):
   const t = dictionary.trades;
   const partner = { name: item.partnerName || t.unknownCharacter };
   if (item.myConfirmed && !item.theirConfirmed) return formatMessage(t.stateYouConfirmed, partner);
-  if (item.theirConfirmed && !item.myConfirmed) return formatMessage(t.stateTheyConfirmed, partner);
+  if (item.theirConfirmed && !item.myConfirmed) return t.stateTheyConfirmed;
   return item.waitingForMe ? t.stateYourTurn : formatMessage(t.stateTheirTurn, partner);
 }

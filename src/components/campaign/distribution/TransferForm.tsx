@@ -19,7 +19,7 @@ import { INVENTORY_LIMITS, itemKey, piecesOf, type Holdings, type ItemChange } f
 import { isTooLarge } from '../../../lib/campaign/inventoryStore';
 import { formatMessage } from '../../../lib/ui/format';
 import CoinMark from '../currency/CoinMark';
-import { coinName, purseLines } from '../currency/labels';
+import { coinMetal, purseLines } from '../currency/labels';
 import ItemPicture from './ItemPicture';
 import type { ItemTexts } from './itemTexts';
 
@@ -44,7 +44,7 @@ export default function TransferForm({ source, book, texts, targets, onSubmit, o
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const coins = purseLines(source.coins, book).map(({ key, count, currency, coin }) => ({ key, max: count, name: currency && coin ? coinName(currency, coin, dictionary.currencies) : dictionary.currencies.unknownCoin, picture: <CoinMark coin={coin} /> }));
+  const coins = purseLines(source.coins, book).map(({ key, count, currency, coin }) => ({ key, max: count, name: currency && coin ? coinMetal(currency, coin, dictionary.currencies) : dictionary.currencies.unknownCoin, picture: <CoinMark coin={coin} /> }));
   const items = source.items.map((item) => ({ key: itemKey(item), item, max: Math.min(item.quantity, INVENTORY_LIMITS.quantity), name: texts.labelOf(item), picture: <ItemPicture itemRef={'ref' in item ? item.ref : null} content={texts.content} /> }));
   // The chest may change while the form is open
   const chosen = ({ key, max }: { key: string; max: number }) => Math.min(counts[key] ?? 0, max);
