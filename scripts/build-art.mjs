@@ -34,6 +34,7 @@ const KINDS = {
   scene: { w: 3, h: 2, widths: [800, 1400, 2000, 2800, 3840], main: 1400 },
   banner: { w: 12, h: 5, widths: [640, 1200, 2000, 3840], main: 1200 },
   place: { w: 21, h: 9, widths: [640, 1200, 2000, 2880, 3840], main: 1200 },
+  stage: { w: 16, h: 9, widths: [640, 1200, 2000, 2880, 3840], main: 1200 },
   empty: { w: 4, h: 3, widths: [320, 640, 1280], main: 640 },
   square: { w: 1, h: 1, widths: [256, 512], main: 512 },
   event: { w: 16, h: 9, widths: [960, 1600, 2720], main: 1600 },

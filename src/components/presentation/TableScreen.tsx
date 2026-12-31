@@ -10,7 +10,8 @@ import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/identity';
 import '../../i18n/parts/presentation';
 import type { Identity } from '../../lib/crypto/identity';
-import type { StagePiece } from '../../lib/presentation/piece';
+import type { Shown } from '../../lib/presentation/piece';
+import EmptyStage from './EmptyStage';
 import StageView from './StageView';
 import { useTable } from './useTable';
 import { useViewers } from './useViewers';
@@ -20,7 +21,7 @@ const leave = () => {
   if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
 };
 
-export function FullTable({ piece, lang, onClose }: { piece: StagePiece | null; lang: Locale; onClose: () => void }) {
+export function FullTable({ piece, lang, onClose }: { piece: Shown | null; lang: Locale; onClose: () => void }) {
   const t = getTranslations(lang).presentation;
   const dialog = useRef<HTMLDialogElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -45,7 +46,7 @@ export function FullTable({ piece, lang, onClose }: { piece: StagePiece | null; 
   return (
     <dialog ref={dialog} aria-label={t.pill.label} onCancel={onClose}>
       <div ref={box} className="realm-table-screen">
-        {piece ? <StageView piece={piece} t={t} /> : <p>{t.line.nothing}</p>}
+        {piece ? <StageView piece={piece} lang={lang} full /> : <EmptyStage full title={t.empty.title}>{t.empty.playerText}</EmptyStage>}
         <button type="button" className="realm-table-screen__close" aria-label={t.leaveFullscreen} title={t.leaveFullscreen} onClick={onClose}>
           <Icon name="close" />
         </button>
@@ -75,8 +76,8 @@ function Screen({ campaignId, identity, lang }: Props & { identity: Identity }) 
   const { table, failed } = useTable(campaignId, identity, false);
   useViewers(campaignId);
   const piece = table?.stage?.shown;
-  if (piece) return <StageView piece={piece} t={t} />;
-  // An empty table stays dark; only what needs a hand is said
+  if (piece) return <StageView piece={piece} lang={lang} full />;
   if (failed || (table && !table.stage)) return <p>{failed ? t.loadFailed : t.locked}</p>;
-  return null;
+  // Dark until it is known what lies there
+  return table ? <EmptyStage full title={t.empty.title}>{t.empty.playerText}</EmptyStage> : null;
 }

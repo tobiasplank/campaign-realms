@@ -9,7 +9,7 @@ import { join, posix, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(import.meta.dirname, '../..');
-const AREAS = ['play', 'sheet', 'sheet-phone', 'spellbook.late', 'inventory.late', 'fight', 'fight.late', 'fight-field.late', 'lobby.late', 'encounter-plan.late', 'bottom-search', 'chase.late', 'campaign', 'party', 'dashboard', 'start', 'parchment', 'session-clock.late', 'rest.late', 'increase.late', 'writing', 'collab.late', 'releases', 'releases.late', 'catalog', 'assistant', 'factions', 'maps', 'maps.late', 'map-drawing.late', 'map-fog.late', 'campaign-setup', 'welcome', 'auth', 'new-password', 'legal', 'admin', 'settings', 'settings-look', 'world', 'world.late', 'world-tree.late', 'campaign-head', 'wizard', 'conform', 'level-up', 'level-up.late', 'table', 'table.late', 'words', 'library', 'shops'] as const;
+const AREAS = ['play', 'sheet', 'sheet-phone', 'spellbook.late', 'inventory.late', 'fight', 'fight.late', 'fight-field.late', 'lobby.late', 'encounter-plan.late', 'bottom-search', 'chase.late', 'campaign', 'party', 'dashboard', 'start', 'parchment', 'session-clock.late', 'rest.late', 'increase.late', 'writing', 'collab.late', 'releases', 'releases.late', 'catalog', 'assistant', 'factions', 'maps', 'maps.late', 'map-drawing.late', 'map-fog.late', 'campaign-setup', 'welcome', 'auth', 'new-password', 'legal', 'admin', 'settings', 'settings-look', 'world', 'world.late', 'world-tree.late', 'campaign-head', 'wizard', 'conform', 'level-up', 'level-up.late', 'table', 'present.late', 'words', 'library', 'shops'] as const;
 
 /** Shown only by components that bring the styles, so that a page doesn't carry them for a part that loads later */
 const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | readonly (typeof AREAS)[number][]; by: readonly string[]; /** Parts that stand only inside those of `by` */ inside?: readonly string[] }>> = {
@@ -60,7 +60,7 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   'components/maps/figures/FigureFace.tsx': { area: 'maps.late', by: ['components/maps/figures/PutOnMapDialog.tsx'], inside: ['components/maps/figures/FightBar.tsx', 'components/maps/figures/FigureLayer.tsx', 'components/maps/figures/FigurePanel.tsx', 'components/maps/figures/FigureWindow.tsx'] },
   'components/presentation/ParchmentPicture.tsx': {
     area: 'table',
-    by: ['components/presentation/PictureForm.tsx', 'components/presentation/PictureCard.tsx', 'components/presentation/AlbumStack.tsx', 'components/presentation/PictureList.tsx', 'components/presentation/ShownToday.tsx', 'components/presentation/StageView.tsx', 'components/presentation/TodayDialog.tsx'],
+    by: ['components/presentation/PictureForm.tsx', 'components/presentation/PictureCard.tsx', 'components/presentation/AlbumStack.tsx', 'components/presentation/RowPicture.tsx', 'components/presentation/ShownToday.tsx', 'components/presentation/StageView.tsx', 'components/presentation/TodayDialog.tsx'],
   },
   // Parts of the running pursuit, which loads its styles with itself
   'components/encounters/PursuitTrack.tsx': { area: 'chase.late', by: ['components/encounters/PursuitView.tsx'], inside: ['components/encounters/PursuitTurn.tsx'] },

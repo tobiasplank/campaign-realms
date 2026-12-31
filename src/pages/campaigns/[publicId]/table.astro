@@ -39,7 +39,7 @@ const title = t('campaignWorkspace.menu.areas.table');
         <p class="min-h-6 text-fg" data-head-line />
         <div slot="actions" class="realm-table-head" data-head-actions />
       </ModuleHeader>
-      <TableApp client:only="react" {...own} isDm={isDm} screenHref={`${campaignPath(publicId)}/table?view=screen`} picturesHref={`${campaignPath(publicId)}/pictures`} />
+      <TableApp client:only="react" {...own} isDm={isDm} screenHref={`${campaignPath(publicId)}/table?view=screen`} picturesHref={`${campaignPath(publicId)}/pictures`} areas={{ quests: modules.quests, documents: modules.handouts }} />
     </div>
   </CampaignAreaLayout>
 )}

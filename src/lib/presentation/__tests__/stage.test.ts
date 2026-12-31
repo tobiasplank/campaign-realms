@@ -93,8 +93,8 @@ describe('the queue', () => {
     for (const items of [[id(1), id(1)], ['x'], 'x']) expect(parseStageQueue({ v: 1, items })).toBeNull();
   });
 
-  it('moves a picture past those that are gone', () => {
-    expect(moved(queue, id(3), -1, (item) => item !== id(2)).items).toEqual([id(3), id(1)]);
+  it('moves a row past those that do not show, which keep their place', () => {
+    expect(moved(queue, id(3), -1, (item) => item !== id(2)).items).toEqual([id(3), id(2), id(1)]);
     expect(moved(queue, id(1), -1, all)).toBe(queue);
   });
 
@@ -133,7 +133,7 @@ describe('new words for a picture', () => {
   it('reach the table and today, and nothing else changes', () => {
     const stage = show(show(EMPTY_STAGE, piece(1), SESSION, NOW), piece(2, later(1)), SESSION, later(1));
     const changed = reworded(stage, id(2), 'The bridge');
-    expect(changed.shown?.line).toBe('The bridge');
+    expect(changed.shown).toMatchObject({ line: 'The bridge' });
     expect(changed.today.map((item) => item.line)).toEqual(stage.today.map((item) => (item.id === id(2) ? 'The bridge' : item.line)));
     expect(reworded(stage, id(2), undefined).shown).not.toHaveProperty('line');
     expect(reworded(stage, id(9), 'x')).toBe(stage);

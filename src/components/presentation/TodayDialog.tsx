@@ -36,7 +36,7 @@ export default function TodayDialog({ pieces, first, lang, onClose, dm }: Props)
   return (
     <Dialog open title={t.today} description={t.todayHint} size="wide" closeLabel={dictionary.ui.close} onClose={onClose}>
       <div className="space-y-4">
-        {piece && <StageView piece={piece} t={t} />}
+        {piece && <StageView piece={piece} lang={lang} />}
         {piece && dm && <Unshow {...dm} piece={piece} t={t} />}
         {pieces.length > 1 && (
           <ul className="flex flex-wrap justify-center gap-2">

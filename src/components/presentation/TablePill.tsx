@@ -12,7 +12,7 @@ import '../../i18n/parts/presentation';
 import { useCampaignKeys } from '../campaign/workspace/useCampaignKeys';
 import { fetchContentOutline } from '../../lib/campaignContent/client';
 import { loadIdentityState, type Identity } from '../../lib/crypto/identity';
-import type { StagePiece } from '../../lib/presentation/piece';
+import type { Shown } from '../../lib/presentation/piece';
 import { loadStage } from '../../lib/presentation/store';
 import { onIdentityUnlocked } from '../../lib/realtime/events';
 import { useRealtime } from '../../lib/realtime/useRealtime';
@@ -20,7 +20,7 @@ import '../../styles/campaign-head.css';
 
 const TABLES = ['campaign_content'] as const;
 const HIDDEN_KEY = 'realm:table-pill-hidden';
-const markOf = (piece: StagePiece) => `${piece.id}|${piece.at}`;
+const markOf = (piece: Shown) => `${piece.id}|${piece.at}`;
 
 interface Props {
   lang: Locale;
@@ -34,7 +34,7 @@ export default function TablePill({ lang, userId, campaignId, tableHref }: Props
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [used, setUsed] = useState(false);
   const { keys } = useCampaignKeys(campaignId, used ? identity : null);
-  const [shown, setShown] = useState<StagePiece | null>(null);
+  const [shown, setShown] = useState<Shown | null>(null);
   const [hidden, setHidden] = useState(() => window.sessionStorage.getItem(HIDDEN_KEY));
 
   useEffect(() => {
@@ -83,7 +83,7 @@ export default function TablePill({ lang, userId, campaignId, tableHref }: Props
   };
   const strip = (
     <aside className="realm-live" data-table aria-label={t.label}>
-      <a className="realm-live__link" href={tableHref} title={shown.line}>
+      <a className="realm-live__link" href={tableHref} title={shown.type === 'picture' ? shown.line : shown.writing?.title}>
         <Icon name="eye" className="shrink-0" />
         <span className="min-w-0 truncate">
           <span className="realm-live__long">{t.text}</span>

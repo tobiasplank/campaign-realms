@@ -601,6 +601,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   const remove = async (quest: OpenQuest) => {
     setBusy(true);
     try {
+      if (context) await (await import('../../lib/presentation/store')).takeOff({ campaignId: props.campaignId, keys: context.keys, identity }, quest.id);
       await deleteQuest(props.campaignId, quest);
       showToast(t.deleted);
       select(null);
