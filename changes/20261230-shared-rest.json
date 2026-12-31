@@ -11,5 +11,6 @@
   "minClient": true,
   "rollback": false,
   "rollbackReason": "Older releases can't read a calendar with a time of day and play states that remember a rest of the group",
-  "reason": "Only pass on that a rest waits"
+  "reason": "Only pass on that a rest waits",
+  "note": "20261231-rest-together"
 }

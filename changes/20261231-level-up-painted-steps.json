@@ -1,4 +1,5 @@
 {
   "parts": { "character-wizard": "minor" },
-  "summary": "Leveling up takes at most five painted steps with the values before and after, a rolling hit die and a celebration of the new level at the end"
+  "summary": "Leveling up takes at most five painted steps with the values before and after, a rolling hit die and a celebration of the new level at the end",
+  "note": "20261231-level-up-steps"
 }

@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "account",
+  "title": {
+    "en": "Stay signed in",
+    "de": "Angemeldet bleiben"
+  },
+  "points": [
+    {
+      "en": "Tick “Keep me signed in” when you sign in. Then you don't have to sign in on this device every time.",
+      "de": "Beim Anmelden kannst du „Angemeldet bleiben“ ankreuzen. Dann musst du dich auf diesem Gerät nicht jedes Mal neu anmelden."
+    },
+    {
+      "en": "Without the tick your sign-in ends soon after you close all pages of the app, on a phone after 24 hours without use.",
+      "de": "Ohne Häkchen endet die Anmeldung bald, nachdem du alle Seiten der App geschlossen hast, am Handy nach 24 Stunden ohne Nutzung."
+    },
+    {
+      "en": "On a device that is not yours, always sign out yourself at the end. “Sign out” is in the menu under your name.",
+      "de": "An einem fremden Gerät melde dich am Ende immer selbst ab. „Abmelden“ findest du im Menü unter deinem Namen."
+    },
+    {
+      "en": "When you sign in you now get a code by email if you don't use an authenticator app.",
+      "de": "Beim Anmelden bekommst du jetzt einen Code per Mail, wenn du keine Authenticator-App nutzt."
+    }
+  ],
+  "details": {
+    "en": "With “Keep me signed in” the sign-in ends only when you have not used the device for 30 days. Without the tick, the app signs you out on a computer when all its pages were closed for more than 5 minutes and you open it again. Some browsers forget the sign-in as soon as they close. At the latest it ends after 24 hours without use.\n\nThe code protects your account if someone knows your password. On your own device you can tick “Remember this device for 30 days”, then we don't ask for it there for that long. An authenticator app is safer than the code by email. You set it up in the settings.\n\nWhen you choose a new password, you see while typing what is still missing, and you can have a strong one suggested.",
+    "de": "Mit „Angemeldet bleiben“ endet die Anmeldung erst, wenn du das Gerät 30 Tage lang nicht benutzt hast. Ohne Häkchen meldet die App dich am Computer ab, wenn alle ihre Seiten länger als 5 Minuten geschlossen waren und du sie wieder öffnest. Manche Browser vergessen die Anmeldung schon beim Schließen. Spätestens endet sie nach 24 Stunden ohne Nutzung.\n\nDer Code schützt dein Konto, falls jemand dein Passwort kennt. Auf deinem eigenen Gerät kannst du „Dieses Gerät für 30 Tage merken“ ankreuzen, dann fragen wir dort so lange nicht danach. Eine Authenticator-App ist sicherer als der Code per Mail. Du richtest sie in den Einstellungen ein.\n\nWenn du ein neues Passwort wählst, siehst du beim Tippen, was noch fehlt, und kannst dir ein starkes vorschlagen lassen."
+  },
+  "image": {
+    "en": "/releases/20261231-stay-signed-in/stay-signed-in-en.webp",
+    "de": "/releases/20261231-stay-signed-in/stay-signed-in-de.webp"
+  },
+  "alt": {
+    "en": "The sign-in page with “Keep me signed in” ticked",
+    "de": "Die Anmeldeseite mit dem angekreuzten Feld „Angemeldet bleiben“"
+  }
+}

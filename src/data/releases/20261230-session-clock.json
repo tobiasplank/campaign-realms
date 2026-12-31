@@ -8,12 +8,12 @@
   },
   "points": [
     {
-      "en": "During a session everyone sees at the top how long you have been playing and what time it is, on the character sheet too.",
-      "de": "Während einer Session sehen alle oben in der Mitte, wie lange ihr schon spielt und wie spät es ist, auch auf dem Charakterbogen."
+      "en": "During a session you see at the top how much time is left. Without a planned end it says how long you have been playing.",
+      "de": "Während einer Session siehst du oben, wie viel Zeit noch bleibt. Ohne geplantes Ende steht dort, wie lange ihr schon spielt."
     },
     {
-      "en": "On a phone the clock can be folded away and opened again.",
-      "de": "Auf dem Handy lässt sich die Uhr ein- und ausklappen."
+      "en": "On the character sheet and on a computer you also see the time of day. Press the clock to fold it away and open it again.",
+      "de": "Auf dem Charakterbogen und am Computer steht auch die Uhrzeit dabei. Ein Druck auf die Uhr klappt sie ein und wieder aus."
     }
   ],
   "image": {
@@ -21,7 +21,7 @@
     "de": "/releases/20261230-session-clock/clock-de.webp"
   },
   "alt": {
-    "en": "The overview of a campaign with the clock of the session at the top: how long it has lasted, how much time is left and what time it is",
-    "de": "Die Übersicht einer Kampagne mit der Uhr der Session ganz oben: wie lange sie schon läuft, wie viel Zeit bleibt und wie spät es ist"
+    "en": "The overview of a campaign with the clock of the session at the top: what time it is and how much time is left",
+    "de": "Die Übersicht einer Kampagne mit der Uhr der Session ganz oben: wie spät es ist und wie viel Zeit noch bleibt"
   }
 }

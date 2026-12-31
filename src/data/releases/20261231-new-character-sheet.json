@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "character-sheet",
+  "title": {
+    "en": "The new character sheet",
+    "de": "Der neue Charakterbogen"
+  },
+  "points": [
+    {
+      "en": "Under “Actions” every weapon shows its damage, and you attack right from there.",
+      "de": "Unter „Aktionen“ steht neben jeder Waffe ihr Schaden, und du greifst direkt von dort an."
+    },
+    {
+      "en": "Under “Spells” you open a spell, choose how to cast it and roll at once.",
+      "de": "Unter „Zauber“ öffnest du einen Zauber, wählst, wie du ihn wirkst, und würfelst gleich."
+    },
+    {
+      "en": "When you enter damage or healing, you see the result before you apply it.",
+      "de": "Trägst du Schaden oder Heilung ein, siehst du das Ergebnis, bevor du es übernimmst."
+    },
+    {
+      "en": "Every roll shows large in a card, with its dice and your bonus.",
+      "de": "Jeder Wurf erscheint groß in einer Karte, mit seinen Würfeln und deinem Bonus."
+    }
+  ],
+  "details": {
+    "en": "The sheet has six tabs: Rolls, Actions, Spells, Inventory, Features and Companions. Who your character is now stands with the features.\n\nOn a computer, the portrait, hit points, rests and conditions always stay next to the tabs. Under “Rolls” you have the weapon in your hand, your favorite spells and your healing potions at hand.\n\nIn the card with the roll you can often roll once more right away. “Recent rolls” shows what you rolled before.\n\nYou prepare spells in a window of their own. You can still use a potion by dragging it onto your portrait.",
+    "de": "Der Bogen hat sechs Reiter: Würfe, Aktionen, Zauber, Inventar, Merkmale und Begleiter. Wer dein Charakter ist, steht jetzt mit bei den Merkmalen.\n\nPorträt, Trefferpunkte, Rasten und Zustände stehen am Computer immer neben den Reitern. Unter „Würfe“ liegen deine Waffe in der Hand, deine Lieblingszauber und deine Heiltränke gleich dabei.\n\nIn der Karte mit dem Wurf kannst du oft gleich noch einmal würfeln. „Letzte Würfe“ zeigt dir, was du davor gewürfelt hast.\n\nZauber bereitest du in einem eigenen Fenster vor. Einen Trank kannst du weiterhin benutzen, indem du ihn auf dein Porträt ziehst."
+  },
+  "image": {
+    "en": "/releases/20261231-new-character-sheet/sheet-en.webp",
+    "de": "/releases/20261231-new-character-sheet/sheet-de.webp"
+  },
+  "alt": {
+    "en": "A character sheet with an open spell, next to the actions on a phone",
+    "de": "Ein Charakterbogen mit einem geöffneten Zauber, daneben die Aktionen am Handy"
+  }
+}

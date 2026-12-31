@@ -1,0 +1,24 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "design",
+  "title": {
+    "en": "Search and connection",
+    "de": "Suche und Verbindung"
+  },
+  "points": [
+    {
+      "en": "If a search finds something only under another filter, we tell you. One button takes you to the hits.",
+      "de": "Findet eine Suche nur unter einem anderen Filter etwas, sagen wir es dir. Ein Knopf bringt dich zu den Treffern."
+    },
+    {
+      "en": "If the connection breaks, a campaign shows from when its state is. With “Now” you try again at once.",
+      "de": "Bricht die Verbindung ab, siehst du in der Kampagne, von wann der gezeigte Stand ist. Mit „Jetzt“ versuchst du es sofort noch einmal."
+    }
+  ],
+  "details": {
+    "en": "The hint in the search is there in the wiki, the world, the documents, past fights and your own content.\n\nWithout a connection we also keep trying by ourselves. What you have typed stays while the page is open.",
+    "de": "Den Hinweis zur Suche gibt es im Wiki, in der Welt, bei den Dokumenten, bei vergangenen Kämpfen und bei deinen eigenen Inhalten.\n\nOhne Verbindung versuchen wir es auch von selbst weiter. Was du getippt hast, bleibt da, solange die Seite offen ist."
+  },
+  "art": "place-library"
+}

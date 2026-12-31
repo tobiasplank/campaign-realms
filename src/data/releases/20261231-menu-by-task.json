@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "dashboard",
+  "title": {
+    "en": "A menu sorted by what you want to do",
+    "de": "Ein Menü, das nach Aufgaben geordnet ist"
+  },
+  "points": [
+    {
+      "en": "The menu of a campaign now has a few groups: “Play”, “Adventure”, “World” and “Party”, and “Manage” for DMs.",
+      "de": "Das Menü einer Kampagne hat jetzt wenige Gruppen: „Spielen“, „Abenteuer“, „Welt“ und „Gruppe“, für DMs auch „Leitung“."
+    },
+    {
+      "en": "On a phone there is a bar at the bottom. What you open often moves to the front.",
+      "de": "Am Handy steht unten eine Leiste. Was du oft öffnest, rückt dort nach vorne."
+    },
+    {
+      "en": "The overview of the campaign shows you what waits for you and what happened since your last visit.",
+      "de": "Die Übersicht der Kampagne zeigt dir, was auf dich wartet und was seit deinem letzten Besuch passiert ist."
+    }
+  ],
+  "details": {
+    "en": "Under “Play” you find encounters, the presentation and maps. Under “Adventure” there are quests, the journal, documents and shops, under “World” places, the wiki and the calendar, under “Party” characters, NPCs, members and the log. As a player, you have your character right in the menu.\n\nDMs find albums under “Play”, planning under “Adventure”, “Distribute” under “Party”, and content and settings under “Manage”.\n\nOn a phone, “Menu” at the bottom left opens all areas, and the chat is at the bottom right. Between them are four places for what you need most often. This is counted only in this browser. If the order should stay fixed, turn off “Often used first” in the settings under “Appearance”.",
+    "de": "Unter „Spielen“ stehen Encounters, Präsentation und Karten. Unter „Abenteuer“ findest du Quests, Journal, Dokumente und Läden, unter „Welt“ Orte, Wiki und Kalender, unter „Gruppe“ Charaktere, NPCs, Mitglieder und das Protokoll. Als Spieler hast du deinen Charakter direkt im Menü.\n\nDMs finden die Alben unter „Spielen“, die Planung unter „Abenteuer“, „Verteilen“ unter „Gruppe“ und Inhalte und Einstellungen unter „Leitung“.\n\nAm Handy öffnest du mit „Menü“ links unten alle Bereiche, rechts unten steht der Chat. Dazwischen liegen vier Plätze für das, was du am häufigsten brauchst. Das wird nur in diesem Browser gezählt. Wenn die Reihenfolge fest bleiben soll, schalte in den Einstellungen unter „Aussehen“ den Punkt „Oft Genutztes nach vorne“ aus."
+  },
+  "image": {
+    "en": "/releases/20261231-menu-by-task/menu-en.webp",
+    "de": "/releases/20261231-menu-by-task/menu-de.webp"
+  },
+  "alt": {
+    "en": "The menu of a campaign on a phone, next to the overview of the campaign on a computer",
+    "de": "Das Menü einer Kampagne auf dem Handy, daneben die Übersicht der Kampagne am Computer"
+  }
+}
