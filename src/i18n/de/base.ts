@@ -187,7 +187,7 @@ export const texts: typeof english = {
     title: "Benachrichtigungen",
     unreadLabel: "Benachrichtigungen, {count} ungelesen",
     unread: "Ungelesen",
-    markAllRead: "Alle als gelesen markieren",
+    markAllRead: "Alle gelesen",
     clearAll: "Alle entfernen",
     remove: "Benachrichtigung entfernen",
     cleared: "Benachrichtigungen entfernt.",
