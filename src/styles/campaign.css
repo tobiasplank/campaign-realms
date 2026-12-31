@@ -510,15 +510,27 @@ aside > .realm-facts > div {
   }
 }
 
-/* Phones: at hand however long the list is; what runs below it fades out */
+/* Phones and tablets: the main action of an area, in the same place on every page and away while someone reads on
+   (src/components/base/ModuleNew.tsx). It stands last in what scrolls; what runs below it fades out */
+[data-area-scroll]:has(> .realm-module-new) {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-area-scroll]:has(> .realm-module-new) > [data-area-width] {
+  flex: 1 0 auto;
+}
+
 .realm-module-new {
   position: sticky;
   z-index: 5;
   /* Above the strip of what runs right now (campaign-head.css) */
   bottom: var(--realm-live-inset, 0px);
+  flex-shrink: 0;
   padding: 1.75rem 0 0.5rem;
   background: linear-gradient(transparent, var(--realm-ground) 1.5rem);
   pointer-events: none;
+  transition: opacity 180ms, visibility 180ms;
 }
 
 .realm-module-new::after {
@@ -529,8 +541,43 @@ aside > .realm-facts > div {
   background: var(--realm-ground);
 }
 
+/* Neither tapped nor reached with Tab while it is away; whoever stands on it with the keyboard keeps it */
+.realm-module-new[data-away="true"]:not(:has(:focus-visible)) {
+  visibility: hidden;
+  opacity: 0;
+}
+
+/* No further than the bar reaches, or the page would grow by it */
+.realm-module-new[data-away="true"]:not(:has(:focus-visible)) > * {
+  transform: translateY(0.5rem);
+}
+
 .realm-module-new > * {
   pointer-events: auto;
+  transition: transform 180ms;
+}
+
+[data-area-scroll] > .realm-module-new {
+  padding-inline: 1.25rem;
+}
+
+[data-area-scroll] > .realm-module-new > * {
+  display: flex;
+  max-width: 30rem;
+  margin-inline: auto;
+}
+
+@media (min-width: 64rem) {
+  [data-area-scroll] > .realm-module-new {
+    display: none;
+  }
+}
+
+/* Nothing but that action in the head: narrower windows leave no gap for it */
+@media (max-width: 63.99rem) {
+  .realm-picture-actions:has(> [data-head-actions]:is(:empty, :has(> .max-lg\:hidden:only-child))) {
+    display: none;
+  }
 }
 
 /* A list and what is open of it side by side (world, journal); narrow: one or the other */

@@ -8,6 +8,7 @@ import Button from '../../base/Button';
 import Dialog from '../../base/Dialog';
 import Icon from '../../base/Icon';
 import UserAvatar from '../../base/UserAvatar';
+import ModuleNew from '../../base/ModuleNew';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/campaign';
 import '../../../i18n/parts/characters';
@@ -121,22 +122,17 @@ export default function CharacterOverview({ shared, sheets, cardsRead, without, 
     }
   };
 
-  const newParty = (className: string) => (
-    <div className={className}>
-      <Button variant="primary" icon="plus" className="max-lg:w-full" aria-haspopup="dialog" onClick={() => setCreating(true)}>
-        {dictionary.parties.create}
-      </Button>
-    </div>
+  const newParty = (
+    <Button variant="primary" className="w-full" aria-haspopup="dialog" onClick={() => setCreating(true)}>
+      {dictionary.parties.create}
+    </Button>
   );
-  const newCharacter = (className: string, variant: 'primary' | 'ghost') =>
-    newCharacterHref && (
-      <div className={className}>
-        <a className={`realm-btn realm-btn--${variant} realm-btn--md max-lg:w-full`} href={newCharacterHref}>
-          {variant === 'primary' && <Icon name="plus" />}
-          {dictionary.characters.review.create}
-        </a>
-      </div>
-    );
+  const newCharacter = newCharacterHref && (
+    <a className={`realm-btn realm-btn--${isDm ? 'ghost' : 'primary'} realm-btn--md max-lg:w-full`} href={newCharacterHref}>
+      {dictionary.characters.review.create}
+    </a>
+  );
+  const main = isDm ? newParty : newCharacter;
   const pcParties = parties.parties.filter((party) => party.cast === 'pc');
   const line = [counted(records.length, t.counts.characters), ...(pcParties.length > 0 ? [counted(pcParties.length, t.counts.parties)] : [])];
 
@@ -146,8 +142,8 @@ export default function CharacterOverview({ shared, sheets, cardsRead, without, 
       <div className="realm-module-top max-md:hidden!">
         <div className="realm-picture-actions realm-group-ways">
           <ViewToggle value={view} onChange={setView} labels={t.view} />
-          {isDm && newCharacter('', 'ghost')}
-          {isDm ? newParty('max-lg:hidden') : newCharacter('max-lg:hidden', 'primary')}
+          {isDm && newCharacter}
+          <div className="max-lg:hidden">{main}</div>
         </div>
       </div>
 
@@ -237,7 +233,7 @@ export default function CharacterOverview({ shared, sheets, cardsRead, without, 
         </aside>
       </div>
 
-      {isDm ? newParty('realm-module-new lg:hidden') : newCharacter('realm-module-new lg:hidden', 'primary')}
+      {main && <ModuleNew>{main}</ModuleNew>}
       <Dialog open={showsWaiting && waitingCount > 0} title={t.waiting.heading} onClose={() => setShowsWaiting(false)} closeLabel={dictionary.roster.close}>
         <div className="pb-3">{waitingList}</div>
       </Dialog>

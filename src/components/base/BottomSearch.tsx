@@ -10,7 +10,8 @@
  */
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { scrollerOf } from '../../lib/ui/scroller';
-import { afterScroll, atRest, coveredBelow, type ScrollAway } from '../../lib/ui/scrollAway';
+import { coveredBelow } from '../../lib/ui/scrollAway';
+import { useScrollAway } from '../../lib/ui/useScrollAway';
 import SearchField from './SearchField';
 
 interface BottomSearchProps {
@@ -22,29 +23,18 @@ interface BottomSearchProps {
 
 const isPhone = () => window.matchMedia('(max-width: 39.99rem)').matches;
 
+/** Away only in the middle of the list: whoever comes to it finds the search, and at its end it covers nothing */
+const stays = (bar: HTMLElement, box: Element) => {
+  const seen = box === document.scrollingElement ? { top: 0, bottom: window.innerHeight } : box.getBoundingClientRect();
+  const list = bar.parentElement?.getBoundingClientRect();
+  return !list || list.top >= seen.top || list.bottom <= seen.bottom;
+};
+
 export default function BottomSearch({ label, value, onChange, clearLabel }: BottomSearchProps) {
   const bar = useRef<HTMLDivElement>(null);
-  const [away, setAway] = useState(false);
+  const away = useScrollAway(bar, stays);
   const [typing, setTyping] = useState(false);
   const [covered, setCovered] = useState(0);
-
-  useEffect(() => {
-    // Which box scrolls depends on the page and on how much stands in it, so every box around the bar counts
-    const boxes = new WeakMap<Element, ScrollAway>();
-    const onScroll = ({ target }: Event) => {
-      const box = target instanceof Document ? target.scrollingElement : target;
-      if (!(box instanceof Element) || !bar.current || !box.contains(bar.current)) return;
-      const top = Math.min(Math.max(0, box.scrollTop), box.scrollHeight - box.clientHeight);
-      const next = afterScroll(boxes.get(box) ?? atRest(0), top);
-      boxes.set(box, next);
-      // Only in the middle of the list: whoever comes to it finds the search, and at its end it covers nothing
-      const seen = box === document.scrollingElement ? { top: 0, bottom: window.innerHeight } : box.getBoundingClientRect();
-      const list = bar.current.parentElement?.getBoundingClientRect();
-      setAway(next.away && !!list && list.top < seen.top && list.bottom > seen.bottom);
-    };
-    document.addEventListener('scroll', onScroll, { capture: true, passive: true });
-    return () => document.removeEventListener('scroll', onScroll, { capture: true });
-  }, []);
 
   // The keyboard lies over the page without making it smaller
   useEffect(() => {

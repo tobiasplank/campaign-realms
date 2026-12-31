@@ -11,6 +11,7 @@ import ChoiceRows from '../base/ChoiceRows';
 import ConfirmButton from '../base/ConfirmButton';
 import EmptyArt from '../base/EmptyArt';
 import RulesText from '../base/RulesText';
+import ModuleNew from '../base/ModuleNew';
 import TextField from '../base/TextField';
 import type { ContentWorkspace } from './workspace';
 import { formatMessage } from '../../lib/ui/format';
@@ -122,12 +123,10 @@ export default function NotesTab({ workspace, wanted }: { workspace: ContentWork
     }
   };
 
-  const add = (className?: string) => (
-    <div className={className}>
-      <Button variant="primary" icon="plus" className="max-sm:w-full sm:max-lg:w-80" onClick={() => edit(null)}>
-        {t.add}
-      </Button>
-    </div>
+  const add = (
+    <Button variant="primary" className="w-full" onClick={() => edit(null)}>
+      {t.add}
+    </Button>
   );
 
   if (draft) {
@@ -173,16 +172,16 @@ export default function NotesTab({ workspace, wanted }: { workspace: ContentWork
 
   if (notes.length === 0) {
     return (
-      <EmptyArt size="stage" art="empty-journal" title={t.empty} action={add()}>
+      <EmptyArt size="stage" art="empty-journal" title={t.empty} action={add}>
         {t.intro}
       </EmptyArt>
     );
   }
 
   return (
-    <div className="realm-library-notes max-w-3xl space-y-5">
+    <div className="max-w-3xl space-y-5">
       <p className="text-sm text-fg-secondary">{t.intro}</p>
-      {add('max-lg:hidden')}
+      <div className="max-lg:hidden">{add}</div>
       {error && <Alert tone="danger">{error}</Alert>}
       <ul className="space-y-4">
         {notes.map((note) => (
@@ -203,7 +202,7 @@ export default function NotesTab({ workspace, wanted }: { workspace: ContentWork
           </li>
         ))}
       </ul>
-      {add('realm-module-new lg:hidden')}
+      <ModuleNew>{add}</ModuleNew>
     </div>
   );
 }

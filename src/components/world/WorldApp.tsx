@@ -9,6 +9,7 @@ import { useUnsaved } from '../base/useUnsaved';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { later } from '../base/Later';
 import Alert from '../base/Alert';
+import ModuleNew from '../base/ModuleNew';
 import { LoadingNote } from '../base/Placeholder';
 import Button from '../base/Button';
 import OtherHits from '../base/OtherHits';
@@ -348,14 +349,12 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
     />
   );
 
-  const newEntry = (className: string, label = t.newEntry) =>
-    props.isDm && (
-      <div className={className}>
-        <Button variant="primary" className="w-full" onClick={() => setEditing({ mode: 'new', parentId: null })} disabled={!keys}>
-          {label}
-        </Button>
-      </div>
-    );
+  const newButton = (label: string) => (
+    <Button variant="primary" className="w-full" onClick={() => setEditing({ mode: 'new', parentId: null })} disabled={!keys}>
+      {label}
+    </Button>
+  );
+  const newEntry = newButton(t.newEntry);
   const search = (
     <SearchField
       label={dictionary.world.search}
@@ -413,7 +412,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
         action={(first) =>
           props.isDm && (
             <>
-              {newEntry('', first ? t.emptyPage.action : t.newEntry)}
+              {newButton(first ? t.emptyPage.action : t.newEntry)}
               {takeOver && (
                 <Button variant="ghost" busy={importing} onClick={takeOver.run} title={t.importHint}>
                   {formatMessage(t.importCodex, { count: takeOver.count })}
@@ -437,7 +436,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
               {found ? formatMessage(t.tree.found, { name: graph?.byId.get(found)?.payload.title ?? '' }) : ''}
             </p>
           </div>
-          {newEntry('max-lg:hidden')}
+          {props.isDm && <div className="max-lg:hidden">{newEntry}</div>}
         </div>
         <div className="realm-world-bar">
           {viewSwitch}
@@ -452,7 +451,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
           <WorldTree tree={tree} graph={graph} folders={folders} articles={articles} dictionary={dictionary} found={found} last={last} onOpen={openFromTree} tools={tools} aside={aside} beside={loose.length > 0 || takeOver !== null} />
         )}
         {graph && tree.length === 0 && <p className="text-fg-secondary">{t.noneOfKind}</p>}
-        {newEntry('realm-module-new lg:hidden')}
+        {props.isDm && <ModuleNew>{newEntry}</ModuleNew>}
       </div>
     );
   const entryOpen = node !== null || editing !== null;
@@ -480,9 +479,9 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
                   )}
                 </div>
               )}
-              {newEntry('realm-module-new lg:hidden')}
             </div>
           )}
+          {props.isDm && !entryOpen && <ModuleNew>{newEntry}</ModuleNew>}
         </section>
         <section ref={entry} className="realm-split__entry">
           {!editing && node && (
@@ -581,7 +580,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
             <div className="realm-on-picture space-y-4">
               <h1 className="realm-module-header__title">{t.title}</h1>
               <p>{t.nothingSelected}</p>
-              {newEntry('w-fit')}
+              {props.isDm && <div className="w-fit">{newEntry}</div>}
             </div>
           )}
         </section>

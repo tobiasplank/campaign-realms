@@ -180,6 +180,22 @@ describe('a live stream that died without a word', () => {
     expect(FakeSource.all).toHaveLength(2);
   });
 
+  it('is replaced as soon as the device loses its network, and the page says so half a minute later', async () => {
+    const said: unknown[] = [];
+    window.addEventListener(STALE_EVENT, (event) => said.push(event instanceof CustomEvent && event.detail));
+    vi.setSystemTime(1_000_000);
+    stop = subscribeRealtime('c', listener());
+    last().opens();
+    last().says('beat');
+    await vi.advanceTimersByTimeAsync(10_000);
+    window.dispatchEvent(new Event('offline'));
+    expect(FakeSource.all).toHaveLength(2);
+    last().breaks(0);
+    serverAnswered(false);
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(said).toEqual([{ stale: true, offline: true, since: 1_000_000 }]);
+  });
+
   it('is replaced when it gets no answer at all, as over a connection that is dead', async () => {
     stop = subscribeRealtime('c', listener());
     await vi.advanceTimersByTimeAsync(60_000);

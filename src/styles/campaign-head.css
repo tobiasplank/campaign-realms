@@ -28,6 +28,8 @@ html:has(> .realm-workspace) {
   --realm-bar-room-top: 0px;
   /* What else lies over the page's end */
   --realm-end-room: 0px;
+  --realm-clear-over: calc(var(--realm-head-over) + var(--realm-bar-room-top) + 1rem);
+  --realm-clear-under: calc(max(var(--realm-foot-fade), var(--realm-live-inset, 0px)) + var(--realm-bar-room) + 0.75rem);
 }
 
 /* Bars of the page that stick to an edge (a height for all, the tallest counts; documents.css and bottom-search.css name theirs) */
@@ -42,7 +44,7 @@ html:has(> .realm-workspace) {
   }
 }
 
-.realm-workspace:has(:is(.realm-module-new, .realm-setup-save, .realm-shop-bar, .realm-turn-bar, .realm-turn-foot, .realm-target-go[data-ready], .realm-collection__bar, .realm-table-next)) {
+.realm-workspace:has(:is(.realm-setup-save, .realm-shop-bar, .realm-turn-bar, .realm-turn-foot, .realm-target-go[data-ready], .realm-collection__bar, .realm-table-next)) {
   --realm-bar-room: 5rem;
 }
 
@@ -66,14 +68,30 @@ html:has(> .realm-workspace) {
    jumps and the keyboard's focus stop clear of them, and the page ends above them. The fade lies in what scrolls,
    so the bars that stick there stand on it instead of below it */
 [data-workspace-main] > .overflow-y-auto {
-  scroll-padding-block:
-    calc(var(--realm-head-over) + var(--realm-bar-room-top) + 1.25rem)
-    calc(max(var(--realm-foot-fade), var(--realm-live-inset, 0px)) + var(--realm-bar-room) + 0.75rem);
+  scroll-padding-block: var(--realm-clear-over) var(--realm-clear-under);
+}
+
+/* The controls of those bars: they stand clear already (global.css) */
+@media (min-height: 30rem) {
+  .realm-form-top :is(a, button, input) {
+    scroll-margin-block: calc(-1 * var(--realm-clear-over)) var(--realm-clear-over);
+  }
+}
+
+:is(.realm-module-new, .realm-setup-save, .realm-shop-bar, .realm-turn-bar, .realm-turn-foot, .realm-target-go, .realm-collection__bar, .realm-table-next, .realm-reaction-prompt) :is(a, button, input) {
+  scroll-margin-block: var(--realm-clear-under) calc(-1 * var(--realm-clear-under));
 }
 
 @media (max-width: 68.74rem) {
   .realm-workspace {
     --realm-foot-fade: 2rem;
+  }
+}
+
+/* The main action stands beside the title from here on (campaign.css) */
+@media (max-width: 63.99rem) {
+  .realm-workspace:has(.realm-module-new) {
+    --realm-bar-room: 5rem;
   }
 }
 
@@ -87,6 +105,11 @@ html:has(> .realm-workspace) {
   height: calc(max(var(--realm-foot-fade), var(--realm-live-inset, 0px)) + var(--realm-end-room));
   background: linear-gradient(transparent, var(--realm-ground)) bottom / 100% var(--realm-foot-fade) no-repeat;
   pointer-events: none;
+}
+
+/* The main action of an area ends in the same fade: it stands over this one and as high at the page's end as before it */
+[data-area-scroll]:has(> .realm-module-new)::after {
+  margin-top: calc(var(--realm-live-inset, 0px) - max(var(--realm-foot-fade), var(--realm-live-inset, 0px)));
 }
 
 /* It begins where the page's title does; the script lets it grow to the right (--realm-head-grow) before anything goes */

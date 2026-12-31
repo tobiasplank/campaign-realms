@@ -39,3 +39,18 @@ describe('heights of the window', () => {
     expect(css).toMatch(/\.realm-workspace \{\s*min-height: 0;\s*max-height: 100%;/);
   });
 });
+
+describe('bars that stick to an edge of the page', () => {
+  const read = (name: string) => readFileSync(`src/styles/${name}.css`, 'utf8');
+  /** The bars a rule gives room to, and those whose own controls are taken out of it again */
+  const named = (css: string, rule: RegExp) => new Set([...css.matchAll(rule)].flatMap(([, list]) => list.match(/\.realm-[\w-]+/g) ?? []));
+
+  it('never make the page jump when one of their controls gets the focus', () => {
+    const files = ['campaign-head', 'global', 'documents', 'bottom-search'].map(read).join('\n');
+    const room = named(files, /:has\(((?:[^{}])+)\) \{\s*--realm-(?:bar-room|bar-room-top|clear-top|clear-bottom): /g);
+    room.delete('.realm-navbar');
+    const free = named(files, /([^{}]+) :is\([^{}]*\) \{\s*scroll-margin-block: /g);
+    expect(room.size).toBeGreaterThan(8);
+    expect([...room].filter((bar) => !free.has(bar))).toEqual([]);
+  });
+});

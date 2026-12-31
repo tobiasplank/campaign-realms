@@ -10,6 +10,7 @@ import { whenIdle } from '../../lib/ui/whenIdle';
 import { later } from '../base/Later';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
+import ModuleNew from '../base/ModuleNew';
 import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
@@ -466,6 +467,11 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
     }
 
     const toStart = prepared.find((item) => item.id === starting);
+    const plan = (
+      <Button variant="primary" className="w-full" onClick={() => setEditing({ id: null })}>
+        {t.newEncounter}
+      </Button>
+    );
     // After a fight its end stands where the title does, and the ways below it
     const ways = (
       <div className={`realm-encounters__ways ${summary ? '' : 'realm-on-picture'}`} data-below={summary ? true : undefined}>
@@ -475,14 +481,19 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         <Button icon="swords" disabled={live !== null} onClick={() => setEditing({ quick: true })}>
           {t.quickEncounter}
         </Button>
-        <Button variant={summary ? undefined : 'primary'} icon={summary ? 'plus' : undefined} onClick={() => setEditing({ id: null })}>
-          {t.newEncounter}
-        </Button>
+        {summary ? (
+          <Button icon="plus" onClick={() => setEditing({ id: null })}>
+            {t.newEncounter}
+          </Button>
+        ) : (
+          <div className="max-lg:hidden">{plan}</div>
+        )}
       </div>
     );
     return (
       <div className="realm-encounters">
       {!summary && ways}
+      {!summary && <ModuleNew>{plan}</ModuleNew>}
       {summary}
       {summary && ways}
       {(banner || pausedFights) && (
