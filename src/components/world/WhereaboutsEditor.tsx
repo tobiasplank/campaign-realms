@@ -42,6 +42,8 @@ import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import { fetchWikiRecipients, type WikiRecipients } from '../../lib/wiki/store';
 import { loadWhereabouts, saveWhereabouts, type OpenWhereabouts, type WorldGraph } from '../../lib/world';
 import { withCharacterPlace, withPartyPlace, type WhereaboutsPayload } from '../../lib/world/whereabouts';
+import { CodeFileError } from '../../lib/ui/codeFile';
+import { saveProblem } from './saveProblem';
 import '../../styles/campaign.css';
 import '../../styles/world.css';
 
@@ -161,7 +163,7 @@ export default function WhereaboutsEditor(props: WhereaboutsEditorProps) {
       await load();
     } catch (err) {
       console.error('[world] Saving the whereabouts failed:', err);
-      showToast(t.saveFailed, 'danger');
+      showToast(err instanceof CodeFileError ? saveProblem(err, dictionary, t.saveFailed) : t.saveFailed, 'danger');
     } finally {
       setBusy(false);
     }

@@ -7,7 +7,7 @@
  * cover no button (`toastPlace`), and it reads them out.
  */
 import { PLACE_TOASTS } from './toast';
-import { covered, toastPlace, type Box, type Taken } from './toastPlace';
+import { covered, isBar, stacks, toastPlace, type Box, type Taken } from './toastPlace';
 
 const FIELDS = 'input, select, textarea, [role="combobox"], [contenteditable="true"]';
 /** Something a message must not lie over at all, also while it still fades in (the card with a roll) */
@@ -15,6 +15,14 @@ const KEEP_CLEAR = '[data-keep-clear]';
 const CONTROLS = `button, a[href], [role="button"], ${KEEP_CLEAR}, ${FIELDS}`;
 /** A covered button, or the field one types in, costs more than another field, which can be scrolled away from under the message */
 const BUTTON_WEIGHT = 10;
+/** The bars of a page: rather over anything else */
+const BAR_WEIGHT = 1000;
+/** The top of a campaign's pages: a bar too, though it is not fixed */
+const HEAD = '[data-campaign-head]';
+/** A bar that makes room while someone reads on comes back to its place, under a message too */
+const AWAY = '[data-away="true"]';
+/** What brings a bar or takes it away while a message stands */
+const BAR_CHANGES = ['data-away', 'data-ready', 'hidden'];
 /** Less than this left to scroll frees no button */
 const STILL = 80;
 
@@ -31,19 +39,27 @@ function visibleArea(): Box {
  * What the controls of a page or dialog take on the screen; those scrolled
  * out of sight or hidden don't count. On a page (`page`) also those don't that
  * one can scroll away from under a message: full pages would push it anywhere.
+ * Its bars count as a whole, also those that make room right now.
  */
 function takenBy(host: HTMLElement, root: HTMLElement, area: Box, page: boolean): Taken[] {
   const taken: Taken[] = [];
+  const bars = new Set<HTMLElement>();
   for (const control of host.querySelectorAll<HTMLElement>(CONTROLS)) {
     let { left, top, right, bottom } = control.getBoundingClientRect();
     if (right <= area.left || left >= area.right || bottom <= area.top || top >= area.bottom) continue;
-    if (root.contains(control) || (!control.matches(KEEP_CLEAR) && control.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) === false)) continue;
+    if (root.contains(control) || (!control.matches(KEEP_CLEAR) && !(page && control.closest(AWAY)) && control.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) === false)) continue;
     // Stays where it is when the page scrolls, or nothing more scrolls
     let stays = !page;
     let moves = false;
+    let fixed: HTMLElement | null = null;
+    let bar = page ? control.closest<HTMLElement>(HEAD) : null;
     for (let parent: HTMLElement | null = control; parent && (page || host.contains(parent)); parent = parent.parentElement) {
       const { overflowY, position } = getComputedStyle(parent);
-      if (position === 'fixed' || position === 'sticky') stays ||= !moves;
+      if ((position === 'fixed' || position === 'sticky') && !moves) {
+        stays = true;
+        // Innermost first: what runs lies at the foot of the window, though it stands in the head
+        if (page && !fixed && isBar(parent.getBoundingClientRect(), area)) bar = fixed = parent;
+      }
       const scroller = parent === document.documentElement;
       if ((scroller || overflowY === 'auto' || overflowY === 'scroll') && parent.scrollHeight - parent.clientHeight - parent.scrollTop > STILL) moves = true;
       if (parent === control || scroller || overflowY === 'visible') continue;
@@ -53,17 +69,30 @@ function takenBy(host: HTMLElement, root: HTMLElement, area: Box, page: boolean)
       right = Math.min(right, clip.right);
       bottom = Math.min(bottom, clip.bottom);
     }
+    if (bar) {
+      bars.add(bar);
+      continue;
+    }
     if (right > left && bottom > top && (stays || !moves)) taken.push({ left, top, right, bottom, weight: control.matches(FIELDS) && control !== document.activeElement ? 1 : BUTTON_WEIGHT, ...(control.matches(KEEP_CLEAR) ? { clear: true as const } : {}) });
+  }
+  for (const bar of bars) {
+    const { left, top, right, bottom } = bar.getBoundingClientRect();
+    // Away it also stands a little lower
+    const lower = new DOMMatrix(getComputedStyle(bar).transform).m42;
+    taken.push({ left, top: top - Math.max(0, lower), right, bottom, weight: BAR_WEIGHT, clear: true });
   }
   return taken;
 }
 
-/** What the page keeps free at its foot on phones (`--realm-bottom-inset`), in pixels */
-function bottomInset(): number {
-  const style = getComputedStyle(document.documentElement);
-  const inset = getComputedStyle(document.body).getPropertyValue('--realm-bottom-inset').trim();
-  const value = Number.parseFloat(inset) || 0;
-  return inset.endsWith('rem') ? value * Number.parseFloat(style.fontSize) : value;
+/** Puts the buttons of each message beside its text or below it, by the room there is */
+function arrange(list: HTMLElement): void {
+  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+  for (const toast of list.children) {
+    const text = toast.querySelector<HTMLElement>('[data-alert-message]');
+    if (!text) continue;
+    toast.removeAttribute('data-stacked');
+    toast.toggleAttribute('data-stacked', stacks(Math.round(text.offsetHeight / Number.parseFloat(getComputedStyle(text).lineHeight)), text.offsetWidth / rem));
+  }
 }
 
 export interface ToastHost {
@@ -73,6 +102,10 @@ export interface ToastHost {
   say: (texts: readonly string[], urgent: boolean) => void;
 }
 
+/** Between the page's last line and a message */
+const ROOM_GAP = 24;
+/** Changes of the page are looked at together after this pause */
+const BARS_AFTER = 200;
 /** After this pause a message is read out: the toaster may just be moving into or out of a dialog */
 const SAY_AFTER = 150;
 /** Read by then; the text goes, so nothing finds it a second time */
@@ -113,27 +146,68 @@ export function followDialogs(root: HTMLElement, list: HTMLElement, onMove: () =
   const open = new Set<HTMLDialogElement>([...document.querySelectorAll('dialog')].filter(isModal));
   if (!home || typeof root.showPopover !== 'function') return { changed: () => undefined, say };
 
-  /** What one can see and what is taken there; the phone's island at the bottom belongs to the page alone */
+  /** What one can see and what is taken there */
   const look = (host: HTMLElement) => {
     const area = visibleArea();
-    if (host === home) area.bottom -= bottomInset();
     return { area, taken: takenBy(host, root, area, host === home) };
   };
 
   const place = () => {
     const host = root.parentElement;
-    if (!host || list.childElementCount === 0) return;
+    if (!host || list.childElementCount === 0) return watchBars();
     const { area, taken } = look(host);
     root.dataset.placed = '';
     const heightAt = (width: number) => {
       root.style.setProperty('--realm-toaster-width', `${width}px`);
+      arrange(list);
       return list.offsetHeight;
     };
-    const { left, top, width } = toastPlace(area, host === home ? null : host.getBoundingClientRect(), taken, heightAt);
+    const dialog = host === home ? null : host.getBoundingClientRect();
+    const toasts = [...list.children].filter((toast) => toast instanceof HTMLElement);
+    for (const toast of toasts) delete toast.dataset.waiting;
+    let found = toastPlace(area, dialog, taken, heightAt);
+    // No room for all above the bars: older ones wait until others are gone, first those that don't run out meanwhile
+    const bars = dialog ? [] : taken.filter(({ clear }) => clear);
+    const older = toasts.slice(0, -1).filter((toast) => !toast.dataset.leaving && !toast.contains(document.activeElement));
+    for (const toast of [...older.filter(({ dataset }) => dataset.lasting !== undefined), ...older.filter(({ dataset }) => dataset.lasting === undefined)]) {
+      const height = heightAt(found.width);
+      if (covered({ left: found.left, top: found.top, right: found.left + found.width, bottom: found.top + height }, bars) === 0) break;
+      toast.dataset.waiting = '';
+      found = toastPlace(area, dialog, taken, heightAt);
+    }
+    const { left, top, width } = found;
     root.style.setProperty('--realm-toaster-left', `${left}px`);
     root.style.setProperty('--realm-toaster-top', `${top}px`);
     root.style.setProperty('--realm-toaster-bottom', `${window.innerHeight - top - heightAt(width)}px`);
+    watchBars();
   };
+
+  // Over a button now, a message goes elsewhere; otherwise it stays. One that waits may have room by now
+  const makeWay = () => {
+    const host = root.parentElement;
+    watchBars();
+    if (host && list.childElementCount > 0 && (list.querySelector('[data-waiting]') || covered(list.getBoundingClientRect(), look(host).taken) > 0)) place();
+  };
+
+  // A bar may come while a message stands (a fight begins, something is put in the cart)
+  let due: number | undefined;
+  const barChanges = new MutationObserver(() => {
+    due ??= window.setTimeout(() => {
+      due = undefined;
+      makeWay();
+    }, BARS_AFTER);
+  });
+  let watching = false;
+  /** Only while a message stands. One that stays also gets room at the page's end, so that the last lines scroll free of it (campaign-head.css) */
+  function watchBars() {
+    const stays = root.parentElement === home && list.querySelector('[data-lasting]:not([data-leaving], [data-waiting])');
+    if (stays) document.body.style.setProperty('--realm-toast-room', `${list.offsetHeight + ROOM_GAP}px`);
+    else document.body.style.removeProperty('--realm-toast-room');
+    if (watching === list.childElementCount > 0) return;
+    watching = !watching;
+    if (watching) barChanges.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: BAR_CHANGES });
+    else barChanges.disconnect();
+  }
 
   // Watches for a dialog that is taken out of the page with the toaster inside
   const removals = new MutationObserver(() => {
@@ -180,12 +254,7 @@ export function followDialogs(root: HTMLElement, list: HTMLElement, onMove: () =
   window.visualViewport?.addEventListener('scroll', place);
   window.addEventListener('resize', place);
   window.addEventListener(PLACE_TOASTS, place);
-  // Scrolled onto a button, a message goes elsewhere; otherwise it stays
-  const onScrolled = () => {
-    const host = root.parentElement;
-    if (host && list.childElementCount > 0 && covered(list.getBoundingClientRect(), look(host).taken) > 0) place();
-  };
-  document.addEventListener('scrollend', onScrolled, true);
+  document.addEventListener('scrollend', makeWay, true);
   sizes.observe(home);
   follow();
   place();

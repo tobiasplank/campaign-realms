@@ -9,6 +9,8 @@ interface SegmentOption<T> {
   value: T;
   label: string;
   icon?: IconName;
+  /** The icon alone is seen; the label is its name and hint */
+  iconOnly?: boolean;
   disabled?: boolean;
 }
 
@@ -37,11 +39,12 @@ export default function SegmentedControl<T extends string | number | null>({
           className="realm-segmented__option"
           aria-checked={option.value === value ? 'true' : 'false'}
           disabled={option.disabled}
+          title={option.iconOnly ? option.label : undefined}
           onClick={() => onChange(option.value)}
           onKeyDown={chooseByArrow}
         >
-          {option.icon && <Icon name={option.icon} className="mr-1.5 inline-block align-[-0.2em]" />}
-          {option.label}
+          {option.icon && <Icon name={option.icon} size={option.iconOnly ? '1.375rem' : undefined} className={option.iconOnly ? 'inline-block' : 'mr-1.5 inline-block align-[-0.2em]'} />}
+          {option.iconOnly ? <span className="sr-only">{option.label}</span> : option.label}
         </button>
       ))}
     </div>

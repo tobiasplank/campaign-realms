@@ -126,6 +126,17 @@ export function newsOf(state: string, before: MapSheet | null, now: Pick<Showabl
   return hidesMore(before, now.sheet) ? 'hidden' : 'changed';
 }
 
+/**
+ * What a DM is told beside their other work, where no table stands: only what
+ * everyone still sees although it is hidden by now. `first`: the map when this
+ * page first saw it on the table, for one it didn't show itself.
+ */
+export function hiddenNews(state: string, before: MapSheet | null, first: MapSheet | null, now: Pick<ShowableMap, 'state' | 'sheet'> | null): 'hidden' | 'closed' | null {
+  const news = newsOf(state, before, now);
+  if (news === 'unsure') return first && now && hidesMore(first, now.sheet) ? 'hidden' : null;
+  return news === 'changed' ? null : news;
+}
+
 /** The part a view of the picture shows, in shares; undefined for all of it */
 export function partOf(size: MapSize, view: { x: number; y: number; width: number; height: number; scale: number }): MapPart | undefined {
   const [left, top] = [Math.max(0, view.x), Math.max(0, view.y)];

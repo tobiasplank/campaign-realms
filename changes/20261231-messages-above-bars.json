@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "patch", "encounters": "patch", "dashboard": "patch" },
+  "summary": "Messages on phones stand above the menu and every bar of a page, wait where there is no room for all, and put their buttons below a text that needs the width"
+}

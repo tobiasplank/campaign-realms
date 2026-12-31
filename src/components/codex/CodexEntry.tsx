@@ -20,6 +20,7 @@ import { shownTo } from '../../lib/wiki/filter';
 import { ancestors, type WikiItem } from '../../lib/wiki/graph';
 import { EntryLine, EntryLink, entryLink, ItemPicture, pictureOf, type EntryListProps } from './EntryLink';
 import type { EntryActions } from './EntryMenu';
+import type { ArticleConnections, ArticleLink } from '../../lib/world/articles';
 import WikiDocView from './WikiDocView';
 import { getTranslations, type Locale } from '../../i18n';
 import AiTag from '../campaign/assistant/AiTag';
@@ -46,6 +47,10 @@ interface CodexEntryProps extends EntryListProps {
   /** Opens the live original of encyclopedia entries */
   origin: OriginContext | null;
   actions: EntryActions;
+  /** Where the articles belong, from their entries in the world */
+  entries: ReadonlyMap<string, ArticleConnections>;
+  /** DM roles: what is not linked about it */
+  hints?: ReactNode;
 }
 
 /** Another entry and how it belongs to this one */
@@ -70,7 +75,29 @@ function Others({ title, rows, list }: { title: string; rows: readonly Other[]; 
   );
 }
 
-export default function CodexEntry({ isDm, item, openHref, onBack, secretView, moved = 0, comments, origin, onRemoveAi, actions, ...list }: CodexEntryProps) {
+/** What the entry in the world names: a link where the reader can open its article, else its name */
+function EntryLinks({ links, more, list, gmOnly }: { links: readonly ArticleLink[]; more?: string; list: EntryListProps; gmOnly: string }) {
+  return (
+    <dd>
+      {links.map(({ id, title, articleId, rank, gmOnly: hidden }) => {
+        const target = articleId && list.graph.byId.get(articleId);
+        const notes = [rank, hidden ? gmOnly : undefined].filter((text) => text !== undefined);
+        return (
+          <span key={id}>
+            {target ? <EntryLink item={target} list={list} /> : title}
+            {notes.length > 0 && `, ${notes.join(', ')}`}
+          </span>
+        );
+      })}
+      {more && <span>{more}</span>}
+    </dd>
+  );
+}
+
+const ranksOf = (entries: CodexEntryProps['entries'], id: string) => (entries.get(id)?.member ?? []).flatMap(({ rank }) => rank ?? []);
+const rankIn = (entries: CodexEntryProps['entries'], id: string, groupId: string) => entries.get(id)?.member.find(({ articleId }) => articleId === groupId)?.rank;
+
+export default function CodexEntry({ isDm, item, openHref, onBack, secretView, moved = 0, comments, origin, onRemoveAi, actions, entries, hints, ...list }: CodexEntryProps) {
   const { t, lang, graph, navigate, view } = list;
   const e = t.entry;
   const beside = useWide('80rem');
@@ -111,12 +138,24 @@ export default function CodexEntry({ isDm, item, openHref, onBack, secretView, m
   );
   const facts: { label: string; value: ReactNode }[] = [];
   if (status) facts.push({ label: e.status, value: <dd className={isGrave(payload) ? 'font-semibold text-danger' : undefined}>{status}</dd> });
-  if (payload.rank) facts.push({ label: e.rank, value: <dd>{payload.rank}</dd> });
-  const places = ancestors(graph, item, 'locatedIn');
+  if (payload.rank && !ranksOf(entries, item.id).includes(payload.rank)) facts.push({ label: e.rank, value: <dd>{payload.rank}</dd> });
+  const entry = entries.get(item.id);
+  if (entry) {
+    const add = (label: string, links: readonly ArticleLink[], more?: string) => {
+      if (links.length > 0) facts.push({ label, value: <EntryLinks links={links} more={more} list={list} gmOnly={t.list.dmOnly} /> });
+    };
+    add(e.locatedIn, entry.places, entry.morePlaces > 0 ? formatMessage(e.morePlaces, { count: entry.morePlaces }) : undefined);
+    add(e.partOf, entry.above);
+    add(e.memberOf, entry.member);
+  }
+  /** What stands in the article itself: everything without an entry, else only what an entry can't name */
+  const said = (id: string | undefined, named: readonly ArticleLink[] = []) => id !== undefined && named.every(({ articleId }) => articleId !== id);
+  const own = entry?.beside ?? links;
+  const places = entry ? known(own.locatedIn ? [own.locatedIn] : []) : ancestors(graph, item, 'locatedIn');
   if (places.length > 0) facts.push({ label: e.locatedIn, value: linksTo(places) });
-  const above = links.partOf ? known([links.partOf.id]) : [];
-  if (above.length > 0) facts.push({ label: e.partOf, value: linksTo(above, links.partOf?.rank) });
-  const groups = known(links.memberOf ?? []);
+  const above = own.partOf && said(own.partOf.id, entry?.above) ? known([own.partOf.id]) : [];
+  if (above.length > 0) facts.push({ label: e.partOf, value: linksTo(above, own.partOf?.rank) });
+  const groups = known(own.memberOf ?? []);
   if (groups.length > 0) facts.push({ label: e.memberOf, value: linksTo(groups) });
   if (payload.aliases) facts.push({ label: e.aliases, value: <dd>{payload.aliases.join(', ')}</dd> });
 
@@ -157,7 +196,7 @@ export default function CodexEntry({ isDm, item, openHref, onBack, secretView, m
     <>
       <Others title={e.relations} rows={relations} list={list} />
       <Others title={e.incoming} rows={incoming} list={list} />
-      <Others title={e.members} rows={others(graph.members.get(item.id), (entry) => entry.payload.rank ?? line(entry))} list={list} />
+      <Others title={e.members} rows={others(graph.members.get(item.id), (entry) => rankIn(entries, entry.id, item.id) ?? entry.payload.rank ?? line(entry))} list={list} />
       <Others title={e.parts} rows={others(graph.parts.get(item.id), (entry) => entry.payload.links.partOf?.rank ?? line(entry))} list={list} />
       <Others title={e.places} rows={others(graph.located.get(item.id), (entry) => typeName(entry.payload, t))} list={list} />
       <Others title={e.mentions} rows={others(graph.mentions.get(item.id))} list={list} />
@@ -201,7 +240,7 @@ export default function CodexEntry({ isDm, item, openHref, onBack, secretView, m
               {actions.onDelete && (
                 <Button
                   variant="danger"
-                  onClick={() => confirmation.ask({ key: item.id, text: formatMessage(e.deleteQuestion, { entry: payload.title }), label: t.editor.delete, run: async () => actions.onDelete?.(item) })}
+                  onClick={() => actions.paired(item) ? void actions.onDelete?.(item) : confirmation.ask({ key: item.id, text: formatMessage(e.deleteQuestion, { entry: payload.title }), label: t.editor.delete, run: async () => actions.onDelete?.(item) })}
                 >
                   {t.comments.removeShort}
                 </Button>
@@ -210,6 +249,7 @@ export default function CodexEntry({ isDm, item, openHref, onBack, secretView, m
           )}
           {confirmation.bar(item.id)}
         </header>
+        {hints}
         {isDm && moved > 0 && <Alert tone="warning">{formatMessage(t.secrets.moved, { count: moved })}</Alert>}
         {!beside && factSheet}
         {headings.length > 2 && (

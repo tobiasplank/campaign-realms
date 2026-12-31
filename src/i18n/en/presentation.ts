@@ -166,6 +166,9 @@ export const texts = {
       hidden: "You hid something on the map. Everyone still sees the old version that shows it until you update it.",
       unsure: "The map was changed. Everyone still sees the old version, including what was hidden since.",
       closed: "Nothing of this map may be shown any more. Everyone still sees the old version until you stop presenting it.",
+      stillHidden: "Everyone still sees “{title}” in the old version, including everything that was hidden since then.",
+      stillClosed: "Everyone still sees “{title}” in the old version, although nothing of it may be shown to players any more.",
+      notOpenHint: "Not everyone may see this yet. If you show it, everyone sees it only as long as it is presented.",
       noRoom: "The room for pictures is full. Everything on the table stays as it was. Delete a few pictures, then try again.",
     },
     present: {

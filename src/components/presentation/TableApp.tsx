@@ -279,7 +279,7 @@ function DmTable({ context, table, reload, t, lang, picturesHref, tools, wide, a
       ) : (
         <div className="realm-table-desk__stage">
           {shown.type === 'map' ? <StageView piece={shown} lang={lang} onAim={(part) => void actions.aim(shown, part)} /> : children}
-          {shown.type === 'map' && maps.list && <MapNews piece={shown} map={lyingMap} busy={busy} t={t} onRenew={(row, stageId) => void actions.renewMap(row, stageId)} />}
+          {shown.type === 'map' && maps.list && !maps.unclear.includes(shown.id) && <MapNews piece={shown} map={lyingMap} busy={busy} t={t} onRenew={(row, stageId) => void actions.renewMap(row, stageId)} />}
           {shown.type === 'paper' && lying && <PageButtons page={shown.page} count={shown.count} t={t} onTurn={(page) => void turn(shown, lying, page)} />}
           {wide && (
             <HeaderPart place="actions">

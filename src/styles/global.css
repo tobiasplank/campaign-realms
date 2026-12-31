@@ -917,7 +917,8 @@
   width: 100%;
 }
 
-/* Gone at once: its height would push the others to another place */
+/* Gone at once: its height would push the others to another place. Waiting: no room for all of them (toastHost.ts) */
+.realm-toast[data-waiting],
 .realm-toaster[popover] .realm-toast[data-leaving] {
   display: none;
 }
@@ -970,9 +971,10 @@
   cursor: pointer;
 }
 
-/* Long messages: the text beside icon and close button, the buttons below it */
+/* Where the text has too little room beside its buttons (toastHost.ts): beside icon and close button, the buttons below it */
 .realm-toast[data-stacked] {
   flex-wrap: wrap;
+  row-gap: 0;
   align-items: flex-start;
 }
 
@@ -982,11 +984,13 @@
 
 .realm-toast[data-stacked] .realm-toast__action {
   order: 1;
+  /* As high to the finger, without a hole around the word */
+  margin-bottom: -0.625rem;
 }
 
 .realm-toast[data-stacked] .realm-toast__action:first-of-type,
 .realm-toast[data-stacked] [hidden] + .realm-toast__action {
-  margin-left: 1.5rem;
+  margin-left: 1.9375rem;
 }
 
 .realm-toast__close:hover,

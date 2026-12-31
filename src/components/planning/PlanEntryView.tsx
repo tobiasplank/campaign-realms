@@ -10,7 +10,7 @@ import Icon from '../base/Icon';
 import PictureRow from '../base/PictureRow';
 import Toggle from '../base/Toggle';
 import AiTag from '../campaign/assistant/AiTag';
-import { WorldLink } from '../world/WorldPicker';
+import { WorldLink } from '../world/WorldLink';
 import PlanDocView from './PlanDocView';
 import { ENTRY_ICONS } from './planParts';
 import type { Locale } from '../../i18n';
