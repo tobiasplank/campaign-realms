@@ -107,7 +107,7 @@ it('opens at once with a click before the wait is over, and stays', () => {
   expect(page.open).toBe('world');
 });
 
-it('does nothing beside another open panel, and never takes the focus its panel', () => {
+it('does nothing beside another open panel, and never takes away the panel the focus is in', () => {
   page.free = false;
   menus.enter('play');
   wait(1000);
@@ -117,6 +117,8 @@ it('does nothing beside another open panel, and never takes the focus its panel'
   wait(HOVER_OPEN_MS);
   page.focus = 'play';
   menus.leave('play');
+  menus.enter('world');
+  menus.leave('world');
   wait(1000);
   expect(page.open).toBe('play');
 });

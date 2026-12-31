@@ -4,7 +4,8 @@
  * so that passing by opens nothing, at once from one to its neighbour, and a
  * moment to get from the button into the panel. A click keeps a menu open
  * when the mouse leaves for nothing; a neighbour takes its place all the same.
- * One the keyboard opened stays until it is closed. Touch and keyboard never come through here.
+ * One the keyboard opened, or has its focus in, stays until it is closed.
+ * Touch and keyboard never come through here.
  */
 
 /** Before the first menu opens */
@@ -51,7 +52,7 @@ export function hoverMenus<T>({ opened, open, close, mayOpen, holds }: Menus<T>)
       const now = opened();
       if (now === menu) return;
       if (now === undefined) timer = setTimeout(() => show(menu), HOVER_OPEN_MS);
-      else if (isByMouse() || now === clicked) show(menu);
+      else if ((isByMouse() || now === clicked) && !holds(now)) show(menu);
     },
     leave: (menu: T) => {
       rest();

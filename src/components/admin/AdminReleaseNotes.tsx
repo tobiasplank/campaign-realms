@@ -57,7 +57,7 @@ import { counted } from '../../lib/ui/counted';
 import { formatMessage } from '../../lib/ui/format';
 import { scrollBehavior } from '../../lib/ui/motion';
 import { ServerMessageError } from '../../lib/ui/serverMessage';
-import { showFailure, showToast } from '../../lib/ui/toast';
+import { PLACE_TOASTS, showFailure, showToast } from '../../lib/ui/toast';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import { versionLabel } from '../../lib/versions/display';
 import '../../styles/admin.css';
@@ -114,6 +114,10 @@ export default function AdminReleaseNotes({ lang }: { lang: Locale }) {
   const [busy, setBusy] = useState<readonly string[]>([]);
   /** Titles that could not be published */
   const [left, setLeft] = useState<readonly string[] | null>(null);
+  // A message that shows already makes room for the bar
+  useEffect(() => {
+    if (selecting) window.dispatchEvent(new Event(PLACE_TOASTS));
+  }, [selecting]);
   const problem = useRef<HTMLDivElement>(null);
   // It stands above the list, which may be scrolled far down
   useEffect(() => {
@@ -289,7 +293,7 @@ export default function AdminReleaseNotes({ lang }: { lang: Locale }) {
         </ul>
       )}
       {selecting ? (
-        <div className="realm-admin-choice" role="toolbar" aria-label={t.many.bar}>
+        <div className="realm-admin-choice" data-keep-clear role="toolbar" aria-label={t.many.bar}>
           <p className="mr-auto text-sm font-semibold" aria-live="polite">
             {counted(t.many.selected, picked.length, lang)}
           </p>
