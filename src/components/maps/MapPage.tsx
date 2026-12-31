@@ -19,6 +19,8 @@ interface MapPageProps {
   line?: ReactNode;
   /** One short line below the title on phones, where the map has no room for it */
   phoneLine?: string;
+  /** Who else is here: behind the names, and at the edge on phones */
+  people?: ReactNode;
   tools?: ReactNode;
   /** The tools once more, for phones in a fight, whose bar takes the room at the foot */
   menu?: ReactNode;
@@ -32,7 +34,7 @@ interface MapPageProps {
   children: ReactNode;
 }
 
-export default function MapPage({ ref, back, trail, title, line, phoneLine, tools, menu, side, placing = false, covered = false, onKeyDown, children }: MapPageProps) {
+export default function MapPage({ ref, back, trail, title, line, phoneLine, people, tools, menu, side, placing = false, covered = false, onKeyDown, children }: MapPageProps) {
   return (
     // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions -- Escape closes what is open; everything in here has its own controls
     <div ref={ref} className="realm-map-page" data-placing={placing || undefined} inert={covered} onKeyDown={onKeyDown}>
@@ -47,6 +49,7 @@ export default function MapPage({ ref, back, trail, title, line, phoneLine, tool
             {line && <div className="realm-map-head__line">{line}</div>}
             {phoneLine && <p className="realm-map-head__line realm-map-head__line--phone">{phoneLine}</p>}
           </div>
+          {people && <div className="ml-2 shrink-0">{people}</div>}
           {menu && <div className="realm-map-head__menu">{menu}</div>}
         </header>
         {tools && <div className="realm-map-tools">{tools}</div>}

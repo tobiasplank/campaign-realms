@@ -328,12 +328,8 @@ function Editor({ items, lang, access, drawing: source, editors, map, onFinished
         covered={dialog === 'finish'}
         back={{ label: t.page.back, run: () => void leave() }}
         title={title}
-        line={
-          <>
-            {peers.length > 0 && <CollabAvatars people={peers.map(({ userId }) => userId)} editors={editors} label={t.together.drawing} someone={t.together.someone} />}
-            <SavedMark lang={lang} saved={saved} begun={begun || peers.some((peer) => peer.busy)} />
-          </>
-        }
+        line={<SavedMark lang={lang} saved={saved} begun={begun || peers.some((peer) => peer.busy)} />}
+        people={peers.length > 0 && <CollabAvatars people={peers.map(({ userId }) => userId)} editors={editors} label={t.together.drawing} someone={t.together.someone} />}
         phoneLine={t.page.small}
         tools={
           wide && (
