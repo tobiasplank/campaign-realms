@@ -104,6 +104,11 @@
     margin-top: -5.5rem;
   }
 
+  /* The words below the title end before the ways begin */
+  .realm-workspace:has(.realm-encounters__ways:not([data-below])) .realm-module-header > :first-child {
+    max-width: min(42rem, 100% - 39rem);
+  }
+
   .realm-encounters .realm-encounter-summary__close {
     top: 3.75rem;
   }
@@ -357,6 +362,11 @@
     grid-template-columns: minmax(0, 1fr) auto auto;
     gap: 0.25rem 0.25rem;
     margin-top: 0;
+  }
+
+  /* While a session runs its clock stands there: the title begins below it */
+  .realm-workspace:has([data-session-clock]:not(:empty)) .realm-fight-head {
+    margin-top: 2.75rem;
   }
 
   /* The title has a line of its own, the ways stand at the end of the next */
