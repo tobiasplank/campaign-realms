@@ -115,6 +115,48 @@
   background: var(--realm-action);
 }
 
+/* What is done with the chosen entries stays in reach while the list scrolls */
+.realm-admin-choice {
+  position: sticky;
+  z-index: 30;
+  bottom: calc(0.5rem + var(--realm-bottom-inset));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding: 0.75rem 1.25rem;
+  isolation: isolate;
+}
+
+.realm-admin-choice::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--realm-bg-panel);
+  clip-path: var(--realm-cut-panel);
+}
+
+/* The box of a row to choose: the whole row is its label */
+li > .realm-admin-pick {
+  position: static;
+  flex: none;
+}
+
+.realm-admin-pick::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+html:has(.realm-admin-choice) {
+  --realm-clear-bottom: 8rem;
+}
+
+.realm-admin-choice :is(a, button) {
+  scroll-margin-block: var(--realm-clear-under) calc(-1 * var(--realm-clear-under));
+}
+
 /* The small picture of a release note in its list */
 .realm-admin-thumb {
   flex: none;
