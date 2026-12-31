@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeBuild, ref, srd } from '../../rules/srd521/__tests__/fixtures';
+import { resolveBuild } from '../../rules/srd521/choices';
 import { withRestChoices } from '../../rules/srd521/restChoices';
 import { rebasePlayState } from '../rebase';
 import { settleRestChoices } from '../restBase';
@@ -48,6 +49,23 @@ describe('settleRestChoices', () => {
   it('changes nothing on a page that still has an older sheet', () => {
     const settled = settleRestChoices(chosen(), sheet(edited), srd, 6);
     expect(settleRestChoices(settled, sheet(four), srd, 5)).toBe(settled);
+  });
+
+  it('takes over what a level up brought next to spells that are always prepared from then on', () => {
+    const life = (picks: string[]) => ({ ...sheet(picks), level: 3, choices: { 'class.subclass': [ref('subclass', 'life-domain')], [id]: picks } });
+    const leveled = [...four, ...names('healing-word', 'detect-evil-and-good')];
+    const before = names('bane', 'cure-wounds', 'command', 'sanctuary');
+    const shown = names('bane', 'command', 'sanctuary', 'healing-word', 'detect-evil-and-good');
+    const show = (state: CharacterPlayState, revision = 6) => resolveBuild(withRestChoices(life(leveled), state.restChoices, srd, state.restBase, revision), srd).picks.get(id);
+    for (const state of [{ ...older, restChoices: { [id]: before } }, chosen(before)]) {
+      expect(show(state)).toEqual(shown);
+      const settled = settleRestChoices(state, life(leveled), srd, 6);
+      // Cure Wounds stays noted for a sheet without the domain
+      expect(settled.restChoices?.[id]).toEqual(names('cure-wounds', ...['bane', 'command', 'sanctuary', 'healing-word', 'detect-evil-and-good']));
+      expect(settled.restBase?.[id]).toEqual({ picks: leveled, sheet: 6 });
+      expect(show(settled)).toEqual(shown);
+      expect(settleRestChoices(settled, life(leveled), srd, 6)).toBe(settled);
+    }
   });
 
   it('keeps a choice whose content is away', () => {

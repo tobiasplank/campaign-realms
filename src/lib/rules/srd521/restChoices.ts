@@ -27,6 +27,8 @@ export interface RestSwap {
   picks: string[];
   /** The picks as the build stores them, also those that take no place now (`ResolvedBuild.placeless`) */
   stored: string[];
+  /** Spells of the slot that are always prepared and take no place */
+  always: ReadonlySet<string>;
 }
 
 /** Id of the High Elf cantrip override: `species.option.<trait>.cantrip` */
@@ -114,13 +116,13 @@ export function restSwapSlots(resolved: ResolvedBuild, content: RulesContent, re
     const placeless = resolved.placeless.get(slot.id);
     // A spell that is always prepared anyway is nothing to choose
     const open = placeless ? { ...slot, options: slot.options.filter((value) => !placeless.spells.has(value)) } : slot;
-    result.push({ slot: open, limit: rules.get(slot.id) ?? null, picks, stored: placeless?.stored ?? picks });
+    result.push({ slot: open, limit: rules.get(slot.id) ?? null, picks, stored: placeless?.stored ?? picks, always: placeless?.spells ?? new Set() });
   }
   for (const { slot } of rest === 'long' ? speciesCantripSlots(resolved, content) : []) {
     const trait = slot.id.split('.')[2];
     const current = speciesCantrip(resolved, content, trait);
     const picks = current ? [current] : [];
-    result.push({ slot, limit: 1, picks, stored: picks });
+    result.push({ slot, limit: 1, picks, stored: picks, always: new Set() });
   }
   return result;
 }
@@ -136,15 +138,18 @@ export const preparedSpellSlots = (resolved: ResolvedBuild, content: RulesConten
  * there goes. Without a place left the picks give way that come from the
  * table alone. An override of a sheet newer than this page has (`sheet`)
  * already knows every edit seen here. One without a base says nothing about
- * edits: it only gains the newest picks where the sheet has more.
+ * edits: it only gains the newest picks where the sheet has more, spells
+ * that take no place any more counted on both sides, as they did take one
+ * when it was chosen.
  */
-export function restPicks({ slot, picks: own, stored }: RestSwap, override: readonly string[], base?: RestBase, sheet?: number): string[] {
+export function restPicks({ slot, picks: own, stored, always }: RestSwap, override: readonly string[], base?: RestBase, sheet?: number): string[] {
   const chosen = [...new Set(override)].filter((value) => slot.options?.includes(value));
   const knows = base?.sheet !== undefined && sheet !== undefined && base.sheet > sheet;
   const added = base && !knows ? own.filter((value) => !base.picks.includes(value)) : [];
   const gone = base && !knows ? base.picks.filter((value) => !stored.includes(value)) : [];
   const picks = [...new Set([...chosen, ...added])].filter((value) => !gone.includes(value));
-  const missing = base ? 0 : Math.min(own.length, slot.count) - picks.length;
+  const held = [...new Set(override)].filter((value) => slot.options?.includes(value) || always.has(value)).length;
+  const missing = base ? 0 : Math.min(stored.length, slot.count) - held;
   if (missing > 0) picks.push(...own.filter((value) => !picks.includes(value)).slice(-missing));
   const tooMany = picks.length - slot.count;
   const yielding = new Set(tooMany > 0 ? picks.filter((value) => !own.includes(value)).slice(-tooMany) : []);
