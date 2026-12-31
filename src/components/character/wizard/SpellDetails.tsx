@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import { EntryNotice } from '../../content/SrdNotice';
 import RulesText from '../../base/RulesText';
+import { withoutMarks } from '../../../lib/campaignContent/shownText';
 import { formatMessage } from '../../../lib/ui/format';
 import type { ContentEntry } from '../../../lib/rules/srd521/types';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -16,7 +17,7 @@ export default function SpellDetails({ spell, labels, dictionary, caster, pictur
   const data = spell.data;
   const components = data.components.join(', ') + (data.material ? ` (${labels.text(data.material)})` : '');
   const facts: Array<[string, string]> = [
-    [t.castingTime, labels.text(data.castingTime)],
+    [t.castingTime, withoutMarks(labels.text(data.castingTime))],
     [t.range, labels.text(data.range)],
     [t.duration, labels.text(data.duration)],
     ...spellEffectFacts(spell, dictionary, caster),

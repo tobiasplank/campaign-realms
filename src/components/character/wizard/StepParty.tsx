@@ -31,7 +31,7 @@ export default function StepParty({ parties, t, dictionary }: StepPartyProps) {
   const { data, memberId, chosen, setChosen } = parties;
   return (
     <div className="space-y-6">
-      <WizardStepHeader title={t.title} description={t.text} />
+      <WizardStepHeader title={t.title} description={data.ready && data.parties.length === 1 ? t.textOne : t.text} />
       {!data.ready ? (
         <p className="flex items-center gap-2 text-sm text-fg-secondary">
           <Icon name="loader" className="animate-spin text-accent" />

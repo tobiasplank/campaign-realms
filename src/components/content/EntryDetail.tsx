@@ -6,6 +6,7 @@
  * and no address may name it; campaign entries are already decrypted. SRD
  * entries carry the CC-BY notice, adapted ones say so (phase I1).
  */
+import { withoutMarks } from '../../lib/campaignContent/shownText';
 import { useEffect, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
@@ -171,7 +172,7 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
     ...(item?.weapon ? weaponFacts(item.weapon, dictionary, locale) : []),
     ...(spell
       ? ([
-          [fields.castingTime, text(spell.castingTime)],
+          [fields.castingTime, withoutMarks(text(spell.castingTime))],
           [fields.range, text(spell.range)],
           [fields.duration, text(spell.duration)],
           // The text of a campaign spell is read here, whichever revision it is

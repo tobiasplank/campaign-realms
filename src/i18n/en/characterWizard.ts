@@ -276,7 +276,8 @@ export const texts = {
     },
     partyStep: {
       title: "Party",
-      text: "Choose the parties your character plays in. Options your DM unlocked for these parties become available.",
+      text: "Choose one or more parties your character plays in. Options your DM unlocked for them become available.",
+      textOne: "Choose whether your character plays in this party. Options your DM unlocked for it become available.",
       loading: "Loading parties...",
       newHint: "Your character asks to join when it joins the campaign. The DM decides; until then, choices from these parties wait for approval.",
       memberHint: "Requests go to the DM right away.",

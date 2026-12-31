@@ -9,7 +9,7 @@
  * add items right here (DmInventoryDialog).
  */
 import { durabilityOf } from '../../../lib/rules/srd521/durability';
-import { useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import ActionMenu, { type ActionMenuItem } from '../../base/ActionMenu';
 import Button from '../../base/Button';
 import { later } from '../../base/Later';
@@ -24,6 +24,7 @@ import '../../../i18n/parts/wearers';
 import '../../../i18n/parts/trades';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
+import { tradeFromHash } from '../../../lib/characters/sheetTabs';
 import { counted } from '../../../lib/ui/counted';
 import { formatMessage } from '../../../lib/ui/format';
 import { nextDose } from '../../../lib/play/state';
@@ -172,6 +173,19 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const [deciding, setDeciding] = useState<string | null>(null);
   // The trade dialog: closed, starting a new offer, or at an open negotiation
   const [trading, setTrading] = useState<{ startNew?: boolean; tradeId?: string; give?: HeldItem } | null>(null);
+  // The hint of an offer leads to its trade: it opens as soon as it is loaded, once
+  const negotiations = ledger?.negotiations;
+  useEffect(() => {
+    const look = () => {
+      const tradeId = tradeFromHash(window.location.hash);
+      if (!tradeId || !negotiations?.some(({ trade }) => trade.id === tradeId)) return;
+      window.history.replaceState(window.history.state, '', '#inventory');
+      setTrading((current) => current ?? { tradeId });
+    };
+    look();
+    window.addEventListener('hashchange', look);
+    return () => window.removeEventListener('hashchange', look);
+  }, [negotiations]);
   // Text items (plan 06): the details of one, or the form for a new or changed one
   const [textView, setTextView] = useState<TextItemView | null>(null);
   // Asking for an item: a new one, or in place of a text item

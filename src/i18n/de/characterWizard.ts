@@ -278,7 +278,8 @@ export const texts: typeof english = {
     },
     partyStep: {
       title: "Gruppe",
-      text: "Wähle die Gruppen, in denen dein Charakter spielt. Optionen, die dein DM für diese Gruppen freigegeben hat, stehen dann zur Wahl.",
+      text: "Wähle eine oder mehrere Gruppen, in denen dein Charakter spielt. Optionen, die dein DM für sie freigegeben hat, stehen dann zur Wahl.",
+      textOne: "Wähle, ob dein Charakter in dieser Gruppe spielt. Optionen, die dein DM für sie freigegeben hat, stehen dann zur Wahl.",
       loading: "Gruppen werden geladen ...",
       newHint: "Dein Charakter fragt den Beitritt an, sobald er der Kampagne beitritt. Der DM entscheidet; bis dahin warten Auswahlen aus diesen Gruppen auf die Freigabe.",
       memberHint: "Anfragen gehen sofort an den DM.",

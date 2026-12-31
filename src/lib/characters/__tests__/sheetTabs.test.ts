@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hitsPerTab, SHEET_PARTS, sheetTabs, tabFromHash } from '../sheetTabs';
+import { hitsPerTab, SHEET_PARTS, sheetTabs, tabFromHash, tradeFromHash, tradeHash } from '../sheetTabs';
 
 const all = sheetTabs(SHEET_PARTS);
 
@@ -25,6 +25,14 @@ describe('tabs of the character sheet', () => {
     expect(tabFromHash('#spells', sheetTabs(['abilities']))).toBeNull();
     expect(tabFromHash('', all)).toBeNull();
     expect(tabFromHash('#constructor', all)).toBeNull();
+  });
+
+  it('opens the inventory at the trade an address names, and nothing for another address', () => {
+    const id = '01930000-0000-7000-8000-000000000001';
+    expect(tradeFromHash(tradeHash(id))).toBe(id);
+    expect(tabFromHash(tradeHash(id), all)).toBe('inventory');
+    expect(tabFromHash(tradeHash(id), sheetTabs(['abilities']))).toBeNull();
+    for (const other of ['', '#inventory', '#trade-', '#trade-1', `#trade-${id}x`, id]) expect(tradeFromHash(other)).toBeNull();
   });
 
   it('adds up the hits of the parts in a tab and leaves out parts that are not shown', () => {
