@@ -92,8 +92,40 @@
 
 /* Phones: four faces in a line, the scene before them and its facts below */
 @media (max-width: 39.99rem) {
+  body:has(.realm-lobby) {
+    --realm-head-strength: 0.65;
+  }
+
   .realm-lobby {
+    display: flex;
+    flex-direction: column;
     gap: 1.5rem;
+  }
+
+  /* What goes on stays above the bar at the bottom while the page scrolls, so it sticks to the whole view */
+  .realm-lobby__choice,
+  .realm-lobby-ways {
+    display: contents;
+  }
+
+  .realm-lobby__choice > * + *,
+  .realm-lobby-ways > * {
+    margin-top: -0.75rem;
+  }
+
+  .realm-lobby-ways > :first-child {
+    position: sticky;
+    z-index: 3;
+    bottom: 0.75rem;
+  }
+
+  .realm-lobby-ways > :first-child::after {
+    content: '';
+    position: absolute;
+    z-index: -2;
+    inset: -1.25rem -0.75rem -0.75rem;
+    background: linear-gradient(transparent, var(--realm-ground) 1rem);
+    pointer-events: none;
   }
 
   .realm-lobby__scene {
@@ -135,11 +167,6 @@
 
   .realm-lobby-line__name {
     font-size: 1rem;
-  }
-
-  .realm-lobby-ways {
-    flex-direction: column;
-    align-items: stretch;
   }
 }
 
