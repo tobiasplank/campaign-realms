@@ -8,6 +8,11 @@
 }
 
 @media (max-width: 39.99rem) {
+  /* Jumps and the keyboard's focus stop above it (campaign-head.css) */
+  .realm-workspace:has(.realm-bottom-search) {
+    --realm-bar-room: 5rem;
+  }
+
   .realm-bottom-search {
     position: sticky;
     z-index: 29;

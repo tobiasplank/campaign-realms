@@ -218,8 +218,12 @@
   background: linear-gradient(transparent, var(--realm-ground) 0.75rem);
 }
 
+/* A long sum takes a second line instead of widening the page */
 .realm-shop-bar > .realm-btn {
   flex: 1;
+  min-width: 0;
+  padding-inline: 1.5rem;
+  white-space: normal;
 }
 
 /* Phones: the actions stand beside the way back, so the title has the whole width */

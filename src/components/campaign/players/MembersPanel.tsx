@@ -207,7 +207,7 @@ export default function MembersPanel({ campaignId, campaignTitle, userId, member
         key={member.id}
         picture={<UserAvatar src={member.avatarUrl} name={nameOf(member)} size="md" className="realm-member__picture" />}
         name={
-          <span id={`member-${member.id}`} className="scroll-mt-40">
+          <span id={`member-${member.id}`}>
             {nameOf(member)}
             {crownWord && <CrownMark kind={member.role === 'owner' ? 'gold' : 'silver'} className="ml-1.5 inline-block text-lg" />}
           </span>

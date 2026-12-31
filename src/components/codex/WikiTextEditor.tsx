@@ -359,7 +359,7 @@ function SecretPicker({ editor, config, labels, onClose }: { editor: Editor; con
     panel.current?.focus({ preventScroll: true });
   }, []);
   return (
-    <section ref={panel} tabIndex={-1} className="scroll-mb-28 space-y-4" aria-label={t.title}>
+    <section ref={panel} tabIndex={-1} className="space-y-4" aria-label={t.title}>
       {empty ? (
         <p className="text-fg-secondary">{t.selectFirst}</p>
       ) : (

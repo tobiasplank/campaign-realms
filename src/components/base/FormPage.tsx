@@ -29,7 +29,7 @@ export default function FormPage({ title, about, cancel, save, busy, error, onCa
   }, []);
   return (
     <form
-      className="scroll-mt-24 space-y-8"
+      className="space-y-8"
       data-own-head
       onSubmit={(event) => {
         event.preventDefault();

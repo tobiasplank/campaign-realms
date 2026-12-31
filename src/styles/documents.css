@@ -301,7 +301,9 @@
 .realm-docs-preview { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 1rem; min-width: 0; }
 .realm-docs-preview > .realm-docs-heading { justify-self: start; }
 /* Measured from the end of what scrolls, which is above the phone's bar */
-.realm-docs-save { --realm-bar-rest: 0.5rem; position: sticky; z-index: 20; bottom: var(--realm-bar-rest); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.25rem 0.75rem; padding: 0.625rem 1rem; isolation: isolate; }
+.realm-docs-save { --realm-bar-rest: calc(0.5rem + var(--realm-live-inset, 0px)); position: sticky; z-index: 20; bottom: var(--realm-bar-rest); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.25rem 0.75rem; padding: 0.625rem 1rem; isolation: isolate; }
+/* Jumps and the keyboard's focus stop above it (campaign-head.css) */
+.realm-workspace:has(.realm-docs-save) { --realm-bar-room: 5rem; }
 .realm-docs-save::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--realm-bg-panel); clip-path: var(--realm-cut-panel); }
 
 @media (min-width: 64rem) {

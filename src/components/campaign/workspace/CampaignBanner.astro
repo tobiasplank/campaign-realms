@@ -115,7 +115,7 @@ const at = crop && { x: Math.round((crop.x + crop.width / 2) * 100), y: Math.rou
       </button>
     </div>
     <div class="space-y-4 overflow-y-auto px-5 pt-4 pb-5">
-      {imageUrl && <img src={imageUrl} alt={b('imageAlt')} loading="lazy" class="realm-painted-picture mx-auto block max-h-[50vh] max-w-full object-contain" />}
+      {imageUrl && <img src={imageUrl} alt={b('imageAlt')} loading="lazy" class="realm-painted-picture mx-auto block max-h-[50dvh] max-w-full object-contain" />}
       <p class="font-serif text-xl font-semibold text-heading break-words">{title}</p>
       <p class="text-fg leading-relaxed whitespace-pre-line break-words select-text">{description || b('noDescription')}</p>
     </div>

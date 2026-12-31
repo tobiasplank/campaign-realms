@@ -6,16 +6,79 @@
    and --realm-bottom-inset keeps content, toasts and fixed buttons above it.
    The pages outside a campaign use the same header (last part).
    ========================================================================== */
+/* The frame ends where the window's visible part ends, like the phone's bar that is fixed there. Never higher:
+   the browser's own bar covers what reaches further (100vh counts without it; the root's height counts with it,
+   also where a browser measures dvh wrongly) */
+html:has(> .realm-workspace) {
+  height: 100%;
+}
+
+.realm-workspace {
+  min-height: 0;
+  max-height: 100%;
+}
+
 .realm-workspace {
   --realm-head-height: 5.25rem;
   /* How far the page reaches under the header */
   --realm-head-over: 0px;
+  /* Where the page fades out above the phone's bar, and the room a bar of the page's own takes there */
+  --realm-foot-fade: 0px;
+  --realm-bar-room: 0px;
+  --realm-bar-room-top: 0px;
+  /* What else lies over the page's end */
+  --realm-end-room: 0px;
+}
+
+/* Bars of the page that stick to an edge (a height for all, the tallest counts; documents.css and bottom-search.css name theirs) */
+.realm-workspace:has(.realm-sheet-bar) {
+  --realm-bar-room-top: 6.75rem;
+}
+
+.realm-workspace:has(:is(.realm-module-new, .realm-setup-save, .realm-shop-bar, .realm-turn-bar, .realm-turn-foot, .realm-target-go[data-ready], .realm-collection__bar, .realm-table-next)) {
+  --realm-bar-room: 5rem;
+}
+
+.realm-workspace:has(.realm-wizard__footer) {
+  --realm-bar-room: 7rem;
+}
+
+/* The card of a roll lies over the page's end while it shows: the last lines scroll free above it */
+.realm-workspace:has(.realm-roll-card) {
+  --realm-end-room: 13rem;
 }
 
 /* Upon a painting the page begins at the top of the window, the header only shades it.
    A notice between the two (`data-workspace-notice`) keeps its place: then the page begins below it */
 .realm-workspace:has([data-head-picture]):not(:has([data-workspace-notice]:not([hidden]))) {
   --realm-head-over: var(--realm-head-height);
+}
+
+/* Nothing comes to rest under the header, the phone's bar, its fade, the strip of what runs or a bar of the page:
+   jumps and the keyboard's focus stop clear of them, and the page ends above them. The fade lies in what scrolls,
+   so the bars that stick there stand on it instead of below it */
+[data-workspace-main] > .overflow-y-auto {
+  scroll-padding-block:
+    calc(var(--realm-head-over) + var(--realm-bar-room-top) + 1.25rem)
+    calc(max(var(--realm-foot-fade), var(--realm-live-inset, 0px)) + var(--realm-bar-room) + 0.75rem);
+}
+
+@media (max-width: 68.74rem) {
+  .realm-workspace {
+    --realm-foot-fade: 2rem;
+  }
+}
+
+[data-workspace-main] > .overflow-y-auto::after {
+  content: "";
+  position: sticky;
+  z-index: 4;
+  bottom: 0;
+  display: block;
+  flex-shrink: 0;
+  height: calc(max(var(--realm-foot-fade), var(--realm-live-inset, 0px)) + var(--realm-end-room));
+  background: linear-gradient(transparent, var(--realm-ground)) bottom / 100% var(--realm-foot-fade) no-repeat;
+  pointer-events: none;
 }
 
 /* It begins where the page's title does; the script lets it grow to the right (--realm-head-grow) before anything goes */
@@ -604,13 +667,13 @@
     padding: 0 0.375rem env(safe-area-inset-bottom);
   }
 
-  /* The page fades out under the bar */
+  /* The page fades out above it (--realm-foot-fade) */
   .realm-foot::before {
     content: "";
     position: absolute;
-    inset: -2rem 0 0;
+    inset: 0;
     z-index: -1;
-    background: linear-gradient(transparent, var(--realm-ground) 2rem);
+    background: var(--realm-ground);
     pointer-events: none;
   }
 

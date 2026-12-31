@@ -18,7 +18,7 @@ interface Props {
 const { title = 'Campaign Realms', footer = true, units } = Astro.props;
 ---
 
-<BaseDocument title={title} bodyClass="min-h-screen flex flex-col font-sans" units={units}>
+<BaseDocument title={title} bodyClass="min-h-dvh flex flex-col font-sans" units={units}>
   <slot name="head" slot="head" />
   <slot />
   {footer && <SiteFooter />}

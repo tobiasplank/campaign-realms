@@ -51,7 +51,7 @@ button.realm-qp:focus-visible { outline: 2.5px solid var(--realm-lamp); outline-
 .realm-qp--lying .realm-qp__nail { display: none; }
 .realm-qp--lying { filter: drop-shadow(0 0.6em 0.5em rgba(0, 0, 0, 0.5)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)); }
 .realm-qp__kicker { font-family: 'IM Fell English SC', Georgia, serif; font-size: 0.94em; letter-spacing: 0.04em; color: #70491c; text-align: center; }
-.realm-qp__title { margin: 0.25em 0 0.45em; text-align: center; line-height: 1.05; overflow-wrap: anywhere; }
+.realm-qp__title { margin: 0.25em 0 0.45em; text-align: center; line-height: 1.05; overflow-wrap: anywhere; hyphens: auto; }
 .realm-qp__body { font-size: 0.95em; line-height: 1.32; color: #4a3720; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .realm-qp__foot {
   display: flex; justify-content: space-between; align-items: center; gap: 0.5em;
