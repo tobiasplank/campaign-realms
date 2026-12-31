@@ -215,10 +215,11 @@
 
 /* A row of actions beside the title of a page, high upon the painting: the painting grows quiet
    around it, wide and without an edge the eye could find, so the row reads everywhere.
-   Rows from 14rem down (phones 8.5rem) lie on the veil of the picture and need none */
+   Rows from 14rem down (phones 8.5rem) lie on the veil of the picture and need none.
+   It reaches further than the row: no stacking of its own here, so it lies right upon the
+   painting and below every word of the page, not over those beside and under the row */
 .realm-picture-actions {
   position: relative;
-  isolation: isolate;
 }
 
 .realm-picture-actions::before {
