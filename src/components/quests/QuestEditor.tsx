@@ -231,8 +231,9 @@ export default function QuestEditor(props: QuestEditorProps) {
   const toggle = (list: string[], id: string, on: boolean) => (on ? [...new Set([...list, id])] : list.filter((other) => other !== id));
   const itemOptions = useMemo(() => {
     const stored = JSON.stringify(start ?? quest ?? null);
-    return context.items.filter((item) => !item.disabled || stored.includes(`"${item.ref}"`)).map((item) => ({ value: item.ref, label: item.label }));
-  }, [context.items, start, quest]);
+    const choices = (from: QuestContext['items']) => from.filter((item) => !item.disabled || stored.includes(`"${item.ref}"`)).map((item) => ({ value: item.ref, label: item.label }));
+    return { reward: choices(context.items), quest: choices(context.questItems) };
+  }, [context.items, context.questItems, start, quest]);
   const stageOptions = useMemo(() => [{ value: '', label: f.noCondition }, ...context.stages.map((stage) => ({ value: stage.id, label: stageName(stage, dictionary.itemConditions.stages) }))], [context.stages, dictionary, f.noCondition]);
 
   // As saving decides: nobody else knows of a draft, and an ended quest whose veil came down stays gone
@@ -322,7 +323,7 @@ export default function QuestEditor(props: QuestEditorProps) {
 
   /** Chosen, but not among the boxes: they stay chosen, so the form says so */
   const others = parties.filter((id) => !context.parties.some((party) => party.id === id)).length + characters.filter((id) => !context.characters.some((character) => character.id === id)).length;
-  const rewardProps = { dictionary, book: context.book, itemOptions, stageOptions: context.stages.length > 0 ? stageOptions : null };
+  const rewardProps = { dictionary, book: context.book, itemOptions: itemOptions.reward, stageOptions: context.stages.length > 0 ? stageOptions : null };
   // The preview shows the paper as players get it
   const shownGoals = objectives.filter((objective) => !objective.hidden);
   return (
@@ -446,7 +447,7 @@ export default function QuestEditor(props: QuestEditorProps) {
             onChange={setItems}
             context={context}
             dictionary={dictionary}
-            options={itemOptions}
+            options={itemOptions.quest}
             goals={objectives.filter(({ text }) => text.trim()).map(({ id, text, hidden }) => ({ id, text: text.trim(), hidden }))}
             stored={quest?.stored.items}
           />

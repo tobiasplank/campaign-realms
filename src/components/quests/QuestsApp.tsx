@@ -27,6 +27,7 @@ import { useWorldGraph } from '../world/useWorldGraph';
 import { useCharacterPortraits } from '../encounters/useCharacterPortraits';
 import { useCalendar } from '../calendar/useCalendar';
 import { createRulesLabels } from '../character/labels';
+import { exchangeItems } from '../../lib/items/exchangeItems';
 import type { QuestDraft } from './QuestEditor';
 import { SealedText } from './VeiledQuest';
 import type { DetailsProps } from './questFacts';
@@ -159,6 +160,8 @@ export interface QuestContext {
   memberships: QuestRecipients['memberships'];
   /** `disabled`: only a reward that has it already keeps it */
   items: { ref: string; label: string; disabled?: true }[];
+  /** What a quest can be about: also items no character may use yet */
+  questItems: { ref: string; label: string; disabled?: true }[];
   itemLabel: (ref: string) => string;
   /** The rules and the campaign's own, for the pictures of items */
   content: RulesContent;
@@ -279,20 +282,24 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         campaign ? characterContentSources(props.sources, campaign.library.ruleset.manifest, campaign.library.entries, campaign.revisions, { characterId: null, partyIds: [] }) : props.sources,
       );
       const visibilities = new Map(campaign?.library.entries.map((entry) => [entry.id, entry.visibility]));
-      const labels = createRulesLabels(dictionary, props.lang, content);
-      const items = content
-        .all('item')
-        .map((entry) => ({ ref: entry.ref, label: labels.entry('item', entry.ref), ...(entry.disabled ? { disabled: true as const } : {}) }))
-        .sort((a, b) => a.label.localeCompare(b.label, props.lang));
+      // A quest can be about an item no character may use yet, so its names come from everything the reader can open
+      const known = campaign ? exchangeItems(props.sources, campaign).content : content;
+      const labels = createRulesLabels(dictionary, props.lang, known);
+      const optionsOf = (from: RulesContent) =>
+        from
+          .all('item')
+          .map((entry) => ({ ref: entry.ref, label: labels.entry('item', entry.ref), ...(entry.disabled ? { disabled: true as const } : {}) }))
+          .sort((a, b) => a.label.localeCompare(b.label, props.lang));
       if (!active) return;
       setContext({
         keys: campaignKeys,
         parties: parties.map((party) => ({ id: party.id, name: localize(party.name, props.lang, ['en']) })).sort(byName),
         characters: [...names].map(([id, name]) => ({ id, name })).sort(byName),
         memberships: own?.memberships ?? [],
-        items,
+        items: optionsOf(content),
+        questItems: optionsOf(known),
         itemLabel: (ref) => labels.entry('item', ref),
-        content,
+        content: known,
         itemVisibility: (id) => visibilities.get(id),
         stages: activeStages(conditions),
         book: currencies?.book ?? defaultCurrencyBook(),

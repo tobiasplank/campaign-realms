@@ -106,7 +106,6 @@ async function loadAll({ campaignId, identity, records }: HoldingsInput, keys: C
   const characters = new Set(complete.map(({ id }) => id));
   const parties = [...new Set([...context.memberships.map(({ partyId }) => partyId), ...response.entries.flatMap(({ partyId }) => partyId ?? [])])];
   return {
-    response,
     opened,
     settings,
     cards: cards.all,
@@ -157,13 +156,25 @@ export async function loadQuestHoldings(input: HoldingsInput): Promise<QuestHold
   };
 }
 
+const partyIdOf = (holder: string): string | null => (holder.startsWith(partyHolder('')) ? holder.slice(partyHolder('').length) : null);
+
 /** DM roles: takes what is handed over out of the inventories, counted once more right before. Returns whether anything left */
 export async function handOverItems(input: HoldingsInput, lines: readonly HandOverLine[]): Promise<boolean> {
   const keys = await ensureCampaignKeys(input.campaignId, input.identity);
   const plan = async () => {
-    const { response, opened, settings, count } = await loadAll(input, keys);
-    const { holders } = countHolders({ ...settings, ...count, entries: opened.entries, unreadable: opened.unreadableHolders });
-    const drafts = handOver(lines, holders).map(({ holder, reason, items }): ChangeDraft => ({ id: uuidV7(), ...(holder.startsWith('party:') ? { partyId: holder.slice('party:'.length) } : { characterId: holder }), coins: {}, items, reason }));
+    const { opened, settings, count } = await loadAll(input, keys);
+    const taken = handOver(lines, countHolders({ ...settings, ...count, entries: opened.entries, unreadable: opened.unreadableHolders }).holders).map(({ holder }) => holder);
+    if (taken.length === 0) return null;
+    // Only an answer about named holders brings the keys to seal for and the state of the chests, so it is what counts
+    const parties = taken.flatMap((holder) => partyIdOf(holder) ?? []);
+    const characters = taken.filter((holder) => partyIdOf(holder) === null);
+    const response = await fetchInventory(input.campaignId, characters, parties);
+    const now = await openInventory(input.campaignId, response, { kind: 'dm', keys });
+    const { holders } = countHolders({ ...settings, ...count, ids: taken, entries: now.entries, unreadable: now.unreadableHolders });
+    const drafts = handOver(lines, holders).map(({ holder, reason, items }): ChangeDraft => {
+      const partyId = partyIdOf(holder);
+      return { id: uuidV7(), ...(partyId === null ? { characterId: holder } : { partyId }), coins: {}, items, reason };
+    });
     return drafts.length > 0 ? { response, drafts } : null;
   };
   const first = await plan();

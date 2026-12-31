@@ -98,7 +98,7 @@ export default function QuestItems({ holdings: { holdings, failed }, ...props }:
           isNew={!items.some(({ id }) => id === open.id)}
           context={context}
           dictionary={dictionary}
-          options={context.items.filter((item) => !item.disabled || item.ref === open.ref).map((item) => ({ value: item.ref, label: item.label }))}
+          options={context.questItems.filter((item) => !item.disabled || item.ref === open.ref).map((item) => ({ value: item.ref, label: item.label }))}
           goals={goals}
           stored={quest.stored.items}
           busy={props.busy}
