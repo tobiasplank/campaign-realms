@@ -1,0 +1,5 @@
+{
+  "parts": { "inventory": "minor", "quests": "patch" },
+  "summary": "The party chest names the quest an item belongs to",
+  "note": "20261231-quest-items"
+}

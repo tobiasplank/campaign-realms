@@ -13,8 +13,8 @@ import WearStroke from './WearStroke';
 import type { SrdImage } from '../../../lib/srd/overrides';
 import ActionMenu from '../../base/ActionMenu';
 import Button from '../../base/Button';
-import Icon from '../../base/Icon';
 import SearchField from '../../base/SearchField';
+import QuestSign from '../../quests/QuestSign';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
@@ -46,7 +46,7 @@ export interface ItemCard extends CardFacts {
   level?: ReturnType<typeof conditionLevel>;
   /** Requires Attunement: whether the character is attuned to it (null: no Attunement needed or not tracked) */
   attuned?: boolean | null;
-  /** The quest it belongs to ("Belongs to the quest ..."); null where it belongs to none the reader knows */
+  /** Title of the quest it belongs to; null where it belongs to none the reader knows */
   quest: string | null;
   /** Matching search alias of the sheet search (SearchAlias) */
   alias?: React.ReactNode;
@@ -181,9 +181,8 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
                     </span>
                     <span className="block text-2xs leading-snug text-fg-muted">{[count, ...card.places, card.amount].filter(Boolean).join(', ')}</span>
                     {card.quest && (
-                      <span className="block break-words text-2xs leading-snug text-gold">
-                        <Icon name="area-quests" className="mr-1 inline size-4 align-text-bottom" />
-                        {card.quest}
+                      <span className="block text-2xs">
+                        <QuestSign quest={card.quest} dictionary={dictionary} />
                       </span>
                     )}
                     {card.attuned === false && <span className="block text-2xs leading-snug text-warning">{t.attunement.notAttuned}</span>}
