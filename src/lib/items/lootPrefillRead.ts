@@ -1,11 +1,22 @@
 /** Reads what a page of the same tab handed to the distribution page (lootPrefill.ts; phase L4), strictly */
+import { INVENTORY_LIMITS } from '../campaign/inventory';
 import { QUEST_ENDINGS, QUEST_LIMITS } from '../quests/quest';
+import { QUEST_ITEM_LIMITS, type HandOverLine } from '../quests/questItems';
 import { SHOP_LIMITS } from '../shops/limits';
-import { clip, isObject, isUuid, objectWith } from '../validate';
+import { parseContentRef } from '../srd/content';
+import { clip, isInt, isObject, isUuid, objectWith } from '../validate';
 import type { LootItem } from './loot';
 import { lootPrefillKey, type LootBooking, type LootFight, type LootNpcs, type LootPrefill } from './lootPrefill';
 
 const BOOKING_STATUSES = [...QUEST_ENDINGS, 'active'] as const;
+
+function parseHandOver(value: unknown): HandOverLine[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, QUEST_ITEM_LIMITS.items).flatMap((entry) => {
+    const line = objectWith(entry, ['ref', 'need', 'reason']);
+    return line && parseContentRef(line.ref) && isInt(line.need, 1, QUEST_ITEM_LIMITS.need) && typeof line.reason === 'string' ? [{ ref: String(line.ref), need: line.need, reason: clip(line.reason, INVENTORY_LIMITS.reason) }] : [];
+  });
+}
 
 function parseBooking(value: unknown): LootBooking | undefined {
   if (!isObject(value)) return undefined;
@@ -20,7 +31,8 @@ function parseBooking(value: unknown): LootBooking | undefined {
   if (parts.length === 0) return undefined;
   const status = BOOKING_STATUSES.find((entry) => entry === booking.status);
   const endNote = typeof booking.endNote === 'string' ? clip(booking.endNote, QUEST_LIMITS.endNote) : '';
-  return { kind: 'quest', questId: booking.questId, parts, ...(status ? { status, ...(endNote ? { endNote } : {}) } : {}) };
+  const handOver = parseHandOver(booking.handOver);
+  return { kind: 'quest', questId: booking.questId, parts, ...(status ? { status, ...(endNote ? { endNote } : {}) } : {}), ...(handOver.length > 0 ? { handOver } : {}) };
 }
 
 function parseFight(value: unknown): LootFight | undefined {

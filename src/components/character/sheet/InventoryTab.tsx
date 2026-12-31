@@ -19,6 +19,7 @@ import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/supplies';
 import '../../../i18n/parts/items';
+import '../../../i18n/parts/questMarks';
 import '../../../i18n/parts/vocabulary';
 import '../../../i18n/parts/wearers';
 import '../../../i18n/parts/trades';
@@ -34,6 +35,7 @@ import { localDice } from '../../../lib/play/dice';
 import { averageOfDice } from '../../../lib/rules/srd521/monsters';
 import { applyInventoryChanges, itemKey, type HeldItem, type TransferLine } from '../../../lib/campaign/inventory';
 import { isAlreadyDecided } from '../../../lib/campaign/inventoryStore';
+import { contentKey } from '../../../lib/srd/content';
 import { useItemCareContext } from '../useItemCare';
 import RepairDrawer from './RepairDrawer';
 import { itemFacts } from './itemFacts';
@@ -76,6 +78,7 @@ import type { TradeGoods } from '../trades/goods';
 import TradeList from '../trades/TradeList';
 import DmInventoryDialog from './DmInventoryDialog';
 import { SheetPapersContext } from '../../documents/SheetPapers';
+import { useQuestMarks } from '../../quests/useQuestMarks';
 import type { TextItemView } from './TextItems';
 import { formatMeasure, formatUnits } from '../../../lib/ui/units';
 import styles from '../../../styles/inventory.late.css?url';
@@ -140,6 +143,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const c = dictionary.itemConditions;
   const w = dictionary.wearers.sheet;
   const wearers = useWearerCheck(dictionary);
+  const quests = useQuestMarks(ledger !== null);
   // Details of any item: a card, a pack line or a slot (then with "Change" and "Take off")
   const [detail, setDetail] = useState<{ ref: string; condition?: string; slot?: EquipmentSlot } | null>(null);
   const setDetailRef = (ref: string, condition?: string, slot?: EquipmentSlot) => setDetail({ ref, ...(condition ? { condition } : {}), ...(slot ? { slot } : {}) });
@@ -367,7 +371,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const cards = items.flatMap((entry): ItemCard[] => {
     if (!('ref' in entry)) {
       return [
-        { key: itemKey(entry), name: entry.name, quantity: entry.quantity, amount: null, effect: e.textItems.tag, kind: 'text', rarity: 'mundane', weight: 0, value: 0, worn: false, line: null, condition: null, unusable: false, places: [] },
+        { key: itemKey(entry), name: entry.name, quantity: entry.quantity, amount: null, effect: e.textItems.tag, kind: 'text', rarity: 'mundane', weight: 0, value: 0, worn: false, line: null, condition: null, unusable: false, places: [], quest: null },
       ];
     }
     const index = baseIndex.get(entry.ref);
@@ -402,6 +406,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         amount: amountText(entry.ref, entry.quantity, rules),
         measured: itemLength(rules) !== null,
         attuned: attunedOf(entry.ref),
+        quest: quests.signs(entry)[0] ?? null,
         alias: index !== undefined ? <SearchAlias id={searchId.item(index)} /> : undefined,
       },
     ];
@@ -589,6 +594,10 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     const oil = fuel ? items.find((entry): entry is HeldItem & { ref: string } => 'ref' in entry && entry.ref === fuel) : undefined;
     const from = detail.condition ?? defaultCondition;
     const stageName = conditionName(line.condition);
+    const own: HeldItem = { ...line, quantity: 1 };
+    const lineId = itemKey(own);
+    const ordered = (ledger?.ordered ?? []).reduce((sum, entry) => sum + ('ref' in entry && contentKey(entry.ref) === contentKey(line.ref) ? entry.quantity : 0), 0);
+    const leaving = (count: number) => ({ ref: line.ref, items, count: count + ordered });
     const verb = equipment && ledger && isConsumable(item) ? (consumeOf(item)?.verb ?? 'apply') : null;
     return (
       <ItemWindow
@@ -623,7 +632,20 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         }
         attunement={equipment && attunedOf(line.ref) !== null ? equipment : null}
         held={held}
-        onRemove={ledger && !ledger.readOnly && held > 0 ? { ask: ledger.actor !== 'owner', run: (count) => void removeItems({ line, key: itemKey({ ...line, quantity: 1 }), name: labels.entry('item', line.ref) }, count) } : null}
+        quests={quests.signs(own)}
+        onRemove={
+          ledger && !ledger.readOnly && held > 0
+            ? {
+                ask: ledger.actor !== 'owner',
+                warns: (count) => quests.short(leaving(count)) !== null,
+                warning: async (count) => {
+                  const quest = await quests.asks(leaving(count), ledger.actor === 'owner' ? ledger.characterId : null);
+                  return quest && formatMessage(quest.use === 'bring' ? dictionary.questMarks.dropNeeded : dictionary.questMarks.dropAsk, { item: labels.entry('item', line.ref), quest: quest.title });
+                },
+                run: (count) => void removeItems({ line, key: lineId, name: labels.entry('item', line.ref) }, count),
+              }
+            : null
+        }
         place={
           packable
             ? {

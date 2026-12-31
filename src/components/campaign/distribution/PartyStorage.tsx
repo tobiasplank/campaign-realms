@@ -13,6 +13,7 @@ import ConfirmButton from '../../base/ConfirmButton';
 import { LoadingNote } from '../../base/Placeholder';
 import { later } from '../../base/Later';
 import type { PaperModules } from '../../documents/SheetPapers';
+import { SheetQuestsProvider } from '../../quests/SheetQuests';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/items';
@@ -285,7 +286,9 @@ export default function PartyStorage(props: PartyStorageProps) {
           {total.map((value) => value && <p key={value.key} className="text-center text-2xs text-fg-muted">{`${value.name ? `${dictionary.currencies.totalValue} · ${value.name}` : dictionary.currencies.totalValue}: ${value.text}`}</p>)}
         </div>
       )}
-      <HeldItems items={holdings.items} countText={t.inStorage} withdraw={{ characters: ownCharacters, onWithdraw: requestWithdrawal }} texts={texts} book={book} dictionary={dictionary} lang={lang} />
+      <SheetQuestsProvider campaignId={props.modules.quests ? campaignId : null} identity={identity}>
+        <HeldItems items={holdings.items} countText={t.inStorage} withdraw={{ characters: ownCharacters, onWithdraw: requestWithdrawal }} texts={texts} book={book} dictionary={dictionary} lang={lang} />
+      </SheetQuestsProvider>
 
       {props.modules.handouts && <PartyDocuments campaignId={campaignId} campaignPublicId={props.campaignPublicId} identity={identity} isDm={isDm} modules={props.modules} partyId={partyId} lang={lang} dictionary={dictionary} />}
 

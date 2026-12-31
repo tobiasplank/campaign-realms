@@ -112,6 +112,7 @@ vi.mock('../../campaign/inventory', async (original) => ({ ...(await original<ob
 
 const { decideShopOrder, loadDecisionRequests, missingFrom, PaperMovedError, previewUndo, processShopRequests, undoShopTrade, updateShop } = await import('../index');
 const { plunderPapers } = await import('../plunderPapers');
+const { bookLoot, claimLoot } = await import('../../items/lootBooking');
 
 const keys = { dmKeypair: {}, keys: { campaign: {}, dm: {} } } as unknown as CampaignKeys;
 const identity = {} as Identity;
@@ -637,5 +638,61 @@ describe('a paper in a shop', () => {
       readable = false;
       expect(await plunderPapers('campaign', SHOP, [{ id: PAPER, to: `p:${PARTY}` }], keys, identity)).toEqual({ given: [], gone: [], left: [], unsure: [PAPER] });
     });
+  });
+});
+
+describe('goods two DM roles hand out', () => {
+  const booking = { kind: 'shop' as const, shopId: SHOP };
+  const coins = { gp: 1, sp: 2 };
+  const goods = () => ({ items: [{ ref: world.ref, quantity: 2 }], coins });
+  const claim = (n: number, force = false) => claimLoot('campaign', booking, goods(), `01900000-0000-7000-8000-0000000000${n}`, force, keys, identity);
+  const empty = () => bookLoot('campaign', booking, [], keys, identity, []);
+  const secret = () => world.rows.get(SECRET)!.payload as ShopSecretPayload;
+  beforeEach(() => {
+    world.rows.set(SECRET, { kind: 'shop_secret', version: 1, payload: { ...emptyShopSecret(SHOP), cash: 120 } });
+  });
+
+  it('belong to the first of them, who may try again', async () => {
+    expect(await claim(70)).toBe('claimed');
+    expect(await claim(70)).toBe('claimed');
+    expect(await claim(71)).toBe('started');
+    // Nothing leaves the shop before it is given
+    expect([stock(), secret().cash]).toEqual([2, 120]);
+    await empty();
+    expect([stock(), secret().cash]).toEqual([0, 0]);
+    expect(secret()).not.toHaveProperty('plundering');
+    expect(await claim(71)).toBe('paid');
+    expect(await claim(70)).toBe('paid');
+  });
+
+  it('belong to one of them when both begin at once', async () => {
+    let first = true;
+    beforeStore = () => {
+      if (!first) return;
+      first = false;
+      const row = world.rows.get(SECRET)!;
+      world.rows.set(SECRET, { ...row, version: row.version + 1, payload: { ...(row.payload as object), plundering: '01900000-0000-7000-8000-000000000071' } });
+    };
+    expect(await claim(70)).toBe('started');
+  });
+
+  it('can be taken over after a distribution that broke off, which is asked about again then', async () => {
+    await claim(70);
+    expect(await claim(71, true)).toBe('claimed');
+    expect(await claim(70)).toBe('started');
+  });
+
+  it('are asked about when a customer bought some of them, or the shop is gone', async () => {
+    expect(await run()).toEqual({ booked: 1, declined: 0 });
+    expect(await claim(70)).toBe('paid');
+    expect(await claim(70, true)).toBe('claimed');
+    world.rows.clear();
+    expect(await claim(71)).toBe('paid');
+  });
+
+  it('need no claim when there are papers only', async () => {
+    const rows = JSON.stringify([...world.rows]);
+    expect(await claimLoot('campaign', { ...booking, papersOnly: true }, {}, ORDER, false, keys, identity)).toBe('claimed');
+    expect(JSON.stringify([...world.rows])).toBe(rows);
   });
 });

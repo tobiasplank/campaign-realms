@@ -70,7 +70,7 @@ import { loadConditionSettings } from '../items/conditionStore';
 import { parseContentData } from '../srd/schema';
 import { srdEntries } from '../srd/entries';
 import { addJournalEvent, emptyShopSecret, shelfPapers, splitAdjustmentNotes, withoutDocuments, withoutPapers, type BaseStockLine, type DeclineReason, type RepairRecord, type ShelfPaper, type ShopEvent, type ShopPayload, type ShopSecretPayload } from './shop';
-import { bookCash, bookStock, checkTrade, restockShop, plunderShop, itemInfoOf, orderItems, repairTargets, smithOutcome, type Customer, type ItemInfo, type PricedOrder, type ShopOrder } from './order';
+import { bookCash, bookStock, checkTrade, restockShop, plunderShop, stillInShop, itemInfoOf, orderItems, repairTargets, smithOutcome, type Customer, type ItemInfo, type PricedOrder, type ShopOrder } from './order';
 import { hiddenLinksOf, keptShopLinks, linksOfShop, mergeShopLinks, NO_SHOP_LINKS, sameShopLinks, SHOP_LINK_FIELDS, splitShopLinks, storedShop, withHiddenLinks, withShopLinks, type ShopLinks, type SplitShopLinks } from './links';
 import { contentVisibility } from '../world';
 import { stillNamed, type OnHiding, type VisibilityOf } from '../world/links';
@@ -1089,6 +1089,28 @@ export async function restockFromBase(campaignId: string, shopId: string, keys: 
 
 type ShopLoot = Pick<ReturnType<typeof plunderShop>, 'items' | 'coins'>;
 
+/**
+ * DM roles: says on the shop that `claim` hands `goods` out, before anything
+ * is given, as `claimQuestParts` does for rewards: of two DM roles one is
+ * first. `paid`: the shop doesn't hold all of it any more, or is gone;
+ * `started`: somebody else began, maybe a distribution that broke off.
+ * `force` takes it over.
+ */
+export async function claimPlunder(campaignId: string, shopId: string, goods: ShopLoot, claim: string, force: boolean, keys: CampaignKeys, identity: Identity): Promise<'claimed' | 'paid' | 'started'> {
+  let state: 'claimed' | 'paid' | 'started' = force ? 'claimed' : 'paid';
+  await updateShop(
+    campaignId,
+    shopId,
+    (shop, secret) => {
+      state = force ? 'claimed' : !stillInShop(shop, secret, goods) ? 'paid' : secret.plundering !== undefined && secret.plundering !== claim ? 'started' : 'claimed';
+      return { shop, secret: state === 'claimed' ? { ...secret, plundering: claim } : secret };
+    },
+    keys,
+    identity,
+  );
+  return state;
+}
+
 /** DM roles: empties a shop (stock and cash) and returns what it held (question 17); papers stay until `plunderPapers` */
 export async function plunderFromShop(campaignId: string, shopId: string, keys: CampaignKeys, identity: Identity): Promise<ShopLoot> {
   let taken: ShopLoot = { items: [], coins: {} };
@@ -1098,7 +1120,8 @@ export async function plunderFromShop(campaignId: string, shopId: string, keys: 
     (shop, secret) => {
       const result = plunderShop(shop, secret);
       taken = { items: result.items, coins: result.coins };
-      return { shop: result.shop, secret: result.secret };
+      const { plundering: _done, ...secretLeft } = result.secret;
+      return { shop: result.shop, secret: secretLeft };
     },
     keys,
     identity,

@@ -26,6 +26,7 @@ import {
   sumLines,
   toStoredChange,
   type GiftRef,
+  type HeldItem,
   type Holdings,
   type CountedChange,
   type InventoryChange,
@@ -693,6 +694,10 @@ export async function decideShopRequest(campaignId: string, distributionId: stri
 export const openShopRequests = (entries: readonly OpenedEntry[], book: CurrencyBook): OpenedEntry[] =>
   entries.filter((opened) => opened.entry.status === 'pending' && opened.change.kind === 'shop' && opened.entry.distributionId !== null && entryValid(opened, entries, book));
 
+/** What a character sells in orders that wait: still in its inventory, but on its way out */
+export const orderedItems = (entries: readonly OpenedEntry[], characterId: string, book: CurrencyBook): HeldItem[] =>
+  openShopRequests(entries, book).flatMap(({ entry, change }) => (entry.characterId === characterId ? (change.shop?.order.sell ?? []) : []));
+
 /** Open repair requests among opened entries (owner entries of kind `condition` waiting for a DM role) */
 export const openConditionRequests = (entries: readonly OpenedEntry[], book: CurrencyBook): OpenedEntry[] =>
   entries.filter((opened) => opened.entry.status === 'pending' && opened.change.kind === 'condition' && opened.entry.distributionId !== null && entryValid(opened, entries, book));
@@ -709,7 +714,8 @@ export interface TransferPart {
  * deposit or withdrawal request, or the leader handing out. The storage
  * side moves the opposite and lists the characters' lines. A leader hands
  * out only on top of the storage as `recipients` was read, and never without
- * its number: then keys are missing and the storage isn't known. Returns the
+ * its number: then keys are missing and the storage isn't known. `idOf` names
+ * each holder's change, so one sent again counts once. Returns the
  * distribution id.
  */
 export async function recordPartyTransfer(
@@ -721,12 +727,13 @@ export async function recordPartyTransfer(
   kind: TransferKind,
   parts: readonly TransferPart[],
   reason: string,
+  idOf: (holder: string) => string = () => uuidV7(),
 ): Promise<string> {
   const seen = kind === 'leader' ? recipients.storageChanges?.[partyId] : undefined;
   if (kind === 'leader' && seen === undefined) throw new InventoryError(409, 'storage-incomplete');
   const total = sumLines(parts);
   const storage: ChangeDraft = {
-    id: uuidV7(),
+    id: idOf(partyHolder(partyId)),
     partyId,
     coins: Object.fromEntries(Object.entries(total.coins).map(([coin, count]) => [coin, -count])),
     items: total.items.map((item) => ({ ...item, quantity: -item.quantity })),
@@ -734,7 +741,7 @@ export async function recordPartyTransfer(
     kind,
     transfer: Object.fromEntries(parts.map((part) => [part.characterId, { coins: part.coins, items: part.items }])),
   };
-  const characters: ChangeDraft[] = parts.map((part) => ({ id: uuidV7(), characterId: part.characterId, coins: part.coins, items: part.items, reason, kind }));
+  const characters: ChangeDraft[] = parts.map((part) => ({ id: idOf(part.characterId), characterId: part.characterId, coins: part.coins, items: part.items, reason, kind }));
   const entries = await Promise.all([storage, ...characters].map((draft) => sealDraft(campaignId, keys, identity, recipients, draft)));
   const body: InventoryWrite = { transfer: { partyId, kind, entries, ...(seen !== undefined ? { seen } : {}) } };
   const result = await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({ distributionId: str }));

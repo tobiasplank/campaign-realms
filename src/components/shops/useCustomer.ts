@@ -13,6 +13,7 @@ import type { CharacterRecord } from '../../lib/characters/wire';
 import type { ContentSource } from '../../lib/rules/srd521/content';
 import type { Holdings } from '../../lib/campaign/inventory';
 import { copperToCoins } from '../../lib/campaign/inventory';
+import { contentKey } from '../../lib/srd/content';
 import { addPurses, takeFromPurse, type Purse } from '../../lib/campaign/currency';
 import { InventoryError, decideShopRequest, fetchInventory, holdingsOf, isAlreadyDecided, openInventory, type OpenedEntry } from '../../lib/campaign/inventoryStore';
 import { partiesOf } from '../../lib/campaign/parties';
@@ -129,17 +130,16 @@ export function useCustomer({ shop, t, dictionary, userId, campaignId, identity,
     () => (entries && sheets && characterId ? holdingsOf(entries, characterId, context.book, sheets.get(characterId)?.sheet.equipment, context.conditions) : null),
     [entries, sheets, characterId, context.book, context.conditions],
   );
+  const requests = useMemo(() => ownRecords.flatMap(({ id }) => [...openRequestsOf(entries ?? [], id, context.book)].map(([shopOf, request]) => ({ shopOf, characterId: id, request }))), [entries, ownRecords, context.book]);
   const waiting: WaitingOrder[] = useMemo(
     () =>
-      ownRecords.flatMap((record) =>
-        [...openRequestsOf(entries ?? [], record.id, context.book)].map(([id, request]) => ({
-          shopId: id,
-          characterId: record.id,
-          haggled: Object.keys(request.change.shop?.order.haggle ?? {}).length > 0,
-          distributionId: request.entry.distributionId,
-        })),
-      ),
-    [entries, ownRecords, context.book],
+      requests.map(({ shopOf, characterId: owner, request }) => ({
+        shopId: shopOf,
+        characterId: owner,
+        haggled: Object.keys(request.change.shop?.order.haggle ?? {}).length > 0,
+        distributionId: request.entry.distributionId,
+      })),
+    [requests],
   );
   const here = waiting.find((order) => order.shopId === shopId && order.characterId === characterId) ?? null;
 
@@ -181,6 +181,14 @@ export function useCustomer({ shop, t, dictionary, userId, campaignId, identity,
     (holdings?.items ?? []).filter((item) => 'ref' in item && item.ref === ref && (item.condition ?? '') === (condition ?? '')).reduce((sum, item) => sum + item.quantity, 0);
   // Sold and repaired pieces leave together, so both count against what the character holds
   const handedOver = (ref: string, condition?: string) => (cart.sell[heldKey(ref, condition)]?.quantity ?? 0) + (cart.repair[heldKey(ref, condition)]?.quantity ?? 0);
+  /** Pieces of an item on their way out, whatever their stage, of this character and of the member's others: in every cart and in orders that wait */
+  const leaving = (ref: string) => {
+    const kind = contentKey(ref);
+    const inCarts = Object.entries(carts).map(([key, lines]) => ({ here: key.endsWith(`:${characterId}`), sell: Object.values(lines.sell) }));
+    const ordered = requests.map(({ characterId: owner, request }) => ({ here: owner === characterId, sell: request.change.shop?.order.sell ?? [] }));
+    const pieces = (side: boolean) => [...inCarts, ...ordered].flatMap(({ here: own, sell }) => (own === side ? sell : [])).reduce((sum, line) => sum + (contentKey(line.ref) === kind ? line.quantity : 0), 0);
+    return { here: pieces(true), elsewhere: pieces(false) };
+  };
   const overdrawn = [...Object.values(cart.sell), ...Object.values(cart.repair)].some((line) => handedOver(line.ref, line.condition) > held(line.ref, line.condition));
 
   const roll = (key: string, itemName: string) => {
@@ -256,6 +264,7 @@ export function useCustomer({ shop, t, dictionary, userId, campaignId, identity,
     payment,
     held,
     handedOver,
+    leaving,
     overdrawn,
     /** What was haggled over already */
     tried: Object.keys(haggled),

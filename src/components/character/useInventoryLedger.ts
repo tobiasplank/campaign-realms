@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Identity } from '../../lib/crypto/identity';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
-import { mayCreateFreeText, negateLine, tradePartner, tradeSides, type CountedChange, type FreeTextItemRule, type GiftBooking, type InventoryChange, type ItemChange, type TransferLine } from '../../lib/campaign/inventory';
+import { mayCreateFreeText, negateLine, tradePartner, tradeSides, type CountedChange, type FreeTextItemRule, type GiftBooking, type HeldItem, type InventoryChange, type ItemChange, type TransferLine } from '../../lib/campaign/inventory';
 import type { OwedGift } from '../../lib/rules/srd521/gifts';
 import { cancelTrade, confirmTrade, EMPTY_LINE, fetchTrades, openTrade, otherSide, partnerOf, reviseTrade, sideOf, tableOf } from '../../lib/campaign/trades';
 import type { StoredTrade, TradeSide } from '../../lib/campaign/tradeWire';
@@ -40,6 +40,7 @@ import {
   decideConditionRequest,
   isAlreadyDecided,
   openConditionRequests,
+  orderedItems,
 } from '../../lib/campaign/inventoryStore';
 import { AlreadyDecidedError } from '../../lib/campaign/alreadyDecided';
 import { spentPictures } from '../../lib/campaign/textPictures';
@@ -88,6 +89,8 @@ export interface InventoryLedgerView {
   trades: OpenTrade[];
   /** What open offers of this character set aside (only the parts it gives) */
   reserved: InventoryChange[];
+  /** What the character sells in orders that wait: still among its things */
+  ordered: readonly HeldItem[];
   /** Offers coins and items (positive counts) to another character, optionally for coins */
   offer: (toId: string, coins: Purse, items: ItemChange[], reason: string) => Promise<void>;
   /** False when the offer was refused before it was sent, and the member told why. Fails with `AlreadyDecidedError` when it is no longer open */
@@ -304,6 +307,7 @@ export function useInventoryLedger(
         ...negotiations.flatMap((item) => (item.mine ? [{ ...emptyChange(characterId), ...negateLine(item.mine) }] : [])),
         ...awaitingCheck(entries, characterId, book),
       ];
+      const ordered = orderedItems(entries, characterId, book);
       const repairRequests = openConditionRequests(entries, book)
         .filter((item) => item.entry.characterId === characterId && item.entry.distributionId)
         .map((item) => ({ distributionId: item.entry.distributionId!, items: item.change.items, coins: item.change.coins }));
@@ -311,7 +315,7 @@ export function useInventoryLedger(
       const replacedAt = new Map(entries.flatMap(({ entry, change }) => (change.kind === 'replace' ? [[change.id, entry.createdAt] as const] : [])));
       if (reader === 'dm') {
         // DM roles change the holdings with their own entries; trades and gifts stay with the owner
-        return { textItems: response.textItems ?? 'dm', mayAsk: false, requestEntries: [], spent: [], changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests: [], parties: [], partners: [], faces, settled: new Set<string>(), trades: [], reserved: [], negotiations: [], waitingCount: 0, gifts: [], replacedAt };
+        return { textItems: response.textItems ?? 'dm', mayAsk: false, requestEntries: [], spent: [], changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests: [], parties: [], partners: [], faces, settled: new Set<string>(), trades: [], reserved: [], ordered, negotiations: [], waitingCount: 0, gifts: [], replacedAt };
       }
       const settled = new Set(entries.flatMap(({ entry, change }) => (entry.status === 'applied' && entry.distributionId && change.offers ? [entry.distributionId] : [])));
       const gifts: GiftBooking[] = entries.flatMap(({ entry, change }) =>
@@ -325,7 +329,7 @@ export function useInventoryLedger(
         requestEntries: entries.filter(({ change }) => change.kind === 'ask' || change.kind === 'answer'),
         // An entry that can't be opened may be the one that passed a picture on
         spent: unreadable > 0 ? [] : spentPictures(entries, countingChanges(entries, characterId, book, conditions), characterId, identity.userId, Date.now()),
-        changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests, parties: ownParties, partners, faces, settled, trades, reserved, negotiations, waitingCount, gifts, replacedAt };
+        changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests, parties: ownParties, partners, faces, settled, trades, reserved, ordered, negotiations, waitingCount, gifts, replacedAt };
     })()
       .then((next) => active && setState(next))
       .catch((err) => console.warn('[inventory] Loading the ledger failed:', err));

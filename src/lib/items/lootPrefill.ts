@@ -4,6 +4,7 @@
  * none of the parsers in lootPrefillRead.ts.
  */
 import type { QuestEnding } from '../quests/quest';
+import type { HandOverLine } from '../quests/questItems';
 import type { LootItem } from './loot';
 
 /** What the wizard opens with after an encounter */
@@ -58,9 +59,13 @@ export function lootByHand(fight: LootFight, report: { title: string; fighters: 
   return { v: 1, title: report?.title ?? '', characters, xp: 0, gear: [], fight, ...(fight.known === null ? { stillOffered: true as const } : {}) };
 }
 
+/** The quest has ended, but its items are still where they were */
+export class ItemsKeptError extends Error {}
+
 /** Booked only when the distribution is confirmed, so a cancelled wizard changes nothing */
 export type LootBooking =
-  | { kind: 'quest'; questId: string; parts: string[]; status?: QuestEnding | 'active'; endNote?: string }
+  /** `handOver`: items of the quest that leave the inventories once it has ended */
+  | { kind: 'quest'; questId: string; parts: string[]; status?: QuestEnding | 'active'; endNote?: string; handOver?: HandOverLine[] }
   /** `papers`: ids on the shelf, handed out one by one; `papersOnly`: there is nothing else, so the shop isn't emptied */
   | { kind: 'shop'; shopId: string; papers?: string[]; papersOnly?: true };
 
