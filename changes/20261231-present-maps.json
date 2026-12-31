@@ -1,5 +1,5 @@
 {
-  "parts": { "presentation": "minor", "maps": "patch" },
+  "parts": { "presentation": "major", "maps": "patch" },
   "summary": "The Dungeon Master presents maps as players may see them, chooses the part everyone looks at, and is told when a shown map has changed",
   "minClient": true,
   "rollback": false,

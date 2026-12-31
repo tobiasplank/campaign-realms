@@ -33,7 +33,6 @@ export default function MapNames({ screen, canvas, veil, layer, lang, label, siz
   const t = getTranslations(lang).maps.view;
   return (
     <div className="realm-map" data-still={controls ? undefined : ''}>
-      {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex -- the map itself is moved with the keys (role application) */}
       <div ref={screen} className="realm-map__screen" {...(controls ? { role: 'application', tabIndex: 0 } : { role: 'group' })} aria-label={label}>
         <canvas ref={canvas} className="realm-map__canvas" aria-hidden="true" />
         {veil && <canvas ref={veil} className="realm-map__canvas" aria-hidden="true" />}
