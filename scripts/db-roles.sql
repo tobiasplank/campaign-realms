@@ -4161,6 +4161,8 @@ declare
   v_entry uuid;
   v_fight uuid;
   v_text text;
+  v_text_id uuid;
+  v_given uuid;
 begin
   insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at)
   select u.id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-' || u.name || '@example.test',
@@ -4224,6 +4226,49 @@ begin
     from public.characters c where c.id in (v_own, v_npc);
   perform pg_temp.expect('an NPC they played', pg_temp.losses(v_player), 'NPC sheets they saved last');
   delete from public.character_sections where character_id = v_npc;
+
+  -- What they wrote as a DM counts after they left the role, and the campaign
+  foreach v_text in array array['quest', 'wiki', 'journal', 'wiki_comment', 'journal_comment', 'document'] loop
+    insert into public.campaign_content (campaign_id, creator_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+    values (v_camp, v_player, v_player, v_text, case v_text when 'document' then 'selected' else 'party' end, 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode('00', 'hex'))
+    returning id into v_text_id;
+    perform pg_temp.expect('their own ' || v_text, pg_temp.losses(v_player), case when v_text in ('quest', 'wiki') then 'content they wrote for the campaign' end);
+    if v_text = 'document' then
+      insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, wrapped_key) values (v_text_id, v_camp, 1, 'user', v_player, decode(repeat('00', 1181), 'hex'));
+      perform pg_temp.expect('a document only they have', pg_temp.losses(v_player), null);
+      insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, wrapped_key) values (v_text_id, v_camp, 1, 'user', v_host, decode(repeat('00', 1181), 'hex'));
+      perform pg_temp.expect('a document somebody else has', pg_temp.losses(v_player), 'content they wrote for the campaign');
+    elsif v_text = 'quest' then
+      delete from public.campaign_members where campaign_id = v_camp and user_id = v_player;
+      perform pg_temp.expect('also after leaving', pg_temp.losses(v_player), 'content they wrote for the campaign');
+      perform pg_temp.expect('who left stays', pg_temp.drop_account(v_player), '55000');
+      insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, v_player, 'player');
+    end if;
+    delete from public.campaign_content where id = v_text_id;
+  end loop;
+
+  -- Handed over, not taken over yet
+  insert into public.characters (owner_id, campaign_id, handover_from, rekey_required) values (v_host, v_camp, v_player, true) returning id into v_given;
+  perform pg_temp.expect('a character somebody has not opened yet', pg_temp.losses(v_player), 'characters they handed over and nobody took over yet');
+  perform pg_temp.expect('keeps who gave it', pg_temp.drop_account(v_player), '55000');
+  update public.characters set handover_from = null, rekey_required = false where id = v_given;
+  perform pg_temp.expect('not once it was opened', pg_temp.losses(v_player), null);
+  delete from public.characters where id = v_given;
+
+  -- Goods the owner booked, wrapped for this account alone
+  insert into public.campaign_inventory_entries (campaign_id, author_id, author_role, status, dm_key_version, dm_wrapped_key, iv, ciphertext, signature)
+  values (v_camp, v_host, 'owner', 'applied', 1, decode(repeat('00', 1181), 'hex'), decode(repeat('00', 12), 'hex'), decode(repeat('00', 256), 'hex'), decode(repeat('00', 3375), 'hex'))
+  returning id into v_text_id;
+  insert into public.campaign_inventory_parties (entry_id, campaign_id, character_id, recipient_id, wrapped_key) values (v_text_id, v_camp, v_own, v_player, decode(repeat('00', 1181), 'hex'));
+  perform pg_temp.expect('what their own character has goes along', pg_temp.losses(v_player), null);
+  update public.campaign_inventory_parties set character_id = v_npc where entry_id = v_text_id;
+  perform pg_temp.expect('what the NPC they play has', pg_temp.losses(v_player), 'inventory only they can reach');
+  perform pg_temp.expect('keeps who plays it', pg_temp.drop_account(v_player), '55000');
+  update public.campaign_inventory_parties set character_id = null, party_id = v_party where entry_id = v_text_id;
+  perform pg_temp.expect('a chest only they can open', pg_temp.losses(v_player), 'inventory only they can reach');
+  insert into public.campaign_inventory_parties (entry_id, campaign_id, party_id, recipient_id, wrapped_key) values (v_text_id, v_camp, v_party, v_host, decode(repeat('00', 1181), 'hex'));
+  perform pg_temp.expect('not with somebody else', pg_temp.losses(v_player), null);
+  delete from public.campaign_inventory_entries where id = v_text_id;
 
   update public.campaign_members set role = 'dm' where campaign_id = v_camp and user_id = v_player;
   perform pg_temp.expect('a DM role', pg_temp.losses(v_player), 'Dungeon Master of the campaign');
