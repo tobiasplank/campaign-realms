@@ -56,7 +56,7 @@ import { withHeld, type RulesContent } from '../../../lib/rules/srd521/content';
 import { collectReferences, relinkFormerRefs } from '../../../lib/rules/srd521/references';
 import Alert from '../../base/Alert';
 import { useAllowances } from '../useAllowances';
-import StepParty, { type WizardParties } from './StepParty';
+import type { WizardParties } from './StepParty';
 import { BuildIssues, stepLabelsOf, useBuildSteps } from './buildSteps';
 import SoFar, { DraftPicture } from './SoFar';
 import OpenTasks, { leftTasks, openTask } from './WizardChecklist';
@@ -66,7 +66,6 @@ import { RollStreamProvider } from '../../play/RollStream';
 import { joinParty } from '../../../lib/campaign/parties';
 import { forgetDraftCampaign, rememberDraftCampaign } from '../../../lib/characters/draftCampaign';
 import { queueToast } from '../../../lib/ui/toast';
-import CampaignSharing from '../CampaignSharing';
 import { opensNothingNew } from '../../../lib/characters/editing';
 import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import { isComplete, validateCharacterBuild } from '../../../lib/rules/srd521/validate';
@@ -75,6 +74,9 @@ import { isEmptyProfile, parseCharacterProfile, parseCharacterSheet, SECTION_VER
 import '../../../styles/sheet.css';
 
 const StepDetails = later(() => import('./StepDetails'), { spinner: true });
+// Only characters of a campaign have these steps, and an NPC never does
+const StepParty = later(() => import('./StepParty'), { spinner: true });
+const CampaignSharing = later(() => import('../CampaignSharing'), { spinner: true });
 
 const AUTOSAVE_INTERVAL_MS = 2000;
 
@@ -180,7 +182,15 @@ export function Editor({
   cancelHref: string;
 }) {
   const t = dictionary.characterWizard;
-  useEffect(() => whenIdle(StepDetails.preload), []);
+  const hasSharing = Boolean(sharing);
+  useEffect(
+    () =>
+      whenIdle(() => {
+        StepDetails.preload();
+        if (hasSharing) CampaignSharing.preload();
+      }),
+    [hasSharing],
+  );
   // What the character had when it was opened can be chosen again, also after the campaign disabled it
   const content = useMemo(() => withHeld(offered, initial.build), [offered, initial.build]);
   const [data, setData] = useState<CharacterDraft>(initial);
