@@ -24,6 +24,8 @@ import type { Point } from '../../lib/maps/grid';
 import { takeFight } from '../../lib/maps/figures/lineup';
 import { MAP_LIMITS } from '../../lib/maps/map';
 import type { MapMarks } from '../../lib/maps/marks';
+import { moveEnds, onTenth } from '../../lib/maps/network/roads';
+import { together } from '../../lib/maps/view/roadLines';
 import { knownFrom, MapMarksError, saveMarks, type MapSettings } from '../../lib/maps/marksStore';
 import { mapOfPlace, mapsAbove, withoutPlace, withPlace } from '../../lib/maps/overview';
 import { useRealtime } from '../../lib/realtime/useRealtime';
@@ -46,6 +48,7 @@ import { useRoomyItem } from './figures/useRoomyItem';
 import GridFrame from './GridFrame';
 import { useGridSettings } from './useGridSettings';
 import { drawWay, useMeasure } from './useMeasure';
+import { useRoads } from './roads/useRoads';
 import { useWide } from '../../lib/ui/useWide';
 
 /** By address, so that the overview starts without them; `later` loads them before the map shows */
@@ -62,6 +65,9 @@ const FogPage = later(() => import('./fog/FogPage'), { spinner: true });
 const MapAudienceDialog = later(() => import('./MapAudienceDialog'));
 const PlacesPanel = later(() => import('./PlacesPanel'));
 const PutPlaceDialog = later(() => import('./PutPlaceDialog'));
+const RoadBar = later(() => import('./roads/RoadBar'));
+const RoadLayer = later(() => import('./roads/RoadLayer'));
+const RoadsSide = later(() => import('./roads/RoadsSide'));
 const ThisMapPanel = later(() => import('./ThisMapPanel'));
 
 /** What every write of the page needs */
@@ -82,7 +88,7 @@ interface OpenMapPageProps extends MapsAppProps {
   /** Uploads the map of a place */
   onAdd: (placeId: string) => void;
   /** The drawing the map was made from, for DM roles */
-  drawing: { open: () => void; remove: () => Promise<void> } | null;
+  drawing: { open: () => void; remove: (() => Promise<void>) | undefined } | null;
   /** Waits until it is certain whether there is one; false: that can't be told now */
   knowsDrawing: () => Promise<boolean>;
 }
@@ -92,7 +98,7 @@ let movedOnce = false;
 const LIVE_TABLES = ['campaign_content'] as const;
 type Dialog = 'edit' | 'audience' | 'fog' | 'place';
 /** What the column beside the map shows while no place or figure is open */
-type Panel = 'places' | 'figures' | 'map';
+type Panel = 'places' | 'roads' | 'figures' | 'map';
 
 export default function OpenMapPage({ access, item: asStored, items, graph, reloadGraph, reload, onOpen, onAdd, drawing, knowsDrawing, isDm, userId, publicId, lang, records, codex, quests, shops }: OpenMapPageProps) {
   const { maps: t, mapFigures: figureTexts } = getTranslations(lang);
@@ -182,10 +188,16 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
     if (placing === null || saving) return;
     const nodeId = placing;
     setPlacing(null);
-    void change(
-      withPlace(item.marks, nodeId, point, () => crypto.randomUUID()),
-      formatMessage(t.place.stored, { name: nameOf(nodeId) }),
-    );
+    const before = item.marks.places.find((place) => place.nodeId === nodeId);
+    const next = withPlace(item.marks, nodeId, point, () => crypto.randomUUID());
+    if (before) {
+      // Roads that end there go along. An open one stays when players don't know the place: its end would tell them where it went.
+      const isOpen = graph?.byId.get(nodeId)?.visibility === 'party';
+      const { roads: network } = next;
+      const moved = moveEnds(network.lines, before, onTenth(point));
+      next.roads = { ...network, lines: network.lines.map((line, index) => (isOpen || network.hidden.has(line.id) ? moved[index] : line)) };
+    }
+    void change(next, formatMessage(t.place.stored, { name: nameOf(nodeId) }));
   };
 
   const gridding = useGridSettings(item.scene.size);
@@ -194,9 +206,18 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
   // Players see lines only when a DM shows them; a way along them would tell them otherwise
   const seesGrid = grid !== null && (isDm || grid.shown);
   const measure = useMeasure(grid, seesGrid);
+  const roads = useRoads({
+    marks: item.marks,
+    places,
+    save: isDm && open ? (next, done) => change({ ...item.marks, roads: next }, done) : undefined,
+    saving,
+    onFull: () => showToast(t.open.roadsFull, 'warning'),
+    messages: { stored: t.open.roadStored },
+  });
   const last = measure.points.at(-1);
   const known = gridding.tool?.kind === 'known' ? gridding.tool : null;
   const knownWay = useMemo(() => known && drawWay([known.from, known.to]), [known]);
+  const over = useMemo(() => together(item.marks.roads.off ? null : roads.over, measure.over ?? knownWay), [item.marks.roads.off, roads.over, measure.over, knownWay]);
   const newest = useRef(item);
   newest.current = item;
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -239,11 +260,13 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
     setPlacingFigures(null);
     setFightToPlace(null);
     setPanel(null);
+    roads.close();
     stopChoosing();
   };
   const closePanel = () => {
     const name = panel;
     setPanel(null);
+    roads.close();
     setPlacingFigures(null);
     const page = root.current;
     // In a fight on a phone the tools stand in the menu
@@ -256,6 +279,7 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
     measure.stop();
     gridding.close();
     setPanel(name);
+    if (name === 'roads') roads.open();
   };
   const putFigures = (point: Point) => {
     if (placingNow && figures.place(placingNow, point)) setPlacingFigures(null);
@@ -280,7 +304,7 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
   const placeMap = openNode === null ? null : mapOfPlace(items.filter((map) => map.id !== item.id), openNode);
   const scale = grid && cell && seesGrid ? formatMessage(t.open.scale, { length: formatLength(1, cell, lang) }) : undefined;
   const backTo = formatMessage(t.open.back, { title: parent?.title ?? t.open.all });
-  const taken = measure.active || placing !== null || placingNow !== null || lineup.waiting || choosing;
+  const taken = measure.active || placing !== null || placingNow !== null || lineup.waiting || choosing || roads.busy;
   if (fogged && inFog) return <FogPage userId={userId} publicId={publicId} lang={lang} access={access} item={item} open={fogged} records={records} graph={graph} places={places} reload={reload} onClose={() => setInFog(false)} />;
   const side = shownFigure ? (
     <FigureWindow
@@ -347,13 +371,18 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
       }}
       onClose={closePanel}
     />
+  ) : panel === 'roads' ? (
+    <RoadsSide lang={lang} access={access} roads={roads} scale={grid && cell ? { grid, cell } : null} drawn={drawing !== null} busy={saving} onScale={isDm && open ? () => void openGrid() : undefined} onClose={closePanel} />
   ) : panel === 'map' && open ? (
     <ThisMapPanel lang={lang} title={item.title} folder={item.folder} seenBy={shownTo} scale={scale ?? (grid ? t.grid.noScale : t.open.noGrid)} busy={saving} onAudience={() => setDialog('audience')} onEdit={() => setDialog('edit')} onGrid={() => void openGrid()} onDraw={drawing?.open} onClose={closePanel} />
   ) : null;
   const canMeasure = grid !== null && (cell !== null || seesGrid) && !gridding.open;
   const { fight } = figures;
+  // A drawn town or house from before the switch "Für Reisen nutzen" is none for travelling either
+  const travels = !item.marks.roads.off && (item.marks.roads.lines.length > 0 || (isDm && open !== null && !(drawing && cell?.unit === 'ft')));
   const tools = [
     (isDm || places.length > 0) && { name: 'places', icon: 'map-pin' as const, label: t.open.tools.places, panel: true, on: panel === 'places', run: () => toggle('places') },
+    travels && { name: 'roads', icon: mapIcon('route'), label: t.open.tools.roads, panel: true, on: panel === 'roads', run: () => toggle('roads') },
     (isDm || figures.tokens.length > 0) && { name: 'figures', icon: 'users' as const, label: figureTexts.title, panel: true, on: panel === 'figures', run: () => toggle('figures') },
     canMeasure && { name: 'measure', icon: mapIcon('ruler'), label: t.open.tools.measure, mode: true, on: measure.active, run: () => (measure.active ? measure.stop() : (clear(), measure.start())) },
     isDm && open && { name: 'fog', icon: 'fog' as const, label: t.open.tools.fog, run: () => (fogged ? setInFog(true) : setDialog('fog')) },
@@ -401,7 +430,7 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
         else if (openFigure !== null) closeFigure();
         else if (openNode !== null) closeWindow();
         else if (choosing || figures.chosen.size > 0) stopChoosing();
-        else if (panel) closePanel();
+        else if (panel && !roads.back()) closePanel();
       }}
     >
       <MapView
@@ -422,9 +451,9 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
           setOpenNode(null);
           setOpenFigure(null);
         }}
-        onPoint={measure.active ? measure.add : placing !== null ? put : placingNow ? putFigures : undefined}
+        onPoint={measure.active ? measure.add : placing !== null ? put : placingNow ? putFigures : roads.onPoint}
         grid={seesGrid ? grid : null}
-        over={measure.over ?? knownWay}
+        over={over}
         onZoom={gridding.open ? setZoom : undefined}
         onMap={(controls) => (
           <>
@@ -445,6 +474,7 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
               onChoose={isDm ? figures.choose : undefined}
               onMove={onMove}
             />
+            {panel === 'roads' && <RoadLayer lang={lang} roads={roads} controls={controls} />}
             {gridding.tool && gridding.grid && <GridFrame lang={lang} controls={controls} squares={gridding.grid.shape === 'square'} tool={gridding.tool} onChange={gridding.setTool} />}
             {last && measure.points.length > 1 && (
               <span className="realm-map-length" style={{ transform: `translate(calc(${last.x}px * var(--scale)), calc(${last.y}px * var(--scale)))` }} aria-hidden="true">
@@ -455,6 +485,7 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
         )}
       >
         {figures.fight && figures.loaded && <FightBar lang={lang} access={access} isDm={isDm} fight={figures.fight} loaded={figures.loaded} stale={figures.stale} onChanged={figures.reloadFight} faces={figures.faces} tokens={figures.tokens} href={fightPath(publicId)} onShow={showFigure} />}
+        {panel === 'roads' && roads.busy && <RoadBar lang={lang} roads={roads} busy={saving} />}
         {measure.active && <MeasureBar lang={lang} cell={cell} byGrid={seesGrid} measure={measure} />}
         {(placingNow || lineup.waiting) && (
           <Ask cancel={figureTexts.placing.cancel} onCancel={() => (placingFigures ? setPlacingFigures(null) : setFightToPlace(null))}>

@@ -13,6 +13,7 @@ import OptionCard from '../../base/OptionCard';
 import SegmentedControl from '../../base/SegmentedControl';
 import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
+import Toggle from '../../base/Toggle';
 import WorldPicker from '../../world/WorldPicker';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/codex';
@@ -20,6 +21,7 @@ import '../../../i18n/parts/mapDrawing';
 import '../../../i18n/parts/world';
 import type { MaterialId } from '../../../lib/maps/drawing/materials';
 import { AREA_NAMES, AREAS, CELL_LENGTHS, formatLength, sameCell, SIDE, type AreaName } from '../../../lib/maps/drawing/measures';
+import { isForTravel } from '../../../lib/maps/drawing/roads';
 import type { DrawingSettings } from '../../../lib/maps/drawing/settings';
 import { MAP_LIMITS } from '../../../lib/maps/map';
 import { formatMessage } from '../../../lib/ui/format';
@@ -166,6 +168,10 @@ export default function DrawingDialog({ lang, access, graph, reloadGraph, items,
             />
           </div>
         )}
+        {/* Follows the size of the area until someone chooses */}
+        <div className="realm-surface px-4 py-3">
+          <Toggle label={t.travel} description={finished ? t.travelLater : t.travelText} checked={isForTravel({ ...draft, cell })} onChange={(travel) => set({ travel })} />
+        </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
           <SegmentedControl
             label={t.grid}

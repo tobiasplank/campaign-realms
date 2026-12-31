@@ -21,6 +21,10 @@ export const texts: typeof english = {
       openMap: "Karte „{title}“ öffnen",
       lockedOne: "Eine Karte lässt sich nicht öffnen. Sie ist vielleicht beschädigt, oder deine Schlüssel passen nicht mehr.",
       lockedMany: "{count} Karten lassen sich nicht öffnen. Sie sind vielleicht beschädigt, oder deine Schlüssel passen nicht mehr.",
+      keylessOne: "Eine Karte öffnet sich noch nicht, weil dir ein Schlüssel fehlt. Was hilft, steht oben auf der Seite.",
+      keylessMany: "{count} Karten öffnen sich noch nicht, weil dir ein Schlüssel fehlt. Was hilft, steht oben auf der Seite.",
+      drawingWaits: "Diese Zeichnung öffnet sich noch nicht, weil dir der Schlüssel der DMs fehlt. Du bekommst ihn von selbst, sobald ein anderer DM die Kampagne öffnet. Du musst nichts neu laden. Dauert es zu lange, bitte einen anderen DM, die Kampagne zu öffnen.",
+      drawingKeyless: "Diese Zeichnung öffnet sich nicht, weil dir der Schlüssel der DMs fehlt. Was hilft, steht oben auf der Seite.",
       drawingLocked: "Diese Zeichnung lässt sich nicht öffnen. Sie ist vielleicht beschädigt, oder deine Schlüssel passen nicht mehr.",
       empty: {
         title: "Noch keine Karte",
@@ -47,6 +51,7 @@ export const texts: typeof english = {
       all: "Karten",
       tools: {
         places: "Orte",
+        roads: "Wege",
         measure: "Messen",
         fog: "Nebel",
         map: "Karte",
@@ -67,9 +72,11 @@ export const texts: typeof english = {
       draw: "Zeichnung ändern",
       seenBy: "Wer diese Karte sieht",
       openFailed: "Diese Karte konnte nicht geöffnet werden.",
+      roadsFull: "Auf dieser Karte ist kein Platz für weitere Wege.",
+      roadStored: "Weg gespeichert.",
       changeFailed: "Die Änderung konnte nicht gespeichert werden. Versuch es noch einmal.",
       conflict: "Jemand anderes hat diese Karte gerade geändert. Sieh sie dir noch einmal an und wiederhole deine Änderung.",
-      marksLocked: "Der verborgene Teil dieser Karte lässt sich nicht öffnen. Verborgene Orte lassen sich deshalb nicht ändern.",
+      marksLocked: "Der verborgene Teil dieser Karte lässt sich nicht öffnen. Verborgene Orte und Wege lassen sich deshalb nicht ändern.",
       tooMany: "Die Karte ist voll: Es passen höchstens {max} Orte darauf.",
     },
     place: {

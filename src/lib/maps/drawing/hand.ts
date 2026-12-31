@@ -4,6 +4,7 @@
  * points come in as cells, a draft shows what is being drawn, and only what is
  * finished goes out as parts. So the keyboard draws exactly what a hand does.
  */
+import { rebased } from './fields';
 import { isFlat, naturalSize, objectOf } from './objects';
 import type { CellPoint, Outline } from './outline';
 import { DRAWING_LIMITS, type AreaPart, type DrawingPart, type LabelPart, type LinePart, type ObjectPart, type PlacePart, type RoomOpening, type RoomPart, type StrokePart } from './parts';
@@ -61,17 +62,21 @@ export interface Draft {
   way: readonly CellPoint[];
   ring: (CellPoint & { width: number }) | null;
   opening: { outline: Outline; opening: RoomOpening } | null;
+  /** How far a stored part is being moved as a whole; null when it changes its shape */
+  by: CellPoint | null;
   /** An object, text or place that would stand here */
   ghost: ObjectPart | LabelPart | PlacePart | null;
   /** Cells, for the label beside it */
   measure: { width: number; height: number } | { length: number } | null;
 }
-export const NO_DRAFT: Draft = { parts: [], without: [], outline: null, way: [], ring: null, opening: null, ghost: null, measure: null };
+export const NO_DRAFT: Draft = { parts: [], without: [], outline: null, way: [], ring: null, opening: null, by: null, ghost: null, measure: null };
 
 export interface HandNeeds {
   tool: () => ToolName;
   options: () => ToolOptions;
   parts: () => readonly DrawingPart[];
+  /** Somebody else holds the part right now; it isn't pulled at, rubbed out or given doors */
+  taken: (id: string) => boolean;
   /** What is picked at the moment */
   chosen: () => Picked | null;
   /** How near counts as "on it", in cells */
@@ -189,7 +194,7 @@ export function openHand(needs: HandNeeds): Hand {
     const [parts, without]: [DrawingPart[], string[]] = [[], []];
     let full = false;
     for (const part of needs.parts()) {
-      if ((part.kind !== 'stroke' && part.kind !== 'area') || part.locked) continue;
+      if ((part.kind !== 'stroke' && part.kind !== 'area') || part.locked || needs.taken(part.id)) continue;
       const bounds = boundsOf(part);
       if (bounds.left > right || bounds.right < left || bounds.top > bottom || bounds.bottom < top) continue;
       const rest = rubOut<StrokePart | AreaPart>(part, cut);
@@ -201,7 +206,7 @@ export function openHand(needs: HandNeeds): Hand {
   };
   const openingAt = (point: CellPoint): { room: RoomPart; opening: RoomOpening } | null => {
     const { door, snap } = needs.options();
-    const rooms = needs.parts().filter((part): part is RoomPart => part.kind === 'room' && !part.locked);
+    const rooms = needs.parts().filter((part): part is RoomPart => part.kind === 'room' && !part.locked && !needs.taken(part.id));
     const hit = nearestWall(rooms, point, Math.max(needs.reach(), WALL_WIDTH));
     const at = hit && openingSpot(hit, OPENING_WIDTH[door.kind], snap ? 0.5 : null);
     if (!hit || at === null || hit.room.openings.length >= DRAWING_LIMITS.openings) return null;
@@ -225,7 +230,9 @@ export function openHand(needs: HandNeeds): Hand {
   const placeAt = (point: CellPoint): PlacePart | null => {
     const { nodeId } = needs.options().place;
     if (nodeId === null) return null;
-    return { ...(placesOf(needs.parts()).find((part) => part.nodeId === nodeId) ?? { ...mark, kind: 'place', nodeId }), ...placed(point) };
+    const there = placesOf(needs.parts()).find((part) => part.nodeId === nodeId);
+    if (there && needs.taken(there.id)) return null;
+    return { ...(there ?? { ...mark, kind: 'place', nodeId }), ...placed(point) };
   };
   const ghostAt = (point: CellPoint) => (needs.tool() === 'object' ? objectAt(point) : needs.tool() === 'label' ? labelAt(point) : placeAt(point));
   /** Rugs go under the furniture that is there already */
@@ -298,7 +305,7 @@ export function openHand(needs: HandNeeds): Hand {
       needs.picked(picked);
       if (!picked) return false;
       const found = needs.parts().find(({ id }) => id === picked.id) ?? null;
-      holds = picked.opening || found?.locked ? null : found;
+      holds = picked.opening || found?.locked || needs.taken(picked.id) ? null : found;
     } else if (byCorners()) {
       setCorner(point);
       return true;
@@ -333,7 +340,7 @@ export function openHand(needs: HandNeeds): Hand {
       // A thing lies on the grid with its middle, everything else keeps its distance to it
       const spot = isLoose(holds) ? placed({ x: holds.x + to.x - from.x, y: holds.y + to.y - from.y }) : null;
       const by = spot && isLoose(holds) ? { x: spot.x - holds.x, y: spot.y - holds.y } : placed({ x: to.x - from.x, y: to.y - from.y });
-      show(by.x === 0 && by.y === 0 ? {} : { parts: [moved(holds, by.x, by.y)] });
+      show(by.x === 0 && by.y === 0 ? {} : { parts: [moved(holds, by.x, by.y)], by });
       return;
     }
     if (tool === 'room' && !byHand()) {
@@ -373,7 +380,11 @@ export function openHand(needs: HandNeeds): Hand {
       const { material, soft } = tool === 'water' ? { ...needs.options().water, soft: 0 } : needs.options().ground;
       stored(outline ? [tool === 'room' ? roomWith(outline) : { ...mark, kind: 'area', material, outline, soft }] : []);
     } else if (tool === 'room') stored(draft.outline ? [roomWith(draft.outline)] : []);
-    else if (tool === 'select') stored(draft.parts);
+    else if (tool === 'select') {
+      const was = holds;
+      // Somebody may have stored something else of it meanwhile, or deleted it
+      stored(draft.parts.flatMap((part) => needs.parts().flatMap((now) => (now.id === part.id ? [was ? rebased(was, part, now) : part] : []))));
+    }
     else if (isPlacing()) {
       const { ghost } = draft;
       chance = needs.random();

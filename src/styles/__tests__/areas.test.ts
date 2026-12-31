@@ -9,7 +9,7 @@ import { join, posix, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(import.meta.dirname, '../..');
-const AREAS = ['play', 'sheet', 'sheet-phone', 'spellbook.late', 'inventory.late', 'fight', 'fight.late', 'fight-field.late', 'lobby.late', 'encounter-plan.late', 'bottom-search', 'step-slider', 'chase.late', 'campaign', 'party', 'dashboard', 'start', 'parchment', 'session-clock.late', 'rest.late', 'increase.late', 'writing', 'collab.late', 'releases', 'releases.late', 'catalog', 'assistant', 'factions', 'maps', 'maps.late', 'map-drawing.late', 'map-fog.late', 'campaign-setup', 'welcome', 'auth', 'new-password', 'legal', 'admin', 'settings', 'settings-look', 'world', 'world.late', 'world-tree.late', 'campaign-head', 'wizard', 'conform', 'level-up', 'level-up.late', 'table', 'present.late', 'words', 'library', 'shops'] as const;
+const AREAS = ['play', 'sheet', 'sheet-phone', 'spellbook.late', 'inventory.late', 'fight', 'fight.late', 'fight-field.late', 'lobby.late', 'encounter-plan.late', 'bottom-search', 'step-slider', 'chase.late', 'campaign', 'party', 'dashboard', 'start', 'parchment', 'session-clock.late', 'rest.late', 'increase.late', 'writing', 'collab', 'collab.late', 'releases', 'releases.late', 'catalog', 'assistant', 'factions', 'maps', 'maps.late', 'map-drawing.late', 'map-fog.late', 'campaign-setup', 'welcome', 'auth', 'new-password', 'legal', 'admin', 'settings', 'settings-look', 'world', 'world.late', 'world-tree.late', 'campaign-head', 'wizard', 'conform', 'level-up', 'level-up.late', 'table', 'present.late', 'words', 'library', 'shops'] as const;
 
 /** Shown only by components that bring the styles, so that a page doesn't carry them for a part that loads later */
 const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | readonly (typeof AREAS)[number][]; by: readonly string[]; /** Parts that stand only inside those of `by` */ inside?: readonly string[] }>> = {
@@ -43,7 +43,7 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   'components/maps/MapPage.tsx': {
     area: 'maps.late',
     by: ['components/maps/OpenMapPage.tsx', 'components/maps/draw/DrawPage.tsx', 'components/maps/fog/FogPage.tsx'],
-    inside: ['GridPanel', 'PlaceWindow', 'PlacesPanel', 'ThisMapPanel', 'figures/FigurePanel', 'figures/FigureWindow'].map((name) => `components/maps/${name}.tsx`),
+    inside: ['GridPanel', 'PlaceWindow', 'PlacesPanel', 'ThisMapPanel', 'figures/FigurePanel', 'figures/FigureWindow', 'roads/MeansForm', 'roads/MeansPanel', 'roads/RoadList', 'roads/RoadPanel', 'roads/RoutePanel'].map((name) => `components/maps/${name}.tsx`),
   },
   'components/maps/MapView.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx', 'components/maps/fog/FogPage.tsx'], inside: ['components/maps/PlacesPanel.tsx'] },
   'components/maps/PlaceWindow.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
@@ -55,6 +55,8 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   'components/maps/figures/FiguresNote.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/figures/FigureWindow.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/figures/FightBar.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
+  'components/maps/roads/RoadBar.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
+  'components/maps/roads/RoadLayer.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/fog/FogDialog.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx', 'components/maps/fog/FogPage.tsx'] },
   'components/maps/figures/FigureLayer.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx', 'components/maps/fog/FogPage.tsx'], inside: ['components/maps/figures/FightBar.tsx', 'components/maps/figures/FigurePanel.tsx', 'components/maps/figures/FigureWindow.tsx', 'components/maps/figures/useFigures.ts'] },
   'components/maps/figures/FigureFace.tsx': { area: 'maps.late', by: ['components/maps/figures/PutOnMapDialog.tsx'], inside: ['components/maps/figures/FightBar.tsx', 'components/maps/figures/FigureLayer.tsx', 'components/maps/figures/FigurePanel.tsx', 'components/maps/figures/FigureWindow.tsx'] },
@@ -75,11 +77,12 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   'components/encounters/PursuitHurdle.tsx': { area: 'chase.late', by: [], inside: ['components/encounters/PursuitTurn.tsx'] },
   'components/maps/MapZoom.tsx': { area: 'maps.late', by: [], inside: ['components/maps/MapView.tsx', 'components/maps/draw/DrawCanvas.tsx', 'components/presentation/MapNames.tsx'] },
   'components/presentation/MapNames.tsx': { area: 'maps.late', by: ['components/presentation/MapChoice.tsx', 'components/presentation/MapStage.tsx'] },
-  'components/maps/draw/DrawCanvas.tsx': { area: ['maps.late', 'map-drawing.late'], by: ['components/maps/draw/DrawPage.tsx'] },
+  'components/maps/draw/DrawCanvas.tsx': { area: ['maps.late', 'map-drawing.late', 'collab'], by: ['components/maps/draw/DrawPage.tsx'] },
   'components/maps/draw/Swatches.tsx': { area: 'map-drawing.late', by: ['components/maps/draw/DrawingDialog.tsx'], inside: ['components/maps/draw/DrawPanel.tsx'] },
   'components/maps/draw/FinishPage.tsx': { area: ['maps.late', 'map-drawing.late'], by: ['components/maps/draw/DrawPage.tsx'] },
   'components/maps/draw/Switches.tsx': { area: 'map-drawing.late', by: [], inside: ['DrawPanel', 'ObjectFields', 'PlaceFields'].map((name) => `components/maps/draw/${name}.tsx`) },
   'components/maps/draw/ObjectFields.tsx': { area: 'map-drawing.late', by: [], inside: ['components/maps/draw/DrawPanel.tsx'] },
+  'components/base/CollabAvatars.tsx': { area: 'collab', by: ['components/maps/draw/DrawPage.tsx', 'components/planning/LivePlanText.tsx'] },
   'components/campaign/workspace/SessionProgress.tsx': { area: 'session-clock.late', by: ['components/campaign/workspace/SessionClock.tsx'] },
   // The sheet of a commoner loads with its styles; every page names a mention, whose window may show one
   'components/character/CharacterSheetView.tsx': {

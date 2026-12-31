@@ -19,6 +19,10 @@ export const texts = {
       openMap: "Open the map “{title}”",
       lockedOne: "One map can't be opened. It may be damaged, or your keys don't fit any more.",
       lockedMany: "{count} maps can't be opened. They may be damaged, or your keys don't fit any more.",
+      keylessOne: "One map doesn't open yet because you lack a key. What helps is said at the top of the page.",
+      keylessMany: "{count} maps don't open yet because you lack a key. What helps is said at the top of the page.",
+      drawingWaits: "This drawing doesn't open yet because you lack the key of the DMs. You get it by itself as soon as another DM opens the campaign. You don't have to reload anything. If it takes too long, ask another DM to open the campaign.",
+      drawingKeyless: "This drawing doesn't open because you lack the key of the DMs. What helps is said at the top of the page.",
       drawingLocked: "This drawing can't be opened. It may be damaged, or your keys don't fit any more.",
       empty: {
         title: "No map yet",
@@ -47,6 +51,7 @@ export const texts = {
       all: "Maps",
       tools: {
         places: "Places",
+        roads: "Roads",
         measure: "Measure",
         fog: "Fog",
         map: "Map",
@@ -67,9 +72,11 @@ export const texts = {
       draw: "Change the drawing",
       seenBy: "Who sees this map",
       openFailed: "This map could not be opened.",
+      roadsFull: "There is no room for more roads on this map.",
+      roadStored: "Road saved.",
       changeFailed: "The change could not be saved. Try again.",
       conflict: "Someone else changed this map just now. Look at it again and repeat your change.",
-      marksLocked: "The hidden part of this map can't be opened, so hidden places can't be changed.",
+      marksLocked: "The hidden part of this map can't be opened, so hidden places and roads can't be changed.",
       tooMany: "The map is full: it takes at most {max} places.",
     },
     place: {

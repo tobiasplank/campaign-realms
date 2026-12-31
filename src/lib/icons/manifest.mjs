@@ -81,6 +81,7 @@ export const ICON_MANIFEST = {
   brush: 'lucide:brush',
   route: 'lucide:route',
   waves: 'lucide:waves',
+  bird: 'lucide:bird',
   room: 'lucide:panels-top-left',
   wall: 'lucide:brick-wall',
   door: 'lucide:door-open',
@@ -250,6 +251,6 @@ export const ICON_MANIFEST = {
  * leaves its list (src/lib/icons/__tests__/registry.test.ts).
  */
 /** Only on the maps page (src/components/maps/) */
-export const MAP_ICONS = ['bring-to-front', 'brush', 'door', 'eraser', 'freehand', 'grid-lines', 'mask', 'pointer', 'prone', 'redo', 'room', 'route', 'ruler', 'send-to-back', 'wall', 'waves'];
+export const MAP_ICONS = ['bird', 'bring-to-front', 'brush', 'door', 'eraser', 'freehand', 'grid-lines', 'mask', 'pointer', 'prone', 'redo', 'room', 'route', 'ruler', 'send-to-back', 'wall', 'waves'];
 /** Only in what the server renders (.astro), never in an island */
 export const SERVER_ICONS = ['compass', 'emblem-map', 'emblem-shield', 'layout-dashboard', 'log-in', 'mail-check', 'palette', 'provider-discord', 'provider-github', 'provider-google'];

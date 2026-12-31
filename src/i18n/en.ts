@@ -58,6 +58,7 @@ import { texts as worldEdit } from './en/worldEdit';
 import { texts as worldPairs } from './en/worldPairs';
 import { texts as maps } from './en/maps';
 import { texts as mapDrawing } from './en/mapDrawing';
+import { texts as mapRoads } from './en/mapRoads';
 import { texts as unnamed } from './en/unnamed';
 import { texts as mapFog } from './en/mapFog';
 import { texts as mapFigures } from './en/mapFigures';
@@ -134,6 +135,7 @@ export const en = {
   ...worldPairs,
   ...maps,
   ...mapDrawing,
+  ...mapRoads,
   ...mapFog,
   ...mapFigures,
   ...unnamed,

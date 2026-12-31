@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Checkbox from '../../base/Checkbox';
+import ChoiceRows from '../../base/ChoiceRows';
 import Icon, { type IconName } from '../../base/Icon';
 import HeadPicture from '../../base/HeadPicture';
 import ProgressBar from '../../base/ProgressBar';
@@ -15,7 +16,7 @@ import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapDrawing';
 import { sendDrawingAction } from '../../../lib/maps/drawing/client';
 import type { OpenableDrawing } from '../../../lib/maps/drawing/drawings';
-import { finishDrawing, FinishConflictError, FinishOverwritesError, FinishUnknownError, pictureScene, replacedBy } from '../../../lib/maps/drawing/finish';
+import { finishDrawing, FinishConflictError, FinishOverwritesError, FinishUnknownError, pictureScene, replacedBy, roadQuestions, type FinishResult } from '../../../lib/maps/drawing/finish';
 import { isObjectId } from '../../../lib/maps/drawing/objects';
 import { paintDrawing } from '../../../lib/maps/drawing/paint';
 import { DRAWING_LIMITS, type DrawingPart } from '../../../lib/maps/drawing/parts';
@@ -26,6 +27,7 @@ import { doorsIntoSecret, heldBack, hiddenWithSecret, placesHeldBack, reachingIn
 import type { MapMarks } from '../../../lib/maps/marks';
 import { drawSheet, SHEET_RIM, type SheetPictures } from '../../../lib/maps/view/draw';
 import { sheetPictures } from '../../../lib/maps/view/sheet';
+import { questionKey, type RoadQuestion } from '../../../lib/maps/drawing/roads';
 import { MapUploadError } from '../../../lib/maps/upload';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
@@ -43,6 +45,10 @@ interface FinishPageProps {
   /** What stands on the finished map now; null before there is one, or when its hidden part can't be read */
   marks: MapMarks | null;
   title: string;
+  /** Another DM who finishes it at the moment */
+  finisher: string | null;
+  /** While it runs, the others see it */
+  onBusy: (busy: boolean) => void;
   onClose: () => void;
   /** Leaves the page and shows a part it names */
   onShow: (part: DrawingPart) => void;
@@ -116,15 +122,21 @@ function Look({ icon, title, text, children }: { icon: IconName; title: string; 
   );
 }
 
-export default function FinishPage({ lang, access, source, drawing, graph, settings, marks, title, onClose, onShow, onFinished }: FinishPageProps) {
-  const { finish: t, page, objects } = getTranslations(lang).mapDrawing;
+export default function FinishPage({ lang, access, source, drawing, graph, settings, marks, title, finisher, onBusy, onClose, onShow, onFinished }: FinishPageProps) {
+  const { finish: t, page, objects, together } = getTranslations(lang).mapDrawing;
   const stop = useRef<AbortController | null>(null);
   const [progress, setProgress] = useState<{ stored: number; files: number } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  /** Roads whose changes on the map give way to the drawing: a question that comes up later is not answered yet */
+  const [givingWay, setGivingWay] = useState<ReadonlySet<string>>(new Set());
   /** Changes on the map this browser had not heard of yet */
   const [late, setLate] = useState<readonly Overwritten[]>([]);
   useEffect(() => setLate([]), [marks]);
   const busy = progress !== null;
+  useEffect(() => {
+    onBusy(busy);
+    return () => onBusy(false);
+  }, [busy, onBusy]);
   // Leaving the page stops it
   useEffect(() => () => stop.current?.abort(), []);
 
@@ -137,6 +149,17 @@ export default function FinishPage({ lang, access, source, drawing, graph, setti
     const now = marks ? replacedBy(settings, parts, marks) : [];
     return [...now, ...late.filter(({ nodeId }) => !now.some((other) => other.nodeId === nodeId))];
   }, [marks, settings, parts, late]);
+  const [questions, setQuestions] = useState<readonly RoadQuestion[]>([]);
+  useEffect(() => {
+    if (!marks) return setQuestions([]);
+    let active = true;
+    roadQuestions(source.id, settings, parts, marks).then(
+      (found) => active && setQuestions(found),
+      (err: unknown) => console.error('[maps] Comparing roads with the map failed:', err instanceof Error ? err.name : 'unknown'),
+    );
+    return () => void (active = false);
+  }, [marks, settings, parts, source.id]);
+  const replaceRoads = questions.every((question) => givingWay.has(questionKey(question)));
   const notes = useMemo(
     () => [
       ...reachingIntoSecret(parts).map((part) => ({ note: 'reaching', icon: 'eye', part, title: t.reaching, text: t.reachingText }) as const),
@@ -163,26 +186,39 @@ export default function FinishPage({ lang, access, source, drawing, graph, setti
     if (!(err instanceof MapUploadError)) return t.failed;
     return err.problem === 'stopped' ? t.stopped : err.message || (err.problem === 'full' ? t.full : t.failed);
   };
+  const roadName = ({ name, kind }: Pick<RoadQuestion, 'name' | 'kind'>) => name ?? t.roadKinds[kind];
+  const tellRoads = (roads: FinishResult['roads']) => {
+    if (!roads) return;
+    const { taken, hidden, left, waiting, hiddenAgain } = roads;
+    const names = (some: Parameters<typeof roadName>[0][]) => new Intl.ListFormat(lang).format(some.map(roadName));
+    const text = taken === 1 ? (hidden > 0 ? t.takenOneHidden : t.takenOne) : hidden === 0 ? t.takenMany : hidden === taken ? t.takenAllHidden : t.takenSomeHidden;
+    if (taken > 0) showToast(formatMessage(text, { count: taken, hidden }));
+    if (hiddenAgain.length > 0) showToast(formatMessage(t.hiddenAgain, { names: names(hiddenAgain) }), 'warning');
+    if (waiting.length > 0) showToast(formatMessage(t.roadsLate, { names: names(waiting) }), 'warning');
+    if (left > 0) showToast(formatMessage(left === 1 ? t.leftOne : t.leftMany, { count: left }), 'warning');
+  };
   const go = async () => {
     const controller = new AbortController();
     stop.current = controller;
     setProblem(null);
     setProgress({ stored: 0, files: 1 });
     try {
+      // Also what others have drawn a moment ago, so that the kept copy is what the map shows
       if (!(await drawing.flush())) {
         setProgress(null);
         return setProblem(t.unsaved);
       }
-      const { mapId, finished, outcome, placed, marked, followed, replacedLate } = await finishDrawing({ campaignId: access.campaignId, drawing: source, settings: drawing.currentSettings(), parts: drawing.current(), agreed: replaced }, access.keys, access.identity, { signal: controller.signal, onProgress: ({ stored, files }) => setProgress({ stored, files }) });
+      const { mapId, finished, outcome, placed, marked, followed, replacedLate, roads } = await finishDrawing({ campaignId: access.campaignId, drawing: source, settings: drawing.currentSettings(), parts: drawing.current(), agreed: replaced, roadAnswers: new Map(questions.map((question) => [questionKey(question), replaceRoads ? 'replace' : 'keep'])) }, access.keys, access.identity, { signal: controller.signal, onProgress: ({ stored, files }) => setProgress({ stored, files }) });
       if (outcome !== 'same' || JSON.stringify(finished) !== JSON.stringify(drawing.currentSettings().finished)) drawing.follow(followed, { finished });
       if (outcome !== 'same') {
-        // The state to go back to is a copy of what is stored; the map is right without it
+        // The state to go back to is a copy of what is stored, also of what others drew while the first save ran; the map is right without it
         if (await drawing.flush()) await sendDrawingAction(access.campaignId, { action: 'copy', drawingId: source.id }).catch((err: unknown) => console.error('[maps] Keeping a copy of a drawing failed:', err instanceof Error ? err.name : 'unknown'));
       }
       await onFinished(mapId);
       if (replacedLate.length > 0) showToast(formatMessage(t.replacedLate, { names: new Intl.ListFormat(lang).format(replacedLate.map(({ nodeId }) => placeName(nodeId))) }), 'warning');
       if (!marked) showToast(formatMessage(t.placesLost, { title }), 'warning');
       else showToast(outcome === 'new' ? formatMessage(placed ? t.made : t.placeLost, { title }) : t[outcome], placed ? 'success' : 'warning');
+      tellRoads(roads);
     } catch (err) {
       if (err instanceof FinishOverwritesError) {
         setLate(err.places);
@@ -235,6 +271,25 @@ export default function FinishPage({ lang, access, source, drawing, graph, setti
               </ul>
             </Alert>
           )}
+          {!busy && questions.length > 0 && (
+            <section className="space-y-3">
+              <h3 className="realm-on-picture font-serif text-2xl font-medium text-heading">{t.roads}</h3>
+              <ul className="list-disc space-y-1 pl-5">
+                {questions.map((question) => (
+                  <li key={questionKey(question)}>{formatMessage(question.how === 'changed' ? t.roadChanged : t.roadGone, { name: roadName(question) })}</li>
+                ))}
+              </ul>
+              <ChoiceRows
+                label={t.roadsText}
+                value={replaceRoads ? 'replace' : 'keep'}
+                onChange={(choice) => setGivingWay(new Set(choice === 'replace' ? questions.map(questionKey) : []))}
+                options={[
+                  { value: 'keep', label: t.roadsKeep, detail: t.roadsKeepText },
+                  { value: 'replace', label: t.roadsReplace, detail: t.roadsReplaceText },
+                ]}
+              />
+            </section>
+          )}
           {!busy && notes.length + held.length > 0 && (
             <section className="space-y-3">
               <h3 className="realm-on-picture font-serif text-2xl font-medium text-heading">{t.secrets}</h3>
@@ -254,6 +309,7 @@ export default function FinishPage({ lang, access, source, drawing, graph, setti
             </section>
           )}
           {problem && <Alert tone="danger">{problem}</Alert>}
+          {!busy && finisher !== null && <Alert>{formatMessage(together.finishing, { name: finisher })}</Alert>}
           {busy ? (
             <Alert
               tone="warning"
@@ -272,7 +328,7 @@ export default function FinishPage({ lang, access, source, drawing, graph, setti
               <Button variant="ghost" onClick={onClose}>
                 {t.goOn}
               </Button>
-              <Button variant="primary" onClick={() => void go()}>
+              <Button variant="primary" disabled={finisher !== null} onClick={() => void go()}>
                 {t.go}
               </Button>
             </div>

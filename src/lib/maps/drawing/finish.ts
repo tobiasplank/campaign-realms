@@ -14,6 +14,7 @@ import { cutterBeside } from '../cutBeside';
 import { MAP_CONTENT } from '../kinds';
 import type { MapPayload, MapPicture } from '../map';
 import type { MapMarks } from '../marks';
+import { hasRoads, hideLine, NO_ROADS, roadsIn, splitRoads } from '../network/roads';
 import { knownFrom, loadMaps, marksOf, saveMarks, type OpenMap } from '../marksStore';
 import { createMap, deleteMap, uploadTooOld } from '../store';
 import { MAP_EDGE_MAX } from '../tiles';
@@ -25,6 +26,8 @@ import type { DrawingPart } from './parts';
 import { followMap, marksWith, overwritten, placesOf, spotsOf, withFollowed, type Followed, type Overwritten } from './places';
 import { openPictureCutter } from './picture';
 import type { DrawingSettings } from './settings';
+import { hiddenFirst, isForTravel, withDrawnRoads, type DrawnRoads, type RoadAnswer } from './roads';
+import { idFrom, shownIdsOf, sourcesOf } from './traces';
 import { pictureParts, placesHeldBack } from './visible';
 
 /** Pixels of a cell in the finished picture; a small map is no sharper than its materials */
@@ -64,13 +67,16 @@ async function digestOf(scene: DrawnScene, { cell, grid }: DrawingSettings, pixe
 }
 
 /** Marks at the same spots of a picture with other pixels; what lies beyond a new edge stands at the edge */
-export function marksIn(marks: MapMarks, factor: number, { width, height }: { width: number; height: number }): MapMarks {
+export function marksIn(marks: MapMarks, factor: number, size: { width: number; height: number }): MapMarks {
+  const { width, height } = size;
   const move = <T extends { x: number; y: number }>(mark: T): T => ({ ...mark, x: Math.min(width, mark.x * factor), y: Math.min(height, mark.y * factor) });
-  return { ...marks, places: marks.places.map(move), links: marks.links.map(move) };
+  return { ...marks, places: marks.places.map(move), links: marks.links.map(move), roads: roadsIn(marks.roads, factor, size) };
 }
 
 const byId = <T extends { id: string }>(marks: readonly T[]): T[] => [...marks].sort((a, b) => (a.id < b.id ? -1 : 1));
-const sameMarks = (one: MapMarks, other: MapMarks): boolean => JSON.stringify([one.placeId, byId(one.places), byId(one.links)]) === JSON.stringify([other.placeId, byId(other.places), byId(other.links)]);
+/** That a map is not for travelling is no news about it: maps from before this choice learn it with the next "Done" */
+const spell = ({ placeId, places, links, roads: { off: _off, ...roads } }: MapMarks): string => JSON.stringify([placeId, byId(places), byId(links), splitRoads(roads)]);
+const sameMarks = (one: MapMarks, other: MapMarks): boolean => spell(one) === spell(other);
 
 export interface FinishInput {
   campaignId: string;
@@ -79,6 +85,8 @@ export interface FinishInput {
   parts: readonly DrawingPart[];
   /** Changes on the finished map the DM knows are replaced */
   agreed: readonly Overwritten[];
+  /** What becomes of travel roads that were changed on the map, for those the DM was asked about */
+  roadAnswers?: ReadonlyMap<string, RoadAnswer>;
 }
 
 export interface FinishResult {
@@ -94,6 +102,8 @@ export interface FinishResult {
   followed: Followed;
   /** Changes on the map while the picture was on its way that the drawing replaced; nobody could be asked any more */
   replacedLate: readonly Overwritten[];
+  /** What became of the drawing's roads; null when they could not be stored, the next "Done" tries again */
+  roads: Pick<DrawnRoads, 'taken' | 'hidden' | 'left' | 'waiting' | 'hiddenAgain'> | null;
 }
 
 const isStatus = (err: unknown, status: number) => (err instanceof ContentRequestError || err instanceof DrawingRequestError) && err.status === status;
@@ -131,12 +141,8 @@ export class FinishOverwritesError extends Error {
  * stored without anybody hearing of it is found again by the next "Done",
  * also after the page was closed, and two DMs never make two maps.
  */
-export async function firstMapId(drawingId: string): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`map of drawing ${drawingId.toLowerCase()}`)));
-  // Version 8: made by a rule of our own
-  digest[6] = (digest[6] & 0x0f) | 0x80;
-  digest[8] = (digest[8] & 0x3f) | 0x80;
-  return [...digest.slice(0, 16)].map((byte) => byte.toString(16).padStart(2, '0')).join('').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+export function firstMapId(drawingId: string): Promise<string> {
+  return idFrom(`map of drawing ${drawingId.toLowerCase()}`);
 }
 
 /** What "Done" would replace on the map as it is now */
@@ -148,8 +154,18 @@ export function replacedBy(settings: DrawingSettings, parts: readonly DrawingPar
   return overwritten(parts, seen, marks, finished.pixels, held);
 }
 
-export async function finishDrawing({ campaignId, drawing, settings, parts, agreed }: FinishInput, keys: CampaignKeys, identity: Identity, options: MapUploadOptions = {}): Promise<FinishResult> {
+/** Travel roads a DM changed on the map while the drawing changed or lost their lines */
+export async function roadQuestions(drawingId: string, settings: DrawingSettings, parts: readonly DrawingPart[], marks: MapMarks): Promise<DrawnRoads['questions']> {
   const pixels = pixelsFor(settings);
+  const size = { width: settings.width * pixels, height: settings.height * pixels };
+  const roads = roadsIn(marks.roads, settings.finished ? pixels / settings.finished.pixels : 1, size);
+  return withDrawnRoads({ settings, parts, sources: await sourcesOf(drawingId, parts), shownIds: await shownIdsOf(settings.finished?.roads ?? []), roads, pixels, size, answers: new Map(), newId: () => crypto.randomUUID() }).questions;
+}
+
+export async function finishDrawing({ campaignId, drawing, settings, parts, agreed, roadAnswers = new Map() }: FinishInput, keys: CampaignKeys, identity: Identity, options: MapUploadOptions = {}): Promise<FinishResult> {
+  const pixels = pixelsFor(settings);
+  const sources = await sourcesOf(drawing.id, parts);
+  const shownIds = await shownIdsOf(settings.finished?.roads ?? []);
   const scene = pictureScene(settings, parts);
   const finished = { pixels, digest: await digestOf(scene, settings, pixels) };
   const source: MapSource = (key) =>
@@ -168,6 +184,8 @@ export async function finishDrawing({ campaignId, drawing, settings, parts, agre
   };
 
   const seen = settings.finished?.places ?? [];
+  /** Places and roads as the drawing knew them, when they could not be stored */
+  const asBefore: Finished = { ...finished, places: seen, ...(settings.finished?.roads ? { roads: settings.finished.roads } : {}) };
   /** The drawing with what changed on the map, and its places that players must not get */
   const drawnWith = (marks: MapMarks) => {
     const followed = followMap(parts, seen, marks, pixels);
@@ -175,26 +193,29 @@ export async function finishDrawing({ campaignId, drawing, settings, parts, agre
     return { followed, all, held: placesHeldBack(all) };
   };
   /** Brings the places of the drawing onto the map. `marks`: those of the map, for its picture as it is now */
-  const place = async (open: OpenMap, marks: MapMarks): Promise<Pick<FinishResult, 'finished' | 'followed' | 'marked'> & { changed: boolean }> => {
+  const place = async (open: OpenMap, marks: MapMarks): Promise<Pick<FinishResult, 'finished' | 'followed' | 'marked' | 'roads'> & { changed: boolean }> => {
     const { followed, all, held } = drawnWith(marks);
-    const next = marksWith(marks, all, pixels, open.map.payload.picture, held, () => crypto.randomUUID());
-    const changed = !sameMarks(next, marksOf(open));
+    const size = open.map.payload.picture;
+    const { roads, traces, questions: _questions, ...told } = withDrawnRoads({ settings, parts, sources, shownIds, roads: marks.roads, pixels, size, answers: roadAnswers, newId: () => crypto.randomUUID() });
+    const next = { ...marksWith(marks, all, pixels, size, held, () => crypto.randomUUID()), roads };
+    const before = marksOf(open);
+    const changed = !sameMarks(next, before);
     try {
-      if (changed) await saveMarks(campaignId, open, next, knownFrom(await requestContentOutline(campaignId)), keys, identity);
-      return { finished: { ...finished, places: spotsOf(next, pixels) }, followed, marked: true, changed };
+      if (changed || next.roads.off !== before.roads.off) await saveMarks(campaignId, open, next, knownFrom(await requestContentOutline(campaignId)), keys, identity);
+      return { finished: { ...finished, places: spotsOf(next, pixels), ...(traces.length > 0 ? { roads: traces } : {}) }, followed, marked: true, changed, roads: told };
     } catch (err) {
       console.error('[maps] Storing the places of a drawn map failed:', err instanceof Error ? err.name : 'unknown');
       // As before, so the next "Done" tries again
-      return { finished: { ...finished, places: seen }, followed: { changed: [], removed: [] }, marked: false, changed: false };
+      return { finished: asBefore, followed: { changed: [], removed: [] }, marked: false, changed: false, roads: null };
     }
   };
 
   const id = await firstMapId(drawing.id);
   const named = await find();
   // Stored by an earlier "Done" that never got an answer
-  const before = named ?? (drawing.mapId === id ? null : await find(id));
+  let before = named ?? (drawing.mapId === id ? null : await find(id));
   if (!before) {
-    const { placed } = await createMap({ campaignId, id, title: settings.title, folder: settings.folder ?? '', placeId: settings.placeId ?? null, picture: source, grid, cell }, keys, identity, options).catch(async (err: unknown) => {
+    const { placed } = await createMap({ campaignId, id, title: settings.title, folder: settings.folder ?? '', placeId: settings.placeId ?? null, picture: source, grid, cell, noTravel: !isForTravel(settings) }, keys, identity, options).catch(async (err: unknown) => {
       // Another DM finished the same drawing first; or an earlier try is there after all, which the next "Done" finds
       if (isStatus(err, 409)) throw new FinishConflictError();
       if (surelyNotStored(err) || err instanceof MapUploadError) throw err;
@@ -214,8 +235,9 @@ export async function finishDrawing({ campaignId, drawing, settings, parts, agre
       if (isStatus(err, 409)) throw new FinishConflictError();
       throw gone ? err : new FinishUnknownError();
     }
-    const made = placesOf(parts).length > 0 ? await find(id).catch(() => null) : null;
-    if (!made) return { mapId: id, finished, outcome: 'new', placed, marked: placesOf(parts).length === 0, followed: { changed: [], removed: [] }, replacedLate: [] };
+    const isPlain = placesOf(parts).length === 0 && !(isForTravel(settings) && parts.some(({ kind }) => kind === 'line'));
+    const made = isPlain ? null : await find(id).catch(() => null);
+    if (!made) return { mapId: id, finished, outcome: 'new', placed, marked: isPlain, followed: { changed: [], removed: [] }, replacedLate: [], roads: isPlain ? { taken: 0, hidden: 0, left: 0, waiting: [], hiddenAgain: [] } : null };
     const { changed: _changed, ...marks } = await place(made, marksOf(made));
     return { mapId: id, outcome: 'new', placed, replacedLate: [], ...marks };
   }
@@ -230,20 +252,28 @@ export async function finishDrawing({ campaignId, drawing, settings, parts, agre
   /** Hidden places can't be read: the map keeps its places as they are, but for those players must not get */
   const keep = async (open: OpenMap, marks: MapMarks): ReturnType<typeof place> => {
     const held = placesHeldBack(parts);
-    const next = { ...marks, places: marks.places.filter(({ nodeId }) => !held.has(nodeId)) };
+    const closed = new Set(hiddenFirst(settings, parts, sources, shownIds, marks.roads));
+    const next = { ...marks, places: marks.places.filter(({ nodeId }) => !held.has(nodeId)), roads: { ...marks.roads, lines: marks.roads.lines.filter((line) => !closed.has(line.id)) } };
     const changed = !sameMarks(next, marksOf(open));
     try {
       if (changed) await saveMarks(campaignId, open, next, knownFrom(await requestContentOutline(campaignId)), keys, identity);
     } catch (err) {
       console.error('[maps] Taking hidden places off a drawn map failed:', err instanceof Error ? err.name : 'unknown');
     }
-    return { finished: { ...finished, places: seen }, followed: { changed: [], removed: [] }, marked: false, changed };
+    return { finished: asBefore, followed: { changed: [], removed: [] }, marked: false, changed, roads: null };
   };
   const known = new Set(agreed.map(({ nodeId, how }) => `${how} ${nodeId}`));
   const isNews = ({ nodeId, how }: Overwritten) => !known.has(`${how} ${nodeId}`);
   if (!locked) {
     const replaced = replacedBy(settings, parts, marksOf(before));
     if (replaced.some(isNews)) throw new FinishOverwritesError(replaced);
+  }
+  // A road into a room that is hidden now goes from players before the picture does, and keeps its name for DM roles
+  const closed = locked ? [] : hiddenFirst(settings, parts, sources, shownIds, marksOf(before).roads);
+  if (closed.length > 0) {
+    const marks = marksOf(before);
+    await saveMarks(campaignId, before, { ...marks, roads: closed.reduce(hideLine, marks.roads) }, knownFrom(await requestContentOutline(campaignId)), keys, identity);
+    before = (await find(mapId)) ?? before;
   }
   if (settings.finished?.digest === finished.digest) {
     const { changed, ...marks } = await (locked ? keep : place)(before, marksOf(before));
@@ -265,10 +295,13 @@ export async function finishDrawing({ campaignId, drawing, settings, parts, agre
     const marks = marksIn(marksOf(open), factor, picture);
     // A place in a room that is hidden now goes together with the room, not a step later
     const held = locked ? placesHeldBack(parts) : drawnWith(marks).held;
-    const { places, links } = marksIn({ placeId: null, places: (payload.places ?? []).filter(({ nodeId }) => !held.has(nodeId)), links: payload.links }, factor, picture);
+    const { places, links } = marksIn({ placeId: null, places: (payload.places ?? []).filter(({ nodeId }) => !held.has(nodeId)), links: payload.links, roads: NO_ROADS }, factor, picture);
+    const roads = splitRoads(marks.roads).open;
     const next: MapPayload = { ...payload, picture, grid: gridOn(grid, payload.grid), cell, links };
     if (places.length > 0) next.places = places;
     else delete next.places;
+    if (hasRoads(roads)) next.roads = roads;
+    else delete next.roads;
     // A new key for chosen players needs their list, as in saveMarks
     const rekey = rekeyRequired && handle.visibility !== 'selected';
     const saved = await saveWithRetry(() => {

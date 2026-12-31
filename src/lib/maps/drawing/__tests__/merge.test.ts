@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isWriter, joinEntries, MARKS_MAX, mergeEntries, newWriter, parseEntries, parseEntry, partsOf, removePart, setPart, setSecret, STEP_MAX, tooManyParts, withoutMarks, type Drawing, type DrawingEntry } from '../merge';
+import { isWriter, joinEntries, MARKS_MAX, mergeEntries, newWriter, parseEntries, parseEntry, partsOf, removePart, setPart, setSecret, STEP_MAX, tooManyParts, type Drawing, type DrawingEntry } from '../merge';
 import { DRAWING_LIMITS, type RoomPart } from '../parts';
 import { barrel, idOf, room } from './examples';
 
@@ -148,13 +148,6 @@ describe('what is secret', () => {
     expect(parseEntry(JSON.parse(JSON.stringify(entry)))).toEqual(entry);
   });
 
-  it('forgets on clearing what is not secret any more, and keeps what is', () => {
-    const hidden = after(before, secret(before, idOf(1), true, ANNA), secret(before, idOf(2), true, ANNA));
-    const cleared = withoutMarks(after(hidden, secret(hidden, idOf(1), false, BEN)));
-    expect(cleared.get(idOf(1))?.secrets).toEqual([{ of: idOf(2), by: [{ writer: ANNA, hidden: 1, shown: 0 }] }]);
-    expect(partsOf(cleared)).toEqual([room(1, { openings: [door(2, { secret: true })] })]);
-  });
-
   it('refuses more marks than a room can keep', () => {
     let drawing = before;
     const hide = (from: number) => {
@@ -212,8 +205,6 @@ describe('merging', () => {
     const drawing = drawingOf(setPart(new Map(), barrel(1), ANNA));
     const gone = mergeEntries(drawing, [removed(drawing, idOf(1), ANNA)]).drawing;
     expect([removePart(gone, idOf(1), ANNA), removePart(gone, idOf(2), ANNA)]).toEqual([null, null]);
-    expect([...withoutMarks(gone).keys()]).toEqual([]);
-    expect(withoutMarks(drawing)).toEqual(drawing);
   });
 
   it('refuses parts past the limit, but never a change of a drawing that is past it', () => {

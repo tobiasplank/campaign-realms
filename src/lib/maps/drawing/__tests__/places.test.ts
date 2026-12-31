@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MapMarks } from '../../marks';
+import { NO_ROADS } from '../../network/roads';
 import type { DrawingPart, PlacePart } from '../parts';
 import { followMap, marksWith, overwritten, placesOf, seenAfter, withFollowed } from '../places';
 import { placesHeldBack } from '../visible';
@@ -7,7 +8,7 @@ import { idOf, room } from './examples';
 
 const PIXELS = 100;
 const place = (number: number, nodeId: string, x: number, y: number): PlacePart => ({ kind: 'place', id: idOf(number), order: 0, nodeId, x, y });
-const marks = (...places: [string, number, number][]): MapMarks => ({ placeId: null, links: [], places: places.map(([nodeId, x, y]) => ({ id: `mark ${nodeId}`, nodeId, x, y })) });
+const marks = (...places: [string, number, number][]): MapMarks => ({ placeId: null, links: [], roads: NO_ROADS, places: places.map(([nodeId, x, y]) => ({ id: `mark ${nodeId}`, nodeId, x, y })) });
 const seen = (nodeId: string, x: number, y: number) => ({ nodeId, x, y });
 
 describe('places of a drawing and its map', () => {
