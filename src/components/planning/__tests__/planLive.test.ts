@@ -68,10 +68,11 @@ const streams: FakeStream[] = [];
 const relay = { answer: (_packet: { type: string }): number | null => 200 };
 
 const { usePlanLive } = await import('../usePlanLive');
-const keys = { keys: { dm: { key: new Uint8Array(32).fill(7), version: 1 } } } as unknown as CampaignKeys;
+const keysOf = (version: number) => ({ keys: { dm: { key: new Uint8Array(32).fill(7), version } } }) as unknown as CampaignKeys;
 
 const pages: Page[] = [];
 function openWindow(revision = 1) {
+  let keys = keysOf(1);
   const page = fakePage();
   pages.push(page);
   const view = { live: null as PlanLive | null };
@@ -85,6 +86,11 @@ function openWindow(revision = 1) {
     get live() {
       draw();
       return view.live!;
+    },
+    /** The key was replaced */
+    rekey: (version: number) => {
+      keys = keysOf(version);
+      draw();
     },
     type: (value: string) => text().insert(text().length, value),
     read: () => text().toString(),
@@ -447,6 +453,26 @@ describe('an entry edited in two windows', () => {
     expect(c.read()).toBe('Start');
     expect(c.live.start).toBe('synced');
     expect(c.live.session.knows()).toBe(2);
+  });
+
+  it('sees with a new key only those who have it, too', async () => {
+    const { a, b } = await two();
+    const former = openWindow();
+    await pass(1000);
+    const names = (view: View) => [...view.live.awareness.getStates().values()].filter((state) => state.user).length;
+    expect([a.live.peers.length, names(a)]).toEqual([2, 3]);
+    // The third one lost the role and gets no new key
+    a.rekey(2);
+    b.rekey(2);
+    await pass(3000);
+    expect([a.live.peers.length, names(a), b.live.peers.length, names(b)]).toEqual([1, 2, 1, 2]);
+    b.type(' again');
+    await pass(500);
+    expect(a.read()).toBe('Start again');
+    expect(former.read()).toBe('Start');
+    await saved(b, 2);
+    await pass(500);
+    expect(a.live.session.knows()).toBe(2);
   });
 
   it('never mixes its text with one from an older version', async () => {

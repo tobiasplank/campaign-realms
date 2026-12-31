@@ -110,6 +110,8 @@ export function usePlanLive({ campaignId, entryId, revision, keys, user }: Optio
       setStart('seed');
       return;
     }
+    // With another key this editor joins anew: the caret it took back with the old one has to be there again
+    if (awareness.getLocalState() === null) awareness.setLocalState({ user: userRef.current });
     let closed = false;
     let left = false;
     /** What the others saw of this editor when the page was left; it comes back with the page */
@@ -454,6 +456,9 @@ export function usePlanLive({ campaignId, entryId, revision, keys, user }: Optio
       doc.off('update', onDocUpdate);
       awareness.off('update', onAwarenessUpdate);
       source?.close();
+      // Whoever still belongs here says so again with the new key; who lost the role doesn't
+      setPeers([]);
+      removeAwarenessStates(awareness, [...awareness.getStates().keys()].filter((client) => client !== doc.clientID), REMOTE);
     };
   }, [doc, awareness, campaignId, entryId, dmVersion, alone]);
 
