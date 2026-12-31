@@ -71,7 +71,7 @@ export default function OfferPicker({ source, value, onChange, goods, papers, di
     onChange(along ? withContents(withContents(next, source.items, before, false), source.items, contentsOf(item, count), true) : next);
   };
   const stepper = (name: string, count: number, max: number, change: (count: number) => void, typeable = max > TYPED_FROM) => (
-    <NumberStepper className="realm-trade-amount" value={count} min={0} max={max} typeable={typeable} onChange={change} label={name} decreaseLabel={formatMessage(t.less, { item: name })} increaseLabel={formatMessage(t.more, { item: name })} />
+    <NumberStepper value={count} min={0} max={max} typeable={typeable} onChange={change} label={name} decreaseLabel={formatMessage(t.less, { item: name })} increaseLabel={formatMessage(t.more, { item: name })} />
   );
   const held = (count: number) => formatMessage(t.held, { count: count.toLocaleString(lang) });
 

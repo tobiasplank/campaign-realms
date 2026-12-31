@@ -1166,13 +1166,3 @@ aside > .realm-facts > div {
   outline: 2px solid var(--realm-border-accent-strong);
   outline-offset: -2px;
 }
-
-/* Typed amounts of a trade have their own minus and plus; the browser's
-   arrows inside the field go (the arrow keys still count) */
-.realm-trade-amount .realm-stepper-input {
-  appearance: textfield;
-}
-
-.realm-trade-amount .realm-stepper-input::-webkit-inner-spin-button {
-  display: none;
-}
