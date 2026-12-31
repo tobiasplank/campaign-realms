@@ -1,4 +1,5 @@
 {
-  "parts": { "maps": "patch" },
-  "summary": "A new Dungeon Master reads which key a drawing or map waits for, can't delete it by mistake, and it opens by itself once the key is there"
+  "parts": { "maps": "patch", "encryption": "none" },
+  "summary": "A new Dungeon Master reads which key a drawing or map waits for, can't delete it by mistake, and it opens by itself once the key is there",
+  "reason": "Encryption only shares the function that names a missing key; keys and what happens with them stay the same"
 }
