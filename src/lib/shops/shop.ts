@@ -268,6 +268,8 @@ export interface ShopSecretPayload {
   papers?: Record<string, string>;
   /** Papers that left without a trade, newest first */
   plundered?: PlunderRecord[];
+  /** The distribution that hands out goods and cash right now (`claimPlunder`), until the shop is emptied */
+  plundering?: string;
 }
 
 /** A default stock line: matched to the stock by item and condition */
@@ -618,7 +620,7 @@ function parseHiddenLinks(value: unknown): NonNullable<ShopSecretPayload['links'
 }
 
 export function parseShopSecret(value: unknown): ShopSecretPayload | null {
-  if (!isObject(value) || value.v !== SHOP_VERSION || !hasOnly(value, ['v', 'shopId', 'cash', 'notes', 'journal', 'baseStock', 'adjustmentNotes', 'boards', 'links', 'papers', 'plundered'])) return null;
+  if (!isObject(value) || value.v !== SHOP_VERSION || !hasOnly(value, ['v', 'shopId', 'cash', 'notes', 'journal', 'baseStock', 'adjustmentNotes', 'boards', 'links', 'papers', 'plundered', 'plundering'])) return null;
   const shopId = uuid(value.shopId);
   const cash = value.cash === null ? null : int(value.cash, 0, SHOP_LIMITS.cash);
   const notes = text(value.notes, SHOP_LIMITS.notes);
@@ -639,7 +641,8 @@ export function parseShopSecret(value: unknown): ShopSecretPayload | null {
   if (links === null) return null;
   const papers = parseDocumentIds(value.papers ?? {});
   const plundered = parsePlundered(value.plundered ?? []);
-  if (!papers || !plundered) return null;
+  const plundering = value.plundering === undefined ? undefined : uuid(value.plundering);
+  if (!papers || !plundered || plundering === null) return null;
   return {
     v: SHOP_VERSION,
     shopId,
@@ -652,6 +655,7 @@ export function parseShopSecret(value: unknown): ShopSecretPayload | null {
     ...(Object.keys(links).length > 0 ? { links } : {}),
     ...(Object.keys(papers).length > 0 ? { papers } : {}),
     ...(plundered.length > 0 ? { plundered } : {}),
+    ...(plundering ? { plundering } : {}),
   };
 }
 

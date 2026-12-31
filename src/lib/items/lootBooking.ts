@@ -8,10 +8,10 @@ import type { CampaignKeys } from '../campaign/keys';
 import type { CampaignCharacterRecord } from '../characters/wire';
 import type { Identity } from '../crypto/identity';
 import { bookQuestParts, claimQuestParts } from '../quests';
-import { plunderFromShop } from '../shops';
+import { claimPlunder, plunderFromShop } from '../shops';
 import { plunderPapers, type PlunderedPapers } from '../shops/plunderPapers';
 import type { HandedOver } from '../quests/questItems';
-import { ItemsKeptError, type LootBooking } from './lootPrefill';
+import { ItemsKeptError, type LootBooking, type LootPrefill } from './lootPrefill';
 
 /** Where a paper of a plundered shop goes: `c:<character>` or `p:<party>` for its chest */
 export interface PaperTo {
@@ -19,9 +19,15 @@ export interface PaperTo {
   to: string;
 }
 
-/** Before anything is given: whether this distribution (`claim`) is the one that hands the reward out, see `claimQuestParts` */
-export const claimLoot = (campaignId: string, booking: LootBooking, claim: string, force: boolean, keys: CampaignKeys, identity: Identity): ReturnType<typeof claimQuestParts> =>
-  booking.kind === 'quest' ? claimQuestParts(campaignId, booking.questId, booking.parts, claim, force, keys, identity) : Promise.resolve('claimed');
+/**
+ * Before anything is given: whether this distribution (`claim`) is the one
+ * that hands it out, see `claimQuestParts` and `claimPlunder`. Papers of a
+ * shop need no claim, each leaves in the step that gives it.
+ */
+export async function claimLoot(campaignId: string, booking: LootBooking, offered: Pick<LootPrefill, 'items' | 'coins'>, claim: string, force: boolean, keys: CampaignKeys, identity: Identity): ReturnType<typeof claimQuestParts> {
+  if (booking.kind === 'quest') return claimQuestParts(campaignId, booking.questId, booking.parts, claim, force, keys, identity);
+  return booking.papersOnly ? 'claimed' : claimPlunder(campaignId, booking.shopId, { items: offered.items ?? [], coins: offered.coins ?? {} }, claim, force, keys, identity);
+}
 
 export interface LootBooked {
   papers: PlunderedPapers | null;

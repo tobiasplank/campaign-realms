@@ -339,8 +339,14 @@ export const texts = {
     done: "Distribution saved.",
     bookingQuestFailed: "The distribution is saved, but the reward parts could not be marked as handed out. Mark them in the quest.",
     again: {
-      paid: { title: "This reward was already handed out", text: "If you hand it out anyway, everyone gets it once more." },
-      started: { title: "Somebody is already handing out this reward", text: "Maybe another DM, maybe you on your last try. Check first whether it has arrived already, or it is given twice." },
+      quest: {
+        paid: { title: "This reward was already handed out", text: "If you hand it out anyway, everyone gets it once more." },
+        started: { title: "Somebody is already handing out this reward", text: "Maybe another DM, maybe you on your last try. Check first whether it has arrived already, or it is given twice." },
+      },
+      shop: {
+        paid: { title: "Not everything is in the shop any more", text: "Since you opened this page, something was bought or already handed out. If you hand it out anyway, it exists twice." },
+        started: { title: "Somebody is already plundering this shop", text: "Maybe another DM, maybe you on your last try. Check first whether the goods have arrived already, or they are given twice." },
+      },
       anyway: "Hand out anyway",
       stay: "Don't hand out",
     },

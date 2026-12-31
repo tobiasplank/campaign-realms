@@ -1,26 +1,29 @@
 /**
- * Asks before a reward of a quest is handed out again: somebody else did it
- * already, or began to (`claimQuestParts`).
+ * Asks before a reward of a quest or the goods of a shop are handed out
+ * again: somebody else did it already, or began to (`claimLoot`).
  */
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/players';
 import type { TranslationDictionary } from '../../../i18n/en';
 import Button from '../../base/Button';
 import Dialog from '../../base/Dialog';
+import type { LootBooking } from '../../../lib/items/lootPrefill';
 
 interface PaidDialogProps {
   dictionary: TranslationDictionary;
   state: 'paid' | 'started';
+  from: LootBooking['kind'];
   onStay: () => void;
   onAgain: () => void;
 }
 
-export default function PaidDialog({ dictionary, state, onStay, onAgain }: PaidDialogProps) {
+export default function PaidDialog({ dictionary, state, from, onStay, onAgain }: PaidDialogProps) {
   const t = dictionary.distribution.again;
+  const { title, text } = t[from][state];
   return (
     <Dialog
       open
-      title={t[state].title}
+      title={title}
       icon="coins"
       closeLabel={dictionary.ui.close}
       onClose={onStay}
@@ -35,7 +38,7 @@ export default function PaidDialog({ dictionary, state, onStay, onAgain }: PaidD
         </>
       }
     >
-      <p className="text-sm text-fg">{t[state].text}</p>
+      <p className="text-sm text-fg">{text}</p>
     </Dialog>
   );
 }

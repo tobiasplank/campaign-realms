@@ -341,8 +341,14 @@ export const texts: typeof english = {
     done: "Verteilung gespeichert.",
     bookingQuestFailed: "Die Verteilung ist gespeichert, aber die Belohnungsteile konnten nicht als ausgegeben markiert werden. Markiere sie in der Quest.",
     again: {
-      paid: { title: "Diese Belohnung wurde schon verteilt", text: "Verteilst du sie trotzdem, bekommen alle sie noch einmal." },
-      started: { title: "Diese Belohnung verteilt schon jemand", text: "Vielleicht ein anderer DM, vielleicht du selbst beim letzten Versuch. Sieh erst nach, ob sie schon angekommen ist, sonst gibt es sie doppelt." },
+      quest: {
+        paid: { title: "Diese Belohnung wurde schon verteilt", text: "Verteilst du sie trotzdem, bekommen alle sie noch einmal." },
+        started: { title: "Diese Belohnung verteilt schon jemand", text: "Vielleicht ein anderer DM, vielleicht du selbst beim letzten Versuch. Sieh erst nach, ob sie schon angekommen ist, sonst gibt es sie doppelt." },
+      },
+      shop: {
+        paid: { title: "Im Laden ist nicht mehr alles da", text: "Seit du das Verteilen geöffnet hast, wurde etwas gekauft oder schon verteilt. Verteilst du trotzdem, gibt es das doppelt." },
+        started: { title: "Diesen Laden plündert schon jemand", text: "Vielleicht ein anderer DM, vielleicht du selbst beim letzten Versuch. Sieh erst nach, ob die Waren schon angekommen sind, sonst gibt es sie doppelt." },
+      },
       anyway: "Trotzdem verteilen",
       stay: "Nicht verteilen",
     },

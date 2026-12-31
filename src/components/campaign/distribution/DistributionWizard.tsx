@@ -595,7 +595,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   /** Coins and items on their way, and whether they are stored: a second try then only adds what is missing */
   const sending = useRef<Sending<SentGoods> | null>(null);
   const isStored = () => sending.current?.state === 'stored';
-  /** This distribution as the quest names it while its reward is handed out */
+  /** This distribution as the quest or the shop names it while it hands out what comes from there */
   const [claim] = useState(uuidV7);
   const [handedOut, setHandedOut] = useState<'paid' | 'started' | null>(null);
   const [notice, setNotice] = useState<{ tone: 'danger' | 'warning'; message: string } | null>(null);
@@ -1322,7 +1322,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         const source = sourceToBook(loot, sent.plan.direction);
         if (source) {
           const { claimLoot } = await import('../../../lib/items/lootBooking');
-          const state = await claimLoot(campaignId, source, claim, again, keys, identity);
+          const state = await claimLoot(campaignId, source, { items: loot?.items, coins: loot?.coins }, claim, again, keys, identity);
           if (state !== 'claimed') {
             setHandedOut(state);
             setSubmitting(false);
@@ -1426,6 +1426,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         <PaidDialog
           dictionary={dictionary}
           state={handedOut}
+          from={loot?.booking?.kind ?? 'quest'}
           onStay={() => setHandedOut(null)}
           onAgain={() => {
             setHandedOut(null);
