@@ -198,7 +198,7 @@ export const texts = {
       registerLink: "Sign up",
       forgotPasswordLink: "Forgot it?",
       stay: "Keep me signed in",
-      stayHint: "Tick this only on your own device. Otherwise you are signed out when you close the browser, have the app open in no tab for more than 5 minutes or don't use it for 24 hours.",
+      stayHint: "Tick this only on your own device. Otherwise the sign-in usually ends soon after you close the app, at the latest after 24 hours without use. On a device that is not yours, always sign out yourself.",
       oauthOr: "or",
       oauthGoogle: "Google",
       oauthDiscord: "Discord",

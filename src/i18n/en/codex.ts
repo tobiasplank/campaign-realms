@@ -172,7 +172,7 @@ export const texts = {
       partOf: "Part of",
       memberOf: "Member of",
       aliases: "Also",
-      places: "Places here",
+      places: "Found here",
       parts: "Below",
       members: "Members",
       relations: "Relations",

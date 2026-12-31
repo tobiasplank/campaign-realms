@@ -344,7 +344,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem 0.75rem;
+  gap: 0.5rem 0.75rem;
   padding: 0.625rem 0.5rem 0.625rem 0.875rem;
 }
 
@@ -353,9 +353,16 @@
   min-width: 0;
 }
 
-/* Phones: a line of its own below the name */
+/* Phones: below the name, beside the arrows; where that is narrow its words take two lines */
 .realm-calendar-rows__week {
-  flex: 0 1 auto;
+  flex: 1 1 7rem;
+  min-width: 0;
+}
+
+@media (min-width: 40rem) {
+  .realm-calendar-rows__week {
+    flex: 0 1 auto;
+  }
 }
 
 @media (min-width: 64rem) {

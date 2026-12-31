@@ -30,17 +30,16 @@ export default function GameTime({ lang, time, isDm, busy, onTime }: GameTimePro
   if (time === undefined && !isDm) return null;
   return (
     <section className="realm-surface space-y-4 p-5" aria-label={t.time}>
+      {/* The question has a title of its own */}
+      {(time !== undefined || !asking) && <h2 className="font-serif text-xl font-semibold text-heading">{time === undefined ? t.time : t.dayParts[dayPartOf(time)]}</h2>}
       {time !== undefined && (
-        <>
-          <p className="font-serif text-xl font-semibold text-heading">{t.dayParts[dayPartOf(time)]}</p>
-          <DayBar now={time} minutes={0} next={false} onChangeNow={isDm && !asking ? () => setAsking(true) : undefined} rest="" t={t} />
-        </>
+        <DayBar now={time} minutes={0} next={false} onChangeNow={isDm && !asking ? () => setAsking(true) : undefined} rest="" t={t} />
       )}
       {asking ? (
         <TimeQuestion time={time ?? null} busy={busy} onAnswer={(next) => void onTime(next).then((stored) => stored && setAsking(false))} onBack={() => setAsking(false)} t={t} />
       ) : (
         isDm && (
-          <div className="flex flex-wrap gap-2">
+          <div className="-ml-3 flex flex-wrap gap-x-2">
             {time === undefined && (
               <Button variant="secondary" icon="hourglass" onClick={() => setAsking(true)}>
                 {t.setTime}

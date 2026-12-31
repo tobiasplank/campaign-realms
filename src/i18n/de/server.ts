@@ -200,7 +200,7 @@ export const texts: typeof english = {
       registerLink: "Registrieren",
       forgotPasswordLink: "Vergessen?",
       stay: "Angemeldet bleiben",
-      stayHint: "Nur auf deinem eigenen Gerät ankreuzen. Sonst wirst du abgemeldet, wenn du den Browser schließt, die App länger als 5 Minuten in keinem Tab offen hast oder sie 24 Stunden nicht nutzt.",
+      stayHint: "Nur auf deinem eigenen Gerät ankreuzen. Sonst endet die Anmeldung meist bald, nachdem du die App geschlossen hast, spätestens nach 24 Stunden ohne Nutzung. An einem fremden Gerät melde dich immer selbst ab.",
       oauthOr: "oder",
       oauthGoogle: "Google",
       oauthDiscord: "Discord",
