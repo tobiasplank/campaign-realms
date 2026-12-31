@@ -1,8 +1,8 @@
 /**
  * The world register as a family tree (plan
  * documentation/20261224_plan_world_tree.md, phase 3): pictures with lines on
- * a stage that is dragged and zoomed like a map, and beside it what belongs to
- * nothing yet. Phones show one branch at a time instead (`WorldBranch`).
+ * a stage that is dragged and zoomed like a map, by geography or by
+ * organization (views.ts), and beside it what belongs to nothing yet. Phones show one branch at a time instead (`WorldBranch`).
  * Loads when it is shown.
  */
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -12,7 +12,7 @@ import ZoomBar from '../base/ZoomBar';
 import { useCamera } from '../maps/useCamera';
 import { useWide } from '../../lib/ui/useWide';
 import type { Folders } from './WorldFolders';
-import { entryFacts } from './WorldAside';
+import EntryNotes, { entryFacts, memberFacts } from './EntryWords';
 import WorldBranch from './WorldBranch';
 import WorldPicture, { type Articles } from './WorldPicture';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -23,8 +23,9 @@ import type { CameraSize } from '../../lib/maps/view/camera';
 import { formatMessage } from '../../lib/ui/format';
 import { scrollBehavior } from '../../lib/ui/motion';
 import { type WorldGraph, type WorldTreeNode } from '../../lib/world';
-import { foldersTo } from '../../lib/world/folders';
-import { CARD, layoutTree, pointOf, treeRoots, type BundleCard, type EntryCard, type TreeLayout } from '../../lib/world/treeLayout';
+import { foldersTo, treeRoots } from '../../lib/world/folders';
+import { wayTo, type WorldView } from '../../lib/world/views';
+import { CARD, layoutTree, pointOf, type BundleCard, type EntryCard, type TreeLayout } from '../../lib/world/treeLayout';
 import styles from '../../styles/world-tree.late.css?url';
 
 export { styles };
@@ -42,6 +43,7 @@ const FACES = 4;
 export interface WorldTreeProps {
   tree: readonly WorldTreeNode[];
   graph: WorldGraph;
+  view: WorldView;
   folders: Folders;
   articles: Articles;
   dictionary: TranslationDictionary;
@@ -52,7 +54,7 @@ export interface WorldTreeProps {
   onOpen: (id: string) => void;
   /** Where the zoom stands: in the row of the filters */
   tools: HTMLElement | null;
-  /** What belongs to no place (WorldAside), and whether there is any of it */
+  /** What belongs nowhere (WorldAside), and whether there is any of it */
   aside: ReactNode;
   beside: boolean;
 }
@@ -61,25 +63,26 @@ export default function WorldTree(props: WorldTreeProps) {
   return useWide() ? <Stage {...props} /> : <WorldBranch key={props.found ?? props.last} {...props} />;
 }
 
-interface CardsProps extends Pick<WorldTreeProps, 'articles' | 'dictionary' | 'found' | 'onOpen'> {
+interface CardsProps extends Pick<WorldTreeProps, 'graph' | 'articles' | 'dictionary' | 'found' | 'onOpen'> {
   layout: TreeLayout;
+  kind: WorldView['kind'];
   way: ReadonlySet<string> | null;
   onFold: (id: string) => void;
 }
 
 /** What stands on the sheet. Zooming changes only the percentage beside it, so hundreds of cards are not rendered again */
-const Cards = memo(function Cards({ layout, way, found, articles, dictionary, onOpen, onFold }: CardsProps) {
+const Cards = memo(function Cards({ layout, kind, graph, way, found, articles, dictionary, onOpen, onFold }: CardsProps) {
   const t = dictionary.world.page;
   const onWay = (id: string) => (way ? way.has(id) : undefined);
 
   const title = (id: string, name: string) => <span className={id === found ? 'realm-tree-title realm-chosen' : 'realm-tree-title'}>{name}</span>;
 
-  const entryCard = ({ entry: { node, children }, x, y, inside, open: isOpen }: EntryCard) => (
-    <div key={node.id} className="realm-tree-card" style={{ left: x, top: y, width: CARD.width, height: CARD.height }} data-way={onWay(node.id)}>
+  const entryCard = ({ key, entry: { node, children, membership }, x, y, inside, open: isOpen }: EntryCard) => (
+    <div key={key} className="realm-tree-card" style={{ left: x, top: y, width: CARD.width, height: CARD.height }} data-way={onWay(node.id)}>
       <button type="button" className="realm-tree-entry" data-entry={node.id} title={node.payload.summary || undefined} onClick={() => onOpen(node.id)}>
         <WorldPicture node={node} articles={articles} />
         {title(node.id, node.payload.title)}
-        <span className="realm-tree-type">{entryFacts(node, dictionary, inside > 0 && !isOpen ? formatMessage(t.tree.inside, { count: inside }) : undefined)}</span>
+        <span className="realm-tree-type">{(membership ? memberFacts(node, membership, dictionary) : entryFacts(node, dictionary, inside > 0 && !isOpen ? formatMessage(t.tree.inside, { count: inside }) : undefined)) || dictionary.codex.types.person}</span>
       </button>
       {children.length > 0 && (
         <button type="button" className="realm-tree-fold" aria-expanded={isOpen} aria-label={formatMessage(t.folder, { name: node.payload.title })} onClick={() => onFold(node.id)}>
@@ -89,8 +92,8 @@ const Cards = memo(function Cards({ layout, way, found, articles, dictionary, on
     </div>
   );
 
-  const bundleCard = ({ id, kind, entries, x, y, width, height, columns, open: isOpen }: BundleCard) => {
-    const name = kind === 'group' ? t.filterGroups : t.filterPersons;
+  const bundleCard = ({ id, entries, x, y, width, height, columns, open: isOpen }: BundleCard) => {
+    const name = kind === 'organizational' ? t.members : t.filterPersons;
     return (
       <div key={id} className={isOpen ? 'realm-tree-bundle realm-surface' : 'realm-tree-bundle'} style={{ left: x, top: y, width, height }} data-way={onWay(id)}>
         {isOpen ? (
@@ -103,12 +106,16 @@ const Cards = memo(function Cards({ layout, way, found, articles, dictionary, on
               </span>
             </button>
             <div className="realm-tree-tiles" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
-              {entries.map(({ node }) => (
+              {entries.map(({ node, membership }) => (
                 <button key={node.id} type="button" className="realm-tree-tile" data-entry={node.id} onClick={() => onOpen(node.id)}>
                   <WorldPicture node={node} articles={articles} />
                   <span className="min-w-0">
                     {title(node.id, node.payload.title)}
-                    <span className="realm-tree-text">{node.visibility === 'party' && node.payload.summary ? node.payload.summary : entryFacts(node, dictionary)}</span>
+                    {membership ? (
+                      <span className="realm-tree-text">{memberFacts(node, membership, dictionary)}</span>
+                    ) : (
+                      <EntryNotes node={node} graph={graph} kind={kind} dictionary={dictionary} otherwise={entryFacts(node, dictionary) || node.payload.summary} />
+                    )}
                   </span>
                 </button>
               ))}
@@ -122,7 +129,7 @@ const Cards = memo(function Cards({ layout, way, found, articles, dictionary, on
               ))}
             </span>
             <span className="realm-tree-title">{name}</span>
-            <span className="realm-tree-type">{formatMessage(t.tree.here, { count: entries.length })}</span>
+            <span className="realm-tree-type">{formatMessage(kind === 'organizational' ? t.membersCount : t.tree.here, { count: entries.length })}</span>
           </button>
         )}
       </div>
@@ -146,7 +153,7 @@ const Cards = memo(function Cards({ layout, way, found, articles, dictionary, on
   );
 });
 
-function Stage({ tree, graph, folders, articles, dictionary, found, last, onOpen, tools, aside, beside }: WorldTreeProps) {
+function Stage({ tree, graph, view, folders, articles, dictionary, found, last, onOpen, tools, aside, beside }: WorldTreeProps) {
   const t = dictionary.world.page;
   const { open, toggle } = folders;
   const roots = useMemo(() => treeRoots(tree).roots, [tree]);
@@ -160,7 +167,7 @@ function Stage({ tree, graph, folders, articles, dictionary, found, last, onOpen
     },
     [toggle],
   );
-  const way = useMemo(() => (found ? new Set([...foldersTo(graph, found), found]) : null), [graph, found]);
+  const way = useMemo(() => (found ? new Set([...foldersTo(view, found), found]) : null), [view, found]);
 
   const hint = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -202,7 +209,7 @@ function Stage({ tree, graph, folders, articles, dictionary, found, last, onOpen
       return point && { x: point.x + moved.x, y: point.y + moved.y };
     };
     // The same card in both layouts, as near as possible to where the reader looks
-    const near = [found, last].flatMap((id) => (id ? [id, ...foldersTo(graph, id).reverse()] : []));
+    const near = [found, last].flatMap((id) => (id ? [id, ...foldersTo(view, id).reverse()] : []));
     let [before, after]: (Point | null)[] = [null, null];
     for (const id of [...(folding.current ? [folding.current] : []), ...near, ...roots.map((entry) => entry.node.id)]) {
       before = shown.current && at(shown.current, offset.current, id);
@@ -239,7 +246,7 @@ function Stage({ tree, graph, folders, articles, dictionary, found, last, onOpen
     }
     led.current = found;
     // What it lies in first, so both are seen where the stage has room for them
-    const parent = graph.byId.get(found)?.payload.parentId;
+    const parent = wayTo(view, found).at(-1)?.id;
     for (const place of [parent ? pointOf(layout, parent) : null, point]) if (place) controls.show({ x: place.x + offset.current.x, y: place.y + offset.current.y }, ROOM, FOUND_SCALE);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
   }, [found, layout]);
@@ -274,7 +281,7 @@ function Stage({ tree, graph, folders, articles, dictionary, found, last, onOpen
           }}
         >
           <div ref={sheet} className="realm-tree-sheet">
-            <Cards layout={layout} way={way} found={found} articles={articles} dictionary={dictionary} onOpen={onOpen} onFold={fold} />
+            <Cards layout={layout} kind={view.kind} graph={graph} way={way} found={found} articles={articles} dictionary={dictionary} onOpen={onOpen} onFold={fold} />
           </div>
         </div>
       </div>

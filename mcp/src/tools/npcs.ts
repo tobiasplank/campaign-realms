@@ -28,7 +28,7 @@ import { isUuid, type PlainObject } from '../../../src/lib/validate';
 import { finishing } from '../cancel';
 import type { OpenCampaign } from '../session';
 import { explain, requireDm, type ToolContext } from './context';
-import { sameName } from './world';
+import { sameName } from './worldPlan';
 
 const fail = (message: string): ToolResult => ({ text: message, isError: true });
 
@@ -315,7 +315,7 @@ export function npcTools({ session, origin }: ToolContext): Tool[] {
     {
       name: 'npc_create',
       title: 'Create an NPC',
-      description: 'DM roles: creates an NPC with name, role and story and, with "statBlock", a copy of an existing stat block for fights. It is hidden from the players until a DM reveals it in the app. If an NPC of the same name exists, returns that one instead, unless allowDuplicate is true; one an earlier call left unfinished is completed. Story and names come from the user\'s material. An NPC is a figure with a page of its own and values; a person that texts only mention belongs in the world register (world_create).',
+      description: 'DM roles: creates an NPC with name, role and story and, with "statBlock", a copy of an existing stat block for fights. It is hidden from the players until a DM reveals it in the app. If an NPC of the same name exists, returns that one instead, unless allowDuplicate is true; one an earlier call left unfinished is completed. Story and names come from the user\'s material. An NPC is a figure with a page of its own and values; a person that texts only mention belongs in the world register (world_save).',
       inputSchema: {
         type: 'object',
         properties: {

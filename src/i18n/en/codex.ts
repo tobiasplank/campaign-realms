@@ -179,7 +179,7 @@ export const texts = {
       incoming: "How others regard it",
       mentions: "Mentioned in",
       noText: "Nothing written yet.",
-      notFoundTitle: "Not to be found",
+      worldLeft: "The article is deleted, its entry under places and people is not. Delete it there.", morePlaces: "and {count} more", notFoundTitle: "Not to be found",
       notFound: "This entry doesn't exist or isn't shared with you.",
       updated: "changed on {date}",
     },

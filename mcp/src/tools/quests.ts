@@ -65,7 +65,7 @@ export function involvedOf(ids: readonly string[], nodes: readonly WorldNode[], 
 
 function worldIds(list: readonly string[], key: string): string[] {
   const ids = list.map((value) => value.toLowerCase());
-  if (!ids.every((id) => isUuid(id))) throw new InputError(`"${key}" must list ids from world_list or world_create.`);
+  if (!ids.every((id) => isUuid(id))) throw new InputError(`"${key}" must list ids from world_list or world_save.`);
   return [...new Set(ids)];
 }
 
@@ -175,7 +175,7 @@ export function updatedQuest(quest: OpenQuest, update: QuestUpdate, nodes: reado
   for (const [ids, role] of [[update.supporters, 'support'], [update.rivals, 'rival']] as const) {
     if (!ids) continue;
     const named = involvedOf(ids, nodes, role);
-    if (!named) throw new InputError('An involved id is not in the world register. Use world_list or world_create.');
+    if (!named) throw new InputError('An involved id is not in the world register. Use world_list or world_save.');
     // A node changes sides instead of standing on both
     involved = [...involved.filter((entry) => !(entry.role === role && entry.ref?.startsWith('world:')) && !named.some((other) => other.ref === entry.ref)), ...named];
   }
@@ -190,10 +190,10 @@ export function updatedQuest(quest: OpenQuest, update: QuestUpdate, nodes: reado
 
 /** Saves a new quest draft (DM roles and module checked); world ids must be in `nodes` */
 export async function createQuestDraft(open: OpenCampaign, nodes: readonly WorldNode[], args: QuestArgs, stage: AiStage = 'generated'): Promise<string> {
-  if (args.originId && !nodes.some((node) => node.id === args.originId)) throw new Error('originId is not in the world register. Use world_list or world_create.');
+  if (args.originId && !nodes.some((node) => node.id === args.originId)) throw new Error('originId is not in the world register. Use world_list or world_save.');
   const helping = involvedOf(args.supporters, nodes, 'support');
   const against = involvedOf(args.rivals, nodes, 'rival');
-  if (!helping || !against) throw new Error('An involved id is not in the world register. Use world_list or world_create.');
+  if (!helping || !against) throw new Error('An involved id is not in the world register. Use world_list or world_save.');
   const draft: QuestPayload = {
     v: 1,
     title: args.title,
@@ -274,7 +274,7 @@ export function questTools({ session }: ToolContext): Tool[] {
       name: 'quest_create',
       title: 'Create a quest draft',
       description:
-        'Creates a new quest as a draft (DM roles); an existing quest is extended with quest_update instead. Drafts stay DM-only until a DM releases them in the app, so put what the players may learn into summary, text and objectives, and secrets into dmNotes and hiddenObjectives. Mention world register nodes in the text as @[world:<id>]; create missing places, organizations and persons with world_create first. originId names who gave the quest; involvedIds lists further nodes involved.',
+        'Creates a new quest as a draft (DM roles); an existing quest is extended with quest_update instead. Drafts stay DM-only until a DM releases them in the app, so put what the players may learn into summary, text and objectives, and secrets into dmNotes and hiddenObjectives. Mention world register nodes in the text as @[world:<id>]; create missing places, organizations and persons with world_save first. originId names who gave the quest; involvedIds lists further nodes involved.',
       inputSchema: { type: 'object', properties: { ...CAMPAIGN_PROPERTY, ...QUEST_PROPERTIES }, required: ['campaign', 'title'], additionalProperties: false },
       async call(input) {
         only(input, ['campaign', ...QUEST_ARG_KEYS]);

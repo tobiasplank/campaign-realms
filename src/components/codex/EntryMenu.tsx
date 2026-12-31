@@ -15,6 +15,8 @@ export interface EntryActions {
   canEdit: (item: WikiItem) => boolean;
   /** DM roles: deletes the entry with its comments and secret passages */
   onDelete?: (item: WikiItem) => Promise<void>;
+  /** It has an entry in the world: `onDelete` asks itself what goes */
+  paired: (item: WikiItem) => boolean;
 }
 
 /** The menu and, while a deletion waits for its answer, the bar below */
@@ -33,6 +35,7 @@ export function useEntryMenu(item: WikiItem | undefined, t: CodexLabels, navigat
       icon: 'trash',
       tone: 'danger',
       onSelect: () =>
+        actions.paired(item) ? void remove(item) :
         setConfirm({
           key: item.id,
           text: formatMessage(t.entry.deleteQuestion, { entry: item.payload.title }),

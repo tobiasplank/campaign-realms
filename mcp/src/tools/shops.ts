@@ -22,7 +22,7 @@ import { isOwnDisabled } from '../../../src/lib/campaignContent/resolve';
 import { parseContentData } from '../../../src/lib/srd/schema';
 import { fetchSrdNames } from '../../../src/lib/srd/client';
 import { uuidV7 } from '../../../src/lib/crypto/campaignContent';
-import { sameName } from './world';
+import { sameName } from './worldPlan';
 import { explain, requireDm, requireModule, type ToolContext } from './context';
 
 const fail = (message: string): ToolResult => ({ text: message, isError: true });

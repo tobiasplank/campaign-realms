@@ -62,6 +62,9 @@ async function requestContent(campaignId: string, kinds: readonly CampaignConten
   return (await request(`${contentUrl(campaignId)}?kind=${kinds.join(',')}`, undefined, looseObject({ content: arr(contentRecordWire) }))).content;
 }
 
+/** Content of the named kinds as it is on the server now: for who needs an answer younger than another one (world/together.ts) */
+export const requestCampaignContent = requestContent;
+
 /** Newest first, as the server answers */
 const byUpdate = (a: ContentRecord, b: ContentRecord) => (a.updatedAt === b.updatedAt ? (a.id < b.id ? -1 : 1) : a.updatedAt < b.updatedAt ? 1 : -1);
 

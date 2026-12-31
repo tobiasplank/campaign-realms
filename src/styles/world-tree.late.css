@@ -133,6 +133,17 @@
   color: var(--realm-ink-soft);
 }
 
+/* One line on a tile: what does not fit runs out */
+.realm-tree-tile .realm-entry-notes {
+  flex-wrap: nowrap;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.realm-tree-entry > .realm-world-pic[data-sign='group'] {
+  width: 8.5rem;
+}
+
 .realm-tree-entry > .realm-tree-type {
   flex: none;
 }
@@ -147,7 +158,7 @@
   font-size: 1.375rem;
 }
 
-.realm-tree-screen[data-far] :is(.realm-tree-text, .realm-tree-tile .realm-tree-type) {
+.realm-tree-screen[data-far] :is(.realm-tree-text, .realm-entry-notes, .realm-tree-tile .realm-tree-type) {
   display: none;
 }
 

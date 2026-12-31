@@ -8,12 +8,17 @@
  * entries whose links stand in the wrong place, every write names the version
  * it read, and a second run finds nothing to do. Who reads a target comes
  * from the outline, so a target that can't be opened is never mistaken for
- * a deleted one; a target without a row is left alone.
+ * a deleted one; a target without a row is left alone. An entry nobody
+ * decided on yet is not only kept from naming its hidden article, it closes
+ * with it (`followsArticle`).
  */
 import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
 import { ContentRequestError, fetchContentOutline, type ContentOutline } from '../campaignContent/client';
-import { contentVisibility, isScattered, openWorldNodes, storeWorldNode, type WorldNode } from './index';
+import { contentVisibility, openWorldNodes, type WorldNode } from './index';
+import { closeWithArticle, followsArticle, isScattered, storeWorldNode } from './saving';
+import { ownWritesDone } from './ownWrites';
+import { digestOf, settledStates } from './settled';
 import { LINK_FIELDS, NO_LINKS, sameLinks, splitLinks, stillNamed, type OnHiding, type SplitLinks, type VisibilityOf } from './links';
 
 export interface MisplacedLinks {
@@ -38,36 +43,7 @@ const stateOf = (outline: readonly ContentOutline[]): string =>
     .sort()
     .join();
 
-const SETTLED_PREFIX = 'campaign-realms.world-links.';
-/** The outline shows no change of a link itself, so what another browser left half done is found by looking again now and then */
-const SETTLED_MS = 600_000;
-
-/** Digest of the state the last run of this tab found in order, so the next page opens no entry to learn it again */
-const settledState = {
-  matches(campaignId: string, digest: string): boolean {
-    try {
-      const [stored, at] = (sessionStorage.getItem(`${SETTLED_PREFIX}${campaignId}`) ?? '').split(' ');
-      return stored === digest && Date.now() - Number(at) < SETTLED_MS;
-    } catch {
-      // sessionStorage can be blocked (privacy settings): then every page looks
-      return false;
-    }
-  },
-  /** null: something changed, so the state seen before counts no longer, even if it returns */
-  set(campaignId: string, digest: string | null): void {
-    try {
-      if (digest) sessionStorage.setItem(`${SETTLED_PREFIX}${campaignId}`, `${digest} ${Date.now()}`);
-      else sessionStorage.removeItem(`${SETTLED_PREFIX}${campaignId}`);
-    } catch {
-      // As above
-    }
-  },
-};
-
-async function digestOf(text: string): Promise<string> {
-  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
+const settledState = settledStates('world-links');
 
 /** Another DM may have changed an entry or its row meanwhile; a refused write drops what the page holds, so the next try reads anew */
 const TRIES = 3;
@@ -82,6 +58,7 @@ export interface LinksRun {
 /** DM roles: the whole run */
 export async function reconcileWorldLinks(campaignId: string, keys: CampaignKeys, identity: Identity, onHiding?: OnHiding): Promise<LinksRun> {
   const run: LinksRun = { stored: 0, failed: [] };
+  await ownWritesDone();
   for (let left = TRIES; left > 0; left--) {
     let next: LinksRun;
     try {
@@ -102,7 +79,7 @@ async function runOnce(campaignId: string, keys: CampaignKeys, identity: Identit
   const nothing: LinksRun = { stored: 0, failed: [] };
   const outline = await fetchContentOutline(campaignId);
   const shown = outline.some((row) => row.kind === 'world' && row.visibility !== 'gm');
-  const hidden = outline.some((row) => row.kind === 'world_secret' || (row.visibility === 'gm' && (row.kind === 'world' || row.kind === 'wiki')));
+  const hidden = outline.some((row) => row.kind === 'world_secret' || (row.visibility === 'gm' && row.kind === 'world') || (row.visibility !== 'party' && row.kind === 'wiki'));
   if (!shown || !hidden) return nothing;
   const state = await digestOf(stateOf(outline));
   if (settledState.matches(campaignId, state)) return nothing;
@@ -112,7 +89,8 @@ async function runOnce(campaignId: string, keys: CampaignKeys, identity: Identit
   // Hidden links these keys don't open yet: nobody knows whose they are, so nothing moves
   if (!whole) return nothing;
   const known = new Map(outline.map((row) => [row.id, row.visibility]));
-  if (misplacedLinks(nodes, (id) => known.get(id)).length === 0) {
+  const isWrong = (visibilityOf: VisibilityOf) => misplacedLinks(nodes, visibilityOf).length > 0 || nodes.some((node) => followsArticle(node, visibilityOf));
+  if (!isWrong((id) => known.get(id))) {
     // An entry that did not open may still name something hidden: look again next time
     if (complete) settledState.set(campaignId, state);
     return nothing;
@@ -120,12 +98,14 @@ async function runOnce(campaignId: string, keys: CampaignKeys, identity: Identit
   // The shared outline may be a minute old; before anything is written, ask again
   const fresh = await contentVisibility(campaignId);
   const run: LinksRun = { stored: 0, failed: [] };
-  const wrong = misplacedLinks(nodes, (id) => fresh.get(id));
-  onHiding?.(wrong.flatMap(({ node, split }) => (node.visibility !== 'gm' && stillNamed(LINK_FIELDS, split.hidden, node.stored) ? [node.payload.title] : [])));
-  for (const { node, split } of wrong) {
+  const undecided = nodes.filter((node) => followsArticle(node, (id) => fresh.get(id)));
+  const wrong = misplacedLinks(nodes, (id) => fresh.get(id)).filter(({ node }) => !undecided.includes(node));
+  onHiding?.([...undecided.map(({ payload }) => payload.title), ...wrong.flatMap(({ node, split }) => (node.visibility !== 'gm' && stillNamed(LINK_FIELDS, split.hidden, node.stored) ? [node.payload.title] : []))]);
+  for (const { node, split } of [...undecided.map((node) => ({ node, split: null })), ...wrong]) {
     if (fresh.get(node.id) !== node.visibility) continue;
     try {
-      await storeWorldNode(campaignId, node.id, node.visibility === 'gm' ? 'gm' : 'party', node.payload, split, node, keys, identity);
+      if (split) await storeWorldNode(campaignId, node.id, node.visibility === 'gm' ? 'gm' : 'party', node.payload, split, node, keys, identity);
+      else await closeWithArticle(campaignId, node, keys, identity);
       run.stored++;
     } catch (err) {
       // One entry never keeps the others from being brought in line

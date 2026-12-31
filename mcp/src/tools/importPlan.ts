@@ -2,8 +2,8 @@
  * Moving a document into a campaign in one confirmed step (plan
  * 20261215_plan_claude_mcp_server.md, focus of 2026-12-15): `import_apply`
  * takes the plan the user agreed to and writes it in order. World register
- * nodes come first (parents before children, existing ones of the same
- * name reused), then journal entries, planning entries, quest drafts and
+ * nodes come first (worldPlan.ts: what others name first, existing ones of
+ * the same name reused), then journal entries, planning entries, quest drafts and
  * codex articles. Inside the plan, nodes are named by short keys; texts
  * mention them as `@[world:<key>]` and id fields name them by key, and both
  * become the real ids before saving. Every item is checked before anything
@@ -13,13 +13,13 @@
 import type { Tool, ToolResult } from '../protocol';
 import { CAMPAIGN_PROPERTY, campaignArg, InputError, only } from '../input';
 import { isObject, isUuid, type PlainObject } from '../../../src/lib/validate';
-import { contentVisibility, loadWorldNodes, type WorldNode } from '../../../src/lib/world';
+import type { WorldNode } from '../../../src/lib/world';
 import type { VisibilityOf } from '../../../src/lib/world/links';
-import { createWorldEntry, findDuplicate, parseWorldArgs, refuseHiddenLinks, WORLD_ARG_KEYS, WORLD_PROPERTIES } from './world';
+import { applyWorld, askedReaders, KEY_PATTERN, loadWorldState, parseWorldItems, planWorld, WORLD_PROPERTIES, type WorldState } from './worldPlan';
 import { JOURNAL_ARG_KEYS, JOURNAL_PROPERTIES, parseJournalArgs, writeJournalEntry } from './journal';
 import { parsePlanArgs, PLAN_ARG_KEYS, PLAN_PROPERTIES, writePlanEntry } from './planning';
 import { createQuestDraft, parseQuestArgs, QUEST_ARG_KEYS, QUEST_PROPERTIES } from './quests';
-import { CODEX_ARG_KEYS, CODEX_PROPERTIES, parseCodexArgs, writeCodexArticle } from './codex';
+import { CODEX_ARG_KEYS, CODEX_PROPERTIES, codexWrites, parseCodexArgs, planArticle, writeCodexArticle, type CodexArgs } from './codex';
 import type { AiStage } from '../../../src/lib/campaignContent/aiMark';
 
 /** Imported items come from the member's own document: `assisted` unless an item names its stage */
@@ -28,8 +28,7 @@ import { explain, requireDm, requireModule, type ToolContext } from './context';
 
 const fail = (message: string): ToolResult => ({ text: message, isError: true });
 
-export const KEY_PATTERN = /^[a-z][a-z0-9_-]{0,39}$/;
-const ID_FIELDS = ['parentId', 'placeId', 'originId', 'worldId'] as const;
+const ID_FIELDS = ['placeId', 'originId', 'worldId'] as const;
 const ID_LISTS = ['involvedIds', 'rivalIds'] as const;
 const TOKEN = /@\[world:([^\]\s]{1,64})\]/g;
 const LIMITS = { world: 200, journal: 100, planning: 100, quests: 100, codex: 100 } as const;
@@ -67,63 +66,14 @@ export function resolveKeys(item: PlainObject, keys: ReadonlyMap<string, string>
   return { item: resolved, unknown };
 }
 
-/** World items in an order where every parent named by key comes first; null on a cycle */
-export function worldOrder(items: readonly { key: string; parent: string | null }[]): number[] | null {
-  const index = new Map(items.map((item, at) => [item.key, at]));
-  const order: number[] = [];
-  const state = new Map<number, 'visiting' | 'done'>();
-  const visit = (at: number): boolean => {
-    if (state.get(at) === 'done') return true;
-    if (state.get(at) === 'visiting') return false;
-    state.set(at, 'visiting');
-    const parent = items[at].parent;
-    const parentAt = parent === null ? undefined : index.get(parent);
-    if (parentAt !== undefined && !visit(parentAt)) return false;
-    state.set(at, 'done');
-    order.push(at);
-    return true;
-  };
-  return items.every((_item, at) => visit(at)) ? order : null;
-}
-
-/**
- * Items whose links players would have to be kept from: the assistant can't
- * hide them, so the whole plan is refused before its first write. Follows
- * the plan as it will be written, reused nodes included.
- */
-export function hiddenLinkProblems(world: readonly { key: string; raw: PlainObject }[], order: readonly number[], codex: readonly PlainObject[], stored: readonly WorldNode[], visibilityOf: VisibilityOf): string[] {
-  const nodes = [...stored];
-  const ids = new Map<string, string>();
-  const planned = new Map<string, 'gm' | 'party'>();
-  const readers: VisibilityOf = (id) => planned.get(id) ?? visibilityOf(id);
-  const problems: string[] = [];
-  const check = (where: string, work: () => void) => {
-    try {
-      work();
-    } catch (err) {
-      problems.push(`${where}: ${explain(err)}`);
-    }
-  };
-  for (const at of order) {
-    const args = parseWorldArgs(resolveKeys(world[at].raw, ids).item);
-    const known = args.allowDuplicate ? null : findDuplicate(nodes, args.title, args.type);
-    const id = known?.id ?? crypto.randomUUID();
-    ids.set(world[at].key, id);
-    if (known) continue;
-    planned.set(id, args.visibility);
-    const { title, type, parentId, summary, visibility } = args;
-    nodes.push({ id, visibility, updatedAt: '', payload: { v: 1, title, type, parentId, summary, wikiId: null } });
-    check(`world[${at}]`, () => refuseHiddenLinks(visibility, { parentId, wikiId: null }, null, readers));
-  }
-  codex.forEach((raw, at) => {
-    const args = parseCodexArgs(resolveKeys(raw, ids).item);
-    const node = nodes.find((entry) => entry.id === args.worldId);
-    if (!node) return;
-    const article = crypto.randomUUID();
-    planned.set(article, args.visibility);
-    check(`codex[${at}]`, () => refuseHiddenLinks(node.visibility === 'gm' ? 'gm' : 'party', { parentId: node.payload.parentId, wikiId: article }, node, readers));
+/** What articles of the plan would do wrong, each seeing the entries of those before it */
+export function articleProblems(codex: readonly CodexArgs[], nodes: readonly WorldNode[], readers: VisibilityOf): string[] {
+  const all = new Map(nodes.map((node) => [node.id, node]));
+  return codex.flatMap((args, at) => {
+    const { node, problem } = planArticle(args, [...all.values()], readers, IMPORTED);
+    if (node) all.set(node.id, node);
+    return problem ? [`codex[${at}]: ${problem}`] : [];
   });
-  return problems;
 }
 
 function listOf(input: PlainObject, section: Section): PlainObject[] {
@@ -136,27 +86,13 @@ function listOf(input: PlainObject, section: Section): PlainObject[] {
   });
 }
 
-interface WorldItem {
-  key: string;
-  parent: string | null;
-  raw: PlainObject;
-}
-
-function worldItems(list: readonly PlainObject[]): WorldItem[] {
-  const seen = new Set<string>();
-  return list.map((raw, at) => {
-    if (!hasOnlyKeys(raw, ['key', ...WORLD_ARG_KEYS])) throw new InputError(`world[${at}]: unknown fields. Allowed: key, ${WORLD_ARG_KEYS.join(', ')}.`);
-    const key = raw.key;
-    if (typeof key !== 'string' || !KEY_PATTERN.test(key)) throw new InputError(`world[${at}]: "key" must be a short lowercase key such as "mill" or "hanna-miller".`);
-    if (seen.has(key)) throw new InputError(`world[${at}]: the key "${key}" is used twice.`);
-    seen.add(key);
-    const parent = typeof raw.parentId === 'string' && !isUuid(raw.parentId) ? raw.parentId : null;
-    const { key: _key, ...rest } = raw;
-    return { key, parent, raw: rest };
-  });
-}
-
 const hasOnlyKeys = (value: PlainObject, keys: readonly string[]): boolean => Object.keys(value).every((key) => keys.includes(key));
+
+function outcome(report: readonly string[], failed: readonly string[]): ToolResult {
+  const done = report.length ? `Written:\n${report.map((line) => `- ${line}`).join('\n')}` : 'Nothing was written.';
+  const text = failed.length ? `${done}\n\nFailed (repeat these with the single tools):\n${failed.map((line) => `- ${line}`).join('\n')}` : done;
+  return { text, isError: failed.length > 0 && report.length === 0 };
+}
 
 const itemSchema = (properties: Record<string, unknown>, required: string[]) => ({ type: 'object', properties, required, additionalProperties: false });
 
@@ -166,12 +102,12 @@ export function importTools({ session, budget }: ToolContext): Tool[] {
       name: 'import_apply',
       title: 'Write a confirmed import plan',
       description:
-        'Writes a plan the user confirmed, in one step: world register nodes first (each with a short "key"; parentId may name another key; same-named existing nodes are reused), then journal entries, planning entries, quest drafts and codex articles. In texts mention nodes as @[world:<key>] (or @[world:<id>] for existing ones); placeId, originId, worldId, involvedIds and rivalIds take keys or ids too. The fields of each item are those of world_create, journal_write, plan_write, quest_create and codex_write. Everything is checked before anything is written. World, planning, quests and codex need a DM role.',
+        'Writes a plan the user confirmed, in one step: world register nodes first (each with a short "key", in any order; parentId, places, seat, partOf and memberOf name keys or ids; same-named existing nodes are reused, those with an "id" changed), then journal entries, planning entries, quest drafts and codex articles. In texts mention nodes as @[world:<key>] (or @[world:<id>] for existing ones); placeId, originId, worldId, involvedIds and rivalIds take keys or ids too. The fields of each item are those of world_save, journal_write, plan_write, quest_create and codex_write. Everything is checked before anything is written. World, planning, quests and codex need a DM role.',
       inputSchema: {
         type: 'object',
         properties: {
           ...CAMPAIGN_PROPERTY,
-          world: { type: 'array', maxItems: LIMITS.world, items: itemSchema({ key: { type: 'string', pattern: KEY_PATTERN.source }, ...WORLD_PROPERTIES }, ['key', 'title', 'type']) },
+          world: { type: 'array', maxItems: LIMITS.world, items: itemSchema({ key: { type: 'string', pattern: KEY_PATTERN.source }, ...WORLD_PROPERTIES }, ['key']) },
           journal: { type: 'array', maxItems: LIMITS.journal, items: itemSchema({ ...JOURNAL_PROPERTIES }, ['scope', 'title', 'text']) },
           planning: { type: 'array', maxItems: LIMITS.planning, items: itemSchema({ ...PLAN_PROPERTIES }, ['type', 'title', 'text']) },
           quests: { type: 'array', maxItems: LIMITS.quests, items: itemSchema({ ...QUEST_PROPERTIES }, ['title']) },
@@ -185,15 +121,18 @@ export function importTools({ session, budget }: ToolContext): Tool[] {
       async call(input) {
         only(input, ['campaign', 'world', 'journal', 'planning', 'quests', 'codex']);
         const publicId = campaignArg(input);
-        const world = worldItems(listOf(input, 'world'));
+        const world = listOf(input, 'world');
         const sections = (['journal', 'planning', 'quests', 'codex'] as const).map((section) => ({ section, items: listOf(input, section) }));
         if (world.length === 0 && sections.every(({ items }) => items.length === 0)) return fail('The plan is empty.');
 
         // Check everything first, with stand-in ids for the keys
-        const order = worldOrder(world);
-        if (!order) return fail('The parents of the world items form a cycle.');
-        const standIns = new Map(world.map((item) => [item.key, crypto.randomUUID()]));
         const problems: string[] = [];
+        const at = (index: number) => `world[${index}]`;
+        const items = parseWorldItems(world, problems, at);
+        world.forEach(({ key }, index) => {
+          if (key === undefined) problems.push(`${at(index)}: "key" is missing.`);
+        });
+        const standIns = new Map(world.flatMap(({ key }): [string, string][] => (typeof key === 'string' ? [[key, crypto.randomUUID()]] : [])));
         const check = (where: string, raw: PlainObject, allowed: readonly string[], parse: (item: PlainObject) => unknown) => {
           if (!hasOnlyKeys(raw, allowed)) {
             problems.push(`${where}: unknown fields. Allowed: ${allowed.join(', ')}.`);
@@ -210,16 +149,10 @@ export function importTools({ session, budget }: ToolContext): Tool[] {
             problems.push(`${where}: ${explain(err)}`);
           }
         };
-        world.forEach((item, at) => check(`world[${at}]`, item.raw, WORLD_ARG_KEYS, parseWorldArgs));
         const parsers = { journal: parseJournalArgs, planning: parsePlanArgs, quests: parseQuestArgs, codex: parseCodexArgs };
         for (const { section, items } of sections) items.forEach((raw, at) => check(`${section}[${at}]`, raw, ITEM_KEYS[section], parsers[section]));
         if (problems.length) return fail(`Nothing was written. Fix these items:\n${problems.map((problem) => `- ${problem}`).join('\n')}`);
 
-        try {
-          budget.take(world.length + sections.reduce((sum, { items }) => sum + items.length, 0));
-        } catch (err) {
-          return fail(`Nothing was written. ${explain(err)}`);
-        }
         const report: string[] = [];
         const failed: string[] = [];
         try {
@@ -229,21 +162,24 @@ export function importTools({ session, budget }: ToolContext): Tool[] {
           const modules = { journal: 'journal', planning: 'planning', quests: 'quests', codex: 'codex' } as const;
           for (const { section, items } of sections) if (items.length) requireModule(open, modules[section]);
 
-          const nodes = await loadWorldNodes(open.summary.id, open.keys, open.identity);
-          const readers = await contentVisibility(open.summary.id);
-          const hidden = hiddenLinkProblems(world, order, sections.find(({ section }) => section === 'codex')?.items ?? [], nodes, (id) => readers.get(id));
-          if (hidden.length) return fail(`Fix these items:\n${hidden.map((problem) => `- ${problem}`).join('\n')}`);
-          const ids = new Map<string, string>();
-          for (const at of order) {
-            const item = world[at];
-            const { item: resolved } = resolveKeys(item.raw, ids);
-            const { node, created } = await createWorldEntry(open, nodes, parseWorldArgs(resolved), IMPORTED);
-            ids.set(item.key, node.id);
-            report.push(`world ${item.key}: ${created ? 'created' : 'reused'} ${node.id} "${node.payload.title}"`);
-          }
-          // Fresh nodes with their stored handles, for codex links
-          const stored = world.length ? await loadWorldNodes(open.summary.id, open.keys, open.identity) : nodes;
+          const codex = sections.flatMap(({ section, items }) => (section === 'codex' ? items : []));
+          let state: Pick<WorldState, 'nodes' | 'readers'> = { nodes: [], readers: () => undefined };
+          let ids = new Map<string, string>();
+          if (dmNeeded) {
+            const now = await loadWorldState(open);
+            const plan = planWorld(items, now, Boolean(open.summary.modules.codex), IMPORTED, at);
+            ids = plan.ids;
+            const articles = codex.map((raw) => parseCodexArgs(resolveKeys(raw, ids).item));
+            const wrong = [...plan.problems, ...(plan.problems.length ? [] : articleProblems(articles, plan.nodes, plan.readers))];
+            if (wrong.length) return fail(`Nothing was written. Fix these items:\n${wrong.map((problem) => `- ${problem}`).join('\n')}`);
+            budget.take(plan.writes + articles.reduce((sum, args) => sum + codexWrites(args), 0) + sections.reduce((sum, { section, items }) => sum + (section === 'codex' ? 0 : items.length), 0));
+            const whole = await applyWorld(open, plan, IMPORTED, report, failed);
+            // Later items name what is missing now
+            if (!whole) return outcome(report, failed);
+            state = plan.writes ? await loadWorldState(open) : now;
+          } else budget.take(sections.reduce((sum, { items }) => sum + items.length, 0));
 
+          const readersNow = askedReaders(open, state.readers);
           for (const { section, items } of sections) {
             for (const [at, raw] of items.entries()) {
               const where = `${section}[${at}]`;
@@ -251,8 +187,12 @@ export function importTools({ session, budget }: ToolContext): Tool[] {
                 const { item } = resolveKeys(raw, ids);
                 if (section === 'journal') report.push(`${where}: journal entry ${await writeJournalEntry(open, parseJournalArgs(item), IMPORTED)}`);
                 else if (section === 'planning') report.push(`${where}: planning entry ${(await writePlanEntry(open, parsePlanArgs(item), IMPORTED)).id}`);
-                else if (section === 'quests') report.push(`${where}: quest draft ${await createQuestDraft(open, stored, parseQuestArgs(item), IMPORTED)}`);
-                else report.push(`${where}: codex article ${await writeCodexArticle(open, stored, parseCodexArgs(item), IMPORTED)}`);
+                else if (section === 'quests') report.push(`${where}: quest draft ${await createQuestDraft(open, state.nodes, parseQuestArgs(item), IMPORTED)}`);
+                else {
+                  const { id, worldId, node } = await writeCodexArticle(open, { ...state, readers: await readersNow() }, parseCodexArgs(item), IMPORTED);
+                  if (node) state = { ...state, nodes: [...state.nodes.filter((other) => other.id !== node.id), node] };
+                  report.push(`${where}: codex article ${id}${worldId ? ` of the world entry ${worldId}` : ''}`);
+                }
               } catch (err) {
                 failed.push(`${where}: ${explain(err)}`);
               }
@@ -261,9 +201,7 @@ export function importTools({ session, budget }: ToolContext): Tool[] {
         } catch (err) {
           failed.push(explain(err));
         }
-        const done = report.length ? `Written:\n${report.map((line) => `- ${line}`).join('\n')}` : 'Nothing was written.';
-        const text = failed.length ? `${done}\n\nFailed (repeat these with the single tools):\n${failed.map((line) => `- ${line}`).join('\n')}` : done;
-        return { text, isError: failed.length > 0 && report.length === 0 };
+        return outcome(report, failed);
       },
     },
   ];
