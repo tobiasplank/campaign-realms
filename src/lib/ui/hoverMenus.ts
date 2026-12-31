@@ -3,7 +3,8 @@
  * (campaignMenu.ts). It decides only when: a short wait before the first one,
  * so that passing by opens nothing, at once from one to its neighbour, and a
  * moment to get from the button into the panel. A click keeps a menu open
- * until the next click or Escape. Touch and keyboard never come through here.
+ * when the mouse leaves for nothing; a neighbour takes its place all the same.
+ * One the keyboard opened stays until it is closed. Touch and keyboard never come through here.
  */
 
 /** Before the first menu opens */
@@ -22,8 +23,10 @@ interface Menus<T> {
 }
 
 export function hoverMenus<T>({ opened, open, close, mayOpen, holds }: Menus<T>) {
-  /** The menu the mouse opened; every other open one stays until it is closed */
+  /** The menu the mouse opened: it closes when the mouse leaves */
   let byMouse: T | undefined;
+  /** The menu a click of the mouse keeps open, until the mouse rests on a neighbour */
+  let clicked: T | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const rest = () => clearTimeout(timer);
   const isByMouse = () => byMouse !== undefined && byMouse === opened();
@@ -31,22 +34,24 @@ export function hoverMenus<T>({ opened, open, close, mayOpen, holds }: Menus<T>)
     if (!mayOpen()) return;
     open(menu);
     byMouse = menu;
+    clicked = undefined;
   };
   return {
     isByMouse,
     /** Forgets what the mouse was about to do */
     rest,
-    /** From now on the open menu stays */
+    /** The keyboard uses the open menu: from now on it stays */
     keep: () => {
       rest();
       byMouse = undefined;
+      clicked = undefined;
     },
     enter: (menu: T) => {
       rest();
       const now = opened();
       if (now === menu) return;
       if (now === undefined) timer = setTimeout(() => show(menu), HOVER_OPEN_MS);
-      else if (isByMouse()) show(menu);
+      else if (isByMouse() || now === clicked) show(menu);
     },
     leave: (menu: T) => {
       rest();
@@ -56,10 +61,11 @@ export function hoverMenus<T>({ opened, open, close, mayOpen, holds }: Menus<T>)
       }, HOVER_CLOSE_MS);
     },
     /** The first click on a menu the mouse opened keeps it, so a click right after it opened never closes it */
-    click: (menu: T) => {
+    click: (menu: T, withKeyboard = false) => {
       rest();
       const keeps = opened() !== menu || isByMouse();
       byMouse = undefined;
+      clicked = keeps && !withKeyboard ? menu : undefined;
       if (!keeps) close();
       else if (opened() !== menu) open(menu);
     },

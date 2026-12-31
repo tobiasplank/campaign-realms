@@ -64,11 +64,36 @@ it('keeps a menu open after the click that follows its opening, until the next c
   menus.click('play');
   expect(page.open).toBe('play');
   menus.leave('play');
+  wait(1000);
+  expect(page.open).toBe('play');
+  menus.enter('play');
+  menus.click('play');
+  expect(page.open).toBeUndefined();
+});
+
+it('goes to the neighbour of a clicked menu too, which then closes as any other', () => {
+  menus.enter('play');
+  menus.click('play');
+  menus.leave('play');
+  menus.enter('world');
+  expect(page.open).toBe('world');
+  menus.leave('world');
+  wait(HOVER_CLOSE_MS);
+  expect(page.open).toBeUndefined();
+});
+
+it('leaves a menu the keyboard opened or uses', () => {
+  menus.click('play', true);
+  menus.enter('world');
+  menus.leave('world');
+  wait(1000);
+  expect(page.open).toBe('play');
+  page.open = undefined;
+  menus.click('play');
+  menus.keep();
   menus.enter('world');
   wait(1000);
   expect(page.open).toBe('play');
-  menus.click('play');
-  expect(page.open).toBeUndefined();
 });
 
 it('opens at once with a click before the wait is over, and stays', () => {

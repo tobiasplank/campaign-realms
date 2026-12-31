@@ -117,7 +117,8 @@ export function startCampaignHeader(): void {
     holds: (toggle) => panelOf(toggle)?.contains(document.activeElement) ?? false,
   });
   for (const toggle of toggles) {
-    toggle.addEventListener('click', () => hover.click(toggle));
+    // Enter and the space bar click without a count
+    toggle.addEventListener('click', ({ detail }) => hover.click(toggle, detail === 0));
     // The place holds the button and its panel; with a pressed button the mouse drags something over it
     toggle.parentElement?.addEventListener('pointerenter', ({ pointerType, buttons }) => {
       if (pointerType === 'mouse' && buttons === 0 && mouse.matches) hover.enter(toggle);
