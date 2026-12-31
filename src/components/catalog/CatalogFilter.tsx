@@ -33,6 +33,7 @@ export default function CatalogFilter({ dictionary, filters, onChange, kinds, ca
   return (
     <Dialog
       open
+      keepsInput
       size="sm"
       title={t.filter}
       description={t.pageTitle}

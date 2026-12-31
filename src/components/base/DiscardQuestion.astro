@@ -1,0 +1,23 @@
+---
+/**
+ * The question before a sheet that is swiped away on phones loses what was
+ * entered in it (src/lib/ui/modal.ts, `askDiscard`). One for all sheets of
+ * the page, whatever they are built with; it looks like ConfirmDialog.tsx.
+ */
+import Button from './Button.astro';
+const { t } = Astro.locals;
+---
+
+<dialog class="realm-dialog realm-dialog--sm" aria-labelledby="discard-title" data-discard-question>
+  <div class="realm-dialog__panel">
+    <button type="button" data-sheet-head class="realm-sheet-grip" data-keep aria-label={t('wizardDialogs.keepEditing')}></button>
+    <h2 id="discard-title" data-sheet-head class="px-5 pt-4 pb-2 font-serif text-2xl font-medium leading-tight text-heading">{t('wizardDialogs.discardConfirm')}</h2>
+    <div class="space-y-4 px-5 pt-4 pb-6">
+      <p class="text-sm">{t('wizardDialogs.discardText')}</p>
+      <div class="flex flex-col items-center gap-1 pt-1 pb-3">
+        <Button type="button" variant="primary" class="w-full max-w-80" data-keep>{t('wizardDialogs.keepEditing')}</Button>
+        <Button type="button" variant="danger" data-discard>{t('wizardDialogs.discard')}</Button>
+      </div>
+    </div>
+  </div>
+</dialog>

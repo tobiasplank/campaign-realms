@@ -147,6 +147,7 @@ export default function EncounterList(props: EncounterListProps) {
       )}
       <Dialog
         open={filtering}
+        keepsInput
         size="sm"
         title={l.filterTitle}
         closeLabel={dictionary.ui.close}

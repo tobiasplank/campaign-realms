@@ -168,6 +168,7 @@ export default function PursuitPlaces({ fight, onAdd, onClose }: { fight: Fight;
       open
       size="lg"
       title={t.title}
+      unsaved={changes.size > 0 || joining.size > 0}
       description={t.hint}
       closeLabel={dictionary.ui.close}
       onClose={onClose}

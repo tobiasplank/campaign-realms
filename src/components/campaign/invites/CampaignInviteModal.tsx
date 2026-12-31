@@ -156,7 +156,7 @@ export default function CampaignInviteModal({ campaignId, lang = 'en', title, co
   const usesOptions = INVITE_MAX_USES.map((value) => ({ value, label: value === null ? t.uses.unlimited : t.uses[`u${value}`] }));
 
   return (
-    <Dialog open={isOpen} title={t.title} description={t.subtitle} onClose={() => setIsOpen(false)} closeLabel={t.close}>
+    <Dialog open={isOpen} keepsInput title={t.title} description={t.subtitle} onClose={() => setIsOpen(false)} closeLabel={t.close}>
         <div className="space-y-5">
           {error && <Alert tone="danger">{error}</Alert>}
 

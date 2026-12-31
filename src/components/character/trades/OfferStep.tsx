@@ -34,7 +34,8 @@ export default function OfferStep({ target, give, ledger, goods, dictionary, lan
   // Party storages and NPCs the member acts for take gifts only
   const giftOnly = target.kind === 'party' || !!target.giftOnly;
   const [mode, setMode] = useState<Mode>(giftOnly || give ? 'gift' : 'trade');
-  const [offer, setOffer] = useState<TransferLine>(() => (give ? withItemCount(EMPTY_LINE, give, 1) : EMPTY_LINE));
+  const [first] = useState<TransferLine>(() => (give ? withItemCount(EMPTY_LINE, give, 1) : EMPTY_LINE));
+  const [offer, setOffer] = useState(first);
   const [reason, setReason] = useState('');
   const place = useContext(SheetPapersContext);
   const [papers, setPapers] = useState<PaperDraft[]>([]);
@@ -65,8 +66,9 @@ export default function OfferStep({ target, give, ledger, goods, dictionary, lan
   };
 
   const hint = target.kind === 'party' ? null : target.giftOnly ? t.giftOnlyHint : formatMessage(mode === 'gift' ? t.modeGiftHint : target.kind === 'npc' ? t.modeTradeNpcHint : t.modeTradeHint, { name: target.name });
+  const laidDown = JSON.stringify(offer) !== JSON.stringify(first) || papers.length > 0;
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-unsaved={laidDown || undefined}>
       <div className="space-y-2">
         {!giftOnly && (
           <SegmentedControl<Mode>

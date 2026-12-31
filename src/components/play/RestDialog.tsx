@@ -79,7 +79,7 @@ export default function RestDialog({ state, limits, roller, long, onRest, onChan
   };
 
   return (
-    <Dialog open title={long ? t.longDone : short ? t.shortDone : p.shortRest} onClose={onClose} closeLabel={dictionary.ui.close} size="sm">
+    <Dialog open unsaved={false} title={long ? t.longDone : short ? t.shortDone : p.shortRest} onClose={onClose} closeLabel={dictionary.ui.close} size="sm">
       {done ? (
         <RestOver
           done={done}

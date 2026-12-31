@@ -105,6 +105,7 @@ export default function DmInventoryDialog({ open, onClose, coins, book, content,
     <Dialog
       open={open}
       title={t.title}
+      unsaved={changed}
       description={t.text}
       onClose={close}
       closeLabel={dictionary.ui.close}
