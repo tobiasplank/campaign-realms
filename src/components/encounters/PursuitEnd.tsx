@@ -96,7 +96,7 @@ export default function PursuitEnd({ fight, toFight, onClose }: { fight: Fight; 
                   <span className="realm-picture-rows__detail">{statusOf(item.pid)}</span>
                 </span>
               </span>
-              <SegmentedControl<EndChoice | null> className="ms-auto" label={formatMessage(t.outcome, { name: item.name })} value={outcomeOf(item.pid)} options={CHOICES.map((value) => ({ value, label: t.fates[value] }))} onChange={(fate) => fate && setChosen((all) => new Map(all).set(item.pid, fate))} />
+              <SegmentedControl<EndChoice | null> className="realm-end-fates ms-auto" label={formatMessage(t.outcome, { name: item.name })} value={outcomeOf(item.pid)} options={CHOICES.map((value) => ({ value, label: t.fates[value] }))} onChange={(fate) => fate && setChosen((all) => new Map(all).set(item.pid, fate))} />
             </li>
           ))}
         </ul>

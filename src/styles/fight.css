@@ -375,7 +375,21 @@
 
   .realm-fight-head__words > .realm-fight-head__title {
     grid-column: 1 / -1;
-    padding-inline-end: 3.5rem;
+    /* Both symbols of the header */
+    padding-inline-end: 5.25rem;
+    hyphens: auto;
+  }
+
+  /* What became of someone: the three ways share one line below the name */
+  .realm-end-fates {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    width: 100%;
+    padding-inline: 0;
+
+    > .realm-segmented__option {
+      padding-inline: 0.25rem;
+    }
   }
 
   /* Only the menu shares the line with the words; the way to a map and to everyone have the next one, or they would leave them no width */
