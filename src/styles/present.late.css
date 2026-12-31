@@ -16,7 +16,7 @@
   text-align: left;
 }
 
-:is(.realm-table-paper, .realm-table-paper > div) > [class*='paper--still'] {
+.realm-table-paper > div > div > [class*='paper--still'] {
   /* It scrolls with its place, never in itself */
   --paper-max-h: 200rem;
 }
@@ -49,6 +49,9 @@
 
 .realm-table-paper--full > div {
   width: 100%;
+}
+
+.realm-table-paper--full > div > div {
   transform-origin: top center;
 }
 

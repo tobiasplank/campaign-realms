@@ -167,6 +167,18 @@ interface DmProps {
 
 const TABS = 'table-beside';
 
+/** "Show {line}" on one line: a long title ends in dots, the words around it stay whole in every language */
+function NamedLabel({ template, name }: { template: string; name: string }) {
+  const [before, after = ''] = template.split('{line}');
+  return (
+    <span className="flex min-w-0" title={formatMessage(template, { line: name })}>
+      <span className="shrink-0 whitespace-pre">{before}</span>
+      <span className="min-w-0 truncate">{name}</span>
+      <span className="shrink-0 whitespace-pre">{after}</span>
+    </span>
+  );
+}
+
 function DmTable({ context, table, reload, t, lang, picturesHref, tools, wide, areas, children }: DmProps) {
   const { pictures, queue } = table;
   const [picking, setPicking] = useState(false);
@@ -222,7 +234,7 @@ function DmTable({ context, table, reload, t, lang, picturesHref, tools, wide, a
   const next = byId.get((around ? around.next : nextInQueue(queue, shownId, (id) => byId.has(id))) ?? '');
   const previous = around ? byId.get(around.previous ?? '') : at > 0 ? waiting[at - 1] : undefined;
   const name = next && (next.paper ? next.paper.title : titleOf(next.picture.payload));
-  const nextLabel = around ? (started ? t.album.next : t.album.first) : name ? formatMessage(t.showNext, { line: name }) : t.next;
+  const nextLabel = around ? (started ? t.album.next : t.album.first) : name ? <NamedLabel template={t.showNext} name={name} /> : t.next;
   const bare = shown === null;
   // The buttons stand elsewhere once something is shown: who used one of them goes on from here
   const desk = useRef<HTMLDivElement>(null);
@@ -267,7 +279,7 @@ function DmTable({ context, table, reload, t, lang, picturesHref, tools, wide, a
             <span className="realm-table-next">
               {goesOn ? (
                 <Button variant="primary" aria-disabled={!next || undefined} onClick={() => leaf(next)}>
-                  <span className="min-w-0 truncate">{nextLabel}</span>
+                  {nextLabel}
                 </Button>
               ) : (
                 present
