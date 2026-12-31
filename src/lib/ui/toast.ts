@@ -38,8 +38,6 @@ const DISMISS_EVENT = 'realm:toast-dismiss';
 const REPORT_EVENT = 'realm:report-bug';
 const QUEUE_KEY = 'realm-toast-queue';
 const MAX_VISIBLE = 4;
-/** Longer messages keep their full width, their buttons stand below */
-const STACKED_FROM = 90;
 
 /** After the focus was in a toast, or the toaster moved from under the pointer, at least this much time is left */
 const LEFT_MIN = 5000;
@@ -205,7 +203,6 @@ export function initToaster(root: HTMLElement, template: HTMLTemplateElement): v
     if (!toast) return;
     toast.dataset.tone = tone;
     if (detail.topic) toast.dataset.topic = detail.topic;
-    if (message.length > STACKED_FROM) toast.dataset.stacked = 'true';
     const messageEl = toast.querySelector<HTMLElement>('[data-alert-message]');
     if (messageEl) messageEl.textContent = message;
     toast.querySelector('[data-toast-close]')?.addEventListener('click', () => {
@@ -256,6 +253,7 @@ export function initToaster(root: HTMLElement, template: HTMLTemplateElement): v
       });
     }
 
+    if (durationMs === 0) toast.dataset.lasting = '';
     if (durationMs > 0) {
       // Hovering or focusing pauses the timer so the text can be read.
       let timer = 0;
