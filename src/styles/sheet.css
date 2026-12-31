@@ -516,8 +516,13 @@
 }
 
 /* Values stand all over it: only a breath of the landscape */
-[data-soft-picture] img {
-  opacity: 0.42;
+[data-soft-picture] {
+  --realm-head-strength: 0.42;
+}
+
+/* By day the dark trunks stand behind small words sooner */
+:root[data-mode="light"] [data-soft-picture] {
+  --realm-head-strength: 0.28;
 }
 
 /* Upon the painting the navbar gets its ground once the page scrolls under it */
