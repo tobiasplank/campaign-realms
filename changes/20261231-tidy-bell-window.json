@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "patch" },
+  "summary": "The window of the bell shows its title on a line of its own, with what holds for all notifications neatly below it"
+}
