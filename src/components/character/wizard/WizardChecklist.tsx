@@ -49,27 +49,33 @@ export function leftTasks(items: readonly WizardTask[], labels: RulesLabels, dic
 
 export default function OpenTasks({ items, stepLabels, labels, dictionary, goTo }: ChecklistProps) {
   const t = dictionary.characterWizard.checklist;
-  const rows = leftTasks(items, labels, dictionary);
+  const left = leftTasks(items, labels, dictionary);
+  const open = left.filter(({ state }) => state === 'open');
+  const hints = left.filter(({ state }) => state === 'warning');
+  const list = (rows: readonly WizardTask[]) => (
+    <ul className="realm-list-rule">
+      {rows.map((item) => (
+        <li key={item.id}>
+          <button type="button" className="realm-choice-fold" onClick={() => openTask(item, goTo)}>
+            <span className="min-w-0 flex-1 py-1.5 leading-tight hyphens-auto break-words">
+              {taskText(item, labels, dictionary)}
+              <span className="block text-2xs text-fg-secondary">{stepLabels.get(item.step) ?? item.step}</span>
+            </span>
+            <Icon name="chevron-right" className="shrink-0 text-fg-secondary" />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <section aria-label={t.title} className="space-y-1">
-      <h3 className="font-serif text-lg font-medium text-heading">{rows.some(({ state }) => state === 'open') ? t.title : t.allDone}</h3>
-      {rows.length > 0 && (
-        <ul className="realm-list-rule">
-          {rows.map((item) => (
-            <li key={item.id}>
-              <button type="button" className="realm-choice-fold" onClick={() => openTask(item, goTo)}>
-                <span className="min-w-0 flex-1 py-1.5 leading-tight hyphens-auto break-words">
-                  {taskText(item, labels, dictionary)}
-                  <span className="block text-2xs text-fg-secondary">
-                    {stepLabels.get(item.step) ?? item.step}
-                    {item.state === 'warning' && `, ${t.states.warning}`}
-                  </span>
-                </span>
-                <Icon name="chevron-right" className="shrink-0 text-fg-secondary" />
-              </button>
-            </li>
-          ))}
-        </ul>
+      <h3 className="font-serif text-lg font-medium text-heading">{open.length > 0 ? t.title : t.allDone}</h3>
+      {open.length > 0 && list(open)}
+      {hints.length > 0 && (
+        <>
+          <h3 className="pt-3 font-serif text-lg font-medium text-heading">{dictionary.characterWizard.summaryStep.warningsTitle}</h3>
+          {list(hints)}
+        </>
       )}
     </section>
   );

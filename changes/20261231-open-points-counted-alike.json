@@ -1,0 +1,4 @@
+{
+  "parts": { "character-wizard": "patch", "character-sheet": "patch", "design-system": "patch" },
+  "summary": "Count the open points of a new character the same everywhere, let check marks follow what is chosen and show repairs as painted rows"
+}

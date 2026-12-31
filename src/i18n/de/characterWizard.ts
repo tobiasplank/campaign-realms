@@ -6,7 +6,6 @@ export const texts: typeof english = {
     checklist: {
       title: "Noch offen",
       allDone: "Alles ist gewählt",
-      states: { done: "erledigt", open: "offen", warning: "prüfen" },
       tasks: { class: "Klasse", background: "Hintergrund", species: "Spezies", method: "Methode für Attributswerte", increases: "Attributswerterhöhung durch den Hintergrund", name: "Name" },
     },
     createTitle: "Charakter erstellen",
