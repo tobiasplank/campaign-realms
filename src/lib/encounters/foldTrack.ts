@@ -7,7 +7,7 @@
  * pursuitTrack.ts. Changes the fold it is given.
  */
 import { naturalOf, PURSUITS_MAX, type ChaseOffEvent, type PlaceEvent, type PublicEvent, type PursuitEvent, type RunEntry, type RunEvent, type RunnerFate } from './events';
-import { arrive } from './foldArrivals';
+import { arrive, place } from './foldArrivals';
 import { applyPast, pastFits } from './foldComplications';
 import { find, owe, setCondition, spend, startTurn, type Fold } from './fold';
 import { canMove, huntersOf } from './pursuitState';
@@ -61,7 +61,7 @@ export function applyTrack(fold: Fold, event: PursuitEvent | RunEvent, seq: numb
       // Whoever is on the track keeps its place and its breath
       if (!runnerOf(track, pid)) track.runners.push({ pid, position: at, speed, breath, sprints: 0, before: exhaustion ?? 0, gained: 0, ran: 0, led: 0, out: null, fate: null });
       const item = find(fold, pid);
-      if (item) item.away = false;
+      if (item) place(item, false);
     }
     const { id, quarry, pursuers } = event;
     const known = track.pursuits.find((pursuit) => pursuit.id === id);
@@ -127,7 +127,7 @@ export function leaveRun(fold: Fold, runner: TrackRunner, fate: RunnerFate, seq:
 }
 
 /** A new round begins: the closing step is over, quarries held since the round before are caught */
-export function closeRound(fold: Fold, seq: number): void {
+function closeRound(fold: Fold, seq: number): void {
   const { state } = fold;
   for (const pid of heldTooLong(state)) {
     const runner = state.track && runnerOf(state.track, pid);
@@ -136,14 +136,19 @@ export function closeRound(fold: Fold, seq: number): void {
   if (state.track) state.track.closing = null;
 }
 
+/** The round a turn begins in, maybe a new one: whoever comes with it is there */
+export function enterRound(fold: Fold, round: number, seq: number): void {
+  if (round > fold.state.round) closeRound(fold, seq);
+  fold.state.round = round;
+  arrive(fold, seq);
+}
+
 /** Someone's turn begins, maybe with a new round */
 export function beginTurn(fold: Fold, { pid, round }: { pid: string; round: number }, seq: number): void {
   const { state } = fold;
-  if (round > state.round) closeRound(fold, seq);
   state.turn = pid;
   state.turnSeq = seq;
-  state.round = round;
-  arrive(fold, seq);
+  enterRound(fold, round, seq);
   startTurn(fold, pid, seq);
 }
 
@@ -220,7 +225,7 @@ export function endTrack(fold: Fold, event: ChaseOffEvent, seq: number): void {
   });
   for (const { pid } of runners.filter((entry) => entry.fate === 'escaped')) {
     const item = find(fold, pid);
-    if (item) item.away = true;
+    if (item) place(item, true);
   }
   const fights = track.runners.flatMap(({ pid }) => (chosen.get(pid) === 'open' ? [pid] : []));
   state.chaseMarks.push({ seq, kind: 'end', rounds: Math.max(1, state.round - track.since + 1), round: Math.max(1, state.round), runners, ...(fights.length > 0 ? { fights } : {}) });

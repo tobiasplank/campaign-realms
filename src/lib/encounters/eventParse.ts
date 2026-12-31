@@ -389,14 +389,10 @@ export function parseDmEvent(value: unknown): DmEvent | null {
   if (!isObject(value)) return null;
   if (value.t === 'arrive') return parseArrive(value);
   if (value.t === 'reserve') {
-    if (!only(value, ['t', 'combatants', 'rolls']) || !Array.isArray(value.combatants) || value.combatants.length === 0 || value.combatants.length > COMBATANTS_MAX) return null;
+    if (!only(value, ['t', 'combatants']) || !Array.isArray(value.combatants) || value.combatants.length === 0 || value.combatants.length > COMBATANTS_MAX) return null;
     // Each with its round; player characters roll themselves, so their players always know
     const combatants = value.combatants.map(parseCombatant).filter((item): item is ReservedCombatant => item?.arrives !== undefined && item.kind !== 'pc');
-    if (combatants.length !== value.combatants.length || new Set(combatants.map((item) => item.pid)).size !== combatants.length) return null;
-    if (value.rolls === undefined) return { t: 'reserve', combatants };
-    if (!Array.isArray(value.rolls) || value.rolls.length === 0 || value.rolls.length > COMBATANTS_MAX) return null;
-    const rolls = value.rolls.map(parseInitEntry).filter((item) => item !== null);
-    return rolls.length === value.rolls.length ? { t: 'reserve', combatants, rolls } : null;
+    return combatants.length === value.combatants.length && new Set(combatants.map((item) => item.pid)).size === combatants.length ? { t: 'reserve', combatants } : null;
   }
   if (value.t === 'stats') {
     if (!only(value, ['t', 'entries']) || !Array.isArray(value.entries) || value.entries.length === 0 || value.entries.length > COMBATANTS_MAX) return null;

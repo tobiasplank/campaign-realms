@@ -4,11 +4,12 @@
  * 6, house rule). Such a combatant is in the fight with its initiative but
  * stays out until its round begins; then every reader lets it in on its own
  * (foldTrack.ts). Those players may not know of stand in events for DM roles
- * only (`reserve`) and join for everyone when their round is near; in the state they are apart from
- * the combatants (`reserve`). Pure.
+ * only (`reserve`) and join for everyone when their round is near; in the
+ * state they are apart from the combatants. Pure.
  */
 import { clip, isObject } from '../validate';
-import { COMBATANT_NAME_MAX, initChunks, joinChunks, type DmEvent, type EventScope, type InitEntry, type JoinedCombatant, type PublicEvent } from './events';
+import type { OutgoingEvent } from './client';
+import { COMBATANT_NAME_MAX, joinChunks, type DmEvent, type EventScope, type JoinedCombatant, type PublicEvent } from './events';
 import type { Combatant, EncounterState, Reserve } from './stateTypes';
 import { numbered } from './trackView';
 import { turnAfter } from './turns';
@@ -33,19 +34,37 @@ export const onTheWay = (state: Pick<EncounterState, 'combatants'>): (Combatant 
   state.combatants.filter((item): item is Combatant & { arrives: number } => item.away && item.arrives !== null).sort((a, b) => a.arrives - b.arrives);
 
 /**
- * DM roles: secret reinforcements everyone has to learn of now. That is with
- * the last turn before their round, so whoever ends it already hands the turn
- * to the right one, also when that is one of them.
+ * When players learn of a secret reinforcement: `turnBefore` with the last
+ * turn before its round, so whoever ends that hands the turn to the right one,
+ * also when that is one of them; `round` once its round has begun, where one
+ * whose place in the order is past acts from the next round on.
  */
-export function dueReserve(state: EncounterState): Reserve[] {
+export type ReserveShows = 'turnBefore' | 'round';
+export const RESERVE_SHOWS: ReserveShows = 'turnBefore';
+
+/** DM roles: secret reinforcements everyone has to learn of now */
+export function dueReserve(state: EncounterState, shows: ReserveShows = RESERVE_SHOWS): Reserve[] {
   if (state.ended || state.turn === null) return [];
-  const next = turnAfter(state);
-  const round = next && next.round > state.round ? next.round : state.round;
+  const next = shows === 'turnBefore' ? turnAfter(state) : null;
+  const round = Math.max(state.round, next?.round ?? 0);
   return state.reserve.filter(({ item }) => item.arrives !== null && item.arrives <= round);
 }
 
 /** `Goblin 3` is the third of the goblins, `Goblin` the only one so far */
 const numbering = (name: string) => numbered(name) ?? { stem: name, number: 1 };
+
+function numberedOn(stem: string, taken: ReadonlySet<number>): string {
+  let number = 1;
+  while (taken.has(number)) number++;
+  return `${clip(stem, COMBATANT_NAME_MAX - 4)} ${number}`;
+}
+
+/** The name itself, or its next free number when somebody has it */
+export function freeName(name: string, others: readonly string[]): string {
+  if (!others.includes(name)) return name;
+  const { stem } = numbering(name);
+  return numberedOn(stem, new Set(others.map(numbering).filter((other) => other.stem === stem).map((other) => other.number)));
+}
 
 /**
  * The names under which players learn of `items`. A number that is taken, or
@@ -65,21 +84,52 @@ export function openNames({ combatants, reserve }: Pick<EncounterState, 'combata
       names.set(pid, name);
       continue;
     }
-    let number = 1;
-    while (taken.has(number)) number++;
     const isOnly = taken.size === 0 && items.filter((other) => alike(other.name)).length === 1;
-    names.set(pid, isOnly ? stem : `${clip(stem, COMBATANT_NAME_MAX - 4)} ${number}`);
+    names.set(pid, isOnly ? stem : numberedOn(stem, taken));
   }
   return names;
 }
 
-/** What makes secret reinforcements known to everyone: they join and still arrive in their round */
-export function reserveJoins(state: Pick<EncounterState, 'combatants' | 'reserve'>, items: readonly Reserve[]): PublicEvent[] {
-  const names = openNames(state, items.flatMap(({ join }) => (join.hidden ? [] : [join])));
-  const joining = items.flatMap(({ join, item }): JoinedCombatant[] => (item.arrives === null ? [] : [{ ...join, name: names.get(join.pid) ?? join.name, arrives: item.arrives }]));
-  const rolls = items.flatMap(({ item: { pid, arrives, initiative, dice, initMod } }): InitEntry[] => (arrives !== null && initiative !== null ? [{ pid, value: initiative, dice, mod: initMod }] : []));
-  return [...joinChunks(joining).map((combatants): PublicEvent => ({ t: 'join', combatants })), ...initChunks(rolls).map((part): PublicEvent => ({ t: 'inits', rolls: part }))];
+/** What DM roles read in their list: the numbers the secret ones will have when they come one after the other */
+export const reserveNames = ({ combatants, reserve }: Pick<EncounterState, 'combatants' | 'reserve'>): Map<string, string> =>
+  openNames({ combatants, reserve: [] }, [...reserve].sort((a, b) => (a.item.arrives ?? Infinity) - (b.item.arrives ?? Infinity)).map(({ item }) => item));
+
+/**
+ * What makes secret reinforcements known to everyone: they join with their
+ * initiative and their faction, and arrive in their round, or in `round` when
+ * a DM role sets another one. Those without a round stay secret.
+ */
+export function reserveJoins(state: Pick<EncounterState, 'combatants' | 'reserve' | 'factions'>, pids: readonly string[], round?: number): OutgoingEvent[] {
+  const chosen = state.reserve.filter(({ item }) => pids.includes(item.pid) && (round ?? item.arrives) !== null);
+  const names = openNames(state, chosen.flatMap(({ join }) => (join.hidden ? [] : [join])));
+  const joining = chosen.flatMap(({ join, item }): JoinedCombatant[] => {
+    const arrives = round ?? item.arrives;
+    const { init: _init, ...rest } = join;
+    return arrives === null ? [] : [{ ...rest, name: names.get(join.pid) ?? join.name, arrives, ...(item.initiative !== null ? { init: { value: item.initiative, dice: item.dice, mod: item.initMod } } : {}) }];
+  });
+  // Said to the DM roles first: a round that differs from theirs is one another DM role set meanwhile
+  const moved = chosen.filter(({ item }) => round !== undefined && item.arrives !== round).map(({ item }) => item.pid);
+  const members = new Map<string, string[]>();
+  for (const { item } of chosen) {
+    const faction = item.faction ?? state.factions.find((other) => !other.hidden && other.side === item.side);
+    if (faction && !faction.hidden) members.set(faction.id, [...(members.get(faction.id) ?? []), item.pid]);
+  }
+  return [
+    ...(round !== undefined && moved.length > 0 ? [{ scope: 'gm' as const, event: { t: 'arrive' as const, pids: moved, round } }] : []),
+    ...joinChunks(joining).map((combatants) => ({ scope: 'all' as const, event: { t: 'join' as const, combatants } })),
+    ...[...members].map(([faction, of]) => ({ scope: 'all' as const, event: { t: 'belong' as const, faction, pids: of } })),
+  ];
 }
+
+/** Another round for these, or none for now: said to everyone only of those everyone knows */
+export function moveArrival({ reserve }: Pick<EncounterState, 'reserve'>, pids: readonly string[], round: number | null): OutgoingEvent[] {
+  const secret = pids.filter((pid) => reserve.some(({ item }) => item.pid === pid));
+  const known = pids.filter((pid) => !secret.includes(pid));
+  return ([['gm', secret], ['all', known]] as const).flatMap(([scope, of]): OutgoingEvent[] => (of.length > 0 ? [{ scope, event: { t: 'arrive', pids: of, round } }] : []));
+}
+
+/** DM roles: rounds that were set while another DM role announced these; everyone has yet to learn of them */
+export const movedArrivals = ({ moved }: Pick<EncounterState, 'moved'>): PublicEvent[] => moved.map(({ pid, round }) => ({ t: 'arrive', pids: [pid], round }));
 
 /** Whether an event for everyone names a reinforcement players don't know of; one that joins with these events they do know from then on */
 export function tellsOfReserve(events: readonly { scope: EventScope; event: PublicEvent | DmEvent }[], { reserve }: Pick<EncounterState, 'reserve'>): boolean {

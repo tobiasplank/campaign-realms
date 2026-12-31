@@ -62,7 +62,7 @@ export function unveilEvent(state: EncounterState, pid: string): PublicEvent | n
  * are left out, as in stored reports, which every member reads in their own language.
  */
 export function playerView(whole: EncounterState, unknown?: (creatureType: CreatureType | null) => string): EncounterState {
-  const state = whole.reserve.length > 0 ? { ...whole, reserve: [] } : whole;
+  const state = whole.reserve.length + whole.moved.length > 0 ? { ...whole, reserve: [], moved: [] } : whole;
   if (!state.combatants.some((item) => item.hidden)) return state;
   if (unknown) {
     const names = unknownNames([...state.combatants].filter((item) => item.hidden).sort((a, b) => a.joined - b.joined), unknown);

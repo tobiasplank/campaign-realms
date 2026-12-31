@@ -7,7 +7,7 @@
  */
 import type { ChaseOffEvent } from './events';
 import { find, reorder, type Fold } from './fold';
-import { setInitiative } from './foldArrivals';
+import { place, setInitiative } from './foldArrivals';
 import { beginTurn, endTrack } from './foldTrack';
 import { fightersAfter } from './returnToFight';
 import { nextTurn } from './turns';
@@ -27,7 +27,7 @@ export function endPursuit(fold: Fold, event: ChaseOffEvent, seq: number): void 
   if (!fighters) return;
   for (const { pid } of track.runners) {
     const item = find(fold, pid);
-    if (item) item.away = !fighters.has(pid);
+    if (item) place(item, !fighters.has(pid));
   }
   let rolled = false;
   for (const [pid, die, mod] of event.rolls ?? []) {

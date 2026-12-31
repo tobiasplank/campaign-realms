@@ -91,6 +91,7 @@ export function reportState(report: EncounterReport): EncounterState {
       concBack: null,
       away: false,
       arrives: null,
+      there: true,
       acted: 0,
       gaveUp: fighter.gaveUp ?? false,
       concChecks: [],

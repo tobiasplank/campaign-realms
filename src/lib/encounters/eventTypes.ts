@@ -10,6 +10,7 @@ import type { ComplicationEvents } from './complicationEvents';
 import type { EncounterSide, LootLine, LootMode, Slide } from './prepared';
 import type { Faction, FactionRelation, RelationEntry } from './factions';
 import type { Difficulty } from './difficulty';
+import type { InitiativeRoll } from './eventRules';
 import type { ToggleCondition } from '../play/conditions';
 import type { Ability, CreatureType, WeaponMastery } from '../srd/schema';
 import type { ImageCrop } from '../images/crop';
@@ -59,6 +60,8 @@ export interface JoinedCombatant {
   creatureType?: CreatureType;
   /** On the way: it is out of the fight until this round begins (arrivals.ts) */
   arrives?: number;
+  /** With `arrives`: its initiative, so one that comes later never stands there without a place in the order */
+  init?: InitiativeRoll;
 }
 
 /** Reinforcements only DM roles know of; player characters are never among them */
@@ -521,7 +524,7 @@ export const HP_MAX = 10_000;
 export type DmEvent =
   | { t: 'stats'; entries: StatsEntry[] }
   /** Reinforcements players don't know of, each with its round; they join for everyone when it is near (arrivals.ts) */
-  | { t: 'reserve'; combatants: ReservedCombatant[]; rolls?: InitEntry[] }
+  | { t: 'reserve'; combatants: ReservedCombatant[] }
   | ArriveEvent
   | { t: 'notes'; text: string }
   /** A prepared pursuit: what the set-up in the lobby opens with (plan 20261221/05, phase 4) */

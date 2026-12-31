@@ -7,7 +7,7 @@
 import type { DmEvent } from './events';
 import { applyFactions, isFactionEvent } from './foldFactions';
 import { changeCreatureHp, damaged, find, spentChanged, type Fold } from './fold';
-import { setInitiative } from './foldArrivals';
+import { moveLater } from './foldArrivals';
 import { rollRecord } from './foldAttacks';
 import { newCombatant } from './foldCombatants';
 
@@ -58,15 +58,15 @@ export function applyDm(fold: Fold, event: DmEvent, seq: number) {
   }
   if (event.t === 'reserve') {
     for (const join of event.combatants) if (!find(fold, join.pid) && !inReserve(join.pid)) state.reserve.push({ join, item: newCombatant(join, 0) });
-    for (const roll of event.rolls ?? []) {
-      const item = inReserve(roll.pid);
-      if (item) setInitiative(item, roll);
-    }
     return;
   }
   if (event.t === 'arrive') {
-    // Whom players know of only the public event moves
-    for (const { item } of state.reserve) if (event.pids.includes(item.pid)) item.arrives = event.round;
+    for (const pid of event.pids) {
+      const secret = inReserve(pid);
+      if (secret) secret.arrives = event.round;
+      // Announced in the same moment: only an event for everyone moves it now
+      else if (find(fold, pid)?.away && !find(fold, pid)?.there) moveLater(fold, pid, event.round);
+    }
     return;
   }
   if (event.t === 'roll') {

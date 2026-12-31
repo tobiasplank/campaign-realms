@@ -13,7 +13,7 @@ import { applyComplication } from './foldComplications';
 import { applyClosing, type ClosingEvent } from './foldEscape';
 import { endPursuit } from './foldReturn';
 import { applyPlaces, applyTrack } from './foldTrack';
-import { comesBack, setArrival } from './foldArrivals';
+import { comesBack, place, setArrival } from './foldArrivals';
 import type { PursuitMoveRecord } from './stateTypes';
 
 type PursuitEvent = Extract<PublicEvent, { t: 'chase' | 'move' | 'chaseround' | 'chaseoff' | 'pursuit' | 'run' | 'place' | 'away' | 'arrive' | ClosingEvent['t'] | ComplicationEvents['t'] }>;
@@ -68,10 +68,7 @@ export function applyPursuit(fold: Fold, event: PursuitEvent | HitPointEvent, se
     case 'away': {
       const item = find(fold, event.pid);
       if (!item) break;
-      if (event.on) {
-        item.away = true;
-        item.arrives = null;
-      }
+      if (event.on) place(item, true);
       else comesBack(fold, item, event.init, seq);
       break;
     }

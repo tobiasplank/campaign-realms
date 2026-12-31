@@ -65,7 +65,7 @@ export function describeEncounter(
   const attacks = new Map(derived.attacks.map((record) => [record.seq, record]));
   const recordOf = (seq: number, target?: string) => derived.attacks.find((record) => record.seq === seq && (target === undefined || record.target === target));
   const names = new Map<string, string>();
-  for (const entry of events) if (entry.scope === 'all' && entry.event.t === 'join') for (const item of entry.event.combatants) names.set(item.pid, item.name);
+  for (const entry of events) if (entry.scope === 'all' && entry.event.t === 'join') for (const item of entry.event.combatants) names.set(item.pid, (item.arrives !== undefined && !item.hidden && derived.combatants.find((other) => other.pid === item.pid)?.name) || item.name);
   const name = (pid: string) => names.get(pid) || t.someone;
   /** The line for this reader: "you" where its character takes part */
   const say = (text: AddressedText, people: People, values: Record<string, string | number> = {}) => addressed(text, people, values, you, name);

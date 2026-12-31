@@ -16,10 +16,12 @@ export function mayArrive({ state }: Fold, { pids }: ArriveEvent): boolean {
 export function setArrival(fold: Fold, { pids, round }: ArriveEvent, seq: number): void {
   for (const pid of pids) {
     const item = find(fold, pid);
-    if (!item) continue;
-    item.away = true;
+    // Whoever is there already stays, also when it is told to come
+    if (!item || (!item.away && round !== null && round <= Math.max(1, fold.state.round))) continue;
+    place(item, true);
     item.arrives = round;
   }
+  told(fold, pids);
   arrive(fold, seq);
 }
 
@@ -29,8 +31,26 @@ export function arrive(fold: Fold, seq: number): void {
   for (const item of state.combatants) {
     if (!item.away || item.arrives === null || item.arrives > state.round) continue;
     comesBack(fold, item, undefined, seq);
+    told(fold, [item.pid]);
     state.arrivals.push({ seq, pid: item.pid, round: state.round });
   }
+}
+
+/** Puts someone in or out of the fight at once, whatever round it was to come in */
+export function place(item: Combatant, away: boolean): void {
+  item.away = away;
+  item.arrives = null;
+  if (!away) item.there = true;
+}
+
+/** Everyone knows the newest round of these, or they are gone */
+export function told({ state }: Fold, pids: readonly string[]): void {
+  state.moved = state.moved.filter((entry) => !pids.includes(entry.pid));
+}
+
+/** Another round was set for one that everyone knows of by now */
+export function moveLater({ state }: Fold, pid: string, round: number | null): void {
+  state.moved = [...state.moved.filter((entry) => entry.pid !== pid), { pid, round }];
 }
 
 export function setInitiative(item: Combatant, { value, dice, mod }: InitiativeRoll): void {
@@ -44,8 +64,7 @@ export function comesBack(fold: Fold, item: Combatant, roll: InitiativeRoll | un
   const { state } = fold;
   // Another window was faster: its roll stays
   if (!item.away) return;
-  item.away = false;
-  item.arrives = null;
+  place(item, false);
   if (state.turns.some((turn) => turn.pid === item.pid && turn.round === state.round)) item.acted = state.round;
   if (roll) {
     setInitiative(item, roll);

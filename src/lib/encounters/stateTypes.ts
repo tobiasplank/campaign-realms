@@ -101,6 +101,8 @@ export interface Combatant {
   away: boolean;
   /** On the way: the round it comes into the fight with; null for everyone else */
   arrives: number | null;
+  /** It has been in the fight; false for one that was only announced so far */
+  there: boolean;
   /** The round it had its turn in although its place in the order is still to come: it ran with others, or came back with a new roll; 0 without one */
   acted: number;
   /** What a player's character wants before the first turn (lobby); null without a wish */
@@ -584,6 +586,8 @@ export interface EncounterState {
    * combatants, so nothing that reads or changes those can tell of them
    */
   reserve: Reserve[];
+  /** DM roles only: another round was set for these while another DM role announced them; everyone has yet to be told (arrivals.ts) */
+  moved: { pid: string; round: number | null }[];
   /** Who came into the fight in a later round (arrivals.ts), for the log */
   arrivals: { seq: number; pid: string; round: number }[];
   grabs: GrabRecord[];
@@ -625,4 +629,4 @@ export interface Authority extends Roles {
   pauses?: readonly EncounterPause[];
 }
 
-export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, lobbyMode: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, planned: null, ground: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], selfEffects: [], turns: [], rolls: [], actionMarks: [], pcEffects: [], left: [], conditionMarks: [], npcEffects: [], pursuit: null, track: null, chaseMarks: [], reserve: [], arrivals: [], grabs: [], holds: [], breaks: [], pauses: [], factions: [], relations: [], factionMarks: [] });
+export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, lobbyMode: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, planned: null, ground: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], selfEffects: [], turns: [], rolls: [], actionMarks: [], pcEffects: [], left: [], conditionMarks: [], npcEffects: [], pursuit: null, track: null, chaseMarks: [], reserve: [], moved: [], arrivals: [], grabs: [], holds: [], breaks: [], pauses: [], factions: [], relations: [], factionMarks: [] });

@@ -6,13 +6,15 @@
  */
 import type { JoinedCombatant, PublicEvent } from './events';
 import type { Combatant } from './stateTypes';
-import { arrive } from './foldArrivals';
+import { freeName } from './arrivals';
+import { campsOf } from './factionState';
+import { arrive, moveLater, told } from './foldArrivals';
 import { applyFactions, isFactionEvent } from './foldFactions';
 import { campOf } from './sides';
 import { find, reorder, startTurn, type Fold } from './fold';
 import { release } from './foldGrabs';
 import { applyPursuit } from './foldPursuit';
-import { beginTurn, closeRound, giveUpRun, leaveTrack } from './foldTrack';
+import { beginTurn, enterRound, giveUpRun, leaveTrack } from './foldTrack';
 import { nextTurn } from './turns';
 
 type CourseEvent = Exclude<PublicEvent, { t: 'attack' | 'act' | 'roll' | 'dmg' | 'reroll' | 'saveact' | 'save' | 'effect' | 'resolve' | 'withdraw' | 'grab' | 'break' | 'letgo' }>;
@@ -43,9 +45,13 @@ export function applyCourse(fold: Fold, event: CourseEvent, seq: number): void {
         // Of a secret reinforcement DM roles have the values already
         const known = state.reserve.find((entry) => entry.item.pid === item.pid)?.item;
         state.reserve = state.reserve.filter((entry) => entry.item !== known);
+        // Two DM roles may announce different ones under the same number
+        if (item.arrives !== undefined && !item.hidden) joined.name = freeName(item.name, state.combatants.filter((other) => !other.hidden).map((other) => other.name));
         state.combatants.push(known ? withValues(joined, known) : joined);
+        if (known && known.arrives !== item.arrives) moveLater(fold, item.pid, known.arrives);
       }
       arrive(fold, seq);
+      campsOf(state);
       reorder(fold);
       break;
     case 'unveil': {
@@ -69,8 +75,7 @@ export function applyCourse(fold: Fold, event: CourseEvent, seq: number): void {
         const next = nextTurn(state);
         state.turn = next && next.pid !== event.pid ? next.pid : null;
         if (next && next.pid !== event.pid) {
-          if (next.round > state.round) closeRound(fold, seq);
-          state.round = next.round;
+          enterRound(fold, next.round, seq);
           startTurn(fold, next.pid, seq);
         }
       }
@@ -82,6 +87,7 @@ export function applyCourse(fold: Fold, event: CourseEvent, seq: number): void {
       state.combatants = state.combatants.filter((item) => item.pid !== event.pid);
       fold.fixed = fold.fixed.filter((pid) => pid !== event.pid);
       leaveTrack(fold, event.pid);
+      told(fold, [event.pid]);
       break;
     case 'init':
     case 'inits':
@@ -143,8 +149,8 @@ export function applyCourse(fold: Fold, event: CourseEvent, seq: number): void {
 }
 
 /** What only DM roles know of a combatant; a hidden one has its name and picture from there too */
-function withValues(joined: Combatant, { name, image, stats, hp, attacks, conSave, saves, multi, npcId, source, resources, chase, initMod }: Combatant): Combatant {
-  return { ...joined, stats, hp, attacks, conSave, saves, multi, npcId, source, resources, chase, initMod, ...(joined.hidden ? { name: name || joined.name, image: image ?? joined.image } : {}) };
+function withValues(joined: Combatant, { name, image, stats, hp, attacks, conSave, saves, multi, npcId, source, resources, chase, initMod, faction, side }: Combatant): Combatant {
+  return { ...joined, ...(joined.initiative === null ? { initMod } : {}), ...(faction?.hidden ? { faction, side } : {}), stats, hp, attacks, conSave, saves, multi, npcId, source, resources, chase, ...(joined.hidden ? { name: name || joined.name, image: image ?? joined.image } : {}) };
 }
 
 export function newCombatant(item: JoinedCombatant, joined: number): Combatant {
@@ -157,9 +163,9 @@ export function newCombatant(item: JoinedCombatant, joined: number): Combatant {
     kind: item.kind,
     ...(item.characterId ? { characterId: item.characterId } : {}),
     surprised: item.surprised === true,
-    initiative: null,
-    initMod: 0,
-    dice: [],
+    initiative: item.init?.value ?? null,
+    initMod: item.init?.mod ?? 0,
+    dice: item.init?.dice ?? [],
     health: 'unhurt',
     revealed: null,
     stats: null,
@@ -183,6 +189,7 @@ export function newCombatant(item: JoinedCombatant, joined: number): Combatant {
     gaveUp: false,
     away: item.arrives !== undefined,
     arrives: item.arrives ?? null,
+    there: item.arrives === undefined,
     acted: 0,
     wish: null,
     concChecks: [],
