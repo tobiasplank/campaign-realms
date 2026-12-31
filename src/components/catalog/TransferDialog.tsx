@@ -235,7 +235,26 @@ export default function TransferDialog({ dictionary, identity, name, sources, ow
   const unchanged = plans.length > 0 && plans.every((target) => target.row && target.fields.length === 0);
 
   return (
-    <Dialog open size="sm" title={t.transferHeading} description={name} onClose={onClose} closeLabel={dictionary.ui.close}>
+    <Dialog
+      open
+      size="sm"
+      title={t.transferHeading}
+      description={name}
+      onClose={onClose}
+      closeLabel={dictionary.ui.close}
+      footer={
+        plans.some((target) => target.fields.some((field) => field.state === 'apply' || field.state === 'conflict')) && (
+          <>
+            <Button variant="ghost" disabled={busy} onClick={onClose}>
+              {dictionary.ui.cancel}
+            </Button>
+            <Button variant="primary" busy={busy} disabled={busy || selected.length === 0} onClick={() => void transfer()}>
+              {t.transferButton}
+            </Button>
+          </>
+        )
+      }
+    >
       <div className="space-y-5">
         <p className="text-xs text-fg-secondary">{t.transferIntro}</p>
         <SelectField
@@ -274,11 +293,6 @@ export default function TransferDialog({ dictionary, identity, name, sources, ow
               ))}
             </ul>
           </Alert>
-        )}
-        {plans.some((target) => target.fields.some((field) => field.state === 'apply' || field.state === 'conflict')) && (
-          <Button variant="primary" className="mx-auto w-full max-w-80" busy={busy} disabled={busy || selected.length === 0} onClick={() => void transfer()}>
-            {t.transferButton}
-          </Button>
         )}
       </div>
     </Dialog>

@@ -23,6 +23,7 @@ import { forgetContent } from '../../lib/campaignContent/resolve';
 import { saveWithRetry, type OpenNote } from '../../lib/campaignContent/library';
 import '../../i18n/parts/library';
 import '../../styles/campaign.css';
+import '../../styles/library.css';
 
 type NoteVisibility = 'gm' | 'party';
 
@@ -117,7 +118,7 @@ export default function NotesTab({ workspace }: { workspace: ContentWorkspace })
 
   const add = (className?: string) => (
     <div className={className}>
-      <Button variant="primary" icon="plus" className="max-lg:w-full max-lg:max-w-80" onClick={() => edit(null)}>
+      <Button variant="primary" icon="plus" className="max-sm:w-full sm:max-lg:w-80" onClick={() => edit(null)}>
         {t.add}
       </Button>
     </div>
@@ -173,7 +174,7 @@ export default function NotesTab({ workspace }: { workspace: ContentWorkspace })
   }
 
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="realm-library-notes max-w-3xl space-y-5">
       <p className="text-sm text-fg-secondary">{t.intro}</p>
       {add('max-lg:hidden')}
       {error && <Alert tone="danger">{error}</Alert>}

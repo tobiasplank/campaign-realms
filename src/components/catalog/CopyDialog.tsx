@@ -71,19 +71,32 @@ export default function CopyDialog({ locale, dictionary, identity, name, sources
   };
 
   return (
-    <Dialog open size="sm" title={t.copyHeading} description={name} onClose={onClose} closeLabel={dictionary.ui.close}>
+    <Dialog
+      open
+      size="sm"
+      title={t.copyHeading}
+      description={name}
+      onClose={onClose}
+      closeLabel={dictionary.ui.close}
+      footer={
+        targets.length > 0 && (
+          <>
+            <Button variant="ghost" disabled={busy} onClick={onClose}>
+              {dictionary.ui.cancel}
+            </Button>
+            <Button variant="primary" busy={busy} disabled={busy} onClick={() => void copy()}>
+              {t.copyButton}
+            </Button>
+          </>
+        )
+      }
+    >
       <div className="space-y-5">
         <p className="text-xs text-fg-secondary">{t.copyIntro}</p>
         <SelectField label={t.copySource} value={sourceId} onChange={setSourceId} options={own.map((member) => ({ value: member.contentId, label: versionLabel(member, campaignTitles, dictionary) }))} />
         {targets.length > 0 && <SelectField label={t.copyTarget} value={target} onChange={setTargetId} options={targets.map((campaign) => ({ value: campaign.id, label: campaign.title }))} />}
         {message && <Alert tone={message.tone}>{message.text}</Alert>}
-        {targets.length === 0 ? (
-          !message && <p className="text-sm">{t.noTargets}</p>
-        ) : (
-          <Button variant="primary" className="mx-auto w-full max-w-80" busy={busy} disabled={busy} onClick={() => void copy()}>
-            {t.copyButton}
-          </Button>
-        )}
+        {targets.length === 0 && !message && <p className="text-sm">{t.noTargets}</p>}
       </div>
     </Dialog>
   );

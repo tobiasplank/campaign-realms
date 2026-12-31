@@ -125,7 +125,7 @@ export default function LibraryTab({ workspace, entries, tabs, onCreate }: Libra
   const narrowed = [source !== 'all' && t.sources[source], kind !== 'all' && t.kinds[kind]].filter((word) => word !== false);
   const newContent = (className: string) => (
     <div className={className}>
-      <Button variant="primary" icon="plus" className="max-lg:w-full max-lg:max-w-80" aria-haspopup="dialog" onClick={onCreate}>
+      <Button variant="primary" icon="plus" className="max-sm:w-full sm:max-lg:w-80" aria-haspopup="dialog" onClick={onCreate}>
         {t.create.title}
       </Button>
     </div>

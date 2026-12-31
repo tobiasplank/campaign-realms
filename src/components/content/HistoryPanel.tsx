@@ -115,9 +115,14 @@ export default function HistoryPanel({ campaignId, name, handle, current, keys, 
       closeLabel={dictionary.ui.close}
       footer={
         entry && version && changes.length > 0 ? (
-          <Button variant="primary" icon="rotate-ccw" className="w-full max-w-80" busy={busy} disabled={busy} onClick={() => void restore(entry, version.revision)}>
-            {formatMessage(t.restoreVersion, { revision: version.revision })}
-          </Button>
+          <>
+            <Button variant="ghost" disabled={busy} onClick={onClose}>
+              {dictionary.ui.cancel}
+            </Button>
+            <Button variant="primary" icon="rotate-ccw" busy={busy} disabled={busy} onClick={() => void restore(entry, version.revision)}>
+              {formatMessage(t.restoreVersion, { revision: version.revision })}
+            </Button>
+          </>
         ) : undefined
       }
     >
