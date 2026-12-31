@@ -2,8 +2,7 @@
  * The customer side of the shops (phase H; redesign): what the member's own
  * characters hold, which of their orders wait, and a cart per shop and
  * character with haggling, sent as the request an open DM browser books. One
- * haggling check per item and visit (kept for the browser tab, so reloading
- * doesn't give another try).
+ * haggling check per item and visit (`src/lib/shops/haggled.ts`).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRoller } from '../play/useRoller';
@@ -20,6 +19,7 @@ import { partiesOf } from '../../lib/campaign/parties';
 import { loadCharacterSheets, type DerivedSheet } from '../../lib/encounters/initiative';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { openRequestsOf, requestShopTrade, type OpenShop } from '../../lib/shops';
+import { haggleTotals, readHaggled, storeHaggled, type Haggled } from '../../lib/shops/haggled';
 import { haggleShift, priceOrder, type Customer, type ShopOrder } from '../../lib/shops/order';
 import type { ShopPaper } from '../../lib/shops/shop';
 import { formatMessage } from '../../lib/ui/format';
@@ -42,21 +42,14 @@ export interface Cart {
   haggle: Record<string, number>;
 }
 
-const EMPTY_CART: Cart = { buy: {}, sell: {}, repair: {}, paper: null, haggle: {} };
+type CartLines = Omit<Cart, 'haggle'>;
+
+const EMPTY_CART: CartLines = { buy: {}, sell: {}, repair: {}, paper: null };
 const NO_PAPERS: readonly ShopPaper[] = [];
 const LIVE_TABLES = ['campaign_inventory_entries'] as const;
 
 export const heldKey = (ref: string, condition?: string) => `${ref}@${condition ?? ''}`;
-const triedKey = (shopId: string, characterId: string) => `realm-haggle:${shopId}:${characterId}`;
-
-function readTried(shopId: string, characterId: string): string[] {
-  try {
-    const value = JSON.parse(sessionStorage.getItem(triedKey(shopId, characterId)) ?? '{}') as unknown;
-    return typeof value === 'object' && value !== null && !Array.isArray(value) ? Object.keys(value) : [];
-  } catch {
-    return [];
-  }
-}
+const tabStore = () => sessionStorage;
 
 /** The cart with this line at `quantity`; without it at 0 */
 function withLine<T>(lines: Record<string, T>, key: string, line: T | null): Record<string, T> {
@@ -93,8 +86,9 @@ export function useCustomer({ shop, t, dictionary, userId, campaignId, identity,
   const [sheets, setSheets] = useState<Map<string, DerivedSheet> | null>(null);
   const [entries, setEntries] = useState<readonly OpenedEntry[] | null>(null);
   const [run, setRun] = useState(0);
-  const [carts, setCarts] = useState<Record<string, Cart>>({});
-  const [tried, setTried] = useState<string[]>([]);
+  const [carts, setCarts] = useState<Record<string, CartLines>>({});
+  // Rolls of this page, by cart; before the first one what the tab remembers
+  const [rolls, setRolls] = useState<Record<string, Haggled>>({});
   const [busy, setBusy] = useState(false);
   const roller = useRoller(userId, 'shop', dictionary);
   const again = () => setRun((count) => count + 1);
@@ -130,8 +124,6 @@ export function useCustomer({ shop, t, dictionary, userId, campaignId, identity,
   }, [campaignId, identity, ownRecords, run]);
   useRealtime(campaignId, LIVE_TABLES, again, { enabled: ownRecords.length > 0, throttleMs: 1000 });
 
-  useEffect(() => setTried(shopId && characterId ? readTried(shopId, characterId) : []), [characterId, shopId]);
-
   const sheet = sheets?.get(characterId)?.sheet ?? null;
   const holdings: Holdings | null = useMemo(
     () => (entries && sheets && characterId ? holdingsOf(entries, characterId, context.book, sheets.get(characterId)?.sheet.equipment, context.conditions) : null),
@@ -152,8 +144,12 @@ export function useCustomer({ shop, t, dictionary, userId, campaignId, identity,
   const here = waiting.find((order) => order.shopId === shopId && order.characterId === characterId) ?? null;
 
   const cartKey = `${shopId}:${characterId}`;
-  const cart = carts[cartKey] ?? EMPTY_CART;
-  const change = useCallback((next: (cart: Cart) => Cart) => setCarts((all) => ({ ...all, [cartKey]: next(all[cartKey] ?? EMPTY_CART) })), [cartKey]);
+  const haggled = useMemo(() => rolls[cartKey] ?? readHaggled(tabStore, shopId, characterId), [rolls, cartKey, shopId, characterId]);
+  const lines = carts[cartKey] ?? EMPTY_CART;
+  // A result from before the shop stopped haggling would hold up the order
+  const haggles = shop?.payload.haggle.enabled === true;
+  const cart: Cart = useMemo(() => ({ ...lines, haggle: haggles ? haggleTotals(haggled) : {} }), [lines, haggled, haggles]);
+  const change = useCallback((next: (cart: CartLines) => CartLines) => setCarts((all) => ({ ...all, [cartKey]: next(all[cartKey] ?? EMPTY_CART) })), [cartKey]);
 
   const payload = shop?.payload ?? null;
   // Sold to somebody else meanwhile: it is gone from the cart, too
@@ -188,17 +184,12 @@ export function useCustomer({ shop, t, dictionary, userId, campaignId, identity,
   const overdrawn = [...Object.values(cart.sell), ...Object.values(cart.repair)].some((line) => handedOver(line.ref, line.condition) > held(line.ref, line.condition));
 
   const roll = (key: string, itemName: string) => {
-    if (!sheet || !payload || tried.includes(key)) return;
+    if (!sheet || !payload || key in haggled) return;
     const entry = roller.d20('check', formatMessage(t.haggleLabel, { item: itemName }), sheet.skills.persuasion.bonus, 'cha', undefined, { booked: true });
     if (!entry) return;
-    const next = [...tried, key];
-    setTried(next);
-    try {
-      sessionStorage.setItem(triedKey(shopId, characterId), JSON.stringify(Object.fromEntries(next.map((item) => [item, true]))));
-    } catch {
-      // Private mode: the try still counts for this page
-    }
-    change((current) => ({ ...current, haggle: { ...current.haggle, [key]: entry.total } }));
+    const next = { ...haggled, [key]: entry.total };
+    setRolls((all) => ({ ...all, [cartKey]: next }));
+    storeHaggled(tabStore, shopId, characterId, next);
   };
 
   /** Says whether the request is on its way */
@@ -210,7 +201,7 @@ export function useCustomer({ shop, t, dictionary, userId, campaignId, identity,
       const bought = priced.bought.map((line) => ({ ...line, ref: context.currentRef(line.ref) }));
       await requestShopTrade(campaignId, context.keys, identity, shopId, characterId, order, { ...priced, bought }, payment);
       showToast(t.sent);
-      change((current) => ({ ...EMPTY_CART, haggle: current.haggle }));
+      change(() => EMPTY_CART);
       again();
       return true;
     } catch (err) {
@@ -266,7 +257,8 @@ export function useCustomer({ shop, t, dictionary, userId, campaignId, identity,
     held,
     handedOver,
     overdrawn,
-    tried,
+    /** What was haggled over already */
+    tried: Object.keys(haggled),
     busy,
     buy: (stockId: string, quantity: number) => change((current) => ({ ...current, buy: withLine(current.buy, stockId, quantity > 0 ? quantity : null) })),
     sell: (line: HandedLine) => change((current) => ({ ...current, sell: withLine(current.sell, heldKey(line.ref, line.condition), line.quantity > 0 ? line : null) })),

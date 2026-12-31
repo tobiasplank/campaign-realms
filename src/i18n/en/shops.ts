@@ -28,7 +28,7 @@ export const texts = {
     emptyPage: {
       title: "No shops yet",
       text: "Create the first one and give it its place under \"World\".",
-      action: "Create the first shop",
+      action: "Create shop",
       playerTitle: "No shops yet",
       playerText: "No shops are shared with you yet.",
     },

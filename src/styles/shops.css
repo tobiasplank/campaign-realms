@@ -222,6 +222,20 @@
   flex: 1;
 }
 
+/* Phones: the actions stand beside the way back, so the title has the whole width */
+@media (max-width: 639.98px) {
+  .realm-shop-head {
+    position: relative;
+    hyphens: auto;
+  }
+
+  .realm-shop-head > .realm-picture-actions {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+}
+
 /* What is rarely done: a sign, words and an arrow or a switch */
 .realm-shop-more > span,
 .realm-shop-more > li > * {
