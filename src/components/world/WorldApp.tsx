@@ -358,7 +358,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
       return;
     }
     const { title, type, parentId, summary, wikiId } = member.payload;
-    await saveWorldNode({ campaignId: props.campaignId, title, type, parentId, summary, wikiId, visibility: member.visibility === 'party' ? 'party' : 'gm', ties: { ...(member.ties ?? NO_TIES), member: memberships } }, member, keys, identity);
+    await saveWorldNode({ campaignId: props.campaignId, title, type, parentId, summary, wikiId, visibility: member.visibility === 'party' ? 'party' : 'gm', ties: { ...(member.ties ?? NO_TIES), member: memberships } }, member, keys, identity, { readers: 'silent' });
     await world.reload();
   };
 
@@ -628,7 +628,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
                   const base = previous && formBase(previous, graph.byId.get(previous.id));
                   // Noted first, or the next page would give the article an entry again
                   if (previous?.payload.wikiId && previous.payload.wikiId !== input.wikiId) await (await pairsFile()).leaveArticle(props.campaignId, previous.payload.wikiId, keys, identity);
-                  const id = await saveWorldNode({ campaignId: props.campaignId, ...input }, base, keys, identity, { rankMarks, ...(base && groups ? { isHiddenRank: hiddenRanks(base, groups.byId.values()) } : {}) });
+                  const id = await saveWorldNode({ campaignId: props.campaignId, ...input }, base, keys, identity, { readers: 'decided', rankMarks, ...(base && groups ? { isHiddenRank: hiddenRanks(base, groups.byId.values()) } : {}) });
                   if (links && personLinks) {
                     try {
                       await saveWorldSecret(props.campaignId, id, personLinks, links.secrets.get(id) ?? null, keys, identity);
@@ -682,7 +682,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
                 props.isDm && keys
                   ? async () => {
                       const { title, type, parentId, summary, wikiId } = node.payload;
-                      await saveWorldNode({ campaignId: props.campaignId, title, type, parentId, summary, wikiId, visibility: node.visibility === 'party' ? 'party' : 'gm', ai: false }, node, keys, identity);
+                      await saveWorldNode({ campaignId: props.campaignId, title, type, parentId, summary, wikiId, visibility: node.visibility === 'party' ? 'party' : 'gm', ai: false }, node, keys, identity, { readers: 'silent' });
                       await world.reload();
                     }
                   : undefined

@@ -12,7 +12,7 @@
  */
 import { campaignChanged } from '../api/shared';
 import type { CampaignKeys } from '../campaign/keys';
-import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, openCampaignContent, requestCampaignContent, requestContentOutline, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { ContentRequestError, fetchCampaignContent, requestCampaignContent, requestContentOutline, saveCampaignContent } from '../campaignContent/client';
 import { saveWithRetry } from '../campaignContent/library';
 import type { CampaignContentVisibility } from '../../types/database.types';
 import { uuidV7 } from '../crypto/campaignContent';
@@ -23,17 +23,13 @@ import { WIKI_CONTENT } from '../wiki/kinds';
 import { loadWiki, type OpenWikiItem } from '../wiki/store';
 import { fragmentPayload, NO_ANCHOR } from '../wiki/secrets';
 import { isWorldType, kindOf, linksBeside, planTogether, standOf, type Together } from './articles';
+import { changeCampaignRow, readCampaignRow } from './campaignRow';
 import type { WikiArticle, WorldHint } from './hints';
 import { buildWorldGraph, openWorldNodes, type WorldGraph, type WorldNode } from './index';
-import { WORLD_CONTENT } from './kinds';
-import { isWorldNotes } from './links';
-import { mergeNotes, NO_NOTES, notesIn, notesPayload, notesRowId, pruneNotes, sameNotes, type WorldNotes } from './notes';
-import { writeKeyedRow } from './rows';
+import { NOTES_ROW, pruneNotes, type WorldNotes } from './notes';
 import { closeWithArticle, deleteWorldNode, followsArticle, saveWorldNode } from './saving';
 import type { WorldTies } from './ties';
 import { keptFrom, linksToStore, type LinkWords } from './stored';
-
-const TRIES = 3;
 
 const hasStatus = (err: unknown, status: number): boolean => err instanceof ContentRequestError && err.status === status;
 const reasonOf = (err: unknown): string | number => (err instanceof ContentRequestError ? err.status : err instanceof Error ? err.name : 'unknown');
@@ -48,46 +44,8 @@ export async function entryIdOf(campaignId: string, articleId: string, dmKey: Ui
 // What DM roles decided
 // ---------------------------------------------------------------------------
 
-interface NotesRow {
-  notes: WorldNotes;
-  handle: ContentHandle;
-  rekey: boolean;
-}
-
-/** Rows of notes, the one that is written to first; `whole`: none was closed to these keys */
-async function openNotes(campaignId: string, keys: CampaignKeys, identity: Identity, request = requestCampaignContent): Promise<{ rows: NotesRow[]; whole: boolean }> {
-  const rows: NotesRow[] = [];
-  let whole = true;
-  for (const record of await request(campaignId, ['world_secret'])) {
-    const opened = await openCampaignContent(WORLD_CONTENT, record, keys, identity).catch(() => null);
-    if (!opened || (!opened.ok && opened.reason === 'no-key')) whole = false;
-    if (opened?.ok && opened.value.kind === 'world_secret' && isWorldNotes(opened.value.payload)) rows.push({ notes: notesIn(opened.value.payload), handle: opened.handle, rekey: record.rekeyRequired });
-  }
-  return { rows: rows.sort((a, b) => (a.handle.id < b.handle.id ? -1 : 1)), whole };
-}
-
-const notesOf = (rows: readonly NotesRow[]): WorldNotes => mergeNotes(rows.map((row) => row.notes));
-
 /** Changes what is noted; somebody else's change in the meantime is kept */
-export async function changeNotes(campaignId: string, change: (notes: WorldNotes) => WorldNotes, keys: CampaignKeys, identity: Identity): Promise<void> {
-  const dm = keys.keys.dm;
-  if (!dm) throw new Error('keys-missing');
-  const write = (notes: WorldNotes, row: NotesRow | null) =>
-    writeKeyedRow(campaignId, { kind: 'world_secret', visibility: 'gm', payload: notesPayload(notes) }, row, () => notesRowId(campaignId, dm.key), keys, identity);
-  for (let left = TRIES; ; left--) {
-    const { rows, whole } = await openNotes(campaignId, keys, identity);
-    if (!whole && rows.length === 0) throw new Error('keys-missing');
-    const next = change(notesOf(rows));
-    try {
-      if (!sameNotes(next, rows[0]?.notes ?? NO_NOTES)) await write(next, rows[0] ?? null);
-      for (const row of rows.slice(1)) await deleteCampaignContent(campaignId, row.handle.id).catch(() => undefined);
-      return;
-    } catch (err) {
-      if (!hasStatus(err, 409) || left <= 1) throw err;
-      campaignChanged(campaignId);
-    }
-  }
-}
+export const changeNotes = async (campaignId: string, change: (notes: WorldNotes) => WorldNotes, keys: CampaignKeys, identity: Identity): Promise<void> => void (await changeCampaignRow(NOTES_ROW, campaignId, change, keys, identity));
 
 // ---------------------------------------------------------------------------
 // The run
@@ -122,8 +80,8 @@ interface Loaded {
 async function load(campaignId: string, keys: CampaignKeys, identity: Identity, lang: string, forWriting = false): Promise<Loaded> {
   const [{ items, fragmentIds }, world] = await Promise.all([loadWiki(campaignId, keys, identity, ['wiki', 'wiki_fragment']), openWorldNodes(campaignId, keys, identity)]);
   // Who deletes an entry notes it first: read after the entries, the note of one that is missing is always there
-  const notes = await openNotes(campaignId, keys, identity, forWriting ? requestCampaignContent : fetchCampaignContent);
-  return { items, fragmentIds, graph: buildWorldGraph(world.nodes, lang), notes: notesOf(notes.rows), whole: world.complete && world.whole && notes.whole };
+  const notes = await readCampaignRow(NOTES_ROW, campaignId, keys, identity, forWriting ? requestCampaignContent : fetchCampaignContent);
+  return { items, fragmentIds, graph: buildWorldGraph(world.nodes, lang), notes: notes.value, whole: world.complete && world.whole && notes.whole };
 }
 
 async function idsFor(campaignId: string, items: readonly OpenWikiItem[], graph: WorldGraph, dmKey: Uint8Array): Promise<Map<string, string>> {
@@ -314,7 +272,7 @@ async function carryOut({ campaignId, watch, keys, identity }: Run, plan: Togeth
       watch.wrote(entry.id, entry.visibility);
     }
   for (const { node, article, parentId, ties } of plan.fill)
-    if (await write(article.id, () => saveWorldNode({ ...inputOf(campaignId, node), ...(parentId ? { parentId } : {}), ...(ties ? { ties } : {}) }, node, keys, identity, { visibilityOf, silent: true }))) watch.wrote(node.id, node.visibility);
+    if (await write(article.id, () => saveWorldNode({ ...inputOf(campaignId, node), ...(parentId ? { parentId } : {}), ...(ties ? { ties } : {}) }, node, keys, identity, { visibilityOf, readers: 'silent' }))) watch.wrote(node.id, node.visibility);
   return lost;
 }
 
@@ -343,7 +301,7 @@ async function putRight({ campaignId, state: { graph }, watch, keys, identity }:
       for (const twin of twins) {
         for (const other of graph.nodes) {
           const next = instead(other, twin.id, first.id);
-          if (next && !twins.includes(other)) await saveWorldNode({ ...inputOf(campaignId, other), ...next }, other, keys, identity, { silent: true });
+          if (next && !twins.includes(other)) await saveWorldNode({ ...inputOf(campaignId, other), ...next }, other, keys, identity, { readers: 'silent' });
         }
         await deleteWorldNode(campaignId, twin).catch(unlessGone);
       }

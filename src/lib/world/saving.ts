@@ -10,11 +10,13 @@ import { saveWithRetry } from '../campaignContent/library';
 import { uuidV7 } from '../crypto/campaignContent';
 import type { Identity } from '../crypto/identity';
 import { isKeyedRowId } from '../crypto/rowId';
+import { changeCampaignRow } from './campaignRow';
 import { mergeWhereabouts, NO_PLACES, samePlaces, sameWhereabouts, splitWhereabouts, whereaboutsRowId, type HiddenPlaces, type SplitWhereabouts } from './hiddenWhereabouts';
 import { contentVisibility, HiddenLinksError, linksOf, WorldNodeError, type LinksRow, type OpenWhereabouts, type OpenWorldLinks, type OpenWorldSecret, type SaveWorldOptions, type WorldNode, type WorldNodeInput } from './index';
 import { WORLD_CONTENT } from './kinds';
 import { fitsWithoutRow, LINK_FIELDS, linksRowId, NO_LINKS, sameLinks, splitLinks, stillNamed, type NodeLinks, type SplitLinks, type VisibilityOf, type WorldLinksPayload } from './links';
 import { WORLD_LIMITS, type WorldNodePayload } from './node';
+import { OPENED_ROW } from './opened';
 import { refused, writeKeyedRow } from './rows';
 import type { WorldSecretPayload } from './secret';
 import { tiesInRows } from './tieRows';
@@ -55,18 +57,21 @@ async function emptyOthers(campaignId: string, worldId: string, links: OpenWorld
 /**
  * An entry a run made for its article (together.ts) that members still read
  * while they don't read the article any more, or not all of them: the article
- * changed at the very moment the entry was made. No DM decided that, so it
- * becomes one for DM roles, whichever page finds it. Where a DM opens an entry
- * of such an article, the save puts the link into the row for DM roles, so a
- * link that stands in the entry itself tells the two apart. An article for
- * some players or one that is gone leaves it there: then only an entry nobody
- * stored again counts. Silent runs therefore save with `silent`, and who
- * deletes only the article takes it from the entry first (`letGo`).
+ * changed on its own, or at the very moment the entry was made. No DM decided
+ * that, so it becomes one for DM roles, whichever page finds it. An entry a DM
+ * opened is noted (opened.ts) and stays. Who opened one before there were
+ * notes put the link to an article for DM roles into their row, so only a
+ * link that stands in the entry itself counts. Who deletes only the article
+ * takes it from the entry first (`letGo`).
  */
-export function followsArticle({ id, visibility, handle, stored }: WorldNode, visibilityOf: VisibilityOf): boolean {
-  if (visibility !== 'party' || !stored?.wikiId || !isKeyedRowId(id)) return false;
-  const readers = visibilityOf(stored.wikiId);
-  return readers === 'gm' || (readers !== 'party' && handle?.revision === 1);
+export function followsArticle({ id, visibility, stored, opened }: WorldNode, visibilityOf: VisibilityOf): boolean {
+  return visibility === 'party' && !opened && isKeyedRowId(id) && Boolean(stored?.wikiId) && visibilityOf(stored?.wikiId ?? '') !== 'party';
+}
+
+/** Notes that a DM opened an entry on its own, or that it follows its article again. Entries that are gone are forgotten. */
+async function noteOpened(campaignId: string, id: string, isOpened: boolean, keys: CampaignKeys, identity: Identity): Promise<boolean> {
+  const known = await contentVisibility(campaignId);
+  return changeCampaignRow(OPENED_ROW, campaignId, (opened) => [...opened.filter((other) => other !== id && known.has(other)), ...(isOpened ? [id] : [])], keys, identity);
 }
 
 /** Such an entry with its ties, for DM roles from now on */
@@ -87,7 +92,8 @@ const storeEntry = (campaignId: string, id: string, visibility: 'party' | 'gm', 
  * one, and the entry wins while it stands in both. Whoever takes a link out
  * of an entry writes the row first, even when it holds the link already:
  * another DM who prepared the same and is refused then finds the row changed
- * and can't take it back.
+ * and can't take it back. `anew`: the entry is stored also when it says the
+ * same, so whoever read it before is refused.
  */
 export async function storeWorldNode(
   campaignId: string,
@@ -98,6 +104,7 @@ export async function storeWorldNode(
   previous: WorldNode | null,
   keys: CampaignKeys,
   identity: Identity,
+  anew = false,
 ): Promise<void> {
   const before = previous?.links ?? null;
   // A link on its way back into the entry stays in the row until the entry holds it
@@ -107,7 +114,7 @@ export async function storeWorldNode(
   const row = leaving || isScattered(before) || !sameLinks(during, before ?? NO_LINKS) ? await writeLinks(campaignId, id, during, before, keys, identity) : null;
   try {
     if (row) await emptyOthers(campaignId, id, row, keys, identity);
-    if (!previous || !sameEntry(previous, visibility, payload, open)) await storeEntry(campaignId, id, visibility, { ...payload, ...open }, previous, keys, identity);
+    if (anew || !previous || !sameEntry(previous, visibility, payload, open)) await storeEntry(campaignId, id, visibility, { ...payload, ...open }, previous, keys, identity);
   } catch (err) {
     // Somebody else changed the entry: what it says now must not meet the links meant for ours
     if (row && refused(err)) await writeLinks(campaignId, id, before ?? NO_LINKS, row, keys, identity).catch((undoErr: unknown) => console.error('[world] Taking hidden links back failed:', undoErr));
@@ -133,7 +140,14 @@ function planSave(input: WorldNodeInput, id: string, previous: WorldNode | null,
   const mirrors = splitOfTies && (!options.rowLocked || input.ties) && hasTies(input.type) && (input.ties || input.parentId === before?.parentId);
   const parentId = mirrors ? mirrorOf(input.visibility === 'gm' ? splitOfTies.hidden : splitOfTies.open, before) : input.parentId;
   const links: NodeLinks = { parentId: parentId && parentId !== id ? parentId : null, wikiId: input.wikiId ?? null };
-  return { ties, splitOfTies, links, split: splitLinks(input.visibility, links, previous?.stored ?? null, visibilityOf) };
+  const isShown = !links.wikiId || visibilityOf(links.wikiId) === 'party';
+  const isOpening = previous?.visibility === 'gm' && input.visibility === 'party';
+  const follows = previous !== null && isKeyedRowId(id);
+  /** What is to be noted about its readers (opened.ts); null: nothing new */
+  let opened: boolean | null = null;
+  if (follows && options.readers === 'decided' && input.visibility === 'party' && (isOpening || !isShown)) opened = true;
+  else if (previous?.opened && (isOpening || input.visibility === 'gm')) opened = false;
+  return { ties, splitOfTies, links, split: splitLinks(input.visibility, links, previous?.stored ?? null, visibilityOf), opened, needsNote: follows && isOpening && !isShown };
 }
 
 /**
@@ -141,7 +155,9 @@ function planSave(input: WorldNodeInput, id: string, previous: WorldNode | null,
  * every member reads (`rowLocked`) can store it like this: that part stays as
  * it is. All ties of an entry for DM roles are theirs, so there he may.
  */
-function fitsLocked({ visibility, ties }: WorldNodeInput, { split, splitOfTies }: ReturnType<typeof planSave>, previous: WorldNode | null): boolean {
+function fitsLocked({ visibility, ties }: WorldNodeInput, { split, splitOfTies, needsNote }: ReturnType<typeof planSave>, previous: WorldNode | null): boolean {
+  // Without a note it would close again with the next run
+  if (needsNote) return false;
   if (!fitsWithoutRow(split, previous)) return false;
   if (!ties || !splitOfTies) return true;
   if (previous && previous.visibility !== visibility) return false;
@@ -167,9 +183,9 @@ export async function saveWorldNode(entered: WorldNodeInput, previous: WorldNode
     const known = await contentVisibility(input.campaignId);
     readers = (target) => known.get(target);
   }
-  if (options.silent && previous && readers && followsArticle(previous, readers)) input = { ...input, visibility: 'gm' };
+  if (options.readers === 'silent' && previous && readers && followsArticle(previous, readers)) input = { ...input, visibility: 'gm' };
   const plan = planSave(input, id, previous, readers ?? (() => undefined), options);
-  const { ties, splitOfTies, links, split } = plan;
+  const { ties, splitOfTies, links, split, opened } = plan;
   // No form knows these yet (plan 20261224_plan_world_tree.md, phase 4): what the entry holds stays
   const { image, memberOf } = previous?.payload ?? {};
   const payload = keepAiMark<WorldNodePayload>({ v: 1, title, type: input.type, summary, ...links, ...(image ? { image } : {}), ...(memberOf ? { memberOf } : {}), ...(input.ai !== undefined ? { ai: input.ai } : {}) }, previous?.payload);
@@ -178,9 +194,11 @@ export async function saveWorldNode(entered: WorldNodeInput, previous: WorldNode
     await storeEntry(input.campaignId, id, input.visibility, { ...payload, ...split.open }, previous, keys, identity);
     return id;
   }
+  // Noted before the entry opens: a run in between would close it again
+  const isNoted = opened !== null && input.visibility === 'party' && (await noteOpened(input.campaignId, id, opened, keys, identity));
   const storeNode = async () => {
     if (options.rowLocked) return void (await storeEntry(input.campaignId, id, input.visibility, { ...payload, ...split.open }, previous, keys, identity));
-    await storeWorldNode(input.campaignId, id, input.visibility, payload, split, previous, keys, identity);
+    await storeWorldNode(input.campaignId, id, input.visibility, payload, split, previous, keys, identity, isNoted);
   };
   const storeItsTies = async () => {
     if (!ties || !splitOfTies) return;
@@ -191,7 +209,15 @@ export async function saveWorldNode(entered: WorldNodeInput, previous: WorldNode
   };
   // Ties never belong to an entry their readers don't know: a new or opened one goes first, one that is hidden last
   const entryFirst = !previous || (previous.visibility === 'gm' && input.visibility === 'party');
-  for (const step of entryFirst ? [storeNode, storeItsTies] : [storeItsTies, storeNode]) await step();
+  try {
+    for (const step of entryFirst ? [storeNode, storeItsTies] : [storeItsTies, storeNode]) await step();
+  } catch (err) {
+    // A note that was set stays: another DM who opens the entry may count on it, and on one for DM roles it changes nothing
+    if (isNoted && opened === false && refused(err)) await noteOpened(input.campaignId, id, true, keys, identity).catch((undoErr: unknown) => console.error('[world] Putting a note back failed:', undoErr instanceof ContentRequestError ? undoErr.status : 'unknown'));
+    throw err;
+  }
+  // Left over on one for DM roles it changes nothing, and goes when that opens again
+  if (opened === false && input.visibility === 'gm') await noteOpened(input.campaignId, id, false, keys, identity).catch((err: unknown) => console.error('[world] Clearing a note failed:', err instanceof ContentRequestError ? err.status : 'unknown'));
   return id;
 }
 

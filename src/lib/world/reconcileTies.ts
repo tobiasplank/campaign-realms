@@ -104,7 +104,7 @@ async function runOnce(campaignId: string, keys: CampaignKeys, identity: Identit
     const { node, ...input } = entry;
     if (node && fresh.get(node.id) !== node.visibility) continue;
     try {
-      if (node && misnamed(entry)) await saveWorldNode({ ...inputOf(campaignId, node), ties: node.ties }, node, keys, identity, { silent: true, visibilityOf, isHiddenRank: (rank) => ![...entry.split.open.ranks, ...(entry.split.hidden.shownRanks ?? [])].includes(rank) });
+      if (node && misnamed(entry)) await saveWorldNode({ ...inputOf(campaignId, node), ties: node.ties }, node, keys, identity, { readers: 'silent', visibilityOf, isHiddenRank: (rank) => ![...entry.split.open.ranks, ...(entry.split.hidden.shownRanks ?? [])].includes(rank) });
       else await storeTies({ campaignId, ...input }, keys, identity);
       run.stored++;
     } catch (err) {

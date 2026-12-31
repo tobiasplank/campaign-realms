@@ -91,7 +91,7 @@ async function storeArticleEntry({ campaignId, article, before, node, graph, par
     if (opened && previous && !standsTheSame(opened, previous)) throw new ChangedMeanwhileError();
     const { title, type, summary, visibility } = previous ? wordsAfter(previous, before && wordsOfArticle(before), now) : { ...now, title: now.title.slice(0, WORLD_LIMITS.title), summary: now.summary.slice(0, WORLD_LIMITS.summary), visibility: now.readers };
     if (!isWorldType(type)) throw new Error('invalid');
-    return saveWorldNode({ campaignId, title, type, summary, visibility, parentId, ties, wikiId: article.id, ...(id ? { id } : {}) }, previous, keys, identity);
+    return saveWorldNode({ campaignId, title, type, summary, visibility, parentId, ties, wikiId: article.id, ...(id ? { id } : {}) }, previous, keys, identity, { readers: 'silent' });
   };
   const id = node?.id ?? (await entryIdOf(campaignId, article.id, dm.key, graph.byId));
   try {
@@ -117,7 +117,7 @@ const asRead = async (campaignId: string, node: WorldNode, keys: CampaignKeys, i
 const changeEntry = (campaignId: string, node: WorldNode, change: (now: WorldNode) => Partial<WorldNodeInput>, keys: CampaignKeys, identity: Identity): Promise<string> =>
   ownWrite(async () => {
     const now = await asRead(campaignId, node, keys, identity);
-    return saveWorldNode({ ...inputOf(campaignId, now), ...change(now) }, now, keys, identity);
+    return saveWorldNode({ ...inputOf(campaignId, now), ...change(now) }, now, keys, identity, { readers: 'silent' });
   });
 
 /** Both are the same: the entry gets the article */

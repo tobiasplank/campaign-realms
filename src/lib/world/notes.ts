@@ -5,8 +5,8 @@
  * own: players never learn that something was kept apart or left out, and
  * releases that don't know the shape skip the row.
  */
-import { keyedRowId } from '../crypto/rowId';
 import { isObject, UUID } from '../validate';
+import type { CampaignRow } from './campaignRow';
 
 /** Hints a DM can put away: an entry without a place or organization, an article whose name an entry has, one that has no entry on purpose, one that names several things for one line of its entry */
 export const HINT_KINDS = ['place', 'group', 'name', 'left', 'choice'] as const;
@@ -73,17 +73,15 @@ export function notesPayload(notes: WorldNotes): WorldNotesPayload {
   return { v: 1, wiki };
 }
 
-export const notesIn = ({ wiki }: WorldNotesPayload): WorldNotes => ({ ...NO_NOTES, ...wiki });
+const notesIn = ({ wiki }: WorldNotesPayload): WorldNotes => ({ ...NO_NOTES, ...wiki });
 
 /** Several rows, made at the same moment with different versions of the DM key */
-export const mergeNotes = (rows: readonly WorldNotes[]): WorldNotes => ({
+const mergeNotes = (rows: readonly WorldNotes[]): WorldNotes => ({
   apart: [...new Set(rows.flatMap((row) => row.apart))],
   left: [...new Set(rows.flatMap((row) => row.left))],
   taken: [...new Set(rows.flatMap((row) => row.taken))],
   quiet: [...new Set(rows.flatMap((row) => row.quiet))],
 });
-
-export const sameNotes = (a: WorldNotes, b: WorldNotes): boolean => JSON.stringify(notesPayload(a)) === JSON.stringify(notesPayload(b));
 
 /** What is said about articles and entries that are gone is forgotten. Quiet hints name either. */
 export function pruneNotes(notes: WorldNotes, isArticle: (id: string) => boolean, isEntry: (id: string) => boolean): WorldNotes {
@@ -95,5 +93,9 @@ export function pruneNotes(notes: WorldNotes, isArticle: (id: string) => boolean
   };
 }
 
-/** Id of a new row (rowId.ts) */
-export const notesRowId = (campaignId: string, dmKey: Uint8Array): Promise<string> => keyedRowId('world-notes', campaignId, campaignId, dmKey);
+export const NOTES_ROW: CampaignRow<WorldNotes> = {
+  use: 'world-notes',
+  read: (payload) => ('wiki' in payload ? notesIn(payload) : null),
+  merge: mergeNotes,
+  payload: notesPayload,
+};
