@@ -36,7 +36,7 @@ export default function FormPage({ title, about, cancel, save, busy, error, onCa
         onSubmit();
       }}
     >
-      <FormHead ref={top} title={title} about={about} cancel={cancel} busy={busy} onCancel={onCancel} />
+      <FormHead ref={top} title={title} about={about} cancel={cancel} save={save} busy={busy} onCancel={onCancel} />
       <div className="max-w-3xl space-y-6">
         {children}
         {error && <Alert tone="danger">{error}</Alert>}

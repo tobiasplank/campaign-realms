@@ -10,6 +10,7 @@ import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
 import ChoiceRows from '../base/ChoiceRows';
+import FormTop from '../base/FormTop';
 import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import Tabs, { tabPanelProps } from '../base/Tabs';
@@ -24,6 +25,7 @@ import AudiencePicker from '../codex/AudiencePicker';
 import WorldPicker from '../world/WorldPicker';
 import MentionField from '../mentions/MentionField';
 import { useSecretPassages } from '../mentions/SecretPassages';
+import { rewardShort } from './QuestBoards';
 import RewardFields, { rewardState, toReward, type RewardState } from './RewardFields';
 import PaperFields, { DIRECT, type PaperValue } from './PaperFields';
 import { later } from '../base/Later';
@@ -43,7 +45,7 @@ import '../../styles/campaign.css';
 import '../../styles/quests.css';
 import type { Identity } from '../../lib/crypto/identity';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
-import { clampDate, type CalendarPayload, type GameDate } from '../../lib/calendar';
+import { clampDate, formatGameDay, type CalendarPayload, type GameDate } from '../../lib/calendar';
 import { stageName } from '../../lib/items/conditions';
 import { parseWorldRef, worldRef, type WorldGraph } from '../../lib/world';
 import {
@@ -313,10 +315,9 @@ export default function QuestEditor(props: QuestEditorProps) {
   return (
     <>
     <form ref={form} className="max-w-5xl space-y-6" onSubmit={submit} noValidate data-own-head>
+      {/* A quest being written is only kept up here; releasing it stays at the end of the last step */}
+      <FormTop cancel={f.cancel} onCancel={props.onCancel} save={drafted ? f.saveDraft : f.save} onSave={drafted ? () => save('draft') : undefined} busy={props.busy} />
       <header className="realm-on-picture space-y-1">
-        <Button type="button" variant="ghost" size="sm" icon="arrow-left" className="-ml-2" onClick={props.onCancel} disabled={props.busy}>
-          {f.cancel}
-        </Button>
         <h1 className="realm-module-header__title">{quest ? f.editTitle : f.createTitle}</h1>
         <p className="text-fg-secondary">
           {formatMessage(f.stepOf, { step: index + 1, total: STEPS.length })}
@@ -490,10 +491,14 @@ export default function QuestEditor(props: QuestEditorProps) {
             kicker: [categoryOfOne(props.categoryName(category), t), originLabel].filter(Boolean).join(' · '),
             title: title.trim() || f.title,
             body: summary.trim(),
-            footLeft: kind === 'single' ? t.boards.forSingle : t.boards.forParty,
+            state: questEnding(status) ?? 'open',
+            badge: status === 'draft' ? { label: t.boards.draft } : null,
+            footLeft: deadline && props.calendar ? formatMessage(t.boards.until, { date: formatGameDay(props.calendar, deadline, dictionary.calendar.formats) }) : kind === 'single' ? t.boards.forSingle : t.boards.forParty,
+            footRight: rewardShort(toReward(rewardInput), { book: context.book, dictionary, lang: props.lang }),
             progress: shownGoals.length > 0 ? { done: shownGoals.filter((objective) => objective.state === 'done').length, total: shownGoals.length } : null,
             sign: originLabel || null,
           }}
+          veiled={visibility === 'selected' && veilOn}
         />
         <Section title={t.notes} hint={f.notesHint}>
           <TextField label={t.notes} value={notes} onChange={setNotes} rows={4} maxLength={QUEST_LIMITS.notes} hideLabel />

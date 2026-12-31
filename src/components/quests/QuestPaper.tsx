@@ -1,8 +1,9 @@
 /**
  * One quest as a paper on a board or on the quest bag (plan
  * 20261219_plan_ui_feedback_round, F3.2): charter, notice, wanted poster,
- * letter or note, ended ones with their mark (`PaperMark`), someone else's
- * as a sealed letter or a sealed roll. Styles in `src/styles/quests.css` and
+ * letter or note, ended ones with their mark stamped over them (`PaperMark`,
+ * the sheet keeps its size and its seal), someone else's as a sealed letter
+ * or a sealed roll that says nothing of what is inside. Styles in `src/styles/quests.css` and
  * `paper.css`; every size is in em, so boards scale them.
  */
 import { useEffect, useState } from 'react';
@@ -33,8 +34,10 @@ export interface PaperContent {
   sign?: string | null;
   /** Color of the seal of a letter or charter, null for none; missing: the usual one */
   wax?: WaxColor | null;
-  /** Sealed letters: words on the envelope itself instead of a line below it */
+  /** Sealed letters: words on the envelope itself */
   written?: string;
+  /** Sealed, for DM roles only: the title of their quest, shown under the pointer and on focus */
+  inside?: string;
 }
 
 export interface PaperLabels {
@@ -42,7 +45,6 @@ export interface PaperLabels {
   wantedSub: string;
   /** Word on the mark of each ending */
   endings: Record<QuestEnding, string>;
-  sealedText: string;
 }
 
 /** A stable number from an id: rotations, torn edges and offsets */
@@ -129,7 +131,8 @@ function Progress({ progress }: { progress: PaperContent['progress'] }) {
 export const paperTag = ({ badge, forLabel, footLeft, state }: PaperContent): string | null => badge?.label ?? forLabel ?? (state === 'open' ? footLeft : null) ?? null;
 
 function Foot({ content: { footRight, ...content } }: { content: PaperContent }) {
-  const footLeft = paperTag(content) === content.footLeft ? undefined : content.footLeft;
+  // An ended quest keeps the foot it had, so its sheet stays the same size
+  const footLeft = paperTag({ ...content, state: 'open' }) === content.footLeft ? undefined : content.footLeft;
   if (!footLeft && !footRight) return null;
   return (
     <div className="realm-qp__foot">
@@ -162,7 +165,6 @@ function Sheet({ content, labels }: { content: PaperContent; labels: PaperLabels
             </span>
           </div>
         )}
-        {!content.written && <p className="realm-qp__body">{content.body || labels.sealedText}</p>}
       </div>
     );
   }
@@ -177,7 +179,7 @@ function Sheet({ content, labels }: { content: PaperContent; labels: PaperLabels
           <WantedPortrait image={content.image} />
           <div className="realm-qp__title">{content.title}</div>
           {content.body && <p className="realm-qp__body">{content.body}</p>}
-          {content.footRight && !ending && (
+          {content.footRight && (
             <div className="realm-qp__foot">
               <b>{content.footRight}</b>
             </div>
@@ -202,19 +204,18 @@ function Sheet({ content, labels }: { content: PaperContent; labels: PaperLabels
           <div className="realm-qp__title">{content.title}</div>
           <PaperImage image={content.image} />
           {content.body && <p className="realm-qp__body">{content.body}</p>}
-          {!ending && <Progress progress={content.progress} />}
-          {!ending && <Foot content={content} />}
+          <Progress progress={content.progress} />
+          <Foot content={content} />
         </>
       )}
       </PaperInk>
       {/* On the edge of the sheet, so not inside the writing */}
-      {(paper === 'letter' || paper === 'charter') && !ending && content.wax !== null && (
+      {(paper === 'letter' || paper === 'charter') && content.wax !== null && (
         <span className="realm-qp__seal">
           <WaxSeal color={content.wax ?? (paper === 'letter' ? 'blue' : undefined)} />
         </span>
       )}
       {ending && <PaperMark ending={ending} label={labels.endings[ending]} />}
-      <i className="realm-mark-old" aria-hidden="true" />
     </div>
   );
 }
@@ -250,10 +251,11 @@ export default function QuestPaperView({ id, content, labels, lying = false, lab
   const style = { '--qp-r': `${rotation}deg`, '--qp-y': `${offset * 0.6}em` } as React.CSSProperties;
   const inner = (
     <>
-      <span className="realm-qp__nail" aria-hidden="true" />
+      {content.state !== 'sealed' && <span className="realm-qp__nail" aria-hidden="true" />}
       <Sheet content={content} labels={labels} />
       {ending === 'failed' && <PaperTear />}
       {tag && <span className="realm-qp__tag">{tag}</span>}
+      {content.inside && <span className="realm-qp__tag realm-qp__inside">{content.inside}</span>}
     </>
   );
   if (!onOpen) {

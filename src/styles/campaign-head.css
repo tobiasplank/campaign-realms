@@ -35,6 +35,13 @@ html:has(> .realm-workspace) {
   --realm-bar-room-top: 6.75rem;
 }
 
+/* The way out and "Save" above a long form (campaign.css), where they stick */
+@media (min-height: 30rem) {
+  .realm-workspace:has(.realm-form-top) {
+    --realm-bar-room-top: 3.25rem;
+  }
+}
+
 .realm-workspace:has(:is(.realm-module-new, .realm-setup-save, .realm-shop-bar, .realm-turn-bar, .realm-turn-foot, .realm-target-go[data-ready], .realm-collection__bar, .realm-table-next)) {
   --realm-bar-room: 5rem;
 }

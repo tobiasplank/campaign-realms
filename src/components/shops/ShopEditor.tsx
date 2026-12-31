@@ -16,6 +16,7 @@ import ChoiceRows from '../base/ChoiceRows';
 import { later } from '../base/Later';
 import NumberField from '../base/NumberField';
 import PictureRow from '../base/PictureRow';
+import FormTop from '../base/FormTop';
 import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import Tabs, { tabPanelProps } from '../base/Tabs';
@@ -266,7 +267,8 @@ export default function ShopEditor(props: ShopEditorProps) {
   const hasRepairs = repairs.length > 0;
   return (
     <>
-      <form ref={form} className="max-w-3xl space-y-6" onSubmit={submit} noValidate>
+      <form ref={form} className="max-w-3xl space-y-6" onSubmit={submit} noValidate data-own-head>
+        <FormTop cancel={f.cancel} onCancel={props.onCancel} save={f.save} busy={props.busy} />
         <ShopHead title={shop ? f.editTitle : f.createTitle} line={name.trim() || undefined} />
         <Tabs tabs={TABS.map((id) => ({ id, label: f.tabs[id] }))} value={tab} onChange={setTab} label={f.tabs.label} idPrefix="shop-form" className="realm-tabs--fill" />
         {error && <Alert tone="danger">{error}</Alert>}

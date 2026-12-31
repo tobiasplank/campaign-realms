@@ -44,7 +44,7 @@ export function SmallDocument({ id, outside, inside, excerpt, isNew, dictionary,
   const b = dictionary.quests.boards;
   const { kind, seal } = outside;
   const badge = isNew ? { label: t.isNew, tone: 'new' as const } : null;
-  const labels: PaperLabels = { wanted: b.wanted, wantedSub: b.wantedSub, endings: dictionary.quests.statuses, sealedText: t.kinds[kind] };
+  const labels: PaperLabels = { wanted: b.wanted, wantedSub: b.wantedSub, endings: dictionary.quests.statuses };
   const paper = asQuestPaper(kind);
   if (!inside) {
     // Never its title: that stands inside

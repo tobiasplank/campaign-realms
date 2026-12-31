@@ -215,27 +215,20 @@
 .realm-pbtn--note:disabled::after { opacity: 0.35; }
 
 /* The mark waits for the opening, then comes down once */
-[data-mark='wait'] :is(.realm-mark__stamp, .realm-mark__note, .realm-mark-cross, .realm-mark-tear, .realm-mark-old) { opacity: 0; }
-[data-mark='wait'] .realm-ink { opacity: 1; }
-[data-mark='play']:is([data-end='completed'], [data-end='failed'], [data-end='void']) .realm-paper__body { animation: realm-mark-press 0.5s backwards; }
+[data-mark='wait'] :is(.realm-mark__stamp, .realm-mark__note, .realm-mark-cross, .realm-mark-tear) { opacity: 0; }
+[data-mark='play']:is([data-end='completed'], [data-end='failed']) .realm-paper__body { animation: realm-mark-press 0.5s backwards; }
 [data-mark='play'] :is(.realm-mark--completed, .realm-mark--failed) .realm-mark__stamp { animation: realm-mark-stamp 0.34s cubic-bezier(0.6, 0, 0.9, 0.6) backwards; }
-[data-mark='play'] .realm-mark--void .realm-mark__stamp { animation: realm-mark-crook 0.5s backwards; }
 [data-mark='play'] .realm-mark--abandoned .realm-mark__stamp { animation: realm-mark-write 0.2s 0.4s backwards; }
-[data-mark='play'] .realm-mark--expired .realm-mark__stamp { animation: realm-paper-fade 0.3s 0.3s backwards; }
 [data-mark='play'] .realm-mark__note { animation: realm-paper-fade 0.2s 0.4s backwards; }
 [data-mark='play'] .realm-mark-tear { animation: realm-mark-tear 0.3s ease-in 0.3s backwards; }
 [data-mark='play'] .realm-mark-cross__a { animation: realm-mark-stroke-a 0.2s ease-in backwards; }
 [data-mark='play'] .realm-mark-cross__b { animation: realm-mark-stroke-b 0.2s ease-in 0.22s backwards; }
-[data-mark='play'][data-end='expired'] .realm-ink { animation: realm-mark-ink 0.6s backwards; }
-[data-mark='play'][data-end='expired'] .realm-mark-old { animation: realm-paper-fade 0.6s backwards; }
 @keyframes realm-mark-press { 0%, 60% { transform: none; } 70% { transform: translateY(3px) scale(0.988); } 100% { transform: none; } }
 @keyframes realm-mark-stamp { 0% { opacity: 0; transform: scale(2.6) rotate(6deg); } 35% { opacity: 0.7; } }
-@keyframes realm-mark-crook { 0% { opacity: 0; transform: scale(2.4) rotate(-3deg); } 30% { opacity: 0.7; } 62% { opacity: 1; transform: rotate(1deg); } 100% { transform: rotate(9deg) translateX(0.4em); } }
 @keyframes realm-mark-tear { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
 @keyframes realm-mark-stroke-a { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 @keyframes realm-mark-stroke-b { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
 @keyframes realm-mark-write { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% -5%); } }
-@keyframes realm-mark-ink { from { opacity: 1; } }
 
 /* ---------- What the app says about a paper stands below it; both scroll as one ---------- */
 .realm-paper-dialog--below { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 4rem 0.625rem 1.5rem; overflow: hidden auto; overscroll-behavior: contain; }

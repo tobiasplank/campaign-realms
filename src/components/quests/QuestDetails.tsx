@@ -36,7 +36,6 @@ import {
   QUEST_LIMITS,
   deadlinePassed,
   hasReward,
-  keepsVeil,
   questEnding,
   shownStatus,
   type QuestEnding,
@@ -145,7 +144,7 @@ export default function QuestDetails(props: DetailsProps) {
                   : quest.visibility === 'selected' && audience
                     ? formatMessage(t.visibleTo, { names: audience })
                     : t.visibleDm}
-              {released && payload.veil && keepsVeil(payload.status) ? ` ${t.veiledForOthers}` : ''}
+              {released && quest.veilRow ? ` ${t.veiledForOthers}` : ''}
             </p>
           )}
         </div>
@@ -163,7 +162,7 @@ export default function QuestDetails(props: DetailsProps) {
             calendar={props.calendar}
             dictionary={dictionary}
             busy={props.busy}
-            onExpire={(sentence) => props.onEnd('expired', sentence)}
+            onFail={(sentence) => props.onEnd('failed', sentence)}
             onExtend={props.onExtend}
             onIgnore={props.onIgnoreDeadline}
           />
