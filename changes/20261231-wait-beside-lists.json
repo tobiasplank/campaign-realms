@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "encounters": "patch" },
+  "summary": "Whoever is choosing from a list is not interrupted by a new level, a reaction or a reload of the sheet"
+}
