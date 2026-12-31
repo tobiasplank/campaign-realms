@@ -405,6 +405,7 @@ export const texts: typeof english = {
       before: "Vorher",
       after: "Neu",
       there: "Dort aktuell",
+      likeNew: "Wie „Neu“, nur die Formatierung ist anders.",
       states: { apply: "Wird übernommen", same: "Schon gleich", conflict: "Dort geändert", blocked: "Braucht Inhalte, die dieser Kampagne fehlen" },
       /** A list of "Only for" that can't go, because nothing else would be left */
       staysClosed: "Bleibt, sonst passt es dort allen",

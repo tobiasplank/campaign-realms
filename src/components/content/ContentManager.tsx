@@ -23,6 +23,7 @@ import { formatMessage } from '../../lib/ui/format';
 import '../../styles/library.css';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
+import { entryOf } from '../../lib/campaignContent/entryAddress';
 import { LibraryError, loadCampaignLibrary, updateRulesetManifest, type CampaignLibrary } from '../../lib/campaignContent/library';
 import { resolveCampaignContent, type SrdIndexEntry } from '../../lib/campaignContent/resolve';
 import type { RulesetManifest } from '../../lib/campaignContent/payload';
@@ -53,7 +54,9 @@ function Manager({ lang, campaignId, publicId, srd, identity }: Omit<ContentMana
   const dictionary = getTranslations(lang);
   const t = dictionary.contentManager;
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
-  const [tab, setTab] = useState<Tab>('library');
+  /** The entry a link asks for, open until another tab is chosen; a note stands in its own tab */
+  const [wanted, setWanted] = useState(() => entryOf(window.location.search));
+  const [chosenTab, setTab] = useState<Tab | null>(null);
   const [creating, setCreating] = useState(false);
 
   const load = useCallback(async (quiet = false) => {
@@ -118,12 +121,16 @@ function Manager({ lang, campaignId, publicId, srd, identity }: Omit<ContentMana
   };
   const workspace: ContentWorkspace = { ...state.workspace, library, setLibrary, changeManifest };
 
+  const tab = chosenTab ?? (library.notes.some((note) => note.id === wanted) ? 'notes' : 'library');
   const tabs = (
     <Tabs<Tab>
       idPrefix="content"
       label={t.tabsLabel}
       value={tab}
-      onChange={setTab}
+      onChange={(next) => {
+        setTab(next);
+        setWanted(null);
+      }}
       tabs={[
         { id: 'library', label: t.tabs.library },
         { id: 'notes', label: t.tabs.notes },
@@ -139,12 +146,12 @@ function Manager({ lang, campaignId, publicId, srd, identity }: Omit<ContentMana
       {resolved.missingOverrides.length > 0 && <Alert tone="info">{formatMessage(t.missingOverrides, { count: resolved.missingOverrides.length })}</Alert>}
 
       {tab === 'library' ? (
-        <LibraryTab workspace={workspace} entries={resolved.entries} tabs={tabs} onCreate={() => setCreating(true)} />
+        <LibraryTab workspace={workspace} wanted={wanted} entries={resolved.entries} tabs={tabs} onCreate={() => setCreating(true)} />
       ) : (
         <div className="realm-library-page">
           {tabs}
           <div {...tabPanelProps('content', tab, true)} className="realm-library-page__panel">
-            {tab === 'notes' ? <NotesTab workspace={workspace} /> : <RemovedTab workspace={workspace} removed={resolved.removed} />}
+            {tab === 'notes' ? <NotesTab workspace={workspace} wanted={wanted} /> : <RemovedTab workspace={workspace} removed={resolved.removed} />}
           </div>
         </div>
       )}

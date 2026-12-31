@@ -4,7 +4,7 @@
  * Texts are stored in the user's language; other languages of a note are
  * kept when it is edited.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ChoiceRows from '../base/ChoiceRows';
@@ -38,7 +38,7 @@ interface Draft {
 const MAX_TITLE = 200;
 const MAX_BODY = 100_000;
 
-export default function NotesTab({ workspace }: { workspace: ContentWorkspace }) {
+export default function NotesTab({ workspace, wanted }: { workspace: ContentWorkspace; /** The note a link asks for */ wanted: string | null }) {
   const { dictionary, locale, library } = workspace;
   const t = dictionary.contentManager.notes;
   const shared = dictionary.contentManager;
@@ -48,6 +48,12 @@ export default function NotesTab({ workspace }: { workspace: ContentWorkspace })
   const [titleError, setTitleError] = useState(false);
   const dates = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }), [locale]);
   const notes = useMemo(() => [...library.notes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [library.notes]);
+  // Once: the page starts at the note, afterwards it stays where the reader is
+  const asked = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    asked.current?.scrollIntoView({ block: 'start' });
+    asked.current?.focus({ preventScroll: true });
+  }, []);
   const text = (value: NotePayload['name']) => localize(value, locale, ['en']);
 
   const edit = (note: OpenNote | null) => {
@@ -182,7 +188,7 @@ export default function NotesTab({ workspace }: { workspace: ContentWorkspace })
         {notes.map((note) => (
           <li key={note.id} className="realm-surface space-y-2 px-4 py-3">
             <div>
-              <h2 className="font-serif text-xl font-medium">{text(note.payload.name)}</h2>
+              <h2 className="scroll-mt-28 font-serif text-xl font-medium" {...(note.id === wanted ? { ref: asked, tabIndex: -1 } : {})}>{text(note.payload.name)}</h2>
               <p className="text-2xs text-fg-secondary">{formatMessage(t.line, { readers: shared.visibility[note.visibility], date: dates.format(new Date(note.updatedAt)) })}</p>
             </div>
             {text(note.payload.body) && <RulesText text={text(note.payload.body)} />}

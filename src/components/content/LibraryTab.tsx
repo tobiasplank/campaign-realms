@@ -42,10 +42,12 @@ interface LibraryTabProps {
   entries: ResolvedEntry[];
   /** The tabs of the page, which stand above the groups */
   tabs: ReactNode;
+  /** The own content a link asks for: open from the start */
+  wanted: string | null;
   onCreate: () => void;
 }
 
-export default function LibraryTab({ workspace, entries, tabs, onCreate }: LibraryTabProps) {
+export default function LibraryTab({ workspace, entries, tabs, wanted, onCreate }: LibraryTabProps) {
   const { dictionary, locale, library } = workspace;
   const t = dictionary.contentManager;
   const rules = dictionary.rules;
@@ -55,7 +57,7 @@ export default function LibraryTab({ workspace, entries, tabs, onCreate }: Libra
   const [kind, setKind] = useState<KindFilter>('all');
   const [source, setSource] = useState<SourceFilter>('all');
   const [limit, setLimit] = useState(LIBRARY_PAGE);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(() => entries.find((entry) => entry.contentId !== undefined && entry.contentId === wanted)?.key ?? null);
   const [filtering, setFiltering] = useState(false);
   const targets = useUnlockTargets(workspace.campaignId, workspace.keys, workspace.identity, locale, dictionary.characters.card.unnamed);
 
