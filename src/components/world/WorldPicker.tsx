@@ -164,12 +164,12 @@ export default function WorldPicker({ label, ...props }: WorldPickerProps) {
   };
 
   return (
-    <div className="space-y-1.5">
+    <div className="min-w-0 space-y-1.5">
       <span className="realm-field-label">{label}</span>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="realm-input realm-input--field flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
           <Icon name={props.kind === 'person' ? 'user' : 'map-pin'} className="text-fg-muted" />
-          {props.value ? <WorldBreadcrumb graph={graph} id={props.value} labels={labels} className="truncate" /> : <span className="text-fg-muted">{props.kind === 'person' ? labels.nonePerson : labels.none}</span>}
+          {props.value ? <WorldBreadcrumb graph={graph} id={props.value} labels={labels} className="w-0 flex-1 truncate" /> : <span className="text-fg-muted">{props.kind === 'person' ? labels.nonePerson : labels.none}</span>}
         </button>
         {props.value && (
           <Button size="sm" variant="ghost" icon="close" onClick={() => choose(null)}>

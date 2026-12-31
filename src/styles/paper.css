@@ -118,6 +118,10 @@
   --color-warning: #8a5a00;
   --color-warning-surface: rgba(138, 90, 0, 0.1);
   --color-warning-line: rgba(138, 90, 0, 0.5);
+  /* Menus that open upon it are paper too: they inherit its ink */
+  --realm-bg-raised: #f3e7c8;
+  --realm-raised-edge: rgb(74 53 25 / 0.75);
+  --realm-danger: #7d141b;
   --realm-border-control: rgba(74, 53, 25, 0.75);
   --realm-dropdown-bg: transparent;
   position: relative;
@@ -160,7 +164,7 @@
 .realm-paper__head :is(h2, .realm-paper__kicker) { padding-inline: 2.6rem; }
 [data-paper='letter'] .realm-paper__head, [data-paper='note'] .realm-paper__head { text-align: left; }
 [data-paper='letter'] .realm-paper__head h2, [data-paper='note'] .realm-paper__head h2 { padding-left: 0; }
-.realm-paper__head h2 { margin: 0.1em 0 0.45em; font: 400 1.65rem/1.15 'IM Fell English SC', Georgia, serif; color: #3a220c; overflow-wrap: anywhere; hyphens: auto; }
+.realm-paper__head h2 { margin: 0.1em 0 0.45em; font: 400 1.65rem/1.15 'IM Fell English SC', Georgia, serif; color: #3a220c; overflow-wrap: anywhere; hyphens: auto; hyphenate-limit-chars: 10 4 4; }
 [data-paper='charter'] .realm-paper__head h2 { font-family: 'Pirata One', serif; font-size: 2.3rem; color: #4a1a10; }
 [data-paper='wanted'] .realm-paper__head h2 { font-size: 1.5rem; margin: 0.2em 0 0.3em; padding-inline: 0; }
 [data-paper='letter'] .realm-paper__head h2 { font-family: 'Homemade Apple', cursive; font-size: 1.25rem; line-height: 1.6; }
@@ -200,7 +204,7 @@
 .realm-paper__acts > div:has(> .realm-paper__round) { display: contents; }
 .realm-paper__acts .realm-paper__round { margin-left: auto; }
 [data-paper='wanted'] .realm-paper__acts .realm-paper__round { margin-left: 0; }
-.realm-paper__acts .realm-action-menu { position: static; order: 9; flex: 1 0 100%; padding: 0.35rem; border-radius: 0.2rem; border-color: rgba(74, 53, 25, 0.55); background: rgba(255, 250, 235, 0.4); box-shadow: none; }
+.realm-paper__acts .realm-action-menu { position: static; order: 9; flex: 1 0 100%; padding: 0.35rem; }
 .realm-paper__acts .realm-action-menu__item { min-height: 2.75rem; border-radius: 0.2rem; font-family: var(--font-serif); color: #3a220c; }
 .realm-paper__acts .realm-action-menu__item:is(:hover, :focus-visible) { background: rgba(255, 250, 235, 0.85); color: #2b1d0e; }
 .realm-paper__acts .realm-action-menu__item:focus-visible { outline: 2px solid #6e2a10; outline-offset: -2px; }

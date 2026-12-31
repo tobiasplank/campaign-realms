@@ -10,6 +10,9 @@
   --realm-danger: #8e1b1b;
   --realm-lamp: #6e4608;
   --realm-ground: #ecdcb6;
+  /* Menus that open upon it are paper too: they inherit its ink */
+  --realm-bg-raised: #f3e7c8;
+  --realm-raised-edge: rgb(74 53 25 / 0.75);
   --realm-text-primary: var(--realm-ink);
   --realm-text-secondary: var(--realm-ink-soft);
   --realm-text-muted: var(--realm-ink-soft);
