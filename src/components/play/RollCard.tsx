@@ -48,6 +48,19 @@ export default function RollCard({ dictionary }: { dictionary: TranslationDictio
   useEffect(() => {
     if (shown.length > 0) placeToasts();
   }, [shown]);
+  // The page's end scrolls free above it, however high it is (campaign-head.css, global.css)
+  const visible = shown.length > 0;
+  useEffect(() => {
+    const element = card.current;
+    if (!visible || !element) return;
+    const root = document.documentElement.style;
+    const size = new ResizeObserver(() => root.setProperty('--realm-roll-card-height', `${element.offsetHeight}px`));
+    size.observe(element);
+    return () => {
+      size.disconnect();
+      root.removeProperty('--realm-roll-card-height');
+    };
+  }, [visible]);
   useEffect(() => {
     if (shown.length === 0) return;
     const onKey = (event: KeyboardEvent) => {

@@ -45,7 +45,8 @@ html:has(> .realm-workspace) {
 
 /* The card of a roll lies over the page's end while it shows: the last lines scroll free above it */
 .realm-workspace:has(.realm-roll-card) {
-  --realm-end-room: 13rem;
+  /* The card says how high it is (RollCard.tsx) */
+  --realm-end-room: calc(var(--realm-roll-card-height, 11.5rem) + 1.5rem);
 }
 
 /* Upon a painting the page begins at the top of the window, the header only shades it.
