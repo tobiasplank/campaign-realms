@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "patch" },
+  "summary": "Let the header of assistants outside a campaign run out softly instead of ending in a hard line while the page scrolls"
+}
