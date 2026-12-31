@@ -13,7 +13,7 @@ import WorldLine from '../dashboard/WorldLine';
 import { campaignWelcomePath } from '../../../lib/campaign/invites';
 import { characterEditPath, characterPath, NEW_CHARACTER_PATH, PREMADE_CHARACTERS_PATH } from '../../../lib/characters/paths';
 import type { Locale } from '../../../i18n';
-import type { ImageCrop } from '../../../lib/images/crop';
+import type { CampaignCrops } from '../../../lib/images/campaignCrops';
 import '../../../styles/dashboard.css';
 const { t } = Astro.locals;
 
@@ -22,7 +22,8 @@ interface Props {
   description: string | null;
   /** Proxied image URL, null without an image */
   imageUrl: string | null;
-  crop?: ImageCrop;
+  /** The parts of the image chosen in the settings */
+  crops?: CampaignCrops;
   /** Painted banner shown while the campaign has no image (`campaignBanner`) */
   fallback?: BannerPreset | null;
   isDm: boolean;
@@ -47,7 +48,7 @@ interface Props {
   guest?: boolean;
 }
 
-const { title, description, imageUrl, crop, fallback, isDm, canInvite, campaignId, userId, runningSession, locale, fightHref, encountersHref, fights = false, own, characterIds = [], guest = false } = Astro.props;
+const { title, description, imageUrl, crops, fallback, isDm, canInvite, campaignId, userId, runningSession, locale, fightHref, encountersHref, fights = false, own, characterIds = [], guest = false } = Astro.props;
 const b = (key: string) => t(`campaignDashboard.banner.${key}`);
 const idle = t('campaignSessions.noSession');
 const main =
@@ -61,11 +62,9 @@ const note = guest ? b('guest') : own?.kind === 'none' ? b('newcomer') : own?.ki
 const preset = bannerPresetOf(imageUrl);
 const painting = preset ?? fallback ?? 'banner-forest';
 const dialogId = 'campaign-about';
-/** The part of the cover chosen in the settings stays in the middle */
-const at = crop && { x: Math.round((crop.x + crop.width / 2) * 100), y: Math.round((crop.y + crop.height / 2) * 100) };
 ---
 
-<HeadPicture id={painting} night={imageUrl ? undefined : NIGHT_ART[painting]} own={imageUrl && !preset ? { src: imageUrl } : null} at={at} tall />
+<HeadPicture id={painting} night={imageUrl ? undefined : NIGHT_ART[painting]} own={imageUrl && !preset ? { src: imageUrl } : null} crops={imageUrl ? crops : undefined} tall />
 <header class="realm-overview__head realm-on-picture">
   <h1 class="realm-overview__title">{title}</h1>
   <SessionControl

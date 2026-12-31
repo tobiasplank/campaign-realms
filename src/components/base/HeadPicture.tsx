@@ -11,6 +11,8 @@
  * upon this one (campaign-head.css). A slot without a painting draws nothing.
  */
 import { artFor, artPhoneSrcSet, artSrcSet, artUrl, type ArtId } from '../../lib/art';
+import { headCut, type CampaignCrops } from '../../lib/images/campaignCrops';
+import type { ImageCrop } from '../../lib/images/crop';
 import '../../styles/head-picture.css';
 
 interface Props {
@@ -21,6 +23,8 @@ interface Props {
   own?: { src: string } | null;
   /** The point the picture stays centred on, in percent */
   at?: { x: number; y: number };
+  /** The parts chosen for this head; they win over `at` */
+  crops?: CampaignCrops;
   /** Pages that begin with the painting (dashboards); other pages show a lower strip */
   tall?: boolean;
 }
@@ -31,14 +35,21 @@ const SIZES = { tall: '(max-width: 799.98px) max(100vw, 1004px), max(100vw, 1214
 /** Phones pack three dots into a pixel; under the veil two thirds of them look the same at half the bytes */
 const PHONE_SIZES = { tall: 'max(68vw, 292px)', low: '68vw' };
 
+/** A part drawn larger than the whole picture needs more pixels; sizes of the tall head */
+const zoomOf = (part: ImageCrop | undefined) => (part ? Math.min(3, 1 / part.width, 1 / part.height).toFixed(1) : '1');
+const cutSizes = (phone: ImageCrop, wide: ImageCrop | undefined) =>
+  `(max-width: 480px) calc(680px * ${zoomOf(phone)}), (max-width: 799.98px) calc(max(100vw, 1004px) * ${zoomOf(phone)}), calc(max(100vw, 1214px) * ${zoomOf(wide)})`;
+
 const positioned = (at: Props['at']) => at && { objectPosition: `${at.x}% ${at.y}%` };
 
 /** `mode`: shown in this mode only; the hidden one is lazy, so it is never loaded */
-function Painting({ id, at, tall, mode }: Pick<Props, 'id' | 'at' | 'tall'> & { mode?: 'dark' | 'light' }) {
+function Painting({ id, at, tall, crops, mode }: Pick<Props, 'id' | 'at' | 'tall' | 'crops'> & { mode?: 'dark' | 'light' }) {
   const image = artFor(id);
   if (!image) return null;
-  const phone = artPhoneSrcSet(id);
-  const sizes = tall ? SIZES.tall : SIZES.low;
+  const small = crops?.phone ?? crops?.head;
+  // The square cut for phones is another picture, a chosen part belongs to the whole one
+  const phone = small ? '' : artPhoneSrcSet(id);
+  const sizes = small ? cutSizes(small, crops?.head) : tall ? SIZES.tall : SIZES.low;
   return (
     <picture data-art-mode={mode}>
       {phone && <source media="(max-width: 480px)" type="image/avif" srcSet={phone} sizes={tall ? PHONE_SIZES.tall : PHONE_SIZES.low} />}
@@ -49,16 +60,17 @@ function Painting({ id, at, tall, mode }: Pick<Props, 'id' | 'at' | 'tall'> & { 
   );
 }
 
-export default function HeadPicture({ id, night, own, at, tall = false }: Props) {
+export default function HeadPicture({ id, night, own, at, crops, tall = false }: Props) {
   if (!own && !artFor(id)) return null;
+  const chosen = crops && headCut(crops);
   return (
-    <div className="realm-head-picture" data-head-picture data-tall={tall || undefined} aria-hidden="true">
+    <div className="realm-head-picture" data-head-picture data-tall={tall || undefined} data-cut={chosen?.cut} style={chosen?.style} aria-hidden="true">
       {own ? (
         <img src={own.src} alt="" loading="eager" fetchPriority="high" decoding="async" style={positioned(at)} />
       ) : (
         <>
           {night && <Painting id={night} tall={tall} mode="dark" />}
-          <Painting id={id} at={at} tall={tall} mode={night && 'light'} />
+          <Painting id={id} at={at} tall={tall} crops={crops} mode={night && 'light'} />
         </>
       )}
     </div>

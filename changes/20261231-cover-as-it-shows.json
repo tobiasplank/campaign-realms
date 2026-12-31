@@ -1,0 +1,4 @@
+{
+  "parts": { "dashboard": "minor", "design-system": "minor" },
+  "summary": "Choose the part of a campaign's cover in the format its overview has, with a preview and a part of its own for phones"
+}

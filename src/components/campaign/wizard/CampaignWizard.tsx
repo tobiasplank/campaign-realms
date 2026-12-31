@@ -28,7 +28,8 @@ import RetentionFields from './RetentionFields';
 import RuleFolds from './RuleFolds';
 import StepSummary from './StepSummary';
 import { draftBanner, parseDraft, toInitialData, toPayload } from './form';
-import type { CampaignFormData } from './types';
+import { cropCentre } from '../../../lib/images/campaignCrops';
+import type { CampaignFormData, CampaignPictureValue } from './types';
 import '../../../styles/campaign-setup.css';
 
 interface CampaignWizardProps {
@@ -42,12 +43,12 @@ interface CampaignWizardProps {
 }
 
 /** The chosen picture stands behind the head of the page; without one the page keeps its own */
-function ChosenPicture({ url }: { url: string }) {
+function ChosenPicture({ value: { url, crops } }: { value: CampaignPictureValue }) {
   if (!url) return null;
   const banner = bannerPresetOf(url);
   return (
     <div data-chosen-picture>
-      <CampaignHeadPicture cover={banner ? null : url} banner={banner} />
+      <CampaignHeadPicture cover={banner ? null : url} banner={banner} at={crops && cropCentre(crops)} />
     </div>
   );
 }
@@ -232,7 +233,7 @@ export default function CampaignWizard({ lang, cancelHref, identity, draftKey }:
 
   return (
     <>
-      <ChosenPicture url={data.thumbnail.url} />
+      <ChosenPicture value={data.thumbnail} />
       <Wizard
         title={t.createTitle}
         steps={steps}

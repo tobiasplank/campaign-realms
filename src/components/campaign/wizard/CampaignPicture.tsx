@@ -16,12 +16,13 @@ import { readAnswer } from '../../../lib/api/client';
 import { apiFetch } from '../../../lib/api/request';
 import { BANNER_PRESETS, artUrl, bannerPresetOf, type BannerPreset } from '../../../lib/art';
 import { CAMPAIGN_THUMBNAIL_PRESET, PREVIEW_THUMBNAIL_PRESET, compressWithDualVariants, isImageFile } from '../../../lib/images/compressor';
-import { CAMPAIGN_IMAGE_USES, cropFrameStyle, parseImageCrops } from '../../../lib/images/crop';
+import { parseCampaignCrops } from '../../../lib/images/campaignCrops';
+import { cropFrameStyle } from '../../../lib/images/crop';
 import type { CampaignPictureValue, CampaignWizardText } from './types';
 import '../../../styles/campaign-setup.css';
 
 // Loaded when it is shown (fix plan S8)
-const ImageCropEditor = later(() => import('../../base/ImageCropEditor'), { spinner: true });
+const CampaignCropEditor = later(() => import('./CampaignCropEditor'), { spinner: true });
 
 interface CampaignPictureProps {
   value: CampaignPictureValue;
@@ -35,9 +36,11 @@ interface CampaignPictureProps {
   large?: boolean;
   /** The painted banner the campaign shows without a chosen picture (settings) */
   given?: BannerPreset | null;
+  /** The campaign's name, for the preview of its head */
+  title: string;
 }
 
-export default function CampaignPicture({ value, onChange, t, labels, closeLabel, campaignId, large = false, given = null }: CampaignPictureProps) {
+export default function CampaignPicture({ value, onChange, t, labels, closeLabel, campaignId, large = false, given = null, title }: CampaignPictureProps) {
   const f = t.fields;
   const fileInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -215,7 +218,7 @@ export default function CampaignPicture({ value, onChange, t, labels, closeLabel
               <Button
                 variant="primary"
                 onClick={() => {
-                  onChange({ ...value, crops: parseImageCrops(crops, CAMPAIGN_IMAGE_USES) });
+                  onChange({ ...value, crops: parseCampaignCrops(crops) });
                   setCrops(null);
                 }}
               >
@@ -224,7 +227,7 @@ export default function CampaignPicture({ value, onChange, t, labels, closeLabel
             </>
           }
         >
-          <ImageCropEditor key={value.url} src={value.url} alt={labels.previewAlt} uses={CAMPAIGN_IMAGE_USES} value={crops} onChange={setCrops} labels={labels} />
+          <CampaignCropEditor key={value.url} src={value.url} title={title} value={crops} onChange={setCrops} labels={labels} />
           {error && <Alert tone="danger" className="mt-3">{error}</Alert>}
         </Dialog>
       )}

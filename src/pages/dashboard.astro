@@ -34,7 +34,7 @@ import { partRead } from '../lib/characters/pages';
 import { NEW_CHARACTER_PATH, PREMADE_CHARACTERS_PATH } from '../lib/characters/paths';
 import { loadOwnCharacters } from '../lib/characters/server';
 import { CHARACTER_SECTIONS } from '../lib/crypto/characterSections';
-import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../lib/images/crop';
+import { parseCampaignCrops } from '../lib/images/campaignCrops';
 import type { LeftJournalSummary } from '../lib/journal/left';
 import { canBringCharacters, hasCampaignRight, isCampaignDm } from '../lib/rbac';
 import { RELEASE_PROPOSALS } from '../lib/releases/catalog';
@@ -78,7 +78,7 @@ async function loadCampaigns(userId: string): Promise<CampaignCardData[] | null>
       name: c.title,
       description: c.description,
       thumbnailUrl: toAssetProxyUrl(c.thumbnail_url),
-      thumbnailCrop: parseImageCrops(c.thumbnail_crops, CAMPAIGN_IMAGE_USES).card ?? null,
+      thumbnailCrop: parseCampaignCrops(c.thumbnail_crops).card ?? null,
       banner: campaignBanner(c.fallback_banner),
       role,
       isGameMaster: isCampaignDm(role),
