@@ -32,7 +32,8 @@
 import * as Y from 'yjs';
 import { applyAwarenessUpdate, Awareness, encodeAwarenessUpdate } from 'y-protocols/awareness';
 import { parsePresence, type LivePresence } from '../../src/lib/planning/livePresence';
-import { deriveLiveKey, newLiveSession, openLive, parseRelayedPacket, sealLive, type LivePacket, type LiveType } from '../../src/lib/planning/live';
+import { planLive } from '../../src/lib/planning/live';
+import { newLiveSession, parseRelayedPacket, type LivePacket, type LiveType } from '../../src/lib/realtime/live';
 import { appendBlocks, seedDoc } from '../../src/lib/planning/liveText';
 import type { PlanDoc } from '../../src/lib/planning/doc';
 
@@ -117,7 +118,7 @@ export async function appendWhileLive(input: LiveAppendInput): Promise<LiveOutco
   const timing = input.timing ?? { ready: READY_MS, sync: SYNC_MS, settle: SETTLE_MS, linger: LINGER_MS };
   const entry = input.entryId.toLowerCase();
   const url = `/api/campaigns/${input.campaignId}/planning-live`;
-  const key = await deriveLiveKey(input.dm.key, input.campaignId, entry);
+  const key = await planLive.deriveKey(input.dm.key, input.campaignId, entry);
   const session = newLiveSession();
   const doc = new Y.Doc();
   const awareness = new Awareness(doc);
@@ -148,7 +149,7 @@ export async function appendWhileLive(input: LiveAppendInput): Promise<LiveOutco
     });
     if (!response.ok) throw refused(response.status);
   };
-  const send = async (type: Exclude<LiveType, 'bye'>, bytes: Uint8Array) => post(await sealLive(key, entry, type, session, input.dm.version, bytes));
+  const send = async (type: Exclude<LiveType, 'bye'>, bytes: Uint8Array) => post(await planLive.seal(key, entry, type, session, input.dm.version, bytes));
 
   /** A packet with the addition: refused means nobody has it, no answer means somebody may */
   const share = async (type: 'sync' | 'update', bytes: Uint8Array) => {
@@ -183,7 +184,7 @@ export async function appendWhileLive(input: LiveAppendInput): Promise<LiveOutco
       return;
     }
     if (packet.v !== input.dm.version) return;
-    const bytes = await openLive(key, packet);
+    const bytes = await planLive.open(key, packet);
     if (!bytes) return;
     if (packet.type === 'hello') {
       if (holding) {

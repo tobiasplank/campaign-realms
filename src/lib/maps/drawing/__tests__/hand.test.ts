@@ -7,13 +7,14 @@ import { idOf, room } from './examples';
 
 /** A hand with a drawing behind it, as the editor holds one */
 function desk(tool: ToolName, change: Partial<ToolOptions> = {}, first: DrawingPart[] = []) {
-  const state = { tool, options: { ...FIRST_OPTIONS, ...change }, parts: first, picked: null as Picked | null, steps: 0, full: 0 };
+  const state = { tool, options: { ...FIRST_OPTIONS, ...change }, parts: first, picked: null as Picked | null, steps: 0, full: 0, taken: new Set<string>() };
   let next = 50;
   const hand = openHand({
     tool: () => state.tool,
     options: () => state.options,
     parts: () => state.parts,
     onGrid: (point) => snappedTo('square', point),
+    taken: (id) => state.taken.has(id),
     chosen: () => state.picked,
     reach: () => 0.15,
     pixel: () => 0.015,
@@ -45,6 +46,54 @@ const readable = (parts: readonly DrawingPart[]) => parts.every((part) => parseP
 const roomShape = (shape: ToolOptions['room']['shape']) => ({ room: { ...FIRST_OPTIONS.room, shape } });
 
 describe('the tools of the drawing editor', () => {
+  it('keeps what somebody else stored of a part while it was pulled at', () => {
+    const { state, hand } = desk('select', {}, [room(1)]);
+    const was = state.parts[0];
+    if (was.kind !== 'room') throw new Error('no room');
+    hand.down({ x: 12, y: 6 });
+    hand.move([{ x: 15, y: 9 }]);
+    state.parts = [{ ...was, name: 'Cellar' }];
+    hand.up();
+    const now = state.parts.find(({ id }) => id === was.id);
+    expect(now).toMatchObject({ name: 'Cellar' });
+    expect(now?.kind === 'room' && now.outline).not.toEqual(was.outline);
+    // Deleted meanwhile: it doesn't come back
+    hand.down({ x: 15, y: 9 });
+    hand.move([{ x: 16, y: 9 }]);
+    state.parts = [];
+    hand.up();
+    expect(state.parts).toEqual([]);
+  });
+
+  it('keeps a door somebody else set while the room was pulled larger', () => {
+    const { state, hand } = desk('select', {}, [room(1)]);
+    const was = state.parts[0];
+    if (was.kind !== 'room') throw new Error('no room');
+    state.picked = { id: was.id };
+    hand.down({ x: 14, y: 8 });
+    hand.move([{ x: 16, y: 10 }]);
+    const door = { id: idOf(77), kind: 'door' as const, wall: 0, at: 0.5, width: 1 };
+    state.parts = [{ ...was, openings: [door] }];
+    hand.up();
+    const now = state.parts[0];
+    expect(now).toMatchObject({ openings: [door] });
+    expect(now.kind === 'room' && now.outline).not.toEqual(was.outline);
+  });
+
+  it('leaves alone what somebody else holds, but still tells that it was meant', () => {
+    const moving = desk('select', {}, [room(1)]);
+    moving.state.taken.add(idOf(1));
+    moving.drag([12, 6], [15, 9]);
+    expect([moving.state.picked?.id, moving.state.steps]).toEqual([idOf(1), 0]);
+    const door = desk('door', {}, [room(1)]);
+    door.state.taken.add(idOf(1));
+    door.click([12, 5]);
+    expect(door.state.steps).toBe(0);
+    door.state.taken.clear();
+    door.click([12, 5]);
+    expect(door.state.steps).toBe(1);
+  });
+
   it('knows what is begun and would be lost', () => {
     const path = desk('path');
     path.hand.hover({ x: 1, y: 1 });

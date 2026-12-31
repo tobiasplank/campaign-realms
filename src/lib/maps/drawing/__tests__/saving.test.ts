@@ -1,51 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DrawingDamagedError, DrawingRequestError, type LoadedPiece, type PieceStore } from '../client';
+import { DrawingDamagedError, DrawingRequestError } from '../client';
 import { partsOf, removePart, setPart, setSecret } from '../merge';
-import { unpackPiece } from '../pieces';
-import { openDrawing, SAVE_AFTER_MS, SAVE_AT_LATEST_MS, saveMark, type DrawingSaver } from '../saving';
+import { HEARD_FOR_MS, openDrawing, SAVE_AFTER_MS, SAVE_AT_LATEST_MS, saveMark, type DrawingSaver } from '../saving';
 import { setSettings, type DrawingSettings } from '../settings';
 import { barrel, idOf, room } from './examples';
+import { server } from './pieceServer';
 
 const [A, B] = ['a'.repeat(16), 'b'.repeat(16)];
 const CELLAR: DrawingSettings = { title: 'Old cellar', x: 0, y: 0, width: 40, height: 30, ground: 'meadow@1', cell: null, grid: null };
-
-/** The table as the database functions keep it: all or nothing, one revision after the other */
-function server() {
-  const rows = new Map<number, { revision: number; content: Uint8Array }>();
-  let saves = 0;
-  let fail: { error: Error; stored: boolean }[] = [];
-  let before = async () => {};
-  const store: PieceStore = {
-    load: async (known) => {
-      const loaded: LoadedPiece[] = [];
-      for (const [slot, { revision, content }] of rows) {
-        if (known.get(slot) === revision) continue;
-        const payload = await unpackPiece(content);
-        if (!payload) throw new DrawingDamagedError();
-        loaded.push({ slot, revision, size: content.length, entries: payload.entries, settings: payload.settings ?? null });
-      }
-      return loaded;
-    },
-    save: async (pieces) => {
-      saves += 1;
-      const wait = before;
-      before = async () => {};
-      await wait();
-      const failure = fail.shift();
-      if (failure && !failure.stored) throw failure.error;
-      if (pieces.some(({ slot, revision }) => revision !== (rows.get(slot)?.revision ?? 0) + 1)) throw new DrawingRequestError(409, 'conflict');
-      for (const { slot, revision, content } of pieces) rows.set(slot, { revision, content });
-      if (failure) throw failure.error;
-    },
-  };
-  return {
-    store,
-    rows,
-    saves: () => saves,
-    failWith: (error: Error, { stored = false, times = 1 } = {}) => void (fail = Array.from({ length: times }, () => ({ error, stored }))),
-    during: (work: () => Promise<void>) => void (before = work),
-  };
-}
 
 const add = (saver: DrawingSaver, writer: string, ...numbers: number[]) => saver.change(numbers.map((number) => setPart(saver.current().drawing, barrel(number), writer)));
 const idsIn = (saver: DrawingSaver) => partsOf(saver.current().drawing).map((part) => part.id).sort();
@@ -267,5 +229,106 @@ describe('saving a drawing', () => {
     expect(saves()).toBe(2);
     rows.set(0, { revision: 3, content: new Uint8Array(9) });
     await expect(openDrawing(store)).rejects.toThrow(DrawingDamagedError);
+  });
+
+  describe('what others are still drawing', () => {
+    const drawn = (number: number, x = 4) => [setPart(new Map(), barrel(number, { x }), B)];
+
+    it('shows it at once and leaves saving to its author', async () => {
+      const { store, saves } = server();
+      const others: string[][] = [];
+      const [author, saver] = [await openDrawing(store), await openDrawing(store, { onOthers: (changed) => others.push([...changed]) })];
+      author.change(drawn(1));
+      saver.hear(drawn(1), setSettings(null, CELLAR, B), 'author');
+      expect([idsIn(saver), others, saver.state().unsaved]).toEqual([ids(1), [ids(1)], true]);
+      expect(saver.unsaved()).toEqual({ entries: [], settings: null });
+      // The same once more is nothing new
+      saver.hear(drawn(1), null, 'author');
+      expect(others).toHaveLength(1);
+      await author.flush();
+      await saver.refresh();
+      saver.adopt();
+      // The part is stored, the settings are not
+      expect(saver.unsaved()).toEqual({ entries: [], settings: setSettings(null, CELLAR, B) });
+      expect(saves()).toBe(1);
+      saver.close();
+    });
+
+    it('saves it when the author left, and only theirs', async () => {
+      const { store } = server();
+      const saver = await openDrawing(store);
+      saver.hear(drawn(1), null, 'gone');
+      saver.hear(drawn(2), null, 'here');
+      saver.adopt('gone');
+      expect(saver.unsaved().entries.map(({ id }) => id)).toEqual(ids(1));
+      // Without the wait after a change made here
+      vi.advanceTimersByTime(0);
+      await vi.waitFor(() => expect(saver.unsaved().entries).toEqual([]));
+      expect(idsIn(await openDrawing(store))).toContain(idOf(1));
+      saver.close();
+    });
+
+    it('says that all is stored only when that is true for the parts of others, too', async () => {
+      const { store } = server();
+      const [author, saver] = [await openDrawing(store), await openDrawing(store)];
+      author.change(drawn(1));
+      saver.hear(drawn(1), null, 'author');
+      expect(saveMark(saver.state(), false)).toBe('unsaved');
+      await author.flush();
+      expect(saveMark(saver.state(), false)).toBe('unsaved');
+      await saver.refresh();
+      expect(saveMark(saver.state(), false)).toBe('saved');
+      // What was known already comes a second time, late
+      saver.hear(drawn(1), null, 'author');
+      expect(saveMark(saver.state(), false)).toBe('saved');
+      [author, saver].forEach((one) => one.close());
+    });
+
+    it('stores it once and loses nothing when all who stay take it over in the same moment', async () => {
+      const { store, rows } = server();
+      const [gone, ...stay] = [await openDrawing(store), await openDrawing(store), await openDrawing(store), await openDrawing(store)];
+      gone.change(drawn(1), setSettings(null, CELLAR, B));
+      for (const [index, saver] of stay.entries()) {
+        saver.hear(drawn(1), setSettings(null, CELLAR, B), 'gone');
+        // And each has something of their own that isn't stored
+        add(saver, A, 5 + index);
+        saver.adopt('gone');
+      }
+      gone.close();
+      vi.advanceTimersByTime(0);
+      for (const saver of stay) await vi.waitFor(() => expect(saver.unsaved().entries).toEqual([]));
+      const opened = await openDrawing(store);
+      expect(idsIn(opened)).toEqual(ids(1, 5, 6, 7));
+      expect(opened.current().settings?.title).toBe('Old cellar');
+      // One round each: nobody stored what the others had stored already
+      expect(Math.max(...[...rows.values()].map(({ revision }) => revision))).toBeLessThanOrEqual(3);
+      for (const saver of stay) {
+        await saver.refresh();
+        expect(saver.current().drawing).toEqual(opened.current().drawing);
+        expect(saveMark(saver.state(), false)).toBe('saved');
+        saver.close();
+      }
+    });
+
+    it('saves it by itself when the server still does not know it after a while', async () => {
+      const { store, saves } = server();
+      const saver = await openDrawing(store);
+      saver.hear(drawn(1), null, 'author');
+      vi.advanceTimersByTime(HEARD_FOR_MS - 1);
+      expect(saver.unsaved().entries).toEqual([]);
+      vi.advanceTimersByTime(1);
+      expect(saver.unsaved().entries).toHaveLength(1);
+      vi.advanceTimersByTime(0);
+      await vi.waitFor(() => expect(saves()).toBe(1));
+      await settled(saver);
+      expect(idsIn(await openDrawing(store))).toEqual(ids(1));
+      // A change of a part in the same piece is stored along with it, so nobody saves it a second time
+      add(saver, A, 2);
+      saver.hear([setPart(saver.current().drawing, barrel(1, { x: 9 }), B)], null, 'author');
+      await saver.flush();
+      saver.adopt();
+      expect(saver.state().unsaved).toBe(false);
+      saver.close();
+    });
   });
 });

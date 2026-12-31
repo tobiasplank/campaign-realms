@@ -50,7 +50,7 @@ export interface SecretMark {
 
 /** Marks of removed openings stay, so that undoing can't bring back an older state. A room gets there only on purpose. */
 export const MARKS_MAX = 200;
-/** Editors that ever hid one thing; `withoutMarks` clears them */
+/** Editors that ever hid one thing */
 export const HIDINGS_MAX = 200;
 
 interface Stamp {
@@ -142,7 +142,7 @@ export function parseEntry(value: unknown): DrawingEntry | null {
 
 /** A list of entries without two of the same part, or null */
 export function parseEntries(value: unknown): DrawingEntry[] | null {
-  // Marks of deleted parts stand beside the parts until they are cleared
+  // Marks of deleted parts stand beside the parts and stay: a browser without a connection would otherwise bring them back
   if (!Array.isArray(value) || value.length > 2 * DRAWING_LIMITS.parts) return null;
   const seen = new Set<string>();
   const entries: DrawingEntry[] = [];
@@ -156,7 +156,7 @@ export function parseEntries(value: unknown): DrawingEntry[] | null {
 }
 
 /** The same text for the same content, whatever the order of the fields */
-function stable(value: unknown): string {
+export function stable(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
   if (typeof value !== 'object' || value === null) return JSON.stringify(value) ?? '';
   return `{${Object.entries(value)
@@ -287,18 +287,3 @@ export const tooManyParts = (before: Drawing, after: Drawing): boolean => {
   const count = partsOf(after).length;
   return count > DRAWING_LIMITS.parts && count > partsOf(before).length;
 };
-
-/**
- * The drawing without the marks of deleted parts and of what is not secret
- * any more. Only for a browser that is alone in it and has stored everything:
- * a device that still holds an older state would otherwise bring them back.
- */
-export function withoutMarks(drawing: Drawing): Drawing {
-  const left = new Map<string, DrawingEntry>();
-  for (const [id, { step, writer, part, secrets = [] }] of drawing) {
-    if (!part) continue;
-    const things = new Set(thingsOf(part).map((thing) => thing.id));
-    left.set(id, entryOf({ id, step, writer }, part, secrets.filter((mark) => things.has(mark.of) && isOn(mark)).map(({ of, by }) => ({ of, by: by.filter(({ hidden, shown }) => hidden > shown) }))));
-  }
-  return left;
-}

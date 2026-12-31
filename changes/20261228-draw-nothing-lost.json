@@ -1,0 +1,9 @@
+{
+  "parts": {
+    "maps": "patch",
+    "planning": "none",
+    "realtime": "patch"
+  },
+  "summary": "Store right away what somebody has drawn on a shared map when they leave it, and say that all is saved only when that is true for everybody's changes",
+  "reason": "The planning only checks the role once more after its live connection opened"
+}

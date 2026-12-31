@@ -42,8 +42,11 @@ interface FoundKeys extends Record<(typeof STATES)[number], readonly CampaignKey
   keys: Partial<Record<CampaignKeyKind, { version: number }>>;
 }
 
+/** What is wrong with one of these keys */
+export const missingOf = (kinds: Pick<FoundKeys, (typeof STATES)[number]>, kind: CampaignKeyKind): MissingKeys => STATES.find((state) => kinds[state].includes(kind)) ?? null;
+
 export function noteKeys(campaignId: string, kinds: FoundKeys): void {
-  const stateOf = (kind: CampaignKeyKind) => ({ missing: STATES.find((state) => kinds[state].includes(kind)) ?? null, version: kinds.keys[kind]?.version ?? null });
+  const stateOf = (kind: CampaignKeyKind) => ({ missing: missingOf(kinds, kind), version: kinds.keys[kind]?.version ?? null });
   const next = { campaign: stateOf('campaign'), dm: stateOf('dm') };
   const before = found.get(campaignId);
   if (CAMPAIGN_KEY_KINDS.every((kind) => (before?.[kind].missing ?? null) === next[kind].missing && before?.[kind].version === next[kind].version)) return;
