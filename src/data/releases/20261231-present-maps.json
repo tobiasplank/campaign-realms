@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "presentation",
+  "title": {
+    "de": "Karten präsentieren",
+    "en": "Present maps"
+  },
+  "points": [
+    {
+      "de": "Als DM kannst du unter „Präsentation“ jetzt auch Karten zeigen. Alle in der Kampagne sehen sie sofort.",
+      "en": "As a DM you can now show maps under “Presentation” too. Everyone in the campaign sees them at once."
+    },
+    {
+      "de": "Du verschiebst oder vergrößerst die Karte, und alle sehen denselben Ausschnitt, sobald du loslässt.",
+      "en": "You move the map or zoom in, and everyone sees the same part as soon as you let go."
+    },
+    {
+      "de": "Liegt Nebel auf der Karte, sehen alle nur, was für die gewählte Gruppe schon aufgedeckt ist.",
+      "en": "If there is fog on the map, everyone sees only what is already uncovered for the group you chose."
+    },
+    {
+      "de": "Als Spieler kannst du dich auf der Karte selbst umsehen und mit einem Knopf zum gezeigten Ausschnitt zurückkehren.",
+      "en": "As a player you can look around on the map yourself and return to the shown part with one button."
+    }
+  ],
+  "details": {
+    "de": "Öffne „Präsentation“, wähle „Präsentieren“ und dann „Karten“. Vor dem Zeigen siehst du eine Vorschau. Darf eine Karte noch nicht jeder sehen, fragt die App erst nach. Karten kannst du auch in den Ablauf legen und auf einem zweiten Bildschirm zeigen.\n\nVerborgene Orte, Notizen und was im Nebel liegt, werden nie gezeigt. Präsentierst du die Karte nicht mehr, kann sie dort niemand mehr öffnen.\n\nÄnderst du eine Karte, während sie gezeigt wird, sehen alle zunächst weiter die alte Fassung. Bei dir steht dann ein Hinweis mit dem Knopf „Karte aktualisieren“. Erst wenn du ihn drückst, sehen alle die neue Fassung. Das gilt auch, wenn du etwas verborgen oder weiter aufgedeckt hast.",
+    "en": "Open “Presentation”, choose “Present” and then “Maps”. You see a preview before you show anything. If not everyone may see a map yet, the app asks first. You can also put maps into the queue and show them on a second screen.\n\nHidden places, notes and what lies in the fog are never shown. Once you stop presenting the map, nobody can open it there any more.\n\nIf you change a map while it is shown, everyone keeps seeing the old version at first. You then see a hint with the button “Update map”. Everyone sees the new version only after you press it. This also holds when you hid something or uncovered more."
+  },
+  "image": {
+    "en": "/releases/20261231-present-maps/map-en.webp",
+    "de": "/releases/20261231-present-maps/map-de.webp"
+  },
+  "alt": {
+    "de": "Die Seite „Präsentation“ mit einer Küstenkarte im Nebel, darunter der Hinweis auf eine Änderung und der Knopf „Karte aktualisieren“",
+    "en": "The page “Presentation” with a map of a coast in fog, below it the hint about a change and the button “Update map”"
+  }
+}

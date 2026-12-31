@@ -1,0 +1,6 @@
+{
+  "parts": { "presentation": "none" },
+  "summary": "Release notes for presenting maps, and for campaign pictures, mails and menus",
+  "reason": "Only texts and pictures of the release notes; the changes themselves have entries of their own",
+  "note": "20261231-present-maps"
+}
