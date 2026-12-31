@@ -39,7 +39,7 @@ export const ART_CATALOG = [
     ...MONSTER_TYPES.map((name) => `monster-${name}`),
   ]),
   ...list('place', [...PLACES.map((name) => `place-${name}`), 'event-combat']),
-  // The whole picture behind words (src/components/presentation/EmptyStage.tsx)
+  // The whole picture behind words (TableSign.tsx in src/components/presentation/)
   ...list('stage', ['place-empty-stage']),
   ...list('event', ['event-session', 'event-victory', 'event-defeat', 'event-escape', 'event-caught', 'event-ended', 'event-level-up', 'event-death', 'page-404', 'page-maintenance']),
 ];

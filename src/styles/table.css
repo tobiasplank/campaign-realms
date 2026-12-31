@@ -36,73 +36,239 @@
   overflow-wrap: anywhere;
 }
 
-/* Nothing is presented: the painting fills its place, the words stand on its calm upper middle */
-.realm-table-empty {
-  position: relative;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  background: var(--realm-screen-bg);
-  clip-path: var(--realm-cut-panel);
-  color: var(--realm-screen-text);
-  text-align: center;
-}
+/* The wooden sign (TableSign.tsx): boards cut out of our notice board (scripts/cut-boards.mjs), every measure
+   in em. Its colors are those of wood and rope, the same by day and by night. */
+.realm-sign {
+  --sign-wood: linear-gradient(180deg, rgb(255 226 170 / 0.24), transparent 16%, transparent 76%, rgb(8 4 0 / 0.62)), linear-gradient(270deg, rgb(255 232 180 / 0.16), transparent 55%, rgb(10 6 2 / 0.28));
+  --sign-script: #f7e9c6;
+  --sign-rope-light: #a98f63;
+  --sign-rope-dark: #5d4929;
 
-.realm-table-empty .realm-art,
-.realm-table-empty .realm-art img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.realm-table-empty__words {
   position: absolute;
-  inset: 42% 0 auto;
-  display: grid;
-  gap: 0.25rem;
-  justify-items: center;
-  padding-inline: 1rem;
-  translate: 0 -50%;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.95), 0 0 0.5rem rgb(0 0 0 / 0.85), 0 0 1.25rem rgb(0 0 0 / 0.7);
+  top: var(--sign-top);
+  left: 50%;
+  width: 9.7em;
+  margin-left: -4.85em;
+  color: var(--sign-script);
+  font-size: var(--sign);
+  text-align: center;
+  rotate: -1.1deg;
+  filter: drop-shadow(0.05em 0.14em 0.1em rgb(10 6 2 / 0.7));
+  transition: opacity 700ms ease, visibility 700ms;
 }
 
-.realm-table-empty__words :is(h1, h2) {
+.realm-sign[data-gone] {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* Headings bring the ink of the theme, which would vanish in the wood by day */
+.realm-sign :is(h1, h2) {
+  color: inherit;
+}
+
+/* A board grows when the reader's own font needs a second line */
+.realm-sign__board {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-height: 1.17em;
+  margin-top: -0.02em;
+  padding: 0 0.45em 0.1em;
   color: inherit;
   font-family: var(--font-serif);
-  font-size: clamp(1.75rem, 3.2vw, 2.5rem);
-  font-weight: 600;
-  line-height: 1.15;
-  text-wrap: balance;
+  font-size: 1em;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 0.025em 0 rgb(20 10 2 / 0.9), 0 -0.012em 0 rgb(20 10 2 / 0.7), 0 0 0.09em rgb(20 10 2 / 0.75);
 }
 
-.realm-table-empty__words p {
-  max-width: 34rem;
-  font-size: var(--text-sm);
-  text-wrap: balance;
+.realm-sign__board::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--sign-wood), url("./paint/board0.webp") 0 0 / 100% 100%;
+  clip-path: polygon(3% 4.0%, 10% 1.0%, 17% 1.5%, 24% 3.1%, 31% 3.7%, 38% 4.3%, 45% 4.4%, 52% 0.4%, 59% 3.0%, 66% 3.4%, 73% 2.5%, 80% 0.9%, 87% 2.4%, 94% 0.4%, 99.5% 3%, 98.8% 14%, 99.4% 25%, 99.6% 36%, 99.8% 47%, 99.5% 58%, 98.0% 69%, 98.2% 80%, 98.2% 91%, 97% 95.3%, 90% 95.7%, 83% 97.3%, 76% 98.5%, 69% 95.5%, 62% 97.1%, 55% 95.6%, 48% 95.8%, 41% 97.5%, 34% 97.9%, 27% 97.0%, 20% 97.8%, 13% 99.2%, 6% 98.5%, 0.5% 96%, 0.2% 85%, 0.9% 74%, 0.3% 63%, 0.1% 52%, 0.9% 41%, 2.0% 30%, 1.8% 19%, 1.7% 8%);
 }
 
-@media (max-width: 39.99rem) {
-  .realm-table-empty:not([data-full]) {
-    aspect-ratio: 4 / 5;
-    max-height: 62dvh;
-    width: 100%;
+.realm-sign__board + .realm-sign__board::before {
+  background: var(--sign-wood), url("./paint/board1.webp") 0 0 / 100% 100%;
+  clip-path: polygon(3% 2.5%, 10% 4.6%, 17% 3.0%, 24% 3.9%, 31% 1.9%, 38% 3.7%, 45% 0.5%, 52% 1.5%, 59% 3.4%, 66% 3.6%, 73% 2.1%, 80% 0.4%, 87% 1.3%, 94% 1.0%, 98.6% 3%, 99.9% 14%, 99.2% 25%, 98.5% 36%, 99.0% 47%, 98.4% 58%, 99.7% 69%, 99.5% 80%, 99.8% 91%, 97% 98.6%, 90% 96.0%, 83% 99.0%, 76% 95.6%, 69% 95.6%, 62% 99.7%, 55% 98.1%, 48% 97.5%, 41% 99.9%, 34% 97.9%, 27% 95.5%, 20% 99.4%, 13% 97.0%, 6% 99.4%, 1.0% 96%, 0.8% 85%, 0.3% 74%, 1.9% 63%, 0.0% 52%, 1.1% 41%, 2.0% 30%, 0.2% 19%, 1.2% 8%);
+}
+
+/* Two nails */
+.realm-sign__board + .realm-sign__board::after {
+  --nail: #8d8171 0 0.035em, #1c130b 0.05em 0.075em, transparent 0.085em;
+
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 4% 34%, var(--nail)), radial-gradient(circle at 96% 38%, var(--nail));
+}
+
+/* The small board below measures in the size of its own script */
+p.realm-sign__board {
+  --small: max(0.405em, 0.8125rem);
+
+  width: 88%;
+  min-height: 0;
+  margin-inline: 6.5% auto;
+  padding: 0.6em 0.9em 0.7em;
+  font-family: var(--font-sans);
+  font-size: var(--small);
+  line-height: 1.05;
+  rotate: 0.7deg;
+  text-wrap: balance;
+  text-shadow: 0 0.05em 0.02em rgb(20 10 2 / 0.95), 0 0 0.2em rgb(20 10 2 / 0.8);
+}
+
+p.realm-sign__board::before {
+  background: var(--sign-wood), url("./paint/board2.webp") 0 0 / 100% 100%;
+  clip-path: polygon(3% 4.0%, 10% 1.1%, 17% 4.6%, 24% 2.6%, 31% 1.2%, 38% 2.3%, 45% 2.1%, 52% 0.4%, 59% 2.8%, 66% 1.8%, 73% 2.8%, 80% 4.7%, 87% 3.2%, 94% 2.0%, 97.8% 3%, 99.5% 14%, 99.3% 25%, 98.4% 36%, 99.4% 47%, 99.4% 58%, 99.5% 69%, 98.1% 80%, 98.1% 91%, 97% 95.7%, 90% 95.0%, 83% 97.5%, 76% 95.3%, 69% 99.9%, 62% 99.3%, 55% 99.1%, 48% 95.3%, 41% 96.5%, 34% 96.4%, 27% 98.6%, 20% 97.5%, 13% 95.6%, 6% 99.5%, 2.1% 96%, 0.0% 85%, 1.6% 74%, 0.3% 63%, 2.2% 52%, 0.0% 41%, 1.9% 30%, 1.5% 19%, 1.9% 8%);
+}
+
+/* The ropes hang straight, however crooked the boards are; a knot holds each */
+.realm-sign__rope {
+  position: absolute;
+  bottom: calc(100% - 0.16em);
+  left: 5.2%;
+  width: 0.13em;
+  height: var(--sign-rope);
+  border-radius: 0.06em;
+  background: repeating-linear-gradient(155deg, var(--sign-rope-light) 0 0.035em, var(--sign-rope-dark) 0.05em 0.075em, #8f7750 0.09em 0.1em);
+  box-shadow: inset -0.03em 0 0.03em rgb(20 10 0 / 0.6);
+  rotate: 1.1deg;
+  transform-origin: bottom;
+}
+
+.realm-sign__rope + .realm-sign__rope {
+  right: 5.2%;
+  left: auto;
+}
+
+.realm-sign__rope::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  bottom: -0.12em;
+  left: -0.065em;
+  width: 0.26em;
+  height: 0.2em;
+  border-radius: 50%;
+  background: repeating-linear-gradient(20deg, var(--sign-rope-light) 0 0.035em, var(--sign-rope-dark) 0.05em 0.07em);
+  box-shadow: 0 0.03em 0.05em rgb(0 0 0 / 0.6);
+}
+
+/*
+ * The page's head is the abandoned stage. While something is shown it stays a
+ * low strip with the beam; while nothing is, it opens (`realm-table-bare`), and
+ * the sign hangs where the painting has its beam (17.3 % of its height) and
+ * ends above the lantern (from 60 % on). So the painting gets its size from
+ * here: `--stage` is what shows of it, `--stage-h` all of its height,
+ * `--stage-y` where it begins.
+ */
+:root .realm-table-page [data-head-picture] img {
+  object-position: 50% 12%;
+}
+
+/* On phones nothing stands in the head beside the title, so it begins on top */
+.realm-table-page > .realm-module-header.realm-on-picture {
+  margin-top: 3.5rem;
+}
+
+.realm-table-page:has(.realm-table-bare) {
+  --stage: 41rem;
+  --stage-h: 40rem;
+  --stage-y: 2.5rem;
+  --stage-w: calc(var(--stage-h) * 16 / 9);
+  --sign: min(9.2vw, 3.25rem);
+  --sign-top: calc(var(--stage-y) + var(--stage-h) * 0.305);
+  --sign-rope: calc(var(--stage-h) * 0.135 + 0.16em);
+}
+
+@media (min-width: 68.75rem) {
+  .realm-table-page:has(.realm-table-bare) {
+    --stage: clamp(43.75rem, 38vw, 52rem);
+    --stage-w: max(min(100vw, var(--stage) * 2.1), var(--stage) * 16 / 9);
+    --stage-h: calc(var(--stage-w) * 9 / 16);
+    --stage-y: calc((var(--stage) - var(--stage-h)) / 2);
+    --sign: calc(var(--stage-w) * 0.0425);
   }
 }
 
-.realm-table-empty[data-full] {
-  position: fixed;
-  inset: 0;
-  aspect-ratio: auto;
-  clip-path: none;
+:root .realm-table-page:has(.realm-table-bare) > [data-head-picture][aria-hidden] {
+  height: var(--stage);
 }
 
-.realm-table-empty[data-full] .realm-table-empty__words :is(h1, h2) {
-  font-size: clamp(2rem, 4.2vw, 5rem);
+:root .realm-table-page:has(.realm-table-bare) > [data-head-picture][aria-hidden] img {
+  position: absolute;
+  top: var(--stage-y);
+  left: 50%;
+  width: var(--stage-w);
+  max-width: none;
+  height: var(--stage-h);
+  margin: 0;
+  translate: -50%;
+  opacity: 1;
+  /* On phones the beam hangs below the title, so the painting begins under the bar */
+  mask: linear-gradient(transparent, #000 4rem);
 }
 
-.realm-table-empty[data-full] .realm-table-empty__words p {
-  max-width: 80vw;
-  font-size: clamp(1rem, 1.7vw, 2rem);
+:root .realm-table-page:has(.realm-table-bare) > [data-head-picture][aria-hidden]::after {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--realm-head-veil) 66%, transparent) 0,
+    color-mix(in srgb, var(--realm-head-veil) 60%, transparent) 21%,
+    color-mix(in srgb, var(--realm-head-veil) 6%, transparent) 33%,
+    color-mix(in srgb, var(--realm-head-veil) 6%, transparent) 76%,
+    var(--realm-head-veil) 98%
+  );
+}
+
+/* The title keeps its place on top, before the ropes; the lists begin where the stage has faded */
+.realm-table-page:has(.realm-table-bare) > .realm-module-header {
+  position: relative;
+  z-index: 1;
+  align-items: flex-start;
+  min-height: calc(var(--stage) - 8rem);
+}
+
+@media (min-width: 68.75rem) {
+  :root .realm-table-page:has(.realm-table-bare) > [data-head-picture][aria-hidden]::after {
+    background:
+      linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--realm-head-veil) 78%, transparent) 0,
+        color-mix(in srgb, var(--realm-head-veil) 58%, transparent) 3.5rem,
+        color-mix(in srgb, var(--realm-head-veil) 6%, transparent) 7rem,
+        color-mix(in srgb, var(--realm-head-veil) 6%, transparent) 74%,
+        var(--realm-head-veil) 98%
+      ),
+      linear-gradient(90deg, color-mix(in srgb, var(--realm-head-veil) 82%, transparent) 0, color-mix(in srgb, var(--realm-head-veil) 60%, transparent) 20%, transparent 38%);
+  }
+
+  :root .realm-table-page:has(.realm-table-bare) > [data-head-picture][aria-hidden] img {
+    mask: none;
+  }
+
+  /* The line left of the sign never runs under it; the title stands above it */
+  .realm-table-page:has(.realm-table-bare) > .realm-module-header > div:first-child {
+    flex: 1;
+    max-width: none;
+  }
+
+  .realm-table-page:has(.realm-table-bare) [data-head-line] {
+    max-width: calc(50% - var(--sign) * 4.85 - 1rem);
+  }
+}
+
+/* Wider than the painting: it fades into the ground at both sides */
+@media (min-width: 115.1rem) {
+  :root .realm-table-page:has(.realm-table-bare) > [data-head-picture][aria-hidden] img {
+    mask: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent);
+  }
 }
 
 /* Which page of a paper lies open, with the way on */
@@ -131,6 +297,10 @@
     flex: 0 1 auto;
     max-width: 42rem;
   }
+
+  .realm-table-page .realm-picture-actions:has(> .realm-table-head) {
+    max-width: 54rem;
+  }
 }
 
 .realm-table-heading {
@@ -147,9 +317,25 @@
   gap: 1.5rem 2rem;
 }
 
+.realm-table-desk:focus {
+  outline: none;
+}
+
+/* The queue with what one can do, in one row while the stage is empty */
+.realm-table-desk__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+}
+
+.realm-table-desk:not(.realm-table-bare) .realm-table-desk__head > * {
+  flex: 1 1 auto;
+}
+
 .realm-table-desk__stage,
-.realm-table-desk__queue,
-.realm-table-today {
+.realm-table-desk__queue {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
@@ -408,6 +594,26 @@ button.realm-table-thumb[aria-pressed='true']::after {
     width: 100%;
   }
 
+  .realm-table-tools {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+    justify-items: start;
+    column-gap: 0.5rem;
+  }
+
+  .realm-table-tools > .realm-btn {
+    padding-inline: 0;
+  }
+
+  .realm-table-tools > :nth-child(even):not(.realm-table-next) {
+    justify-self: end;
+  }
+
+  .realm-table-desk__head > * {
+    flex: 1 1 100%;
+  }
+
   .realm-table-desk:has(.realm-table-next) {
     padding-bottom: 3.5rem;
   }
@@ -510,18 +716,102 @@ button.realm-table-thumb[aria-pressed='true']::after {
   padding: 1.5rem;
   overflow: hidden;
   border: 0;
-  background: var(--realm-screen-bg);
-  color: var(--realm-screen-text);
+  background: var(--realm-ground);
+  color: var(--realm-ink);
   text-align: center;
+  isolation: isolate;
+
+  /* The ropes come from the very top of the screen */
+  --sign: max(min(6.25vw, 11.1dvh), min(9.2vw, 3rem));
+  --sign-top: min(34dvh, 60vw);
+  --sign-rope: calc(min(34dvh, 60vw) + 0.6em);
+  --name-size: clamp(1rem, 1.7vw, 2rem);
 }
 
 .realm-table-screen .realm-parchment-picture {
-  max-height: calc(100dvh - 8rem);
+  max-height: calc(100dvh - 7rem - var(--name-size) * 3);
+}
+
+.realm-table-screen .realm-table-stage {
+  padding-bottom: calc(var(--name-size) * 2);
+}
+
+/* Only the beam of the stage, fading into the ground on all sides */
+.realm-table-screen__ground {
+  --stage-w: max(min(100vw, 200dvh), 75dvh);
+  --stage-end: 54%;
+
+  position: absolute;
+  z-index: -1;
+  top: calc(var(--stage-w) * -0.023);
+  left: 50%;
+  width: var(--stage-w);
+  aspect-ratio: 16 / 9;
+  margin-left: calc(var(--stage-w) / -2);
+  opacity: 0.95;
+  filter: brightness(0.72) saturate(0.8);
+  mask:
+    linear-gradient(#000 14%, rgb(0 0 0 / 0.5) 27%, rgb(0 0 0 / 0.16) 40%, transparent var(--stage-end)) intersect,
+    linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+  transition: opacity 700ms ease;
+}
+
+:root[data-mode="light"] .realm-table-screen__ground {
+  opacity: 0.72;
+  filter: saturate(0.8);
+}
+
+:root .realm-table-screen__ground[data-quiet] {
+  --stage-end: 46%;
+
+  opacity: 0.52;
+}
+
+:root[data-mode="light"] .realm-table-screen__ground[data-quiet] {
+  opacity: 0.4;
+}
+
+.realm-table-screen__ground :is(.realm-art, img) {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.realm-table-screen__name {
+  position: absolute;
+  right: 1.5rem;
+  bottom: 10dvh;
+  left: 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  color: var(--realm-ink-soft);
+  font-family: var(--font-serif);
+  font-size: var(--name-size);
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.realm-table-screen__name[data-quiet] {
+  bottom: 1.25rem;
+  font-size: calc(var(--name-size) * 0.8);
+}
+
+.realm-table-screen__name svg {
+  flex-shrink: 0;
+  width: 1.55em;
+  height: 1.55em;
+}
+
+.realm-table-screen__name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .realm-table-screen .realm-table-stage figcaption {
   font-size: clamp(1.375rem, 2.4vw, 2.5rem);
-  color: var(--realm-screen-text);
 }
 
 .realm-table-screen__close {
@@ -533,7 +823,7 @@ button.realm-table-thumb[aria-pressed='true']::after {
   width: 2.75rem;
   height: 2.75rem;
   border-radius: 9999px;
-  color: var(--realm-screen-text);
+  color: var(--realm-ink);
   cursor: pointer;
   opacity: 0.7;
 }
@@ -544,7 +834,7 @@ button.realm-table-thumb[aria-pressed='true']::after {
 }
 
 @media (min-width: 64rem) {
-  .realm-table-desk {
+  .realm-table-desk:not(.realm-table-bare) {
     grid-template-columns: minmax(0, 1fr) 21rem;
   }
 }
@@ -569,6 +859,14 @@ button.realm-table-thumb[aria-pressed='true']::after {
 
 /* On very narrow phones the name keeps its line, showing and more stand below it */
 @media (max-width: 22.4rem) {
+  .realm-table-tools {
+    grid-template-columns: auto;
+  }
+
+  .realm-table-tools > :nth-child(even):not(.realm-table-next) {
+    justify-self: start;
+  }
+
   .realm-table-list > li {
     flex-wrap: wrap;
   }
