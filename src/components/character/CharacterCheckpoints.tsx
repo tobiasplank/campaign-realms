@@ -377,7 +377,7 @@ function Checkpoints({
           <div className="space-y-4">
             {then && (
               <div className="flex items-center gap-4">
-                <PortraitImage portrait={today?.portrait ?? null} art={today?.art ?? then.art} alt="" className="realm-point-picture" />
+                <PortraitImage portrait={today?.portrait ?? null} art={today?.art ?? then.art} alt="" className="realm-point-picture realm-painted-picture" />
                 <div className="min-w-0">
                   <p className="font-serif text-xl leading-tight font-medium text-heading break-words">{then.name}</p>
                   <p className="text-sm text-fg-secondary">{[then.speciesLabel, then.classLabel].filter(Boolean).join(', ')}</p>
