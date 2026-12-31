@@ -154,7 +154,7 @@ export const texts: typeof english = {
     roleDeputy: "Stellvertretung",
     roleDeputyHint: "Handelt für die Gruppe, wenn die Anführung nicht da ist.",
     roleNone: "Keine besondere Rolle",
-    passOn: "Weitergeben oder umwandeln",
+    passOn: "Übergeben",
     npcOpen: "NPC {character} öffnen",
     setInactive: "Inaktiv setzen",
     setActive: "Aktiv setzen",

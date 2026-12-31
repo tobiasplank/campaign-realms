@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "players": "patch" },
+  "summary": "Hand a character over, park it or turn it into an NPC from one window that shows whose keys are ready"
+}

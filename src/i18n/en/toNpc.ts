@@ -15,7 +15,7 @@ export const texts = {
     goesShares: "Shares, checkpoints and open proposals",
     goesVotes: "Votes for the leader, an elected leadership and the deputy role",
     final: "This can't be undone.",
-    keep: "Keep {character}",
+    cancel: "Cancel",
     confirm: "Turn into an NPC",
     done: "{character} is an NPC now.",
     failed: "The character couldn't be turned into an NPC.",

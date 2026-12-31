@@ -7,6 +7,7 @@
  * screens the steps wait in a sheet. The painting behind the title comes from
  * the page: `picture` of WizardLayout, or in a campaign ModuleHeader, whose
  * title gives way.
+ * With a single step there is no way to show: neither the list nor a counter.
  * The caller describes the steps as data (see types.ts) and owns the form
  * data; this component owns navigation, validation flow, cancel handling
  * and the guard against leaving with unsaved changes.
@@ -254,6 +255,7 @@ export default function Wizard<TData>({
 
   if (!step) return null;
 
+  const single = steps.length === 1;
   const showAside = Boolean(aside) && !step.hideAside;
   const isFooterStep = step.placement === 'footer';
   // Only the bar of narrow screens counts them
@@ -305,8 +307,8 @@ export default function Wizard<TData>({
         onSubmit={submitLatest}
       />
 
-      <div className="realm-wizard__body" data-has-aside={showAside ? 'true' : 'false'}>
-        {!narrow && <WizardNav wizard={wizard} title={labels.tocTitle} footerNote={navFooterNote} dangerElsewhere />}
+      <div className="realm-wizard__body" data-single={single || undefined} data-has-aside={showAside ? 'true' : 'false'}>
+        {!narrow && !single && <WizardNav wizard={wizard} title={labels.tocTitle} footerNote={navFooterNote} dangerElsewhere />}
 
         <div className="realm-wizard__main">
           <div ref={contentRef} tabIndex={-1} className="realm-wizard__content">

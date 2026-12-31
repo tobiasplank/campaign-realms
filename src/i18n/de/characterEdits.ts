@@ -151,6 +151,8 @@ export const texts: typeof english = {
       tools: "Geübte Werkzeuge",
       save: "Rettungswurf {ability}",
       spellSaveDc: "Zauberrettungswurf-SG",
+      noSaveDc: "Keiner",
+      none: "Keine",
       spells: "Zauber",
       feats: "Talente",
       equipment: "Startausrüstung",

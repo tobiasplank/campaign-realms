@@ -152,6 +152,8 @@ export const texts = {
       tools: "Tool proficiencies",
       save: "{ability} save",
       spellSaveDc: "Spell save DC",
+      noSaveDc: "None",
+      none: "None",
       spells: "Spells",
       feats: "Feats",
       equipment: "Starting equipment",

@@ -137,6 +137,7 @@ export function useCharacterMenu(options: CharacterMenuOptions): CharacterMenu {
           }}
           identity={identity}
           campaignId={campaignId}
+          campaignPublicId={campaignPublicId}
           onDone={onChanged}
           dictionary={dictionary}
         />

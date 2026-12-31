@@ -19,6 +19,10 @@
   padding-top: 1rem;
 }
 
+.realm-wizard__body[data-single] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .realm-wizard[data-narrow] .realm-wizard__body {
   grid-template-columns: minmax(0, 1fr);
   padding-top: 0;

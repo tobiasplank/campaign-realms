@@ -152,7 +152,7 @@ export const texts = {
     roleDeputy: "Deputy leader",
     roleDeputyHint: "Acts for the party while the leader is away.",
     roleNone: "No special role",
-    passOn: "Pass on or convert",
+    passOn: "Hand over",
     npcOpen: "Open the NPC {character}",
     setInactive: "Set inactive",
     setActive: "Set active",
