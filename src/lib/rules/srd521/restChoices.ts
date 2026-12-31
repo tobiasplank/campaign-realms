@@ -169,6 +169,12 @@ export function filledPicks(picks: readonly string[], previous: readonly string[
 /** Whether two lists hold the same picks, in any order */
 const samePicks = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((value) => b.includes(value));
 
+/** The picks of each slot at the rest: the changes of this rest count against them */
+export const picksAtRest = (swaps: readonly RestSwap[]): ReadonlyMap<string, string[]> => new Map(swaps.map(({ slot, picks }) => [slot.id, picks]));
+
+/** Whether this rest changed anything that can be taken back: changes of earlier rests don't count, nor what was changed there and back */
+export const changedAtRest = (atRest: ReadonlyMap<string, readonly string[]>, swaps: readonly RestSwap[]): boolean => swaps.some(({ slot, picks }) => !samePicks(atRest.get(slot.id) ?? [], picks));
+
 /** Picks of a slot with a free place, and what counts meanwhile (`filledPicks`) */
 export interface PickDraft {
   picks: string[];

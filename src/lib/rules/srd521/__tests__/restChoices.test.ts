@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { resolveBuild } from '../choices.ts';
 import { deriveCharacterSheet } from '../derive.ts';
-import { draftPicks, filledPicks, picksToKeep, restChanges, restOverride, restSwapSlots, speciesCantripId, withRestChoices } from '../restChoices.ts';
+import { changedAtRest, draftPicks, filledPicks, picksAtRest, picksToKeep, restChanges, restOverride, restSwapSlots, speciesCantripId, withRestChoices } from '../restChoices.ts';
 import { makeBuild, ref, srd } from './fixtures.ts';
 
 const spell = (slug: string) => ref('spell', slug);
@@ -121,6 +121,24 @@ describe('withRestChoices', () => {
     // A cantrip from another list is ignored
     const invalid = withRestChoices(high, { [speciesCantripId('elven-lineage')]: [spell('guidance')] }, srd);
     expect(deriveCharacterSheet(invalid, srd).spellGroups[0]?.cantrips).toEqual([spell('prestidigitation')]);
+  });
+});
+
+describe('changedAtRest', () => {
+  const cleric = makeBuild({ level: 1, class: ref('class', 'cleric'), abilities, choices: { 'class.spells': ['bless', 'cure-wounds', 'command', 'sanctuary'].map(spell) } });
+  const swapsWith = (...picks: string[]) => restSwapSlots(resolveBuild(withRestChoices(cleric, picks.length > 0 ? { 'class.spells': picks.map(spell) } : undefined, srd), srd), srd);
+
+  it('counts only what this rest changed, not the changes of an earlier one', () => {
+    // An earlier rest put Guiding Bolt in; the window opens again and again without a change
+    const earlier = ['bless', 'cure-wounds', 'command', 'guiding-bolt'];
+    const atRest = picksAtRest(swapsWith(...earlier));
+    expect(changedAtRest(atRest, swapsWith(...earlier))).toBe(false);
+    expect(changedAtRest(atRest, swapsWith('bless', 'cure-wounds', 'healing-word', 'guiding-bolt'))).toBe(true);
+    // Back to the picks of the sheet is a change of this rest as well
+    expect(changedAtRest(atRest, swapsWith())).toBe(true);
+    // There and back, whatever the order
+    expect(changedAtRest(atRest, swapsWith('guiding-bolt', 'bless', 'command', 'cure-wounds'))).toBe(false);
+    expect(changedAtRest(picksAtRest(swapsWith()), swapsWith())).toBe(false);
   });
 });
 

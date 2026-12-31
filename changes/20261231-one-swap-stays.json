@@ -1,4 +1,5 @@
 {
   "parts": { "character-sheet": "patch", "character-wizard": "patch", "rules-engine": "patch" },
-  "summary": "Spells replaced on a level up or after a rest stay replaced when another list keeps everything, and a new level's spells are prepared at once."
+  "summary": "Spells replaced on a level up or after a rest stay replaced when another list keeps everything, and a new level's spells are prepared at once.",
+  "note": "20261231-prepared-spells"
 }
