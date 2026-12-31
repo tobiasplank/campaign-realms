@@ -32,6 +32,7 @@ import { texts as sheetSearchWords } from './de/sheetSearchWords';
 import { texts as levelUpMoment } from './de/levelUpMoment';
 import { texts as rest } from './de/rest';
 import { texts as restChoices } from './de/restChoices';
+import { texts as swaps } from './de/swaps';
 import { texts as rests } from './de/rests';
 import { texts as wearers } from './de/wearers';
 import { texts as handover } from './de/handover';
@@ -109,6 +110,7 @@ export const de: TranslationDictionary = {
   ...levelUpMoment,
   ...rest,
   ...restChoices,
+  ...swaps,
   ...rests,
   ...wearers,
   ...handover,

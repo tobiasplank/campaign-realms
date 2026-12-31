@@ -15,7 +15,6 @@ const AREAS = ['play', 'sheet', 'sheet-phone', 'spellbook.late', 'inventory.late
 const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | readonly (typeof AREAS)[number][]; by: readonly string[]; /** Parts that stand only inside those of `by` */ inside?: readonly string[] }>> = {
   'components/character/IncreaseQuestions.tsx': { area: 'increase.late', by: ['components/character/ProposalPanel.tsx', 'components/character/SheetFixes.tsx'] },
   'components/character/sheet/SpellCards.tsx': { area: 'spellbook.late', by: ['components/character/sheet/SpellbookTab.tsx'] },
-  'components/character/sheet/SpellPreparePanel.tsx': { area: 'spellbook.late', by: ['components/character/sheet/SpellbookTab.tsx'] },
   'components/releases/FullPicture.tsx': { area: 'releases', by: ['components/releases/WhatsNewDialog.tsx'], inside: ['components/releases/NoteView.tsx'] },
   'components/feedback/reportParts.tsx': { area: 'releases', by: ['components/feedback/BugDialog.tsx', 'components/feedback/FeedbackDialog.tsx'] },
   'components/releases/NotePicture.tsx': { area: 'releases', by: ['components/releases/NoteCard.tsx', 'components/releases/NoteViewer.tsx', 'components/releases/WhatsNewDialog.tsx'], inside: ['components/releases/NoteRow.tsx'] },
@@ -89,7 +88,7 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   },
   // Parts of the spells tab, which loads its styles with itself
   'components/character/sheet/SpellCasting.tsx': { area: 'spellbook.late', by: ['components/character/sheet/SpellbookTab.tsx'] },
-  'components/character/sheet/SpellFilterBar.tsx': { area: 'spellbook.late', by: ['components/character/sheet/SpellbookTab.tsx'], inside: ['components/character/sheet/SpellPreparePanel.tsx'] },
+  'components/character/sheet/SpellFilterBar.tsx': { area: 'spellbook.late', by: ['components/character/sheet/SpellbookTab.tsx'] },
   'components/character/sheet/ConsumablesDialog.tsx': { area: 'inventory.late', by: ['components/character/sheet/InventoryTab.tsx'] },
   'components/character/sheet/ItemCards.tsx': { area: 'inventory.late', by: ['components/character/sheet/InventoryTab.tsx'], inside: ['components/character/sheet/ItemWindow.tsx', 'components/character/sheet/PaperDoll.tsx'] },
   'components/character/sheet/ItemWindow.tsx': { area: 'inventory.late', by: ['components/character/sheet/InventoryTab.tsx'] },

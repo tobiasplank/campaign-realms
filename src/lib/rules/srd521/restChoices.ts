@@ -180,52 +180,14 @@ export function withRestChoices(
   return changed ? { ...build, choices } : build;
 }
 
-/**
- * Picks of `after` that `before` didn't have: the changes one Long Rest made.
- * The first ones fill the places that were free before (`count` places in
- * all), which replaces nothing.
- */
-export const restChanges = (before: readonly string[], after: readonly string[], count = before.length): number =>
-  Math.max(0, after.filter((value) => !before.includes(value)).length - Math.max(0, count - before.length));
-
-/**
- * The picks to store while a slot is short: a place left free keeps one of
- * the `previous` picks, so nothing chosen so far is lost when the player
- * stops here
- */
-export function filledPicks(picks: readonly string[], previous: readonly string[], count: number): string[] {
-  const full = Math.max(picks.length, Math.min(count, previous.length));
-  return [...new Set([...picks, ...previous])].slice(0, full);
-}
-
 /** Whether two lists hold the same picks, in any order */
-const samePicks = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((value) => b.includes(value));
+export const samePicks = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((value) => b.includes(value));
 
 /** The picks of each slot at the rest: the changes of this rest count against them */
 export const picksAtRest = (swaps: readonly RestSwap[]): ReadonlyMap<string, string[]> => new Map(swaps.map(({ slot, picks }) => [slot.id, picks]));
 
 /** Whether this rest changed anything that can be taken back: changes of earlier rests don't count, nor what was changed there and back */
-export const changedAtRest = (atRest: ReadonlyMap<string, readonly string[]>, swaps: readonly RestSwap[]): boolean => swaps.some(({ slot, picks }) => !samePicks(atRest.get(slot.id) ?? [], picks));
-
-/** Picks of a slot with a free place, and what counts meanwhile (`filledPicks`) */
-export interface PickDraft {
-  picks: string[];
-  stored: string[];
-}
-
-/**
- * The picks of a draft while what it stored still counts. Once other picks
- * count (changed in another view, on another device or by a DM role) the
- * draft is over: going on with it would overwrite them.
- */
-export const draftPicks = (draft: PickDraft | undefined, current: readonly string[]): string[] | null => (draft && samePicks(draft.stored, current) ? draft.picks : null);
-
-/**
- * What fills the free places of a slot: the picks that count now, or with a
- * limit per rest first those from before it, so filling never adds a change
- */
-export const picksToKeep = (current: readonly string[], before: readonly string[], limit: number | null): string[] =>
-  limit === null ? [...current] : [...new Set([...current.filter((value) => before.includes(value)), ...before])];
+export const changedAtRest = (atRest: ReadonlyMap<string, readonly string[]>, swaps: readonly { slot: Pick<ChoiceSlot, 'id'>; picks: readonly string[] }[]): boolean => swaps.some(({ slot, picks }) => !samePicks(atRest.get(slot.id) ?? [], picks));
 
 /**
  * The override to store for a slot: null when the picks equal the build's

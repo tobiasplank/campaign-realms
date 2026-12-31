@@ -32,6 +32,7 @@ import { texts as sheetSearchWords } from './en/sheetSearchWords';
 import { texts as levelUpMoment } from './en/levelUpMoment';
 import { texts as rest } from './en/rest';
 import { texts as restChoices } from './en/restChoices';
+import { texts as swaps } from './en/swaps';
 import { texts as rests } from './en/rests';
 import { texts as wearers } from './en/wearers';
 import { texts as handover } from './en/handover';
@@ -109,6 +110,7 @@ export const en = {
   ...levelUpMoment,
   ...rest,
   ...restChoices,
+  ...swaps,
   ...rests,
   ...wearers,
   ...handover,

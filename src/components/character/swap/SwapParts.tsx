@@ -1,0 +1,302 @@
+/**
+ * Swapping picks (level up, after a rest, "Prepare spells"): the player
+ * presses what shall go and chooses what comes. Rows
+ * with picture, name and one line; the choice opens beside the list where
+ * there is room, otherwise from the bottom (redesign, drawing "stil-tauschen").
+ * Nothing is stored before both sides are chosen.
+ */
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characterWizard';
+import '../../../i18n/parts/swaps';
+import type { ChoiceSlot } from '../../../lib/rules/srd521/types';
+import { formatMessage } from '../../../lib/ui/format';
+import { useElementWide } from '../../../lib/ui/useElementWide';
+import Button from '../../base/Button';
+import DetailDrawer from '../../base/DetailDrawer';
+import Icon, { type IconName } from '../../base/Icon';
+import { SPELL_SCHOOLS } from '../../../lib/srd/schema';
+import { spellLevelLabel } from '../SpellPicture';
+import SearchField from '../../base/SearchField';
+import { filterOptions, isSpellSlot, NO_FILTER, type SwapFilter, type SwapOption } from './options';
+import SelectField from '../../base/SelectField';
+import '../../../styles/choice.css';
+import '../../../styles/swap.css';
+
+/** From this width on the choice stands beside the list (rem) */
+const BESIDE_REM = 44;
+/** As many of a long list show at first; longer ones have a search */
+export const FIRST = 8;
+
+/** A sentence whose name stands out: "Instead of **Fire Bolt**" */
+function Named({ text, name }: { text: string; name: string }) {
+  const [before, after = ''] = text.split('{name}');
+  return (
+    <>
+      {before}
+      <strong>{name}</strong>
+      {after}
+    </>
+  );
+}
+
+/** How many swaps are left, or were made */
+export function SwapCount({ used, limit, short, dictionary }: { used: number; limit: number | null; short?: boolean; dictionary: TranslationDictionary }) {
+  const t = dictionary.swaps;
+  const open = used === 0 || (limit !== null && used < limit);
+  const left = limit === null ? null : limit - used;
+  const text = open ? (left === null ? t.possible[short ? 'anyShort' : 'any'] : left === 1 ? t.possible.one : formatMessage(t.possible.some, { count: left })) : used === 1 && limit === 1 ? t.done.one : formatMessage(t.done.some, { count: used });
+  return (
+    <span className="realm-swap-count" data-done={!open || undefined} role="status">
+      {text}
+    </span>
+  );
+}
+
+export const SwapList = ({ label, children }: { label: string; children: ReactNode }) => (
+  <ul aria-label={label} className="realm-surface realm-list-rule realm-choice-list realm-swap-list">
+    {children}
+  </ul>
+);
+
+interface SwapRowProps {
+  option: SwapOption;
+  /** Instead of the usual line */
+  line?: ReactNode;
+  /** Swapped, or being swapped now: the golden stroke under the name */
+  marked?: boolean;
+  /** What the press does, for screen readers; without it the row only shows */
+  action?: { label: string; onSelect: () => void; icon?: IconName };
+  undo?: { label: string; text: string; onUndo: () => void };
+  /** Why it can't be chosen: a lock at the end */
+  locked?: string;
+  info?: { label: string; onOpen: () => void };
+}
+
+export function SwapRow({ option, line = option.line, marked, action, undo, locked, info }: SwapRowProps) {
+  const inner = (
+    <>
+      {option.picture && (
+        <span className="realm-choice-row__picture" aria-hidden="true">
+          {option.picture}
+        </span>
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="realm-choice-row__name">{marked ? <span className="realm-chosen realm-swap-name">{option.name}</span> : option.name}</span>
+        {option.origin && <span className="realm-choice-row__origin">{option.origin}</span>}
+        {line && <span className="realm-choice-row__text">{line}</span>}
+        {locked && <span className="realm-choice-row__hint">{locked}</span>}
+      </span>
+    </>
+  );
+  return (
+    <li className="realm-choice-row" data-disabled={locked !== undefined || undefined}>
+      {action ? (
+        <button type="button" className="realm-choice-row__main" aria-label={action.label} onClick={action.onSelect}>
+          {inner}
+        </button>
+      ) : (
+        <div className="realm-choice-row__main realm-swap-still">{inner}</div>
+      )}
+      {undo ? (
+        <Button size="sm" aria-label={undo.label} onClick={undo.onUndo}>
+          {undo.text}
+        </Button>
+      ) : (
+        info && <Button size="sm" icon="info" className="realm-choice-row__info" aria-label={info.label} onClick={info.onOpen} />
+      )}
+      {!undo && action?.icon && <Icon name={action.icon} className="realm-swap-sign" />}
+      {locked && <Icon name="lock" className="realm-choice-row__lock" />}
+    </li>
+  );
+}
+
+/** Places nothing stands in yet: a press fills one, without anything going */
+export const FreeRow = ({ name, text, marked, onSelect }: { name: string; text: string; marked: boolean; onSelect: () => void }) => (
+  <li className="realm-choice-row">
+    <button type="button" className="realm-choice-row__main" onClick={onSelect}>
+      <span className="realm-choice-row__picture" aria-hidden="true">
+        <span className="realm-art realm-swap-free">
+          <Icon name="plus" />
+        </span>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="realm-choice-row__name">{marked ? <span className="realm-chosen realm-swap-name">{name}</span> : name}</span>
+        <span className="realm-choice-row__text">{text}</span>
+      </span>
+    </button>
+  </li>
+);
+
+/** The search and the filters of spells, the same for what the character has and for what may come */
+export function SwapFilters({ slot, options, filter, onChange, dictionary }: { slot: ChoiceSlot; options: readonly SwapOption[]; filter: SwapFilter; onChange: (filter: SwapFilter) => void; dictionary: TranslationDictionary }) {
+  const t = dictionary.swaps;
+  const search = isSpellSlot(slot) ? dictionary.characterWizard.spellPicker.search : t.search;
+  // Cantrips have no levels to choose from, other choices no schools either
+  const levels = [...new Set(options.map(({ level }) => level))].sort((a, b) => a - b);
+  const schools = SPELL_SCHOOLS.filter((school) => options.some((option) => option.school === school));
+  return (
+    <div className="space-y-2">
+      <SearchField label={search} hideLabel placeholder={search} value={filter.query} onChange={(query) => onChange({ ...filter, query })} clearLabel={dictionary.ui.clearSearch} />
+      {(levels.length > 1 || schools.length > 1) && (
+        <div className="realm-swap-filters">
+          {levels.length > 1 && (
+            <SelectField
+              label={t.level}
+              hideLabel
+              value={filter.level}
+              options={[{ value: 'all', label: t.allLevels }, ...levels.map((level) => ({ value: String(level), label: spellLevelLabel(level, dictionary) }))]}
+              onChange={(level) => onChange({ ...filter, level })}
+            />
+          )}
+          {schools.length > 1 && (
+            <SelectField
+              label={t.school}
+              hideLabel
+              value={filter.school}
+              options={[{ value: 'all', label: t.allSchools }, ...schools.map((school) => ({ value: school as string, label: dictionary.rules.spellSchools[school] }))]}
+              onChange={(school) => onChange({ ...filter, school })}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** What is being chosen: something new instead of `known` */
+export interface SwapQuestion {
+  slot: ChoiceSlot;
+  /** Null: a free place is filled */
+  known: SwapOption | null;
+  options: readonly SwapOption[];
+  /** Options that can't be chosen, with the reason */
+  locked: ReadonlyMap<string, string>;
+  /** Chosen before */
+  chosen?: string;
+  onChoose: (value: string) => void;
+}
+
+const titleOf = ({ slot }: SwapQuestion, { swaps: t }: TranslationDictionary): string =>
+  slot.kind === 'cantrip' || slot.kind === 'spell' || slot.kind === 'feat' ? t.title[slot.kind] : slot.kind === 'weapon-mastery' ? t.title.weapon : t.title.other;
+
+function SwapChoice({ question, onInfo, dictionary }: { question: SwapQuestion; onInfo: (value: string) => void; dictionary: TranslationDictionary }) {
+  const t = dictionary.swaps;
+  const { choices, spellPicker } = dictionary.characterWizard;
+  const { slot, known, options, locked, chosen, onChoose } = question;
+  const [filter, setFilter] = useState(NO_FILTER);
+  const [all, setAll] = useState(false);
+  const spells = isSpellSlot(slot);
+  const found = filterOptions(options, filter);
+  // What can't be chosen stands at the end
+  const sorted = [...found.filter(({ value }) => !locked.has(value)), ...found.filter(({ value }) => locked.has(value))];
+  const shown = all || filter.query.trim() || sorted.length <= FIRST + 2 ? sorted : sorted.slice(0, FIRST);
+  return (
+    <div className="space-y-3">
+      {known && (
+        <p className="realm-swap-known">
+          {known.picture && <span className="realm-choice-row__picture">{known.picture}</span>}
+          <span>
+            <Named text={t.instead} name={known.name} />
+          </span>
+        </p>
+      )}
+      {options.length > FIRST && <SwapFilters slot={slot} options={options} filter={filter} onChange={setFilter} dictionary={dictionary} />}
+      {shown.length === 0 ? (
+        <p className="text-sm text-fg-secondary">{spells ? spellPicker.noResults : t.none}</p>
+      ) : (
+        <SwapList label={titleOf(question, dictionary)}>
+          {shown.map((option) => {
+            const reason = locked.get(option.value);
+            return (
+              <SwapRow
+                key={option.value}
+                option={option}
+                marked={option.value === chosen}
+                locked={reason}
+                action={reason === undefined ? { label: formatMessage(t.chooseOf, { name: option.name }), onSelect: () => onChoose(option.value) } : undefined}
+                info={option.info ? { label: formatMessage(choices.detailsOf, { name: option.name }), onOpen: () => onInfo(option.value) } : undefined}
+              />
+            );
+          })}
+        </SwapList>
+      )}
+      {shown.length < sorted.length && (
+        <div className="text-center">
+          <Button onClick={() => setAll(true)}>{formatMessage(spells ? spellPicker.showAll : t.showAll, { count: sorted.length })}</Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface SwapFrameProps {
+  /** The list; `beside`: there is room for the choice next to it */
+  children: (beside: boolean) => ReactNode;
+  /** What is chosen now */
+  question: SwapQuestion | null;
+  onClose: () => void;
+  onInfo: (slot: ChoiceSlot, value: string) => void;
+  dictionary: TranslationDictionary;
+}
+
+/** The list and what is chosen for it: beside it, or in a panel from the bottom on narrow screens */
+export function SwapFrame({ children, question, onClose, onInfo, dictionary }: SwapFrameProps) {
+  const { ref, wide } = useElementWide(BESIDE_REM);
+  const side = useRef<HTMLElement>(null);
+  const opener = useRef<Element | null>(null);
+  const titleId = useId();
+  const id = question ? `${question.slot.id}|${question.known?.value ?? ''}` : null;
+  const beside = wide && id !== null;
+
+  // Beside the list the choice takes the focus and gives it back, as the drawer does
+  useEffect(() => {
+    if (!beside) return;
+    opener.current = document.activeElement;
+    side.current?.focus();
+    const root = ref.current;
+    return () => {
+      // Whoever pressed something else meanwhile keeps the focus there
+      const now = document.activeElement;
+      if (now && now !== document.body && !(now instanceof HTMLDialogElement)) return;
+      const back = opener.current;
+      if (back instanceof HTMLElement && back.isConnected) back.focus();
+      else root?.focus();
+    };
+  }, [beside, id, ref]);
+
+  const choice = question && <SwapChoice key={id} question={question} onInfo={(value) => onInfo(question.slot, value)} dictionary={dictionary} />;
+  return (
+    <div ref={ref} tabIndex={-1} className="realm-swap" data-beside={beside || undefined}>
+      <div className="min-w-0">{children(wide)}</div>
+      {question && wide && (
+        <section
+          ref={side}
+          tabIndex={-1}
+          aria-labelledby={titleId}
+          className="realm-swap__side"
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape' || event.defaultPrevented) return;
+            // The dialog around it stays open
+            event.preventDefault();
+            onClose();
+          }}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <h3 id={titleId} className="font-serif text-2xl leading-tight font-medium text-heading">
+              {titleOf(question, dictionary)}
+            </h3>
+            <Button size="sm" icon="close" aria-label={dictionary.ui.close} onClick={onClose} />
+          </div>
+          {choice}
+        </section>
+      )}
+      {question && !wide && (
+        <DetailDrawer open title={titleOf(question, dictionary)} onClose={onClose} closeLabel={dictionary.ui.close}>
+          {choice}
+        </DetailDrawer>
+      )}
+    </div>
+  );
+}

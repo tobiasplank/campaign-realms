@@ -124,16 +124,8 @@ export const texts: typeof english = {
     },
     swapStep: {
       title: "Etwas tauschen?",
-      text: "Du darfst jetzt eine frühere Wahl ersetzen. Du musst nicht.",
+      text: { spells: { press: "Tippe auf einen Zauber, den du ersetzen möchtest. Sonst bleibt alles.", click: "Klicke auf einen Zauber, den du ersetzen möchtest. Sonst bleibt alles." }, choices: { press: "Tippe auf das, was du ersetzen möchtest. Sonst bleibt alles.", click: "Klicke auf das, was du ersetzen möchtest. Sonst bleibt alles." } },
       level: "Mit Stufe {level}",
-      keep: "Alles behalten",
-      replace: "Etwas ersetzen",
-      removeTitle: "Weg damit",
-      another: "Etwas anderes ersetzen",
-      addTitle: "Dafür neu",
-      shared: "Pro Stufe nur ein Tausch zusammen mit: {slots}.",
-      used: "Pro Stufe geht hier nur ein Tausch, und der ist schon vergeben: {add} statt {remove} ({slot}). Wähl dort „Alles behalten“, wenn du lieber hier tauschst.",
-      usedOpen: "Pro Stufe geht hier nur ein Tausch, und der ist schon vergeben: {remove} soll weg ({slot}). Wähl dort „Alles behalten“, wenn du lieber hier tauschst.",
     },
     summaryStep: {
       title: "{name}, Stufe {level}",
@@ -161,7 +153,6 @@ export const texts: typeof english = {
     validation: {
       hitPointsRequired: "Wähle den festen Wert oder würfle die Trefferpunkte.",
       choicesOpen: "Einige Auswahlen sind noch offen.",
-      swapIncomplete: "Wähle den Ersatz oder behalte alles.",
       incomplete: "Einige Punkte sind noch offen. Siehe die Liste oben.",
     },
   },

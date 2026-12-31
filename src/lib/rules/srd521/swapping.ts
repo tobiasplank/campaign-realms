@@ -1,0 +1,50 @@
+/**
+ * Swapping picks one for one, as the player sees it after a rest and in
+ * "Prepare spells": each place of the slot with what stands there now and
+ * what it replaced. Something goes only when something else comes, so there
+ * are no half swaps. Pure.
+ */
+export interface SwapPlace {
+  /** What stands there now */
+  value: string;
+  /** What it replaced, null when nothing changed or the place was free */
+  before: string | null;
+  /** Took a place that was free */
+  added: boolean;
+}
+
+/** The places of a slot in the order of the start: a pick that is new stands where the one it replaced stood */
+export function swapPlaces(start: readonly string[], picks: readonly string[]): SwapPlace[] {
+  const gone = new Set(start.filter((value) => !picks.includes(value)));
+  const comes = new Map<string, string>();
+  const fresh = picks.filter((value) => !start.includes(value));
+  // A swap keeps the place in the list, so the same place tells who replaced whom
+  for (const value of fresh) {
+    const old = start[picks.indexOf(value)];
+    if (old !== undefined && gone.delete(old)) comes.set(old, value);
+  }
+  const loose = fresh.filter((value) => ![...comes.values()].includes(value));
+  for (const old of gone) {
+    const value = loose.shift();
+    if (value !== undefined) comes.set(old, value);
+  }
+  return [
+    ...start.flatMap((old): SwapPlace[] => {
+      if (picks.includes(old)) return [{ value: old, before: null, added: false }];
+      const value = comes.get(old);
+      return value === undefined ? [] : [{ value, before: old, added: false }];
+    }),
+    ...loose.map((value) => ({ value, before: null, added: true })),
+  ];
+}
+
+export const replacePick = (picks: readonly string[], remove: string, add: string): string[] => picks.map((value) => (value === remove ? add : value));
+
+/** The picks with one change taken back */
+export const takeBack = (picks: readonly string[], { value, before }: SwapPlace): string[] => (before === null ? picks.filter((pick) => pick !== value) : replacePick(picks, value, before));
+
+/** Swaps made since the start; filling a place that was free is none */
+export const swapCount = (start: readonly string[], picks: readonly string[]): number => swapPlaces(start, picks).filter(({ before }) => before !== null).length;
+
+/** Whether the rules allow these picks: no more swaps than `limit` since the start (null = any number) */
+export const allowsPicks = (start: readonly string[], picks: readonly string[], count: number, limit: number | null): boolean => picks.length <= count && (limit === null || swapCount(start, picks) <= limit);

@@ -51,7 +51,7 @@ import type { CharacterRecord } from '../../../lib/characters/wire';
 import { CharacterApiError, openOwnSection, type SectionHandle, type SectionValues } from '../../../lib/characters/client';
 import { reportSheetSave } from '../logReport';
 import { characterPath } from '../../../lib/characters/paths';
-import { appliedSwaps, changesBetween, earnedLevel, levelUpHitPointsDone, netSwaps, withoutSwaps, type Advancement, type LevelUpPlan } from '../../../lib/rules/srd521/advancement';
+import { appliedSwaps, changesBetween, earnedLevel, levelUpHitPointsDone, netSwaps, type Advancement, type LevelUpPlan } from '../../../lib/rules/srd521/advancement';
 import { resolveBuild } from '../../../lib/rules/srd521/choices';
 import { withCurrentRefs, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
 import { collectReferences } from '../../../lib/rules/srd521/references';
@@ -67,7 +67,7 @@ import { GainRows, ValueRows } from './GainList';
 import { newGains, valueChanges } from './gains';
 import HitPointsStep from './HitPointsStep';
 import LevelStep from './LevelStep';
-import { fitPlan, levelsOf, loadStoredData, storageKey, swapIncomplete, swapSlotsOf, type LevelUpData } from './plan';
+import { fitPlan, levelsOf, loadStoredData, storageKey, swapSlotsOf, withPicks, type LevelUpData } from './plan';
 import { levelUpSaving } from './saving';
 import SwapStep from './SwapStep';
 import { strokesOf } from './strokes';
@@ -213,13 +213,12 @@ function Editor({
     data: draft,
     update: (patch) => {
       if (!patch.build) return;
-      const ids = new Set(finalResolved.slots.map((slot) => slot.id));
-      const choices = Object.fromEntries(Object.entries(data.plan.choices).filter(([id]) => !ids.has(id)));
-      for (const [id, shown] of Object.entries(patch.build.choices)) {
-        const picks = withoutSwaps(applied, id, shown);
-        if (ids.has(id) && !sameList(picks, base.choices[id])) choices[id] = picks;
+      let { plan } = data;
+      for (const { id } of finalResolved.slots) {
+        const shown = patch.build.choices[id];
+        if (!sameList(shown, final.choices[id])) plan = withPicks(base, { count: data.count, plan }, id, shown ?? [], content);
       }
-      setPlan({ ...data.plan, choices });
+      setPlan(plan);
     },
     content,
     resolved: finalResolved,
@@ -279,7 +278,6 @@ function Editor({
       key: 'swap',
       label: t.steps.swap,
       noSearch: true,
-      validate: ({ plan }) => (swapIncomplete(levels, plan) ? t.validation.swapIncomplete : null),
       render: () => <SwapStep levels={levels} plan={data.plan} onChange={setPlan} content={content} labels={labels} dictionary={dictionary} />,
     });
   }

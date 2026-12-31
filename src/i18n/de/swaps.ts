@@ -1,0 +1,35 @@
+/** German texts of swapping picks (see ../de.ts). */
+import type { texts as english } from '../en/swaps';
+
+export const texts: typeof english = {
+  swaps: {
+    possible: { one: "1 Tausch möglich", some: "{count} Tausche möglich", any: "Beliebig viele tauschen", anyShort: "Beliebig viele" },
+    done: { one: "Getauscht", some: "{count} getauscht" },
+    insteadShort: "statt {name}",
+    instead: "Statt {name}",
+    undo: "Rückgängig",
+    undoOf: "Rückgängig: {add} statt {remove}",
+    undoAdded: "Rückgängig: {name}",
+    added: "Neu dazu",
+    swapOf: "{name} tauschen",
+    changeOf: "{add} statt {remove}: neu wählen",
+    chooseOf: "{name} wählen",
+    title: { cantrip: "Neuer Zaubertrick", spell: "Neuer Zauber", weapon: "Neue Waffe", feat: "Neues Talent", other: "Neue Wahl" },
+    have: "Hast du schon",
+    limitReached: "Kein weiterer Tausch in dieser Rast",
+    search: "Suchen",
+    showAll: "Alle {count} zeigen",
+    none: "Hier passt nichts.",
+    level: "Zaubergrad",
+    allLevels: "Alle Grade",
+    school: "Schule",
+    allSchools: "Alle Schulen",
+    free: { one: "Freier Platz", some: "{count} freie Plätze" },
+    fill: "Tippe hier, um etwas zu wählen",
+    count: "{count} vorbereitet",
+    countOf: "{count} von {max} vorbereitet",
+    always: "Immer vorbereitet, zählt nicht mit",
+    toSheet: "Zurück zu den Wahlen des Bogens",
+    reset: "Alles zurücknehmen",
+  },
+};
