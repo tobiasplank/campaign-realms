@@ -12,6 +12,7 @@
  */
 import { artFor, artPhoneSrcSet, artSrcSet, artUrl, type ArtId } from '../../lib/art';
 import { headCut, type CampaignCrops } from '../../lib/images/campaignCrops';
+import { smallCover } from '../../lib/images/coverFiles';
 import type { ImageCrop } from '../../lib/images/crop';
 import '../../styles/head-picture.css';
 
@@ -36,9 +37,9 @@ const SIZES = { tall: '(max-width: 799.98px) max(100vw, 1004px), max(100vw, 1214
 const PHONE_SIZES = { tall: 'max(68vw, 292px)', low: '68vw' };
 
 /** A part drawn larger than the whole picture needs more pixels; sizes of the tall head */
-const zoomOf = (part: ImageCrop | undefined) => (part ? Math.min(3, 1 / part.width, 1 / part.height).toFixed(1) : '1');
+const zoomOf = (part: ImageCrop | undefined) => (part ? Math.min(3, 1 / part.width, 1 / part.height) : 1);
 const cutSizes = (phone: ImageCrop, wide: ImageCrop | undefined) =>
-  `(max-width: 480px) calc(680px * ${zoomOf(phone)}), (max-width: 799.98px) calc(max(100vw, 1004px) * ${zoomOf(phone)}), calc(max(100vw, 1214px) * ${zoomOf(wide)})`;
+  `(max-width: 480px) calc(680px * ${zoomOf(phone).toFixed(1)}), (max-width: 799.98px) calc(max(100vw, 1004px) * ${zoomOf(phone).toFixed(1)}), calc(max(100vw, 1214px) * ${zoomOf(wide).toFixed(1)})`;
 
 const positioned = (at: Props['at']) => at && { objectPosition: `${at.x}% ${at.y}%` };
 
@@ -60,13 +61,28 @@ function Painting({ id, at, tall, crops, mode }: Pick<Props, 'id' | 'at' | 'tall
   );
 }
 
+/** From this zoom on, the small file of a cover would look blurred on a phone */
+const LARGE_FROM = 1.5;
+
+/** An own cover: phones load its small file, unless they show a small part of it */
+export function OwnCover({ src, at, crops }: { src: string } & Pick<Props, 'at' | 'crops'>) {
+  const small = smallCover(src);
+  const part = crops?.phone ?? crops?.head;
+  return (
+    <picture>
+      {small !== src && zoomOf(part) < LARGE_FROM && <source media="(max-width: 480px)" srcSet={small} />}
+      <img src={src} alt="" loading="eager" fetchPriority="high" decoding="async" style={positioned(at)} />
+    </picture>
+  );
+}
+
 export default function HeadPicture({ id, night, own, at, crops, tall = false }: Props) {
   if (!own && !artFor(id)) return null;
   const chosen = crops && headCut(crops);
   return (
     <div className="realm-head-picture" data-head-picture data-tall={tall || undefined} data-cut={chosen?.cut} style={chosen?.style} aria-hidden="true">
       {own ? (
-        <img src={own.src} alt="" loading="eager" fetchPriority="high" decoding="async" style={positioned(at)} />
+        <OwnCover src={own.src} at={at} crops={crops} />
       ) : (
         <>
           {night && <Painting id={night} tall={tall} mode="dark" />}

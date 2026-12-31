@@ -1,7 +1,7 @@
 /**
  * The campaign's picture (redesign, stage 10): one of the painted ones or an
- * own one, which is compressed to WebP in the browser (full size plus a small
- * preview) and uploaded. The visible part per use is chosen without changing
+ * own one, which is compressed to WebP in the browser (a large file plus a small
+ * one, coverFiles.ts) and uploaded. The visible part per use is chosen without changing
  * the file (phase F8); an own picture asks for it at once.
  */
 import { useRef, useState, type DragEvent } from 'react';
@@ -15,7 +15,8 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import { readAnswer } from '../../../lib/api/client';
 import { apiFetch } from '../../../lib/api/request';
 import { BANNER_PRESETS, artUrl, bannerPresetOf, type BannerPreset } from '../../../lib/art';
-import { CAMPAIGN_THUMBNAIL_PRESET, PREVIEW_THUMBNAIL_PRESET, compressWithDualVariants, isImageFile } from '../../../lib/images/compressor';
+import { compressCover, isImageFile } from '../../../lib/images/compressor';
+import { smallCover } from '../../../lib/images/coverFiles';
 import { parseCampaignCrops } from '../../../lib/images/campaignCrops';
 import { cropFrameStyle } from '../../../lib/images/crop';
 import type { CampaignPictureValue, CampaignWizardText } from './types';
@@ -62,12 +63,10 @@ export default function CampaignPicture({ value, onChange, t, labels, closeLabel
     setError(null);
     setBusy(true);
     try {
-      const result = await compressWithDualVariants(file, CAMPAIGN_THUMBNAIL_PRESET, PREVIEW_THUMBNAIL_PRESET);
-      URL.revokeObjectURL(result.full.previewUrl);
-      URL.revokeObjectURL(result.thumbnail.previewUrl);
+      const { full, small } = await compressCover(file);
       const form = new FormData();
-      form.append('file', result.full.file);
-      form.append('thumb', result.thumbnail.file);
+      form.append('file', full);
+      if (small) form.append('small', small);
       const response = await apiFetch(campaignId ? `/api/campaigns/upload-thumbnail?campaign=${campaignId}` : '/api/campaigns/upload-thumbnail', { method: 'POST', body: form });
       const answer = await readAnswer(response);
       const url = answer.text('url');
@@ -137,7 +136,7 @@ export default function CampaignPicture({ value, onChange, t, labels, closeLabel
       {own && (
         <button type="button" className="realm-setup-picture" aria-pressed="true" onClick={() => setCrops(value.crops ?? {})}>
           <span className="realm-art">
-            <img src={value.url} alt="" style={cropFrameStyle(value.crops?.card)} />
+            <img src={smallCover(value.url)} alt="" style={cropFrameStyle(value.crops?.card)} />
           </span>
           <span className="realm-chosen">{f.ownImage}</span>
         </button>

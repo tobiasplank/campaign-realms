@@ -27,6 +27,8 @@ interface Props {
 const HELD = { wide: { x: 0.5, y: 0.45 }, phone: { x: 0.66, y: 0.45 } };
 /** Drawn larger than this, a picture looks blurred */
 const BLURRED_FROM = 2;
+/** We store covers hardly larger (COVER_SIZES in compressor.ts), so another file would not help */
+const LARGE_FILE = 1920;
 
 const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 const ownBox = () => headBox(window.innerWidth, rem());
@@ -94,7 +96,7 @@ export default function CampaignCropEditor({ src, title, value, onChange, labels
       <div className="space-y-2">
         <p className="text-2xs text-fg-secondary">{wide ? t.headSample : t.phoneSample}</p>
         <HeadSample src={src} crop={crop} box={shown} wide={wide} title={title || t.sampleTitle} />
-        {shown.width / pixels > BLURRED_FROM && <Alert tone="warning">{t.small}</Alert>}
+        {shown.width / pixels > BLURRED_FROM && <Alert tone="warning">{preset || (image && image.width >= LARGE_FILE) ? t.small : t.smallFile}</Alert>}
       </div>
     );
   };
