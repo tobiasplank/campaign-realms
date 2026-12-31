@@ -212,7 +212,8 @@ export async function saveWorldNode(entered: WorldNodeInput, previous: WorldNode
   try {
     for (const step of entryFirst ? [storeNode, storeItsTies] : [storeItsTies, storeNode]) await step();
   } catch (err) {
-    if (isNoted && refused(err)) await noteOpened(input.campaignId, id, !opened, keys, identity).catch((undoErr: unknown) => console.error('[world] Taking a note back failed:', undoErr instanceof ContentRequestError ? undoErr.status : 'unknown'));
+    // A note that was set stays: another DM who opens the entry may count on it, and on one for DM roles it changes nothing
+    if (isNoted && opened === false && refused(err)) await noteOpened(input.campaignId, id, true, keys, identity).catch((undoErr: unknown) => console.error('[world] Putting a note back failed:', undoErr instanceof ContentRequestError ? undoErr.status : 'unknown'));
     throw err;
   }
   // Left over on one for DM roles it changes nothing, and goes when that opens again

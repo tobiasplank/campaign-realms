@@ -15,7 +15,7 @@ export interface Row {
   closed?: string;
 }
 
-export const server = { rows: [] as unknown[], writes: [] as string[], clock: 0, dm: true, fail: null as null | ((write: string) => unknown), asked: null as null | ((what: string) => void), wrote: null as null | ((row: Row) => void) };
+export const server = { rows: [] as unknown[], writes: [] as string[], clock: 0, dm: true, fail: null as null | ((write: string) => unknown), asked: null as null | ((what: string) => void), wrote: null as null | ((row: Row) => unknown) };
 
 export class RequestError extends Error {
   readonly status: number;
@@ -63,7 +63,7 @@ export const contentClient = (() => {
       write(`${input.kind}`);
       const row: Row = { id, kind: input.kind, visibility: input.visibility, revision: (known?.revision ?? 0) + 1, updatedAt: String(++server.clock).padStart(6, '0'), payload: input.payload };
       server.rows = [...list().filter((other) => other.id !== id), row];
-      server.wrote?.(row);
+      await server.wrote?.(row);
       return { id, revision: row.revision, visibility: row.visibility };
     },
     deleteCampaignContent: async (_campaign: string, id: string) => {

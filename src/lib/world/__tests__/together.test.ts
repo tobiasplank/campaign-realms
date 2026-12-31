@@ -393,16 +393,52 @@ describe('while another DM goes on', () => {
     expect((await guard()).visibility).toBe('gm');
   });
 
-  it('is noted before it opens, and not when somebody else was faster', async () => {
+  it('is noted before it opens', async () => {
     await start('selected');
     server.writes = [];
     await save('party');
     expect(server.writes.slice(0, 2)).toEqual(['world_secret', 'world']);
+  });
+
+  it('the note stays when another DM was faster', async () => {
+    // One that was opened already, and not the last one noted
+    await start('selected');
+    await save('party');
+    const { id: node } = await guard();
+    await changeCampaignRow(OPENED_ROW, 'c', (before) => [...before, ofKind('world').find((row) => row.id !== node)!.id], keys, me);
+    const old = await guard();
+    set(node, {});
+    await expect(saveWorldNode({ campaignId: 'c', ...old.payload, visibility: 'party' }, old, keys, me, { readers: 'decided' })).rejects.toMatchObject({ status: 409 });
+    expect(openedNow()).toContain(node);
+    await automat();
+    expect((await guard()).visibility).toBe('party');
+  });
+
+  it('two DMs who open one at the same moment share the note', async () => {
     await start('selected');
     const old = await guard();
+    const open = () => saveWorldNode({ campaignId: 'c', ...old.payload, visibility: 'party' }, old, keys, me, { readers: 'decided' });
+    // The other one stores between the note of the first and its entry
+    server.wrote = async ({ kind }) => {
+      if (kind !== 'world_secret') return;
+      server.wrote = null;
+      await open();
+    };
+    await expect(open()).rejects.toMatchObject({ status: 409 });
+    expect(openedNow()).toEqual([old.id]);
+    await automat();
+    expect((await guard()).visibility).toBe('party');
+  });
+
+  it('a note that was cleared returns when the entry could not be stored', async () => {
+    await start('selected');
+    const old = await guard();
+    await changeCampaignRow(OPENED_ROW, 'c', () => [old.id], keys, me);
+    const noted = await guard();
+    set(GUARD, { visibility: 'party' });
     set(old.id, {});
-    await expect(saveWorldNode({ campaignId: 'c', ...old.payload, visibility: 'party' }, old, keys, me, { readers: 'decided' })).rejects.toThrow();
-    expect(openedNow()).toEqual([]);
+    await expect(saveWorldNode({ campaignId: 'c', ...noted.payload, visibility: 'party' }, noted, keys, me, { readers: 'silent' })).rejects.toMatchObject({ status: 409 });
+    expect(openedNow()).toEqual([old.id]);
   });
 
   it('a run that read the entry before a DM decided can not close it', async () => {
