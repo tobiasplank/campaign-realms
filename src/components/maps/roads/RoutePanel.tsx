@@ -1,0 +1,223 @@
+/** Planning a journey over the roads the reader knows (plan 10, phase 3). Everything of it stays in their browser. */
+import { useEffect, useId, useMemo, useState } from 'react';
+import Alert from '../../base/Alert';
+import Button from '../../base/Button';
+import Checkbox from '../../base/Checkbox';
+import ChoiceRows from '../../base/ChoiceRows';
+import Icon from '../../base/Icon';
+import SegmentedControl from '../../base/SegmentedControl';
+import SelectField from '../../base/SelectField';
+import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/mapRoads';
+import { mapIcon } from '../../../lib/icons/maps';
+import { PACES, TERRAINS, VESSEL_SPEED } from '../../../lib/rules/srd521/travel';
+import { dayOf, MEANS, modeOf, namesAlong, planJourney, terrainsOf, vesselOf, type Means } from '../../../lib/maps/network/plan';
+import { isWaterway } from '../../../lib/maps/network/roads';
+import { ownWay, type MapScale, type Route } from '../../../lib/maps/network/route';
+import { layOut } from '../../../lib/maps/travel/schedule';
+import { compareLabels } from '../../../lib/ui/collate';
+import { formatMessage } from '../../../lib/ui/format';
+import { MapPanel, MapRow } from '../MapPage';
+import { milesText, roadName, timeText } from './roadTexts';
+import type { Picking, Roads, Stop } from './useRoads';
+
+interface RoutePanelProps {
+  lang: Locale;
+  roads: Roads;
+  scale: MapScale | null;
+  /** Opens the grid and scale of the map (DM roles) */
+  onScale?: () => void;
+  onClose: () => void;
+}
+
+/** Stops on the way */
+const VIA_MAX = 5;
+const [NONE, MAP, SPOT] = ['', 'map', 'spot'];
+const MOST_NIGHTS_NAMED = 1;
+
+export default function RoutePanel({ lang, roads: tool, scale, onScale, onClose }: RoutePanelProps) {
+  const all = getTranslations(lang).mapRoads;
+  const t = all.route;
+  const noteId = useId();
+  const { roads, places, trip, change, setStop, stops, setWays, setMode, canEdit } = tool;
+  const { lines, bridges, hidden } = roads;
+  const [wanted, setWanted] = useState('0');
+  const water = lines.some(({ kind }) => isWaterway(kind));
+  const terrains = useMemo(() => TERRAINS.filter((terrain) => terrainsOf(lines).includes(terrain)), [lines]);
+  const mode = modeOf(trip.means, trip.pace);
+
+  const spots = stops.filter((stop) => stop !== null);
+  const complete = stops[0] !== null && stops.at(-1) !== null;
+  const same = complete && spots.length === 2 && spots[0].x === spots[1].x && spots[0].y === spots[1].y;
+  const asked = JSON.stringify([spots.map(({ x, y }) => [x, y]), complete, trip]);
+  const routes = useMemo((): { route: Route; own: boolean }[] => {
+    if (!scale) return [];
+    const avoid = { water: trip.avoidWater, terrains: trip.avoid, lines: trip.avoidHidden ? [...hidden] : [] };
+    const found = complete && !same ? planJourney({ lines, bridges, stops: spots, scale, means: trip.means, pace: trip.pace, avoid }) : [];
+    const own = trip.own.length > 1 ? [ownWay(trip.own, trip.ownTerrain, scale, mode)] : [];
+    return [...found.map((route) => ({ route, own: false })), ...own.map((route) => ({ route, own: true }))];
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `asked` stands for the trip and its spots, which are new objects at every render
+  }, [asked, lines, bridges, hidden, scale]);
+  // Another question: the quickest way is chosen again
+  useEffect(() => setWanted(trip.own.length > 1 && !complete ? 'own' : '0'), [asked]); // eslint-disable-line react-hooks/exhaustive-deps -- only a new question chooses anew
+  const chosen = Math.max(0, wanted === 'own' ? routes.findIndex(({ own }) => own) : Math.min(Number(wanted), routes.length - 1));
+  useEffect(() => {
+    setWays({ routes: routes.map(({ route }) => route), chosen });
+  }, [routes, chosen, setWays]);
+  useEffect(() => () => setWays({ routes: [], chosen: 0 }), [setWays]);
+
+  const nameOf = (id: string) => lines.find((line) => line.id === id)?.name;
+  const titleOf = ({ route, own }: { route: Route; own: boolean }, index: number): string => {
+    if (own) return t.ownWay;
+    if (trip.means === 'airship') return t.straight;
+    const names = namesAlong(route, nameOf);
+    return names.length > 0 ? new Intl.ListFormat(lang).format(names) : formatMessage(t.way, { number: index + 1 });
+  };
+  const daysOf = (route: Route): string => {
+    const day = dayOf(route, trip.means);
+    const nights = layOut(route.minutes, day).length - 1;
+    if (nights === 0) return t.oneDay;
+    if (day.travel === 24 * 60) return t.nonstop;
+    return formatMessage(nights === MOST_NIGHTS_NAMED ? t.twoDays : t.manyDays, { days: nights + 1, nights });
+  };
+  const detailOf = (route: Route): string => formatMessage(t.detail, { length: milesText(route.miles, lang), time: timeText(route.minutes, lang), days: daysOf(route) });
+
+  const sorted = [...places].sort((a, b) => compareLabels(a.name, b.name, lang));
+  const stopField = (at: Exclude<Picking, 'own'>, stop: Stop | null, label: string) => (
+    <SelectField
+      className="min-w-0 flex-1"
+      label={label}
+      value={stop === null ? NONE : 'point' in stop ? SPOT : stop.nodeId}
+      options={[
+        ...(stop === null ? [{ value: NONE, label: t.choose }] : []),
+        ...(stop && 'point' in stop ? [{ value: SPOT, label: t.point }] : []),
+        { value: MAP, label: t.pick },
+        ...sorted.map(({ nodeId, name }) => ({ value: nodeId, label: name })),
+      ]}
+      onChange={(value) => (value === MAP ? setMode({ kind: 'plan', picking: at }) : value !== NONE && value !== SPOT && setStop(at, { nodeId: value }))}
+    />
+  );
+  const vessel = vesselOf(trip.means);
+  const perHour = vessel && milesText(VESSEL_SPEED[vessel], lang);
+  const means: Means[] = MEANS.filter((one) => water || vesselOf(one) === undefined || one === 'airship');
+  const meansHint = trip.means === 'mount' ? t.mountHint : trip.means === 'airship' ? formatMessage(t.airHint, { length: perHour ?? '' }) : perHour ? formatMessage(t.vesselHint, { length: perHour }) : undefined;
+  const now = routes[chosen];
+  return (
+    <MapPanel title={t.title} closeLabel={all.close} onClose={onClose} id="route">
+      <Button variant="ghost" size="sm" icon="arrow-left" className="self-start justify-self-start" onClick={() => setMode({ kind: 'list', picked: null })}>
+        {all.road.back}
+      </Button>
+      {!scale ? (
+        <Alert
+          tone="info"
+          action={
+            onScale && (
+              <Button variant="ghost" onClick={onScale}>
+                {t.setScale}
+              </Button>
+            )
+          }
+        >
+          {t.noScale} {!canEdit && t.noScalePlayer}
+        </Alert>
+      ) : (
+        <>
+          <div className="space-y-3">
+            {stopField('from', trip.from, t.from)}
+            {trip.via.map((stop, index) => (
+              <div key={index} className="flex items-end gap-1">
+                {stopField(index, stop, formatMessage(t.via, { number: index + 1 }))}
+                <Button variant="ghost" aria-label={formatMessage(t.removeVia, { number: index + 1 })} title={formatMessage(t.removeVia, { number: index + 1 })} onClick={() => change({ via: trip.via.filter((_, other) => other !== index) })}>
+                  <Icon name="close" />
+                </Button>
+              </div>
+            ))}
+            {stopField('to', trip.to, t.to)}
+            <div className="flex flex-wrap gap-x-4">
+              <Button variant="ghost" size="sm" icon="swap" disabled={trip.from === null && trip.to === null} onClick={() => change({ from: trip.to, to: trip.from, via: [...trip.via].reverse() })}>
+                {t.swap}
+              </Button>
+              {trip.via.length < VIA_MAX && (
+                <Button variant="ghost" size="sm" icon="plus" onClick={() => change({ via: [...trip.via, null] })}>
+                  {t.addVia}
+                </Button>
+              )}
+            </div>
+          </div>
+          {routes.length > 0 && (
+            <>
+              <ChoiceRows
+                label={t.ways}
+                value={now.own ? 'own' : String(chosen)}
+                onChange={setWanted}
+                options={routes.map((entry, index) => ({ value: entry.own ? 'own' : String(index), label: titleOf(entry, index), detail: detailOf(entry.route) }))}
+                hint={dayOf(now.route, trip.means).travel === 480 ? t.dayHint : undefined}
+              />
+              <p className="sr-only" role="status">
+                {detailOf(now.route)}
+              </p>
+            </>
+          )}
+          {!complete && routes.length === 0 && <p className="text-fg-secondary">{t.start}</p>}
+          {same && <p className="text-fg-secondary">{t.same}</p>}
+          {complete && !same && !routes.some(({ own }) => !own) && (
+            <Alert tone="warning">
+              <p>{t.none}</p>
+              <p>{t.noneHint}</p>
+            </Alert>
+          )}
+          <SelectField label={t.means} value={trip.means} options={means.map((one) => ({ value: one, label: t.meansOf[one] }))} hint={meansHint} onChange={(next) => change({ means: next })} />
+          {trip.means !== 'airship' && (
+            <div className="space-y-1.5">
+              <SegmentedControl label={t.pace} value={trip.pace} onChange={(pace) => change({ pace })} options={PACES.map((pace) => ({ value: pace, label: t.paces[pace] }))} />
+              <p className="text-2xs text-fg-muted">{t.paceHint[trip.pace]}</p>
+            </div>
+          )}
+          {trip.means !== 'airship' && ((water && vessel) || terrains.length > 1 || (canEdit && hidden.size > 0)) && (
+            <fieldset>
+              <legend className="realm-field-label mb-1.5">{t.avoid}</legend>
+              <div className="realm-surface flex flex-wrap gap-x-6 gap-y-2 px-4 py-3">
+                {water && vessel && <Checkbox label={t.avoidWater} checked={trip.avoidWater} onChange={(avoidWater) => change({ avoidWater })} />}
+                {terrains.length > 1 && terrains.map((terrain) => <Checkbox key={terrain} label={all.terrains[terrain]} checked={trip.avoid.includes(terrain)} onChange={(on) => change({ avoid: on ? [...trip.avoid, terrain] : trip.avoid.filter((one) => one !== terrain) })} />)}
+                {canEdit && hidden.size > 0 && <Checkbox label={t.avoidHidden} checked={trip.avoidHidden} onChange={(avoidHidden) => change({ avoidHidden })} />}
+              </div>
+            </fieldset>
+          )}
+          {now && now.route.sections.length > 1 && (
+            <section className="space-y-1.5">
+              <h3 className="realm-field-label">{t.steps}</h3>
+              <ol className="realm-surface realm-list-rule px-4">
+                {now.route.sections.map(({ line, kind, terrain, miles, minutes }, index) => {
+                  const road = lines.find(({ id }) => id === line);
+                  const text = { terrain: terrain ? all.terrains[terrain] : '', length: milesText(miles, lang), time: timeText(minutes, lang) };
+                  return (
+                    <li key={index}>
+                      <MapRow icon={kind && isWaterway(kind) ? mapIcon('waves') : 'footprints'} title={road ? roadName(road, lang) : t.across} line={formatMessage(terrain ? t.stepIn : t.step, text)} />
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          )}
+          <div className="space-y-2">
+            <Button
+              variant="ghost"
+              icon="pencil"
+              aria-describedby={noteId}
+              onClick={() => {
+                change({ own: [] });
+                setMode({ kind: 'plan', picking: 'own' });
+              }}
+            >
+              {trip.own.length > 1 ? t.ownAgain : t.own}
+            </Button>
+            <p id={noteId} className="text-2xs text-fg-muted">
+              {t.ownHint}
+            </p>
+            {trip.own.length > 1 && trip.means !== 'airship' && <SelectField label={t.ownTerrain} value={trip.ownTerrain} options={TERRAINS.map((terrain) => ({ value: terrain, label: all.terrains[terrain] }))} onChange={(ownTerrain) => change({ ownTerrain })} />}
+          </div>
+        </>
+      )}
+    </MapPanel>
+  );
+}

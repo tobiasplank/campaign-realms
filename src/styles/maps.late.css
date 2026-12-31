@@ -526,6 +526,53 @@
   outline-offset: 2px;
 }
 
+.realm-map-grip[aria-pressed='true'] {
+  background: var(--realm-lamp);
+  box-shadow: 0 0 0 3px var(--realm-map-name-rim);
+}
+
+/* Between two points of a road: pressed, it becomes one */
+.realm-road-between {
+  top: -0.5rem;
+  left: -0.5rem;
+  z-index: 1;
+  width: 1rem;
+  height: 1rem;
+  opacity: 0.8;
+  cursor: copy;
+}
+
+.realm-road-name,
+.realm-road-crossing {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.realm-road-name > span,
+.realm-road-crossing > span {
+  display: block;
+  width: max-content;
+  color: var(--realm-map-name-active);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  -webkit-text-stroke: 0.25em var(--realm-map-name-rim);
+  paint-order: stroke fill;
+  transform: translate(-50%, 0.5rem);
+}
+
+.realm-road-crossing > span {
+  min-width: 1.625rem;
+  padding: 0.125rem 0.25rem;
+  border-radius: 1rem;
+  background: var(--realm-map-name-rim);
+  -webkit-text-stroke: 0;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
 .realm-map[data-placing] .realm-map__screen {
   cursor: crosshair;
 }
