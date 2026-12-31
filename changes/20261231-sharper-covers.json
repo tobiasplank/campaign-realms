@@ -1,4 +1,4 @@
 {
-  "parts": { "dashboard": "minor", "design-system": "patch" },
+  "parts": { "dashboard": "minor", "design-system": "patch", "content": "patch" },
   "summary": "Keep a campaign's own cover sharp on wide windows, with a smaller file for phones and cards"
 }
