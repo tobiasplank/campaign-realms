@@ -21,6 +21,7 @@ import {
   decideCharacterTrade,
   fetchInventory,
   openInventory,
+  awaitingCheck,
   openOffers,
   recordCharacterTrade,
   recordOwnExchange,
@@ -297,10 +298,11 @@ export function useInventoryLedger(
           waitingForMe: !myConfirmed && (trade.changedBy !== side || theirConfirmed),
         };
       });
-      // Coins and items an open offer or a negotiation gives away are set aside until it is decided
+      // Coins and items an open offer or a negotiation gives away are set aside until it is decided, and then until it is checked
       const reserved = [
         ...open.map((item) => ({ ...item.change, ...negateLine(tradeSides(item.change).gives) })),
         ...negotiations.flatMap((item) => (item.mine ? [{ ...emptyChange(characterId), ...negateLine(item.mine) }] : [])),
+        ...awaitingCheck(entries, characterId, book),
       ];
       const repairRequests = openConditionRequests(entries, book)
         .filter((item) => item.entry.characterId === characterId && item.entry.distributionId)

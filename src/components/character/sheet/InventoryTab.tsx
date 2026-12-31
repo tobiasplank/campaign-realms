@@ -24,6 +24,7 @@ import '../../../i18n/parts/wearers';
 import '../../../i18n/parts/trades';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
+import { counted } from '../../../lib/ui/counted';
 import { formatMessage } from '../../../lib/ui/format';
 import { nextDose } from '../../../lib/play/state';
 import { canTakeBack, type TakeBack } from './takeBack';
@@ -727,12 +728,12 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
                 </Button>
               )}
               {ledger && canTrade && (
-                <Button variant="ghost" size="sm" icon="handshake" disabled={ledger.partners.length === 0 && ledger.parties.length === 0} onClick={() => setTrading({ startNew: true })}>
+                <Button variant="ghost" size="sm" icon="handshake" disabled={ledger.partners.length === 0 && ledger.parties.length === 0} onClick={() => setTrading({ startNew: ledger.trades.length + ledger.negotiations.length === 0 })}>
                   {tr.newTradeOrGift}
                   {ledger.waitingCount > 0 && (
                     <span className="realm-trade-pill__count">
                       {ledger.waitingCount}
-                      <span className="sr-only"> {formatMessage(tr.waitingCount, { count: ledger.waitingCount })}</span>
+                      <span className="sr-only"> {counted(tr.waitingCount, ledger.waitingCount, lang)}</span>
                     </span>
                   )}
                 </Button>
