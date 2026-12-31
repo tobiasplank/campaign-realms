@@ -81,6 +81,9 @@ export interface EditKeys {
 export type EditPart = 'build' | 'notes' | 'name' | 'profile' | StoryField;
 export const EDIT_PARTS: readonly EditPart[] = ['build', 'notes', 'name', 'profile', ...STORY_FIELDS];
 
+/** The owner's answer about parts both sides changed: what they didn't take over stays their own, so nothing taken means everything stays */
+export const decideParts = (parts: readonly EditPart[], taken: ReadonlySet<EditPart> = new Set()): { parts: readonly EditPart[]; keep: EditPart[] } => ({ parts, keep: parts.filter((part) => !taken.has(part)) });
+
 const isStoryField = (part: EditPart): part is StoryField => (STORY_FIELDS as readonly string[]).includes(part);
 
 /** JSON with sorted keys and without undefined values: the same value always reads the same */

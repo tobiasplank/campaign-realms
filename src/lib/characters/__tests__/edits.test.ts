@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyEdit, editConflicts, editPayload, isProven, makeEdit, openParts, parseCharacterEdit, proveEdit, type CharacterEdit, type EditableSections } from '../edits';
+import { applyEdit, decideParts, editConflicts, editPayload, isProven, makeEdit, openParts, parseCharacterEdit, proveEdit, type CharacterEdit, type EditableSections } from '../edits';
 import { askAgain, isPutOff, putOffEdit } from '../editLater';
 import { fighterBuild, ref } from '../../rules/srd521/__tests__/fixtures';
 
@@ -172,5 +172,12 @@ describe('putting an edit off', () => {
     askAgain(ID, store);
     expect(isPutOff(ID, { id: 'a', revision: 1 }, store)).toBe(false);
     expect(isPutOff(ID, { id: 'a', revision: 1 }, null)).toBe(false);
+  });
+});
+
+describe('the owner decides', () => {
+  it('keeps their own version of every part they did not take over', () => {
+    expect(decideParts(['name', 'build'])).toEqual({ parts: ['name', 'build'], keep: ['name', 'build'] });
+    expect(decideParts(['name', 'build'], new Set(['build']))).toEqual({ parts: ['name', 'build'], keep: ['name'] });
   });
 });
