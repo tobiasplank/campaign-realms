@@ -5,8 +5,9 @@
  * from the server and works as plain links without this script.
  */
 import { MENU_COUNT_EVENT } from './campaignEvents';
+import { hoverMenus } from './hoverMenus';
 import { isObject } from '../validate';
-import { WIDE_WORKSPACE } from './media';
+import { MOUSE, WIDE_WORKSPACE } from './media';
 import { openModal } from './modal';
 import { whenIdle } from './whenIdle';
 
@@ -82,7 +83,7 @@ function fitHeader(head: HTMLElement): void {
   for (const item of [head, ...head.children, ...now.children]) watch.observe(item);
 }
 
-/** The panels of the header: one open at a time; a click beside, Escape and leaving with the keyboard close them */
+/** The panels of the header: one open at a time, with a mouse already when it rests on them; a click beside, Escape and leaving with the keyboard close them */
 export function startCampaignHeader(): void {
   const head = document.querySelector<HTMLElement>('[data-campaign-head]');
   if (!head) return;
@@ -106,8 +107,22 @@ export function startCampaignHeader(): void {
     panel.hidden = false;
   };
   const entries = (toggle: HTMLButtonElement) => [...(panelOf(toggle)?.querySelectorAll<HTMLElement>('a, button') ?? [])];
+  const mouse = window.matchMedia(MOUSE);
+  const hover = hoverMenus<HTMLButtonElement>({
+    opened,
+    open,
+    close,
+    // The notifications and the assistant's menu lie in the same place
+    mayOpen: () => !head.querySelector('[aria-expanded="true"]:is([aria-controls], [aria-haspopup]):not([data-menu-toggle])'),
+    holds: (toggle) => panelOf(toggle)?.contains(document.activeElement) ?? false,
+  });
   for (const toggle of toggles) {
-    toggle.addEventListener('click', () => (toggle === opened() ? close() : open(toggle)));
+    toggle.addEventListener('click', () => hover.click(toggle));
+    // The place holds the button and its panel; with a pressed button the mouse drags something over it
+    toggle.parentElement?.addEventListener('pointerenter', ({ pointerType, buttons }) => {
+      if (pointerType === 'mouse' && buttons === 0 && mouse.matches) hover.enter(toggle);
+    });
+    toggle.parentElement?.addEventListener('pointerleave', () => hover.leave(toggle));
     toggle.parentElement?.addEventListener('keydown', (event) => {
       const all = entries(toggle);
       const at = all.findIndex((entry) => entry === document.activeElement);
@@ -115,6 +130,7 @@ export function startCampaignHeader(): void {
       // On the button itself only the arrow down leads into the panel
       if (next === null || (at < 0 && event.key !== 'ArrowDown')) return;
       event.preventDefault();
+      hover.keep();
       if (toggle !== opened()) open(toggle);
       all[next].focus();
     });
@@ -134,7 +150,13 @@ export function startCampaignHeader(): void {
     if (toggle && event.target instanceof Node && !toggle.parentElement?.contains(event.target)) close();
   });
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') close()?.focus();
+    if (event.key !== 'Escape') return;
+    hover.rest();
+    // A menu the mouse opened never had the focus: who types goes on typing
+    const now = opened();
+    const isUsed = !hover.isByMouse() || (now && panelOf(now)?.contains(document.activeElement));
+    close();
+    if (isUsed) now?.focus();
   });
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) close();
