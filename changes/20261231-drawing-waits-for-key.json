@@ -1,0 +1,4 @@
+{
+  "parts": { "maps": "patch" },
+  "summary": "A new Dungeon Master reads which key a drawing or map waits for, can't delete it by mistake, and it opens by itself once the key is there"
+}

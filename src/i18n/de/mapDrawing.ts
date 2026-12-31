@@ -145,6 +145,7 @@ export const texts = {
       goOn: "Weiter zeichnen",
       open: "„{title}“ weiter zeichnen",
       unread: "Unlesbare Zeichnung",
+      keyless: "Zeichnung, dein Schlüssel fehlt noch",
       label: "Entwurf",
       menu: "Aktionen für {title}",
       remove: "Zeichnung löschen",

@@ -145,6 +145,7 @@ export const texts = {
       goOn: "Keep drawing",
       open: "Keep drawing “{title}”",
       unread: "Unreadable drawing",
+      keyless: "Drawing, your key is still missing",
       label: "Draft",
       menu: "Actions for {title}",
       remove: "Delete the drawing",
