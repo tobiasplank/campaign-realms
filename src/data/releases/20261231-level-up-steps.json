@@ -21,8 +21,8 @@
     }
   ],
   "details": {
-    "en": "There are at most five steps. What you don't need is left out. A roll for hit points can't be repeated.",
-    "de": "Es sind höchstens fünf Schritte. Was du nicht brauchst, kommt nicht vor. Ein Wurf für Trefferpunkte lässt sich nicht wiederholen."
+    "en": "There are at most five steps. What you don't need is left out.",
+    "de": "Es sind höchstens fünf Schritte. Was du nicht brauchst, kommt nicht vor."
   },
   "image": {
     "en": "/releases/20261231-level-up-steps/level-steps-en.webp",
