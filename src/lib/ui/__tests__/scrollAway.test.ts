@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterScroll, atPageEdge, atRest, AWAY_AFTER_PX, coveredBelow, type ScrollAway } from '../scrollAway';
+import { afterScroll, afterScrollNear, atPageEdge, atRest, AWAY_AFTER_PX, coveredBelow, type ScrollAway } from '../scrollAway';
 
 const along = (start: ScrollAway, ...tops: number[]) => tops.reduce(afterScroll, start);
 
@@ -42,6 +42,19 @@ describe('atPageEdge', () => {
 
   it('holds on a page with nothing to scroll', () => {
     expect(atPageEdge({ scrollTop: 0, scrollHeight: 700, clientHeight: 700 }, 80)).toBe(true);
+  });
+});
+
+describe('afterScrollNear', () => {
+  const EDGE = 1200;
+  const along = (start: ScrollAway, ...tops: number[]) => tops.map((top) => (start = afterScrollNear(start, top, () => top >= EDGE)).away);
+
+  it('does not flicker while a finger trembles just before the page ends', () => {
+    expect(along({ away: true, from: 1190 }, 1202, 1197, 1202, 1197, 1202)).toEqual([false, false, false, false, false]);
+  });
+
+  it('goes away again after a real way down before the edge', () => {
+    expect(along(atRest(1100), 1105, 1100 + AWAY_AFTER_PX)).toEqual([false, true]);
   });
 });
 

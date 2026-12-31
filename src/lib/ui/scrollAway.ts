@@ -22,6 +22,12 @@ export function afterScroll({ away, from }: ScrollAway, top: number): ScrollAway
   return { away: top > from, from: top };
 }
 
+/** `stays`: the bar shows here all the same, so what comes next is counted from here, and leaving that place takes as long a way as anywhere */
+export function afterScrollNear(before: ScrollAway, top: number, stays: () => boolean): ScrollAway {
+  const next = afterScroll(before, top);
+  return next.away && stays() ? atRest(top) : next;
+}
+
 /** At the start of what scrolls, or so near its end that a bar of this height hides nothing any more */
 export function atPageEdge({ scrollTop, scrollHeight, clientHeight }: Pick<Element, 'scrollTop' | 'scrollHeight' | 'clientHeight'>, barHeight: number): boolean {
   return scrollTop < AWAY_AFTER_PX || scrollHeight - clientHeight - scrollTop <= Math.max(barHeight, AWAY_AFTER_PX);
