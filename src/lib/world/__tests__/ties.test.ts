@@ -10,7 +10,7 @@ import { deleteWorldNode, loadWorldNodes, saveWorldNode, type WorldNode, type Wo
 import { reconcileWorldLinks } from '../reconcileLinks';
 import { reconcileWorldTies } from '../reconcileTies';
 import { loadCharacterTies, saveCharacterTies } from '../tieRows';
-import { cleanTies, mirrorOf, NO_TIES, parseWorldTies, splitTies, tiesOf, tiesRowId, TIE_LIMITS, type WorldTies } from '../ties';
+import { cleanTies, hiddenRanks, mirrorOf, NO_TIES, parseWorldTies, splitTies, tiesOf, tiesRowId, TIE_LIMITS, type TieBearer, type WorldTies } from '../ties';
 
 const id = (n: number) => `01900000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const [CITY, PORT, LAIR, GUILD, CROWN, CULT, SMITH, HERO] = [1, 2, 3, 4, 5, 6, 7, 8].map(id);
@@ -192,7 +192,7 @@ describe('storing ties', () => {
 
   it('moves ties when what they name is hidden and brings them back, except secrets', async () => {
     await save(SMITH, { places: [CITY], member: [{ id: GUILD, rank: 'Smith' }, { id: CROWN, secret: true }] });
-    await save(GUILD, { partOf: CROWN, ranks: ['Master'] });
+    await save(GUILD, { partOf: CROWN, ranks: ['Smith'] });
     const run = () => reconcileWorldTies('c', dm, me);
     expect(await run()).toEqual({ stored: 0, failed: [] });
     openTo(GUILD, 'gm');
@@ -208,7 +208,105 @@ describe('storing ties', () => {
     await run();
     expect((await load(SMITH, player)).ties).toEqual(ties({ places: [CITY], member: [{ id: GUILD, rank: 'Smith' }] }));
     expect((await load(SMITH)).ties?.member).toContainEqual({ id: CROWN, secret: true });
-    expect((await load(GUILD, player)).ties).toEqual(ties({ partOf: CROWN, ranks: ['Master'] }));
+    expect((await load(GUILD, player)).ties).toEqual(ties({ partOf: CROWN, ranks: ['Smith'] }));
+  });
+
+  it.each<[string, string, Partial<WorldTies>, Partial<WorldTies>]>([
+    ['a hidden seat before open places', GUILD, { places: [CITY, PORT] }, { places: [LAIR, CITY, PORT], seat: LAIR }],
+    ['a hidden organization above one with open places', GUILD, { places: [CITY] }, { places: [CITY], partOf: CULT }],
+    ['a hidden place before the organization above', GUILD, { partOf: CROWN }, { places: [LAIR], seat: LAIR, partOf: CROWN }],
+    ['a hidden place before an open membership', SMITH, { member: [{ id: GUILD }] }, { places: [LAIR], member: [{ id: GUILD }] }],
+    ['a secret membership before an open one', SMITH, { member: [{ id: GUILD }] }, { member: [{ id: CROWN, secret: true }, { id: GUILD }] }],
+    ['a hidden organization before an open one', SMITH, { member: [{ id: GUILD }] }, { member: [{ id: CULT }, { id: GUILD }] }],
+    ['nothing open at all', SMITH, {}, { places: [LAIR], member: [{ id: CULT }] }],
+  ])('gives members exactly what they would get without it: %s', async (_what, of, openOnes, all) => {
+    await save(of, openOnes);
+    const without = playersReceive();
+    // Added later: not even a version or a time tells of it
+    await save(of, all);
+    expect(playersReceive()).toBe(without);
+    expect((await load(of)).ties?.places).toHaveLength(all.places?.length ?? 0);
+    // Taken away again
+    await save(of, openOnes);
+    expect(playersReceive()).toBe(without);
+    // Stored at once: the same content
+    const contents = () => rows().filter((row) => row.visibility !== 'gm' && JSON.stringify(row.payload).includes(of)).map((row) => JSON.stringify(row.payload)).toSorted();
+    const expected = contents();
+    server.rows = rows().filter((row) => row.kind === 'world' && row.id !== of);
+    entry(of);
+    await save(of, all);
+    expect(contents()).toEqual(expected);
+    expect((await load(of, player)).payload.parentId).toBe(((await load(of, player)).ties?.places[0] ?? openOnes.partOf ?? openOnes.member?.[0].id) ?? null);
+  });
+
+  it('names the next open one when the first is hidden later, and the first again when it is opened', async () => {
+    await save(GUILD, { places: [CITY, PORT], seat: CITY, partOf: CROWN });
+    await save(SMITH, { places: [CITY], member: [{ id: GUILD }] });
+    const both = async () => [(await load(GUILD, player)).payload.parentId, (await load(SMITH, player)).payload.parentId];
+    const run = async () => {
+      await reconcileWorldLinks('c', dm, me);
+      await reconcileWorldTies('c', dm, me);
+    };
+    openTo(CITY, 'gm');
+    await run();
+    expect(await both()).toEqual([PORT, GUILD]);
+    const settled = JSON.stringify(rows());
+    await run();
+    expect(JSON.stringify(rows())).toBe(settled);
+    expect((await load(GUILD)).ties).toMatchObject({ seat: CITY, partOf: CROWN });
+    openTo(CITY, 'party');
+    await run();
+    expect(await both()).toEqual([CITY, CITY]);
+  });
+
+  describe('ranks', () => {
+    const withRanks = async (ranks: string[], bearers: TieBearer[]) => {
+      const node = await load(GUILD);
+      await saveWorldNode({ campaignId: 'c', ...node.payload, visibility: node.visibility as 'party' | 'gm', ties: { ...node.ties!, ranks } }, node, dm, me, { isHiddenRank: hiddenRanks(node, bearers) });
+    };
+    const hand: TieBearer = { visibility: 'party', ties: ties({ member: [{ id: GUILD, rank: 'Hand' }] }) };
+    const spy: TieBearer = { visibility: 'party', ties: ties({ member: [{ id: GUILD, rank: 'Spy', secret: true }] }) };
+    const read = async (keys = dm) => (await load(GUILD, keys)).ties?.ranks;
+
+    it('nobody bears openly stay with DM roles, in their order', async () => {
+      await withRanks(['Master', 'Spy', 'Hand'], [hand, spy]);
+      expect(await read()).toEqual(['Master', 'Spy', 'Hand']);
+      expect(await read(player)).toEqual(['Master', 'Hand']);
+      expect(playersReceive()).not.toContain('Spy');
+      // Moved, borne by a hidden person instead, or by nobody any more: members notice nothing
+      const before = playersReceive();
+      await withRanks(['Spy', 'Master', 'Hand'], [hand, { ...spy, visibility: 'gm', ties: ties({ member: [{ id: GUILD, rank: 'Spy' }] }) }]);
+      await withRanks(['Spy', 'Master', 'Hand'], [hand]);
+      expect(playersReceive()).toBe(before);
+      expect(await read()).toEqual(['Spy', 'Master', 'Hand']);
+    });
+
+    it('are opened once somebody bears them openly, and stay where members read them already', async () => {
+      await withRanks(['Master', 'Spy'], [spy]);
+      await save(SMITH, { member: [{ id: GUILD, rank: 'Spy' }] });
+      await reconcileWorldTies('c', dm, me);
+      expect(await read(player)).toEqual(['Master', 'Spy']);
+      const before = playersReceive();
+      await withRanks(['Master', 'Spy'], [spy]);
+      expect(playersReceive()).toBe(before);
+    });
+
+    it('survive a save that stops half way while they are opened', async () => {
+      await withRanks(['Master', 'Spy'], [spy]);
+      server.fail = () => new Error('offline');
+      await expect(withRanks(['Master', 'Spy'], [{ ...spy, ties: hand.ties }, { visibility: 'party', ties: ties({ member: [{ id: GUILD, rank: 'Spy' }] }) }])).rejects.toThrow('offline');
+      server.fail = null;
+      expect(await read()).toEqual(['Master', 'Spy']);
+    });
+
+    it('of an organization that is opened as a whole are open, except those borne in secret', async () => {
+      openTo(GUILD, 'gm');
+      await withRanks(['Master', 'Spy', 'Hand'], []);
+      const node = await load(GUILD);
+      await saveWorldNode({ campaignId: 'c', ...node.payload, visibility: 'party', ties: node.ties }, node, dm, me, { isHiddenRank: hiddenRanks(node, [spy]) });
+      expect(await read(player)).toEqual(['Master', 'Hand']);
+      expect(await read()).toEqual(['Master', 'Spy', 'Hand']);
+    });
   });
 
   it('loses nothing when a save stops half way, and the next run finishes it', async () => {

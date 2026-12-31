@@ -150,8 +150,16 @@ describe('saving an entry', () => {
     const node = await change(null, { parentId: LAIR });
     const stale = (await load(dm, node))!;
     row(node).revision++;
-    await expect(change(stale, { parentId: null })).rejects.toMatchObject({ status: 409 });
+    await expect(change(stale, { parentId: null, title: 'Other' })).rejects.toMatchObject({ status: 409 });
     expect(links(await load(dm, node))[0]).toBe(LAIR);
+  });
+
+  it('leaves the entry as it is when only its hidden link changes', async () => {
+    const node = await change(null, { parentId: LAIR });
+    const before = JSON.stringify(row(node));
+    await change((await load(dm, node))!, { parentId: null });
+    expect(links(await load(dm, node))[0]).toBeNull();
+    expect(JSON.stringify(row(node))).toBe(before);
   });
 
   it('loses nothing when the connection breaks between the two writes', async () => {

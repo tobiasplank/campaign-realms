@@ -29,7 +29,7 @@ import { mergeWhereabouts, NO_PLACES, samePlaces, sameWhereabouts, splitWhereabo
 import { refused, writeKeyedRow } from './rows';
 import type { WorldSecretPayload } from './secret';
 import { openTies, storeTies, subjectKey, tiesInRows, type OpenTies } from './tieRows';
-import { cleanTies, hasTies, mergeTies, mirrorOf, NO_TIES, splitTies, tiesBefore, tiesOf, type WorldTies } from './ties';
+import { cleanTies, hasTies, hiddenRanks, mergeTies, mirrorOf, NO_TIES, splitTies, tiesBefore, tiesOf, type WorldTies } from './ties';
 import { WORLD_GROUP_TYPES, WORLD_LIMITS, WORLD_PERSON_TYPES, WORLD_PLACE_TYPES, WORLD_TYPES, type WorldNodePayload, type WorldType } from './node';
 import { UUID } from '../validate';
 import { EMPTY_WHEREABOUTS, type WhereaboutsPayload } from './whereabouts';
@@ -369,7 +369,7 @@ export async function storeWorldNode(
   const row = leaving || isScattered(before) || !sameLinks(during, before ?? NO_LINKS) ? await writeLinks(campaignId, id, during, before, keys, identity) : null;
   try {
     if (row) await emptyOthers(campaignId, id, row, keys, identity);
-    await storeEntry(campaignId, id, visibility, { ...payload, ...open }, previous, keys, identity);
+    if (!previous || !sameEntry(previous, visibility, payload, open)) await storeEntry(campaignId, id, visibility, { ...payload, ...open }, previous, keys, identity);
   } catch (err) {
     // Somebody else changed the entry: what it says now must not meet the links meant for ours
     if (row && refused(err)) await writeLinks(campaignId, id, before ?? NO_LINKS, row, keys, identity).catch((undoErr: unknown) => console.error('[world] Taking hidden links back failed:', undoErr));
@@ -385,6 +385,8 @@ export interface SaveWorldOptions {
   visibilityOf?: VisibilityOf;
   /** For writers who may not change rows of hidden links (the assistant): such a save fails with `HiddenLinksError` before anything is written */
   rowLocked?: boolean;
+  /** Which ranks of an organization only DM roles know of (`hiddenRanks`); without it those that were apart so far */
+  isHiddenRank?: (rank: string) => boolean;
 }
 
 /**
@@ -398,35 +400,37 @@ export async function saveWorldNode(input: WorldNodeInput, previous: WorldNode |
   const id = previous?.id ?? input.id ?? uuidV7();
   // Ties a form entered, or those of the rows, which follow who reads the entry
   const ties = input.ties ? (hasTies(input.type) ? cleanTies(input.ties, id) : NO_TIES) : previous?.tieRows ? mergeTies(tiesInRows(previous.tieRows)) : null;
+  let readers = options.visibilityOf;
+  if (!readers && input.visibility === 'party' && (ties || input.parentId || input.wikiId)) {
+    const known = await contentVisibility(input.campaignId);
+    readers = (target) => known.get(target);
+  }
+  const visibilityOf: VisibilityOf = readers ?? (() => undefined);
+  const tiesNow = mergeTies([...(previous?.tieRows?.party.map((row) => row.ties) ?? []), previous?.tiesWithout ?? NO_TIES]);
+  const splitOfTies = ties && splitTies(input.visibility, ties, tiesNow, visibilityOf, options.isHiddenRank ?? (previous ? hiddenRanks(previous, []) : undefined));
   const before = previous ? { parentId: previous.payload.parentId, ties: previous.ties ?? NO_TIES } : null;
-  const parentId = input.ties && hasTies(input.type) ? mirrorOf(cleanTies(input.ties, id), before) : input.parentId;
+  // A caller without ties who names another link means that one
+  const mirrors = splitOfTies && !options.rowLocked && hasTies(input.type) && (input.ties || input.parentId === before?.parentId);
+  const parentId = mirrors ? mirrorOf(input.visibility === 'gm' ? splitOfTies.hidden : splitOfTies.open, before) : input.parentId;
   const links: NodeLinks = { parentId: parentId && parentId !== id ? parentId : null, wikiId: input.wikiId ?? null };
   // No form knows these yet (plan 20261224_plan_world_tree.md, phase 4): what the entry holds stays
   const { image, memberOf } = previous?.payload ?? {};
   const payload = keepAiMark<WorldNodePayload>({ v: 1, title, type: input.type, summary, ...links, ...(image ? { image } : {}), ...(memberOf ? { memberOf } : {}), ...(input.ai !== undefined ? { ai: input.ai } : {}) }, previous?.payload);
-  let readers = options.visibilityOf;
-  if (!readers && input.visibility === 'party' && (ties || !sameLinks(links, NO_LINKS))) {
-    const known = await contentVisibility(input.campaignId);
-    readers = (target) => known.get(target);
-  }
-  const split = splitLinks(input.visibility, links, previous?.stored ?? null, readers ?? (() => undefined));
+  const split = splitLinks(input.visibility, links, previous?.stored ?? null, visibilityOf);
   if (options.rowLocked) {
     if (!fitsWithoutRow(split, previous) || input.ties) throw new HiddenLinksError('hidden-links');
     await storeEntry(input.campaignId, id, input.visibility, { ...payload, ...split.open }, previous, keys, identity);
     return id;
   }
   const storeNode = async () => {
-    if (previous && sameEntry(previous, input.visibility, payload, split)) return;
     await storeWorldNode(input.campaignId, id, input.visibility, payload, split, previous, keys, identity);
   };
   const storeItsTies = async () => {
-    if (!ties) return;
-    const party = previous?.tieRows?.party.map((row) => row.ties) ?? [];
-    const open = splitTies(input.visibility, ties, mergeTies([...party, previous?.tiesWithout ?? NO_TIES]), readers ?? (() => undefined));
+    if (!ties || !splitOfTies) return;
     // Without a row members read what the entry itself names from now on
     const kindOf = (target: string) => (ties.places.includes(target) ? 'city' : 'organization');
     const without = tiesBefore(input.type, split.open.parentId, kindOf);
-    await storeTies({ campaignId: input.campaignId, of: { kind: 'world', id }, split: open, rows: previous?.tieRows, without, hidden: input.visibility === 'gm' }, keys, identity);
+    await storeTies({ campaignId: input.campaignId, of: { kind: 'world', id }, split: splitOfTies, rows: previous?.tieRows, without, hidden: input.visibility === 'gm' }, keys, identity);
   };
   // Ties never belong to an entry their readers don't know: a new or opened one goes first, one that is hidden last
   const entryFirst = !previous || (previous.visibility === 'gm' && input.visibility === 'party');
@@ -436,10 +440,10 @@ export async function saveWorldNode(input: WorldNodeInput, previous: WorldNode |
 
 const wordsOf = ({ title, type, summary, ai, image, memberOf }: WorldNodePayload): string => JSON.stringify([title, type, summary, ai ?? null, image ?? null, memberOf ?? null]);
 
-/** Nothing about the entry or its hidden links would change: its time and version then stay, also when only a secret tie changed */
-function sameEntry(previous: WorldNode, visibility: 'party' | 'gm', payload: WorldNodePayload, { open, hidden }: SplitLinks): boolean {
-  if (!previous.stored || !previous.handle || previous.record?.rekeyRequired || previous.visibility !== visibility || isScattered(previous.links)) return false;
-  return sameLinks(open, previous.stored) && sameLinks(hidden, previous.links ?? NO_LINKS) && wordsOf(payload) === wordsOf(previous.payload);
+/** Nothing in the entry itself would change: its time and version then stay, also when a hidden link or tie changes */
+function sameEntry(previous: WorldNode, visibility: 'party' | 'gm', payload: WorldNodePayload, open: NodeLinks): boolean {
+  if (!previous.stored || !previous.handle || previous.record?.rekeyRequired || previous.visibility !== visibility) return false;
+  return sameLinks(open, previous.stored) && wordsOf(payload) === wordsOf(previous.payload);
 }
 
 /** Stores new nodes in the order given (codex import); `onStored` hears of each */

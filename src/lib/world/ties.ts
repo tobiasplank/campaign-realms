@@ -196,9 +196,11 @@ const named = ({ places, partOf, member }: WorldTies): string[] => [...places, .
 
 /**
  * `parentId` for releases before this one: always one of the ties, so read
- * beside the rows it adds nothing; never a secret one. Where it named
- * something that is no tie (a person above, something these keys don't open)
- * it stays while the entry has none. `before`: the entry as it was.
+ * beside the rows it adds nothing. Of an entry every member reads it is made
+ * from the ties they read (`splitTies`, `open`) and from nothing else, so it
+ * is the same whether DM roles know of more or not. Where it named something
+ * that is no tie (a person above, something these keys don't open) it stays
+ * while the entry has none. `before`: the entry as it was.
  */
 export function mirrorOf(ties: WorldTies, before: { parentId: string | null; ties: WorldTies } | null): string | null {
   const first = ties.seat ?? named({ ...ties, member: ties.member.filter((entry) => !entry.secret) })[0];
@@ -222,8 +224,10 @@ export interface SplitTies {
  * entry every member reads, those that point at something for DM roles and
  * secret memberships are. A target nobody can find stays where it was
  * (`stored`: the row every member reads now): unknown is not the same as open.
+ * A rank members read already stays where they read it, or its absence would
+ * tell them that somebody bears it in secret (`isHiddenRank`: `hiddenRanks`).
  */
-export function splitTies(visibility: CampaignContentVisibility, ties: WorldTies, stored: WorldTies | null, visibilityOf: VisibilityOf): SplitTies {
+export function splitTies(visibility: CampaignContentVisibility, ties: WorldTies, stored: WorldTies | null, visibilityOf: VisibilityOf, isHiddenRank: (rank: string) => boolean = () => false): SplitTies {
   if (visibility === 'gm') return { open: NO_TIES, hidden: ties };
   const before = new Set(stored ? named(stored) : []);
   const isOpen = (id: string) => {
@@ -234,10 +238,33 @@ export function splitTies(visibility: CampaignContentVisibility, ties: WorldTies
   const openPlaces = ties.places.filter(isOpen);
   const hiddenPlaces = ties.places.filter((id) => !isOpen(id));
   const [seat, partOf] = [ties.seat, ties.partOf];
+  const openRanks = ties.ranks.filter((rank) => stored?.ranks.includes(rank) || !isHiddenRank(rank));
   return {
-    open: { places: openPlaces, seat: seat && openPlaces.includes(seat) ? seat : null, partOf: partOf && isOpen(partOf) ? partOf : null, member: ties.member.filter(openMember), ranks: ties.ranks },
-    hidden: { places: hiddenPlaces, seat: seat && hiddenPlaces.includes(seat) ? seat : null, partOf: partOf && !isOpen(partOf) ? partOf : null, member: ties.member.filter((entry) => !openMember(entry)), ranks: [] },
+    open: { places: openPlaces, seat: seat && openPlaces.includes(seat) ? seat : null, partOf: partOf && isOpen(partOf) ? partOf : null, member: ties.member.filter(openMember), ranks: openRanks },
+    hidden: { places: hiddenPlaces, seat: seat && hiddenPlaces.includes(seat) ? seat : null, partOf: partOf && !isOpen(partOf) ? partOf : null, member: ties.member.filter((entry) => !openMember(entry)), ranks: openRanks.length < ties.ranks.length ? ties.ranks : [] },
   };
+}
+
+/** Somebody who may belong to an organization, as far as DM roles know */
+export interface TieBearer {
+  visibility: CampaignContentVisibility;
+  ties?: WorldTies;
+}
+
+/**
+ * Which ranks of an organization only DM roles know of: those that nobody
+ * bears openly although somebody bears them, and those that stood only in
+ * the row for DM roles so far. One a DM entered and nobody bears is open.
+ */
+export function hiddenRanks(group: { id: string; visibility: CampaignContentVisibility; tieRows?: { party: readonly { ties: WorldTies }[]; gm: readonly { ties: WorldTies }[] } }, bearers: Iterable<TieBearer>): (rank: string) => boolean {
+  const borne = new Map<string, boolean>();
+  for (const { visibility, ties } of bearers) {
+    const entry = ties?.member.find(({ id }) => id === group.id);
+    if (entry?.rank) borne.set(entry.rank, borne.get(entry.rank) === true || (visibility !== 'gm' && !entry.secret));
+  }
+  // Of an entry that was for DM roles as a whole its row says nothing about single ranks
+  const apart = group.visibility === 'gm' ? [] : (group.tieRows?.gm ?? []).flatMap((row) => row.ties.ranks).filter((rank) => !group.tieRows?.party.some((row) => row.ties.ranks.includes(rank)));
+  return (rank) => (borne.has(rank) ? !borne.get(rank) : apart.includes(rank));
 }
 
 /**

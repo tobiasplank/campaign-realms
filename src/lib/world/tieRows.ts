@@ -86,8 +86,8 @@ const remove = (campaignId: string, id: string): Promise<void> =>
 
 /** What stands in the first row but belongs into the second from now on, or the other way round */
 const moving = (from: readonly TiesRow[], to: WorldTies): boolean => {
-  const { places, partOf, member } = mergeTies(from.map((row) => row.ties));
-  return places.some((id) => to.places.includes(id)) || (partOf !== null && partOf === to.partOf) || member.some(({ id }) => to.member.some((entry) => entry.id === id));
+  const { places, partOf, member, ranks } = mergeTies(from.map((row) => row.ties));
+  return ranks.some((rank) => to.ranks.includes(rank)) || places.some((id) => to.places.includes(id)) || (partOf !== null && partOf === to.partOf) || member.some(({ id }) => to.member.some((entry) => entry.id === id));
 };
 
 /**
@@ -117,7 +117,7 @@ export async function storeTies({ campaignId, of, split: { open, hidden }, rows 
   const leaving = mergeTies(rows.gm.map((row) => row.ties));
   const opened = moving(rows.gm, open);
   const during = opened
-    ? mergeTies([hidden, { ...NO_TIES, places: open.places.filter((id) => leaving.places.includes(id)), partOf: open.partOf === leaving.partOf ? open.partOf : null, member: open.member.filter(({ id }) => leaving.member.some((entry) => entry.id === id)) }])
+    ? mergeTies([hidden, { ...NO_TIES, places: open.places.filter((id) => leaving.places.includes(id)), partOf: open.partOf === leaving.partOf ? open.partOf : null, member: open.member.filter(({ id }) => leaving.member.some((entry) => entry.id === id)), ranks: leaving.ranks }])
     : hidden;
   const first = await settle('gm', during, rows.gm, moving(rows.party, hidden));
   try {
