@@ -190,6 +190,26 @@ export interface AdminNote {
   online: boolean;
 }
 
+/** Notes one request of the admin console may publish */
+export const PUBLISH_MAX = 500;
+
+/** What waits to be published: the draft, or the proposal nobody touched yet; null when members read the newest text */
+export const pendingContent = (note: Pick<AdminNote, 'draft' | 'published' | 'proposal'>): NoteContent | null => note.draft ?? (note.published ? null : note.proposal);
+
+export type MissingPart = { field: 'title' | 'points' | 'details' | 'alt'; language: Locale } | { field: 'picture' };
+
+/** What a note lacks before it can be published, language after language (`parseNoteContent` refuses the same) */
+export function missingParts(content: NoteContent): MissingPart[] {
+  const missing = (['de', 'en'] as const).flatMap((language): MissingPart[] => [
+    ...(content.title[language].trim() ? [] : [{ field: 'title', language } as const]),
+    ...(content.points.length > 0 && content.points.every((point) => point[language].trim()) ? [] : [{ field: 'points', language } as const]),
+    // An explanation is optional, but then it stands in both languages
+    ...(content.details && !content.details[language].trim() ? [{ field: 'details', language } as const] : []),
+    ...(content.image && !content.alt?.[language].trim() ? [{ field: 'alt', language } as const] : []),
+  ]);
+  return content.image || content.art ? missing : [...missing, { field: 'picture' }];
+}
+
 /** `Quests on the board` on 2026-12-22 as `20261222-quests-on-the-board`; null without a usable word */
 export function newNoteId(title: string, day: string, taken: readonly string[]): string | null {
   const slug = title.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join('-').slice(0, 50).replace(/-$/, '');

@@ -286,6 +286,8 @@ body:has([data-chosen-picture]) [data-head-picture]:not([data-chosen-picture] *)
 }
 
 .realm-setup-cover {
+  /* A chosen part is placed in it (cropFrameStyle) */
+  position: relative;
   overflow: hidden;
   width: 100%;
   aspect-ratio: 16 / 9;

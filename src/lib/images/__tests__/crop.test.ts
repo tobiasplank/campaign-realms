@@ -9,8 +9,8 @@ describe('image crops', () => {
     expect(parseImageCrop({ x: 0, y: 0, width: 1, height: 1, z: 1 })).toBeNull();
     expect(parseImageCrop({ x: '0', y: 0, width: 1, height: 1 })).toBeNull();
     expect(parseImageCrop(null)).toBeNull();
-    expect(parseImageCrops({ banner: { x: 0, y: 0, width: 1, height: 0.5 }, card: 'x', avatar: { x: 0, y: 0, width: 1, height: 1 } }, ['banner', 'card'])).toEqual({
-      banner: { x: 0, y: 0, width: 1, height: 0.5 },
+    expect(parseImageCrops({ note: { x: 0, y: 0, width: 1, height: 0.5 }, card: 'x', avatar: { x: 0, y: 0, width: 1, height: 1 } }, ['note', 'card'])).toEqual({
+      note: { x: 0, y: 0, width: 1, height: 0.5 },
     });
   });
 

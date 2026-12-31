@@ -8,6 +8,7 @@ import type { User } from '@supabase/supabase-js';
 import { translate, type Locale } from '../../i18n';
 import { formatDeadline } from '../campaign/crowns';
 import { readUserPreferences } from '../preferences';
+import type { MailLook } from './colors';
 import { escapeHtml, mailDocument } from './layout';
 import type { Mail } from './send';
 
@@ -25,6 +26,7 @@ export interface CrownMailData {
   requestId: string;
   to: string;
   locale: Locale;
+  look: MailLook;
   ownerName: string;
   requesterName: string;
   title: string;
@@ -49,12 +51,14 @@ export function crownRequestMail(data: CrownMailData): Mail {
     subject: line('subject'),
     text: [...paragraphs, `${line('button')}: ${data.link}`, line('footer')].join('\n\n'),
     html: mailDocument({
+      look: data.look,
       locale: data.locale,
       heading: line('heading'),
       paragraphs,
       button: { label: line('button'), href: escapeHtml(data.link), hint: translate(data.locale, 'mails.linkHint') },
       footer: line('footer'),
     }),
+    wax: data.look.wax,
     idempotencyKey: `crown-request-${data.requestId}`,
   };
 }

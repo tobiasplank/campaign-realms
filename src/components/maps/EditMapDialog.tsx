@@ -60,6 +60,8 @@ export default function EditMapDialog({ lang, access, item, items, graph, reload
     });
   const remove = () =>
     run('Deleting a map', async () => {
+      const { takeOffMap } = await import('../../lib/presentation/mapStore');
+      await takeOffMap(access, item.id);
       await deleteMap(campaignId, item.open);
       if (drawingToo) {
         await onDeleteDrawing?.().catch((err: unknown) => {

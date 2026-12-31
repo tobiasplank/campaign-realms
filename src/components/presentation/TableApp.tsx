@@ -18,12 +18,14 @@ import '../../i18n/parts/identity';
 import '../../i18n/parts/presentation';
 import type { Identity } from '../../lib/crypto/identity';
 import { beside, NO_ALBUMS, sorted, titleOf } from '../../lib/presentation/albums';
+import { dropLeftFiles } from '../../lib/presentation/mapFiles';
 import type { PaperPiece } from '../../lib/presentation/paper';
 import { agreedTo } from '../../lib/presentation/sheet';
 import { nextInQueue, shownToday } from '../../lib/presentation/stage';
 import type { Opened } from '../../lib/presentation/store';
 import { counted } from '../../lib/ui/counted';
 import { formatMessage } from '../../lib/ui/format';
+import { showToast } from '../../lib/ui/toast';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import HeaderPart from '../campaign/workspace/HeaderPart';
 import { useWide } from '../../lib/ui/useWide';
@@ -32,12 +34,12 @@ import type { PaperAreas, PresentPaper } from './loadPapers';
 import { albumBesideTable, keepOpened } from './openedAlbum';
 import PageButtons from './PageButtons';
 import PictureList from './PictureList';
-import { paperRow, pictureRow, type TableRow } from './rows';
+import { mapRow, nameOfRow, paperRow, pictureRow, type MapRow, type PaperRow, type TableRow } from './rows';
 import StageView, { shownWords } from './StageView';
 import { FullTable } from './TableScreen';
 import TableSign from './TableSign';
 import { useActions } from './useActions';
-import { usePapers } from './usePapers';
+import { useMaps, usePapers } from './useLoaded';
 import { useTable, type LoadedTable } from './useTable';
 import { useViewers } from './useViewers';
 import '../../styles/table.css';
@@ -45,6 +47,7 @@ import '../../styles/table.css';
 const TodayDialog = later(() => import('./TodayDialog'));
 const PresentDialog = later(() => import('./PresentDialog'));
 const AskShow = later(() => import('./AskShow'));
+const MapNews = later(() => import('./MapNews'));
 
 interface Props {
   lang: Locale;
@@ -57,7 +60,7 @@ interface Props {
   screenHref: string;
   picturesHref: string;
   /** What can be presented besides pictures: the modules that are on */
-  areas: PaperAreas;
+  areas: PaperAreas & { maps: boolean };
 }
 
 export default function TableApp(props: Props) {
@@ -161,7 +164,8 @@ interface DmProps {
   /** Screens and what was shown today: in the head of the page, on phones below the picture, below the stage while it is empty */
   tools: React.ReactNode;
   wide: boolean;
-  areas: PaperAreas;
+  areas: PaperAreas & { maps: boolean };
+  /** The sign, while nothing is presented */
   children: React.ReactNode;
 }
 
@@ -183,16 +187,28 @@ function DmTable({ context, table, reload, t, lang, picturesHref, tools, wide, a
   const { pictures, queue } = table;
   const [picking, setPicking] = useState(false);
   /** Shown to everyone only after the DM said so */
-  const [asking, setAsking] = useState<{ paper: PresentPaper; page: number; turning?: PaperPiece } | null>(null);
+  const [asking, setAsking] = useState<{ row: PaperRow | MapRow; page: number; version?: string; turning?: PaperPiece } | null>(null);
   const shown = table.stage?.shown ?? null;
-  const shownId = shown?.id ?? null;
-  const onlyPictures = shown?.type !== 'paper' && queue.items.every((id) => pictures.some((picture) => picture.id === id));
+  const onlyPictures = (!shown || shown.type === 'picture') && queue.items.every((id) => pictures.some((picture) => picture.id === id));
   const papers = usePapers(context, areas, picking || !onlyPictures, lang);
-  const actions = useActions(context, pictures, t, reload, papers);
-  const byId = useMemo(() => new Map<string, TableRow>([...pictures.map(pictureRow), ...(papers.list ?? []).map(paperRow)].map((row) => [row.id, row])), [pictures, papers.list]);
+  const maps = useMaps(context, areas.maps, picking || !onlyPictures, lang);
+  const actions = useActions(context, pictures, t, reload, papers, maps);
+  /** On the table a map has an id of its own, which tells players nothing */
+  const lyingMap = shown?.type === 'map' ? (maps.list?.find(({ stageIds }) => stageIds.includes(shown.id)) ?? null) : null;
+  const shownId = lyingMap?.id ?? shown?.id ?? null;
+  const byId = useMemo(() => new Map<string, TableRow>([...pictures.map(pictureRow), ...(papers.list ?? []).map(paperRow), ...(maps.list ?? []).map(mapRow)].map((row) => [row.id, row])), [pictures, papers.list, maps.list]);
   const waiting = queue.items.map((id) => byId.get(id)).filter((row): row is TableRow => row !== undefined);
   const at = waiting.findIndex(({ id }) => id === shownId);
   const busy = actions.busy !== null;
+
+  // A page that closed while it drew a map may have left its picture behind
+  const shownFile = shown?.type === 'map' ? shown.image.path : null;
+  const tidied = useRef(false);
+  useEffect(() => {
+    if (tidied.current) return;
+    tidied.current = true;
+    void dropLeftFiles(context.campaignId, shownFile);
+  }, [context.campaignId, shownFile]);
 
   const [albumId, setAlbumId] = useState(() => albumBesideTable(context.campaignId));
   const albums = useMemo(() => sorted(table.albums ?? NO_ALBUMS, pictures).albums.filter((entry) => entry.pictures.length > 0), [table.albums, pictures]);
@@ -206,24 +222,30 @@ function DmTable({ context, table, reload, t, lang, picturesHref, tools, wide, a
   if (shownId !== last && open?.pictures.some(({ id }) => id === shownId)) setLast(shownId);
   const around = open && beside(open.pictures.map(({ id }) => id), last);
   const started = open !== null && open.pictures.some(({ id }) => id === last);
-  const showRow = async (row: TableRow, page = 0) => {
+  const showRow = async (row: TableRow, { page = 0, version }: { page?: number; version?: string } = {}) => {
     if (row.picture) await actions.show(row.picture);
-    else if (!row.paper.open || !(await actions.present(row, page, null))) {
-      setAsking({ paper: row.paper, page });
-      return;
+    else {
+      if (row.map && row.map.versions.length === 0) return showToast(t.map.nothing, 'warning');
+      const { open: free } = row.paper ?? row.map;
+      if (!free || !(await (row.map ? actions.presentMap(row, row.map.versions[0].stageId, false) : actions.present(row, page, null)))) return setAsking({ row, page, version });
     }
     setPicking(false);
   };
   const lying = shown?.type === 'paper' ? (papers.list?.find(({ id }) => id === shown.id) ?? null) : null;
   const turn = async (piece: PaperPiece, paper: PresentPaper, page: number) => {
-    if (!busy && !(await actions.turn(piece, page, null))) setAsking({ paper, page, turning: piece });
+    if (!busy && !(await actions.turn(piece, page, null))) setAsking({ row: paperRow(paper), page, turning: piece });
   };
   /** As it is now: its seal may have been broken since the question came up */
-  const askedPaper = asking && (papers.list?.find(({ id }) => id === asking.paper.id) ?? asking.paper);
-  const agree = async () => {
-    if (!asking || !askedPaper) return;
-    const agreed = agreedTo(askedPaper.sheet);
-    if (!(await (asking.turning ? actions.turn(asking.turning, asking.page, agreed) : actions.present(askedPaper, asking.page, agreed)))) return;
+  const current = asking && byId.get(asking.row.id);
+  const asked = asking && (current && !current.picture ? current : asking.row);
+  const agree = async (version?: string) => {
+    if (!asking || !asked) return;
+    if (asked.map) {
+      if (!version || !(await actions.presentMap(asked, version, true))) return;
+    } else {
+      const agreed = agreedTo(asked.paper.sheet);
+      if (!(await (asking.turning ? actions.turn(asking.turning, asking.page, agreed) : actions.present(asked, asking.page, agreed)))) return;
+    }
     setAsking(null);
     setPicking(false);
   };
@@ -233,7 +255,7 @@ function DmTable({ context, table, reload, t, lang, picturesHref, tools, wide, a
 
   const next = byId.get((around ? around.next : nextInQueue(queue, shownId, (id) => byId.has(id))) ?? '');
   const previous = around ? byId.get(around.previous ?? '') : at > 0 ? waiting[at - 1] : undefined;
-  const name = next && (next.paper ? next.paper.title : titleOf(next.picture.payload));
+  const name = next && (next.picture ? titleOf(next.picture.payload) : nameOfRow(next, t));
   const nextLabel = around ? (started ? t.album.next : t.album.first) : name ? <NamedLabel template={t.showNext} name={name} /> : t.next;
   const bare = shown === null;
   // The buttons stand elsewhere once something is shown: who used one of them goes on from here
@@ -256,7 +278,8 @@ function DmTable({ context, table, reload, t, lang, picturesHref, tools, wide, a
         children
       ) : (
         <div className="realm-table-desk__stage">
-          {children}
+          {shown.type === 'map' ? <StageView piece={shown} lang={lang} onAim={(part) => void actions.aim(shown, part)} /> : children}
+          {shown.type === 'map' && maps.list && <MapNews piece={shown} map={lyingMap} busy={busy} t={t} onRenew={(row, stageId) => void actions.renewMap(row, stageId)} />}
           {shown.type === 'paper' && lying && <PageButtons page={shown.page} count={shown.count} t={t} onTurn={(page) => void turn(shown, lying, page)} />}
           {wide && (
             <HeaderPart place="actions">
@@ -347,8 +370,8 @@ function DmTable({ context, table, reload, t, lang, picturesHref, tools, wide, a
           </a>
         </div>
       </section>
-      {picking && <PresentDialog lang={lang} table={table} papers={papers} areas={areas} actions={actions} picturesHref={picturesHref} onShow={(row, page) => void showRow(row, page)} onClose={() => setPicking(false)} />}
-      {askedPaper && <AskShow paper={askedPaper} lang={lang} busy={busy} onClose={() => setAsking(null)} onShow={() => void agree()} />}
+      {picking && <PresentDialog lang={lang} table={table} papers={papers} maps={maps} areas={areas} actions={actions} picturesHref={picturesHref} onShow={(row, at) => void showRow(row, at)} onClose={() => setPicking(false)} />}
+      {asked && <AskShow row={asked} chosen={asking?.version} lang={lang} busy={busy} onClose={() => setAsking(null)} onShow={(version) => void agree(version)} />}
     </div>
   );
 }

@@ -46,7 +46,7 @@ describe('bars that stick to an edge of the page', () => {
   const named = (css: string, rule: RegExp) => new Set([...css.matchAll(rule)].flatMap(([, list]) => list.match(/\.realm-[\w-]+/g) ?? []));
 
   it('never make the page jump when one of their controls gets the focus', () => {
-    const files = ['campaign-head', 'global', 'documents', 'bottom-search'].map(read).join('\n');
+    const files = ['campaign-head', 'global', 'documents', 'bottom-search', 'admin'].map(read).join('\n');
     const room = named(files, /:has\(((?:[^{}])+)\) \{\s*--realm-(?:bar-room|bar-room-top|clear-top|clear-bottom): /g);
     room.delete('.realm-navbar');
     const free = named(files, /([^{}]+) :is\([^{}]*\) \{\s*scroll-margin-block: /g);

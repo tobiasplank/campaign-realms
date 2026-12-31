@@ -157,29 +157,29 @@ export default function NotificationBell({ labels, locale }: Props) {
       </button>
       {open && (
         <div id={panelId} className="realm-notification-panel realm-dropdown-menu" role="region" aria-label={labels.title}>
-          <div className="flex items-center justify-between gap-2 border-b border-line-subtle px-3 py-2">
-            <span className="font-serif text-sm font-semibold text-heading">{labels.title}</span>
-            <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
-              {list.unread > 0 && (
-                <button type="button" className="realm-details-link inline-flex items-center gap-1 text-2xs" onClick={() => void markRead({ all: true })}>
-                  <Icon name="check-check" />
-                  {labels.markAllRead}
-                </button>
-              )}
-              {newest && (
-                <button type="button" className="realm-details-link inline-flex items-center gap-1 text-2xs" onClick={() => clear({ all: true, until: newest })}>
+          <div className="realm-notification-head">
+            <p className="font-serif text-sm font-semibold text-heading">{labels.title}</p>
+            {newest && (
+              <div className="realm-notification-actions">
+                {list.unread > 0 && (
+                  <button type="button" className="realm-details-link" onClick={() => void markRead({ all: true })}>
+                    <Icon name="check-check" />
+                    {labels.markAllRead}
+                  </button>
+                )}
+                <button type="button" className="realm-details-link" onClick={() => clear({ all: true, until: newest })}>
                   <Icon name="trash" />
                   {labels.clearAll}
                 </button>
-              )}
-            </span>
+              </div>
+            )}
           </div>
           {failed && list.items.length === 0 ? (
             <p className="px-3 py-6 text-center text-xs text-fg-muted">{labels.loadFailed}</p>
           ) : list.items.length === 0 ? (
             <p className="px-3 py-6 text-center text-xs text-fg-muted">{labels.empty}</p>
           ) : (
-            <ul className="max-h-96 overflow-y-auto py-1">
+            <ul className="realm-notification-list">
               {list.items.map((item) => {
                 const content = (
                   <>

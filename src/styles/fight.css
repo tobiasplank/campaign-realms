@@ -1004,8 +1004,10 @@
   color: var(--realm-ink-soft);
 }
 
-.realm-fight-row .realm-picture-rows__name {
+:is(.realm-fights, .realm-fight-row) .realm-picture-rows__name {
   hyphens: auto;
+  /* "Handschuh-macher", never "Handschuhma-cher" */
+  hyphenate-limit-chars: 10 4 5;
 }
 
 .realm-fight-row__values {

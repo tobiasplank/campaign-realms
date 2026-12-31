@@ -65,6 +65,7 @@
 
 .realm-encounter-plan .realm-picture-rows__name {
   hyphens: auto;
+  hyphenate-limit-chars: 10 4 5;
 }
 
 /* Name, then what the faction is with what can be done */

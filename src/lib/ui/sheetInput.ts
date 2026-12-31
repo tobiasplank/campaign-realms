@@ -9,7 +9,9 @@
  * What no field shows the window says itself: `data-unsaved` on the sheet
  * (`unsaved` of Dialog.tsx) or on any part of it. "true" asks; "false" says
  * that fields which went away have been stored, those in sight still count.
- * Where a control has no field of its own, `data-choice` holds its value.
+ * Where a control has no field of its own, `data-choice` holds its value; it
+ * may be drawn or moved by keys, which sends no `input`. Buttons that only
+ * change what is shown stand in `data-switches-view` and count for nothing.
  * Dialogs that keep what was entered when they close carry `data-keeps-input`
  * (`keepsInput` of Dialog.tsx).
  */
@@ -19,6 +21,8 @@ const TYPED = 'input:not([type="checkbox"], [type="radio"], [type="button"], [ty
 const CHOSEN = 'select, input[type="checkbox"], input[type="radio"], input[type="range"], button[role="combobox"], [role="radio"], [role="checkbox"], [aria-pressed], [role="group"] > output, [data-choice]';
 /** Choices count where something is submitted: beside a field, or with a main action. What only filters or switches a view has neither. */
 const SUBMITS = '.realm-btn--primary, [type="submit"]';
+/** What only changes the view is no choice */
+const VIEW = '[data-switches-view]';
 /** A window over this one watches its own fields */
 const LAYER = 'dialog, [popover]';
 
@@ -62,11 +66,15 @@ export function sheetInput(sheet: HTMLElement, choices: boolean, close: () => vo
   let used = false;
   const isOwn = (field: Field) => field.closest(LAYER) === sheet.closest(LAYER);
   const look = () => {
-    for (const field of sheet.querySelectorAll(choices ? `${TYPED}, ${CHOSEN}` : TYPED)) if (!before.has(field) && isOwn(field)) before.set(field, stateOf(field));
+    for (const field of sheet.querySelectorAll(choices ? `${TYPED}, ${CHOSEN}` : TYPED)) if (!before.has(field) && isOwn(field) && !field.closest(VIEW)) before.set(field, stateOf(field));
   };
   const says = (unsaved: boolean) => sheet.matches(`[data-unsaved="${unsaved}"]`) || [...sheet.querySelectorAll(`[data-unsaved="${unsaved}"]`)].some(isOwn);
   const use = () => {
     used = true;
+  };
+  /** Drawing in a control without a field, or a key in it */
+  const handle = (event: Event) => {
+    if (event.target instanceof Element && event.target.closest('[data-choice]')) used = true;
   };
   /** Its contents are gone; a dialog that stays in the page keeps them */
   const forget = (event: Event) => {
@@ -76,6 +84,7 @@ export function sheetInput(sheet: HTMLElement, choices: boolean, close: () => vo
   };
   for (const type of ['pointerdown', 'keydown', 'beforeinput', 'focusin']) sheet.addEventListener(type, look, true);
   for (const type of ['input', 'change', 'click']) sheet.addEventListener(type, use, true);
+  for (const type of ['pointermove', 'keydown']) sheet.addEventListener(type, handle, true);
   sheet.addEventListener('close', forget);
   return {
     isChanged: () => {
@@ -92,6 +101,7 @@ export function sheetInput(sheet: HTMLElement, choices: boolean, close: () => vo
     stop: () => {
       for (const type of ['pointerdown', 'keydown', 'beforeinput', 'focusin']) sheet.removeEventListener(type, look, true);
       for (const type of ['input', 'change', 'click']) sheet.removeEventListener(type, use, true);
+      for (const type of ['pointermove', 'keydown']) sheet.removeEventListener(type, handle, true);
       sheet.removeEventListener('close', forget);
     },
   };

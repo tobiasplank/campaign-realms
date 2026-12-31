@@ -9,6 +9,7 @@ import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
 import Action from '../../../components/base/Action.astro';
 import Artwork from '../../../components/base/Artwork';
 import { campaignBanner } from '../../../lib/art';
+import { cropCentre, parseCampaignCrops } from '../../../lib/images/campaignCrops';
 import CampaignHeadPicture from '../../../components/campaign/workspace/CampaignHeadPicture';
 import BringCharacter from '../../../components/campaign/welcome/BringCharacter';
 import Unread from '../../../components/base/Unread.astro';
@@ -36,7 +37,7 @@ const publicId = Astro.params.publicId?.toLowerCase();
 if (!isPublicId(publicId)) return Astro.redirect('/dashboard');
 
 // RLS: only members see the campaign.
-const { data: campaign, error: campaignError } = await page.supabase.from('campaigns').select('id, public_id, owner_id, title, description, languages, modules, module_settings, thumbnail_url, fallback_banner, character_rules').eq('public_id', publicId).maybeSingle();
+const { data: campaign, error: campaignError } = await page.supabase.from('campaigns').select('id, public_id, owner_id, title, description, languages, modules, module_settings, thumbnail_url, thumbnail_crops, fallback_banner, character_rules').eq('public_id', publicId).maybeSingle();
 if (campaignError) return unreadPage(Astro, campaignError);
 if (!campaign) return Astro.redirect('/dashboard');
 const { data: member, error: memberError } = await page.supabase
@@ -63,7 +64,7 @@ const layoutCampaign = { id: campaign.id, public_id: campaign.public_id, title: 
 ---
 
 <CampaignAreaLayout campaign={layoutCampaign} userRole={role} locale={locale} title={t('campaignWelcome.pageTitle')} width="wide">
-  <CampaignHeadPicture cover={cover} banner={campaignBanner(campaign.fallback_banner)} />
+  <CampaignHeadPicture cover={cover} at={cropCentre(parseCampaignCrops(campaign.thumbnail_crops))} banner={campaignBanner(campaign.fallback_banner)} />
   <div class="realm-welcome">
     <header class="realm-module-header realm-on-picture">
       <div class="min-w-0 max-w-5xl space-y-2">

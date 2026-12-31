@@ -307,7 +307,6 @@
 .realm-mark-tear__edge { fill: #fbf2d8; }
 .realm-mark-tear__gap { fill: #160d06; }
 [data-end] .realm-paper__kicker { color: #4a2c08; }
-/* Faded ink stays readable: the quieter text shades take full ink */
 
 @media (max-width: 640px) {
   .realm-paper__scroll { padding: 1.4rem 1.15rem; }

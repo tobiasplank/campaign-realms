@@ -4,7 +4,7 @@
  */
 import type { APIRoute } from 'astro';
 import { artUrl, bannerPresetOf } from '../../../lib/art';
-import { CAMPAIGN_IMAGE_USES, cropsToJson, parseImageCrops } from '../../../lib/images/crop';
+import { campaignCropsToJson, parseCampaignCrops } from '../../../lib/images/campaignCrops';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import { readProfileFlags } from '../../../lib/auth/profileFlags';
 import { DEFAULT_CAMPAIGN_MODULES, parseModulesInput } from '../../../lib/campaign/modules';
@@ -174,7 +174,7 @@ export const POST: APIRoute = async (context) => {
       description: trimmedDescription,
       languages: cleanedLanguages,
       thumbnail_url: validThumbnail,
-      thumbnail_crops: validThumbnail ? cropsToJson(parseImageCrops(thumbnail_crops, CAMPAIGN_IMAGE_USES)) : {},
+      thumbnail_crops: validThumbnail ? campaignCropsToJson(parseCampaignCrops(thumbnail_crops)) : {},
       modules: campaignModules,
       message_retention_mode: retention.mode,
       message_retention_days: retention.days,

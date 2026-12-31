@@ -552,6 +552,35 @@
   }
 }
 
+/* The name alone, below it what holds for all; their edges are those of the entries */
+.realm-notification-head {
+  padding: 0.75rem 0.75rem 0;
+  border-bottom: 1px solid var(--realm-border-subtle);
+}
+
+.realm-notification-head > :only-child {
+  padding-bottom: 0.625rem;
+}
+
+.realm-notification-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  /* The words begin where the title does, past the links' own padding */
+  margin-inline: -0.25rem;
+  white-space: nowrap;
+}
+
+.realm-notification-actions > button:last-child {
+  margin-left: auto;
+}
+
+.realm-notification-list {
+  max-height: min(24rem, 100dvh - 13rem);
+  padding-block: 0.25rem;
+  overflow-y: auto;
+}
+
 .realm-notification-row {
   display: flex;
   align-items: flex-start;

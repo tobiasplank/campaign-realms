@@ -5,6 +5,7 @@
  * store.ts saves what they return.
  */
 import { hasOnly, isUuid } from '../validate';
+import { samePart, type MapPart, type MapPiece } from './mapPiece';
 import type { PaperPiece } from './paper';
 import { parseShown, parseStagePiece, type Shown, type StagePiece } from './piece';
 
@@ -19,7 +20,7 @@ export interface StagePayload {
   shown: Shown | null;
   /** Play session `today` belongs to; null outside of sessions */
   session: string | null;
-  /** The pictures that were shown, the newest first; never a quest or document */
+  /** The pictures that were shown, the newest first; never a quest, document or map */
   today: StagePiece[];
 }
 
@@ -59,16 +60,30 @@ export function shownToday({ session, today }: StagePayload, running: string | n
  * Puts a piece on the table and to the front of what was shown today. Shown
  * `once` it lies only on the table: as soon as something else does or the
  * table is cleared, the row everyone reads holds neither its file nor its key.
- * Quests and documents are always shown like that.
+ * Quests, documents and maps are always shown like that.
  */
 export function show(stage: StagePayload, piece: Shown, running: string | null, now: Date, once = false): StagePayload {
   const before = shownToday(stage, running, now).filter(({ id }) => id !== piece.id);
-  return { v: 1, shown: piece, session: running, today: once || piece.type === 'paper' ? before : [piece, ...before].slice(0, STAGE_LIMITS.today) };
+  return { v: 1, shown: piece, session: running, today: once || piece.type !== 'picture' ? before : [piece, ...before].slice(0, STAGE_LIMITS.today) };
 }
 
 /** Another page of the paper that lies there; when something else does by now, nothing changes */
 export const turned = (stage: StagePayload, piece: PaperPiece): StagePayload =>
   stage.shown?.type === 'paper' && stage.shown.id === piece.id && stage.shown.page !== piece.page ? { ...stage, shown: { ...piece, at: stage.shown.at } } : stage;
+
+/** The same map as it is now: the part everyone looks at stays. When something else lies there by now, nothing changes */
+export function renewed(stage: StagePayload, piece: MapPiece): StagePayload {
+  if (stage.shown?.type !== 'map' || stage.shown.id !== piece.id) return stage;
+  const { at, part } = stage.shown;
+  return { ...stage, shown: { ...piece, at, ...(part ? { part } : {}) } };
+}
+
+/** Another part of the map that was shown `at` this moment; null for all of it */
+export function aimed(stage: StagePayload, at: string, part: MapPart | null): StagePayload {
+  if (stage.shown?.type !== 'map' || stage.shown.at !== at || samePart(stage.shown.part, part ?? undefined)) return stage;
+  const { part: _before, ...piece } = stage.shown;
+  return { ...stage, shown: part ? { ...piece, part } : piece };
+}
 
 /** Clears the table; what was shown today stays readable */
 export const clearTable = (stage: StagePayload): StagePayload => ({ ...stage, shown: null });
@@ -95,7 +110,7 @@ export const isOnStage = ({ shown, today }: StagePayload, id: string): boolean =
 export const queued = (queue: StageQueuePayload, id: string): StageQueuePayload =>
   queue.items.includes(id) || queue.items.length >= STAGE_LIMITS.queue ? queue : { v: 1, items: [...queue.items, id] };
 
-/** Without rows whose picture, quest or document is gone */
+/** Without rows whose picture, quest, document or map is gone */
 export const cleared = (queue: StageQueuePayload, exists: (id: string) => boolean): StageQueuePayload => (queue.items.every(exists) ? queue : { v: 1, items: queue.items.filter(exists) });
 
 export const unqueued = (queue: StageQueuePayload, id: string): StageQueuePayload =>
@@ -103,7 +118,7 @@ export const unqueued = (queue: StageQueuePayload, id: string): StageQueuePayloa
 
 /**
  * Moves a row one place up or down among those that show. The others keep
- * their place: quests and documents don't show while their module is off or
+ * their place: quests, documents and maps don't show while their module is off or
  * they are still loading.
  */
 export function moved(queue: StageQueuePayload, id: string, by: -1 | 1, shows: (id: string) => boolean): StageQueuePayload {

@@ -1,0 +1,9 @@
+{
+  "parts": {
+    "quests": "patch",
+    "documents": "patch",
+    "encounters": "patch",
+    "dashboard": "patch"
+  },
+  "summary": "Show the sealed paper in the quest form only where others see it, and keep names, templates and the focus on the save button whole"
+}

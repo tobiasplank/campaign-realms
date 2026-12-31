@@ -7,6 +7,7 @@
  */
 import { hasOnly, isObject, isText, isUuid } from '../validate';
 import { parseWikiImage, type WikiImage } from '../wiki/imagePayload';
+import { parseMapPiece, type MapPiece } from './mapPiece';
 import { isMoment } from './moment';
 import { parsePaperPiece, type PaperPiece } from './paper';
 
@@ -51,8 +52,8 @@ export interface StagePiece extends SceneSight {
   at: string;
 }
 
-/** What can lie on the table: a picture, or a view of a quest or document (paper.ts) */
-export type Shown = StagePiece | PaperPiece;
+/** What can lie on the table: a picture, a view of a quest or document (paper.ts) or of a map (mapPiece.ts) */
+export type Shown = StagePiece | PaperPiece | MapPiece;
 
 function parseSight(value: Record<string, unknown>): SceneSight | null {
   const image = parseWikiImage(value.image);
@@ -77,7 +78,7 @@ export function parseStagePiece(value: unknown): StagePiece | null {
   return { type: 'picture', id: value.id, at: value.at, ...sight };
 }
 
-export const parseShown = (value: unknown): Shown | null => parseStagePiece(value) ?? parsePaperPiece(value);
+export const parseShown = (value: unknown): Shown | null => parseStagePiece(value) ?? parsePaperPiece(value) ?? parseMapPiece(value);
 
 /** The picture as it lies on the table: without what only DM roles read */
 export const pieceOf = (id: string, { image, preview, line }: ScenePicturePayload, now: Date): StagePiece => ({

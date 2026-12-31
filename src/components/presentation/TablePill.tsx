@@ -83,7 +83,7 @@ export default function TablePill({ lang, userId, campaignId, tableHref }: Props
   };
   const strip = (
     <aside className="realm-live" data-table aria-label={t.label}>
-      <a className="realm-live__link" href={tableHref} title={shown.type === 'picture' ? shown.line : shown.writing?.title}>
+      <a className="realm-live__link" href={tableHref} title={shown.type === 'picture' ? shown.line : shown.type === 'map' ? shown.title : shown.writing?.title}>
         <Icon name="eye" className="shrink-0" />
         <span className="min-w-0 truncate">
           <span className="realm-live__long">{t.text}</span>
