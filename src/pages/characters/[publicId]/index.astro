@@ -8,8 +8,6 @@ import CharacterPage from '../../../components/character/CharacterPage';
 import { characterPage } from '../../../lib/characters/server';
 import { pageRead, readOwnSheet } from '../../../lib/characters/pages';
 import { loadRunningSession } from '../../../lib/campaign/runningSession';
-import SessionFold from '../../../components/campaign/workspace/SessionFold.astro';
-import SessionRoom from '../../../components/campaign/workspace/SessionRoom';
 import SheetClock from '../../../components/campaign/workspace/SheetClock';
 import { isCharacterPublicId } from '../../../lib/characters/paths';
 import { SOURCE_PARTS } from '../../../lib/srd/rulesFiles';
@@ -62,12 +60,7 @@ const campaign =
   own ? (
     <WizardLayout picture="banner-forest" title={`${t('dashboard.characters')} | ${t('nav.brand')}`} units={campaignUnitSystem(campaignRow?.module_settings)}>
       {campaignId && (
-        <Fragment slot="clock">
-          <SessionFold />
-          <SheetClock client:only="react" lang={locale} campaignId={campaignId} initial={runningSession}>
-            {runningSession && <SessionRoom slot="fallback" />}
-          </SheetClock>
-        </Fragment>
+        <SheetClock slot="clock" client:only="react" lang={locale} campaignId={campaignId} initial={runningSession} />
       )}
       <CharacterPage client:only="react" lang={locale} userId={page.userId} rulesFiles={rulesFiles} record={own.record} campaign={campaign} approvals={own.approvals} />
     </WizardLayout>

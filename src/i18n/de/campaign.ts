@@ -47,7 +47,7 @@ export const texts: typeof english = {
     fromNow: "Ab jetzt gerechnet.",
     savePlan: "Speichern",
     invalidPlannedEnd: "Das geplante Ende muss in der Zukunft und höchstens 24 Stunden nach dem Start liegen.",
-    clock: { headHours: "noch {hours} Std. {minutes} Min.", headMinutes: "noch {minutes} Min.", playedShort: "{time} gespielt", playedHours: "{hours} Std. {minutes} Min.", minutes: "{minutes} Min.", played: "Bisher gespielt", leftHours: "Noch {hours}:{minutes} Std.", leftMinutes: "Noch {minutes} Min.", over: "Ende erreicht", time: "Uhrzeit", hours: "{hours}:{minutes} Std.", now: "{time} Uhr", show: "Spielzeit und Uhrzeit anzeigen", hide: "Spielzeit und Uhrzeit ausblenden" },
+    clock: { headHours: "noch {hours} Std. {minutes} Min.", headMinutes: "noch {minutes} Min.", playedShort: "{time} gespielt", playedHours: "{hours} Std. {minutes} Min.", minutes: "{minutes} Min.", hours: "{hours}:{minutes} Std.", leftHours: "noch {hours}:{minutes} Std.", over: "Ende erreicht", now: "{time} Uhr", show: "Spielzeit und Uhrzeit anzeigen", hide: "Spielzeit und Uhrzeit ausblenden" },
     barLabel: "Verbleibende Zeit der Session",
     overdue: "Geplantes Ende erreicht ({time})",
     overdueToast: "Das geplante Ende der Session ist erreicht.",
