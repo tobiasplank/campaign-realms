@@ -99,7 +99,6 @@ export default function Comparison({ rows, picture, before, after, t }: Comparis
           ))}
         </dl>
       )}
-      {rows.length === 0 && <p className="text-sm text-fg-secondary">{t.noChanges}</p>}
     </div>
   );
 }

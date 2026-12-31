@@ -27,6 +27,7 @@ import EditHold from '../EditHold';
 import { useAllowances } from '../useAllowances';
 import { withoutAllowed } from '../../../lib/characters/allowances';
 import { sheetDifferences } from '../proposalText';
+import { settledDifferences } from './settled';
 import PortraitImage from '../PortraitImage';
 import { ChoiceList, ChoiceRow } from '../wizard/choice';
 import { rollDie } from '../wizard/StepContent';
@@ -225,7 +226,11 @@ function Editor({
   const result = useMemo(() => conformBuild(original, references, content, rules, decisions), [original, references, content, rules, decisions]);
   const before = useMemo(() => deriveCharacterSheet(original, content), [original, content]);
   const after = useMemo(() => deriveCharacterSheet(result.build, content), [result.build, content]);
-  const rows = sheetDifferences(before, after, labels, dictionary);
+  // Without the rolls the scores are open, and so is whatever follows from them
+  const rows = useMemo(
+    () => (result.ready ? sheetDifferences(before, after, labels, dictionary) : settledDifferences(result.build, content, (sheet) => sheetDifferences(before, sheet, labels, dictionary))),
+    [result, before, after, content, labels, dictionary],
+  );
   const options = joining ? toRulesOptions(campaign.rules) : { ...toRulesOptions(campaign.rules), maxLevel: result.build.level };
   const { points: allowed, unknown: allowedUnknown } = useAllowances();
   const resolved = resolveBuild(result.build, content);
@@ -280,6 +285,15 @@ function Editor({
   const { portrait, art } = opened.card.value;
   const picture = <PortraitImage portrait={portrait ?? null} art={art} alt="" className="realm-art" />;
   const inCampaign = { name, campaign: campaign.title };
+  const lines = { before: classLine(original, content, labels), after: classLine(result.build, content, labels) };
+  const description = () => {
+    if (!result.ready || rows.length > 0 || lines.before !== lines.after) return formatMessage(joining ? t.joinText : t.changeText, inCampaign);
+    // Nothing on the sheet looks different: say what does change
+    const method = result.conflicts.find((conflict) => conflict.kind === 'abilities');
+    const { methods } = dictionary.characterWizard.abilitiesStep;
+    if (method) return formatMessage(t.onlyMethod, { name, from: methods[method.from], to: methods[method.chosen] });
+    return formatMessage(result.conflicts.length > 0 ? t.onlyNames : t.fits, inCampaign);
+  };
   const outcome = (patch: ConformDecisions) => classLine(conformBuild(original, references, content, rules, { ...decisions, ...patch }).build, content, labels);
   const step: WizardStep<ConformDecisions> = {
     key: 'adapt',
@@ -287,7 +301,7 @@ function Editor({
     noSearch: true,
     render: ({ update }) => (
       <div className="space-y-6">
-        <WizardStepHeader title={formatMessage(joining ? t.joinTitle : t.changeTitle, inCampaign)} description={formatMessage(joining ? t.joinText : t.changeText, inCampaign)} />
+        <WizardStepHeader title={formatMessage(joining ? t.joinTitle : t.changeTitle, inCampaign)} description={description()} />
         <div className="realm-conform">
           <div className="realm-conform__reasons">
             {result.conflicts.map((conflict) => (
@@ -297,8 +311,8 @@ function Editor({
           <Comparison
             rows={rows}
             picture={picture}
-            before={{ title: t.original, caption: formatMessage(t.originalVersion, { revision: opened.sheet.handle.revision }), line: classLine(original, content, labels) }}
-            after={{ title: t.adjusted, caption: formatMessage(joining ? t.adjustedJoin : t.adjustedChange, { campaign: campaign.title }), line: classLine(result.build, content, labels) }}
+            before={{ title: t.original, caption: formatMessage(t.originalVersion, { revision: opened.sheet.handle.revision }), line: lines.before }}
+            after={{ title: t.adjusted, caption: formatMessage(joining ? t.adjustedJoin : t.adjustedChange, { campaign: campaign.title }), line: lines.after }}
             t={t}
           />
         </div>
