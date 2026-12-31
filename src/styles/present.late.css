@@ -42,6 +42,8 @@
   position: absolute;
   inset: 0;
   align-content: safe center;
+  /* The enlarged box reaches past both sides, the paper in its middle never does */
+  overflow-x: hidden;
   overflow-y: auto;
   /* The rods of a scroll reach out at its sides */
   padding: 1.5rem max(1.5rem, 4vw) calc(1.75rem + var(--name-size) * 1.3);
