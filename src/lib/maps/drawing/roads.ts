@@ -22,16 +22,20 @@ const KIND: Partial<Record<LinePart['line'], RoadKind>> = { road: 'road', path: 
 /** The terrain nobody was asked for: it slows no pace */
 export const USUAL_TERRAIN = 'grassland';
 
-/** A short sign of a line's kind and way: another one means that somebody changed the line */
-function markOf({ line, points }: LinePart): string {
+/** A short sign of what stands in a text */
+function signOf(text: string): string {
   let [one, two] = [0xdeadbeef, 0x41c6ce57];
-  for (const letter of JSON.stringify([line, points.map(({ x, y }) => [x, y])])) {
+  for (const letter of text) {
     const code = letter.charCodeAt(0);
     one = Math.imul(one ^ code, 2654435761);
     two = Math.imul(two ^ code, 1597334677);
   }
   return (one >>> 0).toString(36) + (two >>> 0).toString(36);
 }
+/** Of a line's kind and way: another sign means that somebody changed the line */
+const markOf = ({ line, points }: LinePart): string => signOf(JSON.stringify([line, points.map(({ x, y }) => [x, y])]));
+/** Of all a DM can change on a road of the map */
+const stateOf = ({ kind, points, name, terrain, miles, current, always, own }: RoadLine): string => signOf(JSON.stringify([kind, points.map(({ x, y }) => [x, y]), name ?? null, terrain ?? null, miles ?? null, current ?? null, always ?? false, own ?? false]));
 
 const between = (from: Point, to: Point, at: number): Point => ({ x: from.x + (to.x - from.x) * at, y: from.y + (to.y - from.y) * at });
 const lengthOf = (way: readonly Point[]): number => way.slice(1).reduce((sum, { x, y }, index) => sum + Math.hypot(x - way[index].x, y - way[index].y), 0);
@@ -103,12 +107,12 @@ const GAP = 0.5;
 
 /** A line that ends on or right beside another one leads onto it, as the picture shows. Only hidden lines reach hidden ones: a line that ends in nothing would tell players where they are. */
 function endsJoined(roads: MapRoads, ways: ReadonlyMap<string, { base: Point[] | null; width: number }>, pixels: number): MapRoads {
-  const lines = roads.lines.map((line) => ({ ...line, points: ways.get(line.id)?.base ?? line.points }));
+  const lines = roads.lines.map((line) => ({ ...line, points: ways.get(line.source ?? '')?.base ?? line.points }));
   for (const line of lines) {
-    const way = ways.get(line.id);
+    const way = ways.get(line.source ?? '');
     if (!way?.base) continue;
     const others = lines.flatMap((other) => {
-      const strip = ways.get(other.id);
+      const strip = ways.get(other.source ?? '');
       return strip && other !== line && (roads.hidden.has(line.id) || !roads.hidden.has(other.id)) ? [{ other, reach: ((way.width + strip.width) / 2 + GAP) * pixels }] : [];
     });
     for (const start of [true, false]) {
@@ -131,131 +135,162 @@ const roadsOf = (parts: readonly DrawingPart[]) => parts.flatMap((part) => (part
 
 /** A road a DM changed on the map while the drawing changed or lost its line */
 export interface RoadQuestion {
-  id: string;
+  source: string;
   name: string | null;
   kind: RoadKind;
   how: 'changed' | 'gone';
+  /** The road as the DM was asked about it (`stateOf`): an answer counts for no later change */
+  state: string;
 }
+/** By what an answer finds its question again */
+export const questionKey = ({ source, how, state }: RoadQuestion): string => `${how} ${source} ${state}`;
+export type RoadAnswer = 'keep' | 'replace';
 
 export interface DrawnRoads {
   roads: MapRoads;
   traces: RoadTrace[];
-  /** New or changed roads, and how many of them only DM roles see */
+  /** New or changed roads, and how many of them only DM roles see in the end */
   taken: number;
   hidden: number;
   /** Lines the map has no room for */
   left: number;
   questions: RoadQuestion[];
+  /** Those nobody has answered: their roads stay as they are, and the next "Done" asks */
+  waiting: RoadQuestion[];
+  /** Shown on the map before, hidden again because their hidden lines changed */
+  hiddenAgain: Pick<RoadQuestion, 'name' | 'kind'>[];
 }
 
 export interface DrawnRoadsInput {
   settings: Pick<DrawingSettings, 'travel' | 'cell' | 'finished'>;
   parts: readonly DrawingPart[];
+  sources: ReadonlyMap<string, string>;
   /** Those of the map as it is now, in its pixels */
   roads: MapRoads;
   pixels: number;
   size: MapSize;
-  /** What a DM changed on the map gives way to the drawing */
-  replace: boolean;
+  /** What the DM chose, by `questionKey` */
+  answers: ReadonlyMap<string, RoadAnswer>;
   newId: () => string;
 }
 
 const changedHere = ({ own, name, miles, current, terrain, always }: RoadLine): boolean => Boolean(own || name !== undefined || miles !== undefined || current !== undefined || always || (terrain && terrain !== USUAL_TERRAIN));
 
-/** The roads of the map with those of the drawing */
-export function withDrawnRoads({ settings, parts, roads: before, pixels, size, replace, newId }: DrawnRoadsInput): DrawnRoads {
-  const on = isForTravel(settings);
-  const traces = new Map((settings.finished?.roads ?? []).map((trace) => [trace.part, trace]));
+/** Which lines of a drawing its picture keeps from players */
+function hiddenLines(parts: readonly DrawingPart[]): (part: string) => boolean {
   const seen = new Set(pictureParts(parts).map(({ id }) => id));
   for (const { id } of reachingIntoSecret(parts)) seen.delete(id);
+  return (part) => !seen.has(part);
+}
+
+/** The roads of the map with those of the drawing */
+export function withDrawnRoads({ settings, parts, sources, roads: before, pixels, size, answers, newId }: DrawnRoadsInput): DrawnRoads {
+  const on = isForTravel(settings);
+  const traces = new Map((settings.finished?.roads ?? []).map((trace) => [trace.part, trace]));
+  const isHidden = hiddenLines(parts);
   const { off: _off, ...rest } = before;
   let roads: MapRoads = on ? rest : { ...rest, off: true };
-  const result = { taken: 0, hidden: 0, left: 0, questions: [] as RoadQuestion[] };
+  const lineOf = (source: string) => roads.lines.find((line) => line.source === source);
   const replaceLine = (next: RoadLine) => {
     roads = { ...roads, lines: roads.lines.map((line) => (line.id === next.id ? next : line)) };
   };
-  const drawn = roadsOf(parts);
+  const taken = new Set<string>();
+  let left = 0;
+  const [questions, waiting]: RoadQuestion[][] = [[], []];
+  const hiddenAgain: DrawnRoads['hiddenAgain'] = [];
+  const ask = (line: RoadLine, source: string, how: RoadQuestion['how']): RoadAnswer | null => {
+    const question: RoadQuestion = { source, name: line.name ?? null, kind: line.kind, how, state: stateOf(line) };
+    const answer = answers.get(questionKey(question)) ?? null;
+    questions.push(question);
+    if (answer === null) waiting.push(question);
+    return answer;
+  };
+  const drawn = roadsOf(parts).flatMap(({ part, kind }) => {
+    const source = sources.get(part.id);
+    return source === undefined ? [] : [{ part, kind, source }];
+  });
+  const ways = new Map<string, { base: Point[] | null; width: number }>();
+  /** Way of the roads found again without a trace: whether they changed shows only in the end */
+  const found = new Map<string, string>();
 
-  for (const { part, kind } of drawn) {
-    const hides = !seen.has(part.id);
+  for (const { part, kind, source } of drawn) {
+    const hides = isHidden(part.id);
     const trace = traces.get(part.id);
     const mark = markOf(part);
-    if (!trace) {
-      const points = on ? wayOnMap(part, pixels, size) : [];
-      if (points.length < 2) continue;
-      const line: RoadLine = { id: newId(), kind, ...(isWaterway(kind) ? {} : { terrain: USUAL_TERRAIN }), points, source: newId() };
+    const points = on ? wayOnMap(part, pixels, size) : [];
+    let line = lineOf(source);
+    if (!line) {
+      // With a trace a DM deleted it on the map
+      if (trace || points.length < 2) continue;
+      line = { id: newId(), kind, ...(isWaterway(kind) ? {} : { terrain: USUAL_TERRAIN }), points, source };
       const next: MapRoads = { ...roads, lines: [...roads.lines, line], hidden: hides ? new Set([...roads.hidden, line.id]) : roads.hidden };
       if (tooManyRoads(roads, next) || traces.size >= TRACES_MAX) {
-        result.left += 1;
+        left += 1;
         continue;
       }
       roads = next;
-      traces.set(part.id, { part: part.id, source: line.source ?? '', mark, ...(hides ? { hid: true as const } : {}) });
-      result.taken += 1;
-      if (hides) result.hidden += 1;
+      traces.set(part.id, { part: part.id, mark, ...(hides ? { hid: line.id } : {}) });
+      ways.set(source, { base: points, width: part.width });
+      taken.add(source);
       continue;
     }
-    const line = roads.lines.find(({ source }) => source === trace.source);
-    // A DM deleted it on the map
-    if (!line) continue;
-    let known = trace;
-    if (on && trace.mark !== mark) {
-      const points = wayOnMap(part, pixels, size);
-      if (line.own) result.questions.push({ id: line.id, name: line.name ?? null, kind: line.kind, how: 'changed' });
-      if (points.length > 1 && (!line.own || replace)) {
-        const { own: _own, terrain, current, ...others } = line;
-        replaceLine({ ...others, kind, points, ...(isWaterway(kind) ? {} : { terrain: terrain ?? USUAL_TERRAIN }), ...(kind === 'river' && current !== undefined ? { current } : {}) });
-        result.taken += 1;
-        if (hides || roads.hidden.has(line.id)) result.hidden += 1;
+    // Without a trace nobody knows how the line looked then, only what the map holds now
+    const changed = on && (trace ? trace.mark !== mark : line.kind !== kind || Boolean(line.own));
+    const answer = changed && line.own ? ask(line, source, 'changed') : null;
+    const waits = changed && Boolean(line.own) && answer === null;
+    const follows = on && points.length > 1 && (!line.own || answer === 'replace');
+    if (follows) {
+      const was = JSON.stringify(line.points);
+      const { own: _own, terrain, current, ...others } = line;
+      line = { ...others, kind, points, ...(isWaterway(kind) ? {} : { terrain: terrain ?? USUAL_TERRAIN }), ...(kind === 'river' && current !== undefined ? { current } : {}) };
+      replaceLine(line);
+      if (changed) taken.add(source);
+      else if (!trace) found.set(source, was);
+    }
+    ways.set(source, { base: follows ? points : null, width: part.width });
+
+    // The later act counts, and where nobody knows which one that was, the road is hidden
+    let hid = trace?.hid;
+    if (hides) {
+      if (!roads.hidden.has(line.id) && (hid === undefined || (changed && !waits))) {
+        if (hid !== undefined) hiddenAgain.push({ name: line.name ?? null, kind: line.kind });
+        roads = hideLine(roads, line.id);
       }
-      known = { ...known, mark };
+      if (roads.hidden.has(line.id)) hid = line.id;
+    } else if (on && hid !== undefined) {
+      // Only what the drawing itself has hidden: one a DM showed and hid on the map since then has another id
+      if (hid === line.id) roads = showLine(roads, line.id, newId);
+      hid = undefined;
     }
-    // The later act counts: hidden in the drawing after a DM showed it on the map, it is hidden again, on every map
-    if (hides && !trace.hid) {
-      if (!roads.hidden.has(line.id)) roads = hideLine(roads, line.id);
-      known = { ...known, hid: true };
-    } else if (on && !hides && trace.hid) {
-      roads = showLine(roads, line.id, newId);
-      const { hid: _hid, ...open } = known;
-      known = open;
-    }
-    traces.set(part.id, known);
+    const known = on && !waits ? mark : trace?.mark;
+    if (known !== undefined && (trace || traces.size < TRACES_MAX)) traces.set(part.id, { part: part.id, mark: known, ...(hid === undefined ? {} : { hid }) });
   }
 
   if (on) {
-    const there = new Set(drawn.map(({ part }) => part.id));
-    for (const trace of [...traces.values()].filter(({ part }) => !there.has(part))) {
-      traces.delete(trace.part);
-      const line = roads.lines.find(({ source }) => source === trace.source);
-      if (!line) continue;
-      const asks = changedHere(line);
-      if (asks) result.questions.push({ id: line.id, name: line.name ?? null, kind: line.kind, how: 'gone' });
-      if (asks && !replace) {
+    const there = new Set(drawn.map(({ source }) => source));
+    const parted = new Set(drawn.map(({ part }) => part.id));
+    for (const part of [...traces.keys()]) if (!parted.has(part)) traces.delete(part);
+    for (const line of roads.lines) {
+      if (line.source === undefined || there.has(line.source)) continue;
+      const answer = changedHere(line) ? ask(line, line.source, 'gone') : 'replace';
+      if (answer === null) continue;
+      if (answer === 'keep') {
         // From now on a road of the map alone
         const { source: _source, own: _own, ...others } = line;
         replaceLine(others);
       } else roads = { ...roads, lines: roads.lines.filter(({ id }) => id !== line.id) };
     }
-  }
-  if (on) {
-    const ways = new Map<string, { base: Point[] | null; width: number }>();
-    for (const { part } of drawn) {
-      const source = traces.get(part.id)?.source;
-      const line = source === undefined ? undefined : roads.lines.find((road) => road.source === source);
-      if (!line) continue;
-      const base = line.own ? [] : wayOnMap(part, pixels, size);
-      ways.set(line.id, { base: base.length > 1 ? base : null, width: part.width });
-    }
     roads = endsJoined(roads, ways, pixels);
   }
-  return { roads, traces: [...traces.values()], ...result };
+  for (const [source, was] of found) if (JSON.stringify(lineOf(source)?.points) !== was) taken.add(source);
+  const hidden = [...taken].filter((source) => roads.hidden.has(lineOf(source)?.id ?? '')).length;
+  return { roads, traces: [...traces.values()], taken: taken.size, hidden, left, questions, waiting, hiddenAgain };
 }
 
-/** What has to be hidden before the new picture is shown, or taken from players where the DM part can't be read; null when nothing has */
-export function hiddenFirst(settings: Pick<DrawingSettings, 'finished'>, parts: readonly DrawingPart[], roads: MapRoads): string[] {
-  const seen = new Set(pictureParts(parts).map(({ id }) => id));
-  for (const { id } of reachingIntoSecret(parts)) seen.delete(id);
-  const there = new Set(parts.map(({ id }) => id));
-  const sources = new Set((settings.finished?.roads ?? []).flatMap((trace) => (!trace.hid && there.has(trace.part) && !seen.has(trace.part) ? [trace.source] : [])));
-  return roads.lines.flatMap(({ id, source }) => (source && sources.has(source) && !roads.hidden.has(id) ? [id] : []));
+/** What has to be hidden before the new picture is shown, or taken from players where the DM part can't be read */
+export function hiddenFirst(settings: Pick<DrawingSettings, 'finished'>, parts: readonly DrawingPart[], sources: ReadonlyMap<string, string>, roads: MapRoads): string[] {
+  const isHidden = hiddenLines(parts);
+  const hid = new Set((settings.finished?.roads ?? []).flatMap((trace) => (trace.hid === undefined ? [] : [trace.part])));
+  const closed = new Set(roadsOf(parts).flatMap(({ part }) => (isHidden(part.id) && !hid.has(part.id) ? [sources.get(part.id)] : [])));
+  return roads.lines.flatMap(({ id, source }) => (source !== undefined && closed.has(source) && !roads.hidden.has(id) ? [id] : []));
 }

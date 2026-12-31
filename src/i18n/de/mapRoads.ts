@@ -99,9 +99,9 @@ export const texts: typeof english = {
       pace: "Reisegeschwindigkeit",
       paces: { slow: "Langsam", normal: "Normal", fast: "Schnell" },
       paceHint: {
-        slow: "Vorteil bei Weisheitswürfen (Wahrnehmung).",
+        slow: "Vorteil bei Weisheitswürfen (Wahrnehmung oder Überlebenskunst).",
         normal: "Nachteil bei Geschicklichkeitswürfen (Heimlichkeit).",
-        fast: "Nachteil bei Weisheitswürfen (Wahrnehmung) und Geschicklichkeitswürfen (Heimlichkeit).",
+        fast: "Nachteil bei Weisheitswürfen (Wahrnehmung oder Überlebenskunst) und Geschicklichkeitswürfen (Heimlichkeit).",
       },
       avoid: "Unterwegs meiden",
       avoidWater: "Wasserwege",

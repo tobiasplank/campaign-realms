@@ -133,6 +133,8 @@ export const texts = {
       takenAllHidden: "{count} travel routes taken over, only DMs see them.",
       leftOne: "1 way of the drawing did not become a travel route because the map has no room left for it.",
       leftMany: "{count} ways of the drawing did not become travel routes because the map has no room left for them.",
+      hiddenAgain: "New course in the drawing, only for DMs again: {names}. Under “Roads” you can show them to players again.",
+      roadsLate: "Changed just now and therefore left on the map as they are: {names}. The next time you choose “Done” you can decide.",
       placeUnknown: "Unknown place",
       withPlaces: "The names of the places come on top.",
       unnamed: "Room without a name",

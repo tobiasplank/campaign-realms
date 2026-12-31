@@ -133,6 +133,8 @@ export const texts = {
       takenAllHidden: "{count} Reisewege übernommen, sie sehen nur DMs.",
       leftOne: "1 Weg aus der Zeichnung wurde kein Reiseweg, weil auf der Karte kein Platz mehr für ihn ist.",
       leftMany: "{count} Wege aus der Zeichnung wurden keine Reisewege, weil auf der Karte kein Platz mehr für sie ist.",
+      hiddenAgain: "Neuer Verlauf in der Zeichnung, wieder nur für DMs: {names}. Unter „Wege“ kannst du sie den Spielern wieder zeigen.",
+      roadsLate: "Eben noch geändert und deshalb auf der Karte gelassen, wie sie sind: {names}. Beim nächsten „Fertigstellen“ kannst du wählen.",
       placeUnknown: "Unbekannter Ort",
       withPlaces: "Dazu kommen die Namen der Orte.",
       unnamed: "Raum ohne Namen",

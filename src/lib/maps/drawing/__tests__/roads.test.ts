@@ -4,13 +4,15 @@ import { crossingsOf } from '../../network/graph';
 import { hideLine, NO_ROADS, parseRoads, showLine, splitRoads, type MapRoads, type RoadLine } from '../../network/roads';
 import type { CellPoint } from '../outline';
 import type { DrawingPart, LinePart } from '../parts';
-import { hiddenFirst, isForTravel, withDrawnRoads, type DrawnRoads } from '../roads';
-import { parseTraces, type RoadTrace } from '../traces';
+import { hiddenFirst, isForTravel, questionKey, withDrawnRoads, type DrawnRoads, type RoadAnswer, type RoadQuestion } from '../roads';
+import { parseTraces, sourcesOf, type RoadTrace } from '../traces';
 import { idOf, room } from './examples';
 
 const pixels = 10;
 const size = { width: 1000, height: 640 };
 const line = (number: number, points: [number, number][], change: Partial<LinePart> = {}): LinePart => ({ id: idOf(number), kind: 'line', order: 0, line: 'road', material: 'gravel@1', points: points.map(([x, y]): CellPoint => ({ x, y })), width: 1, ...change });
+
+const sources = await sourcesOf(idOf(900), Array.from({ length: 310 }, (_, index) => line(index + 1, [])));
 
 /** A drawing and its map, one "Done" after the other */
 function drawing(cell: 'mi' | 'ft' = 'mi') {
@@ -18,11 +20,16 @@ function drawing(cell: 'mi' | 'ft' = 'mi') {
   const newId = () => idOf(next++);
   const state = { roads: NO_ROADS as MapRoads, traces: [] as RoadTrace[], travel: undefined as boolean | undefined };
   const settings = () => ({ travel: state.travel, cell: { value: 1, unit: cell }, finished: { pixels, digest: '', roads: state.traces } }) as const;
+  /** What a DM is asked before "Done" */
+  const asked = (parts: DrawingPart[]): RoadQuestion[] => withDrawnRoads({ settings: settings(), parts, sources, roads: state.roads, pixels, size, answers: new Map(), newId }).questions;
   return {
     state,
-    first: (parts: DrawingPart[]) => hiddenFirst(settings(), parts, state.roads),
-    done(parts: DrawingPart[], replace = false): DrawnRoads {
-      const result = withDrawnRoads({ settings: settings(), parts, roads: state.roads, pixels, size, replace, newId });
+    asked,
+    first: (parts: DrawingPart[]) => hiddenFirst(settings(), parts, sources, state.roads),
+    /** `seen`: the questions the DM saw, all of them unless it says otherwise */
+    done(parts: DrawingPart[], answer: RoadAnswer = 'keep', seen = asked(parts)): DrawnRoads {
+      const answers = new Map(seen.map((question) => [questionKey(question), answer]));
+      const result = withDrawnRoads({ settings: settings(), parts, sources, roads: state.roads, pixels, size, answers, newId });
       Object.assign(state, { roads: result.roads, traces: result.traces });
       expect(parseTraces(result.traces)).toEqual(result.traces);
       const { open, secret } = splitRoads(result.roads);
@@ -108,7 +115,7 @@ describe('roads of a drawing', () => {
     expect(kept.open()[0].points).toEqual(own);
     expect(kept.done([bent]).questions).toEqual([]);
     const replaced = both();
-    replaced.done([bent], true);
+    replaced.done([bent], 'replace');
     expect(replaced.open()[0]).toMatchObject({ points: [{ x: 100, y: 100 }, { x: 200, y: 250 }, { x: 300, y: 100 }] });
     expect(replaced.open()[0]).not.toHaveProperty('own');
   });
@@ -150,9 +157,16 @@ describe('roads of a drawing', () => {
     const map = drawing();
     const secret = { ...straight, secret: true as const };
     map.done([secret]);
-    // Shown on the map on purpose: another "Done" leaves it open, also with a new course
+    // Shown on the map on purpose: another "Done" leaves it open
     map.state.roads = showLine(map.state.roads, map.state.roads.lines[0].id, map.newId);
-    map.done([secret]);
+    expect(map.done([secret])).toMatchObject({ taken: 0, hiddenAgain: [] });
+    expect(map.open()).toHaveLength(1);
+    // But not with a new course, and the DM hears of it
+    map.change({ name: 'Smugglers’ way' });
+    expect(map.done([{ ...bent, secret: true }])).toMatchObject({ taken: 1, hidden: 1, hiddenAgain: [{ name: 'Smugglers’ way', kind: 'road' }] });
+    expect(map.open()).toEqual([]);
+    // Shown once more, it stays
+    map.state.roads = showLine(map.state.roads, map.state.roads.lines[0].id, map.newId);
     map.done([{ ...bent, secret: true }]);
     expect(map.open()).toHaveLength(1);
     // Shown in the drawing, then hidden there again
@@ -169,6 +183,88 @@ describe('roads of a drawing', () => {
     map.state.roads = hideLine(map.state.roads, map.open()[0].id);
     map.done([straight]);
     expect(map.open()).toEqual([]);
+  });
+
+  it('count as hidden only when players do not see them in the end', () => {
+    const map = drawing();
+    expect(map.done([{ ...straight, secret: true }])).toMatchObject({ taken: 1, hidden: 1 });
+    expect(map.done([bent])).toMatchObject({ taken: 1, hidden: 0, hiddenAgain: [] });
+    expect(map.open()).toHaveLength(1);
+  });
+
+  it('are found again when nobody knows that they came over', () => {
+    const map = drawing();
+    map.done([straight]);
+    map.change({ name: 'Mill road' });
+    const [{ id }] = map.open();
+    const forget = () => void (map.state.traces = []);
+    forget();
+    expect(map.done([straight])).toMatchObject({ taken: 0, questions: [] });
+    forget();
+    expect(map.done([bent])).toMatchObject({ taken: 1, questions: [] });
+    expect(map.state.roads.lines).toMatchObject([{ id, name: 'Mill road', points: [{ x: 100, y: 100 }, { x: 200, y: 250 }, { x: 300, y: 100 }] }]);
+    // Hidden in the drawing now: players lose it, before the picture and with "Done"
+    forget();
+    expect(map.first([{ ...bent, secret: true }])).toEqual([id]);
+    map.done([{ ...bent, secret: true }]);
+    expect([map.open(), map.secret()]).toMatchObject([[], [{ name: 'Mill road' }]]);
+    // Nobody knows who hid it: it stays hidden
+    forget();
+    map.done([bent]);
+    expect(map.open()).toEqual([]);
+    // One the DM changed is asked about, and one whose line is gone goes
+    forget();
+    map.change({ own: true });
+    expect(map.done([bent]).questions).toMatchObject([{ how: 'changed' }]);
+    map.change({ own: undefined, name: undefined });
+    forget();
+    map.done([]);
+    expect(map.state.roads.lines).toEqual([]);
+  });
+
+  it('follow a drawing that went back to an older state', () => {
+    const map = drawing();
+    map.done([straight]);
+    const { traces } = map.state;
+    map.done([bent, line(2, [[0, 0], [5, 5]])]);
+    // Its notes are older than the map
+    map.state.traces = traces;
+    map.done([straight]);
+    expect(map.state.roads.lines).toMatchObject([{ points: [{ x: 100, y: 100 }, { x: 300, y: 100 }] }]);
+  });
+
+  it('replace only what the DM was asked about', () => {
+    const map = drawing();
+    const other = line(2, [[50, 50], [60, 50]]);
+    const moved = line(2, [[50, 50], [60, 55]]);
+    map.done([straight, other]);
+    const own = (index: number, points: RoadLine['points']) => void (map.state.roads = { ...map.state.roads, lines: map.state.roads.lines.map((road, at) => (at === index ? { ...road, own: true, points } : road)) });
+    own(0, [{ x: 1, y: 1 }, { x: 9, y: 9 }]);
+    const asked = map.asked([bent, moved]);
+    expect(asked).toHaveLength(1);
+    // Another DM works on the other road while the picture is on its way
+    const theirs = [{ x: 500, y: 500 }, { x: 640, y: 640 }];
+    own(1, theirs);
+    expect(map.done([bent, moved], 'replace', asked)).toMatchObject({ taken: 1, waiting: [{ source: sources.get(other.id) }] });
+    expect(map.open().map(({ points }) => points)).toEqual([[{ x: 100, y: 100 }, { x: 200, y: 250 }, { x: 300, y: 100 }], theirs]);
+    // The next "Done" asks, and an answer counts for no change after it
+    const again = map.asked([bent, moved]);
+    expect(again).toHaveLength(1);
+    own(1, [{ x: 500, y: 500 }, { x: 700, y: 600 }]);
+    expect(map.done([bent, moved], 'replace', again).waiting).toHaveLength(1);
+    expect(map.done([bent], 'replace', []).waiting).toMatchObject([{ how: 'gone' }]);
+    expect(map.open()).toHaveLength(2);
+    map.done([bent], 'replace');
+    expect(map.open()).toHaveLength(1);
+  });
+
+  it('keep the direction a DM gave a river', () => {
+    const map = drawing();
+    const river = { ...straight, line: 'river' as const };
+    map.done([river]);
+    map.state.roads = { ...map.state.roads, lines: map.state.roads.lines.map((road) => ({ ...road, own: true, points: [...road.points].reverse() })) };
+    expect(map.done([river]).questions).toEqual([]);
+    expect(map.open()[0].points).toEqual([{ x: 300, y: 100 }, { x: 100, y: 100 }]);
   });
 
   it('rest while the drawing is not for travelling, but hide all the same', () => {
@@ -199,7 +295,12 @@ describe('roads of a drawing', () => {
 });
 
 it('refuses damaged traces', () => {
-  const good = { part: idOf(1), source: idOf(2), mark: 'abc' };
+  const good = { part: idOf(1), mark: 'abc', hid: idOf(2) };
   expect(parseTraces([good])).toEqual([good]);
-  for (const bad of [null, [{ ...good, part: 'x' }], [{ ...good, hid: false }], [{ ...good, mark: '' }], [{ ...good, more: 1 }], [good, good]]) expect(parseTraces(bad)).toBeNull();
+  for (const bad of [null, [{ ...good, part: 'x' }], [{ ...good, hid: true }], [{ ...good, source: idOf(3) }], [{ ...good, mark: '' }], [{ ...good, more: 1 }], [good, good]]) expect(parseTraces(bad)).toBeNull();
+});
+
+it('gives every line the same source each time, and another one in every drawing', async () => {
+  expect(await sourcesOf(idOf(900), [straight, room(9)])).toEqual(new Map([[straight.id, sources.get(straight.id)]]));
+  expect((await sourcesOf(idOf(901), [straight])).get(straight.id)).not.toBe(sources.get(straight.id));
 });

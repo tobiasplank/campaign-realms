@@ -97,9 +97,9 @@ export const texts = {
       pace: "Travel pace",
       paces: { slow: "Slow", normal: "Normal", fast: "Fast" },
       paceHint: {
-        slow: "Advantage on Wisdom (Perception) checks.",
+        slow: "Advantage on Wisdom (Perception or Survival) checks.",
         normal: "Disadvantage on Dexterity (Stealth) checks.",
-        fast: "Disadvantage on Wisdom (Perception) and Dexterity (Stealth) checks.",
+        fast: "Disadvantage on Wisdom (Perception or Survival) and Dexterity (Stealth) checks.",
       },
       avoid: "Avoid on the way",
       avoidWater: "Waterways",

@@ -36,9 +36,9 @@ export interface RoadLine {
   current?: number;
   /** Drawn on the map all the time, not only while roads are looked at: for pictures that show none */
   always?: true;
-  /** Random, the same as in the settings of the drawing it comes from (drawing/roads.ts); it stays when the line gets a new id */
+  /** Follows from the line of the drawing it comes from and tells nothing about it (drawing/traces.ts); it stays when the road gets a new id */
   source?: string;
-  /** A DM changed its course or kind here since it came from the drawing */
+  /** A DM changed its course, direction or kind here since it came from the drawing */
   own?: true;
   /** Only in the DM part, while the line is being shown: the id it gets in the map */
   shownAs?: string;

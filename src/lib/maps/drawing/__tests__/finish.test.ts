@@ -233,6 +233,28 @@ describe('travel roads of a drawing', () => {
     const { finished, roads, marked } = await finish({ settings: land, parts: [road()] });
     expect([roads, marked, finished.roads]).toEqual([null, false, undefined]);
   });
+
+  it('come over once although the drawing never heard of them', async () => {
+    world.map = { payload: plain, revision: 4 };
+    await finish({ settings: land, parts: [road()] });
+    const { roads } = world.marks[0];
+    world.map = { payload: { ...plain, roads: splitRoads(roads).open }, revision: 5 };
+    world.marks = [];
+    await finish({ settings: land, parts: [road({ secret: true })] });
+    expect(world.marks.at(-1)?.roads.lines).toHaveLength(1);
+    expect([...(world.marks.at(-1)?.roads.hidden ?? [])]).toEqual([roads.lines[0].id]);
+  });
+
+  it('say which of them another DM changed while the picture was on its way', async () => {
+    world.map = { payload: plain, revision: 4 };
+    const { finished } = await finish({ settings: land, parts: [road()] });
+    const { roads } = world.marks[0];
+    const lines = roads.lines.map((line) => ({ ...line, own: true as const, points: [{ x: 1, y: 1 }, { x: 90, y: 90 }] }));
+    world.map = { payload: { ...plain, roads: splitRoads({ ...roads, lines }).open }, revision: 5 };
+    const result = await finish({ settings: { ...land, finished }, parts: [road({ points: [{ x: 1, y: 1 }, { x: 9, y: 5 }] })] });
+    expect(result.roads).toMatchObject({ taken: 0, waiting: [{ how: 'changed', kind: 'road' }] });
+    expect(world.map.payload.roads?.lines).toMatchObject([{ points: lines[0].points }]);
+  });
 });
 
 describe('a later "Done"', () => {

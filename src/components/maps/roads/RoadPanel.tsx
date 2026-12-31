@@ -99,7 +99,7 @@ export default function RoadPanel({ lang, roads: { roads, store, setMode }, line
           {line.current && (
             <div className="flex flex-wrap items-center justify-between gap-x-4">
               <p className="text-sm text-fg-secondary">{t.flow}</p>
-              <Button variant="ghost" size="sm" icon="swap" onClick={() => change((now) => ({ ...now, points: [...now.points].reverse() }))}>
+              <Button variant="ghost" size="sm" icon="swap" onClick={() => change((now) => ({ ...now, own: true, points: [...now.points].reverse() }))}>
                 {t.turn}
               </Button>
             </div>
