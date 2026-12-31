@@ -11,7 +11,7 @@ import '../../../i18n/parts/advancing';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/characters';
-import { levelUpSwapSlots, type LevelUpPlan, type LevelUpSwap, type LevelUpSwapSlot } from '../../../lib/rules/srd521/advancement';
+import type { LevelUpPlan, LevelUpSwap, LevelUpSwapSlot } from '../../../lib/rules/srd521/advancement';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import { blockingSource, takenOptions } from '../../../lib/rules/srd521/sources';
 import type { ChoiceSlot } from '../../../lib/rules/srd521/types';
@@ -30,14 +30,8 @@ import { ChoiceHead, ChoiceList, ChoiceRow } from '../wizard/choice';
 import { classOption } from '../wizard/ChoiceSlots';
 import { optionPictures, pictureKindOf, thingPicture, useOptionPictures } from '../wizard/optionPictures';
 import SpellPicker from '../wizard/SpellPicker';
-import type { LevelInfo } from './plan';
+import { sharedSwap, swapSlotsOf, withSwap, type LevelInfo } from './plan';
 import '../../../styles/level-up.css';
-
-/** The slots a new level allows a replacement in */
-export const swapSlotsOf = (info: LevelInfo, plan: LevelUpPlan): LevelUpSwapSlot[] => levelUpSwapSlots(info.resolvedBefore, info.resolvedAfter, plan.classes[info.index]);
-
-/** True when a pick shall go and nothing takes its place yet */
-export const swapIncomplete = (plan: LevelUpPlan): boolean => (plan.swaps ?? []).some((swap) => !swap.add);
 
 interface SwapStepProps {
   levels: readonly LevelInfo[];
@@ -73,14 +67,16 @@ function LevelSwaps({ info, slots, heading, plan, onChange, content, labels, dic
 
   const ask = (slot: string, on: boolean) => setAsking((current) => new Set([...current].filter((id) => id !== slot).concat(on ? slot : [])));
   const groups = new Map(slots.map((entry) => [entry.slot.id, entry.group]));
-  /** Sets the replacement of a slot; slots of the same group share one, so theirs go */
-  const setSwap = (slot: string, next: Omit<LevelUpSwap, 'level' | 'slot'> | null) => {
-    const group = groups.get(slot);
-    const others = (plan.swaps ?? []).filter((swap) => !(swap.level === index && (swap.slot === slot || groups.get(swap.slot) === group)));
-    onChange({ ...plan, swaps: next ? [...others, { level: index, slot, ...next }] : others });
-  };
+  const setSwap = (slot: string, next: Omit<LevelUpSwap, 'level' | 'slot'> | null) => onChange(withSwap(plan, slots, index, slot, next));
   /** Titles of the other slots that share the slot's replacement */
-  const shared = (slot: string): string[] => slots.filter((entry) => entry.slot.id !== slot && entry.group === groups.get(slot)).map((entry) => labels.slotTitle(entry.slot));
+  const sharing = (slot: string): string[] => slots.filter((entry) => entry.slot.id !== slot && entry.group === groups.get(slot)).map((entry) => labels.slotTitle(entry.slot));
+  /** Why a slot takes no replacement now: another one has it, named with what goes and what comes */
+  const usedText = ({ slot: id, remove, add }: LevelUpSwap): string => {
+    const slot = slots.find((entry) => entry.slot.id === id)?.slot;
+    if (!slot) return '';
+    const names = { slot: labels.slotTitle(slot), remove: labels.pick(slot, remove, resolved) };
+    return add ? formatMessage(t.used, { ...names, add: labels.pick(slot, add, resolved) }) : formatMessage(t.usedOpen, names);
+  };
 
   const description = (slot: ChoiceSlot, value: string): LocalizedText | undefined => {
     if (slot.kind === 'feat') return content.get('feat', value)?.description;
@@ -99,7 +95,9 @@ function LevelSwaps({ info, slots, heading, plan, onChange, content, labels, dic
         const candidates = (slot.options ?? []).filter((value) => value !== swap?.remove && (!current.includes(value) || value === swap?.add));
         const spells = slot.kind === 'cantrip' || slot.kind === 'spell';
         const optionPicture = optionPictures(pictured, content, pictureKindOf(slot), slot.options ?? []);
-        const open = !swap && asking.has(slot.id);
+        const used = swap ? null : sharedSwap(plan, slots, index, slot.id);
+        const others = sharing(slot.id);
+        const open = !swap && !used && asking.has(slot.id);
         const reasonOf = (value: string) => {
           const source = value === swap?.add ? null : blockingSource(taken, slot, value);
           return source ? labels.takenSource(source, resolved) : undefined;
@@ -128,7 +126,7 @@ function LevelSwaps({ info, slots, heading, plan, onChange, content, labels, dic
         return (
           <section key={slot.id} className="space-y-4" aria-label={heading ? `${heading}: ${title}` : title} data-open-choice={(swap && !swap.add) || undefined}>
             <ChoiceHead title={parts.title} hint={[heading, parts.source].filter(Boolean).join(', ') || undefined} />
-            {shared(slot.id).length > 0 && <p className="text-xs text-fg-secondary">{formatMessage(t.shared, { slots: shared(slot.id).join(', ') })}</p>}
+            {others.length > 0 && <p className="text-xs text-fg-secondary">{used ? usedText(used) : formatMessage(t.shared, { slots: others.join(', ') })}</p>}
             <ChoiceList label={title} role="radio">
               <ChoiceRow
                 role="radio"
@@ -140,7 +138,7 @@ function LevelSwaps({ info, slots, heading, plan, onChange, content, labels, dic
                   setSwap(slot.id, null);
                 }}
               />
-              <ChoiceRow role="radio" circle title={t.replace} checked={Boolean(swap) || open} onSelect={() => !swap && ask(slot.id, true)} />
+              <ChoiceRow role="radio" circle title={t.replace} checked={Boolean(swap) || open} disabled={used !== null} onSelect={() => !swap && ask(slot.id, true)} />
             </ChoiceList>
             {(swap || open) && (
               <div className="space-y-2">

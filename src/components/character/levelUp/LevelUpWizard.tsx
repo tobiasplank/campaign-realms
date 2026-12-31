@@ -51,7 +51,7 @@ import type { CharacterRecord } from '../../../lib/characters/wire';
 import { CharacterApiError, openOwnSection, type SectionHandle, type SectionValues } from '../../../lib/characters/client';
 import { reportSheetSave } from '../logReport';
 import { characterPath } from '../../../lib/characters/paths';
-import { changesBetween, earnedLevel, levelUpHitPointsDone, netSwaps, withoutSwaps, type Advancement, type LevelUpPlan } from '../../../lib/rules/srd521/advancement';
+import { appliedSwaps, changesBetween, earnedLevel, levelUpHitPointsDone, netSwaps, withoutSwaps, type Advancement, type LevelUpPlan } from '../../../lib/rules/srd521/advancement';
 import { resolveBuild } from '../../../lib/rules/srd521/choices';
 import { withCurrentRefs, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
 import { collectReferences } from '../../../lib/rules/srd521/references';
@@ -66,9 +66,9 @@ import { GainRows, ValueRows } from './GainList';
 import { newGains, valueChanges } from './gains';
 import HitPointsStep from './HitPointsStep';
 import LevelStep from './LevelStep';
-import { fitPlan, levelsOf, loadStoredData, storageKey, type LevelUpData } from './plan';
+import { fitPlan, levelsOf, loadStoredData, storageKey, swapIncomplete, swapSlotsOf, type LevelUpData } from './plan';
 import { levelUpSaving } from './saving';
-import SwapStep, { swapIncomplete, swapSlotsOf } from './SwapStep';
+import SwapStep from './SwapStep';
 import { strokesOf } from './strokes';
 import type LevelUpDoneView from './LevelUpDone';
 import type { CharacterStanding } from '../../../lib/campaign/advancements';
@@ -154,6 +154,7 @@ function Editor({
   const setPlan = (plan: LevelUpPlan) => setData((current) => ({ ...current, plan }));
 
   const levels = useMemo(() => levelsOf(base, data, content), [base, data, content]);
+  const applied = useMemo(() => appliedSwaps(base, data.plan, levels.length, content), [base, data.plan, levels.length, content]);
   const resolvedBase = useMemo(() => resolveBuild(base, content), [base, content]);
   const last = levels.at(-1);
   const final = last?.after ?? base;
@@ -188,7 +189,7 @@ function Editor({
   const prepared = preparedSpellSlots(finalResolved, content);
   const open = slots.filter(({ slot }) => !prepared.has(slot.id) && isSlotOpen(slot, finalResolved.picks)).length;
   // Replacements that took effect: the replacement is picked in the final build
-  const swaps = netSwaps(data.plan, levels.length, finalResolved).flatMap((swap) => {
+  const swaps = netSwaps(applied, finalResolved).flatMap((swap) => {
     const slot = finalResolved.slots.find((candidate) => candidate.id === swap.slot);
     return slot ? [{ ...swap, slot }] : [];
   });
@@ -212,7 +213,7 @@ function Editor({
       const ids = new Set(finalResolved.slots.map((slot) => slot.id));
       const choices = Object.fromEntries(Object.entries(data.plan.choices).filter(([id]) => !ids.has(id)));
       for (const [id, shown] of Object.entries(patch.build.choices)) {
-        const picks = withoutSwaps(data.plan, id, shown);
+        const picks = withoutSwaps(applied, id, shown);
         if (ids.has(id) && !sameList(picks, base.choices[id])) choices[id] = picks;
       }
       setPlan({ ...data.plan, choices });
@@ -275,7 +276,7 @@ function Editor({
       key: 'swap',
       label: t.steps.swap,
       noSearch: true,
-      validate: ({ plan }) => (swapIncomplete(plan) ? t.validation.swapIncomplete : null),
+      validate: ({ plan }) => (swapIncomplete(levels, plan) ? t.validation.swapIncomplete : null),
       render: () => <SwapStep levels={levels} plan={data.plan} onChange={setPlan} content={content} labels={labels} dictionary={dictionary} />,
     });
   }

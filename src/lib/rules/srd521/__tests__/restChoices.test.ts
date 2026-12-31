@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { resolveBuild } from '../choices.ts';
 import { deriveCharacterSheet } from '../derive.ts';
-import { draftPicks, filledPicks, picksToKeep, restChanges, restOverride, restSwapSlots, speciesCantripId, withRestChoices } from '../restChoices.ts';
+import { changedAtRest, draftPicks, filledPicks, picksAtRest, picksToKeep, restChanges, restOverride, restSwapSlots, speciesCantripId, withRestChoices } from '../restChoices.ts';
 import { makeBuild, ref, srd } from './fixtures.ts';
 
 const spell = (slug: string) => ref('spell', slug);
@@ -77,8 +77,8 @@ describe('withRestChoices', () => {
 
   it('replaces the prepared spells on the sheet, the build stays', () => {
     const effective = withRestChoices(cleric, { 'class.spells': [spell('guiding-bolt'), spell('shield-of-faith')] }, srd);
-    // Level 1 prepares four spells: the two new ones, filled up from the build
-    expect(deriveCharacterSheet(effective, srd).spellcasting?.preparedList).toEqual([spell('guiding-bolt'), spell('shield-of-faith'), spell('bless'), spell('cure-wounds')]);
+    // Level 1 prepares four spells, the build left two places free: they stay free
+    expect(deriveCharacterSheet(effective, srd).spellcasting?.preparedList).toEqual([spell('guiding-bolt'), spell('shield-of-faith')]);
     const full = withRestChoices(cleric, { 'class.spells': [spell('guiding-bolt'), spell('shield-of-faith'), spell('sanctuary'), spell('command')] }, srd);
     expect(deriveCharacterSheet(full, srd).spellcasting?.preparedList).not.toContain(spell('bless'));
     expect(cleric.choices['class.spells']).toEqual([spell('bless'), spell('cure-wounds')]);
@@ -86,8 +86,20 @@ describe('withRestChoices', () => {
 
   it('fills a short override from the build and ignores invalid values and slots', () => {
     const effective = withRestChoices(cleric, { 'class.spells': [spell('fireball'), spell('guiding-bolt')], 'class.skills': ['arcana'] }, srd);
-    expect(effective.choices['class.spells']).toEqual([spell('guiding-bolt'), spell('bless'), spell('cure-wounds')]);
+    expect(effective.choices['class.spells']).toEqual([spell('guiding-bolt'), spell('cure-wounds')]);
     expect(effective.choices['class.skills']).toEqual(cleric.choices['class.skills']);
+  });
+
+  it('leaves a spell put back out while places are free', () => {
+    const effective = withRestChoices(cleric, { 'class.spells': [spell('cure-wounds'), spell('sanctuary')] }, srd);
+    expect(effective.choices['class.spells']).toEqual([spell('cure-wounds'), spell('sanctuary')]);
+  });
+
+  it('takes in the spell a new level brought, not one replaced after a rest', () => {
+    const four = ['bless', 'cure-wounds', 'command', 'sanctuary'].map(spell);
+    const override = { 'class.spells': [...four.slice(0, 3), spell('guiding-bolt')] };
+    const leveled = makeBuild({ level: 2, class: ref('class', 'cleric'), abilities, choices: { 'class.spells': [...four, spell('healing-word')] } });
+    expect(withRestChoices(leveled, override, srd).choices['class.spells']).toEqual([...override['class.spells'], spell('healing-word')]);
   });
 
   it('returns the build itself without overrides', () => {
@@ -112,10 +124,31 @@ describe('withRestChoices', () => {
   });
 });
 
+describe('changedAtRest', () => {
+  const cleric = makeBuild({ level: 1, class: ref('class', 'cleric'), abilities, choices: { 'class.spells': ['bless', 'cure-wounds', 'command', 'sanctuary'].map(spell) } });
+  const swapsWith = (...picks: string[]) => restSwapSlots(resolveBuild(withRestChoices(cleric, picks.length > 0 ? { 'class.spells': picks.map(spell) } : undefined, srd), srd), srd);
+
+  it('counts only what this rest changed, not the changes of an earlier one', () => {
+    // An earlier rest put Guiding Bolt in; the window opens again and again without a change
+    const earlier = ['bless', 'cure-wounds', 'command', 'guiding-bolt'];
+    const atRest = picksAtRest(swapsWith(...earlier));
+    expect(changedAtRest(atRest, swapsWith(...earlier))).toBe(false);
+    expect(changedAtRest(atRest, swapsWith('bless', 'cure-wounds', 'healing-word', 'guiding-bolt'))).toBe(true);
+    // Back to the picks of the sheet is a change of this rest as well
+    expect(changedAtRest(atRest, swapsWith())).toBe(true);
+    // There and back, whatever the order
+    expect(changedAtRest(atRest, swapsWith('guiding-bolt', 'bless', 'command', 'cure-wounds'))).toBe(false);
+    expect(changedAtRest(picksAtRest(swapsWith()), swapsWith())).toBe(false);
+  });
+});
+
 describe('restChanges and restOverride', () => {
   it('counts new picks', () => {
     expect(restChanges(['a', 'b'], ['b', 'c'])).toBe(1);
     expect(restChanges(['a', 'b'], ['a'])).toBe(0);
+    // Filling a place that was free replaces nothing
+    expect(restChanges(['a', 'b'], ['a', 'b', 'c'], 3)).toBe(0);
+    expect(restChanges(['a', 'b'], ['a', 'c', 'd'], 3)).toBe(1);
   });
 
   it('stores nothing for the build picks in another order', () => {

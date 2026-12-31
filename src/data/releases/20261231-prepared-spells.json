@@ -1,0 +1,39 @@
+{
+  "audience": "player",
+  "highlight": false,
+  "area": "character-sheet",
+  "title": {
+    "en": "Prepared spells after resting and leveling up",
+    "de": "Vorbereitete Zauber nach Rast und Aufstieg"
+  },
+  "points": [
+    {
+      "en": "A spell you choose on a level up is now prepared at once, even if you changed spells after a rest before.",
+      "de": "Wählst du beim Stufenaufstieg einen neuen Zauber, ist er jetzt sofort vorbereitet, auch wenn du vorher nach einer Rast Zauber geändert hast."
+    },
+    {
+      "en": "A spell you put back stays put back, even while places are still free.",
+      "de": "Legst du einen Zauber zurück, bleibt er zurückgelegt, auch wenn noch Plätze frei sind."
+    },
+    {
+      "en": "If you replace a spell on a level up and keep everything in another list, your replacement stays.",
+      "de": "Tauschst du beim Aufstieg einen Zauber und behältst in einer anderen Liste alles, bleibt dein Tausch bestehen."
+    },
+    {
+      "en": "This can change which spells your character has prepared. Take a look in the sheet: open “Spells” and choose “Prepare”.",
+      "de": "Dadurch können bei deinem Charakter andere Zauber vorbereitet sein. Sieh einmal im Bogen nach: Öffne „Zauber“ und wähle „Vorbereiten“."
+    }
+  ],
+  "details": {
+    "en": "Two groups may see a different list. If you leveled up after changing spells on a rest, the spell from the new level is now prepared. If your sheet has free places, a spell you had put back no longer returns by itself.\n\nIf your campaign lets you change spells only after a rest, “Prepare” opens after your next rest.\n\n“Take back the changes of this rest” now takes back only what you changed in this rest. What you chose in earlier rests stays.",
+    "de": "Bei zwei Gruppen kann sich die Liste ändern. Wer nach einer Rast Zauber geändert hat und danach aufgestiegen ist, hat jetzt den Zauber aus der neuen Stufe vorbereitet. Wer im Bogen noch freie Plätze hat, bei dem kommt ein zurückgelegter Zauber nicht mehr von selbst wieder.\n\nErlaubt deine Kampagne Änderungen nur nach einer Rast, lässt sich „Vorbereiten“ nach deiner nächsten Rast öffnen.\n\n„Änderungen dieser Rast zurücknehmen“ nimmt jetzt nur zurück, was du in dieser Rast geändert hast. Was du bei früheren Rasten gewählt hast, bleibt."
+  },
+  "image": {
+    "en": "/releases/20261231-prepared-spells/prepare-en.webp",
+    "de": "/releases/20261231-prepared-spells/prepare-de.webp"
+  },
+  "alt": {
+    "en": "The window “Prepare spells” with seven of nine spells chosen",
+    "de": "Das Fenster „Zauber vorbereiten“, in dem sieben von neun Zaubern gewählt sind"
+  }
+}
