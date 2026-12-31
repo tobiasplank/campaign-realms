@@ -35,7 +35,7 @@ interface ParticipantTileProps extends Pick<PictureSources, 'portraits' | 'faceO
 export default function ParticipantTile({ dictionary, item, name, challenge, members, images, portraits, faceOf, moves, onCount, onRemove, onLater, onOpen }: ParticipantTileProps) {
   const t = dictionary.encounters;
   const what = item.source === 'party' ? members.join(', ') || t.wizard.noMembers : challenge ? formatMessage(t.challengeValue, { cr: challenge }) : t.sourceNames[item.source];
-  const detail = item.arrives === undefined ? what : [what, formatMessage(isSecretlyLate(item) ? t.run.arrivesSecretly : t.run.arrivesIn, { round: item.arrives })].join(', ');
+  const detail = item.arrives === undefined ? what : [what, formatMessage(isSecretlyLate(item) ? t.run.fromRoundSecret : t.run.fromRound, { round: item.arrives })].join(', ');
   return (
     <PictureRow
       picture={<SourcePicture of={item} images={images} portraits={portraits} faceOf={faceOf} />}

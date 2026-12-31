@@ -26,7 +26,7 @@ const FactionBadge = later(() => import('./FactionBadge'));
 const SIGNED: ReadonlySet<EntityAvatarSize> = new Set(['md', 'md-lg', 'lg']);
 
 interface CombatantAvatarProps {
-  combatant: Pick<Combatant, 'kind' | 'side' | 'image' | 'characterId' | 'health'> & { hidden?: boolean; faction?: Combatant['faction']; camp?: Combatant['camp']; away?: boolean };
+  combatant: Pick<Combatant, 'kind' | 'side' | 'image' | 'characterId' | 'health'> & { hidden?: boolean; faction?: Combatant['faction']; camp?: Combatant['camp']; away?: boolean; arrives?: number | null };
   portraits: ReadonlyMap<string, CharacterPicture>;
   size?: EntityAvatarSize;
   className?: string;
@@ -52,7 +52,7 @@ export default function CombatantAvatar({ combatant, portraits, size = 'sm', cla
   const src = portrait ? portraitUrl : art ? artUrl : srd.src;
   const crop = portrait ? portrait.crop : srd.crop;
   const avatar = (
-    <span className={`realm-combatant-avatar ${className}`} data-camp={combatant.camp ?? campOf(combatant.side)} data-defeated={combatant.health === 'defeated' || combatant.away ? 'true' : undefined} data-unveiling={unveiling ? 'true' : undefined}>
+    <span className={`realm-combatant-avatar ${className}`} data-camp={combatant.camp ?? campOf(combatant.side)} data-defeated={combatant.health === 'defeated' || (combatant.away && typeof combatant.arrives !== 'number') ? 'true' : undefined} data-unveiling={unveiling ? 'true' : undefined}>
       <EntityAvatar src={src} crop={crop} size={size} shape="square" fallback={combatant.kind === 'pc' ? 'emblem-character' : combatant.kind === 'npc' || combatant.hidden ? 'emblem-silhouette' : 'paw-print'} />
       {combatant.faction && !plain && SIGNED.has(size) && <FactionBadge faction={combatant.faction} corner />}
     </span>

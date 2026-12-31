@@ -76,7 +76,7 @@ export default function CombatantValues({ fight, item, correcting, edit: { editi
     item.pc?.dead ? t.dead : item.pc?.dying ? t.dying : null,
     item.surprised && item.initiative === null ? t.surprised : null,
     item.gaveUp ? t.gaveUp : null,
-    secret && item.arrives !== null ? formatMessage(t.arrivesSecretly, { round: item.arrives }) : item.away ? outLabel(dictionary, state, item.pid) : null,
+    secret ? t.stillSecret : item.away && !(isDm && item.arrives !== null) ? outLabel(dictionary, state, item.pid) : null,
   ].filter((note): note is string => !!note);
   const shows = isDm && isMonster && item.stats?.ac != null && !!item.hp;
   const picture = isDm && isMonster && !item.hidden && !!(item.image || pictureFor);

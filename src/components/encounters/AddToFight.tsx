@@ -46,7 +46,12 @@ export default function AddToFight({ lang, round, onAdd, ...picker }: AddToFight
           {shown && <Tag variant="gold">{dictionary.ui.houseRule}</Tag>}
         </div>
       )}
-      {shown && <ArrivalFields dictionary={dictionary} lang={lang} from={from} value={shown} onChange={setArrival} secret speed={null} />}
+      {shown && (
+        <div className="max-w-md space-y-2">
+          <p className="text-center text-sm font-semibold text-fg">{t.title}</p>
+          <ArrivalFields dictionary={dictionary} lang={lang} from={from} value={shown} onChange={setArrival} secret speed={null} />
+        </div>
+      )}
       <ParticipantPicker {...picker} onAdd={(option) => onAdd(option, shown)} />
     </div>
   );

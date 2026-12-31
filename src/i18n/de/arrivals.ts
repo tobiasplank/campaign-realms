@@ -24,7 +24,7 @@ export const texts: typeof english = {
     apply: "Übernehmen",
     bringNow: "Jetzt dazuholen",
     never: "Kommt nicht",
-    when: "Wann kommt Verstärkung dazu?",
+    when: "Ab wann dabei?",
     now: "Sofort",
     inRound: "In einer späteren Runde",
   },
