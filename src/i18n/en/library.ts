@@ -259,6 +259,7 @@ export const texts = {
     damaged: "This version is damaged or its signature can't be checked.",
     noChanges: "Same content as the current version.",
     emptyValue: "(empty)",
+    onlyFormatting: "Only the formatting is different.",
     restoreHint: "Saves this content as a new version. The history stays as it is.",
     restored: "Version {revision} was restored as version {current}.",
     restoreFailed: "The version could not be restored.",

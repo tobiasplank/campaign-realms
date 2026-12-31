@@ -357,7 +357,7 @@ function TransferDialog({ name, onClose, dictionary, identity, sources, own, lib
         <div key={label}>
           <dt>{label}</dt>
           <dd>
-            <ChangedText text={valueText(value, field.path)} against={valueText(against, field.path)} empty={dictionary.contentHistory.emptyValue} />
+            <ChangedText text={valueText(value, field.path)} against={valueText(against, field.path)} empty={dictionary.contentHistory.emptyValue} alike={label === t.before ? undefined : dictionary.contentHistory.onlyFormatting} />
           </dd>
         </div>
       ))}

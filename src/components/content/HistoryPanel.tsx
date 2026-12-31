@@ -20,7 +20,7 @@ import { formatMessage } from '../../lib/ui/format';
 import { fetchContentRevisions, openContentRevision, saveCampaignContent, type ContentHandle, type OpenRevisionResult } from '../../lib/campaignContent/client';
 import { LIBRARY_CONTENT } from '../../lib/campaignContent/kinds';
 import { saveWithRetry } from '../../lib/campaignContent/library';
-import { withoutMarks } from '../../lib/campaignContent/shownText';
+import { onlyFormattingDiffers, withoutMarks } from '../../lib/campaignContent/shownText';
 import { diffFields, fieldText, wearerCount, type FieldPath, type FieldValue } from '../../lib/campaignContent/diff';
 import type { EntryKind, EntryPayload } from '../../lib/campaignContent/payload';
 import type { ContentIn } from '../../lib/campaignContent/registry';
@@ -162,6 +162,7 @@ export default function HistoryPanel({ campaignId, name, handle, current, keys, 
                       <dt className="font-bold">{fieldLabel(change.path, dictionary)}</dt>
                       <dd className="whitespace-pre-line break-words text-fg-secondary">{formatMessage(t.was, { revision: version.revision, value: valueText(change.before, change.path) })}</dd>
                       <dd className="whitespace-pre-line break-words">{formatMessage(t.isNow, { value: valueText(change.after, change.path) })}</dd>
+                      {onlyFormattingDiffers(fieldText(change.before, locale), fieldText(change.after, locale)) && <dd className="text-fg-secondary">{t.onlyFormatting}</dd>}
                     </div>
                   ))}
                 </dl>

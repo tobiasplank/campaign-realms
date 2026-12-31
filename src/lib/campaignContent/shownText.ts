@@ -14,6 +14,11 @@ export const withoutMarks = (text: string): string =>
     .replace(/(?<![\p{L}\p{N}*])\*([^*\s](?:[^*\n]*[^*\s])?)\*(?![\p{L}\p{N}*])/gu, '$1')
     .replace(/(?<![\p{L}\p{N}_])_([^_\s](?:[^_\n]*[^_\s])?)_(?![\p{L}\p{N}_])/gu, '$1');
 
+const bareWords = (text: string): string => withoutMarks(text).replace(/\s+/g, ' ').trim();
+
+/** Whether two different texts read alike: only marks, line breaks or spaces differ */
+export const onlyFormattingDiffers = (text: string, against: string): boolean => text !== against && bareWords(text) === bareWords(against);
+
 export interface ShownParts {
   before: string;
   /** What `against` has differently, whole words; empty when only something is missing here */
