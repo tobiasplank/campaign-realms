@@ -155,7 +155,7 @@ export const texts = {
       keptQueueFull: "The picture is now among your “Albums”. The queue is full with {count} pictures, take one out there first.",
     },
     pill: {
-      label: "On the table",
+      label: "Presentation",
       text: "The DM shows a picture",
       open: "Look",
       hide: "Hide this hint",
