@@ -147,7 +147,7 @@ export default function ProfilePicture({ lang, name, avatarUrl }: { lang: Locale
           event.target.value = '';
         }}
       />
-      <Dialog open={chosen !== null} title={t.cropTitle} closeLabel={dictionary.ui.close} onClose={() => setChosen(null)}>
+      <Dialog open={chosen !== null} unsaved title={t.cropTitle} closeLabel={dictionary.ui.close} onClose={() => setChosen(null)}>
         {chosen && (
           <div className="realm-settings-crop text-center">
             <ImageCropEditor

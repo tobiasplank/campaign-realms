@@ -74,6 +74,7 @@ export default function FactionEditor({ dictionary, campaignId, faction, onFacti
   return (
     <Dialog
       open
+      keepsInput
       title={t.one}
       onClose={onClose}
       closeLabel={dictionary.ui.close}

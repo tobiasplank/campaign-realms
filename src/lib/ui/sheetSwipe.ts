@@ -3,10 +3,13 @@
  * 2026-12-31): dialogs, drawers, lists of select fields. Only a sheet whose
  * grip (`.realm-sheet-grip`) shows can be drawn, so the styles decide where.
  * A calm tap chooses, a swipe closes, and neither does the other's work: what
- * moved is no tap, a list that is scrolled down scrolls first, and a short
- * pull springs back.
+ * moved is no tap, a list that is scrolled down scrolls first, a short pull
+ * springs back, and what was entered is never lost without a question
+ * (sheetInput.ts). Where something is typed only the head of the sheet draws
+ * it: in the middle of a form a pull means to scroll.
  */
 import { reducedMotion } from './motion';
+import type { SheetGuard } from './sheetInput';
 
 /** Less than this way in px is a tap */
 const CALM = 10;
@@ -54,9 +57,12 @@ function draws(touched: Element, sheet: HTMLElement): boolean {
   return false;
 }
 
-/** `close` may leave the sheet open (a question comes first): then it comes back. Returns how to stop. */
-export function sheetSwipe(sheet: HTMLElement, close: () => void): () => void {
-  let pull: { x: number; y: number; may: boolean; from: number | null; trace: { at: number; y: number }[] } | null = null;
+/**
+ * `guard` is null for the moment until it is loaded, in which nobody has typed
+ * yet. `close` may leave the sheet open (a question comes first): then it comes back. Returns how to stop.
+ */
+export function sheetSwipe(sheet: HTMLElement, close: () => void, guard: () => SheetGuard | null = () => null): () => void {
+  let pull: { x: number; y: number; may: boolean; holds: boolean; from: number | null; trace: { at: number; y: number }[] } | null = null;
   let moved = false;
   let noTapBefore = 0;
   let leaving = false;
@@ -104,7 +110,10 @@ export function sheetSwipe(sheet: HTMLElement, close: () => void): () => void {
     moved = false;
     const grip = sheet.querySelector('.realm-sheet-grip');
     if (!(event.target instanceof Element) || !grip?.getClientRects().length || layerOf(event.target) !== layerOf(sheet)) return;
-    pull = { x: touch.clientX, y: touch.clientY, may: draws(event.target, sheet), from: null, trace: [{ at: event.timeStamp, y: touch.clientY }] };
+    const drawn = draws(event.target, sheet);
+    // Nothing above to scroll to, but no way out either: the sheet holds still, and the browser doesn't load the page again
+    const holds = drawn && !event.target.closest('[data-sheet-head]') && guard()?.isForm() === true;
+    pull = { x: touch.clientX, y: touch.clientY, may: drawn && !holds, holds, from: null, trace: [{ at: event.timeStamp, y: touch.clientY }] };
   };
   const onMove = (event: TouchEvent) => {
     const [touch] = event.touches;
@@ -114,6 +123,7 @@ export function sheetSwipe(sheet: HTMLElement, close: () => void): () => void {
     const calm = Math.hypot(across, down) <= CALM;
     if (!calm) moved = true;
     if (pull.from === null) {
+      if (pull.holds && down > 0 && down >= across && event.cancelable) event.preventDefault();
       if (!pull.may) return;
       // From the first px on, or the browser takes it to load the page again
       if (down > 0 && down >= across && event.cancelable) event.preventDefault();
@@ -136,12 +146,23 @@ export function sheetSwipe(sheet: HTMLElement, close: () => void): () => void {
     if (ended?.from == null) return;
     if (event.cancelable) event.preventDefault();
     const way = Math.max(0, (ended.trace.at(-1)?.y ?? ended.y) - ended.y - ended.from);
-    if (event.type === 'touchend' && swipeCloses(way, endSpeed(ended.trace, event.timeStamp), sheet.offsetHeight)) leave();
-    else back();
+    if (event.type === 'touchend' && swipeCloses(way, endSpeed(ended.trace, event.timeStamp), sheet.offsetHeight)) {
+      const held = guard();
+      if (held?.isChanged()) {
+        back();
+        held.ask();
+      } else leave();
+    } else back();
   };
   const onClick = (event: MouseEvent) => {
     // Keys click as well, with no detail: they never swipe
-    if (!leaving && (event.detail === 0 || performance.now() > noTapBefore)) return;
+    if (!leaving && (event.detail === 0 || performance.now() > noTapBefore)) {
+      // A tap on the grip, or beside the sheet, is as quickly made by mistake
+      const grip = sheet.querySelector('.realm-sheet-grip');
+      const leaves = event.target === sheet || (event.target instanceof Node && grip?.contains(event.target));
+      if (!leaves || !grip?.getClientRects().length || !guard()?.isChanged()) return;
+      guard()?.ask();
+    }
     event.preventDefault();
     event.stopImmediatePropagation();
   };

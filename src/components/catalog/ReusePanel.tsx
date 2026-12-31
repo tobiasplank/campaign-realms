@@ -172,6 +172,7 @@ function CopyDialog({ name, onClose, locale, group, dictionary, identity, campai
       open
       size="sm"
       title={t.copyHeading}
+      unsaved={false}
       description={name}
       closeLabel={dictionary.ui.close}
       onClose={onClose}
@@ -381,6 +382,7 @@ function TransferDialog({ name, onClose, dictionary, identity, sources, own, lib
     <Dialog
       open
       title={t.transferHeading}
+      unsaved={false}
       description={name}
       closeLabel={dictionary.ui.close}
       onClose={onClose}

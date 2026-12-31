@@ -45,7 +45,7 @@ export default function DetailDrawer({ open, title, subtitle, note, picture, onC
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
-  useSheetSwipe(panel, onClose, host);
+  const swiped = useSheetSwipe(panel, onClose, host);
 
   useLayoutEffect(() => {
     setHost(open ? (topDialog() ?? document.body) : null);
@@ -66,23 +66,34 @@ export default function DetailDrawer({ open, title, subtitle, note, picture, onC
     const onHostClose = () => closeRef.current();
     // A press outside closes it (the page stays usable: pressing another entry closes this one and its click opens that one).
     // Presses in other layers opened on top (dialogs, menus, toasts) do not count as outside.
-    const onPress = (event: PointerEvent) => {
-      const target = event.target;
-      if (!(target instanceof Element) || panel.current?.contains(target)) return;
+    const isOutside = (target: EventTarget | null) => {
+      if (!(target instanceof Element) || panel.current?.contains(target)) return false;
       const layer = target.closest('dialog, [role="dialog"], [role="menu"], [role="listbox"], .realm-toaster');
-      if (layer && layer !== dialog) return;
-      closeRef.current();
+      return !layer || layer === dialog;
+    };
+    const onPress = (event: PointerEvent) => {
+      if (isOutside(event.target) && !swiped.current?.question()) closeRef.current();
+    };
+    // On phones a press beside what was typed asks first; the question waits for the click, or that would answer it
+    const onClick = (event: MouseEvent) => {
+      const ask = isOutside(event.target) ? swiped.current?.question() : null;
+      if (!ask) return;
+      event.preventDefault();
+      event.stopPropagation();
+      ask();
     };
     document.addEventListener('keydown', onKey);
     document.addEventListener('pointerdown', onPress);
+    document.addEventListener('click', onClick, true);
     dialog?.addEventListener('close', onHostClose);
     return () => {
       dialog?.removeEventListener('close', onHostClose);
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('pointerdown', onPress);
+      document.removeEventListener('click', onClick, true);
       if (opener.current instanceof HTMLElement) opener.current.focus();
     };
-  }, [host]);
+  }, [host, swiped]);
 
   if (!open || !host) return null;
 

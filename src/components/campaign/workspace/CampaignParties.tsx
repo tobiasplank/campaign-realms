@@ -158,6 +158,7 @@ export function PartyForm({
   return (
     <form
       className="space-y-4"
+      data-unsaved={picture.file !== null || picture.stored !== (party?.picture ?? null) || undefined}
       onSubmit={(event) => {
         event.preventDefault();
         void save();

@@ -72,6 +72,7 @@ export default function InitiativeDialog({ dictionary, lang, call, state, you, p
     <Dialog
       open
       title={t.titles[call.mode]}
+      keepsInput
       closeLabel={dictionary.ui.close}
       onClose={onClose}
       footer={
