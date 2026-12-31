@@ -154,12 +154,8 @@ export interface QuestPayload {
    * that isn't released (draft) is stored for DM roles only.
    */
   share?: 'party' | 'selected';
-  /**
-   * Members outside the audience see a veil with this hint (null: nothing).
-   * `titled`: also the title. Only the editor sets it, where the switch says
-   * so; quests veiled before that keep their title to themselves until then.
-   */
-  veil?: { hint: string; titled?: true } | null;
+  /** Members outside the audience see a veil with this hint (null: nothing) */
+  veil?: { hint: string } | null;
   /** Hints of veiled passages in the text (src/lib/textFragments) */
   veils?: VeilHints;
   /** Advance: paid when the quest is accepted */
@@ -209,8 +205,6 @@ export interface QuestVeilPayload {
   category: string;
   kind: QuestKind;
   hint: string;
-  /** Missing on veils from before the title stood on them */
-  title?: string;
   /** Only charters say what they are (a sealed roll); every other paper is a sealed letter */
   paper?: 'charter';
 }
@@ -355,10 +349,10 @@ export function parseQuest(value: unknown): QuestPayload | null {
   if (value.share !== undefined && value.share !== 'party' && value.share !== 'selected') return null;
   let veil: QuestPayload['veil'];
   if (value.veil !== undefined && value.veil !== null) {
-    if (!isObject(value.veil) || !hasOnly(value.veil, ['hint', 'titled']) || (value.veil.titled !== undefined && value.veil.titled !== true)) return null;
+    if (!isObject(value.veil) || !hasOnly(value.veil, ['hint'])) return null;
     const hint = text(value.veil.hint, QUEST_LIMITS.veilHint);
     if (hint === null) return null;
-    veil = { hint, ...(value.veil.titled ? { titled: true as const } : {}) };
+    veil = { hint };
   }
   const veils = value.veils === undefined ? undefined : parseVeilHints(value.veils);
   if (value.veils !== undefined && !veils) return null;
@@ -437,14 +431,12 @@ export function parseQuestSecret(value: unknown): QuestSecretPayload | null {
 }
 
 export function parseQuestVeil(value: unknown): QuestVeilPayload | null {
-  if (!isObject(value) || value.v !== QUEST_VERSION || !hasOnly(value, ['v', 'questId', 'category', 'kind', 'hint', 'title', 'paper'])) return null;
+  if (!isObject(value) || value.v !== QUEST_VERSION || !hasOnly(value, ['v', 'questId', 'category', 'kind', 'hint', 'paper'])) return null;
   const hint = text(value.hint, QUEST_LIMITS.veilHint);
   if (typeof value.questId !== 'string' || !UUID.test(value.questId) || typeof value.category !== 'string' || !CATEGORY_ID.test(value.category) || hint === null) return null;
   if (!(QUEST_KINDS as readonly unknown[]).includes(value.kind)) return null;
   if (value.paper !== undefined && value.paper !== 'charter') return null;
-  const title = value.title === undefined ? undefined : text(value.title, QUEST_LIMITS.title);
-  if (title === null || title === '') return null;
-  return { v: QUEST_VERSION, questId: value.questId.toLowerCase(), category: value.category, kind: value.kind as QuestKind, hint, ...(title ? { title } : {}), ...(value.paper === 'charter' ? { paper: 'charter' as const } : {}) };
+  return { v: QUEST_VERSION, questId: value.questId.toLowerCase(), category: value.category, kind: value.kind as QuestKind, hint, ...(value.paper === 'charter' ? { paper: 'charter' as const } : {}) };
 }
 
 export function parseQuestSettings(value: unknown): QuestSettingsPayload | null {
@@ -546,14 +538,13 @@ export function deadlinePassed(quest: Pick<QuestPayload, 'status' | 'deadline'>,
 /** The status a reopened quest gets: running when someone accepted it, on offer otherwise */
 export const reopenedStatus = (accepted: boolean): QuestStatus => (accepted ? 'active' : 'offered');
 
-/** What members outside the audience of a quest get to read: its title and the hint, nothing else */
-export const questVeil = (questId: string, quest: Pick<QuestPayload, 'title' | 'category' | 'kind' | 'paper'>, veil: NonNullable<QuestPayload['veil']>): QuestVeilPayload => ({
+/** What members outside the audience of a quest get to read: the hint, never its title */
+export const questVeil = (questId: string, quest: Pick<QuestPayload, 'category' | 'kind' | 'paper'>, veil: NonNullable<QuestPayload['veil']>): QuestVeilPayload => ({
   v: QUEST_VERSION,
   questId,
   category: quest.category ?? MAIN_CATEGORY,
   kind: questKindOf(quest),
   hint: veil.hint,
-  ...(veil.titled ? { title: quest.title } : {}),
   ...(questPaperOf(quest) === 'charter' ? { paper: 'charter' as const } : {}),
 });
 

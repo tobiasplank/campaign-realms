@@ -3,7 +3,7 @@
  * 20261219_plan_ui_feedback_round, F3.2): charter, notice, wanted poster,
  * letter or note, ended ones with their mark stamped over them (`PaperMark`,
  * the sheet keeps its size and its seal), someone else's as a sealed letter
- * or a sealed roll with nothing but its title and a hint. Styles in `src/styles/quests.css` and
+ * or a sealed roll that says nothing of what is inside. Styles in `src/styles/quests.css` and
  * `paper.css`; every size is in em, so boards scale them.
  */
 import { useEffect, useState } from 'react';
@@ -34,8 +34,10 @@ export interface PaperContent {
   sign?: string | null;
   /** Color of the seal of a letter or charter, null for none; missing: the usual one */
   wax?: WaxColor | null;
-  /** Sealed letters: words on the envelope itself instead of a line below it */
+  /** Sealed letters: words on the envelope itself */
   written?: string;
+  /** Sealed, for DM roles only: the title of their quest, shown under the pointer and on focus */
+  inside?: string;
 }
 
 export interface PaperLabels {
@@ -43,8 +45,6 @@ export interface PaperLabels {
   wantedSub: string;
   /** Word on the mark of each ending */
   endings: Record<QuestEnding, string>;
-  /** Below a sealed paper that says nothing else */
-  sealedText: string;
 }
 
 /** A stable number from an id: rotations, torn edges and offsets */
@@ -165,8 +165,6 @@ function Sheet({ content, labels }: { content: PaperContent; labels: PaperLabels
             </span>
           </div>
         )}
-        {!content.written && content.title && <div className="realm-qp__title">{content.title}</div>}
-        {!content.written && (content.body || !content.title) && <p className="realm-qp__body">{content.body || labels.sealedText}</p>}
       </div>
     );
   }
@@ -257,6 +255,7 @@ export default function QuestPaperView({ id, content, labels, lying = false, lab
       <Sheet content={content} labels={labels} />
       {ending === 'failed' && <PaperTear />}
       {tag && <span className="realm-qp__tag">{tag}</span>}
+      {content.inside && <span className="realm-qp__tag realm-qp__inside">{content.inside}</span>}
     </>
   );
   if (!onOpen) {

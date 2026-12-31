@@ -78,6 +78,10 @@ button.realm-qp:focus-visible { outline: 2.5px solid var(--realm-lamp); outline-
   background: var(--realm-ground); mask: var(--realm-picture-edge); color: var(--realm-ink);
   font-family: var(--font-sans); font-size: 0.9375rem; font-weight: 600; line-height: 1.35;
 }
+/* What is inside a sealed paper, for the DM who looks at it: in place of its tag */
+.realm-qp__inside { display: none; white-space: normal; overflow-wrap: anywhere; }
+.realm-qp:is(:hover, :focus) .realm-qp__inside { display: block; }
+.realm-qp:is(:hover, :focus) .realm-qp__tag:has(+ .realm-qp__inside) { visibility: hidden; }
 .realm-qp__img { position: relative; height: 5.2em; margin: 0.35em 0 0.5em; border: 1px solid rgba(90, 60, 25, 0.45); overflow: hidden; }
 .realm-qp__img img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .realm-qp__img--ink { mix-blend-mode: multiply; }
@@ -120,11 +124,7 @@ button.realm-qp:focus-visible { outline: 2.5px solid var(--realm-lamp); outline-
 .realm-qp__envelope { position: relative; aspect-ratio: 3 / 2; background: #e4d6b4; }
 .realm-qp__envelope b { position: absolute; inset: 0; }
 .realm-qp__envelope .realm-qp__seal, .realm-qp__roll .realm-qp__seal { left: 50%; top: 62%; margin: -1.45em; }
-.realm-qp--sealed .realm-qp__body { padding: 0.5em 0.6em 0.9em; background: #e9dfc6; text-align: center; font-style: italic; }
-.realm-qp--sealed .realm-qp__title { margin: 0; padding: 0.5em 0.6em 0.7em; background: #e9dfc6; font-size: 1.2em; }
-.realm-qp--sealed .realm-qp__title:not(:last-child) { padding-bottom: 0.4em; }
-.realm-qp--sealed .realm-qp__title + .realm-qp__body { padding-top: 0; }
-.realm-qp__roll { position: relative; height: 3.4em; margin-bottom: 0.9em; }
+.realm-qp__roll { position: relative; height: 3.4em; }
 .realm-qp__roll::before { content: ''; position: absolute; inset: 0.75em 0.5em; background: linear-gradient(#a58a57, #ecdcb1 40% 60%, #a58a57); }
 .realm-qp__roll i { position: absolute; left: 0; right: 0; height: 0.8em; border-radius: 0.4em; background: linear-gradient(180deg, rgba(255, 220, 160, 0.35), transparent 35%, rgba(0, 0, 0, 0.35)), linear-gradient(90deg, #3a210c, #7a4a22 8%, #8d5a2b 50%, #7a4a22 92%, #3a210c); }
 .realm-qp__roll i:first-of-type { top: 0.4em; }

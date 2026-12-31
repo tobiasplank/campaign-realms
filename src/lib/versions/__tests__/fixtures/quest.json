@@ -141,25 +141,5 @@
       "share": "party",
       "paper": "charter"
     }
-  },
-  {
-    "name": "veil with the title",
-    "value": {
-      "v": 1,
-      "title": "The silent mill",
-      "summary": "Nobody has seen the miller for days.",
-      "text": "Find out what happened at the mill.",
-      "status": "offered",
-      "origin": {"worldId": null, "text": "Notice at the well"},
-      "contractors": {"parties": ["00000000-0000-7000-8000-0000000000a1"], "characters": []},
-      "involved": [],
-      "objectives": [],
-      "reward": {"xp": 0, "coins": {}, "items": [], "text": ""},
-      "deadline": null,
-      "audience": "p:00000000-0000-7000-8000-0000000000a1",
-      "veil": {"hint": "Something about the mill", "titled": true},
-      "share": "selected",
-      "paper": "charter"
-    }
   }
 ]

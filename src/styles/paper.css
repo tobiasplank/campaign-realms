@@ -272,7 +272,6 @@
 .realm-paper__face--back i { width: 9rem; height: 0.8rem; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%208%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20d%3D%22M1%205C20%202%2034%206%2055%204s40-2%2064%201%22%20fill%3D%22none%22%20stroke%3D%22%233b2a17%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20vector-effect%3D%22non-scaling-stroke%22%2F%3E%3C%2Fsvg%3E") center / 100% 100% no-repeat; }
 .realm-paper__face--back i:last-child { width: 6rem; margin-left: 2rem; }
 .realm-paper__sealtext { margin-top: 1.1rem; color: #f3e6c4; font: italic 400 1.1rem/1.45 'IM Fell English', Georgia, serif; }
-.realm-paper__sealtitle { margin-bottom: 0.375rem; font-size: 1.375rem; line-height: 1.2; overflow-wrap: anywhere; }
 .realm-paper__sealhint { margin-top: 0.5rem; }
 .realm-paper__roll { position: relative; height: 2.3rem; margin-top: 1.6rem; }
 .realm-paper__strip { position: absolute; inset: 0.2rem 0.9rem; background: linear-gradient(#a58a57, #ecdcb1 40% 60%, #a58a57); }
@@ -304,10 +303,7 @@
 .realm-mark-tear__edge { fill: #fbf2d8; }
 .realm-mark-tear__gap { fill: #160d06; }
 [data-end] .realm-paper__kicker { color: #4a2c08; }
-[data-end='expired'] .realm-paper__kicker { color: #331c03; }
-[data-end='expired'] .realm-paper__sheet h3 { color: #4a1a08; }
 /* Faded ink stays readable: the quieter text shades take full ink */
-[data-end]:is([data-end='expired'], [data-end='void']) .realm-paper__sheet { --color-fg-muted: #3d2a12; --color-fg-faint: #3d2a12; --color-fg-secondary: #35230d; }
 
 @media (max-width: 640px) {
   .realm-paper__scroll { padding: 1.4rem 1.15rem; }

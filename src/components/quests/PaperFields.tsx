@@ -48,8 +48,8 @@ interface PaperFieldsProps {
   onNewBoard?: () => void;
   /** Text of the paper as it stands in the form */
   preview: Omit<PaperContent, 'paper' | 'image'>;
-  /** What members outside the audience read below the sealed paper; null without a veil */
-  veil: { title: string; hint: string } | null;
+  /** Members outside the audience see a sealed paper */
+  veiled: boolean;
 }
 
 export default function PaperFields(props: PaperFieldsProps) {
@@ -127,11 +127,18 @@ export default function PaperFields(props: PaperFieldsProps) {
         <div className="realm-board realm-board--single">
           <QuestPaperView id="preview" content={{ ...props.preview, paper: value.paper, image: value.image }} labels={labels} />
         </div>
-        {props.veil && (
+        {props.veiled && (
           <>
             <h3 className="realm-field-label pt-3">{e.previewOthers}</h3>
             <div className="realm-board realm-board--single realm-board--low">
-              <QuestPaperView id="preview-veil" content={veiledPaperContent({ ...props.veil, ...(value.paper === 'charter' ? { paper: value.paper } : {}) }, dictionary.quests)} labels={labels} />
+              {/* A button, so the keys and a tap reach the title too */}
+              <QuestPaperView
+                id="preview-veil"
+                content={{ ...veiledPaperContent(value.paper === 'charter' ? value.paper : undefined, dictionary.quests), inside: props.preview.title }}
+                labels={labels}
+                label={`${b.states.sealed}, ${props.preview.title}`}
+                onOpen={() => {}}
+              />
             </div>
           </>
         )}

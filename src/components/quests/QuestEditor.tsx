@@ -271,7 +271,7 @@ export default function QuestEditor(props: QuestEditorProps) {
       objectives: cleanObjectives.filter((objective) => !objective.hidden).map(({ hidden: _hidden, ...objective }) => objective),
       reward: toReward(rewardInput, rewardText.trim()),
       deadline: deadline && props.calendar ? clampDate(props.calendar, deadline) : null,
-      ...(visibility === 'selected' ? { audience, ...(veilOn ? { veil: { hint: veilHint.trim().slice(0, QUEST_LIMITS.veilHint), titled: true } } : {}) } : {}),
+      ...(visibility === 'selected' ? { audience, ...(veilOn ? { veil: { hint: veilHint.trim().slice(0, QUEST_LIMITS.veilHint) } } : {}) } : {}),
       kind,
       category,
       ...(Object.keys(hints).length > 0 ? { veils: hints } : {}),
@@ -498,7 +498,7 @@ export default function QuestEditor(props: QuestEditorProps) {
             progress: shownGoals.length > 0 ? { done: shownGoals.filter((objective) => objective.state === 'done').length, total: shownGoals.length } : null,
             sign: originLabel || null,
           }}
-          veil={visibility === 'selected' && veilOn ? { title: title.trim() || f.title, hint: veilHint.trim() } : null}
+          veiled={visibility === 'selected' && veilOn}
         />
         <Section title={t.notes} hint={f.notesHint}>
           <TextField label={t.notes} value={notes} onChange={setNotes} rows={4} maxLength={QUEST_LIMITS.notes} hideLabel />

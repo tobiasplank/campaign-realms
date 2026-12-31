@@ -171,16 +171,11 @@ describe('how a quest ends', () => {
     expect(showsVeil('completed', null)).toBe(true);
   });
 
-  it('tells members outside the audience the hint, and the title only where the editor said so', () => {
-    const secretive = quest({ title: 'The silent mill', summary: 'Nobody has seen the miller', paper: 'charter' });
-    const old = questVeil(A, secretive, { hint: 'The mill' });
-    expect(old).toEqual({ v: 1, questId: A, category: 'main', kind: 'party', hint: 'The mill', paper: 'charter' });
-    expect(questVeil(A, secretive, { hint: '', titled: true })).toEqual({ ...old, hint: '', title: 'The silent mill' });
-    expect(parseQuestVeil(old)).toEqual(old);
-    expect(parseQuestVeil({ ...old, title: 'The silent mill' })?.title).toBe('The silent mill');
-    expect([parseQuestVeil({ ...old, title: ' ' }), parseQuestVeil({ ...old, title: 1 }), parseQuestVeil({ ...old, summary: 'x' })]).toEqual([null, null, null]);
-    expect(parseQuest({ ...quest(), veil: { hint: '', titled: true } })?.veil).toEqual({ hint: '', titled: true });
-    expect(parseQuest({ ...quest(), veil: { hint: '', titled: false } })).toBeNull();
+  it('tells members outside the audience the hint, never the title', () => {
+    const veil = questVeil(A, quest({ title: 'The silent mill', summary: 'Nobody has seen the miller', paper: 'charter' }), { hint: 'A rumour' });
+    expect(veil).toEqual({ v: 1, questId: A, category: 'main', kind: 'party', hint: 'A rumour', paper: 'charter' });
+    expect(parseQuestVeil(veil)).toEqual(veil);
+    expect(parseQuestVeil({ ...veil, title: 'The silent mill' })).toBeNull();
   });
 
   it('reads the ignored deadline and the charter of a veil, nothing else', () => {

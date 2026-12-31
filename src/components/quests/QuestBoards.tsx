@@ -28,7 +28,7 @@ export interface PaperEntry {
   onOpen?: () => void;
 }
 
-export const paperLabels = ({ boards: b, statuses }: Dictionary['quests']): PaperLabels => ({ wanted: b.wanted, wantedSub: b.wantedSub, endings: statuses, sealedText: b.sealedText });
+export const paperLabels = ({ boards: b, statuses }: Dictionary['quests']): PaperLabels => ({ wanted: b.wanted, wantedSub: b.wantedSub, endings: statuses });
 
 export interface PaperScope {
   dictionary: Dictionary;
@@ -96,9 +96,9 @@ export function questPaperContent(quest: OpenQuest, scope: PaperScope): PaperCon
   };
 }
 
-/** Someone else's quest: a sealed roll for charters, a sealed letter for everything else; its title stands below, veils from before had none */
-export function veiledPaperContent({ title = '', hint, paper }: Pick<QuestVeilPayload, 'title' | 'hint' | 'paper'>, { boards: b }: Dictionary['quests']): PaperContent {
-  return { paper: paper ?? 'letter', state: 'sealed', kicker: '', title, badge: { label: b.states.sealed }, body: hint || (title ? '' : b.sealedText) };
+/** Someone else's quest: a sealed roll for charters, a sealed letter for everything else and nothing on it; the hint is read when it is opened */
+export function veiledPaperContent(paper: QuestVeilPayload['paper'], { boards: b }: Dictionary['quests']): PaperContent {
+  return { paper: paper ?? 'letter', state: 'sealed', kicker: '', title: '', badge: { label: b.states.sealed }, body: '' };
 }
 
 function Papers({ papers, labels, lying }: { papers: PaperEntry[]; labels: PaperLabels; lying?: boolean }) {
@@ -150,7 +150,7 @@ export function PaperList({ papers, b, endings }: { papers: PaperEntry[]; b: Boa
           name={content.title || b.states.sealed}
           detail={
             content.state === 'sealed'
-              ? [content.title && b.states.sealed, content.body].filter(Boolean).join(' · ')
+              ? undefined
               : [content.state === 'open' ? null : endings[content.state], paperTag(content), content.footRight, content.body].filter(Boolean).join(', ')
           }
           onOpen={onOpen}

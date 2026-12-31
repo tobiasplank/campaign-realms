@@ -21,18 +21,9 @@ describe('the paper of a quest', () => {
     expect(sheet(ended)).toBe(sheet(paper({})));
   });
 
-  it('shows others the title and the hint on a sealed paper without a nail', () => {
-    const sealed = renderToStaticMarkup(<QuestPaperView id="a" content={veiledPaperContent({ title: 'The silent mill', hint: 'Whispers' }, quests)} labels={labels} />);
-    expect(sealed).toContain('The silent mill');
-    expect(sealed).toContain('Whispers');
+  it('says nothing on a sealed paper but that it is sealed', () => {
+    const sealed = renderToStaticMarkup(<QuestPaperView id="a" content={veiledPaperContent('charter', quests)} labels={labels} />);
+    expect(sealed.replace(/<svg.*?<\/svg>/g, '').replace(/<[^>]+>/g, '')).toBe(quests.boards.states.sealed);
     expect(sealed).not.toContain('realm-qp__nail');
-    expect(sealed).not.toContain(quests.boards.sealedText);
-  });
-
-  it('reads a veil from before without a title as it was', () => {
-    const sealed = (hint: string) => renderToStaticMarkup(<QuestPaperView id="a" content={veiledPaperContent({ hint }, quests)} labels={labels} />);
-    expect(sealed('')).toContain(quests.boards.sealedText);
-    expect(sealed('Whispers')).toContain('Whispers');
-    expect(sealed('Whispers')).not.toContain('realm-qp__title');
   });
 });
