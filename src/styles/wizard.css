@@ -124,6 +124,10 @@ body:has([data-head-picture]) .realm-wizard-head__picture .realm-art {
   color: var(--realm-status-warning-text);
 }
 
+.realm-wizard[data-narrow] .realm-wizard__blocked {
+  text-align: center;
+}
+
 .realm-wizard__go {
   display: flex;
   flex-wrap: wrap;
@@ -471,6 +475,32 @@ body:has([data-head-picture]) .realm-wizard[data-narrow] .realm-wizard__body {
 }
 
 /* Words to choose from upon the painting: the page's ground behind them, running out to both sides under the leaf */
-body:has([data-head-picture]) .realm-wizard__content .realm-segmented {
-  background: linear-gradient(90deg, transparent, var(--realm-ground) 2rem, var(--realm-ground) calc(100% - 2rem), transparent) center / 100% calc(100% - 6px) no-repeat;
+body:has([data-head-picture]) .realm-wizard__content .realm-segmented:not(.realm-segmented--filter, .realm-surface *) {
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--realm-ground) 78%, transparent) 25%, color-mix(in srgb, var(--realm-ground) 78%, transparent) 75%, transparent) center / 100% calc(100% - 8px) no-repeat;
+}
+
+body:has([data-head-picture]) .realm-wizard__content .realm-segmented:not(.realm-segmented--filter, .realm-surface *) .realm-segmented__option {
+  color: var(--realm-ink);
+}
+
+/* Phones by night: between the bar and the title the painting is as clear as it gets, it is dark itself */
+@media (max-width: 799.98px) {
+  :root:not([data-mode="light"]) :is(.realm-wizard-page, .realm-workspace):has(.realm-wizard) [data-head-picture]::before {
+    height: 6.5rem;
+  }
+
+  :root:not([data-mode="light"]) body:has(.realm-wizard) [data-head-picture] img {
+    filter: brightness(1.3);
+  }
+
+  :root:not([data-mode="light"]) :is(.realm-wizard-page, .realm-workspace):has(.realm-wizard) [data-head-picture]::after {
+    background: linear-gradient(
+      180deg,
+      transparent 40%,
+      color-mix(in srgb, var(--realm-head-veil) 46%, transparent) 50%,
+      color-mix(in srgb, var(--realm-head-veil) 64%, transparent) 62%,
+      color-mix(in srgb, var(--realm-head-veil) 80%, transparent) 74%,
+      var(--realm-head-veil) 97%
+    );
+  }
 }
