@@ -36,6 +36,83 @@
   overflow-wrap: anywhere;
 }
 
+/* Nothing is presented: the painting fills its place, the words stand on its calm upper middle */
+.realm-table-empty {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--realm-screen-bg);
+  clip-path: var(--realm-cut-panel);
+  color: var(--realm-screen-text);
+  text-align: center;
+}
+
+.realm-table-empty .realm-art,
+.realm-table-empty .realm-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.realm-table-empty__words {
+  position: absolute;
+  inset: 42% 0 auto;
+  display: grid;
+  gap: 0.25rem;
+  justify-items: center;
+  padding-inline: 1rem;
+  translate: 0 -50%;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.95), 0 0 0.5rem rgb(0 0 0 / 0.85), 0 0 1.25rem rgb(0 0 0 / 0.7);
+}
+
+.realm-table-empty__words :is(h1, h2) {
+  color: inherit;
+  font-family: var(--font-serif);
+  font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+  font-weight: 600;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.realm-table-empty__words p {
+  max-width: 34rem;
+  font-size: var(--text-sm);
+  text-wrap: balance;
+}
+
+@media (max-width: 39.99rem) {
+  .realm-table-empty:not([data-full]) {
+    aspect-ratio: 4 / 5;
+    max-height: 62dvh;
+    width: 100%;
+  }
+}
+
+.realm-table-empty[data-full] {
+  position: fixed;
+  inset: 0;
+  aspect-ratio: auto;
+  clip-path: none;
+}
+
+.realm-table-empty[data-full] .realm-table-empty__words :is(h1, h2) {
+  font-size: clamp(2rem, 4.2vw, 5rem);
+}
+
+.realm-table-empty[data-full] .realm-table-empty__words p {
+  max-width: 80vw;
+  font-size: clamp(1rem, 1.7vw, 2rem);
+}
+
+/* Which page of a paper lies open, with the way on */
+.realm-table-pages {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: var(--text-sm);
+}
+
 /* Right in the head of the page: its row takes the room that search and buttons need */
 .realm-picture-actions:has(> .realm-table-head) {
   flex: 1 1 20rem;
@@ -89,7 +166,7 @@
 }
 
 /* At the end of an album they stay where they are, so that the focus does too */
-.realm-table-tools .realm-btn[aria-disabled='true'] {
+:is(.realm-table-tools, .realm-table-pages) .realm-btn[aria-disabled='true'] {
   cursor: default;
   opacity: 0.6;
 }

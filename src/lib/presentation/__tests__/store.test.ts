@@ -19,7 +19,7 @@ vi.mock('../../campaignContent/client', async (original) => ({
 vi.mock('../../campaign/sessionsClient', () => ({ fetchRunningSession: async () => null }));
 vi.mock('../pictures', () => ({ uploadPicture: () => upload(), deletePictureFiles: (files: unknown) => removed(files) }));
 
-const { deletePictures, enqueuePicture, keepPicture, showPicture } = await import('../store');
+const { deletePictures, enqueueRows, keepPicture, showPicture } = await import('../store');
 const { ContentRequestError } = await import('../../campaignContent/client');
 const id = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const context = { campaignId: id(1), keys: {}, identity: {} } as unknown as Opened;
@@ -36,7 +36,7 @@ describe('storing a chosen picture', () => {
   const kept = (): { current: KeptPicture | null } => ({ current: null });
   const onTable = (line?: string) => {
     fetched.mockResolvedValue([{}]);
-    opened.mockResolvedValue({ ok: true, value: { kind: 'stage', payload: { v: 1, shown: { id: shownId, line }, session: null, today: [] } }, handle: {} });
+    opened.mockResolvedValue({ ok: true, value: { kind: 'stage', payload: { v: 1, shown: { type: 'picture', id: shownId, line }, session: null, today: [] } }, handle: {} });
   };
   let shownId = id(1);
   const lost = () => new TypeError('Failed to fetch');
@@ -111,12 +111,12 @@ describe('the queue', () => {
   };
   it('says whether the picture found room', async () => {
     holding(99);
-    expect(await enqueuePicture(context, id(2))).toBe(true);
+    expect(await enqueueRows(context, [id(2)])).toBe(1);
     holding(100);
     saved.mockClear();
-    expect(await enqueuePicture(context, id(2))).toBe(false);
+    expect(await enqueueRows(context, [id(2)])).toBe(0);
     expect(saved).not.toHaveBeenCalled();
-    expect(await enqueuePicture(context, id(100))).toBe(true);
+    expect(await enqueueRows(context, [id(100)])).toBe(1);
   });
 });
 

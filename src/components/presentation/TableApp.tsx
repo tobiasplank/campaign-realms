@@ -6,7 +6,6 @@
 import { useMemo, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
-import EmptyArt from '../base/EmptyArt';
 import Icon from '../base/Icon';
 import Tabs, { tabPanelProps } from '../base/Tabs';
 import { later } from '../base/Later';
@@ -18,25 +17,31 @@ import '../../i18n/parts/presentation';
 import type { Identity } from '../../lib/crypto/identity';
 import { beside, NO_ALBUMS, sorted, titleOf } from '../../lib/presentation/albums';
 import { nextInQueue, shownToday } from '../../lib/presentation/stage';
-import type { Opened, OpenPicture } from '../../lib/presentation/store';
-import { SHOW_PICTURE_EVENT } from '../../lib/ui/campaignEvents';
+import type { Opened } from '../../lib/presentation/store';
 import { counted } from '../../lib/ui/counted';
 import { formatMessage } from '../../lib/ui/format';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import HeaderPart from '../campaign/workspace/HeaderPart';
 import { useWide } from '../../lib/ui/useWide';
 import AlbumBeside from './AlbumBeside';
+import EmptyStage from './EmptyStage';
+import type { PaperAreas, PresentPaper } from './loadPapers';
 import { albumBesideTable, keepOpened } from './openedAlbum';
+import PageButtons from './PageButtons';
 import PictureList from './PictureList';
+import { paperRow, pictureRow, type TableRow } from './rows';
 import ShownToday from './ShownToday';
-import StageView from './StageView';
+import StageView, { shownWords } from './StageView';
 import { FullTable } from './TableScreen';
 import { useActions } from './useActions';
+import { usePapers } from './usePapers';
 import { useTable, type LoadedTable } from './useTable';
 import { useViewers } from './useViewers';
 import '../../styles/table.css';
 
 const TodayDialog = later(() => import('./TodayDialog'));
+const PresentDialog = later(() => import('./PresentDialog'));
+const AskShow = later(() => import('./AskShow'));
 
 interface Props {
   lang: Locale;
@@ -46,6 +51,8 @@ interface Props {
   /** The second screen: this page without controls */
   screenHref: string;
   picturesHref: string;
+  /** What can be presented besides pictures: the modules that are on */
+  areas: PaperAreas;
 }
 
 export default function TableApp(props: Props) {
@@ -69,7 +76,8 @@ function Table(props: Props & { identity: Identity }) {
   const stage = table?.stage ?? null;
   const shown = stage?.shown ?? null;
   const earlier = useMemo(() => (stage && table ? shownToday(stage, table.session, new Date()) : []), [stage, table]);
-  const line = !stage ? null : isDm ? viewersLine(names, t, lang) : shown ? t.line.shown : t.line.nothing;
+  // That nothing is presented stands on the empty stage
+  const line = !stage ? null : isDm ? viewersLine(names, t, lang) : shown ? t.line.shown : null;
 
   if (!table || !context) {
     if (failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
@@ -107,13 +115,10 @@ function Table(props: Props & { identity: Identity }) {
       )}
     </>
   );
-  const showPicture = () => window.dispatchEvent(new CustomEvent(SHOW_PICTURE_EVENT));
   const view = shown ? (
-    <StageView piece={shown} t={t} />
+    <StageView piece={shown} lang={lang} />
   ) : (
-    <EmptyArt size="stage" art="empty-world" title={isDm ? t.empty.dmTitle : t.empty.playerTitle}>
-      {isDm ? t.empty.dmText : t.empty.playerText}
-    </EmptyArt>
+    <EmptyStage title={t.empty.title}>{isDm ? t.empty.dmText : t.empty.playerText}</EmptyStage>
   );
   const before = !wide && <ShownToday pieces={earlier} onOpen={openToday} t={t} />;
 
@@ -122,10 +127,10 @@ function Table(props: Props & { identity: Identity }) {
       {line && <HeaderPart place="line">{line}</HeaderPart>}
       {wide && <HeaderPart place="actions">{tools}</HeaderPart>}
       <p className="sr-only" aria-live="polite">
-        {shown ? (shown.line ? formatMessage(t.pictureAltLine, { line: shown.line }) : t.pictureAlt) : t.line.nothing}
+        {shown ? shownWords(shown, lang) : t.line.nothing}
       </p>
       {isDm ? (
-        <DmTable context={context} table={table} reload={reload} t={t} lang={lang} picturesHref={props.picturesHref} tools={!wide && tools} today={before} onShowPicture={showPicture}>
+        <DmTable context={context} table={table} reload={reload} t={t} lang={lang} picturesHref={props.picturesHref} tools={!wide && tools} today={before} areas={props.areas}>
           {view}
         </DmTable>
       ) : (
@@ -160,18 +165,24 @@ interface DmProps {
   /** Screens, on phones; wide windows have them in the head of the page */
   tools: React.ReactNode;
   today: React.ReactNode;
-  onShowPicture: () => void;
+  areas: PaperAreas;
   children: React.ReactNode;
 }
 
 const TABS = 'table-beside';
 
-function DmTable({ context, table, reload, t, lang, picturesHref, tools, today, onShowPicture, children }: DmProps) {
+function DmTable({ context, table, reload, t, lang, picturesHref, tools, today, areas, children }: DmProps) {
   const { pictures, queue } = table;
-  const actions = useActions(context, pictures, t, reload);
-  const byId = useMemo(() => new Map(pictures.map((picture) => [picture.id, picture])), [pictures]);
-  const waiting = queue.items.map((id) => byId.get(id)).filter((picture): picture is OpenPicture => picture !== undefined);
-  const shownId = table.stage?.shown?.id ?? null;
+  const [picking, setPicking] = useState(false);
+  /** Shown to everyone only after the DM said so */
+  const [asking, setAsking] = useState<{ paper: PresentPaper; page: number } | null>(null);
+  const shown = table.stage?.shown ?? null;
+  const shownId = shown?.id ?? null;
+  const onlyPictures = shown?.type !== 'paper' && queue.items.every((id) => pictures.some((picture) => picture.id === id));
+  const papers = usePapers(context, areas, picking || !onlyPictures, lang);
+  const actions = useActions(context, pictures, t, reload, papers);
+  const byId = useMemo(() => new Map<string, TableRow>([...pictures.map(pictureRow), ...(papers.list ?? []).map(paperRow)].map((row) => [row.id, row])), [pictures, papers.list]);
+  const waiting = queue.items.map((id) => byId.get(id)).filter((row): row is TableRow => row !== undefined);
   const at = waiting.findIndex(({ id }) => id === shownId);
   const busy = actions.busy !== null;
 
@@ -187,18 +198,27 @@ function DmTable({ context, table, reload, t, lang, picturesHref, tools, today, 
   if (shownId !== last && open?.pictures.some(({ id }) => id === shownId)) setLast(shownId);
   const around = open && beside(open.pictures.map(({ id }) => id), last);
   const started = open !== null && open.pictures.some(({ id }) => id === last);
-  const leaf = (picture: OpenPicture | undefined) => {
-    if (picture && !busy) void actions.show(picture);
+  const showRow = async (row: TableRow, page = 0) => {
+    if (row.picture) await actions.show(row.picture);
+    else if (!row.paper.open || !(await actions.present(row, page, false))) {
+      setAsking({ paper: row.paper, page });
+      return;
+    }
+    setPicking(false);
+  };
+  const leaf = (row: TableRow | undefined) => {
+    if (row && !busy) void showRow(row);
   };
 
   const next = byId.get((around ? around.next : nextInQueue(queue, shownId, (id) => byId.has(id))) ?? '');
   const previous = around ? byId.get(around.previous ?? '') : at > 0 ? waiting[at - 1] : undefined;
-  const name = next && titleOf(next.payload);
+  const name = next && (next.paper ? next.paper.title : titleOf(next.picture.payload));
   const nextLabel = around ? (started ? t.album.next : t.album.first) : name ? formatMessage(t.showNext, { line: name }) : t.next;
   return (
     <div className="realm-table-desk">
       <div className="realm-table-desk__stage">
         {children}
+        {shown?.type === 'paper' && papers.list?.some(({ id }) => id === shown.id) && <PageButtons page={shown.page} count={shown.count} t={t} onTurn={(page) => !busy && void actions.turn(shown, page)} />}
         <div className="realm-table-tools">
           {shownId && (
             <Button variant="ghost" icon="eye-off" busy={actions.busy === 'table'} disabled={busy} onClick={() => void actions.clear()}>
@@ -218,8 +238,8 @@ function DmTable({ context, table, reload, t, lang, picturesHref, tools, today, 
               </Button>
             </span>
           )}
-          <Button variant={next || around ? 'ghost' : 'primary'} icon={next || around ? 'image' : undefined} onClick={onShowPicture}>
-            {t.dialog.title}
+          <Button variant={next || around ? 'ghost' : 'primary'} icon={next || around ? 'eye' : undefined} onClick={() => setPicking(true)}>
+            {t.present.title}
           </Button>
           {tools}
         </div>
@@ -248,22 +268,23 @@ function DmTable({ context, table, reload, t, lang, picturesHref, tools, today, 
             <p className="text-sm text-fg-secondary">{t.queueEmpty}</p>
           ) : (
             <PictureList
-              pictures={waiting}
+              rows={waiting}
+              onShow={(row) => void showRow(row)}
               shownId={shownId}
               nextId={next?.id ?? null}
               actions={actions}
               t={t}
-              menu={(picture, index) => [
-                { id: 'up', label: t.up, icon: 'arrow-up', disabled: index === 0, onSelect: () => void actions.move(picture, -1) },
-                { id: 'down', label: t.down, icon: 'arrow-down', disabled: index === waiting.length - 1, onSelect: () => void actions.move(picture, 1) },
-                { id: 'unqueue', label: t.unqueue, icon: 'close', onSelect: () => void actions.unqueue(picture) },
+              menu={(row, index) => [
+                { id: 'up', label: t.up, icon: 'arrow-up', disabled: index === 0, onSelect: () => void actions.move(row, -1) },
+                { id: 'down', label: t.down, icon: 'arrow-down', disabled: index === waiting.length - 1, onSelect: () => void actions.move(row, 1) },
+                { id: 'unqueue', label: t.unqueue, icon: 'close', onSelect: () => void actions.unqueue(row) },
               ]}
             />
           )}
         </div>
         <div className="flex flex-wrap gap-x-4">
           {!open && at > 0 && (
-            <Button variant="ghost" size="sm" icon="rotate-ccw" disabled={busy} onClick={() => void actions.show(waiting[0])}>
+            <Button variant="ghost" size="sm" icon="rotate-ccw" disabled={busy} onClick={() => leaf(waiting[0])}>
               {t.fromStart}
             </Button>
           )}
@@ -274,6 +295,21 @@ function DmTable({ context, table, reload, t, lang, picturesHref, tools, today, 
         </div>
       </section>
       {today}
+      {picking && <PresentDialog lang={lang} table={table} papers={papers} areas={areas} actions={actions} picturesHref={picturesHref} onShow={(row, page) => void showRow(row, page)} onClose={() => setPicking(false)} />}
+      {asking && (
+        <AskShow
+          paper={asking.paper}
+          lang={lang}
+          busy={busy}
+          onClose={() => setAsking(null)}
+          onShow={() =>
+            void actions.present(asking.paper, asking.page, true).then(() => {
+              setAsking(null);
+              setPicking(false);
+            })
+          }
+        />
+      )}
     </div>
   );
 }

@@ -1,0 +1,82 @@
+/*
+ * Quests and documents on the table and the choice of what is presented
+ * (plan 20261221_plan_next_stage/07b). `later` loads this by address with
+ * those parts (src/lib/ui/lateStyles.ts), so the page of the table starts
+ * without the papers and their handwriting.
+ */
+@import './writing.css';
+@import './quests.css';
+@import './documents.css';
+
+/* The paper lies in the page as large as it is; on the full screen it grows with its place */
+.realm-table-paper {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  text-align: left;
+}
+
+:is(.realm-table-paper, .realm-table-paper > div) > [class*='paper--still'] {
+  /* It scrolls with its place, never in itself */
+  --paper-max-h: 200rem;
+}
+
+.realm-table-paper__goals {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.realm-table-paper__goals li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.realm-table-paper__goals li > svg {
+  flex-shrink: 0;
+  margin-top: 0.2em;
+}
+
+/* All of the screen; a paper that is too long to be read whole scrolls */
+.realm-table-paper--full {
+  position: absolute;
+  inset: 0;
+  align-content: safe center;
+  overflow-y: auto;
+  /* The rods of a scroll reach out at its sides */
+  padding: 1.5rem max(1.5rem, 4vw);
+}
+
+.realm-table-paper--full > div {
+  width: 100%;
+  transform-origin: top center;
+}
+
+.realm-present {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem 2rem;
+}
+
+.realm-present__list,
+.realm-present__view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+@media (min-width: 60rem) {
+  .realm-present {
+    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+    min-height: min(36rem, 60dvh);
+  }
+
+  /* The list scrolls in its own place, what was chosen stays beside it */
+  .realm-present__rows {
+    max-height: max(16rem, 100dvh - 25rem);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
