@@ -4,47 +4,6 @@
    20261223_audit_2a_fixplan.md, S6). Loaded after global.css, so a rule here
    wins over an equally strong one there. */
 
-/* Encounter pictures (plan 20261215_plan_encounter_gui.md, G1; redesign, stage
-   7): portraits with a brushed edge, defeated combatants are greyed out. The
-   side is named in text beside the picture ([A11Y-3]). */
-.realm-combatant-avatar {
-  position: relative;
-  display: inline-flex;
-  flex-shrink: 0;
-}
-
-.realm-combatant-avatar > :first-child {
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  mask: var(--realm-picture-edge);
-}
-
-.realm-combatant-avatar[data-defeated='true'] {
-  filter: grayscale(1) brightness(0.6);
-}
-
-/* Hidden opponents (G7, plan 20261220 phase 8): when a DM role reveals one,
-   the fog lifts from its picture and a gold glow passes once. Turned off with
-   the other animations for reduced motion. */
-.realm-combatant-avatar[data-unveiling='true'] {
-  animation: realm-unveil-glow 1.6s ease-out;
-}
-
-.realm-combatant-avatar[data-unveiling='true'] > * {
-  animation: realm-unveil-clear 1.6s ease-out;
-}
-
-.realm-combatant-avatar[data-unveiling='true']::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: radial-gradient(circle, color-mix(in srgb, var(--realm-text-muted) 70%, transparent) 0%, transparent 75%);
-  animation: realm-unveil-fog 1.6s ease-out forwards;
-}
-
 /* Fights as rows (FightRow.tsx): the opponent on a brushed picture */
 .realm-fights > .realm-fights__entry {
   flex-wrap: wrap;
@@ -414,14 +373,40 @@
     padding-inline-end: 3.5rem;
   }
 
-  .realm-fight-head__ways {
+  /* Only the menu shares the line with the words; the way to a map and to everyone have the next one, or they would leave them no width */
+  .realm-fight-head > .realm-fight-head__ways {
+    display: contents;
+  }
+
+  .realm-fight-head > .realm-fight-head__ways > :not(.realm-fight-head__map) {
     grid-area: 2 / 3;
     margin-block: -0.625rem;
   }
 
+
   .realm-fight-head__everyone {
     grid-area: 2 / 2;
     margin-block: -0.375rem;
+  }
+
+  .realm-fight-head__map {
+    justify-self: start;
+    margin: -0.25rem 0 -0.375rem -0.75rem;
+  }
+
+  .realm-fight-head:has(.realm-fight-head__map:not(:empty)) {
+    .realm-fight-head__words > :not(.realm-fight-head__title) {
+      grid-column: 1 / 3;
+    }
+
+    .realm-fight-head__everyone {
+      grid-area: auto / 2 / auto / -1;
+      margin-block: -0.25rem -0.375rem;
+    }
+
+    > :is(.realm-fight-strip, .realm-fight-head__quit) {
+      order: 1;
+    }
   }
 
   .realm-fight-strip {
@@ -480,6 +465,10 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.25rem 1.25rem;
+}
+
+.realm-fight-head__map:empty {
+  display: none;
 }
 
 .realm-fight-strip {
@@ -569,22 +558,24 @@
   min-width: 3.25rem;
   max-width: 100%;
   text-align: center;
+  line-height: 1.15;
+  font-size: var(--text-2xs);
+  color: var(--realm-ink);
+}
+
+/* Two lines; the stroke below whoever's turn it is stands outside of them */
+.realm-fight-strip__name > span {
   overflow: clip;
   overflow-clip-margin: 0.125rem;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  line-height: 1.15;
   hyphens: auto;
   overflow-wrap: anywhere;
-  font-size: var(--text-2xs);
-  color: var(--realm-ink);
 }
-
 
 .realm-fight-strip__entry[aria-current='true'] .realm-fight-strip__name {
   padding-bottom: 0.5rem;
-  overflow-clip-margin: 1.25rem;
   font-weight: 700;
 }
 
@@ -1332,38 +1323,4 @@
   height: auto;
   max-height: 70vh;
   object-fit: contain;
-}
-
-@keyframes realm-unveil-clear {
-  from {
-    filter: blur(6px) grayscale(1);
-    opacity: 0.35;
-    transform: scale(1.08);
-  }
-  to {
-    filter: none;
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes realm-unveil-fog {
-  from {
-    opacity: 1;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(1.6);
-  }
-}
-
-@keyframes realm-unveil-glow {
-  0%,
-  100% {
-    filter: none;
-  }
-  40% {
-    filter: drop-shadow(0 0 10px var(--realm-lamp));
-  }
 }

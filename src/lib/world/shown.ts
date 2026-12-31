@@ -15,7 +15,7 @@ type Article = Pick<WikiPayload, 'gallery' | 'links'>;
  * images and their veils never count, also not for DM roles: they would
  * otherwise see another picture than the players. Without one, the entry's own.
  */
-export function shownPicture(node: Pick<WorldNode, 'payload'>, article: Article | null): WikiImage | null {
+export function shownPicture(node: { payload: Pick<WorldNode['payload'], 'image'> }, article: Article | null): WikiImage | null {
   for (const slot of article?.gallery ?? []) if (slot.kind === 'image' && !slot.secret) return slot.image;
   return node.payload.image ?? null;
 }

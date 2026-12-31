@@ -158,7 +158,6 @@ export const texts: typeof english = {
       back: "Zurück",
       close: "Schließen",
       invitedTitle: "Du bist eingeladen",
-      invitedSubtitle: "Zu einer Kampagne",
       roleLabel: "Deine Rolle",
       expiresLabel: "Gültig bis",
       accept: "Einladung annehmen",

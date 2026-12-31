@@ -4,7 +4,7 @@
  * which opens as everywhere. DM roles pay out, reveal, change and end it
  * here; how it ends is asked in a view of its own.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
 import Button from '../base/Button';
 import ChoiceRows from '../base/ChoiceRows';
@@ -13,6 +13,7 @@ import HeadPicture from '../base/HeadPicture';
 import Icon, { type IconName } from '../base/Icon';
 import PictureRow from '../base/PictureRow';
 import TextField from '../base/TextField';
+import { useUnsaved } from '../base/useUnsaved';
 import AiTag from '../campaign/assistant/AiTag';
 import SheetLink from '../character/SheetLink';
 import { MentionText, VeilProvider } from '../mentions/mentions';
@@ -24,6 +25,7 @@ import QuestAcceptance from './QuestAcceptance';
 import QuestPaperView, { type PaperContent, type PaperLabels } from './QuestPaper';
 import { CharacterFace, cycle, useQuestFacts, type DetailsProps } from './questFacts';
 import { useArticles, usePicturedPlace } from './questPictures';
+import '../../i18n/parts/base';
 import '../../i18n/parts/campaign';
 import '../../i18n/parts/codex';
 import '../../i18n/parts/items';
@@ -44,7 +46,12 @@ interface QuestPageProps extends DetailsProps {
   paperLabels: PaperLabels;
   onOpenPaper: () => void;
   onBack: () => void;
+  /** Set while a view of its own lies on the page: closes that and says whether it is still open */
+  inner: RefObject<(() => boolean) | null>;
 }
+
+/** The question how the quest ends, as a form that asks before its note is given up */
+const ENDING_FORM = {};
 
 const GOAL_ICONS: Record<QuestObjective['state'], IconName | null> = { open: null, done: 'check', failed: 'close' };
 
@@ -66,6 +73,19 @@ export default function QuestPage(props: QuestPageProps) {
   const place = usePicturedPlace(payload, props.graph, articles);
   const [endingAs, setEndingAs] = useState<QuestEnding | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const openEnding = (as: QuestEnding | null) => {
+    setEndingAs(as);
+    setNote(null);
+  };
+  const unsaved = useUnsaved(endingAs === null ? null : ENDING_FORM, () => openEnding(null), dictionary.ui.close);
+  // The browser's back button leads from here to the quest, not past it
+  const { inner } = props;
+  useEffect(() => {
+    inner.current = endingAs === null ? null : unsaved.leave;
+    return () => {
+      inner.current = null;
+    };
+  });
   const confirmation = useConfirmation(t.form.cancel);
   // An answer changes the quest, so the open question goes with the state it asked about
   useEffect(() => {
@@ -85,13 +105,15 @@ export default function QuestPage(props: QuestPageProps) {
       <div className="space-y-6" data-own-head>
         {painting}
         <header className="realm-on-picture space-y-1">
-          {back(p.backToQuest, () => setEndingAs(null))}
+          {back(p.backToQuest, unsaved.leave)}
           <h1 className="realm-module-header__title">{p.endTitle}</h1>
           <p>{payload.title}</p>
         </header>
         <div className="max-w-2xl space-y-6">
           <ChoiceRows label={p.endTitle} hideLabel value={endingAs} onChange={setEndingAs} options={QUEST_ENDINGS.map((value) => ({ value, label: p.endings[value], detail: e.hints[value] }))} />
-          <TextField label={e.note} value={note ?? ''} onChange={setNote} rows={2} maxLength={QUEST_LIMITS.endNote} hint={e.noteHint} />
+          <div {...unsaved.watch}>
+            <TextField label={e.note} value={note ?? ''} onChange={setNote} rows={2} maxLength={QUEST_LIMITS.endNote} hint={e.noteHint} />
+          </div>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <Button variant="primary" onClick={() => props.onEnd(endingAs, note ?? '')} busy={busy} className="max-sm:w-full">
               {pays ? p.completeAndReward : e.actions[endingAs]}
@@ -103,6 +125,7 @@ export default function QuestPage(props: QuestPageProps) {
             )}
           </div>
         </div>
+        {unsaved.question}
       </div>
     );
   }
@@ -145,7 +168,7 @@ export default function QuestPage(props: QuestPageProps) {
         {t.edit}
       </Button>
       {released && !ending && (
-        <Button variant="ghost" icon="flag" onClick={() => setEndingAs(payload.status === 'active' ? 'failed' : 'completed')} disabled={busy}>
+        <Button variant="ghost" icon="flag" onClick={() => openEnding(payload.status === 'active' ? 'failed' : 'completed')} disabled={busy}>
           {payload.status === 'active' ? p.endOtherwise : p.end}
         </Button>
       )}
@@ -156,7 +179,7 @@ export default function QuestPage(props: QuestPageProps) {
       {t.release}
     </Button>
   ) : payload.status === 'active' ? (
-    <Button variant="primary" className="max-md:w-full" onClick={() => setEndingAs('completed')} disabled={busy}>
+    <Button variant="primary" className="max-md:w-full" onClick={() => openEnding('completed')} disabled={busy}>
       {hasReward(reward) && !paid.has('final') ? p.completeAndReward : t.complete}
     </Button>
   ) : (

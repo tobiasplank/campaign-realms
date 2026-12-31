@@ -49,6 +49,7 @@ export default function FeedbackDialog({ lang, onClose }: { lang: Locale; onClos
 
   return (
     <Dialog
+      scene={<DeskScene />}
       open
       size="sm"
       title={t.feedbackTitle}
@@ -66,7 +67,6 @@ export default function FeedbackDialog({ lang, onClose }: { lang: Locale; onClos
         </ReportWays>
       }
     >
-      <DeskScene />
       <div className="space-y-4">
         <SegmentedControl label={t.kind} value={kind} onChange={setKind} options={FEEDBACK_KINDS.map((value) => ({ value, label: t.kinds[value] }))} />
         <TextField label={t.message} value={message} onChange={setMessage} rows={5} maxLength={REPORT_LIMITS.feedback} showCounter required />

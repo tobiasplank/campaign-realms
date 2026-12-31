@@ -3,7 +3,7 @@
  * documentation/20261230_plan_redesign_foundation.md): six tabs, the filters
  * behind one button, and which versions stand side by side. Pure.
  */
-import type { LibraryKind } from '../campaignContent/resolve';
+import { LIBRARY_KINDS, type LibraryKind } from '../campaignContent/resolve';
 import { searchable } from '../ui/searchable';
 import type { CatalogCollection, CatalogGroup, CatalogKind } from './model';
 
@@ -25,10 +25,20 @@ const TAB_OF: Record<LibraryKind | 'note', Exclude<CatalogTab, 'all'>> = {
 };
 export const tabOf = (kind: CatalogKind): CatalogTab => TAB_OF[kind];
 
+/** The kinds that have entries on a tab, in the order of the library */
+export const kindsOn = (groups: readonly CatalogGroup[], tab: CatalogTab): CatalogKind[] =>
+  [...LIBRARY_KINDS, 'note' as const].filter((kind) => (tab === 'all' || tabOf(kind) === tab) && groups.some((group) => group.kind === kind));
+
+/** The filters on another tab: a kind that never stands there is let go */
+export const onTab = (filters: CatalogFilters, tab: CatalogTab): CatalogFilters =>
+  tab === 'all' || filters.kind === 'all' || tabOf(filters.kind) === tab ? filters : { ...filters, kind: 'all' };
+
 export type SourceFilter = 'all' | 'srd' | 'own';
 
 /** `all` where nothing is chosen */
 export interface CatalogFilters {
+  /** The exact kind within a tab, such as class or species */
+  kind: CatalogKind | 'all';
   campaign: string;
   source: SourceFilter;
   language: string;
@@ -36,7 +46,7 @@ export interface CatalogFilters {
   differsOnly: boolean;
 }
 
-export const NO_FILTERS: CatalogFilters = { campaign: 'all', source: 'all', language: 'all', collection: 'all', differsOnly: false };
+export const NO_FILTERS: CatalogFilters = { kind: 'all', campaign: 'all', source: 'all', language: 'all', collection: 'all', differsOnly: false };
 
 export const activeFilters = ({ differsOnly, ...choices }: CatalogFilters): number => Object.values(choices).filter((value) => value !== 'all').length + (differsOnly ? 1 : 0);
 
@@ -45,6 +55,7 @@ export function filterGroups(groups: readonly CatalogGroup[], tab: CatalogTab, q
   const collection = collections.find((candidate) => candidate.id === filters.collection);
   return groups.filter((group) => {
     if (tab !== 'all' && tabOf(group.kind) !== tab) return false;
+    if (filters.kind !== 'all' && group.kind !== filters.kind) return false;
     if (filters.campaign !== 'all' && !group.members.some((member) => member.campaignId === filters.campaign)) return false;
     if (filters.source !== 'all' && (filters.source === 'srd') !== Boolean(group.srd)) return false;
     if (filters.language !== 'all' && !group.members.some((member) => Boolean(member.name[filters.language]))) return false;

@@ -19,6 +19,8 @@ export interface PlanFolderPayload {
   plannedDate: string | null;
   /** Order among folders on the same date and among collections */
   sort: number;
+  /** One of the painted landscapes (`BANNER_PRESETS`); an unknown one shows none */
+  picture?: string;
 }
 
 export interface PlanEntryPayload {
@@ -44,6 +46,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const hasOnly = (value: Record<string, unknown>, keys: readonly string[]) => Object.keys(value).every((key) => keys.includes(key));
 const cleanTitle = (value: unknown): string | null => (typeof value === 'string' && value.trim() && value.trim().length <= PLAN_LIMITS.title ? value.trim() : null);
 const optionalId = (value: unknown): string | null | undefined => (value === null ? null : typeof value === 'string' && UUID.test(value) ? value.toLowerCase() : undefined);
+const PICTURE = /^[a-z][a-z0-9-]{0,59}$/;
 const isSort = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) < 1e12;
 
 export function isPlanDate(value: unknown): value is string {
@@ -53,11 +56,12 @@ export function isPlanDate(value: unknown): value is string {
 }
 
 export function parsePlanFolder(value: unknown): PlanFolderPayload | null {
-  if (!isObject(value) || value.v !== PLAN_VERSION || !hasOnly(value, ['v', 'title', 'plannedDate', 'sort'])) return null;
+  if (!isObject(value) || value.v !== PLAN_VERSION || !hasOnly(value, ['v', 'title', 'plannedDate', 'sort', 'picture'])) return null;
   const title = cleanTitle(value.title);
   if (!title || !isSort(value.sort)) return null;
   if (value.plannedDate !== null && !isPlanDate(value.plannedDate)) return null;
-  return { v: PLAN_VERSION, title, plannedDate: value.plannedDate, sort: value.sort };
+  if (value.picture !== undefined && (typeof value.picture !== 'string' || !PICTURE.test(value.picture))) return null;
+  return { v: PLAN_VERSION, title, plannedDate: value.plannedDate, sort: value.sort, ...(value.picture ? { picture: value.picture } : {}) };
 }
 
 export function parsePlanEntry(value: unknown): PlanEntryPayload | null {
@@ -73,6 +77,12 @@ export function parsePlanEntry(value: unknown): PlanEntryPayload | null {
   const mark = readAiMark(value.ai);
   if (!doc || !mark) return null;
   return { v: PLAN_VERSION, folderId, sort: value.sort, type: value.type as PlanEntryType, title, doc, done: [...new Set(value.done as string[])], played: value.played, encounterId, placeId, ...mark };
+}
+
+/** The day as a date of the reader's own calendar, for texts such as "9 January" */
+export function planDay(date: string): Date {
+  const [year, month, day] = date.split('-').map(Number);
+  return new Date(year, month - 1, day);
 }
 
 // ---------------------------------------------------------------------------

@@ -368,7 +368,7 @@ export default function CampaignSettings({ lang, campaignId, userId, publicId, c
             )}
             {content}
             {own && (current.section !== null || changed) && (
-              <SettingsActions label={t.actions.save} busy={saving} disabled={!changed} onSave={() => void save()} other={changed ? { label: t.actions.discard, onClick: discard, danger: true } : null} />
+              <SettingsActions label={t.actions.save} short={t.settings.leaveSave} busy={saving} disabled={!changed} onSave={() => void save()} other={changed ? { label: t.actions.discard, onClick: discard, danger: true } : null} />
             )}
           </div>
         </div>

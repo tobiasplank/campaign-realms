@@ -1,8 +1,8 @@
 /**
  * Characters or NPCs of the campaign by party (plan
  * documentation/20261211_plan_campaign_dashboard_modules.md, section 3;
- * redesign, stage 9): every active party with its members, then who is in no
- * party, and folded at the end what a DM role set inactive.
+ * redesign, stage 9): every active party with its members, then who travels
+ * with a party of the other page, who is in no party, and folded at the end what a DM role set inactive.
  *
  * Every member sees every party, its leader and which player plays which
  * character. A party may hold both, whatever its cast.
@@ -19,7 +19,7 @@ import '../../../i18n/parts/npcs';
 import '../../../i18n/parts/players';
 import type { CardSummary } from '../../../lib/campaign/characterCards';
 import type { PartyCast } from '../../../lib/campaign/party';
-import type { OpenParty } from '../../../lib/campaign/parties';
+import { outsideParties, type OpenParty } from '../../../lib/campaign/parties';
 import { npcPath } from '../../../lib/campaign/paths';
 import { isCharacterInactive, isPartyInactive, settingsOf } from '../../../lib/campaign/roster';
 import { sheetHrefs } from '../../../lib/characters/paths';
@@ -77,11 +77,13 @@ interface RosterProps extends RosterShared {
   creating: boolean;
   onCreated: () => void;
   withoutParty: string;
+  /** Heads those who are only in parties of the other cast, each with the names of these parties */
+  elsewhere: string;
   empty: ReactNode;
   noMatches?: string;
 }
 
-export default function Roster({ cast, view, shape, columns, adds, asks, matches, creating, onCreated, withoutParty, empty, noMatches, ...props }: RosterProps) {
+export default function Roster({ cast, view, shape, columns, adds, asks, matches, creating, onCreated, withoutParty, elsewhere, empty, noMatches, ...props }: RosterProps) {
   const { campaignId, campaignPublicId, userId, identity, isDm, parties, records, cards, dictionary } = props;
   const t = dictionary.roster;
   const p = dictionary.parties;
@@ -160,10 +162,21 @@ export default function Roster({ cast, view, shape, columns, adds, asks, matches
   const shown = parties.parties.filter((party) => party.cast === cast);
   const active = shown.filter((party) => !isPartyInactive(roster, party.id));
   const resting = shown.filter((party) => isPartyInactive(roster, party.id));
-  const inParty = new Set(parties.memberships.filter((row) => row.status === 'active').map((row) => row.characterId));
   const candidates = cast === 'pc' ? records.map(({ id }) => id) : props.npcs.map(({ id }) => id);
   const still = found(candidates.filter((id) => isCharacterInactive(roster, id)).map((id) => person(id)));
-  const loose = candidates.filter((id) => !inParty.has(id) && !isCharacterInactive(roster, id));
+  const { loose, elsewhere: others } = outsideParties(
+    candidates.filter((id) => !isCharacterInactive(roster, id)),
+    parties.parties,
+    parties.memberships,
+    cast,
+  );
+  const travelling = found(
+    others.map(({ id, parties: company }) => {
+      const one = person(id, company[0]);
+      const names = new Intl.ListFormat(props.lang).format(company.map((party) => parties.nameOf(party.name)));
+      return { ...one, what: [one.what, formatMessage(t.travelsWith, { parties: names })].filter(Boolean).join(' · ') };
+    }),
+  );
   const reserved = found(loose.filter((id) => byId.get(id)?.reserve).map((id) => person(id)));
   const free = found(loose.filter((id) => !byId.get(id)?.reserve).map((id) => person(id)));
   const blocks = active.map((party) => block(party)).filter(Boolean);
@@ -174,11 +187,17 @@ export default function Roster({ cast, view, shape, columns, adds, asks, matches
   return (
     <div className="space-y-10">
       {candidates.length === 0 && active.length === 0 && empty}
-      {matches && blocks.length + free.length + reserved.length + still.length === 0 && <p className="text-fg-secondary">{noMatches}</p>}
+      {matches && blocks.length + travelling.length + free.length + reserved.length + still.length === 0 && <p className="text-fg-secondary">{noMatches}</p>}
       {blocks}
+      {travelling.length > 0 && (
+        <section aria-label={elsewhere}>
+          <h2 className="realm-section-title">{elsewhere}</h2>
+          <PersonTiles people={travelling} view={rows} shape={shape} columns={rows === view ? columns : undefined} />
+        </section>
+      )}
       {free.length > 0 && (
         <section aria-label={withoutParty}>
-          {active.length > 0 && <h2 className="realm-section-title">{withoutParty}</h2>}
+          {active.length + travelling.length > 0 && <h2 className="realm-section-title">{withoutParty}</h2>}
           <PersonTiles people={free} view={rows} shape={shape} columns={rows === view ? columns : undefined} />
         </section>
       )}

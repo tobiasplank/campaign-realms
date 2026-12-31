@@ -73,8 +73,8 @@ const namedChoices = (srd: readonly SrdIndexEntry[], of: ContentKind, lang: stri
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="space-y-4 rounded-lg border border-line-subtle bg-surface-sunken p-4">
-      <h4 className="text-sm font-semibold text-heading">{title}</h4>
+    <section className="space-y-4 border-t border-line-subtle pt-4">
+      <h4 className="font-serif text-xl font-medium text-heading">{title}</h4>
       {children}
     </section>
   );

@@ -19,6 +19,10 @@
   padding-top: 1rem;
 }
 
+.realm-wizard__body[data-single] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .realm-wizard[data-narrow] .realm-wizard__body {
   grid-template-columns: minmax(0, 1fr);
   padding-top: 0;
@@ -422,14 +426,25 @@ body:has([data-head-picture]) .realm-wizard[data-narrow] .realm-wizard__body {
 }
 
 .realm-wizard-page:has(.realm-wizard) .realm-navbar {
-  border-bottom-color: transparent;
-  background: linear-gradient(var(--realm-ground) 60%, transparent);
+  border-bottom: 0;
+  background: none;
   box-shadow: none;
   backdrop-filter: none;
 }
 
-.realm-wizard-page[data-upon-picture]:not([data-scrolled]):has(.realm-wizard) .realm-navbar {
-  background: none;
+/* Its ground runs out below it, as under the header of a campaign (campaign-head.css) */
+.realm-wizard-page:has(.realm-wizard) .realm-navbar::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -1rem;
+  z-index: -1;
+  background: linear-gradient(var(--realm-ground) 70%, transparent);
+  transition: opacity 150ms;
+  pointer-events: none;
+}
+
+.realm-wizard-page[data-upon-picture]:not([data-scrolled]):has(.realm-wizard) .realm-navbar::before {
+  opacity: 0;
 }
 
 /* What the bar says stands on the page's ground, which runs out below it */
@@ -443,10 +458,10 @@ body:has([data-head-picture]) .realm-wizard[data-narrow] .realm-wizard__body {
   pointer-events: none;
 }
 
-/* Beside the title stand the search and the preview: on wide screens the whole painting steps back */
-@media (min-width: 800px) {
-  body:has(.realm-wizard) [data-head-picture] img {
-    opacity: 0.45;
+/* Beside the title stand fields, the search and the preview: from tablets on the whole painting steps back, by day and by night */
+@media (min-width: 40rem) {
+  body:has(.realm-wizard) {
+    --realm-head-strength: 0.45;
   }
 }
 

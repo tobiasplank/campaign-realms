@@ -13,6 +13,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import type { OpenPrivateEntry } from '../../lib/journal/store';
 import type { LeftJournalSummary } from '../../lib/journal/left';
 import { daysLeft, readableUntil } from '../../lib/journal/leftDays';
+import { counted } from '../../lib/ui/counted';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { getTranslations, type Locale } from '../../i18n';
@@ -38,12 +39,12 @@ interface OpenedJournal {
   plain: (text: string) => string;
 }
 
-function JournalName({ journal, t, dateFormat, now }: { journal: LeftJournalSummary; t: TranslationDictionary['journal']['left']; dateFormat: Intl.DateTimeFormat; now: Date }) {
+function JournalName({ journal, t, lang, dateFormat, now }: { journal: LeftJournalSummary; lang: Locale; t: TranslationDictionary['journal']['left']; dateFormat: Intl.DateTimeFormat; now: Date }) {
   return (
     <div className="min-w-0">
       <p className="realm-picture-rows__name">{journal.title}</p>
       <p className="text-2xs text-fg-secondary">
-        {formatMessage(t.meta, { entries: journal.entries, date: dateFormat.format(readableUntil(journal.leftAt)), days: daysLeft(journal.leftAt, now) })}
+        {[counted(t.entries, journal.entries, lang), formatMessage(t.until, { date: dateFormat.format(readableUntil(journal.leftAt)) }), counted(t.daysLeft, daysLeft(journal.leftAt, now), lang)].join(', ')}
       </p>
     </div>
   );
@@ -57,7 +58,7 @@ function JournalNames({ dictionary, lang, journals }: Pick<LeftJournalsProps, 'l
     <ul className="realm-start-journals realm-surface realm-list-rule">
       {journals.map((journal) => (
         <li key={journal.campaignId}>
-          <JournalName journal={journal} t={dictionary.journal.left} dateFormat={dateFormat} now={now} />
+          <JournalName journal={journal} t={dictionary.journal.left} lang={lang} dateFormat={dateFormat} now={now} />
         </li>
       ))}
     </ul>
@@ -148,7 +149,7 @@ function Journals({ identity, dictionary, lang, journals: initial }: LeftJournal
         return (
           <li key={journal.campaignId} className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-x-3">
-              <JournalName journal={journal} t={t} dateFormat={dateFormat} now={now} />
+              <JournalName journal={journal} t={t} lang={lang} dateFormat={dateFormat} now={now} />
               <div className="flex flex-wrap gap-x-2">
                 <Button size="sm" icon={isOpen ? 'chevron-up' : 'book-open'} busy={busy === journal.campaignId && !isOpen} onClick={() => void toggle(journal.campaignId)}>
                   {isOpen ? t.close : t.read}

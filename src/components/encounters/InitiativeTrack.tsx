@@ -106,7 +106,7 @@ export default function InitiativeTrack({ dictionary, lang, state, next, isDm, r
                     </span>
                   )}
                 </span>
-                <span className={`realm-fight-strip__name${active ? ' realm-chosen' : ''}`}>{name}</span>
+                <span className={`realm-fight-strip__name${active ? ' realm-chosen' : ''}`}><span>{name}</span></span>
                 <span className="sr-only">{notes.join(', ')}</span>
               </button>
             </li>

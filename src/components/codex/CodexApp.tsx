@@ -3,15 +3,24 @@
  * Entries are campaign content of kind 'wiki', their secret passages rows of
  * kind 'wiki_fragment'; both are decrypted in the browser, and the views
  * (list, geography, organization, relations) are built from what the reader
- * can open. Routing stays inside the island: ?entry=<code>, ?edit=<code|new>
- * and ?view=<view>.
+ * can open. List and open entry stand side by side, on narrow screens one
+ * after the other. Routing stays inside the island: ?entry=<code>,
+ * ?edit=<code|new> and ?view=<view>.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { later } from '../base/Later';
 import Alert from '../base/Alert';
-import Icon from '../base/Icon';
+import Button from '../base/Button';
+import { LoadingNote } from '../base/Placeholder';
+import SearchField from '../base/SearchField';
+import { useBackStep } from '../base/useBackStep';
+import { useSplit } from '../base/useSplit';
+import { useUnsaved } from '../base/useUnsaved';
+import KeyEmpty from '../campaign/workspace/KeyEmpty';
 import IdentityGate from '../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/base';
 import '../../i18n/parts/codex';
 import '../../i18n/parts/identity';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -21,10 +30,12 @@ import { characterNames } from '../../lib/campaign/characterCards';
 import { loadParties } from '../../lib/campaign/parties';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import { localize } from '../../lib/srd/content';
-import { audienceLabel } from '../../lib/wiki/audience';
+import { audienceLabel, DM_ONLY } from '../../lib/wiki/audience';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
-import { buildWikiGraph } from '../../lib/wiki/graph';
+import { isObject } from '../../lib/validate';
+import { filterCount, NO_FILTER, passesFilter, shownTo, type WikiFilter } from '../../lib/wiki/filter';
+import { buildWikiGraph, searchWiki } from '../../lib/wiki/graph';
 import { deleteWikiEntry, fetchWikiRecipients, loadWiki, saveWikiEntry, type OpenWikiItem } from '../../lib/wiki/store';
 import type { EntryActions } from './EntryMenu';
 import { showToast } from '../../lib/ui/toast';
@@ -35,14 +46,15 @@ import { editorsOf, fetchWikiEditors, type WikiEditors } from '../../lib/wiki/ed
 import { fetchUnlockRecipients, type UnlockRecipientsResponse } from '../../lib/campaignContent/unlocks';
 import { characterReach, knowledgeOf } from '../../lib/wiki/knowledge';
 import { fetchWikiReads, markWikiRead, newWikiEntries } from '../../lib/wiki/reads';
-import SelectField from '../base/SelectField';
 import CodexEntry from './CodexEntry';
-import CodexHome from './CodexHome';
-import { parseRoute, routeQuery, type CodexRoute, type SecretView } from './shared';
+import CodexHome, { FilterButton } from './CodexHome';
+import { ALL_KNOWN, parseRoute, routeQuery, type CodexRoute, type CodexView, type SecretView } from './shared';
+import '../../styles/campaign.css';
 
 // Loaded when they are shown (fix plan S8)
 const CodexEditor = later(() => import('./CodexEditor'), { spinner: true });
 const CodexTextEdit = later(() => import('./CodexTextEdit'), { spinner: true });
+const CodexFilter = later(() => import('./CodexFilter'));
 
 interface CodexAppProps {
   lang: Locale;
@@ -53,8 +65,13 @@ interface CodexAppProps {
   records: CampaignCharacterRecord[];
 }
 
-/** Knowledge view: everything the player's characters see together */
-const ALL = 'all';
+/** Steps of the browser's history since the list, so "Back" returns to it however far the reader went */
+const STEPS = 'realmCodexSteps';
+const stepsSinceList = (): number | null => {
+  const state: unknown = window.history.state;
+  const steps = isObject(state) ? state[STEPS] : null;
+  return typeof steps === 'number' ? steps : null;
+};
 
 const LIVE_TABLES = ['campaign_content', 'wiki_editors', 'campaign_party_members'] as const;
 
@@ -72,10 +89,19 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
   /** Party memberships of the player's parties (knowledge view) */
   const [memberships, setMemberships] = useState<UnlockRecipientsResponse['memberships']>([]);
   const [reads, setReads] = useState<Map<string, string>>(new Map());
-  const [knowledge, setKnowledge] = useState<string>(() => window.localStorage.getItem(`codex-knowledge:${props.campaignId}`) ?? ALL);
+  const [knowledge, setKnowledge] = useState<string>(() => window.localStorage.getItem(`codex-knowledge:${props.campaignId}`) ?? ALL_KNOWN);
   const [audiences, setAudiences] = useState<AudienceOptions>({ parties: [], characters: [] });
   const [failed, setFailed] = useState(false);
   const [route, setRoute] = useState<CodexRoute>(() => parseRoute(window.location.search));
+  const [query, setQuery] = useState('');
+  // The dashboard links here with ?new=1
+  const [filter, setFilter] = useState<WikiFilter>(() => ({ ...NO_FILTER, onlyNew: new URLSearchParams(window.location.search).has('new') }));
+  const [filterOpen, setFilterOpen] = useState(false);
+  const wide = useSplit();
+  /** The view the list stands in, also while an entry or the editor is open */
+  const lastView = useRef<CodexView>('list');
+  if (route.page !== 'edit') lastView.current = route.view ?? 'list';
+  const view = lastView.current;
   /** The entry in the open editor: it stays with what was typed when someone deletes the entry meanwhile */
   const editing = useRef<OpenWikiItem | null>(null);
 
@@ -134,12 +160,12 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
     () => (props.isDm ? [] : ownRecords.map((record) => ({ id: record.id, name: audiences.characters.find((character) => character.id === record.id)?.name ?? '' })).filter((character) => character.name)),
     [props.isDm, ownRecords, audiences],
   );
-  const knownAs = ownCharacters.length >= 2 && ownCharacters.some((character) => character.id === knowledge) ? knowledge : ALL;
+  const knownAs = ownCharacters.length >= 2 && ownCharacters.some((character) => character.id === knowledge) ? knowledge : ALL_KNOWN;
   const chooseKnowledge = (value: string) => {
     setKnowledge(value);
     window.localStorage.setItem(`codex-knowledge:${props.campaignId}`, value);
   };
-  const viewItems = useMemo(() => (!items || knownAs === ALL ? items : knowledgeOf(items, characterReach(knownAs, memberships))), [items, knownAs, memberships]);
+  const viewItems = useMemo(() => (!items || knownAs === ALL_KNOWN ? items : knowledgeOf(items, characterReach(knownAs, memberships))), [items, knownAs, memberships]);
 
   // New is per member: everything any of their characters sees counts
   const newIds = useMemo(() => newWikiEntries(items ?? [], comments, reads, props.userId), [items, comments, reads, props.userId]);
@@ -165,39 +191,130 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
     return {
       options: audiences,
       labelOf,
-      title: props.isDm ? (audience: string) => formatMessage(t.secrets.visibleTo, { names: labelOf(audience) }) : () => t.secrets.shared,
+      title: props.isDm ? (audience: string) => (audience === DM_ONLY ? t.audience.dmOnly : formatMessage(t.secrets.visibleTo, { names: labelOf(audience) })) : () => t.secrets.shared,
       veilLabel: t.secrets.veilLabel,
     };
   }, [audiences, props.isDm, t]);
 
+  /** The open editor asks before the browser's back button closes it */
+  const guard = useRef<(() => boolean) | null>(null);
+  /** The step of the browser's history that is shown */
+  const open = useRef<{ state: unknown; address: string }>({ state: null, address: '' });
   useEffect(() => {
-    const onPop = () => setRoute(parseRoute(window.location.search));
+    open.current = { state: window.history.state, address: window.location.href };
+  }, [route]);
+  useEffect(() => {
+    const onPop = () => {
+      // An editor with something typed stays until the reader has answered
+      if (guard.current?.()) {
+        window.history.pushState(open.current.state, '', open.current.address);
+        return;
+      }
+      setRoute(parseRoute(window.location.search));
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
+  /** The entry a comment is begun on; leaving it asks first */
+  const [commentOn, setCommentOn] = useState<{ id: string } | null>(null);
+  const onDraft = useCallback((id: string | null) => setCommentOn(id === null ? null : { id }), []);
+  const asked = useRef<(() => void) | null>(null);
+  const askComment = useRef<((go: () => void) => boolean) | null>(null);
+  const comment = useUnsaved(
+    commentOn,
+    () => {
+      setCommentOn(null);
+      askComment.current = null;
+      guard.current = null;
+      asked.current?.();
+    },
+    dictionary.ui.close,
+  );
+  const { leave: leaveComment, watch: { onInput: commentTyped } } = comment;
+  useEffect(() => {
+    if (!commentOn) return;
+    commentTyped();
+    const ask = (go: () => void) => {
+      asked.current = go;
+      return leaveComment();
+    };
+    askComment.current = ask;
+    guard.current = () => ask(() => window.history.back());
+    return () => {
+      askComment.current = null;
+      guard.current = null;
+    };
+    // The functions of the hook only reach its refs and states
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a new pair with every render would do the same
+  }, [commentOn]);
+
   const navigate = useCallback((next: CodexRoute, replace = false) => {
-    const url = `${window.location.pathname}${routeQuery(next)}`;
-    if (replace) window.history.replaceState(null, '', url);
-    else window.history.pushState(null, '', url);
-    setRoute(next);
+    if (askComment.current?.(() => navigate(next, replace))) return;
+    const target: CodexRoute = next.page === 'entry' && !next.view ? { ...next, view: lastView.current } : next;
+    const url = `${window.location.pathname}${routeQuery(target)}`;
+    const before = stepsSinceList();
+    const steps = target.page === 'home' ? 0 : before === null ? null : before + (replace ? 0 : 1);
+    if (replace) window.history.replaceState({ [STEPS]: steps }, '', url);
+    else window.history.pushState({ [STEPS]: steps }, '', url);
+    setRoute(target);
+    setFilterOpen(false);
     window.scrollTo({ top: 0 });
   }, []);
+  // The list the page began with counts as the first step
+  useEffect(() => {
+    if (parseRoute(window.location.search).page === 'home' && stepsSinceList() === null) window.history.replaceState({ [STEPS]: 0 }, '');
+  }, []);
+  const leaveEditor = () => {
+    if (stepsSinceList()) window.history.back();
+    else navigate(route.page === 'edit' && route.code ? { page: 'entry', code: route.code } : { page: 'home', view: lastView.current }, true);
+  };
+  const toList = () => {
+    if (askComment.current?.(toList)) return;
+    const steps = stepsSinceList();
+    if (steps) window.history.go(-steps);
+    else navigate({ page: 'home', view }, true);
+  };
 
   /** Links inside the codex are handled without a page load */
   const openHref = useCallback((href: string) => navigate(parseRoute(new URL(href, window.location.href).search)), [navigate]);
 
   const graph = useMemo(() => buildWikiGraph(viewItems ?? [], props.lang), [viewItems, props.lang]);
+  const found = useMemo(() => searchWiki(graph, query).filter((item) => passesFilter(item, filter, newIds)), [graph, query, filter, newIds]);
+
+  // Narrow: an entry takes the place of the list and gives it back
+  const list = useRef<HTMLElement>(null);
+  const entryArea = useRef<HTMLElement>(null);
+  const cameFrom = useRef<string | null>(null);
+  const openCode = route.page === 'entry' ? route.code : null;
+  const loaded = items !== null;
+  useEffect(() => {
+    if (!loaded) return;
+    const before = cameFrom.current;
+    cameFrom.current = openCode;
+    if (before === openCode || wide) return;
+    if (openCode) {
+      entryArea.current?.scrollIntoView({ block: 'start' });
+      entryArea.current?.querySelector<HTMLElement>('.realm-split__back')?.focus({ preventScroll: true });
+    } else {
+      const id = before && graph.byCode.get(before)?.id;
+      const row = id ? list.current?.querySelector<HTMLElement>(`[data-row="${id}"] a`) : null;
+      row?.focus({ preventScroll: true });
+      row?.scrollIntoView({ block: 'center' });
+    }
+  }, [openCode, wide, loaded, graph]);
+  const filtered = useRef(false);
+  useEffect(() => {
+    if (filtered.current && !filterOpen && !wide) list.current?.querySelector<HTMLElement>('[data-codex-filter]')?.focus({ preventScroll: true });
+    filtered.current = filterOpen;
+  }, [filterOpen, wide]);
+  useBackStep(filterOpen && !wide, () => {
+    setFilterOpen(false);
+    return false;
+  });
 
   if (failed && !items) return <Alert tone="danger">{t.failed}</Alert>;
-  if (!items || !keys) {
-    return (
-      <div className="flex items-center gap-3 py-12 text-sm text-fg-muted" role="status">
-        <Icon name="loader" className="animate-spin" />
-        {t.loading}
-      </div>
-    );
-  }
+  if (!items || !keys) return <LoadingNote>{t.loading}</LoadingNote>;
 
   const entryActions: EntryActions = {
     canEdit: (item) => props.isDm || editors.editable.includes(item.id),
@@ -208,7 +325,7 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
           try {
             await deleteWikiEntry(props.campaignId, stored, commentsOf(comments, stored.id));
             showToast(t.editor.deleted);
-            if (route.page !== 'home') navigate({ page: 'home', view: 'list' }, true);
+            if (route.page !== 'home') navigate({ page: 'home', view }, true);
             await reload();
           } catch (err) {
             console.error('[codex] Deleting the entry failed:', err);
@@ -217,98 +334,202 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
         }
       : undefined,
   };
-  const common = { t, graph, isDm: props.isDm, navigate, openHref, secretView };
-  let page;
+  const common = { t, lang: props.lang, graph, view, isDm: props.isDm, navigate, openHref, secretView };
   if (route.page !== 'edit') editing.current = null;
   const partyNames = new Map(audiences.parties.map((party) => [party.id, party.name]));
+  const notice = unreadable > 0 && (
+    <Alert tone="warning" className="mb-6">
+      {unreadable === 1 ? t.unreadableOne : formatMessage(t.unreadable, { count: unreadable })}
+    </Alert>
+  );
   if (route.page === 'edit') {
     const stored = route.code ? items.find((item) => item.code === route.code) : undefined;
     const open = editing.current?.code === route.code ? editing.current : null;
     const current = stored ?? open;
     if (current && (props.isDm || open || editors.editable.includes(current.id))) editing.current = current;
-    page =
-      !props.isDm && current && editing.current === current ? (
-        <CodexTextEdit key={current.code} t={t} dictionary={dictionary} graph={graph} campaignId={props.campaignId} keys={keys} identity={identity} item={current} navigate={navigate} onSaved={reload} />
-      ) : props.isDm && (route.code === null || current) ? (
-        <CodexEditor
-          key={route.code ?? 'new'}
-          {...common}
-          dictionary={dictionary}
-          lang={props.lang}
-          campaignId={props.campaignId}
-          keys={keys}
-          identity={identity}
-          current={current}
-          reserved={fragmentIds}
-          editors={current ? editorsOf(editors.editors, current.id) : { parties: [], characters: [] }}
-          comments={current ? commentsOf(comments, current.id) : []}
-          onSaved={reload}
-        />
-      ) : (
-        <Alert tone="warning">{t.entry.notFound}</Alert>
-      );
-  } else if (route.page === 'entry') {
-    const shown = items.find((item) => item.code === route.code);
-    page = (
-      <CodexEntry
-        key={route.code}
+    if (!props.isDm && current && editing.current === current)
+      return <CodexTextEdit key={current.code} t={t} dictionary={dictionary} graph={graph} campaignId={props.campaignId} keys={keys} identity={identity} item={current} navigate={navigate} onLeave={leaveEditor} guard={guard} onSaved={reload} />;
+    if (!props.isDm || (route.code !== null && !current)) return <Alert tone="warning">{t.entry.notFound}</Alert>;
+    return (
+      <CodexEditor
+        key={route.code ?? 'new'}
         {...common}
-        lang={props.lang}
-        origin={keys ? { campaignId: props.campaignId, keys, identity, lang: props.lang } : null}
-        code={route.code}
-        moved={shown?.moved.length ?? 0}
-        canEdit={props.isDm || (shown ? editors.editable.includes(shown.id) : false)}
-        actions={entryActions}
-        onRemoveAi={
-          props.isDm && keys && shown
-            ? async () => {
-                // DM roles read every secret passage, so the article is stored again as it is, without the mark
-                const recipients = await fetchWikiRecipients(props.campaignId, identity);
-                const visibility = shown.visibility === 'party' || shown.visibility === 'selected' ? shown.visibility : 'gm';
-                await saveWikiEntry({ campaignId: props.campaignId, payload: { ...shown.payload, ai: false }, visibility, previous: shown, id: shown.id, reserved: fragmentIds }, recipients, keys, identity);
-                await reload();
-              }
-            : undefined
-        }
-        comments={
-          shown && (
-            <WikiComments
-              t={t}
-              lang={props.lang}
-              campaignId={props.campaignId}
-              entryId={shown.id}
-              keys={keys}
-              identity={identity}
-              isDm={props.isDm}
-              comments={commentsOf(comments, shown.id)}
-              parties={audiences.parties.filter((party) => commentParties.includes(party.id))}
-              partyNames={partyNames}
-              onChanged={reload}
-            />
-          )
-        }
+        dictionary={dictionary}
+        campaignId={props.campaignId}
+        keys={keys}
+        identity={identity}
+        current={current}
+        reserved={fragmentIds}
+        editors={current ? editorsOf(editors.editors, current.id) : { parties: [], characters: [] }}
+        onLeave={leaveEditor}
+        guard={guard}
+        onSaved={reload}
       />
     );
-  } else {
-    page = <CodexHome {...common} dictionary={dictionary} view={route.view} newIds={newIds} actions={entryActions} />;
   }
 
+  const searching = query.trim().length > 0;
+  const total = graph.items.length;
+  const narrowed = filterCount(filter);
+  const filters = narrowed + (knownAs === ALL_KNOWN ? 0 : 1);
+  const empty = items.length === 0;
+  const hidden = props.isDm ? graph.items.filter((item) => shownTo(item) === 'gm').length : 0;
+  const about = empty
+    ? t.list.none
+    : searching || (view === 'list' && narrowed > 0)
+      ? formatMessage(t.list.filtered, { shown: found.length, count: total })
+      : view !== 'list'
+        ? t.viewHints[view]
+        : total === 1
+          ? t.list.one
+          : formatMessage(hidden > 0 ? t.list.countDm : t.list.count, { count: total, hidden });
+  const summary = document.getElementById('codex-summary');
+  const summaryLine = summary && createPortal(about, summary);
+  const resetFilters = () => {
+    setFilter(NO_FILTER);
+    if (knownAs !== ALL_KNOWN) chooseKnowledge(ALL_KNOWN);
+  };
+  // The other views show the whole wiki; what one character knows narrows them too
+  const filterLink = searching || view === 'list' || ownCharacters.length >= 2 ? { count: filters, open: () => setFilterOpen(true) } : null;
+  const write = () => navigate({ page: 'edit', code: null });
+  const filterView = filterOpen && (
+    <CodexFilter
+      t={t}
+      isDm={props.isDm}
+      asDialog={wide}
+      filter={filter}
+      onFilter={setFilter}
+      characters={ownCharacters}
+      knownAs={knownAs}
+      onKnowledge={chooseKnowledge}
+      newCount={newIds.size}
+      found={found.length}
+      total={total}
+      onReset={resetFilters}
+      onClose={() => setFilterOpen(false)}
+    />
+  );
+  if (filterView && !wide) return filterView;
+
+  const entryOpen = route.page === 'entry' && !wide;
+  if (empty && !entryOpen)
+    return (
+      <>
+        {summaryLine}
+        {notice}
+        <KeyEmpty
+          rows={['wiki']}
+          size="stage"
+          art="empty-wiki"
+          title={props.isDm ? t.emptyPage.title : t.emptyPage.playerTitle}
+          action={(first) =>
+            props.isDm && (
+              <Button variant="primary" onClick={write}>
+                {first ? t.emptyPage.action : t.newEntry}
+              </Button>
+            )
+          }
+        >
+          {props.isDm ? t.emptyPage.text : t.emptyPage.playerText}
+        </KeyEmpty>
+      </>
+    );
+
+  // Wide: something always stands beside the list; only what the reader opened counts as read
+  const current = route.page === 'entry' ? graph.byCode.get(route.code) : ((commentOn && graph.byId.get(commentOn.id)) ?? found[0] ?? graph.items[0]);
+  const shown = current && items.find((item) => item.id === current.id);
+  const search = <SearchField label={t.search} value={query} onChange={setQuery} placeholder={t.searchPlaceholder} clearLabel={t.encyclopedia.clear} hideLabel />;
   return (
-    <div className="space-y-4">
-      {unreadable > 0 && <Alert tone="warning">{formatMessage(t.unreadable, { count: unreadable })}</Alert>}
-      {ownCharacters.length >= 2 && route.page !== 'edit' && (
-        <div className="max-w-sm">
-          <SelectField
-            label={t.knowledge.label}
-            value={knownAs}
-            options={[{ value: ALL, label: t.knowledge.all }, ...ownCharacters.map((character) => ({ value: character.id, label: character.name }))]}
-            onChange={chooseKnowledge}
-            hint={knownAs === ALL ? t.knowledge.allHint : t.knowledge.oneHint}
-          />
+    <>
+      {summaryLine}
+      {wide && (
+        <div className="realm-module-top">
+          <div className="realm-module-search">{search}</div>
+          {filterLink && <FilterButton t={t} {...filterLink} />}
+          {props.isDm && (
+            <Button variant="primary" onClick={write}>
+              {t.newEntry}
+            </Button>
+          )}
         </div>
       )}
-      {page}
-    </div>
+      {notice}
+      <div className="realm-split" data-entry-open={entryOpen} data-own-head={entryOpen || undefined}>
+        <section ref={list} className="realm-split__list scroll-mt-24 space-y-4" aria-label={t.list.label}>
+          {!wide && search}
+          <CodexHome
+            {...common}
+            current={wide ? current : undefined}
+            newIds={newIds}
+            actions={entryActions}
+            found={found}
+            searching={searching}
+            filter={filterLink}
+            onView={(next) => {
+              setQuery('');
+              navigate({ page: 'home', view: next }, route.page === 'home');
+            }}
+            onReset={resetFilters}
+          />
+          {props.isDm && (
+            <div className="realm-module-new lg:hidden">
+              <Button variant="primary" className="w-full" onClick={write}>
+                {t.newEntry}
+              </Button>
+            </div>
+          )}
+        </section>
+        <section ref={entryArea} className="realm-split__entry scroll-mt-24">
+          {entryOpen && current && (
+            <Button variant="ghost" size="sm" icon="arrow-left" className="realm-split__back -ml-2 mb-2" onClick={toList}>
+              {t.entry.back}
+            </Button>
+          )}
+          {((wide && current) || route.page === 'entry') && (
+            <CodexEntry
+              key={current?.id ?? 'none'}
+              {...common}
+              item={current}
+              onBack={toList}
+              origin={{ campaignId: props.campaignId, keys, identity, lang: props.lang }}
+              moved={shown?.moved.length ?? 0}
+              actions={entryActions}
+              onRemoveAi={
+                props.isDm && shown
+                  ? async () => {
+                      // DM roles read every secret passage, so the article is stored again as it is, without the mark
+                      const recipients = await fetchWikiRecipients(props.campaignId, identity);
+                      const visibility = shown.visibility === 'party' || shown.visibility === 'selected' ? shown.visibility : 'gm';
+                      await saveWikiEntry({ campaignId: props.campaignId, payload: { ...shown.payload, ai: false }, visibility, previous: shown, id: shown.id, reserved: fragmentIds }, recipients, keys, identity);
+                      await reload();
+                    }
+                  : undefined
+              }
+              comments={
+                shown && (
+                  <WikiComments
+                    t={t}
+                    lang={props.lang}
+                    campaignId={props.campaignId}
+                    entryId={shown.id}
+                    keys={keys}
+                    identity={identity}
+                    isDm={props.isDm}
+                    comments={commentsOf(comments, shown.id)}
+                    parties={audiences.parties.filter((party) => commentParties.includes(party.id))}
+                    partyNames={partyNames}
+                    onChanged={reload}
+                    onDraft={onDraft}
+                  />
+                )
+              }
+            />
+          )}
+        </section>
+      </div>
+      {filterView}
+      {comment.question}
+    </>
   );
 }
 

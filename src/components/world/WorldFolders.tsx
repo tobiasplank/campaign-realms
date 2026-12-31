@@ -4,13 +4,14 @@
  * the persons and organizations of an entry in a folder of their own. Which
  * folders are open is kept per filter while the page is open.
  */
-import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Icon, { type IconName } from '../base/Icon';
 import { entryFacts } from './WorldAside';
 import WorldPicture, { type Articles } from './WorldPicture';
 import type { WorldGraph, WorldKind, WorldNode, WorldTreeNode } from '../../lib/world';
 import { bundleId, foldersAtStart, foldersTo, sortedFolders } from '../../lib/world/folders';
 import { treeRoots } from '../../lib/world/treeLayout';
+import { folderArrows } from './folderArrows';
 import { formatMessage } from '../../lib/ui/format';
 import '../../i18n/parts/codex';
 import '../../i18n/parts/world';
@@ -73,25 +74,6 @@ export function WorldResults({ results, graph, ...list }: ListProps & { results:
   );
 }
 
-/** Arrow keys as in a file manager: up and down between the names, right opens, left closes or goes up */
-function onArrows(event: KeyboardEvent<HTMLUListElement>) {
-  const at = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>('.realm-folder-name') : null;
-  if (!at || event.altKey || event.ctrlKey || event.metaKey) return;
-  const names = [...event.currentTarget.querySelectorAll<HTMLElement>('.realm-folder-name')];
-  const fold = at.parentElement?.querySelector<HTMLElement>('.realm-folder-fold');
-  const isOpen = fold?.getAttribute('aria-expanded') === 'true';
-  const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
-  if (step) names[names.indexOf(at) + step]?.focus();
-  else if (event.key === 'ArrowRight' && fold) {
-    if (isOpen) names[names.indexOf(at) + 1]?.focus();
-    else fold.click();
-  } else if (event.key === 'ArrowLeft') {
-    if (fold && isOpen) fold.click();
-    else at.closest('ul')?.closest('li')?.querySelector<HTMLElement>('.realm-folder-name')?.focus();
-  } else return;
-  event.preventDefault();
-}
-
 export default function WorldFolders({ tree, folders, ...list }: ListProps & { tree: readonly WorldTreeNode[]; folders: Folders }) {
   const t = list.dictionary.world.page;
   const { open, toggle } = folders;
@@ -138,7 +120,7 @@ export default function WorldFolders({ tree, folders, ...list }: ListProps & { t
 
   return (
     // eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions -- arrow keys between the names, which are real buttons
-    <ul className="realm-folders" onKeyDown={onArrows}>
+    <ul className="realm-folders" onKeyDown={folderArrows}>
       {/* What belongs to nothing stands below, as beside the family tree (WorldAside) */}
       {treeRoots(tree).roots.map(entry)}
     </ul>

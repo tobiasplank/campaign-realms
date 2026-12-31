@@ -52,6 +52,7 @@ export default function WhatsNewDialog({ lang, data: { slides, more }, onClose: 
   if (opened) {
     return (
       <Dialog
+        scene={<NoteScene />}
         open
         size="lg"
         title={opened.title}
@@ -64,7 +65,6 @@ export default function WhatsNewDialog({ lang, data: { slides, more }, onClose: 
           </Button>
         }
       >
-        <NoteScene />
         <NoteView slide={opened} labels={view} />
       </Dialog>
     );
@@ -75,6 +75,7 @@ export default function WhatsNewDialog({ lang, data: { slides, more }, onClose: 
   const last = index === steps - 1;
   return (
     <Dialog
+      scene={<NoteScene />}
       open
       size="lg"
       title={slide ? slide.title : t.more}
@@ -109,7 +110,6 @@ export default function WhatsNewDialog({ lang, data: { slides, more }, onClose: 
       }
     >
       <div className="realm-whats-new" aria-live="polite">
-        <NoteScene />
         {slide ? (
           <div key={index} className="realm-whats-new__slide space-y-4">
             <FullPicture slide={slide} labels={view} />

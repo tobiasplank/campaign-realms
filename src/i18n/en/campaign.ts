@@ -156,7 +156,6 @@ export const texts = {
       back: "Back",
       close: "Close",
       invitedTitle: "You are invited",
-      invitedSubtitle: "To a campaign",
       roleLabel: "Your role",
       expiresLabel: "Valid until",
       accept: "Accept invite",

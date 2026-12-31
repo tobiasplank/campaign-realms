@@ -9,7 +9,7 @@ import { join, posix, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(import.meta.dirname, '../..');
-const AREAS = ['play', 'sheet', 'sheet-phone', 'spellbook.late', 'inventory.late', 'fight', 'fight.late', 'fight-field.late', 'lobby.late', 'encounter-plan.late', 'bottom-search', 'chase.late', 'campaign', 'party', 'dashboard', 'start', 'parchment', 'session-clock.late', 'rest.late', 'increase.late', 'writing', 'collab.late', 'releases', 'releases.late', 'catalog', 'assistant', 'factions', 'maps', 'maps.late', 'map-drawing.late', 'map-fog.late', 'campaign-setup', 'welcome', 'auth', 'new-password', 'legal', 'admin', 'settings', 'settings-look', 'world', 'world.late', 'world-tree.late', 'campaign-head', 'wizard', 'table', 'table.late', 'words', 'shops'] as const;
+const AREAS = ['play', 'sheet', 'sheet-phone', 'spellbook.late', 'inventory.late', 'fight', 'fight.late', 'fight-field.late', 'lobby.late', 'encounter-plan.late', 'bottom-search', 'chase.late', 'campaign', 'party', 'dashboard', 'start', 'parchment', 'session-clock.late', 'rest.late', 'increase.late', 'writing', 'collab.late', 'releases', 'releases.late', 'catalog', 'assistant', 'factions', 'maps', 'maps.late', 'map-drawing.late', 'map-fog.late', 'campaign-setup', 'welcome', 'auth', 'new-password', 'legal', 'admin', 'settings', 'settings-look', 'world', 'world.late', 'world-tree.late', 'campaign-head', 'wizard', 'conform', 'table', 'table.late', 'words', 'library', 'shops'] as const;
 
 /** Shown only by components that bring the styles, so that a page doesn't carry them for a part that loads later */
 const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | readonly (typeof AREAS)[number][]; by: readonly string[]; /** Parts that stand only inside those of `by` */ inside?: readonly string[] }>> = {
@@ -80,6 +80,11 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   'components/maps/draw/Switches.tsx': { area: 'map-drawing.late', by: [], inside: ['DrawPanel', 'ObjectFields', 'PlaceFields'].map((name) => `components/maps/draw/${name}.tsx`) },
   'components/maps/draw/ObjectFields.tsx': { area: 'map-drawing.late', by: [], inside: ['components/maps/draw/DrawPanel.tsx'] },
   'components/campaign/workspace/SessionProgress.tsx': { area: 'session-clock.late', by: ['components/campaign/workspace/SessionClock.tsx'] },
+  // The sheet of a commoner loads with its styles; every page names a mention, whose window may show one
+  'components/character/CharacterSheetView.tsx': {
+    area: 'sheet',
+    by: ['character/PremadeGallery', 'character/levelUp/LevelUpWizard', 'character/sheet/AbilitiesTab', 'character/wizard/CharacterWizard', 'character/wizard/SoFar', 'content/CommonerSheet', 'content/wizard/CommonerSheet'].map((name) => `components/${name}.tsx`),
+  },
   // Parts of the spells tab, which loads its styles with itself
   'components/character/sheet/SpellCasting.tsx': { area: 'spellbook.late', by: ['components/character/sheet/SpellbookTab.tsx'] },
   'components/character/sheet/SpellFilterBar.tsx': { area: 'spellbook.late', by: ['components/character/sheet/SpellbookTab.tsx'], inside: ['components/character/sheet/SpellPreparePanel.tsx'] },
@@ -106,7 +111,7 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   // The character sheet shows documents that load later
   'components/codex/Veil.tsx': {
     area: 'writing',
-    by: ['components/codex/GalleryEditor.tsx', 'components/codex/WikiDocView.tsx', 'components/codex/WikiGallery.tsx'],
+    by: ['components/codex/WikiDocView.tsx', 'components/codex/WikiGallery.tsx'],
     inside: ['components/mentions/mentions.tsx'],
   },
   'components/mentions/mentions.tsx': {

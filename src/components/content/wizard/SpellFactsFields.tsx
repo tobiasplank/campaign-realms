@@ -6,7 +6,6 @@
  * (`campaignSpellFacts`); the field says what it found there and starts with it.
  */
 import Button from '../../base/Button';
-import Checkbox from '../../base/Checkbox';
 import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
 import Toggle from '../../base/Toggle';
@@ -21,6 +20,7 @@ import type { SpellFacts } from '../../../lib/rules/srd521/spellFacts';
 import { ABILITIES, CONDITIONS, DAMAGE_TYPES, type Ability, type DamageType } from '../../../lib/srd/schema';
 import { formatMessage } from '../../../lib/ui/format';
 import CheckboxGroup from './CheckboxGroup';
+import { BoxRow, FieldPart, RowSurface } from './FormParts';
 
 const ROLLS = ['none', 'melee', 'ranged', 'save'] as const;
 /** Spells deal at most two kinds of damage (Ice Storm, Flame Strike) */
@@ -54,13 +54,14 @@ export default function SpellFactsFields({ facts, text, onChange, dictionary }: 
   const read = !facts && text?.trim() ? campaignSpellFacts(text) : null;
   const found = read ? foundIn(read, dictionary) : [];
   return (
-    <fieldset className="space-y-4 border-t border-line-subtle pt-4">
-      <legend className="sr-only">{t.title}</legend>
-      <Toggle checked={facts !== null} onChange={(on) => onChange(on ? (read && found.length > 0 ? spellFactsForm(read) : blankSpellFacts()) : null)} label={t.title} description={t.hint} />
+    <FieldPart title={t.title} hint={t.hint}>
+      <RowSurface>
+        <Toggle checked={facts !== null} onChange={(on) => onChange(on ? (read && found.length > 0 ? spellFactsForm(read) : blankSpellFacts()) : null)} label={t.toggle} />
+      </RowSurface>
       {read && <p className="text-xs text-fg-secondary">{found.length > 0 ? formatMessage(t.found, { list: found.join(', ') }) : t.foundNothing}</p>}
       {facts && (
-        <>
-          <div className="grid gap-4 sm:grid-cols-3">
+        <div className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
             <SelectField label={t.roll} value={facts.roll} options={ROLLS.map((value) => ({ value, label: t.rolls[value] }))} onChange={(roll) => set({ roll })} />
             {facts.roll === 'save' && (
               <SelectField<Ability>
@@ -70,11 +71,15 @@ export default function SpellFactsFields({ facts, text, onChange, dictionary }: 
                 onChange={(saveAbility) => set({ saveAbility })}
               />
             )}
-            {facts.roll === 'save' && <Checkbox checked={facts.half} onChange={(half) => set({ half })} label={t.half} className="self-end" />}
           </div>
+          {facts.roll === 'save' && (
+            <RowSurface>
+              <BoxRow checked={facts.half} onChange={(half) => set({ half })} label={t.half} />
+            </RowSurface>
+          )}
           <div className="space-y-3">
             {facts.damage.map((part, index) => (
-              <div key={index} className="grid gap-4 sm:grid-cols-[8rem_minmax(0,1fr)_auto] sm:items-end">
+              <div key={index} className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-1 sm:grid-cols-[8rem_minmax(0,1fr)_auto]">
                 <TextField label={t.damageDice} hint={t.diceHint} value={part.dice} maxLength={5} onChange={(dice) => set({ damage: facts.damage.map((entry, at) => (at === index ? { ...entry, dice: dice.trim().toLowerCase() } : entry)) })} />
                 <SelectField<DamageType>
                   label={t.damageType}
@@ -82,22 +87,24 @@ export default function SpellFactsFields({ facts, text, onChange, dictionary }: 
                   options={DAMAGE_TYPES.map((value) => ({ value, label: damageTypes[value] }))}
                   onChange={(type) => set({ damage: facts.damage.map((entry, at) => (at === index ? { ...entry, type } : entry)) })}
                 />
-                <Button type="button" size="sm" variant="ghost" icon="trash" onClick={() => set({ damage: facts.damage.filter((_, at) => at !== index) })}>
+                <Button type="button" size="sm" variant="ghost" icon="trash" className="justify-self-start sm:mt-8" onClick={() => set({ damage: facts.damage.filter((_, at) => at !== index) })}>
                   {t.removeDamage}
                 </Button>
               </div>
             ))}
             {facts.damage.length < MAX_DAMAGE_PARTS && (
-              <Button type="button" size="sm" variant="secondary" icon="plus" onClick={() => set({ damage: [...facts.damage, { dice: '', type: 'fire' }] })}>
+              <Button type="button" variant="ghost" icon="plus" onClick={() => set({ damage: [...facts.damage, { dice: '', type: 'fire' }] })}>
                 {t.addDamage}
               </Button>
             )}
           </div>
-          <Checkbox checked={facts.heal !== null} onChange={(on) => set({ heal: on ? { dice: '', modifier: true } : null })} label={t.heals} />
+          <RowSurface>
+            <BoxRow checked={facts.heal !== null} onChange={(on) => set({ heal: on ? { dice: '', modifier: true } : null })} label={t.heals} />
+            {facts.heal && <BoxRow checked={facts.heal.modifier} onChange={(modifier) => facts.heal && set({ heal: { ...facts.heal, modifier } })} label={t.healModifier} />}
+          </RowSurface>
           {facts.heal && (
-            <div className="grid gap-4 sm:grid-cols-[8rem_minmax(0,1fr)] sm:items-end">
+            <div className="sm:w-1/2">
               <TextField label={t.healDice} hint={t.diceHint} value={facts.heal.dice} maxLength={5} onChange={(dice) => facts.heal && set({ heal: { ...facts.heal, dice: dice.trim().toLowerCase() } })} />
-              <Checkbox checked={facts.heal.modifier} onChange={(modifier) => facts.heal && set({ heal: { ...facts.heal, modifier } })} label={t.healModifier} />
             </div>
           )}
           <CheckboxGroup
@@ -118,8 +125,8 @@ export default function SpellFactsFields({ facts, text, onChange, dictionary }: 
               onChange={(higherTarget) => set({ higherTarget })}
             />
           </div>
-        </>
+        </div>
       )}
-    </fieldset>
+    </FieldPart>
   );
 }

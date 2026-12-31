@@ -1,0 +1,4 @@
+{
+  "parts": { "codex": "minor", "design-system": "patch", "planning": "patch" },
+  "summary": "Write a wiki entry in three steps, set its connections in one list, and be asked before typed changes are lost"
+}

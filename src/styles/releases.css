@@ -39,6 +39,15 @@
   color: var(--realm-ink);
 }
 
+/* Upon the painting the text itself fades out below the title, a strip of the sheet's color would show */
+.realm-dialog__panel:has(.realm-note-scene) > .realm-dialog__head::after {
+  content: none;
+}
+
+.realm-dialog__panel:has(.realm-note-scene) > .overflow-y-auto {
+  mask: linear-gradient(transparent, #000 1rem);
+}
+
 /* As large as the sheet and cut like it, so the painting reaches its torn edge */
 .realm-note-scene {
   position: absolute;

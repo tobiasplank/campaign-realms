@@ -8,6 +8,7 @@ import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
 import Icon from '../base/Icon';
+import { later } from '../base/Later';
 import { LoadingNote } from '../base/Placeholder';
 import { fieldLabel, weightText } from '../content/fieldLabels';
 import { fetchSrdTemplate } from '../content/wizard/TemplatePicker';
@@ -25,10 +26,11 @@ import { referenceKind, referenceName, setInCollection, type CatalogGroup, type 
 import { openCatalogEntry, type CampaignSource, type CatalogCampaign } from '../../lib/catalog/sync';
 import { chooseVersion } from '../../lib/catalog/view';
 import ReuseDialogs, { ownCopies, type Reuse } from './ReusePanel';
-import HistoryPanel from '../content/HistoryPanel';
 import type { ContentHandle } from '../../lib/campaignContent/client';
 import type { EntryPayload } from '../../lib/campaignContent/payload';
 import '../../styles/catalog.css';
+
+const HistoryPanel = later(() => import('../content/HistoryPanel'));
 
 interface CatalogDetailProps {
   group: CatalogGroup;
@@ -133,24 +135,7 @@ export default function CatalogDetail({ group, name, facts, beside, dictionary, 
     const source = column?.opened ? sources.get(column.opened.campaignId) : undefined;
     return column?.opened && source?.keys && isCampaignDm(source.campaign.role) ? { opened: column.opened, keys: source.keys } : null;
   };
-  const historyPanel = (contentId: string) => {
-    const found = historyOf(contentId);
-    if (!found) return null;
-    return (
-      <div className="basis-full pt-2">
-        <HistoryPanel
-          campaignId={found.opened.campaignId}
-          handle={found.opened.handle}
-          current={found.opened.payload}
-          keys={found.keys}
-          identity={identity}
-          dictionary={dictionary}
-          locale={locale}
-          onRestored={() => onChanged()}
-        />
-      </div>
-    );
-  };
+  const past = history === null ? null : historyOf(history);
 
   const readable = columns?.filter((column) => column.value !== null) ?? [];
   // On phones two versions have room beside each other
@@ -216,6 +201,7 @@ export default function CatalogDetail({ group, name, facts, beside, dictionary, 
                 <span className="min-w-0 flex-1">
                   <span className="block break-words font-bold text-fg">{title(member.campaignId)}</span>
                   <span className="block text-xs text-fg-secondary">{formatMessage(t.detail.revision, { revision: member.revision })}</span>
+                  {!readonly && member.readonly && <span className="block text-xs font-bold text-gold">{t.readonlyTag}</span>}
                 </span>
                 {campaign && (
                   <a
@@ -227,11 +213,10 @@ export default function CatalogDetail({ group, name, facts, beside, dictionary, 
                   </a>
                 )}
                 {historyOf(member.contentId) && (
-                  <Button variant="ghost" icon="history" className="realm-catalog__history" aria-expanded={history === member.contentId} onClick={() => setHistory((current) => (current === member.contentId ? null : member.contentId))}>
-                    {history === member.contentId ? dictionary.contentHistory.close : dictionary.contentHistory.open}
+                  <Button variant="ghost" icon="history" className="realm-catalog__history" aria-haspopup="dialog" onClick={() => setHistory(member.contentId)}>
+                    {dictionary.contentHistory.open}
                   </Button>
                 )}
-                {history === member.contentId && historyPanel(member.contentId)}
               </li>
             );
           })}
@@ -336,6 +321,20 @@ export default function CatalogDetail({ group, name, facts, beside, dictionary, 
         </div>
       )}
       <ReuseDialogs open={reuse} onClose={() => setReuse(null)} {...{ name, locale, group, own, dictionary, identity, campaigns, sources, title, valueText, onChanged }} />
+      {past && (
+        <HistoryPanel
+          campaignId={past.opened.campaignId}
+          name={name}
+          handle={past.opened.handle}
+          current={past.opened.payload}
+          keys={past.keys}
+          identity={identity}
+          dictionary={dictionary}
+          locale={locale}
+          onRestored={onChanged}
+          onClose={() => setHistory(null)}
+        />
+      )}
     </div>
   );
 }

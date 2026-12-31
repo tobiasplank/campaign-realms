@@ -6,7 +6,7 @@
  */
 import { useState } from 'react';
 import Button from '../base/Button';
-import Icon from '../base/Icon';
+import Tag from '../base/Tag';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { MATERIAL_PACK, missingMaterials } from '../../lib/items/materials';
@@ -35,31 +35,24 @@ export default function HomebrewPacks({ workspace, onAdded }: { workspace: Conte
     }
   };
 
+  const all = MATERIAL_PACK.length;
   return (
-    <section className="space-y-3" aria-labelledby="content-packs">
-      <div className="space-y-1">
-        <h2 id="content-packs" className="realm-setup-heading">
-          {t.heading}
-        </h2>
-        <p className="realm-setup-note">{t.intro}</p>
-      </div>
-      <div className="realm-surface realm-setup-rows">
-        <div className="realm-setup-row">
-          <div className="realm-setup-row__words">
-            <p className="realm-setup-name">{t.materials}</p>
-            <p className="realm-setup-hint">{t.materialsText}</p>
-          </div>
-          {missing.length === 0 ? (
-            <span className="inline-flex items-center gap-1 text-xs text-fg-muted">
-              <Icon name="check" />
-              {t.complete}
-            </span>
-          ) : (
-            <Button size="sm" variant="ghost" icon="plus" busy={busy} disabled={busy} onClick={() => void add()}>
-              {missing.length === MATERIAL_PACK.length ? t.add : formatMessage(t.addMissing, { count: missing.length })}
-            </Button>
-          )}
+    <section className="space-y-2" aria-labelledby="content-packs">
+      <h3 id="content-packs" className="font-serif text-xl font-medium">
+        {t.heading}
+      </h3>
+      <div className="realm-surface flex items-center gap-3 px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-bold">{t.materials}</p>
+          <p className="text-2xs text-fg-secondary">{missing.length === 0 ? formatMessage(t.allThere, { count: all }) : missing.length === all ? formatMessage(t.materialsText, { count: all }) : formatMessage(t.someThere, { count: all - missing.length, total: all })}</p>
         </div>
+        {missing.length === 0 ? (
+          <Tag variant="success">{t.complete}</Tag>
+        ) : (
+          <Button size="sm" busy={busy} disabled={busy} onClick={() => void add()}>
+            {missing.length === all ? t.add : formatMessage(t.addMissing, { count: missing.length })}
+          </Button>
+        )}
       </div>
     </section>
   );

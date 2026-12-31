@@ -27,9 +27,12 @@ const isDm = isCampaignDm(role);
 const loaded = await partRead(() => loadCampaignPlayers(page.supabase, campaign.id));
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('codex.pageTitle')} current="codex">
+<CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('codex.pageTitle')} current="codex" width="wide">
   <div class="space-y-6">
-    <ModuleHeader area="codex" title={t('codex.title')} intro={t('codex.intro')} />
+    <ModuleHeader area="codex" title={t('codex.title')}>
+      {/* What the open view holds; the island fills it in */}
+      <p id="codex-summary" class="min-h-[1.5em] text-fg"></p>
+    </ModuleHeader>
     {!loaded && <Unread players title={t('unread.players')} />}
     <CodexApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isDm} records={loaded?.value.records ?? []} />
   </div>

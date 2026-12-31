@@ -9,8 +9,6 @@ import { artPicturePath } from '../../lib/srd/pictureKinds';
 import { useSrdPicture } from '../../lib/srd/useSrdPicture';
 import type { PortraitRef } from '../../lib/rules/srd521/parse';
 import { usePortraitUrl } from './usePortraitUrl';
-// Pages with portraits open sheets later; named here, the build packs both styles into one smaller file
-import '../../styles/sheet.css';
 
 /**
  * Shows a decrypted portrait in its chosen square (phase F8); without an own

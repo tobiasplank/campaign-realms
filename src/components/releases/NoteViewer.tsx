@@ -60,6 +60,7 @@ export default function NoteViewer({ lang, steps }: Props) {
   const place = index === null ? null : placeInVersion(steps, index);
   return (
     <Dialog
+      scene={<NoteScene />}
       open={step !== undefined}
       size="wide"
       title={step?.title ?? ''}
@@ -83,7 +84,6 @@ export default function NoteViewer({ lang, steps }: Props) {
       }
     >
       <div ref={top} />
-      <NoteScene />
       {step && <NoteView key={index} slide={step} labels={t} />}
     </Dialog>
   );

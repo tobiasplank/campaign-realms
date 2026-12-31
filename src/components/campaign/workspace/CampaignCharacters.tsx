@@ -53,7 +53,8 @@ import { noOverviewPeople, onOverviewPeople, overviewPeople } from '../../../lib
 import type { RunningSession } from '../../../lib/campaign/sessionTimer';
 import { ago } from '../../../lib/ui/ago';
 import GroupMember from '../dashboard/GroupMember';
-import OverviewZone, { PLACE } from '../dashboard/OverviewZone';
+import OverviewZone from '../dashboard/OverviewZone';
+import { PLACE } from '../dashboard/overviewPlaces';
 import OwnCharacter from '../dashboard/OwnCharacter';
 import type { Vitals as Values } from '../dashboard/vital';
 import { useRunningSession } from './useRunningSession';

@@ -27,7 +27,13 @@ const modules = page.workspace.modules || DEFAULT_CAMPAIGN_MODULES;
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={title} current={area} width="wide">
   <div class="space-y-6">
-    <ModuleHeader area={area} title={title} intro={area === 'calendar' ? undefined : t('world.page.intro')} />
+    {area === 'calendar' ? (
+      <ModuleHeader area={area} title={title} intro={t('calendar.about')}>
+        <div slot="actions" id="calendar-actions" class="max-lg:hidden"></div>
+      </ModuleHeader>
+    ) : (
+      <ModuleHeader area={area} title={title} intro={t('world.page.intro')} />
+    )}
     {area === 'calendar' ? (
       <CalendarApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isDm} />
     ) : (

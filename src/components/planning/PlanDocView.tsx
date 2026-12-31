@@ -1,15 +1,13 @@
 /**
  * Renders a planning document (lib/planning/doc.ts) as React elements; no
  * HTML string is ever built. Sections carry an anchor, a check box for play
- * ("done") and the entries that link to them; plan links jump to their
- * target.
+ * ("done") at its end; plan links jump to their target.
  */
 import { Fragment, type ReactNode } from 'react';
 import Checkbox from '../base/Checkbox';
 import DocTable from '../base/DocTable';
 import { safeHref } from '../../lib/wiki/doc';
 import { planNodeText, sectionAnchor, type PlanDoc, type PlanMark, type PlanNode } from '../../lib/planning/doc';
-import type { Backlink } from '../../lib/planning/entry';
 import '../../styles/writing.css';
 
 export interface PlanDocViewProps {
@@ -21,8 +19,7 @@ export interface PlanDocViewProps {
   /** Title of a link target, or null when it no longer exists */
   targetTitle: (entry: string, heading: string | null) => string | null;
   onNavigate: (entry: string, heading: string | null) => void;
-  backlinks: ReadonlyMap<string, Backlink[]>;
-  labels: { done: string; linkedFrom: string; missing: string };
+  labels: { done: string; missing: string };
 }
 
 function applyMark(mark: PlanMark, children: ReactNode, props: PlanDocViewProps, key: number): ReactNode {
@@ -96,30 +93,10 @@ function renderBlock(node: PlanNode, index: number, props: PlanDocViewProps): Re
       const text = planNodeText(node).trim();
       if (!id || !text) return <Tag key={index}>{inline()}</Tag>;
       const isDone = props.done.includes(id);
-      const linked = props.backlinks.get(`${props.entryId}#${id}`) ?? [];
       return (
         <div key={index} id={sectionAnchor(props.entryId, id)} className="realm-plan-section scroll-mt-24">
-          <div className="flex items-start gap-2">
-            {props.onToggle && (
-              <span className="pt-0.5">
-                <Checkbox checked={isDone} onChange={(checked) => props.onToggle!(id, checked)} label={`${props.labels.done}: ${text}`} hideLabel />
-              </span>
-            )}
-                  <Tag className={isDone ? 'text-fg-muted line-through' : undefined}>{inline()}</Tag>
-          </div>
-          {linked.length > 0 && (
-            <p className="text-2xs text-fg-muted">
-              {props.labels.linkedFrom}{' '}
-              {linked.map((link, linkIndex) => (
-                <Fragment key={link.entryId}>
-                  {linkIndex > 0 && ', '}
-                  <button type="button" className="realm-details-link" onClick={() => props.onNavigate(link.entryId, null)}>
-                    {link.title}
-                  </button>
-                </Fragment>
-              ))}
-            </p>
-          )}
+          <Tag className={isDone ? 'text-fg-muted line-through' : undefined}>{inline()}</Tag>
+          {props.onToggle && <Checkbox checked={isDone} onChange={(checked) => props.onToggle!(id, checked)} label={`${props.labels.done}: ${text}`} hideLabel />}
         </div>
       );
     }
@@ -145,5 +122,5 @@ function renderBlock(node: PlanNode, index: number, props: PlanDocViewProps): Re
 }
 
 export default function PlanDocView(props: PlanDocViewProps) {
-  return <div className="realm-wiki-text">{props.doc.content.map((node, index) => renderBlock(node, index, props))}</div>;
+  return <div className="realm-wiki-text realm-wiki-text--story">{props.doc.content.map((node, index) => renderBlock(node, index, props))}</div>;
 }

@@ -1,5 +1,5 @@
 /**
- * MeterRow: React counterpart of MeterRow.astro (labelled progress bar).
+ * MeterRow: a labelled progress bar.
  * `valueLabel` replaces the default "current / total (percent%)" text,
  * e.g. for formatted byte sizes.
  */

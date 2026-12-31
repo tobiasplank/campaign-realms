@@ -1,7 +1,7 @@
 /** Tabs, filters and versions side by side of "Your content" (redesign) */
 import { describe, expect, it } from 'vitest';
 import type { CatalogGroup } from '../model';
-import { activeFilters, chooseVersion, filterGroups, NO_FILTERS, tabOf } from '../view';
+import { activeFilters, chooseVersion, filterGroups, kindsOn, NO_FILTERS, onTab, tabOf } from '../view';
 
 const group = (lineageId: string, kind: CatalogGroup['kind'], name: Record<string, string>, more: Partial<CatalogGroup> & { campaigns?: string[] } = {}): CatalogGroup => ({
   lineageId,
@@ -30,6 +30,7 @@ describe('filterGroups', () => {
 
   it('narrows by campaign, origin, language, collection and differences', () => {
     const found = (filters: Partial<typeof NO_FILTERS>) => ids(filterGroups(groups, 'all', '', { ...NO_FILTERS, ...filters }, [{ id: 'mine', name: 'Mine', lineages: ['feat'] }]));
+    expect(found({ kind: 'spell' })).toEqual(['net', 'light']);
     expect(found({ campaign: 'b' })).toEqual(['net']);
     expect(found({ source: 'srd' })).toEqual(['light']);
     expect(found({ source: 'own' })).toEqual(['net', 'feat']);
@@ -38,6 +39,17 @@ describe('filterGroups', () => {
     expect(found({ differsOnly: true })).toEqual(['net']);
     // A collection deleted meanwhile filters nothing
     expect(found({ collection: 'gone' })).toHaveLength(3);
+  });
+
+  it('offers the exact kinds of a tab and lets go of one that stands on another', () => {
+    const more = [...groups, group('elf', 'species', { en: 'Elf' }), group('rule', 'note', { en: 'Fog' })];
+    expect(kindsOn(more, 'character').sort()).toEqual(['feat', 'species']);
+    expect(kindsOn(more, 'all')).toHaveLength(4);
+    expect(kindsOn(more, 'item')).toEqual([]);
+    const feats = { ...NO_FILTERS, kind: 'feat' as const, campaign: 'b' };
+    expect(onTab(feats, 'character')).toBe(feats);
+    expect(onTab(feats, 'all')).toBe(feats);
+    expect(onTab(feats, 'spell')).toEqual({ ...NO_FILTERS, campaign: 'b' });
   });
 
   it('counts the filters in force', () => {

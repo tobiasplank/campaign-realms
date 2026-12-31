@@ -14,6 +14,7 @@ import type { LocalizedText } from '../../lib/srd/content';
 import { ABILITIES, MONSTER_SECTIONS, type MonsterData } from '../../lib/srd/schema';
 import RulesText from '../base/RulesText';
 import Tag from '../base/Tag';
+import FactRows from './FactRows';
 import { blockText, signed, statBlockLines } from './statBlockLines';
 
 interface StatBlockProps {
@@ -22,98 +23,88 @@ interface StatBlockProps {
   locale: string;
   dictionary: TranslationDictionary;
   className?: string;
+  /** The window or panel around it already says the name */
+  hideName?: boolean;
   /** An SRD stat block: shows the CC-BY notice, with the adaptation note when a platform admin changed it (audit WP-07) */
   srd?: { modified?: boolean };
 }
 
-export default function StatBlock({ name, data, locale, dictionary, className, srd }: StatBlockProps) {
+export default function StatBlock({ name, data, locale, dictionary, className, hideName = false, srd }: StatBlockProps) {
   const t = dictionary.statBlock;
   const text = (value: LocalizedText) => blockText(value, locale);
   const { vitals, details, challenge } = statBlockLines(data, locale, dictionary);
 
   return (
-    <article className={`@container rounded-xl border border-line bg-surface p-4 sm:p-5 space-y-4 ${className ?? ''}`}>
+    <article className={`@container space-y-5 ${className ?? ''}`}>
       <header className="space-y-1">
-        <h3 className="font-serif text-xl font-semibold text-heading">{text(name)}</h3>
+        {!hideName && <h3 className="font-serif text-2xl font-medium">{text(name)}</h3>}
         {data.edition === '5.1' && <Tag>{dictionary.srdEntry.edition51}</Tag>}
-        <p className="text-xs italic text-fg-muted">{text(data.typeLine)}</p>
+        <p className="text-xs italic text-fg-secondary">{text(data.typeLine)}</p>
       </header>
 
-      <dl className="grid grid-cols-2 @md:grid-cols-4 gap-2 border-t border-line-gold pt-3">
+      <dl className="realm-surface grid grid-cols-2 gap-x-4 gap-y-3 px-4 py-3 @lg:grid-cols-4">
         {vitals.map(([label, value]) => (
           <div key={label} className="min-w-0">
-            <dt className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{label}</dt>
-            <dd className="text-sm text-fg">{value}</dd>
+            <dt className="text-2xs text-fg-secondary">{label}</dt>
+            <dd className="text-sm font-semibold text-fg">{value}</dd>
           </div>
         ))}
       </dl>
 
-      <table className="w-full border-collapse text-center text-xs" aria-label={t.abilitiesLabel}>
-        <thead>
-          <tr className="text-2xs text-fg-muted">
-            <th scope="col" className="sr-only">
-              {t.abilitiesLabel}
-            </th>
-            {ABILITIES.map((ability) => (
-              <th key={ability} scope="col" className="px-0.5 @md:px-1 pb-1 font-bold @md:tracking-wider">
-                {dictionary.rules.abilityShort[ability]}
+      <div className="realm-surface px-2 py-3 @md:px-4">
+        <table className="w-full border-collapse text-center text-xs tabular-nums" aria-label={t.abilitiesLabel}>
+          <thead>
+            <tr className="text-2xs text-fg-secondary">
+              <th scope="col" className="sr-only">
+                {t.abilitiesLabel}
               </th>
+              {ABILITIES.map((ability) => (
+                <th key={ability} scope="col" className="px-0.5 pb-1 font-semibold">
+                  {dictionary.rules.abilityShort[ability]}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="text-fg">
+            <tr className="font-serif text-xl font-medium">
+              <th scope="row" className="sr-only">
+                {t.abilitiesLabel}
+              </th>
+              {ABILITIES.map((ability) => (
+                <td key={ability} className="px-0.5 pb-1">
+                  {data.abilities[ability].score}
+                </td>
+              ))}
+            </tr>
+            {(
+              [
+                [t.modifier, (ability) => abilityModifier(data.abilities[ability].score)],
+                [t.save, (ability) => data.abilities[ability].save],
+              ] satisfies [string, (ability: (typeof ABILITIES)[number]) => number][]
+            ).map(([label, valueOf]) => (
+              <tr key={label}>
+                <th scope="row" className="pr-1 text-left text-2xs font-normal text-fg-secondary">
+                  {label}
+                </th>
+                {ABILITIES.map((ability) => (
+                  <td key={ability} className="px-0.5 py-1">
+                    {signed(valueOf(ability))}
+                  </td>
+                ))}
+              </tr>
             ))}
-          </tr>
-        </thead>
-        <tbody className="font-mono text-fg">
-          <tr className="bg-surface-sunken/60">
-            <th scope="row" className="sr-only">
-              {t.abilitiesLabel}
-            </th>
-            {ABILITIES.map((ability) => (
-              <td key={ability} className="px-0.5 @md:px-1 py-1 font-semibold">
-                {data.abilities[ability].score}
-              </td>
-            ))}
-          </tr>
-          <tr>
-            <th scope="row" className="pr-1 text-left text-2xs font-normal text-fg-muted">
-              {t.modifier}
-            </th>
-            {ABILITIES.map((ability) => (
-              <td key={ability} className="px-0.5 @md:px-1 py-1">
-                {signed(abilityModifier(data.abilities[ability].score))}
-              </td>
-            ))}
-          </tr>
-          <tr className="bg-surface-sunken/60">
-            <th scope="row" className="pr-1 text-left text-2xs font-normal text-fg-muted">
-              {t.save}
-            </th>
-            {ABILITIES.map((ability) => (
-              <td key={ability} className="px-0.5 @md:px-1 py-1">
-                {signed(data.abilities[ability].save)}
-              </td>
-            ))}
-          </tr>
-        </tbody>
-      </table>
+          </tbody>
+        </table>
+      </div>
 
-      <dl className="space-y-1 border-t border-line-gold pt-3 text-xs text-fg-secondary">
-        {details.map(([label, value]) => (
-          <div key={label}>
-            <dt className="inline font-semibold text-fg">{label} </dt>
-            <dd className="inline">{value}</dd>
-          </div>
-        ))}
-        <div>
-          <dt className="inline font-semibold text-fg">{t.challenge} </dt>
-          <dd className="inline">{challenge}</dd>
-        </div>
-      </dl>
+      <FactRows rows={[...details, [t.challenge, challenge]]} />
 
       {MONSTER_SECTIONS.map((key) => {
         const section = data.sections[key];
         if (!section) return null;
         return (
           <section key={key} className="space-y-2">
-            <h4 className="border-b border-line-gold pb-1 font-serif text-base font-semibold text-gold">{t.sections[key]}</h4>
+            <h4 className="font-serif text-xl font-medium">{t.sections[key]}</h4>
             {section.intro && <RulesText text={text(section.intro)} />}
             {section.entries.map((entry, index) => (
               <RulesText key={index} text={`**${text(entry.name)}.** ${text(entry.text)}`} />

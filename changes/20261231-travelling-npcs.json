@@ -1,0 +1,4 @@
+{
+  "parts": { "players": "patch", "encryption": "patch" },
+  "summary": "Show NPCs who travel with a character party on their page, and look at compared key fingerprints again"
+}

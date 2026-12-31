@@ -333,7 +333,7 @@ function Editor({ campaignId, identity, dictionary }: { campaignId: string; iden
           {problem}
           <div className="space-y-1">
             <p className="realm-setup-note">
-              <Tag variant="gold">{dictionary.ui.houseRule}</Tag> {t.houseRuleCallout}
+              <Tag variant="gold">{dictionary.ui.houseRule}.</Tag> {t.houseRuleCallout}
             </p>
             <p className="realm-setup-note">{t.intro}</p>
           </div>
@@ -344,7 +344,7 @@ function Editor({ campaignId, identity, dictionary }: { campaignId: string; iden
           <Artwork id="place-shop" sizes="15rem" />
         </div>
       </div>
-      <SettingsActions label={t.save} busy={busy} disabled={!changed} onSave={() => void save()} other={changed ? { label: actions.discard, onClick: discard, danger: true } : null} />
+      <SettingsActions label={t.save} short={dictionary.campaignWizard.settings.leaveSave} busy={busy} disabled={!changed} onSave={() => void save()} other={changed ? { label: actions.discard, onClick: discard, danger: true } : null} />
     </>
   );
 }

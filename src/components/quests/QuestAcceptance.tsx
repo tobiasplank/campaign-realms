@@ -91,7 +91,7 @@ export default function QuestAcceptance(props: {
     <div className={`space-y-3 ${box}`}>
       {hint && <p className="text-fg-secondary">{hint}</p>}
       {kind === 'single' && choices.length > 0 && (
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="flex flex-wrap items-end justify-center gap-2">
           {choices.length > 1 && <SelectField label={a.character} value={character} onChange={setCharacter} options={choices.map((entry) => ({ value: entry.id, label: entry.name }))} />}
           <Button variant="primary" className="realm-btn--wraps" onClick={() => props.onAccept(character || choices[0].id, null)} disabled={props.busy}>
             {choices.length === 1 ? formatMessage(a.acceptAs, { character: choices[0].name }) : a.accept}
@@ -99,7 +99,7 @@ export default function QuestAcceptance(props: {
         </div>
       )}
       {kind === 'party' && partyChoices.length > 0 && (
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="flex flex-wrap items-end justify-center gap-2">
           {partyChoices.length > 1 && <SelectField label={a.party} value={party} onChange={setParty} options={partyChoices.map((entry) => ({ value: entry.partyId, label: props.nameOfParty(entry.partyId) }))} />}
           <Button
             variant="primary"

@@ -9,10 +9,11 @@ import { useEffect, useMemo, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import DetailDrawer from '../base/DetailDrawer';
-import Icon from '../base/Icon';
+import ChoiceRows from '../base/ChoiceRows';
+import Icon, { type IconName } from '../base/Icon';
+import PictureRow from '../base/PictureRow';
 import RulesText from '../base/RulesText';
 import SearchField from '../base/SearchField';
-import SelectField from '../base/SelectField';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { loadCampaignLibrary, type CampaignLibrary } from '../../lib/campaignContent/library';
@@ -27,6 +28,7 @@ import SrdNotice from '../content/SrdNotice';
 import '../../i18n/parts/base';
 import { fetchSrdNames } from '../../lib/srd/client';
 import { srdEntry } from '../../lib/srd/entries';
+import '../../styles/campaign.css';
 
 type Labels = CodexLabels['encyclopedia'];
 
@@ -122,15 +124,15 @@ export function WikiOriginBlock({ source, context, t }: { source: WikiOriginRef;
     state.text.source === 'srd' && context ? (
       <SrdNotice dictionary={getTranslations(context.lang)} modified={state.text.modified} />
     ) : (
-      <p className="text-2xs text-fg-faint">{formatMessage(t.fromCampaign, { name: state.text.name })}</p>
+      <p className="text-2xs text-fg-secondary">{formatMessage(t.fromCampaign, { name: state.text.name })}</p>
     );
   if (source.mode === 'replace') {
     return (
-      <p className="flex flex-wrap items-center gap-2 text-2xs text-fg-muted">
+      <p className="flex flex-wrap items-center gap-x-4 text-fg-secondary">
         <span>{formatMessage(t.basedOn, { name: state.text.name })}</span>
-        <button type="button" className="realm-details-link" onClick={() => setOpen(true)}>
+        <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
           {t.showOriginal}
-        </button>
+        </Button>
         {open && (
           <DetailDrawer open title={state.text.name} onClose={() => setOpen(false)} closeLabel={t.close}>
             <div className="space-y-3">
@@ -143,8 +145,8 @@ export function WikiOriginBlock({ source, context, t }: { source: WikiOriginRef;
     );
   }
   return (
-    <section className="space-y-2 rounded-lg border border-line-subtle bg-surface-sunken p-4" aria-label={state.text.name}>
-      {state.text.description ? <RulesText text={state.text.description} className="text-sm text-fg" /> : <p className="text-sm text-fg-muted">{state.text.name}</p>}
+    <section className="realm-surface space-y-2 p-4" aria-label={state.text.name}>
+      {state.text.description ? <RulesText text={state.text.description} className="text-fg" /> : <p className="text-fg-secondary">{state.text.name}</p>}
       {notice}
     </section>
   );
@@ -177,6 +179,8 @@ export function WikiOriginEditor(props: {
   const [options, setOptions] = useState<OriginOption[] | null>(null);
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const sign = (name: IconName) => <Icon name={name} className="mx-1 shrink-0 text-2xl" />;
   const { state: current, retry } = useOrigin(props.value?.ref, context);
 
   useEffect(() => {
@@ -211,62 +215,50 @@ export function WikiOriginEditor(props: {
     }
   };
 
+  const kindOf = (ref: string) => (ref.startsWith('srd:') ? 'SRD' : t.kinds.campaign);
   return (
-    <div className="space-y-3 rounded-lg border border-line-subtle bg-surface p-4">
-      <div>
-        <p className="text-xs font-medium text-fg">{t.source}</p>
-        <p className="text-2xs text-fg-muted">{t.sourceHint}</p>
-      </div>
+    <section className="space-y-3">
+      <h2 className="realm-section-title">
+        {t.source}
+        {props.value && <span>{current?.failed ? null : current ? `${current.text?.name ?? t.hidden}, ${kindOf(props.value.ref)}` : t.loading}</span>}
+      </h2>
       {props.value ? (
-        <div className="space-y-3">
-          <p className="flex flex-wrap items-center gap-2 text-sm text-fg">
-            <Icon name="book-open" className="text-fg-muted" />
-            {current?.failed ? null : current ? (current.text?.name ?? t.hidden) : t.loading}
-            <span className="text-2xs text-fg-muted">{props.value.ref.startsWith('srd:') ? t.kinds[props.value.ref.split(':')[1] as OriginOption['kind']] : t.kinds.campaign}</span>
-          </p>
+        <>
+          <p className="text-2xs text-fg-secondary">{t.sourceHint}</p>
           {current?.failed && <OriginFailed lang={context.lang} onRetry={retry} t={t} />}
-          <SelectField<WikiSourceMode>
+          <ChoiceRows<WikiSourceMode>
             label={t.mode}
             value={props.value.mode}
             options={WIKI_SOURCE_MODES.map((mode) => ({ value: mode, label: t.modes[mode] }))}
-            onChange={(mode) => props.onChange({ ref: props.value!.ref, mode })}
+            onChange={(mode) => props.value && props.onChange({ ref: props.value.ref, mode })}
           />
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="secondary" icon="copy" onClick={() => void takeOver()} busy={busy} disabled={!current?.text}>
-              {t.takeOver}
-            </Button>
-            <Button type="button" size="sm" variant="ghost" icon="link-off" onClick={() => props.onChange(undefined)}>
-              {t.remove}
-            </Button>
-          </div>
-          <p className="text-2xs text-fg-muted">{t.takeOverHint}</p>
-        </div>
+          <ul className="realm-surface realm-list-rule realm-picture-rows">
+            {current?.text && <PictureRow picture={sign('copy')} name={t.takeOver} detail={t.takeOverHint} onOpen={busy ? undefined : () => void takeOver()} />}
+            <PictureRow picture={sign('close')} name={t.remove} onOpen={() => props.onChange(undefined)} />
+          </ul>
+        </>
       ) : (
-        <div className="space-y-2">
-          <SearchField label={t.search} value={query} onChange={setQuery} placeholder={t.search} clearLabel={t.clear} hideLabel />
-          {query.trim() && (
-            <ul className="max-h-64 space-y-1 overflow-y-auto">
-              {options === null ? (
-                <li className="text-xs text-fg-muted">{t.loading}</li>
-              ) : found.length === 0 ? (
-                <li className="text-xs text-fg-muted">{t.noResults}</li>
-              ) : (
-                found.map((option) => (
-                  <li key={option.ref} className="flex items-center justify-between gap-2 rounded-md px-2 py-1 hover:bg-surface-hover">
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm text-fg">{option.name}</span>
-                      <span className="block text-2xs text-fg-muted">{t.kinds[option.kind]}</span>
-                    </span>
-                    <Button type="button" size="sm" variant="ghost" icon="link" onClick={() => props.onChange({ ref: option.ref, mode: 'after' })}>
-                      {t.pick}
-                    </Button>
-                  </li>
-                ))
-              )}
-            </ul>
+        <>
+          <ul className="realm-surface realm-list-rule realm-picture-rows">
+            <PictureRow picture={sign('book-open')} name={t.none} detail={t.noneHint} onOpen={() => setPicking((open) => !open)} expanded={picking} end={<Icon name={picking ? 'chevron-up' : 'chevron-down'} className="shrink-0 text-fg-secondary" />} />
+          </ul>
+          {picking && (
+            <>
+              <SearchField label={t.search} value={query} onChange={setQuery} placeholder={t.search} clearLabel={t.clear} hideLabel />
+              {query.trim() &&
+                (options === null || found.length === 0 ? (
+                  <p className="text-fg-secondary">{options === null ? t.loading : t.noResults}</p>
+                ) : (
+                  <ul className="realm-surface realm-list-rule realm-picture-rows" aria-label={t.pick}>
+                    {found.map((option) => (
+                      <PictureRow key={option.ref} name={option.name} detail={t.kinds[option.kind]} onOpen={() => props.onChange({ ref: option.ref, mode: 'after' })} />
+                    ))}
+                  </ul>
+                ))}
+            </>
           )}
-        </div>
+        </>
       )}
-    </div>
+    </section>
   );
 }

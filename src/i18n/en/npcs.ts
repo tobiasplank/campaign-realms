@@ -2,6 +2,7 @@
 export const texts = {
   npcs: {
     withoutParty: "NPCs without a party",
+    inCharacterParties: "NPCs in character parties",
     dashboardHeading: "NPCs",
     dashboardCreate: "Create",
     showAll: "See all",

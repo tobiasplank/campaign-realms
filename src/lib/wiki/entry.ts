@@ -85,6 +85,8 @@ export function parseWikiOrigin(value: unknown): WikiOriginRef | null {
 
 /** Types shown in the geography view */
 export const PLACE_TYPES: ReadonlySet<string> = new Set<WikiType>(['plane', 'planet', 'continent', 'region', 'kingdom', 'duchy', 'city', 'village', 'street', 'cave', 'outpost', 'building']);
+/** Whose first picture is a portrait and stands beside the summary */
+export const PORTRAIT_TYPES: ReadonlySet<string> = new Set<WikiType>(['person', 'creature', 'monster', 'deity']);
 /** Types shown in the organization view */
 export const GROUP_TYPES: ReadonlySet<string> = new Set<WikiType>(['organization', 'military', 'authority', 'tribe']);
 

@@ -263,7 +263,7 @@ export const texts = {
       connect: "Connect",
       connecting: "Connecting...",
       back: "Back",
-      codesTitle: "Codes for emergencies",
+      codesTitle: "Recovery codes",
       codesText: "If your phone is gone, these get you in. Each code works once. You only see them now.",
       copyCodes: "Copy",
       saveCodes: "As a file",

@@ -17,7 +17,7 @@ export const texts: typeof english = {
     goesShares: "Freigaben, Sicherungspunkte und offene Vorschläge",
     goesVotes: "Stimmen für die Anführung, eine gewählte Anführung und die Stellvertretung",
     final: "Das lässt sich nicht rückgängig machen.",
-    keep: "{character} behalten",
+    cancel: "Abbrechen",
     confirm: "In NPC umwandeln",
     done: "{character} ist jetzt ein NPC.",
     failed: "Der Charakter konnte nicht umgewandelt werden.",

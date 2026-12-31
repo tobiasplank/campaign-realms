@@ -70,7 +70,8 @@ import { campaignPath, itemRequestsPath } from '../../../lib/campaign/invites';
 import { fetchWire } from '../../../lib/api/client';
 import { arr, looseObject, nullable, raw, str } from '../../../lib/api/wire';
 import AttentionRow from './AttentionRow';
-import OverviewZone, { PLACE } from './OverviewZone';
+import OverviewZone from './OverviewZone';
+import { PLACE } from './overviewPlaces';
 import '../../../styles/dashboard.css';
 
 const RequestAnswer = later(() => import('./RequestAnswer'));

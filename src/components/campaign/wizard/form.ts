@@ -3,6 +3,7 @@
  * plan documentation/20261230_plan_redesign_foundation.md): its defaults, the
  * draft a new campaign keeps in the browser and what is sent when saving.
  */
+import { BANNER_PRESETS, type BannerPreset } from '../../../lib/art';
 import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../../../lib/images/crop';
 import { DEFAULT_CAMPAIGN_MODULES, parseModulesInput } from '../../../lib/campaign/modules';
 import type { CampaignPayload } from '../../../lib/campaign/wizard';
@@ -66,6 +67,18 @@ export function parseDraft(raw: string | null, defaults: CampaignFormData): Camp
   } catch {
     return null;
   }
+}
+
+/** The banner a create draft would get without a picture of its own; a new one where none is kept */
+export function draftBanner(raw: string | null, random: () => number = Math.random): BannerPreset {
+  let kept: unknown = null;
+  try {
+    kept = JSON.parse(raw ?? 'null');
+  } catch {
+    // A broken draft is dropped as a whole (`parseDraft`)
+  }
+  const given = isObject(kept) ? kept.given : null;
+  return BANNER_PRESETS.find((preset) => preset === given) ?? BANNER_PRESETS[Math.floor(random() * BANNER_PRESETS.length)];
 }
 
 /** What the API takes, for a new campaign and for its settings */

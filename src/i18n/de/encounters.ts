@@ -640,7 +640,7 @@ export const texts: typeof english = {
       lastTarget: "Letztes Ziel: {name}",
       unread: {
         player: "Dieser Zauber nennt weder Angriff noch Rettungswurf, Schaden oder Heilung. Im Kampf wird deshalb nichts gewürfelt. Der DM kann die Werte beim Zauber eintragen.",
-        dm: "Dieser Zauber nennt weder Angriff noch Rettungswurf, Schaden oder Heilung. Im Kampf wird deshalb nichts gewürfelt. Trage die Werte in den Kampagneninhalten beim Zauber ein.",
+        dm: "Dieser Zauber nennt weder Angriff noch Rettungswurf, Schaden oder Heilung. Im Kampf wird deshalb nichts gewürfelt. Trage die Werte unter „Inhalte“ beim Zauber ein.",
       },
       targetsOptional: "Ziele (freiwillig)",
       sneak: {
@@ -750,7 +750,7 @@ export const texts: typeof english = {
       turnOf: { other: "{name} ist am Zug", name: "Du bist am Zug" },
       hiddenRollsOn: "Der DM darf in diesem Kampf verdeckt würfeln.",
       hiddenRolls: "Verdeckte Würfe",
-      hiddenRollsHint: "DM-Rollen dürfen in diesem Kampf verdeckt würfeln; Spieler sehen, dass das eingeschaltet ist.",
+      hiddenRollsHint: "DMs dürfen in diesem Kampf verdeckt würfeln; Spieler sehen, dass das eingeschaltet ist.",
       partly: {
         head: "Läuft bereits",
         preparing: "Der Kampf wird für dich vorbereitet",
@@ -841,7 +841,7 @@ export const texts: typeof english = {
         fey: "Unbekanntes Feenwesen",
         fiend: "Unbekannter Unhold",
         giant: "Unbekannter Riese",
-        humanoid: "Unbekannter Humanoide",
+        humanoid: "Unbekannter Humanoider",
         monstrosity: "Unbekannte Monstrosität",
         ooze: "Unbekannter Schlick",
         plant: "Unbekannte Pflanze",

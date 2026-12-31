@@ -308,6 +308,11 @@ body:has([data-own-head] [data-head-picture]) [data-head-picture]:not([data-own-
   margin-top: 4.5rem;
 }
 
+/* It takes the focus when it opens, so readers of screens begin there */
+.realm-module-header__title[tabindex="-1"]:focus {
+  outline: none;
+}
+
 /* Search and main button of an area */
 .realm-module-top {
   display: flex;
@@ -353,6 +358,64 @@ body:has([data-own-head] [data-head-picture]) [data-head-picture]:not([data-own-
   }
 }
 
+/* What is known of an entry in a word each: name and value (world, wiki) */
+.realm-facts {
+  display: grid;
+  padding: 0.25rem 1rem;
+  border: 1px solid transparent;
+  border-image: var(--realm-leaf) 24 fill / 24px / 0 stretch;
+}
+
+.realm-facts > div {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(5.5rem, 9rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  min-height: 2.75rem;
+  padding-block: 0.25rem;
+}
+
+/* In a narrow column the values need the room */
+aside > .realm-facts > div {
+  grid-template-columns: 6rem minmax(0, 1fr);
+}
+
+.realm-facts > div + div::before {
+  content: "";
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 2px;
+  background: var(--realm-ink);
+  opacity: 0.22;
+  mask: var(--realm-line-thin);
+}
+
+.realm-facts dt {
+  color: var(--realm-ink-soft);
+}
+
+.realm-facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.25rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.realm-facts :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--realm-action);
+  font-weight: 700;
+  text-align: start;
+}
+
+.realm-facts :is(button, a):hover {
+  text-decoration: underline;
+}
+
 /* A part of a page: its name, and at the end a number or a word */
 .realm-section-title {
   display: flex;
@@ -372,6 +435,53 @@ body:has([data-own-head] [data-head-picture]) [data-head-picture]:not([data-own-
   font-family: var(--realm-font-numeric);
   font-size: var(--text-sm);
   color: var(--realm-ink-soft);
+}
+
+/* A zone of the overview, also beside the chat (OverviewZone.tsx) */
+.realm-zone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: start;
+  gap: 0 0.875rem;
+}
+
+.realm-zone__title {
+  color: var(--realm-ink);
+  font-family: var(--font-serif);
+  font-size: 1.75rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.realm-zone__note {
+  color: var(--realm-ink-soft);
+  font-size: var(--text-2xs);
+}
+
+.realm-zone__actions {
+  display: flex;
+  flex-wrap: wrap;
+  margin-block: -0.5rem;
+  margin-left: auto;
+  margin-right: -0.625rem;
+}
+
+.realm-zone__body {
+  flex: 1 0 100%;
+  min-width: 0;
+  margin-top: 0.5rem;
+}
+
+/* Two actions stand below the list on phones, where both have room */
+@media (max-width: 639.98px) {
+  .realm-zone[data-acts="below"] > .realm-zone__actions {
+    order: 1;
+    flex: 1 0 100%;
+    justify-content: center;
+    gap: 0 1.5rem;
+    margin: 0.25rem 0 0;
+  }
 }
 
 /* Phones: at hand however long the list is; what runs below it fades out */
@@ -395,6 +505,14 @@ body:has([data-own-head] [data-head-picture]) [data-head-picture]:not([data-own-
 
 .realm-module-new > * {
   pointer-events: auto;
+}
+
+/* It fades the page out itself; the fade of the phone's bar would wash the button out */
+@media (max-width: 63.99rem) {
+  .realm-workspace:has(.realm-module-new):not(:has(.realm-split[data-entry-open="true"])) .realm-foot::before {
+    inset: 0;
+    background: var(--realm-ground);
+  }
 }
 
 /* A list and what is open of it side by side (world, journal); narrow: one or the other */

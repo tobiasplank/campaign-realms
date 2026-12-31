@@ -4,6 +4,7 @@ import type { texts as english } from '../en/npcs';
 export const texts: typeof english = {
   npcs: {
     withoutParty: "NPCs ohne Gruppe",
+    inCharacterParties: "NPCs in Charaktergruppen",
     dashboardHeading: "NPCs",
     dashboardCreate: "Erstellen",
     showAll: "Alle ansehen",
@@ -138,7 +139,7 @@ export const texts: typeof english = {
       scopeTitle: "Wo soll die Änderung gelten?",
       scopeOne: "Nur für {name}",
       scopeOneText: "Die Vorlage „{template}“ bleibt, wie sie ist.",
-      scopeBoth: "Auch in den Kampagneninhalten",
+      scopeBoth: "Auch unter „Inhalte“",
       scopeBothText: "Die Vorlage „{template}“ bekommt dieselben Werte wie {name}.",
       scopeOpen: "Spieler können diese Vorlage ansehen und sehen dann auch die neuen Werte.",
       scopeOther: "Auch {names} ist daraus entstanden, bleibt gleich, und du bekommst dort einen Hinweis.",
