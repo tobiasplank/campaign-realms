@@ -47,16 +47,16 @@
 
 .realm-table-map__place {
   position: relative;
-  width: min(100%, (100dvh - 21rem) * var(--map-ratio));
+  width: min(100%, (100dvh - var(--table-map-rest, 24rem)) * var(--map-ratio));
   min-width: min(100%, 18rem);
-  min-height: 16rem;
-  max-height: max(16rem, 100dvh - 21rem);
+  min-height: 13rem;
+  max-height: max(13rem, 100dvh - var(--table-map-rest, 24rem));
   margin-inline: auto;
   aspect-ratio: var(--map-ratio);
 }
 
 .realm-table-map[data-preview] .realm-table-map__place {
-  width: min(100%, (100dvh - 26rem) * var(--map-ratio));
+  width: min(100%, (100dvh - 27rem) * var(--map-ratio));
 }
 
 /* It lies on the table, not on a sheet of its own page */
@@ -67,23 +67,34 @@
   clip-path: none;
 }
 
-.realm-table-map__place > div > [role] {
+/* A part of the map reaches to the edge of its box: torn, not cut */
+.realm-table-map__place > div > :first-child {
   inset: 0;
+  clip-path: var(--realm-cut-panel);
 }
 
-.realm-table-map__place > div > [role]::after {
+.realm-table-map__place > div > :first-child::after {
   content: none;
 }
 
-.realm-table-map__place > [data-still] > [role] {
+.realm-table-map__place > [data-still] > :first-child {
   pointer-events: none;
 }
 
 .realm-table-map__back {
-  position: absolute;
-  z-index: 2;
   top: 0.75rem;
   left: 0.75rem;
+}
+
+/* No bar of the map's own page lies below the buttons here */
+.realm-table-map .realm-map-corner {
+  right: 0.75rem;
+  bottom: 0.75rem;
+}
+
+/* The line about choosing a part stands below it */
+.realm-table-map[data-aim] {
+  --table-map-rest: 26.5rem;
 }
 
 .realm-table-map figcaption {

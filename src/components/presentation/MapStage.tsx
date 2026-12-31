@@ -130,12 +130,12 @@ export default function MapStage({ piece, lang, full = false, still = false, onA
   const label = title ? formatMessage(t.map.named, { title }) : t.map.unnamed;
   if (url === null) return <p className="p-6 text-sm text-fg-muted">{t.pictureGone}</p>;
   return (
-    <figure className="realm-table-map" data-full={full || undefined}>
+    <figure className="realm-table-map" data-full={full || undefined} data-aim={onAim && !full ? '' : undefined}>
       <div ref={place} className="realm-table-map__place" style={{ '--map-ratio': width / height } as CSSProperties}>
         <MapNames layer={names} screen={root} canvas={canvas} lang={lang} label={label} size={size} places={named} controls={still ? null : controls}>
           {free && !still && (
-            <span className="realm-table-map__back" data-map-panel="">
-              <Button variant="secondary" size="sm" icon="eye" onClick={() => setFree(false)}>
+            <span className="realm-map-panel realm-table-map__back" data-map-panel="">
+              <Button variant="ghost" size="sm" icon="eye" onClick={() => setFree(false)}>
                 {t.map.back}
               </Button>
             </span>
