@@ -55,6 +55,8 @@ export const texts = {
     less: "One {item} less",
     more: "One {item} more",
     withContents: "Give with contents",
+    contentsLoose: "{items}. The contents arrive loose, the container empty.",
+    arriveLoose: "Containers arrive empty, everything else lies loose beside them.",
     showAll: "Show all {count}",
     showFewer: "Show fewer",
     tableTitle: "Trade with {name}",

@@ -134,35 +134,43 @@ export default function TradeTable({ tradeId, ledger, goods, dictionary, lang, o
 
   /** Coins, items and papers of one side; `source` says how many of each the character has */
   const things = (line: TransferLine, laid: ReactNode, from?: Holdings, end?: ReactNode) => (
-    <ul className="realm-surface realm-list-rule realm-picture-rows">
-      {purseLines(line.coins, goods.book).map(({ key, count, currency, coin }) => (
-        <PictureRow
-          key={key}
-          picture={
-            <span data-thing>
-              <CoinMark coin={coin} />
-            </span>
-          }
-          name={formatMessage(t.amount, { count: count.toLocaleString(lang), what: currency && coin ? coinMetal(currency, coin, dictionary.currencies) : dictionary.currencies.unknownCoin })}
-          detail={from && formatMessage(t.ofYours, { count: (from.coins[key] ?? 0).toLocaleString(lang) })}
-          end={end}
-        />
-      ))}
-      {line.items.map((item) => {
-        const held = from?.items.find((entry) => lineKey(entry) === lineKey(item))?.quantity ?? 0;
-        const name = goods.labelOf(item);
-        return (
+    <>
+      <ul className="realm-surface realm-list-rule realm-picture-rows">
+        {purseLines(line.coins, goods.book).map(({ key, count, currency, coin }) => (
           <PictureRow
-            key={lineKey(item)}
-            picture={<span data-thing>{goods.pictureOf(item)}</span>}
-            name={item.quantity === 1 ? name : formatMessage(t.pieces, { count: item.quantity.toLocaleString(lang), what: name })}
-            detail={[held > item.quantity && formatMessage(t.ofYours, { count: held.toLocaleString(lang) }), goods.detailOf(item)].filter(Boolean).join(' · ')}
+            key={key}
+            picture={
+              <span data-thing>
+                <CoinMark coin={coin} />
+              </span>
+            }
+            name={formatMessage(t.amount, { count: count.toLocaleString(lang), what: currency && coin ? coinMetal(currency, coin, dictionary.currencies) : dictionary.currencies.unknownCoin })}
+            detail={from && formatMessage(t.ofYours, { count: (from.coins[key] ?? 0).toLocaleString(lang) })}
             end={end}
           />
-        );
-      })}
-      {laid}
-    </ul>
+        ))}
+        {line.items.map((item) => {
+          const held = from?.items.find((entry) => lineKey(entry) === lineKey(item))?.quantity ?? 0;
+          const name = goods.labelOf(item);
+          return (
+            <PictureRow
+              key={lineKey(item)}
+              picture={<span data-thing>{goods.pictureOf(item)}</span>}
+              name={item.quantity === 1 ? name : formatMessage(t.pieces, { count: item.quantity.toLocaleString(lang), what: name })}
+              detail={[held > item.quantity && formatMessage(t.ofYours, { count: held.toLocaleString(lang) }), goods.detailOf(item)].filter(Boolean).join(' · ')}
+              end={end}
+            />
+          );
+        })}
+        {laid}
+      </ul>
+      {goods.arrivesLoose(line) && (
+        <p className="flex items-start gap-2 text-xs text-fg-secondary">
+          <Icon name="info" className="mt-0.5 shrink-0" />
+          {t.arriveLoose}
+        </p>
+      )}
+    </>
   );
   const paperLines = (laid: readonly TablePaper[]) => laid.map((paper) => <PaperLine key={paper.id} look={paper.look} gone={paper.gone} dictionary={dictionary} />);
 

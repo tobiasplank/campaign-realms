@@ -783,8 +783,8 @@
     bottom: 7rem;
   }
 
-  /* Only the first tab shows the whole head */
-  .realm-sheet:has(.realm-sheet-bar [role="tab"][aria-selected="true"]:not(:first-child)) {
+  /* Only the first tab shows the whole head; a sheet without values shows it on all */
+  .realm-sheet:not([data-whole]):has(.realm-sheet-bar [role="tab"][aria-selected="true"]:not(:first-child)) {
     .realm-sheet-head__whole {
       display: none;
     }

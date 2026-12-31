@@ -13,7 +13,7 @@ export default function NpcPlainSheet({ name, carried, userId, lang, dictionary,
   return (
     <>
       {top(false)}
-      <SheetLayout head={head({})}>
+      <SheetLayout whole head={head({})}>
       <CharacterSheetTabs
         brief={{ name }}
         sheet={NO_VALUES}

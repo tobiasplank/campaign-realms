@@ -61,7 +61,7 @@ export default function TradeDialog({ onClose, ledger, goods, dictionary, lang, 
       <TradeFootContext value={foot}>
         {view.kind === 'list' && (
           <>
-            <TradeList ledger={ledger} lineText={goods.lineText} dictionary={dictionary} onOpen={(tradeId) => setView(table(tradeId))} />
+            <TradeList ledger={ledger} goods={goods} dictionary={dictionary} onOpen={(tradeId) => setView(table(tradeId))} />
             <TradeFoot>
               <Button variant="primary" className="mx-auto min-w-60" onClick={() => setView({ kind: 'target' })} disabled={ledger.partners.length === 0 && ledger.parties.length === 0}>
                 {t.newOffer}

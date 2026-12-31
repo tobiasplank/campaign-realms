@@ -21,6 +21,8 @@ export interface TradeGoods {
   categoryOf: (item: HeldItem) => Exclude<ItemFilter, 'all'>;
   /** What lies in so many pieces of a container */
   contentsOf: (item: HeldItem, count: number) => HeldItem[];
+  /** It names a container beside other items: the container arrives empty, packing is each owner's own */
+  arrivesLoose: (line: TransferLine) => boolean;
   lineText: (line: TransferLine) => string;
 }
 

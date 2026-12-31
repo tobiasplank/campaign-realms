@@ -60,6 +60,9 @@ export function containersOf(lines: readonly (Line & { quantity: number })[], it
 
 export const isContainer = (ref: string, itemOf: ItemOf) => !!itemUse(itemOf(ref)).container;
 
+/** Whoever gets these things finds a container empty and the rest beside it: packing is each owner's own */
+export const arrivesLoose = (items: readonly ({ ref: string } | { name: string })[], itemOf: ItemOf) => items.length > 1 && items.some((item) => 'ref' in item && isContainer(item.ref, itemOf));
+
 /**
  * The packs as they are now: packs of containers no longer held go, empty
  * lines go, and lines are cut down so no item is packed more often than the

@@ -110,6 +110,7 @@ export default function OfferPicker({ source, value, onChange, goods, papers, di
                   const count = countOf(value, item);
                   const name = labelOf(item);
                   const inside = contentsOf(item, count);
+                  const along = hasContents(value, source.items, inside);
                   return (
                     <Fragment key={lineKey(item)}>
                       <PictureRow
@@ -129,8 +130,8 @@ export default function OfferPicker({ source, value, onChange, goods, papers, di
                           <Toggle
                             className="flex-1"
                             label={t.withContents}
-                            description={itemsText(inside, labelOf, lang)}
-                            checked={hasContents(value, source.items, inside)}
+                            description={along ? formatMessage(t.contentsLoose, { items: itemsText(inside, labelOf, lang) }) : itemsText(inside, labelOf, lang)}
+                            checked={along}
                             onChange={(on) => onChange(withContents(value, source.items, inside, on))}
                           />
                         </li>

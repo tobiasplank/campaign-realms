@@ -10,22 +10,22 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/trades';
 import { AlreadyDecidedError } from '../../../lib/campaign/alreadyDecided';
-import type { TransferLine } from '../../../lib/campaign/inventory';
 import { isEmptyOffer } from '../../../lib/campaign/offerPicker';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
+import type { TradeGoods } from './goods';
 import type { InventoryLedgerView, Negotiation, OpenTrade } from '../useInventoryLedger';
 
 interface TradeListProps {
   ledger: InventoryLedgerView;
-  lineText: (line: TransferLine) => string;
+  goods: Pick<TradeGoods, 'lineText' | 'arrivesLoose'>;
   dictionary: TranslationDictionary;
   onOpen: (tradeId: string) => void;
   /** Between other parts of the inventory: nothing at all where nothing is open */
   inline?: boolean;
 }
 
-export default function TradeList({ ledger, lineText, dictionary, onOpen, inline = false }: TradeListProps) {
+export default function TradeList({ ledger, goods, dictionary, onOpen, inline = false }: TradeListProps) {
   const t = dictionary.trades;
   const [deciding, setDeciding] = useState<string | null>(null);
   const decide = async (distributionId: string, decision: 'applied' | 'declined' | 'withdrawn', done: string) => {
@@ -48,13 +48,14 @@ export default function TradeList({ ledger, lineText, dictionary, onOpen, inline
   const heading = (text: string) => (inline ? <h4 className="font-serif text-lg font-semibold text-heading">{text}</h4> : <h3 className="font-serif text-xl font-semibold text-heading">{text}</h3>);
 
   /** A gift gives; an older offer may ask for something in return */
-  const words = (trade: OpenTrade) => {
+  const words = (trade: OpenTrade): { title: string; things: string; loose: boolean } => {
+    const { lineText, arrivesLoose } = goods;
     const partner = nameOf(trade.partnerName);
     if (isEmptyOffer(trade.gives) || isEmptyOffer(trade.gets)) {
       const gift = trade.outgoing !== isEmptyOffer(trade.gives);
-      if (gift) return { title: formatMessage(trade.outgoing ? t.giftTo : t.giftFrom, { name: partner }), things: lineText(trade.outgoing ? trade.gives : trade.gets) };
+      if (gift) return { title: formatMessage(trade.outgoing ? t.giftTo : t.giftFrom, { name: partner }), things: lineText(trade.outgoing ? trade.gives : trade.gets), loose: arrivesLoose(trade.outgoing ? trade.gives : trade.gets) };
     }
-    return { title: formatMessage(trade.outgoing ? t.outgoing : t.incoming, { character: partner }), things: formatMessage(t.bothWays, { gets: lineText(trade.gets), gives: lineText(trade.gives) }) };
+    return { title: formatMessage(trade.outgoing ? t.outgoing : t.incoming, { character: partner }), things: formatMessage(t.bothWays, { gets: lineText(trade.gets), gives: lineText(trade.gives) }), loose: arrivesLoose(trade.gives) || arrivesLoose(trade.gets) };
   };
 
   if (ledger.trades.length === 0 && ledger.negotiations.length === 0) return inline ? null : <p className="py-6 text-center text-sm text-fg-secondary">{t.none}</p>;
@@ -84,7 +85,7 @@ export default function TradeList({ ledger, lineText, dictionary, onOpen, inline
           <ul className="realm-surface realm-list-rule px-3">
             {ledger.trades.map((trade) => {
               const key = trade.distributionId;
-              const { title, things } = words(trade);
+              const { title, things, loose } = words(trade);
               const busy = (decision: string) => deciding === `${decision}:${key}`;
               return (
                 <li key={key} data-row={key} className="flex flex-wrap items-center justify-end gap-x-3.5 py-3">
@@ -93,6 +94,7 @@ export default function TradeList({ ledger, lineText, dictionary, onOpen, inline
                     <div className="min-w-0 flex-1">
                       <p className="realm-picture-rows__name">{title}</p>
                       <p className="break-words text-xs text-fg-secondary">{things}</p>
+                      {loose && <p className="text-2xs text-fg-muted">{t.arriveLoose}</p>}
                       {trade.reason && <p className="break-words text-2xs text-fg-muted">{trade.reason}</p>}
                       {trade.outgoing ? <p className="text-2xs text-fg-muted">{t.waiting}</p> : <NameHint state={trade.partnerState} dictionary={dictionary} />}
                     </div>

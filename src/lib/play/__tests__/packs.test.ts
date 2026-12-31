@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assignPack, containersOf, contentsOf, moveToPack, packedCount, packItem, packsNow, parsePacks, renamePack, unpackItem } from '../packs';
+import { arrivesLoose, assignPack, containersOf, contentsOf, moveToPack, packedCount, packItem, packsNow, parsePacks, renamePack, unpackItem } from '../packs';
 import { canRefuel, refuel } from '../equipment';
 import { itemUse } from '../../items/use';
 import { ref, srd } from '../../rules/srd521/__tests__/fixtures';
@@ -14,6 +14,14 @@ describe('packs', () => {
 
   it('finds one pack per container', () => {
     expect(containers.map((container) => container.key)).toEqual([`${backpack}#1`, `${backpack}#2`]);
+  });
+
+  it('says when a container arrives with other things beside it', () => {
+    expect(arrivesLoose([{ ref: backpack }, { ref: torch }], itemOf)).toBe(true);
+    // A text item counts as something beside it
+    expect(arrivesLoose([{ ref: backpack }, { name: 'A letter' }], itemOf)).toBe(true);
+    expect(arrivesLoose([{ ref: backpack }], itemOf)).toBe(false);
+    expect(arrivesLoose([{ ref: rope }, { ref: torch }], itemOf)).toBe(false);
   });
 
   it('packs, moves and unpacks without packing more than is held', () => {
