@@ -25,7 +25,7 @@ export const texts = {
     rollback: "{count} entries are older than a version this browser has already seen. Someone may have restored an old version.",
     missingOverrides: "{count} SRD entries have a variant you can't open. The original is used until then.",
     tabs: { library: "Library", notes: "Notes", removed: "Removed" },
-    tabsLabel: "Content areas",
+    tabsLabel: "Areas of the content",
     search: "Search",
     searchPlaceholder: "Name in any language",
     kindFilter: "Kind",

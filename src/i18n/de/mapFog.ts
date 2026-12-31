@@ -13,7 +13,7 @@ export const texts: typeof english = {
       unnamed: "Unbekannt",
       leftOutOne: "1 Charakter ohne lesbaren Namen ist nicht dabei.",
       leftOut: "{count} Charaktere ohne lesbaren Namen sind nicht dabei.",
-      nobody: "Es gibt noch keine Gruppe und keinen Charakter, für die du etwas aufdecken könntest. Lege unter „Spieler & Charaktere“ eine Gruppe an.",
+      nobody: "Es gibt noch keine Gruppe und keinen Charakter, für die du etwas aufdecken könntest. Lege unter „Charaktere“ eine Gruppe an.",
       saving: "Speichert...",
       saved: "Gespeichert",
       notSaved: "Nicht gespeichert",

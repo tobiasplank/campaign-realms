@@ -326,7 +326,7 @@ export const texts = {
       finishFailed: "The character could not be re-encrypted with your keys. Reload the page to try again.",
       someone: "A Dungeon Master",
       wizardToggle: "Park in reserve for a later player",
-      wizardHint: "Doesn't count toward your character limit. Hand it over to a player under Players & characters or on the campaign's overview once it is complete.",
+      wizardHint: "Doesn't count toward your character limit. Hand it over to a player under \"Characters\" or on the campaign's overview once it is complete.",
       reserveGroup: "Reserve",
       reserveGroupHint: "Characters the DMs parked for later players. They are not in play and don't count toward a character limit.",
     },

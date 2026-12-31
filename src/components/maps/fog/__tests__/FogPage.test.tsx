@@ -56,8 +56,8 @@ describe('the fog tools', () => {
   });
 
   it('never call the campaign empty while the characters are missing', () => {
-    expect(open({ parties: [], choice: [], missing: true }).html).not.toContain(t.page.nobody);
-    expect(open({ parties: [], choice: [] }).html).toContain(t.page.nobody);
+    expect(open({ parties: [], choice: [], missing: true }).html).not.toContain(t.page.nobody.replaceAll('"', '&quot;'));
+    expect(open({ parties: [], choice: [] }).html).toContain(t.page.nobody.replaceAll('"', '&quot;'));
   });
 
   it('mean everyone with "all", also a character whose name can’t be read', () => {

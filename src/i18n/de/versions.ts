@@ -115,7 +115,7 @@ export const texts: typeof english = {
       quests: "Quests",
       shops: "Läden",
       dashboard: "Kampagnenübersicht",
-      players: "Spieler und Charaktere",
+      players: "Charaktere",
       world: "Welt und Kalender",
       maps: "Karten",
       logs: "Protokoll",

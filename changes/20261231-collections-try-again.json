@@ -1,0 +1,4 @@
+{
+  "parts": { "content": "patch", "presentation": "patch" },
+  "summary": "Offer to save collections of your own content again when saving failed, right where they are changed"
+}

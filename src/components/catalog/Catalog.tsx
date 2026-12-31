@@ -90,6 +90,8 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
   const [index, setIndex] = useState<CatalogIndex | null>(null);
   const [sources, setSources] = useState<Map<string, CampaignSource>>(new Map());
   const [saveFailed, setSaveFailed] = useState<string | null>(null);
+  /** The save someone asked for again is running */
+  const [repeating, setRepeating] = useState(false);
   const indexRef = useRef<CatalogIndex | null>(null);
   const revisionRef = useRef(0);
   // Saves run one after another, so each one builds on the previous revision
@@ -117,6 +119,7 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
           setSaveFailed((err instanceof ContentRequestError && err.message) || saveFailedText);
         }
       });
+      return saving.current;
     },
     [identity, saveFailedText],
   );
@@ -132,7 +135,7 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
       setIndex(next);
       setSources(result.sources);
       setStatus('ready');
-      if (result.changed) persist(next);
+      if (result.changed) void persist(next);
     },
     [campaigns, identity, persist],
   );
@@ -170,7 +173,7 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
       const next = change(indexRef.current);
       indexRef.current = next;
       setIndex(next);
-      persist(next);
+      void persist(next);
     },
     [persist],
   );
@@ -253,6 +256,22 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
       onCollections={() => setDialog('collections')}
     />
   );
+  const saveAgain = () => {
+    if (!indexRef.current) return;
+    setRepeating(true);
+    void persist(indexRef.current).finally(() => setRepeating(false));
+  };
+  // Shown wherever collections change: in the list, over an open entry on phones and in the window of the collections
+  const saveNotice = saveFailed && (
+    <Alert tone="danger">
+      {saveFailed}
+      <span className="mt-1 block">
+        <Button variant="ghost" className="-ml-3" busy={repeating} disabled={repeating} onClick={saveAgain}>
+          {t.retry}
+        </Button>
+      </span>
+    </Alert>
+  );
   const dialogs = (
     <>
       {dialog === 'filter' && (
@@ -268,12 +287,13 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
           onClose={() => setDialog(null)}
         />
       )}
-      {dialog === 'collections' && <CollectionManager dictionary={dictionary} index={index} changeIndex={changeIndex} onClose={() => setDialog(null)} />}
+      {dialog === 'collections' && <CollectionManager dictionary={dictionary} index={index} changeIndex={changeIndex} notice={saveNotice} onClose={() => setDialog(null)} />}
     </>
   );
   if (detail && !beside)
     return (
       <>
+        {saveNotice && <div className="mb-5">{saveNotice}</div>}
         {detail}
         {dialogs}
       </>
@@ -287,7 +307,7 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
           {formatMessage(failedCampaigns.length === 1 ? t.campaignsFailed.one : t.campaignsFailed.several, { names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(failedCampaigns.map((name) => formatMessage(t.reuse.quoted, { name }))) })}
         </Alert>
       )}
-      {saveFailed && <Alert tone="danger">{saveFailed}</Alert>}
+      {saveNotice}
 
       {groups.length === 0 ? (
         <EmptyArt size="stage" art="empty-wiki" title={campaigns.length === 0 ? t.noCampaignsTitle : t.emptyTitle}>

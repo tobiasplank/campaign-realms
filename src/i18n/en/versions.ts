@@ -113,7 +113,7 @@ export const texts = {
       quests: "Quests",
       shops: "Shops",
       dashboard: "Campaign overview",
-      players: "Players and characters",
+      players: "Characters",
       world: "World and calendar",
       maps: "Maps",
       logs: "Log",

@@ -50,9 +50,10 @@ export default function CoinShares({ shares, faces, currencyId, book, remainder,
           const now = ofCurrency(change);
           const empty = Object.keys(before ?? {}).length === 0 && Object.keys(now).length === 0;
           const after = addPurses(before ?? {}, now);
-          const spoken = [before ? formatPurse(after, book, c, lang) || c.noCoins : t.xpBar.unknown, short && t.notEnoughFor].filter(Boolean).join(' · ');
+          const lacking = recipient.key.startsWith('party:') ? t.notEnoughInChest : t.notEnoughFor;
+          const spoken = [before ? formatPurse(after, book, c, lang) || c.noCoins : t.xpBar.unknown, short && lacking].filter(Boolean).join(' · ');
           return (
-            <ShareRow key={recipient.key} alone recipient={recipient} picture={faces.get(recipient.key)} spoken={spoken} about={short && <span className="text-xs font-semibold text-warning">{t.notEnoughFor}</span>}>
+            <ShareRow key={recipient.key} alone recipient={recipient} picture={faces.get(recipient.key)} spoken={spoken} about={short && <span className="text-xs font-semibold text-warning">{lacking}</span>}>
               <div>
                 {!before && <p className="text-xs text-fg-secondary">{t.xpBar.unknown}</p>}
                 {empty ? before && <p className="text-xs text-fg-secondary">{c.noCoins}</p> : <CoinStacks purse={after} before={before} book={book} labels={c} lang={lang} noTotal />}

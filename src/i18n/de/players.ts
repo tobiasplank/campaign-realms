@@ -333,6 +333,7 @@ export const texts: typeof english = {
     notEnough: "Nicht genug Münzen: {characters}. Nimm weniger oder teile individuell auf.",
     itemsShort: "Nicht genug Gegenstände: {characters}. Nimm weniger oder teile individuell auf.",
     notEnoughFor: "Nicht genug zum Abnehmen",
+    notEnoughInChest: "Nicht genug in der Truhe",
     notEnoughShort: "Reicht nicht",
     storageShort: "So viel ist nicht in der Truhe. Es fehlen: {what}",
     npcsShort: "Inzwischen hat jemand den NPCs etwas weggenommen. Zu verteilen sind davon nur noch {left}. Nimm {what} aus der Verteilung und speichere noch einmal.",

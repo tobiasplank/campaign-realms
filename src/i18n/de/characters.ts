@@ -328,7 +328,7 @@ export const texts: typeof english = {
       finishFailed: "Der Charakter konnte nicht mit deinen Schlüsseln neu verschlüsselt werden. Lade die Seite neu, um es erneut zu versuchen.",
       someone: "Ein DM",
       wizardToggle: "In Reserve für einen späteren Spieler parken",
-      wizardHint: "Zählt nicht zu deinem Charakterlimit. Übergib ihn unter „Spieler & Charaktere“ oder in der Übersicht der Kampagne an einen Spieler, sobald er fertig ist.",
+      wizardHint: "Zählt nicht zu deinem Charakterlimit. Übergib ihn unter „Charaktere“ oder in der Übersicht der Kampagne an einen Spieler, sobald er fertig ist.",
       reserveGroup: "Reserve",
       reserveGroupHint: "Charaktere, die der DM für spätere Spieler geparkt hat. Sie sind nicht im Spiel und zählen zu keinem Charakterlimit.",
     },
