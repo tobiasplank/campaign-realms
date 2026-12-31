@@ -24,7 +24,7 @@ import type { Holdings, TransferLine } from '../../../lib/campaign/inventory';
 import { lackingIn } from '../../../lib/campaign/shareHoldings';
 import { isTooLarge } from '../../../lib/campaign/inventoryStore';
 import { mayAccept } from '../../../lib/campaign/nameState';
-import { isEmptyOffer, lineKey } from '../../../lib/campaign/offerPicker';
+import { cappedOffer, isEmptyOffer, lineKey } from '../../../lib/campaign/offerPicker';
 import type { PaperDraft, TablePaper } from '../../../lib/campaign/tradePapers';
 import { fly, FLIGHT_GAP_MS, pulse } from '../../../lib/ui/fly';
 import { formatMessage } from '../../../lib/ui/format';
@@ -112,11 +112,7 @@ export default function TradeTable({ tradeId, ledger, goods, dictionary, lang, o
       else items.push({ ...entry });
     }
     // Something of it may be gone since then: no more than the character holds
-    const has = new Map(held.items.map((item) => [lineKey(item), item.quantity]));
-    return {
-      coins: Object.fromEntries(Object.entries(coins).map(([key, count]) => [key, Math.min(count, held.coins[key] ?? 0)])),
-      items: items.map((item) => ({ ...item, quantity: Math.min(item.quantity, has.get(lineKey(item)) ?? 0) })).filter((item) => item.quantity > 0),
-    };
+    return cappedOffer({ coins, items }, held);
   }, [available, held, negotiation?.mine]);
 
   if (!negotiation) {
@@ -260,7 +256,7 @@ export default function TradeTable({ tradeId, ledger, goods, dictionary, lang, o
           {ownLaid && <TradePapers key={negotiation.trade.distributionId} place={place} laid={myPapers} partner={partner} dictionary={dictionary} />}
           {lost && <Alert tone="warning">{formatMessage(t.lost, { what: lost })}</Alert>}
           <div className="text-center">
-            <Button size="sm" variant="ghost" icon="pencil" disabled={waits || !mine || !mayAccept(negotiation.partnerState)} onClick={() => mine && edit(mine)}>
+            <Button size="sm" variant="ghost" icon="pencil" disabled={waits || !mine || !mayAccept(negotiation.partnerState)} onClick={() => mine && edit(cappedOffer(mine, held))}>
               {t.changeOffer}
             </Button>
           </div>

@@ -72,3 +72,12 @@ export function withContents(line: TransferLine, held: readonly HeldItem[], cont
     return withItemCount(next, item, on ? Math.max(count, piece.quantity) : count - piece.quantity);
   }, line);
 }
+
+/** An offer without what the character no longer holds */
+export function cappedOffer(offer: TransferLine, held: { coins: Record<string, number>; items: readonly HeldItem[] }): TransferLine {
+  const has = new Map(held.items.map((item) => [lineKey(item), item.quantity]));
+  return {
+    coins: Object.fromEntries(Object.entries(offer.coins).map(([key, count]) => [key, Math.min(count, held.coins[key] ?? 0)] as const).filter(([, count]) => count > 0)),
+    items: offer.items.map((item) => ({ ...item, quantity: Math.min(item.quantity, has.get(lineKey(item)) ?? 0) })).filter((item) => item.quantity > 0),
+  };
+}

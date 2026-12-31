@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countOf, hasContents, pickItems, withCoinCount, withContents, withItemCount } from '../offerPicker';
+import { cappedOffer, countOf, hasContents, pickItems, withCoinCount, withContents, withItemCount } from '../offerPicker';
 import type { HeldItem } from '../inventory';
 
 const items: HeldItem[] = [
@@ -41,5 +41,15 @@ describe('offer picker', () => {
     expect(withContents(all, items, inside, false)).toEqual(own);
     // Arrows chosen besides stay
     expect(countOf(withContents(withItemCount(all, items[3], 12), items, inside, false), items[3])).toBe(4);
+  });
+});
+
+describe('cappedOffer', () => {
+  it('keeps what is still there and leaves out what is gone', () => {
+    const held = { coins: { 'srd:gp': 4 }, items: [{ ref: 'srd:book', quantity: 1 }, { ref: 'srd:rope', quantity: 3 }] };
+    expect(cappedOffer({ coins: { 'srd:gp': 9, 'srd:sp': 2 }, items: [{ ref: 'srd:book', quantity: 2 }, { ref: 'srd:rope', quantity: 1 }, { ref: 'srd:torch', quantity: 1 }] }, held)).toEqual({
+      coins: { 'srd:gp': 4 },
+      items: [{ ref: 'srd:book', quantity: 1 }, { ref: 'srd:rope', quantity: 1 }],
+    });
   });
 });
