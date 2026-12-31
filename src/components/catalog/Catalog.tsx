@@ -35,7 +35,7 @@ import type { SrdIndexEntry } from '../../lib/campaignContent/resolve';
 import { groupCatalog, type CatalogGroup, type CatalogIndex } from '../../lib/catalog/model';
 import { ContentRequestError } from '../../lib/campaignContent/client';
 import { loadStoredIndex, saveIndex, syncCatalog, type CampaignSource, type CatalogCampaign } from '../../lib/catalog/sync';
-import { activeFilters, CATALOG_TABS, filterGroups, NO_FILTERS, tabOf, type CatalogTab } from '../../lib/catalog/view';
+import { activeFilters, CATALOG_TABS, filterGroups, kindsOn, NO_FILTERS, onTab, tabOf, type CatalogTab } from '../../lib/catalog/view';
 import '../../styles/catalog.css';
 
 // Loaded when they are shown (fix plan S8)
@@ -215,11 +215,15 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
     );
   }
 
-  const failedCampaigns = [...sources.values()].filter((value) => value.failed).length;
+  const failedCampaigns = [...sources.values()].filter((value) => value.failed).map((value) => value.campaign.title);
   const names = new Map(campaigns.map((value) => [value.id, value]));
   const fromStart = <T,>(set: (value: T) => void) => (value: T) => {
     set(value);
     setLimit(PAGE_SIZE);
+  };
+  const openTab = (value: CatalogTab) => {
+    setTab(value);
+    setFilters(onTab(filters, value));
   };
   const shown = filtered.slice(0, limit);
   const filtering = activeFilters(filters);
@@ -256,6 +260,7 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
           dictionary={dictionary}
           filters={filters}
           onChange={fromStart(setFilters)}
+          kinds={kindsOn(groups, tab)}
           campaigns={campaigns}
           languages={languages.map((value) => ({ value, label: (dictionary.contentWizard.languages as Record<string, string>)[value] ?? value }))}
           collections={index.collections}
@@ -277,9 +282,9 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
   return (
     <div className="space-y-5">
       {checking && <LoadingNote>{t.syncing}</LoadingNote>}
-      {failedCampaigns > 0 && (
+      {failedCampaigns.length > 0 && (
         <Alert tone="warning" title={t.campaignsFailedTitle}>
-          {formatMessage(failedCampaigns === 1 ? t.campaignsFailed.one : t.campaignsFailed.several, { count: failedCampaigns })}
+          {formatMessage(failedCampaigns.length === 1 ? t.campaignsFailed.one : t.campaignsFailed.several, { names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(failedCampaigns.map((name) => formatMessage(t.reuse.quoted, { name }))) })}
         </Alert>
       )}
       {saveFailed && <Alert tone="danger">{saveFailed}</Alert>}
@@ -290,7 +295,7 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
         </EmptyArt>
       ) : (
         <>
-          <SegmentedControl<CatalogTab> className="realm-segmented--filter" label={t.kindFilter} value={tab} onChange={fromStart(setTab)} options={tabs.map((value) => ({ value, label: t.kinds[value] }))} />
+          <SegmentedControl<CatalogTab> className="realm-segmented--filter" label={t.kindFilter} value={tab} onChange={fromStart(openTab)} options={tabs.map((value) => ({ value, label: t.kinds[value] }))} />
           {tools ? createPortal(search, tools) : search}
           <div className="realm-catalog">
             <div className="min-w-0 space-y-4">

@@ -309,8 +309,8 @@ export const texts = {
     retry: "Try again",
     campaignsFailedTitle: "Not everything is reachable",
     campaignsFailed: {
-      one: "1 campaign could not be opened right now; its entries are shown as last seen.",
-      several: "{count} campaigns could not be opened right now; their entries are shown as last seen.",
+      one: "{names} could not be opened right now. Its entries are shown as last loaded.",
+      several: "{names} could not be opened right now. Their entries are shown as last loaded.",
     },
     indexSaveFailed: "Your content could not be saved. Changes to collections may be lost.",
     noCampaignsTitle: "Without a campaign",
@@ -322,6 +322,7 @@ export const texts = {
     search: "Search",
     searchPlaceholder: "Name in any language",
     kindFilter: "Kind",
+    allKinds: "All kinds",
     kinds: { all: "All", character: "Character", spell: "Spells", item: "Items", creature: "Creatures", note: "Notes" },
     noteTag: "Note",
     campaignFilter: "Campaign",

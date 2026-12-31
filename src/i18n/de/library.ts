@@ -311,8 +311,8 @@ export const texts: typeof english = {
     retry: "Erneut versuchen",
     campaignsFailedTitle: "Nicht alles erreichbar",
     campaignsFailed: {
-      one: "1 Kampagne konnte gerade nicht geöffnet werden; ihre Einträge werden im zuletzt gesehenen Stand gezeigt.",
-      several: "{count} Kampagnen konnten gerade nicht geöffnet werden; ihre Einträge werden im zuletzt gesehenen Stand gezeigt.",
+      one: "{names} ließ sich gerade nicht öffnen. Die Einträge daraus siehst du im zuletzt geladenen Stand.",
+      several: "{names} ließen sich gerade nicht öffnen. Die Einträge daraus siehst du im zuletzt geladenen Stand.",
     },
     indexSaveFailed: "Deine Inhalte konnten nicht gespeichert werden. Änderungen an Sammlungen gehen eventuell verloren.",
     noCampaignsTitle: "Ohne Kampagne",
@@ -324,6 +324,7 @@ export const texts: typeof english = {
     search: "Suche",
     searchPlaceholder: "Name in jeder Sprache",
     kindFilter: "Art",
+    allKinds: "Alle Arten",
     kinds: { all: "Alles", character: "Charakter", spell: "Zauber", item: "Gegenstände", creature: "Kreaturen", note: "Notizen" },
     noteTag: "Notiz",
     campaignFilter: "Kampagne",
