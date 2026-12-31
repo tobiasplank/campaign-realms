@@ -86,6 +86,7 @@ import type { CharacterSheetSection } from '../../lib/rules/srd521/parse';
 import type { CharacterPlayState } from '../../lib/play/state';
 import RollLogButton from '../play/RollLogButton';
 import { SheetPapersProvider } from '../documents/SheetPapers';
+import { SheetQuestsProvider } from '../quests/SheetQuests';
 import type { CampaignModules } from '../../types/database.types';
 import { PlaySession, PlayableSheet, type PlaySessionValue } from '../play/PlayableSheet';
 import { ownRebase } from '../play/ownPlayState';
@@ -695,6 +696,7 @@ function CharacterPage({ lang, userId, sources, record: initialRecord, campaign,
         <CampaignRulesGate sources={sources} campaignId={record.campaignId} characterId={record.id} identity={identity} dictionary={dictionary}>
           {(content) => (
         <SheetPapersProvider campaign={campaign} characterId={record.id} identity={identity} isDm={campaign?.ownerIsDm ?? false}>
+        <SheetQuestsProvider campaignId={campaign?.modules.quests ? campaign.id : null} identity={identity}>
         <View
           record={record}
           identity={identity}
@@ -705,6 +707,7 @@ function CharacterPage({ lang, userId, sources, record: initialRecord, campaign,
           approvals={approvals}
           onCardStored={reloadRecord}
         />
+        </SheetQuestsProvider>
         </SheetPapersProvider>
           )}
         </CampaignRulesGate>

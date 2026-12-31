@@ -4,5 +4,7 @@ export const texts = {
     belongs: "Belongs to the quest “{quest}”",
     sellAsk: "“{item}” belongs to the quest “{quest}”. Do you really want to sell it?",
     sellAnyway: "Add it anyway",
+    dropAsk: "“{item}” belongs to the quest “{quest}”. Do you really want to throw it away?",
+    dropAnyway: "Throw it away anyway",
   },
 };

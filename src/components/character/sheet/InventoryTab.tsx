@@ -19,6 +19,7 @@ import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/supplies';
 import '../../../i18n/parts/items';
+import '../../../i18n/parts/questMarks';
 import '../../../i18n/parts/vocabulary';
 import '../../../i18n/parts/wearers';
 import '../../../i18n/parts/trades';
@@ -76,6 +77,7 @@ import type { TradeGoods } from '../trades/goods';
 import TradeList from '../trades/TradeList';
 import DmInventoryDialog from './DmInventoryDialog';
 import { SheetPapersContext } from '../../documents/SheetPapers';
+import { useQuestMarks } from '../../quests/useQuestMarks';
 import type { TextItemView } from './TextItems';
 import { formatMeasure, formatUnits } from '../../../lib/ui/units';
 import styles from '../../../styles/inventory.late.css?url';
@@ -140,6 +142,9 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const c = dictionary.itemConditions;
   const w = dictionary.wearers.sheet;
   const wearers = useWearerCheck(dictionary);
+  const quests = useQuestMarks(ledger !== null);
+  // Lines someone already said yes to throwing away, although a quest needs them: asked once each
+  const [agreed, setAgreed] = useState<readonly string[]>([]);
   // Details of any item: a card, a pack line or a slot (then with "Change" and "Take off")
   const [detail, setDetail] = useState<{ ref: string; condition?: string; slot?: EquipmentSlot } | null>(null);
   const setDetailRef = (ref: string, condition?: string, slot?: EquipmentSlot) => setDetail({ ref, ...(condition ? { condition } : {}), ...(slot ? { slot } : {}) });
@@ -364,10 +369,11 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     return quantity > 0 ? [{ ref: entry.ref, ...(entry.condition ? { condition: entry.condition } : {}), quantity }] : [];
   });
 
+  const questLines = (entry: HeldItem) => [...new Set(quests.of(entry).map(({ title }) => formatMessage(dictionary.questMarks.belongs, { quest: title })))];
   const cards = items.flatMap((entry): ItemCard[] => {
     if (!('ref' in entry)) {
       return [
-        { key: itemKey(entry), name: entry.name, quantity: entry.quantity, amount: null, effect: e.textItems.tag, kind: 'text', rarity: 'mundane', weight: 0, value: 0, worn: false, line: null, condition: null, unusable: false, places: [] },
+        { key: itemKey(entry), name: entry.name, quantity: entry.quantity, amount: null, effect: e.textItems.tag, kind: 'text', rarity: 'mundane', weight: 0, value: 0, worn: false, line: null, condition: null, unusable: false, places: [], quest: null },
       ];
     }
     const index = baseIndex.get(entry.ref);
@@ -402,6 +408,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         amount: amountText(entry.ref, entry.quantity, rules),
         measured: itemLength(rules) !== null,
         attuned: attunedOf(entry.ref),
+        quest: questLines(entry)[0] ?? null,
         alias: index !== undefined ? <SearchAlias id={searchId.item(index)} /> : undefined,
       },
     ];
@@ -589,6 +596,9 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     const oil = fuel ? items.find((entry): entry is HeldItem & { ref: string } => 'ref' in entry && entry.ref === fuel) : undefined;
     const from = detail.condition ?? defaultCondition;
     const stageName = conditionName(line.condition);
+    const own: HeldItem = { ...line, quantity: 1 };
+    const lineId = itemKey(own);
+    const isAgreed = agreed.includes(lineId);
     const verb = equipment && ledger && isConsumable(item) ? (consumeOf(item)?.verb ?? 'apply') : null;
     return (
       <ItemWindow
@@ -623,7 +633,21 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         }
         attunement={equipment && attunedOf(line.ref) !== null ? equipment : null}
         held={held}
-        onRemove={ledger && !ledger.readOnly && held > 0 ? { ask: ledger.actor !== 'owner', run: (count) => void removeItems({ line, key: itemKey({ ...line, quantity: 1 }), name: labels.entry('item', line.ref) }, count) } : null}
+        quests={questLines(own)}
+        onRemove={
+          ledger && !ledger.readOnly && held > 0
+            ? {
+                ask: ledger.actor !== 'owner',
+                warns: !isAgreed && quests.warning(own) !== null,
+                warning: async () => {
+                  const quest = isAgreed ? null : await quests.settled(own);
+                  return quest && formatMessage(dictionary.questMarks.dropAsk, { item: labels.entry('item', line.ref), quest: quest.title });
+                },
+                onAgree: () => setAgreed((before) => [...before, lineId]),
+                run: (count) => void removeItems({ line, key: lineId, name: labels.entry('item', line.ref) }, count),
+              }
+            : null
+        }
         place={
           packable
             ? {

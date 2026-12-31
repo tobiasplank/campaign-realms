@@ -14,6 +14,7 @@ import { createRulesLabels } from '../../character/labels';
 import PortraitImage from '../../character/PortraitImage';
 import { useInventoryLedger, type InventoryLedgerView } from '../../character/useInventoryLedger';
 import IdentityGate from '../../identity/IdentityGate';
+import { SheetQuestsProvider } from '../../quests/SheetQuests';
 import type { PlayStateWriter } from '../../play/usePlayState';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/base';
@@ -70,6 +71,8 @@ export interface NpcPageProps {
   isDm: boolean;
   /** The campaign lets the member who plays the NPC change prepared spells only after a rest */
   spellsAfterRest: boolean;
+  /** The quests module is on: items that belong to a quest say so */
+  quests: boolean;
   sources: ContentSource[];
 }
 
@@ -117,7 +120,11 @@ function NpcPage(props: NpcPageProps) {
   const dictionary = getTranslations(props.lang);
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity} placeholder={<NpcPageFallback lang={props.lang} campaignPublicId={props.campaignPublicId} />}>
-      {(identity) => <Inner {...props} identity={identity} dictionary={dictionary} />}
+      {(identity) => (
+        <SheetQuestsProvider campaignId={props.quests ? props.campaignId : null} identity={identity}>
+          <Inner {...props} identity={identity} dictionary={dictionary} />
+        </SheetQuestsProvider>
+      )}
     </IdentityGate>
   );
 }
