@@ -1,0 +1,4 @@
+{
+  "parts": { "character-wizard": "patch" },
+  "summary": "Adjusting a character to new rules says what really changes and shows no values that follow from scores not rolled yet"
+}
