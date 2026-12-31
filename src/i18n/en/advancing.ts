@@ -125,7 +125,7 @@ export const texts = {
       keep: "Keep everything",
       replace: "Replace one",
       removeTitle: "Out goes",
-      other: "Replace another one",
+      another: "Replace another one",
       addTitle: "In comes",
       shared: "Only one replacement per level together with: {slots}.",
     },

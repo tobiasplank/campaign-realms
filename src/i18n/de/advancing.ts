@@ -127,7 +127,7 @@ export const texts: typeof english = {
       keep: "Alles behalten",
       replace: "Etwas ersetzen",
       removeTitle: "Weg damit",
-      other: "Etwas anderes ersetzen",
+      another: "Etwas anderes ersetzen",
       addTitle: "Dafür neu",
       shared: "Pro Stufe nur ein Tausch zusammen mit: {slots}.",
     },

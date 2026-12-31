@@ -159,7 +159,7 @@ function LevelSwaps({ info, slots, heading, plan, onChange, content, labels, dic
                         ask(slot.id, true);
                       }}
                     >
-                      {t.other}
+                      {t.another}
                     </Button>
                   </div>
                 )}

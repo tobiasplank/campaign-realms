@@ -7,6 +7,7 @@
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/advancing';
 import '../../../i18n/parts/characterEdits';
+import '../../../i18n/parts/vocabulary';
 import { UNARMED_STRIKE, weaponAttacks } from '../../../lib/play/attacks';
 import { changesBetween, type LevelUpValue } from '../../../lib/rules/srd521/advancement';
 import type { ResolvedBuild } from '../../../lib/rules/srd521/choices';
