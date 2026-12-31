@@ -17,9 +17,11 @@ vi.mock('../../campaignContent/client', async (original) => ({
   deleteCampaignContent: (_campaign: string, content: string) => gone(content),
 }));
 vi.mock('../../campaign/sessionsClient', () => ({ fetchRunningSession: async () => null }));
+const mapGone = vi.fn();
+vi.mock('../../wiki/images', async (original) => ({ ...(await original<typeof import('../../wiki/images')>()), deleteWikiImage: async (path: string) => mapGone(path) }));
 vi.mock('../pictures', () => ({ uploadPicture: () => upload(), deletePictureFiles: (files: unknown) => removed(files) }));
 
-const { deletePictures, enqueueRows, keepPicture, showPicture, takeOff } = await import('../store');
+const { changeStage, deletePictures, enqueueRows, keepPicture, showPicture, takeOff } = await import('../store');
 const { ContentRequestError } = await import('../../campaignContent/client');
 const id = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const context = { campaignId: id(1), keys: {}, identity: {} } as unknown as Opened;
@@ -192,5 +194,35 @@ describe('deleting a quest or document that is presented', () => {
     opened.mockResolvedValue({ ok: true, value: { kind: 'stage', payload: { v: 1, shown: { type: 'paper', id: id(1) }, session: null, today: [] } }, handle: {} });
     saved.mockRejectedValue(new ContentRequestError(403, ''));
     await expect(takeOff(context, id(1))).rejects.toThrow();
+  });
+});
+
+describe('the picture of a map', () => {
+  const lying = { type: 'map', id: id(7), at: '2026-12-31T18:00:00.000Z', image: { path: 'map-a' }, state: id(8) };
+  const table = () => {
+    fetched.mockResolvedValue([{}]);
+    opened.mockResolvedValue({ ok: true, value: { kind: 'stage', payload: { v: 1, shown: lying, session: null, today: [] } }, handle: {} });
+  };
+
+  it('goes once it no longer lies on the table', async () => {
+    table();
+    await changeStage(context, (stage) => ({ ...stage, shown: null }));
+    expect(mapGone.mock.calls).toEqual([['map-a']]);
+  });
+
+  it('stays while it lies there, and when the table could not be stored', async () => {
+    table();
+    await changeStage(context, (stage) => ({ ...stage, session: id(9) }));
+    saved.mockRejectedValue(new ContentRequestError(403, ''));
+    await expect(changeStage(context, (stage) => ({ ...stage, shown: null }))).rejects.toThrow();
+    expect(mapGone).not.toHaveBeenCalled();
+  });
+
+  it('is taken off by all ids it may lie there with before the map is deleted', async () => {
+    fetched.mockImplementation(async ([kind]: string[]) => (kind === 'stage' ? [{}] : []));
+    opened.mockResolvedValue({ ok: true, value: { kind: 'stage', payload: { v: 1, shown: lying, session: null, today: [] } }, handle: {} });
+    await takeOff(context, id(5), [id(6), id(7)]);
+    expect(saved.mock.calls[0][0].payload.shown).toBeNull();
+    expect(mapGone).toHaveBeenCalledWith('map-a');
   });
 });
