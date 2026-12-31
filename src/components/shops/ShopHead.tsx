@@ -27,7 +27,7 @@ export default function ShopHead({ title, line, back, children }: ShopHeadProps)
         <h1 className="realm-module-header__title">{title}</h1>
         {line && <div className="text-fg">{line}</div>}
       </div>
-      {children}
+      {children && <div className="realm-picture-actions">{children}</div>}
     </header>
   );
 }

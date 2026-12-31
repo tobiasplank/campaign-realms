@@ -143,7 +143,8 @@ export default function ShopDeals(props: ShopDealsProps) {
                     </p>
                   ))}
                   <p className="text-2xs text-fg-secondary">
-                    {when(event.at)}, {formatMessage(event.total >= 0 ? t.deals.paid : t.deals.received, { amount: price(Math.abs(event.total)) })}
+                    {when(event.at)}
+                    {event.status !== 'declined' && `, ${formatMessage(event.total >= 0 ? t.deals.paid : t.deals.received, { amount: price(Math.abs(event.total)) })}`}
                     {event.status !== 'booked' && (
                       <>
                         {' '}

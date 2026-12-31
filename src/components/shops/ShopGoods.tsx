@@ -149,7 +149,7 @@ export default function ShopGoods({ shop, customer, context, dictionary, lang, q
                   name={name}
                   detail={facts(stageLabel(context, dictionary, item.condition), formatMessage(t.youHave, { count: item.quantity }), inCart(count))}
                   end={end(
-                    price(item.unit),
+                    item.unit === 0 ? t.nothing : price(item.unit),
                     add(name, handedOver(item.ref, item.condition) >= item.quantity, () => customer.sell({ ref: item.ref, ...(item.condition ? { condition: item.condition } : {}), quantity: count + 1 })),
                   )}
                 />

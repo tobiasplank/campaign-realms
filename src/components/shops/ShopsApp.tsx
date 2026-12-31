@@ -28,6 +28,7 @@ import type { ShopViewProps } from './PlayerShops';
 import { merchantName } from './context';
 import { useRoom } from './useRoom';
 import { useShopContext } from './useShopContext';
+import { useViewScroll } from './useViewScroll';
 import AiTag from '../campaign/assistant/AiTag';
 import HeaderPart from '../campaign/workspace/HeaderPart';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
@@ -230,6 +231,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
   // The back button leads from a form, the cart or a shop to where it was opened, not out of the shops
   const unsaved = useUnsaved(editing, () => setEditing(null), dictionary.ui.close);
   const isInside = room !== 'three' && current !== null;
+  useViewScroll(place, [isInside, hasCart, editing !== null].filter(Boolean).length);
   useBackStep(editing !== null || isInside, () => {
     if (editing !== null) return unsaved.leave() || isInside;
     if (hasCart) {

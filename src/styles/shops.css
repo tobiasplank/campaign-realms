@@ -188,3 +188,17 @@
     gap: 0 0.75rem;
   }
 }
+
+/* Narrowest phones: a price breaks after a coin and leaves the name its room */
+@media (max-width: 359.98px) {
+  .realm-shop-price {
+    max-width: 5.25rem;
+    font-size: 1.0625rem;
+    text-align: end;
+  }
+
+  .realm-shop-bar > .realm-btn {
+    padding-inline: 1rem;
+    font-size: 0.9375rem;
+  }
+}

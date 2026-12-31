@@ -61,10 +61,10 @@ export interface ShopContext {
 /** How many columns the page has room for: list, goods and cart; goods and cart; one after the other */
 export type ShopRoom = 'three' | 'two' | 'one';
 
-/** Price label: copper as the campaign's standard coins */
+/** Price label: copper as the campaign's standard coins; an amount keeps its coin on the same line */
 export function priceLabel(copper: number, context: Pick<ShopContext, 'book'>, dictionary: TranslationDictionary, lang: string): string {
   if (copper === 0) return dictionary.shops.free;
-  return formatPurse(copperToCoins(copper, context.book), context.book, dictionary.currencies, lang);
+  return formatPurse(copperToCoins(copper, context.book), context.book, dictionary.currencies, lang).replace(/(\d) /g, '$1\u00a0');
 }
 
 export function stageLabel(context: Pick<ShopContext, 'stages'>, dictionary: TranslationDictionary, id: string | undefined): string | null {

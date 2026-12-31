@@ -140,7 +140,7 @@ export default function ShopCart({ shop, customer, context, dictionary, lang, me
         key: `sell:${heldKey(line.ref, line.condition)}`,
         picture: <ItemPicture look={context.lookOf(line.ref)} />,
         name: formatMessage(t.cartSell, { item: name }),
-        detail: formatMessage(t.youGet, { amount: price(line.price) }),
+        detail: formatMessage(t.youGet, { amount: line.price === 0 ? t.nothing : price(line.price) }),
         end: stepper(name, line.quantity, held(line.ref, line.condition) - mended, (quantity) => customer.sell({ ref: line.ref, ...(line.condition ? { condition: line.condition } : {}), quantity })),
       };
     }),
@@ -190,7 +190,7 @@ export default function ShopCart({ shop, customer, context, dictionary, lang, me
 
   return (
     <div className="space-y-5" {...OCCUPIED}>
-      <ul className="realm-surface realm-list-rule realm-picture-rows">
+      <ul className="realm-surface realm-list-rule realm-picture-rows hyphens-auto">
         {lines.map((line) => (
           <PictureRow key={line.key} picture={line.picture} name={line.name} detail={line.detail} end={line.end} />
         ))}
