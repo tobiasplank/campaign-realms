@@ -8,7 +8,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/content';
 import '../../i18n/parts/library';
-import type { CatalogCollection } from '../../lib/catalog/model';
+import type { CatalogCollection, CatalogKind } from '../../lib/catalog/model';
 import type { CatalogCampaign } from '../../lib/catalog/sync';
 import { activeFilters, NO_FILTERS, type CatalogFilters, type SourceFilter } from '../../lib/catalog/view';
 import { formatMessage } from '../../lib/ui/format';
@@ -17,6 +17,8 @@ interface Props {
   dictionary: TranslationDictionary;
   filters: CatalogFilters;
   onChange: (filters: CatalogFilters) => void;
+  /** Kinds with entries on the open tab */
+  kinds: readonly CatalogKind[];
   campaigns: readonly CatalogCampaign[];
   languages: readonly { value: string; label: string }[];
   collections: readonly CatalogCollection[];
@@ -25,7 +27,7 @@ interface Props {
   onClose: () => void;
 }
 
-export default function CatalogFilter({ dictionary, filters, onChange, campaigns, languages, collections, count, onClose }: Props) {
+export default function CatalogFilter({ dictionary, filters, onChange, kinds, campaigns, languages, collections, count, onClose }: Props) {
   const t = dictionary.catalog;
   const set = (change: Partial<CatalogFilters>) => onChange({ ...filters, ...change });
   return (
@@ -50,6 +52,14 @@ export default function CatalogFilter({ dictionary, filters, onChange, campaigns
       }
     >
       <div className="space-y-5">
+        {(kinds.length > 1 || filters.kind !== 'all') && (
+          <SelectField
+            label={t.kindFilter}
+            value={filters.kind}
+            onChange={(value) => set({ kind: kinds.find((kind) => kind === value) ?? 'all' })}
+            options={[{ value: 'all', label: t.allKinds }, ...kinds.map((kind) => ({ value: kind, label: kind === 'note' ? t.kinds.note : dictionary.contentManager.kinds[kind] }))]}
+          />
+        )}
         <SelectField label={t.campaignFilter} value={filters.campaign} onChange={(campaign) => set({ campaign })} options={[{ value: 'all', label: t.allCampaigns }, ...campaigns.map(({ id, title }) => ({ value: id, label: title }))]} />
         <div className="space-y-1.5">
           <p className="realm-field-label">{t.sourceFilter}</p>

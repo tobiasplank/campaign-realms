@@ -201,6 +201,7 @@ export default function CatalogDetail({ group, name, facts, beside, dictionary, 
                 <span className="min-w-0 flex-1">
                   <span className="block break-words font-bold text-fg">{title(member.campaignId)}</span>
                   <span className="block text-xs text-fg-secondary">{formatMessage(t.detail.revision, { revision: member.revision })}</span>
+                  {!readonly && member.readonly && <span className="block text-xs font-bold text-gold">{t.readonlyTag}</span>}
                 </span>
                 {campaign && (
                   <a

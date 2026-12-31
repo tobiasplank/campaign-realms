@@ -175,9 +175,14 @@ function CopyDialog({ name, onClose, locale, group, dictionary, identity, campai
       onClose={onClose}
       footer={
         targets.length > 0 && (
-          <Button variant="primary" className="mx-auto w-full max-w-80" busy={busy} disabled={busy || !target} onClick={() => void copy()}>
-            {t.copyButton}
-          </Button>
+          <>
+            <Button variant="ghost" disabled={busy} onClick={onClose}>
+              {dictionary.ui.cancel}
+            </Button>
+            <Button variant="primary" busy={busy} disabled={busy || !target} onClick={() => void copy()}>
+              {t.copyButton}
+            </Button>
+          </>
         )
       }
     >
@@ -374,9 +379,14 @@ function TransferDialog({ name, onClose, dictionary, identity, sources, own, lib
       onClose={onClose}
       footer={
         plans.some((target) => target.fields.some((field) => field.state !== 'same')) && (
-          <Button variant="primary" className="mx-auto w-full max-w-80" busy={busy} disabled={busy || selected.length === 0} onClick={() => void transfer()}>
-            {t.transferButton}
-          </Button>
+          <>
+            <Button variant="ghost" disabled={busy} onClick={onClose}>
+              {dictionary.ui.cancel}
+            </Button>
+            <Button variant="primary" busy={busy} disabled={busy || selected.length === 0} onClick={() => void transfer()}>
+              {t.transferButton}
+            </Button>
+          </>
         )
       }
     >
