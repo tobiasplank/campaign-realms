@@ -156,7 +156,7 @@ export const texts: typeof english = {
     notMoved: "Deine Figur konnte nicht versetzt werden. Versuche es noch einmal.",
     full: "Die Karte ist voll: Sie fasst höchstens {max} Figuren. Nimm zuerst welche herunter.",
     notSaved: "Die letzte Änderung an den Figuren konnte nicht gespeichert werden. Spieler sehen sie noch wie vorher.",
-    unreadable: "Einige Figuren oder ihre Namen lassen sich hier nicht öffnen, deshalb kann nichts gespeichert werden. Bitte eine andere DM-Rolle, diese Karte zu öffnen.",
+    unreadable: "Einige Figuren oder ihre Namen lassen sich hier nicht öffnen, deshalb kann nichts gespeichert werden. Bitte einen anderen DM, diese Karte zu öffnen.",
     notYet: "Die Figuren werden noch geladen. Klicke gleich noch einmal auf die Karte.",
     loadFailed: "Die Figuren konnten nicht geladen werden. Lade die Seite neu und versuche es noch einmal.",
     retry: "Noch einmal versuchen",

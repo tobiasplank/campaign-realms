@@ -128,7 +128,7 @@ export const texts: typeof english = {
     chip: "Geheim: {audience}",
     chipUnknown: "Geheime Stelle",
     title: "Geheime Stelle",
-    intro: "Nur die gewählten Gruppen und Charaktere (und DM-Rollen) können diese Stelle lesen; sie wird nur für sie verschlüsselt. Alle anderen sehen an dieser Stelle einen Schleier oder nichts.",
+    intro: "Nur die gewählten Gruppen und Charaktere (und die DMs) können diese Stelle lesen; sie wird nur für sie verschlüsselt. Alle anderen sehen an dieser Stelle einen Schleier oder nichts.",
     text: "Text der Stelle",
     audience: "Wer sie liest",
     veil: "Den anderen einen Schleier zeigen",
@@ -219,7 +219,7 @@ export const texts: typeof english = {
     },
   },
   parties: {
-    heading: "Abenteurergruppen",
+    heading: "Gruppen",
     manage: "Gruppen verwalten",
     create: "Neue Gruppe",
     rename: "Bearbeiten",

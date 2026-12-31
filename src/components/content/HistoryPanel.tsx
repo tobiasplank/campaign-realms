@@ -20,6 +20,7 @@ import { formatMessage } from '../../lib/ui/format';
 import { fetchContentRevisions, openContentRevision, saveCampaignContent, type ContentHandle, type OpenRevisionResult } from '../../lib/campaignContent/client';
 import { LIBRARY_CONTENT } from '../../lib/campaignContent/kinds';
 import { saveWithRetry } from '../../lib/campaignContent/library';
+import { withoutMarks } from '../../lib/campaignContent/shownText';
 import { diffFields, fieldText, wearerCount, type FieldPath, type FieldValue } from '../../lib/campaignContent/diff';
 import type { EntryKind, EntryPayload } from '../../lib/campaignContent/payload';
 import type { ContentIn } from '../../lib/campaignContent/registry';
@@ -95,7 +96,7 @@ export default function HistoryPanel({ campaignId, name, handle, current, keys, 
     }
   };
 
-  const valueText = (value: FieldValue | undefined, path: FieldPath) => wearerCount(value, path) ?? weightText(value, path, locale) ?? (fieldText(value, locale) || t.emptyValue);
+  const valueText = (value: FieldValue | undefined, path: FieldPath) => wearerCount(value, path) ?? weightText(value, path, locale) ?? (withoutMarks(fieldText(value, locale)) || t.emptyValue);
 
   const version = state.kind === 'ready' ? state.versions.find((candidate) => candidate.revision === selected) : undefined;
   const entry = version?.ok && version.value.kind !== 'note' && version.value.kind !== 'ruleset' ? version.value : null;

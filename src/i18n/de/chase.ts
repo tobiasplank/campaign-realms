@@ -355,7 +355,7 @@ export const texts: typeof english = {
       ask: "Was ist aus den Fliehenden geworden?",
       outcome: "Ausgang für {name}",
       fates: { escaped: "Entkommen", caught: "Gefangen", open: "Kämpft" },
-      over: "Damit endet der Encounter. Kämpft jemand weiter, wähle „Kämpft“.",
+      over: "Damit endet das Encounter. Kämpft jemand weiter, wähle „Kämpft“.",
       undecided: "Ohne Auswahl bleibt offen, was geschehen ist: {names}.",
       inFight: "Im Kampf: {names}.",
       outside: "Nicht dabei: {names}. Du kannst sie später bei den Teilnehmern zurückholen.",

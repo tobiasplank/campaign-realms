@@ -154,7 +154,7 @@ export const texts: typeof english = {
       rangeMb: "In MB, {min} bis {max}",
       rangeCount: "{min} bis {max}",
       rangeSeats: "Mit Owner, {min} bis {max}",
-      rangeReserve: "DM-Rollen, zählen extra, {min} bis {max}",
+      rangeReserve: "DMs, zählen extra, {min} bis {max}",
       lowerNote: "Ein niedrigeres Limit löscht nichts. Bestehende Inhalte bleiben; wer über dem neuen Limit liegt, kann weiter lesen, ändern und löschen, aber nichts mehr hinzufügen. Volle Kampagnen behalten ihre Mitglieder, nehmen aber niemanden mehr auf.",
       saveBtn: "Limits speichern",
       groups: { account: "Pro Konto", campaign: "Pro Kampagne", both: "Für beide" },

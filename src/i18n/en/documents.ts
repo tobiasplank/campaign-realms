@@ -110,7 +110,7 @@ export const texts = {
       broken: "Seal broken",
       brokenBy: "Seal broken by {name}",
     },
-    state: { dmOnly: "DMs only", nobody: "With nobody yet", with: "With {names}", chest: "In the chest of {name}", burnt: "burnt", passages: "with hidden passages", player: "written by {name}" },
+    state: { dmOnly: "DMs only", nobody: "With nobody yet", with: "With {names}", chest: "Chest: {name}", burnt: "burnt", passages: "with hidden passages", player: "written by {name}" },
     plain: {
       show: "Plain text",
       hide: "Show the paper",
@@ -133,7 +133,7 @@ export const texts = {
       original: "The original",
       copies: "Copies for several",
       who: "Who gets it?",
-      storage: "Chest of {name}",
+      storage: "Chest: {name}",
       storageHint: "Everyone in the party can read it.",
       nobody: "There is no character in the campaign yet.",
       sealed: "Hand over sealed",

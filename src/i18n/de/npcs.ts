@@ -135,7 +135,7 @@ export const texts: typeof english = {
       recharged: "{name} ist wieder aufgeladen ({roll}).",
       notRecharged: "{name} bleibt verbraucht ({roll}).",
       startTurn: "Zugbeginn",
-      notesHint: "Notizen für den Spieltisch, lesbar für die DM-Rollen und das Mitglied, das den NPC spielt.",
+      notesHint: "Notizen für den Spieltisch, lesbar für die DMs und das Mitglied, das den NPC spielt.",
       scopeTitle: "Wo soll die Änderung gelten?",
       scopeOne: "Nur für {name}",
       scopeOneText: "Die Vorlage „{template}“ bleibt, wie sie ist.",

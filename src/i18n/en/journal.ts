@@ -56,7 +56,7 @@ export const texts = {
       tooLong: "The entry is too long.",
     },
     secrets: {
-      intro: "Hide a passage of this entry: only the chosen parties and characters, DM roles and the author of the entry read it. Nothing is deleted; earlier versions stay in the history.",
+      intro: "Hide a passage of this entry: only the chosen parties and characters, the DMs and the author of the entry read it. Nothing is deleted; earlier versions stay in the version history.",
       audienceHint: "The author of the entry always reads the passage too.",
       dmAndAuthor: "the DM and the author",
       withAuthor: "{audience} and the author",

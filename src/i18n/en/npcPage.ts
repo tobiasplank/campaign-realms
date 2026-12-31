@@ -41,7 +41,7 @@ export const texts = {
     fieldChanged: "Someone else has changed this in the meantime. What you typed is still here: copy it, press Cancel and add it to the new text.",
     block: "Stat block:",
     blockShow: "Show the whole stat block of {name}",
-    secretsHint: "Only DM roles read this.",
+    secretsHint: "Only DMs read this.",
     dmOnly: "DMs only",
     gearOffer: "In the stat block but not in the inventory yet: {items}",
     gearAdd: "Put into inventory",
