@@ -1,5 +1,5 @@
 {
-  "parts": { "character-sheet": "major", "rules-engine": "patch", "encounters": "patch", "character-wizard": "patch", "assistant": "patch" },
+  "parts": { "character-sheet": "major", "rules-engine": "patch", "encounters": "patch", "inventory": "patch", "character-wizard": "patch", "assistant": "patch" },
   "summary": "Edits of prepared spells count after a rest too, always prepared spells take no place, and a level up starts from the choices at the table",
   "minClient": true,
   "rollback": false,
