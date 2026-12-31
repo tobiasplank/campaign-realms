@@ -262,7 +262,7 @@ function Checkpoints({
             <Button icon="arrow-left" className="realm-btn--icon" aria-label={t.all} title={t.all} onClick={() => showWhole(null)} disabled={busy !== null} />
             <div className="min-w-0">
               <p className="font-serif text-lg leading-tight font-medium text-heading">{t.reasons[checkpoint.reason]}</p>
-              <p className="text-2xs text-fg-secondary">{[moment(checkpoint), checkpoint.matchesCurrent ? t.current : null].filter(Boolean).join(', ')}</p>
+              <p className="text-2xs text-fg-secondary">{[moment(checkpoint), size(checkpoint.bytes), checkpoint.matchesCurrent ? t.current : null].filter(Boolean).join(' · ')}</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -361,7 +361,7 @@ function Checkpoints({
       <DetailDrawer
         open={checkpoint !== null}
         title={checkpoint ? t.reasons[checkpoint.reason] : ''}
-        subtitle={checkpoint ? moment(checkpoint) : undefined}
+        subtitle={checkpoint ? `${moment(checkpoint)} · ${size(checkpoint.bytes)}` : undefined}
         onClose={() => busy === null && select(null)}
         closeLabel={dictionary.ui.close}
         footer={
