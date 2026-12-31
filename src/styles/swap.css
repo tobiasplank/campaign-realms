@@ -29,8 +29,20 @@
 /* Two columns where there is room; the torn paper lies behind both */
 .realm-swap-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(19rem, 34%)), 1fr));
   column-gap: 2rem;
+}
+
+.realm-swap__list {
+  min-width: 0;
+  container-type: inline-size;
+}
+
+/* From two columns on the second row of the list stands at the top too */
+@container (min-width: 41.5rem) {
+  .realm-swap-list > :nth-child(2)::before {
+    display: none;
+  }
 }
 
 .realm-swap-still {

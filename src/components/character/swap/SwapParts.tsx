@@ -8,6 +8,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
+import '../../../i18n/parts/characters';
 import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/swaps';
 import type { ChoiceSlot } from '../../../lib/rules/srd521/types';
@@ -280,7 +281,7 @@ export function SwapFrame({ children, question, onClose, onInfo, dictionary }: S
   const choice = question && <SwapChoice key={id} question={question} onInfo={(value) => onInfo(question.slot, value)} dictionary={dictionary} />;
   return (
     <div ref={ref} tabIndex={-1} className="realm-swap" data-beside={beside || undefined}>
-      <div className="min-w-0">{children(wide)}</div>
+      <div className="realm-swap__list">{children(wide)}</div>
       {question && wide && (
         <section
           ref={side}
