@@ -216,10 +216,11 @@ const planSwaps = (plan: LevelUpPlan, count: number): LevelUpSwap[] =>
  * Applies the replacements level by level: the class that gains the level
  * must allow the slot, `remove` must be picked and `add` must be an option
  * of the slot at that level and not picked yet. Others are skipped; at most
- * one applies per level and slot (or group of slots).
+ * one applies per level and slot (or group of slots). `swaps`: those that did.
  */
-function applySwaps(levels: CharacterBuild[], plan: LevelUpPlan, choices: Record<string, string[]>, content: RulesContent): Record<string, string[]> {
+function applySwaps(levels: CharacterBuild[], plan: LevelUpPlan, choices: Record<string, string[]>, content: RulesContent): { choices: Record<string, string[]>; swaps: LevelUpSwap[] } {
   let result = choices;
+  const swaps: LevelUpSwap[] = [];
   const applied = new Set<string>();
   for (const swap of planSwaps(plan, levels.length)) {
     const resolved = resolveBuild({ ...levels[swap.level], choices: result }, content);
@@ -234,18 +235,21 @@ function applySwaps(levels: CharacterBuild[], plan: LevelUpPlan, choices: Record
     if (index < 0) continue;
     result = { ...result, [swap.slot]: stored.map((pick, at) => (at === index ? swap.add : pick)) };
     applied.add(key);
+    swaps.push(swap);
   }
-  return result;
+  return { choices: result, swaps };
 }
 
 /**
- * Undoes the replacements of `slot` on a pick list, newest first: the
+ * Undoes replacements of `slot` on a pick list, highest level first: the
  * wizard stores pick lists before replacements (`LevelUpPlan.choices`).
+ * `swaps`: those that applied (`appliedSwaps`); one that waits in the plan
+ * without effect has nothing to undo.
  */
-export function withoutSwaps(plan: LevelUpPlan, slot: string, picks: readonly string[]): string[] {
+export function withoutSwaps(swaps: readonly LevelUpSwap[], slot: string, picks: readonly string[]): string[] {
   let result = [...picks];
-  for (const swap of [...(plan.swaps ?? [])].reverse()) {
-    if (swap.slot !== slot || !swap.add) continue;
+  for (const swap of [...swaps].reverse()) {
+    if (swap.slot !== slot) continue;
     const index = result.indexOf(swap.add);
     if (index >= 0 && !result.includes(swap.remove)) result = result.map((pick, at) => (at === index ? swap.remove : pick));
   }
@@ -253,19 +257,34 @@ export function withoutSwaps(plan: LevelUpPlan, slot: string, picks: readonly st
 }
 
 /**
- * What the replacements of the first `count` levels come to: A by B and later B
+ * What replacements that applied (`appliedSwaps`) come to: A by B and later B
  * by C is A by C, and what comes back in the end is no replacement. `resolved`
- * is the build after these levels; replacements that did not apply are left out.
+ * is the build after these levels.
  */
-export function netSwaps(plan: LevelUpPlan, count: number, resolved: ResolvedBuild): Omit<LevelUpSwap, 'level'>[] {
+export function netSwaps(swaps: readonly LevelUpSwap[], resolved: ResolvedBuild): Omit<LevelUpSwap, 'level'>[] {
   const net: Omit<LevelUpSwap, 'level'>[] = [];
-  for (const { slot, remove, add } of planSwaps(plan, count)) {
+  for (const { slot, remove, add } of swaps) {
     const earlier = net.find((swap) => swap.slot === slot && swap.add === remove);
     if (earlier) earlier.add = add;
     else net.push({ slot, remove, add });
   }
   return net.filter(({ slot, remove, add }) => remove !== add && (resolved.picks.get(slot) ?? []).includes(add));
 }
+
+/** The builds after each of the first `count` levels, before any pick of the plan */
+function levelSteps(base: CharacterBuild, plan: LevelUpPlan, count: number): CharacterBuild[] {
+  const steps: CharacterBuild[] = [];
+  for (const classRef of plan.classes.slice(0, count)) {
+    const next = addClassLevel(steps.at(-1) ?? base, classRef);
+    if (!next) break;
+    steps.push(next);
+  }
+  return steps;
+}
+
+/** The replacements of the first `count` levels that take effect, in level order */
+export const appliedSwaps = (base: CharacterBuild, plan: LevelUpPlan, count: number, content: RulesContent): LevelUpSwap[] =>
+  applySwaps(levelSteps(base, plan, count), plan, { ...base.choices, ...plan.choices }, content).swaps;
 
 /**
  * The build after the first `count` levels of the plan. Hit points: the
@@ -275,15 +294,8 @@ export function netSwaps(plan: LevelUpPlan, count: number, resolved: ResolvedBui
  * have (yet) are dropped. Replacements (`swaps`) apply on top of the picks.
  */
 export function applyLevelUp(base: CharacterBuild, plan: LevelUpPlan, count: number, content: RulesContent): CharacterBuild {
-  let build = base;
-  const levels = Math.min(count, plan.classes.length);
-  const steps: CharacterBuild[] = [];
-  for (let index = 0; index < levels; index++) {
-    const next = addClassLevel(build, plan.classes[index]);
-    if (!next) break;
-    build = next;
-    steps.push(next);
-  }
+  const steps = levelSteps(base, plan, count);
+  let build = steps.at(-1) ?? base;
   const added = build.level - base.level;
   const chosen = plan.hitPoints.slice(0, added);
   if (added > 0 && (base.hitPoints.method === 'rolled' || chosen.some((value) => typeof value === 'number'))) {
@@ -299,7 +311,7 @@ export function applyLevelUp(base: CharacterBuild, plan: LevelUpPlan, count: num
     }
     build = { ...build, hitPoints: { method: 'rolled', rolls } };
   }
-  const choices = applySwaps(steps, plan, { ...base.choices, ...plan.choices }, content);
+  const { choices } = applySwaps(steps, plan, { ...base.choices, ...plan.choices }, content);
   return pruneChoices({ ...build, choices }, content);
 }
 

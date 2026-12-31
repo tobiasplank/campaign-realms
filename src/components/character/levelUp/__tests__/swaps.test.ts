@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { LevelUpPlan } from '../../../../lib/rules/srd521/advancement';
+import { appliedSwaps, netSwaps, withoutSwaps, type LevelUpPlan } from '../../../../lib/rules/srd521/advancement';
+import { resolveBuild } from '../../../../lib/rules/srd521/choices';
 import { fighterBuild, ref, srd } from '../../../../lib/rules/srd521/__tests__/fixtures';
 import type { CharacterBuild } from '../../../../lib/rules/srd521/types';
 import { levelsOf, sharedSwap, swapIncomplete, swapSlotsOf, withSwap } from '../plan';
@@ -25,6 +26,8 @@ const base: CharacterBuild = {
 const start = (count: number): LevelUpPlan => ({ classes: Array.from({ length: count }, () => cleric), hitPoints: Array.from({ length: count }, () => 'fixed' as const), choices: {} });
 const slotsAt = (plan: LevelUpPlan, level: number) => swapSlotsOf(levelsOf(base, { count: plan.classes.length, plan }, srd)[level], plan);
 const picksOf = (plan: LevelUpPlan) => levelsOf(base, { count: plan.classes.length, plan }, srd).at(-1)!.after.choices;
+/** The picks of a slot as the wizard stores them, read from the ones it shows */
+const before = (plan: LevelUpPlan, slot: string) => withoutSwaps(appliedSwaps(base, plan, plan.classes.length, srd), slot, picksOf(plan)[slot]);
 
 describe('replacing picks in the level-up step', () => {
   const cantrip = { remove: spell('fire-bolt'), add: spell('ray-of-frost') };
@@ -59,6 +62,46 @@ describe('replacing picks in the level-up step', () => {
     expect(picksOf(withSwap(chain, slots, 0, 'class.cantrips', null))['class.cantrips']).toEqual(['thaumaturgy', 'guidance', 'sacred-flame'].map(spell));
     // A new pick on the way there
     expect(picksOf(own(own(chain, 0, 'light', ''), 0, 'light', 'resistance'))['class.cantrips']).toEqual(['thaumaturgy', 'guidance', 'sacred-flame'].map(spell));
+  });
+
+  it('finds the picks from before the replacements, in whatever order the levels were changed', () => {
+    const slot = `${FEAT}.cantrips`;
+    const own = (plan: LevelUpPlan, level: number, remove: string, add: string) => withSwap(plan, slotsAt(plan, level), level, slot, { remove: spell(remove), add: spell(add) });
+    const chain = own(own(start(2), 0, 'fire-bolt', 'ray-of-frost'), 1, 'ray-of-frost', 'mending');
+    // The earlier level is changed last and stands last in the list
+    const changed = own(chain, 0, 'fire-bolt', 'poison-spray');
+    expect(picksOf(changed)[slot]).toEqual([spell('mending'), spell('mage-hand')]);
+    expect(before(changed, slot)).toEqual(base.choices[slot]);
+    // Something else was changed in between, which stores the picks; then every level keeps everything
+    const touched = { ...changed, choices: { [slot]: before(changed, slot) } };
+    const kept = withSwap(touched, slotsAt(touched, 0), 0, slot, null);
+    expect(picksOf(kept)[slot]).toEqual([spell('mending'), spell('mage-hand')]);
+    expect(picksOf(withSwap(kept, slotsAt(kept, 1), 1, slot, null))[slot]).toEqual(base.choices[slot]);
+  });
+
+  it('never loses the picks from before over many changes', () => {
+    let seed = 7;
+    const below = (count: number) => (seed = (seed * 48271) % 2147483647) % count;
+    for (let run = 0; run < 6; run += 1) {
+      let plan = start(3);
+      for (let step = 0; step < 10; step += 1) {
+        const level = below(3);
+        const slots = slotsAt(plan, level);
+        const { slot, picks } = slots[below(slots.length)];
+        const free = (slot.options ?? []).filter((option) => !picks.includes(option));
+        plan = withSwap(plan, slots, level, slot.id, below(4) === 0 ? null : { remove: picks[below(picks.length)], add: free[below(free.length)] });
+        const net = netSwaps(appliedSwaps(base, plan, 3, srd), resolveBuild(levelsOf(base, { count: 3, plan }, srd)[2].after, srd));
+        for (const { slot: { id } } of slots) {
+          const why = JSON.stringify([id, plan.swaps]);
+          expect(before(plan, id), why).toEqual(base.choices[id]);
+          // The summary names what the character ends up with
+          const named = base.choices[id].map((pick) => net.find((swap) => swap.slot === id && swap.remove === pick)?.add ?? pick);
+          expect(named.sort(), why).toEqual([...picksOf(plan)[id]].sort());
+        }
+      }
+      for (const level of [0, 1, 2]) for (const { slot } of slotsAt(plan, level)) plan = withSwap(plan, slotsAt(plan, level), level, slot.id, null);
+      expect(picksOf(plan)).toEqual(picksOf(start(3)));
+    }
   });
 
   it('waits for a replacement only where the step asks for it', () => {

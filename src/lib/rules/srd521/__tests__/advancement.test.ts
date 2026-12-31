@@ -10,6 +10,7 @@ import {
   levelUpHitPointsDone,
   levelUpSwapSlots,
   netSwaps,
+  appliedSwaps,
   withoutSwaps,
   xpForLevel,
   xpChange, xpProgress,
@@ -316,7 +317,7 @@ describe('replacing picks on a level up', () => {
     const swap = (level: number, remove: string, add: string) => ({ level, slot: 'class.cantrips', remove: ref('spell', remove), add: ref('spell', add) });
     const net = (...swaps: ReturnType<typeof swap>[]) => {
       const plan = { classes: [cleric, cleric], hitPoints: ['fixed' as const, 'fixed' as const], choices: {}, swaps };
-      return netSwaps(plan, 2, resolveBuild(applyLevelUp(base, plan, 2, srd), srd)).map(({ remove, add }) => [remove, add]);
+      return netSwaps(appliedSwaps(base, plan, 2, srd), resolveBuild(applyLevelUp(base, plan, 2, srd), srd)).map(({ remove, add }) => [remove, add]);
     };
     expect(net(swap(1, 'mending', 'thaumaturgy'), swap(0, 'light', 'mending'))).toEqual([[ref('spell', 'light'), ref('spell', 'thaumaturgy')]]);
     expect(net(swap(0, 'light', 'mending'), swap(1, 'mending', 'light'))).toEqual([]);
@@ -329,10 +330,10 @@ describe('replacing picks on a level up', () => {
   });
 
   it('stores pick lists before replacements', () => {
-    const plan = { classes: [cleric], hitPoints: ['fixed' as const], choices: {}, swaps: [{ level: 0, slot: 'class.cantrips', remove: ref('spell', 'light'), add: ref('spell', 'mending') }] };
+    const swaps = [{ level: 0, slot: 'class.cantrips', remove: ref('spell', 'light'), add: ref('spell', 'mending') }];
     const shown = [ref('spell', 'guidance'), ref('spell', 'mending'), ref('spell', 'sacred-flame'), ref('spell', 'thaumaturgy')];
-    expect(withoutSwaps(plan, 'class.cantrips', shown)).toEqual([...cantrips, ref('spell', 'thaumaturgy')]);
-    expect(withoutSwaps(plan, 'class.skills', ['perception'])).toEqual(['perception']);
+    expect(withoutSwaps(swaps, 'class.cantrips', shown)).toEqual([...cantrips, ref('spell', 'thaumaturgy')]);
+    expect(withoutSwaps(swaps, 'class.skills', ['perception'])).toEqual(['perception']);
   });
 });
 
