@@ -20,6 +20,7 @@ import { useUnsaved } from '../base/useUnsaved';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
 import IdentityGate from '../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/base';
 import '../../i18n/parts/codex';
 import '../../i18n/parts/identity';
 import type { TranslationDictionary } from '../../i18n/en';
