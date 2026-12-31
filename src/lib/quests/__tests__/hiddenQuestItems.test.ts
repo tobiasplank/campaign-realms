@@ -323,6 +323,15 @@ describe('a reward two DM roles hand out', () => {
     expect((await load()).secret?.payload.paying).toEqual({ final: id(71) });
   });
 
+  it('is asked about again when somebody took it over before the first tries once more', async () => {
+    await save([crown()], null);
+    await claim(70);
+    expect(await claim(71, true)).toBe('claimed');
+    expect(await claim(70)).toBe('started');
+    await bookQuestParts('c', QUEST, ['final'], {}, keys, me);
+    expect(await claim(70)).toBe('paid');
+  });
+
   for (const notes of ['', 'Pays late']) {
     it(`belongs to one of them when both begin at once${notes && ', with a secret row'}`, async () => {
       await save([crown()], null, { notes });

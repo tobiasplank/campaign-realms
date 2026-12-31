@@ -71,8 +71,8 @@ import {
 } from '../../../lib/campaign/inventoryStore';
 import type { InventoryResponse } from '../../../lib/campaign/inventoryWire';
 import { prepareAward, settleAward, storeAward } from '../../../lib/campaign/distributionAward';
-import { sendingOf, type Sending } from '../../../lib/campaign/distributionSending';
-import { isLootDistributed, recordFightLoot, sendingOf as lootSendingOf, type Sending as LootSending } from '../../../lib/campaign/distributionLoot';
+import { DISTRIBUTION, entryIdOf, isInLedger, sendOnce, sendingOf, settle, type Sending } from '../../../lib/campaign/distributionSending';
+import { isLootDistributed, recordFightLoot } from '../../../lib/campaign/distributionLoot';
 import { needsConsent, rereadUnread, unreadIds, unreadOf, type UnreadHolders } from '../../../lib/campaign/distributionUnread';
 import { STANDARD_CURRENCY, addPurses, coinKey, currencyOf, largestCoins, splitCoinKey, takeFromPurse, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
 import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
@@ -543,6 +543,12 @@ function Loader(props: Inner) {
   return <DistributionFlow {...props} context={context} parties={parties} onReread={onReread} />;
 }
 
+/** Coins and items as they went out; the experience points settle a fight that gave nothing else */
+interface SentGoods extends Pick<Plan, 'coins' | 'items' | 'xp'> {
+  direction: 'give' | 'take';
+  reason: string;
+}
+
 interface Plan {
   recipients: Recipient[];
   characterRecipients: Recipient[];
@@ -587,10 +593,10 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const [data, setData] = useState(start);
   const [submitting, setSubmitting] = useState(false);
   /** Coins and items on their way, and whether they are stored: a second try then only adds what is missing */
-  const sending = useRef<LootSending | null>(null);
-  const stored = useRef(false);
-  /** This distribution as the quest names it while its reward is handed out, and whether it does by now */
-  const claim = useRef({ id: uuidV7(), held: false });
+  const sending = useRef<Sending<SentGoods> | null>(null);
+  const isStored = () => sending.current?.state === 'stored';
+  /** This distribution as the quest names it while its reward is handed out */
+  const [claim] = useState(uuidV7);
   const [handedOut, setHandedOut] = useState<'paid' | 'started' | null>(null);
   const [notice, setNotice] = useState<{ tone: 'danger' | 'warning'; message: string } | null>(null);
   const lackingText = context.lacking ? dictionary.partyStorage.gap.waitingLeader : null;
@@ -752,7 +758,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     const { npcLoot: rules } = context;
     if (direction !== 'give' || spoils.length === 0 || !rules) return { taken: [], gone: '' };
     // What this page sent already doesn't count: an answer may have got lost, and the server takes it only once
-    const others = entries.filter(({ entry }) => !entry.distributionId || entry.distributionId !== sending.current?.id);
+    const others = entries.filter(({ entry }) => !entry.distributionId || entry.distributionId !== sending.current?.entryIds[DISTRIBUTION]);
     const given = { coins: addPurses(...Object.values(plan.coins)), items: Object.values(plan.items).flat() };
     const offered = { coins: positive(start.coins), items: start.items.map((row) => changeOf(row, row.quantity ?? 0)) };
     const left = rules.stillWithNpcs(spoils, spoils.map(({ npcId }) => ({ npcId, ...npcHoldings(npcId, others) })), offered, given, book);
@@ -1263,6 +1269,19 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     }
     return { response: withStorages(context.response, response), taken };
   };
+  /** Whether coins and items of an unclear attempt arrived; throws where nobody can tell */
+  const lookFor = async (attempt: Sending<SentGoods>): Promise<boolean> => {
+    const holders = Object.keys(attempt.entryIds).filter((key) => key !== DISTRIBUTION);
+    const partyIds = holders.flatMap((key) => (key.startsWith('party:') ? [key.slice('party:'.length)] : []));
+    // A leader reads the storage alone, and the server names the distribution: only an opened entry tells
+    const response = await fetchInventory(campaignId, leaderPartyId ? [] : holders.filter((key) => !key.startsWith('party:')), partyIds);
+    if (isInLedger(attempt, response.entries.map((entry) => ({ entry })), identity.userId)) return true;
+    if (!leaderPartyId) return false;
+    const opened = await openInventory(campaignId, response, { kind: 'owner', identity });
+    if (isInLedger(attempt, opened.entries, identity.userId)) return true;
+    if (opened.unread.length > 0 || response.storageChanges?.[leaderPartyId] === undefined) throw new Error('storage unreadable');
+    return false;
+  };
   /** Experience points on their way; a second try counts them once */
   const awarding = useRef<Sending<{ amounts: Record<string, number>; reason: string }> | null>(null);
 
@@ -1275,29 +1294,41 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     try {
       // Not those of the page load: the campaign may have new keys since then
       const keys = await ensureCampaignKeys(campaignId, identity);
+      const last = sending.current;
+      // Where the last try may have arrived the ledger tells; nothing goes out before that is clear
+      if (last) await settle(last, () => lookFor(last));
+      const goods: SentGoods = { direction, coins: plan.coins, items: plan.items, xp: plan.xp, reason };
+      const sent = last?.state === 'stored' ? last : sendingOf(last, goods);
+      sending.current = sent;
+      const idOf = (holder: string) => entryIdOf(sent, holder, uuidV7);
+      const goodsChanged = JSON.stringify([sent.plan.coins, sent.plan.items]) !== JSON.stringify([goods.coins, goods.items]);
       if (leaderPartyId) {
         const parts = characters
           .map((id) => ({ characterId: id, coins: plan.coins[id] ?? {}, items: plan.items[id] ?? [] }))
           .filter((part) => Object.keys(part.coins).length > 0 || part.items.length > 0);
-        const sent = await sendOnTop(
-          context.response,
-          (response) => recordPartyTransfer(campaignId, keys, identity, response, leaderPartyId, 'leader', parts, reason),
-          () => readStorages(keys, new Map([[leaderPartyId, parts]])),
+        const went = await sendOnce(
+          sent,
+          () =>
+            sendOnTop(
+              context.response,
+              (response) => recordPartyTransfer(campaignId, keys, identity, response, leaderPartyId, 'leader', parts, reason, idOf),
+              () => readStorages(keys, new Map([[leaderPartyId, parts]])),
+            ),
+          () => lookFor(sent),
         );
-        if (!sent) return;
+        if (!went) return;
       } else {
-        const source = sourceToBook(loot, direction);
-        if (source && !claim.current.held) {
+        // Asked at every try: since the last one somebody else may have handed the reward out
+        const source = sourceToBook(loot, sent.plan.direction);
+        if (source) {
           const { claimLoot } = await import('../../../lib/items/lootBooking');
-          const state = await claimLoot(campaignId, source, claim.current.id, again, keys, identity);
+          const state = await claimLoot(campaignId, source, claim, again, keys, identity);
           if (state !== 'claimed') {
             setHandedOut(state);
             setSubmitting(false);
             return;
           }
-          claim.current.held = true;
         }
-        // Where the last try may have arrived the ledger tells; nothing goes out before that is clear
         if (awarding.current?.state === 'unclear') await settleAward(campaignId, keys, identity, awarding.current);
         const xp = { amounts: plan.xp, reason };
         const attempt = awarding.current?.state === 'stored' ? awarding.current : sendingOf(awarding.current, xp);
@@ -1305,40 +1336,44 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         // Everything the experience points need is read before anything is stored: all of it or nothing
         const award = await prepareAward(campaignId, keys, identity, attempt.plan.amounts, (id) => context.levels.get(id));
         xpChanged = attempt.state === 'stored' && JSON.stringify(attempt.plan) !== JSON.stringify(xp);
-        const drafts: ChangeDraft[] = [];
-        for (const recipient of recipients) {
-          const coins = plan.coins[recipient.key] ?? {};
-          const items = plan.items[recipient.key] ?? [];
-          if (Object.keys(coins).length === 0 && items.length === 0) continue;
-          const holder = recipient.key.startsWith('party:') ? { partyId: recipient.key.slice('party:'.length) } : { characterId: recipient.key };
-          drafts.push({ id: uuidV7(), ...holder, coins, items, reason } as ChangeDraft);
-        }
-        // In the same step, so nothing is in two places
-        const npcSide = stored.current ? { response: context.response, taken: [] } : await readNpcs(keys);
-        if (!npcSide) return;
-        for (const { npcId, coins, items } of npcSide.taken) drafts.push({ id: uuidV7(), characterId: npcId, coins, items, reason });
-        // Taking something away is no loot, so the fight stays open for it
-        if (loot?.fight && direction === 'give') {
-          if (!stored.current) {
-            sending.current = lootSendingOf(sending.current, JSON.stringify([plan.coins, plan.items, plan.xp, reason]), uuidV7);
-            await recordFightLoot(campaignId, keys, identity, npcSide.response, loot.fight, drafts, sending.current.id);
-            stored.current = true;
+        if (!isStored()) {
+          const drafts: ChangeDraft[] = [];
+          for (const recipient of recipients) {
+            const coins = plan.coins[recipient.key] ?? {};
+            const items = plan.items[recipient.key] ?? [];
+            if (Object.keys(coins).length === 0 && items.length === 0) continue;
+            const holder = recipient.key.startsWith('party:') ? { partyId: recipient.key.slice('party:'.length) } : { characterId: recipient.key };
+            drafts.push({ id: idOf(recipient.key), ...holder, coins, items, reason } as ChangeDraft);
           }
-        } else if (drafts.length > 0 && !stored.current) {
+          // In the same step, so nothing is in two places
+          const npcSide = await readNpcs(keys);
+          if (!npcSide) return;
+          for (const { npcId, coins, items } of npcSide.taken) drafts.push({ id: idOf(npcId), characterId: npcId, coins, items, reason });
+          const distributionId = idOf(DISTRIBUTION);
+          // Taking something away is no loot, so the fight stays open for it
+          const fight = direction === 'give' ? loot?.fight : undefined;
           const taken = new Map(direction === 'take' ? drafts.flatMap((draft) => (draft.partyId ? [[draft.partyId, [negateLine(draft)]] as const] : [])) : []);
-          const sent = await sendOnTop(
-            npcSide.response,
-            (response) => recordInventoryChanges(campaignId, keys, identity, response, drafts, uuidV7()),
-            () => readStorages(keys, taken),
-          );
-          if (!sent) return;
-          stored.current = true;
+          if (fight || drafts.length > 0) {
+            const went = await sendOnce(
+              sent,
+              async () => {
+                if (fight) return recordFightLoot(campaignId, keys, identity, npcSide.response, fight, drafts, distributionId).then(() => true);
+                return sendOnTop(
+                  npcSide.response,
+                  (response) => recordInventoryChanges(campaignId, keys, identity, response, drafts, distributionId),
+                  () => readStorages(keys, taken),
+                );
+              },
+              () => lookFor(sent),
+            );
+            if (!went) return;
+          }
         }
         if (award) await storeAward(campaignId, keys, identity, award, attempt.plan.reason, attempt);
       }
       // The quest parts or the plundered shop are booked only now; the
       // distribution itself is saved, so a failure here only warns.
-      const source = sourceToBook(loot, direction);
+      const source = sourceToBook(loot, sent.plan.direction);
       if (source) {
         try {
           // Only loot needs the writers of quests and shops
@@ -1352,13 +1387,14 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
           queueToast(err instanceof ItemsKeptError ? t.questItemsKept : source.kind === 'quest' ? t.bookingQuestFailed : t.bookingShopFailed, 'warning');
         }
       }
+      if (goodsChanged) queueToast(t.goodsStored, 'warning');
       if (xpChanged) queueToast(t.xpStored, 'warning');
-      else queueToast(t.done);
+      if (!goodsChanged && !xpChanged) queueToast(t.done);
       window.location.assign(props.backHref);
     } catch (err) {
       console.error('[distribution] Saving failed:', err);
       const locked = lockedChest(err);
-      setNotice({ tone: 'danger', message: err instanceof LevelUnknownError && !stored.current ? formatMessage(t.levelUnknown, { names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(props.records.filter(({ id }) => err.characterIds.includes(id)).map(withPlayer)) }) : awarding.current?.state === 'unclear' ? t.xpUnclear : stored.current ? t.xpMissing : isLootDistributed(err) ? t.lootDistributed : err instanceof InventoryError && err.message === 'owner-keys-missing' ? t.ownerKeysMissing : locked ? t[locked] : isTooLarge(err) ? dictionary.trades.tooLarge : t.failed });
+      setNotice({ tone: 'danger', message: sending.current?.state === 'unclear' ? t.unclear : err instanceof LevelUnknownError && !isStored() ? formatMessage(t.levelUnknown, { names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(props.records.filter(({ id }) => err.characterIds.includes(id)).map(withPlayer)) }) : awarding.current?.state === 'unclear' ? t.xpUnclear : isStored() ? t.xpMissing : isLootDistributed(err) ? t.lootDistributed : err instanceof InventoryError && err.message === 'owner-keys-missing' ? t.ownerKeysMissing : locked ? t[locked] : isTooLarge(err) ? dictionary.trades.tooLarge : t.failed });
       setSubmitting(false);
     }
   };

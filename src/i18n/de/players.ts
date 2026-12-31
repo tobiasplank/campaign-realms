@@ -370,6 +370,8 @@ export const texts: typeof english = {
     xpMissing: "Nur die Erfahrungspunkte fehlen noch. Bestätige noch einmal, um sie einzutragen.",
     xpUnclear: "Es ist unklar, ob die Erfahrungspunkte gespeichert sind. Bestätige noch einmal, sie zählen nur einmal.",
     xpStored: "Die Erfahrungspunkte waren schon gespeichert. Was du danach an ihnen geändert hast, wurde nicht übernommen.",
+    unclear: "Es ist unklar, ob die Verteilung gespeichert wurde. Versuch es noch einmal, es wird nichts doppelt verteilt.",
+    goodsStored: "Münzen und Gegenstände waren schon gespeichert. Was du danach an ihnen geändert hast, wurde nicht übernommen.",
     failed: "Die Verteilung konnte nicht gespeichert werden. Prüfe, ob deine Schlüssel entsperrt sind, und versuche es erneut.",
     ownerKeysMissing: "Ein Spieler hat noch keine Schlüssel, daher kann seinem Charakter nichts geschickt werden.",
     loading: "Aktuelle Bestände werden geladen...",

@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { sendingOf } from '../../campaign/distributionLoot';
 import { lootByHand, sourceToBook, storeLootPrefill } from '../lootPrefill';
 import { takeLootPrefill } from '../lootPrefillRead';
 
@@ -96,15 +95,5 @@ describe('loot prefill', () => {
     };
     for (const known of [null, last]) expect(read({ id: fight, known })).toEqual({ id: fight, known });
     for (const wrong of [{ id: fight }, { id: 'x', known: null }, { id: fight, known: 'x' }, { id: fight, known: null, more: 1 }, fight]) expect(read(wrong)).toBeUndefined();
-  });
-});
-
-describe('a distribution on its way', () => {
-  it('keeps its id for the same plan only', () => {
-    let count = 0;
-    const next = () => `id-${++count}`;
-    const first = sendingOf(null, 'a', next);
-    expect(sendingOf(first, 'a', next)).toBe(first);
-    expect(sendingOf(first, 'b', next)).toEqual({ id: 'id-2', plan: 'b' });
   });
 });
