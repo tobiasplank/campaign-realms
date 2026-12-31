@@ -30,7 +30,7 @@ export const texts: typeof english = {
     emptyPage: {
       title: "Noch keine Läden",
       text: "Lege den ersten an und setze ihn ins Weltregister.",
-      action: "Ersten Laden anlegen",
+      action: "Laden anlegen",
       playerTitle: "Noch keine Läden",
       playerText: "Mit dir sind noch keine Läden geteilt.",
     },
