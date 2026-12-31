@@ -227,10 +227,11 @@ export const texts = {
     wizardTitle: "Distribute",
     wizardSubtitle: "Experience Points, coins and items for characters and party chests",
     leaderTitle: "Hand out from the chest",
-    submit: "Save distribution",
+    submit: "Save",
     submitting: "Saving...",
     steps: {
       recipients: "Recipients",
+      takeFrom: "From whom",
       xp: "Experience Points",
       coins: "Coins",
       items: "Items",
