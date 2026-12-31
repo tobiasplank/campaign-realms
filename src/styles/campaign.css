@@ -326,7 +326,8 @@ body:has([data-own-head] [data-head-picture]) [data-head-picture]:not([data-own-
   .realm-form-top {
     position: sticky;
     z-index: 21;
-    top: calc(var(--realm-head-over, 0px) + var(--realm-top-inset));
+    /* The focus ring stays clear of the head */
+    top: calc(var(--realm-head-over, 0px) + var(--realm-top-inset) + 1rem);
   }
 
   .realm-form-top[data-stuck]::before {

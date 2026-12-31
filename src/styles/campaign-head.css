@@ -38,7 +38,7 @@ html:has(> .realm-workspace) {
 /* The way out and "Save" above a long form (campaign.css), where they stick */
 @media (min-height: 30rem) {
   .realm-workspace:has(.realm-form-top) {
-    --realm-bar-room-top: 3.25rem;
+    --realm-bar-room-top: 4.25rem;
   }
 }
 
@@ -128,6 +128,12 @@ html:has(> .realm-workspace) {
 
 .realm-workspace:has([data-head-picture]):not(:has([data-workspace-notice]:not([hidden]))) .realm-head[data-scrolled]::before {
   opacity: 1;
+}
+
+/* The bar with "Save" has ground of its own below; a soft edge would dim its focus ring */
+.realm-workspace:has([data-head-picture]):has(.realm-form-top[data-stuck]):not(:has([data-workspace-notice]:not([hidden]))) .realm-head::before {
+  bottom: 0;
+  background: var(--realm-ground);
 }
 
 /* The shade belongs to the painting, under everything written on it: the theme's

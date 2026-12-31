@@ -61,6 +61,7 @@ import {
   questEnding,
   questKindOf,
   questPaperOf,
+  showsVeil,
   type InvolvedRole,
   type ObjectiveState,
   type QuestKind,
@@ -226,6 +227,10 @@ export default function QuestEditor(props: QuestEditorProps) {
   const toggle = (list: string[], id: string, on: boolean) => (on ? [...new Set([...list, id])] : list.filter((other) => other !== id));
   const itemOptions = useMemo(() => context.items.map((item) => ({ value: item.ref, label: item.label })), [context.items]);
   const stageOptions = useMemo(() => [{ value: '', label: f.noCondition }, ...context.stages.map((stage) => ({ value: stage.id, label: stageName(stage, dictionary.itemConditions.stages) }))], [context.stages, dictionary, f.noCondition]);
+
+  // As saving decides: nobody else knows of a draft, and an ended quest whose veil came down stays gone
+  const othersSeeVeil =
+    status !== 'draft' && visibility === 'selected' && veilOn && showsVeil(status, start && quest ? { status: start.status, veil: Boolean(start.veil), row: quest.veilRow !== null } : null);
 
   const originLabel = (originId ? props.graph?.byId.get(originId)?.payload.title : undefined) ?? originText.trim();
 
@@ -498,7 +503,7 @@ export default function QuestEditor(props: QuestEditorProps) {
             progress: shownGoals.length > 0 ? { done: shownGoals.filter((objective) => objective.state === 'done').length, total: shownGoals.length } : null,
             sign: originLabel || null,
           }}
-          veiled={visibility === 'selected' && veilOn}
+          veiled={othersSeeVeil}
         />
         <Section title={t.notes} hint={f.notesHint}>
           <TextField label={t.notes} value={notes} onChange={setNotes} rows={4} maxLength={QUEST_LIMITS.notes} hideLabel />
