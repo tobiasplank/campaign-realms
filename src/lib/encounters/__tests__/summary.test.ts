@@ -41,7 +41,7 @@ describe('end screen (G7)', () => {
     expect(parsePublicEvent({ t: 'end', loot: [] })).toBeNull();
   });
 
-  it('sums up result, rounds, XP shares, defeated and remaining opponents', () => {
+  it('sums up result, rounds, XP, defeated and remaining opponents', () => {
     const events = [
       ...fight(),
       ev({ t: 'health', pid: 'g1', state: 'defeated' }),
@@ -50,9 +50,9 @@ describe('end screen (G7)', () => {
     ];
     const summary = summarize(deriveState(events, authority));
     expect(summary).toMatchObject({ title: 'Bridge', result: 'victory', rounds: 2, xp: 101 });
-    expect(summary.characters.map((item) => [item.combatant.name, item.outcome, item.xp])).toEqual([
-      ['Bram', 'standing', 50],
-      ['Tamsin', 'gaveUp', 50],
+    expect(summary.characters.map((item) => [item.combatant.name, item.outcome])).toEqual([
+      ['Bram', 'standing'],
+      ['Tamsin', 'gaveUp'],
     ]);
     expect(summary.defeated.map((item) => item.pid)).toEqual(['g1']);
     expect(summary.remaining.map((item) => item.pid)).toEqual(['g2']);
@@ -62,7 +62,6 @@ describe('end screen (G7)', () => {
   it('leaves the XP open when the end event carries none', () => {
     const summary = summarize(deriveState([...fight(), ev({ t: 'end' })], authority));
     expect(summary.xp).toBeNull();
-    expect(summary.characters.every((item) => item.xp === null)).toBe(true);
   });
 
   it('counts opponents that escaped a pursuit as fled', () => {

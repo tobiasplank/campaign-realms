@@ -50,6 +50,7 @@ interface FightHistoryProps extends FightManagerInput {
   failed: boolean;
   /** The reader's own characters, by id; none for DM roles, who read names */
   own: ReadonlySet<string>;
+  xpUsed: boolean;
 }
 
 function fightFromUrl(): string | null {
@@ -58,7 +59,7 @@ function fightFromUrl(): string | null {
   return value && /^[0-9a-f-]{36}$/.test(value) ? value : null;
 }
 
-export default function FightHistory({ history, failed, own, ...manager }: FightHistoryProps) {
+export default function FightHistory({ history, failed, own, xpUsed, ...manager }: FightHistoryProps) {
   const { dictionary, lang, portraits } = manager;
   const t = dictionary.encounters.history;
   const m = dictionary.encounters.manage;
@@ -109,7 +110,7 @@ export default function FightHistory({ history, failed, own, ...manager }: Fight
         </Button>
         {state ? (
           <>
-            <EncounterSummary dictionary={dictionary} lang={lang} state={state} endedAt={fight.endedAt} portraits={portraits} onClose={() => setOpen(null)} note={report?.note} changed={report?.edited !== undefined} you={you} past
+            <EncounterSummary dictionary={dictionary} lang={lang} state={state} endedAt={fight.endedAt} portraits={portraits} onClose={() => setOpen(null)} note={report?.note} changed={report?.edited !== undefined} you={you} xpUsed={xpUsed} past
               {...(reward ? { onDistribute: () => distribute(fight, stored), onSkip: () => skip(fight), busy: working !== null } : {})}
               distributedAt={reward?.state === 'given' ? reward.at : null}
               skippedAt={reward?.state === 'skipped' ? reward.at : null}

@@ -61,7 +61,7 @@ export default function PlayerEncounters(allProps: OpenEncountersProps) {
       return (
         <div className="space-y-8">
           {shown && (
-            <EncounterSummary dictionary={dictionary} lang={props.lang} state={shown.state} endedAt={shown.endedAt} portraits={portraits} onClose={() => endMarks.add('closed')} note={shown.note} changed={shown.changed} you={shown.you} received={<EndLoot dictionary={dictionary} lang={props.lang} campaignId={props.campaignId} identity={identity} characters={fought} sheets={sheets} endedAt={shown.endedAt} />} />
+            <EncounterSummary dictionary={dictionary} lang={props.lang} state={shown.state} endedAt={shown.endedAt} portraits={portraits} onClose={() => endMarks.add('closed')} note={shown.note} changed={shown.changed} you={shown.you} xpUsed={props.xpUsed} received={<EndLoot dictionary={dictionary} lang={props.lang} campaignId={props.campaignId} identity={identity} keys={props.xpUsed ? keys : null} title={shown.state.title} characters={fought} sheets={sheets} endedAt={shown.endedAt} />} />
           )}
           {!!paused?.length && (
             <PausedFights
