@@ -1,14 +1,18 @@
 /**
  * Version history of one content row (plan section 7.8): earlier versions
  * with their changes up to the current one, and restoring a version as a
- * new revision. The history itself is never rewritten.
+ * new revision. The history itself is never rewritten, so restoring needs no
+ * second question.
  */
 import { useEffect, useMemo, useState } from 'react';
 import Alert from '../base/Alert';
-import ConfirmButton from '../base/ConfirmButton';
-import Icon from '../base/Icon';
+import Button from '../base/Button';
+import ChoiceRows from '../base/ChoiceRows';
+import Dialog from '../base/Dialog';
+import { PlaceholderRows } from '../base/Placeholder';
 import { fieldLabel, weightText } from './fieldLabels';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
 import '../../i18n/parts/library';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
@@ -26,6 +30,8 @@ const KEPT_REVISIONS = 5;
 
 interface HistoryPanelProps {
   campaignId: string;
+  /** The entry's name */
+  name: string;
   /** Handle and payload of the current revision */
   handle: ContentHandle;
   current: EntryPayload;
@@ -35,6 +41,7 @@ interface HistoryPanelProps {
   locale: string;
   /** After a restore: the stored payload and its new handle */
   onRestored: (payload: EntryPayload, handle: ContentHandle) => void;
+  onClose: () => void;
 }
 
 /** A stored version of a rules entry; notes and the manifest have no history here */
@@ -42,12 +49,12 @@ type EntryVersion = Extract<ContentIn<typeof LIBRARY_CONTENT>, { kind: EntryKind
 
 type State = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; versions: OpenRevisionResult<typeof LIBRARY_CONTENT>[] };
 
-export default function HistoryPanel({ campaignId, handle, current, keys, identity, dictionary, locale, onRestored }: HistoryPanelProps) {
+export default function HistoryPanel({ campaignId, name, handle, current, keys, identity, dictionary, locale, onRestored, onClose }: HistoryPanelProps) {
   const t = dictionary.contentHistory;
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [selected, setSelected] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
+  const [failed, setFailed] = useState(false);
   const dateFormat = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }), [locale]);
 
   useEffect(() => {
@@ -72,16 +79,17 @@ export default function HistoryPanel({ campaignId, handle, current, keys, identi
 
   const restore = async ({ kind, payload }: EntryVersion, revision: number) => {
     setBusy(true);
-    setMessage(null);
+    setFailed(false);
     try {
       const next = await saveWithRetry(() =>
         saveCampaignContent(LIBRARY_CONTENT, { campaignId, kind, visibility: handle.visibility, payload, previous: handle }, keys, identity),
       );
       onRestored(payload, next);
       showToast(formatMessage(t.restored, { revision, current: next.revision }));
+      onClose();
     } catch (err) {
       console.error('[content] Restoring a version failed:', err);
-      setMessage({ tone: 'danger', text: t.restoreFailed });
+      setFailed(true);
     } finally {
       setBusy(false);
     }
@@ -89,92 +97,79 @@ export default function HistoryPanel({ campaignId, handle, current, keys, identi
 
   const valueText = (value: FieldValue | undefined, path: FieldPath) => wearerCount(value, path) ?? weightText(value, path, locale) ?? (fieldText(value, locale) || t.emptyValue);
 
+  const version = state.kind === 'ready' ? state.versions.find((candidate) => candidate.revision === selected) : undefined;
+  const entry = version?.ok && version.value.kind !== 'note' && version.value.kind !== 'ruleset' ? version.value : null;
+  const changes = entry ? diffFields(entry.payload, current) : [];
+  const savedLine = (saved: OpenRevisionResult<typeof LIBRARY_CONTENT>) => {
+    if (!saved.ok) return t.closed;
+    const date = dateFormat.format(new Date(saved.savedAt));
+    return saved.authorName ? formatMessage(t.savedBy, { date, author: saved.authorName }) : date;
+  };
+
   return (
-    <section className="space-y-3 rounded-xl border border-line-subtle realm-surface p-4" aria-label={t.open}>
-      <p className="text-2xs text-fg-faint">{formatMessage(t.limit, { count: KEPT_REVISIONS })}</p>
-      {message && <Alert tone={message.tone}>{message.text}</Alert>}
-      {state.kind === 'loading' && (
-        <p className="flex items-center gap-2 text-xs text-fg-muted">
-          <Icon name="loader" className="animate-spin text-accent" />
-          {t.loading}
-        </p>
-      )}
-      {state.kind === 'failed' && <Alert tone="danger">{t.failed}</Alert>}
-      {state.kind === 'ready' && state.versions.length === 0 && <p className="text-xs text-fg-muted">{t.empty}</p>}
-      {state.kind === 'ready' && state.versions.length > 0 && (
-        <div className="grid gap-4 md:grid-cols-[14rem_minmax(0,1fr)]">
-          <ul className="space-y-1" aria-label={t.open}>
-            <li className="rounded-lg px-3 py-2 text-xs text-fg-muted">{formatMessage(t.current, { revision: handle.revision })}</li>
-            {state.versions.map((version) => (
-              <li key={version.revision}>
-                <button
-                  type="button"
-                  className={`w-full rounded-lg border px-3 py-2 text-left text-xs ${
-                    selected === version.revision ? 'border-line-accent bg-brand/10 text-fg' : 'border-transparent text-fg-secondary hover:bg-surface-hover'
-                  }`}
-                  aria-pressed={selected === version.revision}
-                  onClick={() => setSelected(version.revision)}
-                >
-                  <span className="block font-semibold">{formatMessage(t.version, { revision: version.revision })}</span>
-                  {version.ok && (
-                    <span className="block text-2xs text-fg-muted">
-                      {version.authorName ? formatMessage(t.savedBy, { date: dateFormat.format(new Date(version.savedAt)), author: version.authorName }) : dateFormat.format(new Date(version.savedAt))}
-                    </span>
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="min-w-0 space-y-3">
-            {(() => {
-              const version = state.versions.find((candidate) => candidate.revision === selected);
-              if (!version) return null;
-              if (!version.ok) return <Alert tone="warning">{version.reason === 'no-key' ? t.unreadable : t.damaged}</Alert>;
-              if (version.value.kind === 'note' || version.value.kind === 'ruleset') return null;
-              const entry = version.value;
-              const payload = entry.payload;
-              const changes = diffFields(payload, current);
-              return (
-                <>
-                  <h4 className="text-xs font-semibold text-heading">{t.changes}</h4>
-                  {changes.length === 0 ? (
-                    <p className="text-xs text-fg-muted">{t.noChanges}</p>
-                  ) : (
-                    <div className="overflow-x-auto rounded-lg border border-line-subtle">
-                      <table className="w-full text-left text-xs">
-                        <thead className="bg-surface-sunken text-fg-muted">
-                          <tr>
-                            <th scope="col" className="px-3 py-2 font-semibold">{t.field}</th>
-                            <th scope="col" className="px-3 py-2 font-semibold">{t.before}</th>
-                            <th scope="col" className="px-3 py-2 font-semibold">{t.after}</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-line-subtle">
-                          {changes.map((change) => (
-                            <tr key={change.path.join('/')} className="align-top">
-                              <th scope="row" className="px-3 py-2 font-medium text-fg-secondary">{fieldLabel(change.path, dictionary)}</th>
-                              <td className="whitespace-pre-line px-3 py-2 text-danger">{valueText(change.before, change.path)}</td>
-                              <td className="whitespace-pre-line px-3 py-2 text-success">{valueText(change.after, change.path)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                  {changes.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-3">
-                      <ConfirmButton variant="secondary" icon="rotate-ccw" confirmLabel={t.restoreConfirm} busy={busy} disabled={busy} onConfirm={() => restore(entry, version.revision)}>
-                        {t.restore}
-                      </ConfirmButton>
-                      <p className="text-2xs text-fg-muted">{t.restoreHint}</p>
-                    </div>
-                  )}
-                </>
-              );
-            })()}
+    <Dialog
+      open
+      title={t.open}
+      description={name}
+      onClose={onClose}
+      closeLabel={dictionary.ui.close}
+      footer={
+        entry && version && changes.length > 0 ? (
+          <>
+            <Button variant="ghost" disabled={busy} onClick={onClose}>
+              {dictionary.ui.cancel}
+            </Button>
+            <Button variant="primary" icon="rotate-ccw" busy={busy} disabled={busy} onClick={() => void restore(entry, version.revision)}>
+              {formatMessage(t.restoreVersion, { revision: version.revision })}
+            </Button>
+          </>
+        ) : undefined
+      }
+    >
+      <div className="space-y-5">
+        {failed && <Alert tone="danger">{t.restoreFailed}</Alert>}
+        {state.kind === 'loading' && (
+          <div role="status">
+            <span className="sr-only">{t.loading}</span>
+            <PlaceholderRows count={3} className="h-14" />
           </div>
-        </div>
-      )}
-    </section>
+        )}
+        {state.kind === 'failed' && <Alert tone="danger">{t.failed}</Alert>}
+        {state.kind === 'ready' && state.versions.length === 0 && <p className="text-sm text-fg-secondary">{t.empty}</p>}
+        {state.kind === 'ready' && state.versions.length > 0 && (
+          <ChoiceRows
+            label={formatMessage(t.nowVersion, { revision: handle.revision })}
+            value={selected === null ? null : String(selected)}
+            onChange={(value) => setSelected(Number(value))}
+            options={state.versions.map((saved) => ({ value: String(saved.revision), label: formatMessage(t.version, { revision: saved.revision }), detail: savedLine(saved) }))}
+            hint={formatMessage(t.limit, { count: KEPT_REVISIONS })}
+          />
+        )}
+        {version && !version.ok && <Alert tone="warning">{version.reason === 'no-key' ? t.unreadable : t.damaged}</Alert>}
+        {entry && version && (
+          <section className="space-y-2" aria-labelledby="history-changes">
+            <h3 id="history-changes" className="font-serif text-xl font-medium">
+              {t.changesSince}
+            </h3>
+            {changes.length === 0 ? (
+              <p className="text-xs text-fg-secondary">{t.noChanges}</p>
+            ) : (
+              <>
+                <dl className="realm-surface realm-list-rule px-4">
+                  {changes.map((change) => (
+                    <div key={change.path.join('/')} className="space-y-0.5 py-2.5 text-xs">
+                      <dt className="font-bold">{fieldLabel(change.path, dictionary)}</dt>
+                      <dd className="whitespace-pre-line break-words text-fg-secondary">{formatMessage(t.was, { revision: version.revision, value: valueText(change.before, change.path) })}</dd>
+                      <dd className="whitespace-pre-line break-words">{formatMessage(t.isNow, { value: valueText(change.after, change.path) })}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="text-2xs text-fg-secondary">{t.restoreHint}</p>
+              </>
+            )}
+          </section>
+        )}
+      </div>
+    </Dialog>
   );
 }

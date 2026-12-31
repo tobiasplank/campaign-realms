@@ -22,6 +22,7 @@ export const texts: typeof english = {
       failed: "Das konnte nicht gespeichert werden. Versuch es bitte noch einmal.",
     },
     form: {
+      title: "Wer es tragen kann",
       toggle: "Nur für bestimmte Träger",
       toggleHint: "Homebrew-Regel: Alle können den Gegenstand einstecken, tauschen und verkaufen. Ausrüsten kann ihn nur, wer passt.",
       species: "Spezies",

@@ -6,11 +6,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
-import Checkbox from '../../base/Checkbox';
+import ChoiceRows from '../../base/ChoiceRows';
 import NumberField from '../../base/NumberField';
-import SegmentedControl from '../../base/SegmentedControl';
 import SelectField from '../../base/SelectField';
-import Tag from '../../base/Tag';
 import TextField from '../../base/TextField';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/characters';
@@ -38,6 +36,7 @@ import {
 import { gearProblemText, ToolProficiencyFields, type GearChoices } from './GearFields';
 import { compareLabels } from '../../../lib/ui/collate';
 import CheckboxGroup from './CheckboxGroup';
+import { BoxRow, EditRows, FieldPart, mechanicsLine, RowSurface, Segments } from './FormParts';
 import type { CounterChoice } from './AmountField';
 import type { GiftChoices } from './GrantEditor';
 import GrantEditor from './LateGrantEditor';
@@ -105,6 +104,13 @@ interface FeatureListProps {
 export const counterChoices = (counters: readonly ClassCounter[], lang: string): CounterChoice[] =>
   counters.flatMap((counter) => (counter.recharge ? [{ key: counter.key, label: localize(counter.name, lang, ['en']) || counter.key }] : []));
 
+/** What a feature has besides its name: mechanics and options, or only its text */
+function featureLine(feature: FeatureForm, dictionary: TranslationDictionary): string {
+  const t = dictionary.contentWizard.rows;
+  const parts = [mechanicsLine(feature.grants?.length ?? 0, dictionary), feature.choice ? formatMessage(t.options, { count: feature.choice.options.length }) : null].filter((part) => part !== null);
+  return parts.length > 0 ? parts.join(', ') : feature.text.trim() ? t.onlyText : t.noText;
+}
+
 export function FeatureListFields({ features, onChange, levelMode, grantLang, traitOptions, gifts, counters, dictionary }: FeatureListProps) {
   const t = dictionary.contentWizard.features;
   const set = (index: number, patch: Partial<FeatureForm>) => onChange(features.map((feature, at) => (at === index ? { ...feature, ...patch } : feature)));
@@ -117,65 +123,61 @@ export function FeatureListFields({ features, onChange, levelMode, grantLang, tr
   const firstLevel = levelMode.type === 'select' ? (levelMode.levels[0] ?? 1) : 1;
   return (
     <div className="space-y-4">
-      <p className="text-2xs text-fg-faint">{grantLang ? t.newHintMechanics : t.newHint}</p>
-      {features.length === 0 && <p className="text-xs text-fg-muted">{t.empty}</p>}
-      <ol className="space-y-3">
-        {features.map((feature, index) => (
-          <li key={index} className="space-y-3 rounded-xl border border-line-subtle realm-surface p-3">
-            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
-              <TextField label={t.name} value={feature.name} onChange={(name) => set(index, { name })} maxLength={200} />
-              {levelMode.type === 'single' && (
-                <NumberField label={t.level} value={feature.levels[0] ?? 1} min={1} max={20} onChange={(level) => level !== null && set(index, { levels: [level] })} />
-              )}
-              {levelMode.type === 'multi' && (
-                <LevelsField label={t.levels} hint={t.levelsHint} levels={feature.levels} error={t.levelsInvalid} onChange={(levels) => set(index, { levels })} />
-              )}
-              {levelMode.type === 'select' && levelMode.levels.length > 0 && (
-                <SelectField
-                  label={t.level}
-                  value={String(feature.levels[0] ?? firstLevel)}
-                  options={[...new Set([...levelMode.levels, ...feature.levels])].sort((a, b) => a - b).map((level) => ({ value: String(level), label: String(level) }))}
-                  onChange={(level) => set(index, { levels: [Number(level)] })}
+      <p className="max-w-md text-2xs text-fg-secondary">{grantLang ? t.newHintMechanics : t.newHint}</p>
+      <EditRows
+        label={dictionary.contentWizard.steps.features}
+        beside={grantLang !== undefined}
+        rows={features.map((feature) => ({
+          name: feature.name,
+          detail: featureLine(feature, dictionary),
+          ...(levelMode.type === 'none' ? {} : { lead: { label: feature.levels.length > 1 ? t.levels : t.level, value: feature.levels.join(', ') } }),
+        }))}
+        dictionary={dictionary}
+        empty={t.empty}
+        onAdd={() => onChange([...features, blankFeature(firstLevel)])}
+        addLabel={t.add}
+        onMove={move}
+        onRemove={(index) => onChange(features.filter((_, at) => at !== index))}
+        editor={(index) => {
+          const feature = features[index];
+          return (
+            <>
+              <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
+                <TextField label={t.name} value={feature.name} onChange={(name) => set(index, { name })} maxLength={200} />
+                {levelMode.type === 'single' && (
+                  <NumberField label={t.level} value={feature.levels[0] ?? 1} min={1} max={20} onChange={(level) => level !== null && set(index, { levels: [level] })} />
+                )}
+                {levelMode.type === 'multi' && (
+                  <LevelsField label={t.levels} hint={t.levelsHint} levels={feature.levels} error={t.levelsInvalid} onChange={(levels) => set(index, { levels })} />
+                )}
+                {levelMode.type === 'select' && levelMode.levels.length > 0 && (
+                  <SelectField
+                    label={t.level}
+                    value={String(feature.levels[0] ?? firstLevel)}
+                    options={[...new Set([...levelMode.levels, ...feature.levels])].sort((a, b) => a - b).map((level) => ({ value: String(level), label: String(level) }))}
+                    onChange={(level) => set(index, { levels: [Number(level)] })}
+                  />
+                )}
+              </div>
+              <TextField label={t.text} value={feature.text} onChange={(text) => set(index, { text })} rows={5} maxLength={20000} hint={dictionary.contentWizard.fields.descriptionHint} />
+              {grantLang && (
+                <GrantEditor
+                  grants={feature.grants ?? []}
+                  onChange={(grants) => set(index, { grants: grants.length > 0 ? grants : undefined })}
+                  lang={grantLang}
+                  dictionary={dictionary}
+                  gifts={gifts}
+                  counters={counters}
                 />
               )}
-            </div>
-            <TextField label={t.text} value={feature.text} onChange={(text) => set(index, { text })} rows={5} maxLength={20000} hint={index === 0 ? dictionary.contentWizard.fields.descriptionHint : undefined} />
-            {grantLang && (
-              <GrantEditor
-                grants={feature.grants ?? []}
-                onChange={(grants) => set(index, { grants: grants.length > 0 ? grants : undefined })}
-                lang={grantLang}
-                dictionary={dictionary}
-                gifts={gifts}
-                counters={counters}
-              />
-            )}
-            {grantLang && traitOptions && (
-              <TraitChoiceFields choice={feature.choice} onChange={(choice) => set(index, { choice })} lang={grantLang} dictionary={dictionary} gifts={gifts} />
-            )}
-            {!grantLang && feature.grants && feature.grants.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2">
-                <Tag variant="gold">{t.mechanics}</Tag>
-                <span className="text-2xs text-fg-muted">{t.mechanicsHint}</span>
-              </div>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" size="sm" variant="ghost" icon="arrow-up" disabled={index === 0} onClick={() => move(index, -1)}>
-                {t.moveUp}
-              </Button>
-              <Button type="button" size="sm" variant="ghost" icon="arrow-down" disabled={index === features.length - 1} onClick={() => move(index, 1)}>
-                {t.moveDown}
-              </Button>
-              <Button type="button" size="sm" variant="ghost" icon="trash" onClick={() => onChange(features.filter((_, at) => at !== index))}>
-                {t.remove}
-              </Button>
-            </div>
-          </li>
-        ))}
-      </ol>
-      <Button type="button" size="sm" variant="secondary" icon="plus" onClick={() => onChange([...features, blankFeature(firstLevel)])}>
-        {t.add}
-      </Button>
+              {grantLang && traitOptions && (
+                <TraitChoiceFields choice={feature.choice} onChange={(choice) => set(index, { choice })} lang={grantLang} dictionary={dictionary} gifts={gifts} />
+              )}
+              {!grantLang && feature.grants && feature.grants.length > 0 && <p className="text-2xs text-fg-muted">{t.mechanicsHint}</p>}
+            </>
+          );
+        }}
+      />
     </div>
   );
 }
@@ -217,7 +219,7 @@ export function ClassCoreFields({ form, onChange, dictionary }: FieldsProps<Clas
         options={HIT_DICE.map((sides) => ({ value: String(sides), label: formatMessage(t.hitDieValue, { sides }) }))}
         onChange={(value) => onChange({ hitDie: Number(value) })}
       />
-      <SegmentedControl
+      <Segments
         label={t.primaryMode}
         value={form.primaryMode}
         onChange={(primaryMode) => onChange({ primaryMode })}
@@ -254,16 +256,21 @@ export function ClassProficiencyFields({ form, onChange, dictionary, gear }: Fie
   );
 }
 
+/** Levels of the spell table before "All 20 levels" */
+const FIRST_LEVELS = 5;
+
 export function ClassSpellcastingFields({ form, onChange, dictionary }: FieldsProps<ClassForm>) {
   const t = dictionary.contentWizard.class;
+  const [all, setAll] = useState(false);
   const tables: SlotTable[] = form.casting === 'pact' ? ['pact'] : ['full', 'half'];
   if (form.slotTable === 'custom') tables.push('custom');
   const setColumn = (column: 'cantrips' | 'preparedSpells', index: number, value: number | null) =>
     onChange({ [column]: form[column].map((entry, at) => (at === index ? value : entry)) } as Partial<ClassForm>);
   return (
     <div className="space-y-5">
-      <SegmentedControl
+      <ChoiceRows
         label={t.casting}
+        hideLabel
         value={form.casting}
         onChange={(casting) => onChange({ casting, slotTable: casting === 'none' ? 'none' : casting === 'pact' ? 'pact' : form.slotTable === 'pact' || form.slotTable === 'none' ? 'full' : form.slotTable })}
         options={(['none', 'prepared', 'pact'] as const).map((value) => ({ value, label: t.castingKinds[value] }))}
@@ -274,24 +281,24 @@ export function ClassSpellcastingFields({ form, onChange, dictionary }: FieldsPr
             <SelectField label={t.castingAbility} value={form.castingAbility} options={abilityOptions(dictionary)} onChange={(castingAbility) => onChange({ castingAbility })} />
             <SelectField<SlotTable> label={t.slotTable} value={form.slotTable} options={tables.map((value) => ({ value, label: t.slotTables[value] }))} onChange={(slotTable) => onChange({ slotTable })} />
           </div>
-          <p className="text-2xs text-fg-faint">{t.spellTable}</p>
-          <div className="overflow-x-auto rounded-xl border border-line-subtle">
-            <table className="w-full text-sm">
-              <thead className="bg-surface-sunken text-2xs uppercase tracking-wider text-fg-muted">
+          <FieldPart title={t.byLevel} hint={t.spellTable}>
+          <div className="realm-surface">
+            <table className="w-full table-fixed text-sm">
+              <thead className="text-2xs text-fg-muted">
                 <tr>
-                  <th scope="col" className="px-3 py-2 text-left">
+                  <th scope="col" className="w-16 px-3 py-2 text-left font-normal">
                     {t.level}
                   </th>
-                  <th scope="col" className="px-3 py-2 text-left">
+                  <th scope="col" className="px-3 py-2 text-left font-normal">
                     {t.cantrips}
                   </th>
-                  <th scope="col" className="px-3 py-2 text-left">
+                  <th scope="col" className="px-3 py-2 text-left font-normal">
                     {t.prepared}
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line-subtle">
-                {form.cantrips.map((cantrips, index) => (
+                {form.cantrips.slice(0, all ? undefined : FIRST_LEVELS).map((cantrips, index) => (
                   <tr key={index}>
                     <th scope="row" className="px-3 py-1 text-left font-medium text-fg">
                       {index + 1}
@@ -315,6 +322,12 @@ export function ClassSpellcastingFields({ form, onChange, dictionary }: FieldsPr
               </tbody>
             </table>
           </div>
+          {!all && (
+            <Button type="button" variant="ghost" onClick={() => setAll(true)}>
+              {formatMessage(t.allLevels, { count: form.cantrips.length })}
+            </Button>
+          )}
+          </FieldPart>
         </>
       )}
     </div>
@@ -385,7 +398,7 @@ export function SubclassClassField({
         onChange={(classRef) => onChange({ classRef })}
       />
       {form.classRef && (
-        <p className="text-2xs text-fg-faint">{classLevels ? formatMessage(t.classLevels, { levels: classLevels.join(', ') }) : t.loadingClass}</p>
+        <p className="text-2xs text-fg-muted">{classLevels ? formatMessage(t.classLevels, { levels: classLevels.join(', ') }) : t.loadingClass}</p>
       )}
     </div>
   );
@@ -411,7 +424,9 @@ export function SpeciesFields({ form, onChange, dictionary }: FieldsProps<Specie
         <NumberField label={t.darkvision} value={form.darkvision} min={0} max={300} optional onChange={(darkvision) => onChange({ darkvision })} />
       </div>
       <CheckboxGroup legend={t.sizes} values={form.sizes} options={SIZES.map((value) => ({ value, label: dictionary.rules.sizes[value] }))} onChange={(sizes) => onChange({ sizes })} />
-      <Checkbox checked={form.ownAbilityIncreases} onChange={(ownAbilityIncreases) => onChange({ ownAbilityIncreases })} label={t.ownIncreases} description={t.ownIncreasesHint} />
+      <RowSurface>
+      <BoxRow checked={form.ownAbilityIncreases} onChange={(ownAbilityIncreases) => onChange({ ownAbilityIncreases })} label={t.ownIncreases} description={t.ownIncreasesHint} />
+      </RowSurface>
     </div>
   );
 }
@@ -461,7 +476,7 @@ export function BackgroundFields({ form, onChange, dictionary, feats, choiceFeat
       />
       {affected}
       {choice && (
-        <SegmentedControl<BackgroundForm['featMode']>
+        <ChoiceRows<BackgroundForm['featMode']>
           label={t.featMode}
           value={form.featMode}
           options={[
@@ -526,7 +541,9 @@ export function FeatFields({ form, onChange, dictionary }: FieldsProps<FeatForm>
         <SelectField label={t.category} value={form.category} options={FEAT_CATEGORIES.map((value) => ({ value, label: t.categories[value] }))} onChange={(category) => onChange({ category })} />
         <NumberField label={t.prerequisiteLevel} value={form.prerequisiteLevel} min={1} max={20} optional onChange={(prerequisiteLevel) => onChange({ prerequisiteLevel })} />
       </div>
-      <Checkbox checked={form.repeatable} onChange={(repeatable) => onChange({ repeatable })} label={t.repeatable} />
+      <RowSurface>
+        <BoxRow checked={form.repeatable} onChange={(repeatable) => onChange({ repeatable })} label={t.repeatable} />
+      </RowSurface>
       <CheckboxGroup<Ability>
         legend={t.prerequisiteAbilities}
         values={form.prerequisiteAbilities}
@@ -550,7 +567,7 @@ export function LanguageFields({ form, onChange, dictionary }: FieldsProps<Langu
   const setDialect = (index: number, name: string) => onChange({ dialects: form.dialects.map((dialect, at) => (at === index ? name : dialect)) });
   return (
     <div className="space-y-5">
-      <SelectField
+      <ChoiceRows
         label={t.rarity}
         value={form.rarity}
         options={(['standard', 'rare'] as const).map((value) => ({ value, label: t.rarities[value] }))}
@@ -559,10 +576,10 @@ export function LanguageFields({ form, onChange, dictionary }: FieldsProps<Langu
       />
       <TextField label={t.script} hint={t.scriptHint} value={form.script} maxLength={500} onChange={(script) => onChange({ script })} />
       <fieldset className="space-y-3">
-        <legend className="text-sm font-medium text-fg">{t.dialects}</legend>
-        <p className="text-2xs text-fg-faint">{t.dialectsHint}</p>
+        <legend className="realm-field-label mb-1.5">{t.dialects}</legend>
+        <p className="text-2xs text-fg-muted">{t.dialectsHint}</p>
         {form.dialects.map((dialect, index) => (
-          <div key={index} className="flex flex-wrap items-end gap-2">
+          <div key={index} className="flex items-end gap-2">
             <div className="min-w-0 flex-1">
               <TextField label={formatMessage(t.dialect, { number: index + 1 })} value={dialect} maxLength={120} onChange={(name) => setDialect(index, name)} />
             </div>
@@ -577,7 +594,7 @@ export function LanguageFields({ form, onChange, dictionary }: FieldsProps<Langu
           </div>
         ))}
         {form.dialects.length < MAX_DIALECTS && (
-          <Button type="button" size="sm" variant="secondary" icon="plus" onClick={() => onChange({ dialects: [...form.dialects, ''] })}>
+          <Button type="button" variant="ghost" icon="plus" onClick={() => onChange({ dialects: [...form.dialects, ''] })}>
             {t.addDialect}
           </Button>
         )}

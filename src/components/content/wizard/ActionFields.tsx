@@ -4,7 +4,6 @@
  * the numbers that kind has and what it spends. The sheet and the fight
  * offer it the same way whatever it comes from.
  */
-import Checkbox from '../../base/Checkbox';
 import NumberField from '../../base/NumberField';
 import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
@@ -28,6 +27,7 @@ import {
   type Grant,
 } from '../../../lib/srd/schema';
 import CheckboxGroup from './CheckboxGroup';
+import { BoxRow, RowSurface } from './FormParts';
 import AmountField, { type CounterChoice } from './AmountField';
 
 type Action = Extract<EditableGrant, { type: 'action' }>;
@@ -80,7 +80,7 @@ export default function ActionFields({ grant, all, onChange, lang, dictionary, c
 
   return (
     <div className="space-y-4">
-      <p className="text-2xs text-fg-faint">{a.hint}</p>
+      <p className="text-2xs text-fg-muted">{a.hint}</p>
       <TextField label={a.name} value={grant.name[lang] ?? ''} maxLength={120} onChange={(name) => onChange({ ...grant, name: withText(grant.name, lang, name) })} />
       <div className="grid gap-3 sm:grid-cols-2">
         <SelectField
@@ -102,7 +102,9 @@ export default function ActionFields({ grant, all, onChange, lang, dictionary, c
             <SelectField<Ability> label={a.saveAbility} value={grant.save.ability} options={abilities} onChange={(ability) => grant.save && onChange({ ...grant, save: { ...grant.save, ability } })} />
             <SelectField<Ability> label={t.saveDcAbility} value={grant.save.dc} options={abilities} onChange={(dc) => grant.save && onChange({ ...grant, save: { ...grant.save, dc } })} />
           </div>
-          <Checkbox checked={grant.save.half} label={a.half} onChange={(half) => grant.save && onChange({ ...grant, save: { ...grant.save, half } })} />
+          <RowSurface>
+            <BoxRow checked={grant.save.half} label={a.half} onChange={(half) => grant.save && onChange({ ...grant, save: { ...grant.save, half } })} />
+          </RowSurface>
           <SelectField<ActionCondition | ''>
             label={a.condition}
             value={grant.condition ?? ''}
@@ -118,7 +120,9 @@ export default function ActionFields({ grant, all, onChange, lang, dictionary, c
       {grant.attack && (
         <div className="space-y-3">
           <SelectField<Ability> label={a.attackAbility} value={grant.attack.ability} options={abilities} onChange={(ability) => grant.attack && onChange({ ...grant, attack: { ...grant.attack, ability } })} />
-          <Checkbox checked={grant.attack.ranged === true} label={a.ranged} onChange={(ranged) => grant.attack && onChange({ ...grant, attack: { ability: grant.attack.ability, ...(ranged ? { ranged } : {}) } })} />
+          <RowSurface>
+          <BoxRow checked={grant.attack.ranged === true} label={a.ranged} onChange={(ranged) => grant.attack && onChange({ ...grant, attack: { ability: grant.attack.ability, ...(ranged ? { ranged } : {}) } })} />
+          </RowSurface>
         </div>
       )}
 
@@ -140,7 +144,7 @@ export default function ActionFields({ grant, all, onChange, lang, dictionary, c
           </div>
           {grant.dice !== undefined && (
             <fieldset className="space-y-2">
-              <legend className="text-xs font-medium text-fg">{a.higher}</legend>
+              <legend className="realm-field-label">{a.higher}</legend>
               {higher.map((step, index) => (
                 <div key={index} className="flex flex-wrap items-end gap-3">
                   <NumberField label={t.from} value={step.level} min={2} max={20} onChange={(level) => level !== null && setHigher(higher.map((entry, at) => (at === index ? { ...entry, level } : entry)))} />
@@ -151,13 +155,14 @@ export default function ActionFields({ grant, all, onChange, lang, dictionary, c
                 </div>
               ))}
               {higher.length < HIGHER_MAX && (
-                <Button type="button" size="sm" variant="secondary" icon="plus" onClick={() => setHigher([...higher, { level: Math.min(20, (higher.at(-1)?.level ?? 0) + 5), dice: higher.at(-1)?.dice ?? grant.dice ?? '' }])}>
+                <Button type="button" variant="ghost" icon="plus" onClick={() => setHigher([...higher, { level: Math.min(20, (higher.at(-1)?.level ?? 0) + 5), dice: higher.at(-1)?.dice ?? grant.dice ?? '' }])}>
                   {a.addHigher}
                 </Button>
               )}
             </fieldset>
           )}
-          <Checkbox
+          <RowSurface>
+          <BoxRow
             checked={grant.bonus !== undefined}
             label={a.withBonus}
             onChange={(on) => {
@@ -165,6 +170,7 @@ export default function ActionFields({ grant, all, onChange, lang, dictionary, c
               onChange(on ? { ...rest, bonus: { ability: grant.attack?.ability ?? grant.save?.dc ?? 'con' } } : { ...rest, ...(rest.dice === undefined && grant.does !== 'save' && grant.does !== 'attack' ? { dice: '1d6' } : {}) });
             }}
           />
+          </RowSurface>
           {grant.bonus !== undefined && <AmountField amount={grant.bonus} onChange={(bonus) => onChange({ ...grant, bonus })} labels={{ ...t, abilityHint: a.bonusHint }} dictionary={dictionary} />}
         </div>
       )}
