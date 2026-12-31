@@ -106,7 +106,7 @@ You can submit feedback anonymously; in that case we store no link to your accou
 
 Bug reports contain technical details only: error code and message, the technical trace (stack trace), the page visited without content or identifiers, the application version, browser, language and optionally your comment. Account details, names and content are removed in your browser before sending and again on the server. The legal basis is our legitimate interest in an error-free application (Art. 6(1)(f) GDPR).
 
-We delete feedback and bug reports once they have been handled.
+We delete feedback and bug reports once they have been handled. If your account is deleted, we also delete the feedback you did not send anonymously.
 
 <span id="assistant"></span>
 

@@ -106,7 +106,7 @@ Feedback kannst du anonym übermitteln; in diesem Fall speichern wir keinen Bezu
 
 Fehlerberichte enthalten ausschließlich technische Angaben: Fehlercode und Fehlermeldung, den technischen Ablauf (Stacktrace), die aufgerufene Seite ohne Inhalte und Kennungen, die Version der Anwendung, Browser, Sprache sowie optional deinen Kommentar. Kontodaten, Namen und Inhalte werden vor dem Versand in deinem Browser und erneut auf dem Server entfernt. Rechtsgrundlage ist unser berechtigtes Interesse an einer fehlerfreien Anwendung (Art. 6 Abs. 1 lit. f DSGVO).
 
-Feedback und Fehlerberichte löschen wir, sobald sie bearbeitet sind.
+Feedback und Fehlerberichte löschen wir, sobald sie bearbeitet sind. Wird dein Konto gelöscht, löschen wir auch dein Feedback, das du nicht anonym geschickt hast.
 
 <span id="assistant"></span>
 
