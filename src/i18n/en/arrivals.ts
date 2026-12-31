@@ -16,6 +16,7 @@ export const texts = {
     near: "So close, one move is enough. Then nobody has to come later.",
     announce: "Announce already",
     announceHint: "Off: players see them only just before round {round}",
+    charactersKnown: "Characters are always announced.",
     comesLater: "Comes later",
     comesLaterNamed: "{name} comes later",
     fromStart: "There from the start",

@@ -18,6 +18,7 @@ export const texts: typeof english = {
     near: "So nah reicht eine Bewegung. Dann muss niemand später kommen.",
     announce: "Schon ankündigen",
     announceHint: "Aus: Spieler sehen sie erst kurz vor Runde {round}",
+    charactersKnown: "Charaktere sind immer angekündigt.",
     comesLater: "Kommt später",
     comesLaterNamed: "{name} kommt später",
     fromStart: "Von Anfang an dabei",

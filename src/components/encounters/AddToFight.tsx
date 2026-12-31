@@ -50,6 +50,7 @@ export default function AddToFight({ lang, round, onAdd, ...picker }: AddToFight
         <div className="max-w-md space-y-2">
           <p className="text-center text-sm font-semibold text-fg">{t.title}</p>
           <ArrivalFields dictionary={dictionary} lang={lang} from={from} value={shown} onChange={setArrival} secret speed={null} />
+          <p className="text-2xs text-fg-secondary">{t.charactersKnown}</p>
         </div>
       )}
       <ParticipantPicker {...picker} onAdd={(option) => onAdd(option, shown)} />
