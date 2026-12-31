@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseContentData } from '../../srd/schema';
-import { applyFields, campaignRefIds, planCopy, planTransfer, remapCampaignRefs, type CopyRow } from '../transfer';
+import { applyFields, campaignRefIds, decidedFields, planCopy, planTransfer, remapCampaignRefs, type ConflictDecision, type CopyRow } from '../transfer';
 
 const ME = '0193a1b2-0000-7000-8000-0000000000e1';
 const OTHER = '0193a1b2-0000-7000-8000-0000000000e2';
@@ -179,5 +179,17 @@ describe('"Only for" in corrections', () => {
     expect(move(item({ species: [dwarf], characters: [id(70)] }), item(), target)).toEqual({ states: ['species apply'], wearers: undefined });
     expect(move(item({ species: [dwarf] }), item({ classes: [smith] }), target).wearers).toEqual({ classes: [smith], characters: [id(80)] });
     expect(move(item(), item({ species: [dwarf], sizes: ['small'] }), item()).wearers).toEqual({ species: [dwarf], sizes: ['small'] });
+  });
+});
+
+describe('conflicts', () => {
+  const fields = planTransfer({ name: 'Fog', level: 1, text: 'cold' }, { name: 'Mist', level: 2, text: 'icy' }, { name: 'Fog', level: 3, text: 'warm' }, new Map(), new Set());
+  const by = (decisions: Record<string, ConflictDecision>) => (field: (typeof fields)[number]) => decisions[field.path.join('/')];
+
+  it('are written only as decided, never on their own', () => {
+    const values = (decisions: Record<string, ConflictDecision>) => Object.fromEntries(decidedFields(fields, by(decisions)).map(({ path, value }) => [path.join('/'), value]));
+    expect(values({})).toEqual({ name: 'Mist' });
+    expect(values({ level: { kind: 'take' } })).toEqual({ name: 'Mist', level: 2 });
+    expect(values({ text: { kind: 'text', value: 'cool' } })).toEqual({ name: 'Mist', text: 'cool' });
   });
 });

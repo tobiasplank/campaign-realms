@@ -4,7 +4,7 @@
  * Only the creator's own copies take part; read-only player entries never
  * reach this panel.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
@@ -27,7 +27,7 @@ import { loadCampaignLibrary, saveWithRetry, type CampaignLibrary } from '../../
 import type { FieldPath, FieldValue } from '../../lib/campaignContent/diff';
 import type { CatalogEntry, CatalogGroup } from '../../lib/catalog/model';
 import type { CampaignSource, CatalogCampaign } from '../../lib/catalog/sync';
-import { applyFields, planTransfer, type PlannedField } from '../../lib/catalog/transfer';
+import { applyFields, decidedFields, planTransfer, type ConflictDecision, type PlannedField } from '../../lib/catalog/transfer';
 import { copyIntoCampaign, rowsOf, type LibraryRow } from '../../lib/catalog/copy';
 import { showToast } from '../../lib/ui/toast';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
@@ -232,9 +232,9 @@ function TransferDialog({ name, onClose, dictionary, identity, sources, own, lib
   const [state, setState] = useState<BaseState>({ kind: 'loading' });
   const [base, setBase] = useState<number | null>(null);
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
-  const [taken, setTaken] = useState<Set<string>>(new Set());
-  /** Conflicts adjusted by hand: the text to store, by field key */
-  const [manual, setManual] = useState<Map<string, string>>(new Map());
+  /** What was decided about conflicts, by field key */
+  const [decisions, setDecisions] = useState<ReadonlyMap<string, ConflictDecision>>(new Map());
+  const reasonId = useId();
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<{ summary: string; lines: { ok: boolean; text: string }[] } | null>(null);
   const waiting = useDelayedFlag(state.kind === 'loading');
@@ -243,6 +243,8 @@ function TransferDialog({ name, onClose, dictionary, identity, sources, own, lib
   useEffect(() => {
     let active = true;
     setState({ kind: 'loading' });
+    // Another source has other values: what was decided about the last one doesn't count for it
+    setDecisions(new Map());
     const load = async () => {
       const from = await library(member.campaignId);
       const current = rowsOf(from).find((row) => row.id === member.contentId);
@@ -305,24 +307,22 @@ function TransferDialog({ name, onClose, dictionary, identity, sources, own, lib
   }, [state, base]);
 
   const fieldKey = (target: TargetPlan, field: PlannedField) => `${target.member.contentId}:${field.path.join('/')}`;
-  const chosen = (target: TargetPlan): { path: FieldPath; value: FieldValue | undefined }[] =>
-    target.fields.flatMap((field) => {
-      const key = fieldKey(target, field);
-      if (field.state === 'apply') return [{ path: field.path, value: field.after }];
-      if (field.state !== 'conflict') return [];
-      if (manual.has(key)) return [{ path: field.path, value: manual.get(key) as string }];
-      return taken.has(key) ? [{ path: field.path, value: field.after }] : [];
+  const decisionOf = (target: TargetPlan) => (field: PlannedField) => decisions.get(fieldKey(target, field));
+  /** Without a decision a field stays there as it is */
+  const decide = (key: string, decision: ConflictDecision | null) =>
+    setDecisions((current) => {
+      const next = new Map(current);
+      if (decision) next.set(key, decision);
+      else next.delete(key);
+      return next;
     });
   /** Only texts can be adjusted by hand; other values are kept or taken over */
   const editable = (field: PlannedField) => typeof (field.target ?? field.after) === 'string' && (field.after === undefined || typeof field.after === 'string');
-  const setManualValue = (key: string, value: string | null) =>
-    setManual((current) => {
-      const next = new Map(current);
-      if (value === null) next.delete(key);
-      else next.set(key, value);
-      return next;
-    });
-  const selected = plans.filter((target) => target.row && !excluded.has(target.member.contentId) && chosen(target).length > 0);
+  const included = plans.filter((target) => target.row && !excluded.has(target.member.contentId));
+  const selected = included.filter((target) => decidedFields(target.fields, decisionOf(target)).length > 0);
+  /** Fields that are written, and those that keep what the other campaign has */
+  const going = included.reduce((sum, target) => sum + decidedFields(target.fields, decisionOf(target)).length, 0);
+  const staying = included.reduce((sum, target) => sum + target.fields.filter((field) => field.state !== 'same').length, 0) - going;
 
   const transfer = async () => {
     setBusy(true);
@@ -335,7 +335,7 @@ function TransferDialog({ name, onClose, dictionary, identity, sources, own, lib
       const keys = sources.get(target.member.campaignId)?.keys;
       try {
         if (!keys) throw new Error('campaign keys missing');
-        const payload = applyFields(row.payload, chosen(target));
+        const payload = applyFields(row.payload, decidedFields(target.fields, decisionOf(target)));
         const handle = await saveWithRetry(() => saveCampaignContent(LIBRARY_CONTENT, { campaignId: target.member.campaignId, kind: row.kind, visibility: row.visibility, payload, previous: row.handle }, keys, identity));
         done += 1;
         lines.push({ ok: true, text: formatMessage(t.resultSaved, { campaign, revision: handle.revision }) });
@@ -346,18 +346,10 @@ function TransferDialog({ name, onClose, dictionary, identity, sources, own, lib
     }
     setResults({ summary: formatMessage(t.transferResult, { done, total: selected.length }), lines });
     setBusy(false);
-    setTaken(new Set());
-    setManual(new Map());
+    setDecisions(new Map());
     if (done > 0) onChanged();
   };
 
-  const setTakenOver = (key: string, take: boolean) =>
-    setTaken((current) => {
-      const next = new Set(current);
-      if (take) next.add(key);
-      else next.delete(key);
-      return next;
-    });
   const values = (field: PlannedField) => (
     <dl className="realm-surface realm-list-rule realm-catalog__values">
       {([[t.before, field.before], [t.after, field.after], [t.there, field.target]] as const).map(([label, value]) => (
@@ -380,10 +372,13 @@ function TransferDialog({ name, onClose, dictionary, identity, sources, own, lib
       footer={
         plans.some((target) => target.fields.some((field) => field.state !== 'same')) && (
           <>
+            <p id={reasonId} className="w-full text-end text-xs text-fg-secondary" role="status">
+              {going === 0 ? t.nothingChosen : formatMessage(staying === 0 ? t.going.all : t.going.some, { count: going, kept: staying })}
+            </p>
             <Button variant="ghost" disabled={busy} onClick={onClose}>
               {dictionary.ui.cancel}
             </Button>
-            <Button variant="primary" busy={busy} disabled={busy || selected.length === 0} onClick={() => void transfer()}>
+            <Button variant="primary" busy={busy} disabled={busy || selected.length === 0} aria-describedby={reasonId} onClick={() => void transfer()}>
               {t.transferButton}
             </Button>
           </>
@@ -419,7 +414,7 @@ function TransferDialog({ name, onClose, dictionary, identity, sources, own, lib
           />
         )}
         {waiting && <LoadingNote>{t.loadingVersions}</LoadingNote>}
-        {state.kind === 'failed' && <Alert tone="danger">{dictionary.catalog.loadFailed}</Alert>}
+        {state.kind === 'failed' && <Alert tone="danger">{t.versionsFailed}</Alert>}
         {state.kind === 'ready' && state.versions.length === 0 && <p className="text-sm text-fg">{t.noBase}</p>}
         {state.kind === 'ready' && base !== null && plans.length > 0 && plans.every((target) => target.row && target.fields.length === 0) && <p className="text-sm text-fg">{t.noChanges}</p>}
 
@@ -458,6 +453,7 @@ function TransferDialog({ name, onClose, dictionary, identity, sources, own, lib
                   .map((field) => {
                     const key = fieldKey(target, field);
                     const label = fieldLabel(field.path, dictionary);
+                    const decision = decisions.get(key);
                     const start = String(field.target ?? field.after ?? '');
                     return (
                       <div key={key} className="space-y-2">
@@ -467,23 +463,17 @@ function TransferDialog({ name, onClose, dictionary, identity, sources, own, lib
                         <div role="radiogroup" aria-label={`${label}: ${t.decide}`} className="space-y-2">
                           <OptionCard
                             title={t.keepConflict}
-                            checked={!manual.has(key) && !taken.has(key)}
-                            onSelect={() => {
-                              setManualValue(key, null);
-                              setTakenOver(key, false);
-                            }}
+                            checked={!decision}
+                            onSelect={() => decide(key, null)}
                           />
                           <OptionCard
                             title={t.takeConflict}
-                            checked={!manual.has(key) && taken.has(key)}
-                            onSelect={() => {
-                              setManualValue(key, null);
-                              setTakenOver(key, true);
-                            }}
+                            checked={decision?.kind === 'take'}
+                            onSelect={() => decide(key, { kind: 'take' })}
                           />
-                          {editable(field) && <OptionCard title={t.adjustConflict} checked={manual.has(key)} onSelect={() => !manual.has(key) && setManualValue(key, start)} />}
+                          {editable(field) && <OptionCard title={t.adjustConflict} checked={decision?.kind === 'text'} onSelect={() => decision?.kind !== 'text' && decide(key, { kind: 'text', value: start })} />}
                         </div>
-                        {manual.has(key) && <TextField label={t.adjustedValue} value={manual.get(key) as string} rows={start.length > 30 ? 3 : undefined} onChange={(value) => setManualValue(key, value)} />}
+                        {decision?.kind === 'text' && <TextField label={t.adjustedValue} value={decision.value} rows={start.length > 30 ? 3 : undefined} onChange={(value) => decide(key, { kind: 'text', value })} />}
                       </div>
                     );
                   })}
