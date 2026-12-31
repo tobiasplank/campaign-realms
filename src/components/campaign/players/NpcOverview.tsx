@@ -147,6 +147,7 @@ export default function NpcOverview({ shared, npcs: { npcs, loaded, failed, relo
           creating={creating === 'party'}
           onCreated={() => setCreating(null)}
           withoutParty={t.withoutParty}
+          elsewhere={t.inCharacterParties}
           empty={<p className="text-fg-secondary">{isDm ? t.empty : t.emptyPlayer}</p>}
           noMatches={formatMessage(t.noMatches, { query: query.trim() })}
         />

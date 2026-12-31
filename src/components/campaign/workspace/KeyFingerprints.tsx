@@ -37,6 +37,13 @@ interface Row extends MemberKeys {
   status: TrustStatus | 'no-keys';
 }
 
+const STATUS_ROWS = {
+  verified: { icon: 'check', text: 'verified', danger: false },
+  changed: { icon: 'warning', text: 'changed', danger: true },
+  unverified: { icon: 'key', text: 'unverified', danger: false },
+  'no-keys': { icon: 'user', text: 'noKeys', danger: false },
+} as const satisfies Record<Row['status'], { icon: IconName; text: 'verified' | 'changed' | 'unverified' | 'noKeys'; danger: boolean }>;
+
 const LIVE_TABLES = ['campaign_members'] as const;
 
 export default function KeyFingerprints({ lang, userId, campaignId }: KeyFingerprintsProps) {
@@ -112,18 +119,15 @@ export default function KeyFingerprints({ lang, userId, campaignId }: KeyFingerp
       {changed.length > 0 && <Alert tone="warning">{formatMessage(t.changedAlert, { names: new Intl.ListFormat(lang).format(changed.map((row) => row.name)) })}</Alert>}
       {others.length > 0 && (
         <ul className="realm-surface realm-list-rule">
-          {verified.length > 0 && <StatusRow icon="check" name={new Intl.ListFormat(lang, { type: 'unit' }).format(verified.map((row) => row.name))} status={t.verified} />}
-          {others
-            .filter((row) => row.status !== 'verified')
-            .map((row) => (
-              <StatusRow key={row.userId} icon={row.status === 'changed' ? 'warning' : row.publicKeys ? 'key' : 'user'} name={row.name} status={row.status === 'changed' ? t.changed : row.publicKeys ? t.unverified : t.noKeys} danger={row.status === 'changed'}>
-                {row.publicKeys && (
-                  <Button size="sm" variant="ghost" aria-haspopup="dialog" aria-label={formatMessage(t.compareLabel, { name: row.name })} onClick={() => setOpened(row.userId)}>
-                    {row.status === 'changed' ? t.look : t.compare}
-                  </Button>
-                )}
-              </StatusRow>
-            ))}
+          {others.map((row) => (
+            <StatusRow key={row.userId} {...STATUS_ROWS[row.status]} name={row.name} status={t[STATUS_ROWS[row.status].text]}>
+              {row.publicKeys && (
+                <Button size="sm" variant="ghost" aria-haspopup="dialog" aria-label={formatMessage(row.status === 'verified' ? t.lookLabel : t.compareLabel, { name: row.name })} onClick={() => setOpened(row.userId)}>
+                  {row.status === 'changed' || row.status === 'verified' ? t.look : t.compare}
+                </Button>
+              )}
+            </StatusRow>
+          ))}
         </ul>
       )}
       <p className="text-2xs text-fg-secondary">{t.deviceNote}</p>
