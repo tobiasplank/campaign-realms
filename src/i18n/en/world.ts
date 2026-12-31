@@ -41,6 +41,7 @@ export const texts = {
       saveFailed: "The links of the person could not be saved.",
     },
     none: "No place chosen",
+    nonePerson: "No person chosen",
     unknown: "Unknown place",
     unknownPerson: "Unknown person",
     hidden: "Hidden from players",

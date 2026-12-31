@@ -35,9 +35,6 @@ interface ShopListProps {
   children?: ReactNode;
 }
 
-/** Beside an open shop the list is searched only once it is long */
-const SEARCH_FROM = 7;
-
 export default function ShopList({ shops, graph, dictionary, isDm, narrow, current, waiting, query, onQuery, onOpen, children }: ShopListProps) {
   const t = dictionary.shops;
   const visible = shops.filter((shop) => matches(query, `${shop.payload.name} ${merchantName(shop, graph)} ${placeName(shop, graph, '') ?? ''}`));
@@ -55,7 +52,7 @@ export default function ShopList({ shops, graph, dictionary, isDm, narrow, curre
   );
   return (
     <section className="space-y-4" aria-label={t.listLabel}>
-      {(!narrow || shops.length >= SEARCH_FROM) && <SearchField value={query} onChange={onQuery} placeholder={narrow ? t.searchShort : t.search} label={t.searchLabel} clearLabel={t.clearSearch} hideLabel className="max-w-md" />}
+      <SearchField value={query} onChange={onQuery} placeholder={narrow ? t.searchShort : t.search} label={t.searchLabel} clearLabel={t.clearSearch} hideLabel className="max-w-md" />
       {visible.length === 0 ? (
         <p className="text-sm text-fg-secondary">{t.noMatches}</p>
       ) : narrow ? (

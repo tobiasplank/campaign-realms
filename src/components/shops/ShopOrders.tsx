@@ -19,7 +19,6 @@ import '../../i18n/parts/items';
 import '../../i18n/parts/shops';
 import type { Identity } from '../../lib/crypto/identity';
 import { decideShopOrder, loadDecisionRequests, type DecisionRequest, type OpenShop } from '../../lib/shops';
-import type { PricedOrder } from '../../lib/shops/order';
 import { haggleShift, repairTargets } from '../../lib/shops/order';
 import type { RepairRecord, TradeLine } from '../../lib/shops/shop';
 import type { NameState } from '../../lib/campaign/nameState';
@@ -28,7 +27,7 @@ import { defaultStage } from '../../lib/items/conditions';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
-import { priceLabel, stageLabel, type ShopContext } from './context';
+import { priceLabel, stageLabel, timeLabel, type ShopContext } from './context';
 import '../../styles/campaign.css';
 import '../../styles/shops.css';
 
@@ -52,14 +51,6 @@ interface ShopOrdersProps {
 const CLOSED: readonly DecisionRequest['unchecked'][] = ['order', 'shop', 'rules', 'papers'];
 
 const LIVE_TABLES = ['campaign_inventory_entries'] as const;
-
-/** What the customer does, by what the order moves */
-function deedOf(priced: PricedOrder | null): 'buys' | 'sells' | 'repairs' | 'trades' {
-  if (!priced) return 'trades';
-  const buys = priced.bought.length + priced.papers.length > 0;
-  const kinds = [buys, priced.sold.length > 0, priced.repaired.length > 0].filter(Boolean).length;
-  return kinds !== 1 ? 'trades' : buys ? 'buys' : priced.sold.length > 0 ? 'sells' : 'repairs';
-}
 
 export default function ShopOrders(props: ShopOrdersProps) {
   const { shop, context, dictionary } = props;
@@ -87,6 +78,11 @@ export default function ShopOrders(props: ShopOrdersProps) {
     const stage = stageLabel(context, dictionary, line.condition);
     const name = line.stockId ? (shop.payload.stock.find((entry) => entry.id === line.stockId)?.name ?? context.itemLabel(line.ref)) : context.itemLabel(line.ref);
     return `${line.quantity} x ${name}${stage ? ` (${stage})` : ''}`;
+  };
+
+  const paperText = (id: string) => {
+    const title = props.titleOf(id);
+    return title ? formatMessage(t.papers.named, { title }) : t.papers.one;
   };
 
   const fallback = defaultStage(context.stages);
@@ -138,15 +134,14 @@ export default function ShopOrders(props: ShopOrdersProps) {
               <div className="flex items-start gap-3">
                 <PortraitImage portrait={face && 'portrait' in face ? face.portrait : null} art={face && 'art' in face ? face.art : null} alt="" className="realm-picture-rows__picture" />
                 <div className="min-w-0 flex-1 space-y-0.5">
-                  <h3 className="realm-picture-rows__name">{formatMessage(t.decisions.deeds[deedOf(priced)], { name })}</h3>
+                  <h3 className="realm-picture-rows__name">{name}</h3>
                   {priced && (
                     <>
-                      {priced.bought.length > 0 && <p>{formatMessage(t.journalBought, { items: priced.bought.map(lineText).join(', ') })}</p>}
-                      {priced.papers.length > 0 && <p>{formatMessage(t.papers.line, { items: priced.papers.map(({ id }) => (props.titleOf(id) ? formatMessage(t.papers.named, { title: props.titleOf(id) ?? '' }) : t.papers.one)).join(', ') })}</p>}
-                      {priced.sold.length > 0 && <p>{formatMessage(t.journalSold, { items: priced.sold.map(lineText).join(', ') })}</p>}
+                      {priced.bought.length + priced.papers.length > 0 && <p>{formatMessage(t.decisions.lines.bought, { items: [...priced.bought.map(lineText), ...priced.papers.map(({ id }) => paperText(id))].join(', ') })}</p>}
+                      {priced.sold.length > 0 && <p>{formatMessage(t.decisions.lines.sold, { items: priced.sold.map(lineText).join(', ') })}</p>}
                       {priced.repaired.length > 0 && (
                         <p>
-                          {formatMessage(t.journalRepaired, {
+                          {formatMessage(t.decisions.lines.repaired, {
                             items: priced.repaired.map((line) => formatMessage(t.repairAsked, { count: line.quantity, item: context.itemLabel(line.ref), from: stageText(line.from), target: stageText(line.target) })).join(', '),
                           })}
                         </p>
@@ -154,7 +149,7 @@ export default function ShopOrders(props: ShopOrdersProps) {
                     </>
                   )}
                   {rolls.length > 0 && <p className="text-2xs text-fg-secondary">{formatMessage(t.decisions.rolls, { rolls: rolls.map(rollText).join('; ') })}</p>}
-                  <p className="text-2xs text-fg-secondary">{new Date(request.createdAt).toLocaleString(props.lang, { dateStyle: 'medium', timeStyle: 'short' })}</p>
+                  <p className="text-2xs text-fg-secondary">{timeLabel(request.createdAt, props.lang)}</p>
                 </div>
                 {priced && (
                   <p className="text-end">
@@ -189,7 +184,7 @@ export default function ShopOrders(props: ShopOrdersProps) {
                 {!CLOSED.includes(request.unchecked) && (
                   <AcceptButton
                     state={state}
-                    label={formatMessage(t.decisions.approve, { name })}
+                    label={t.decisions.approve}
                     variant={request === main ? 'primary' : 'ghost'}
                     busy={busy === request.distributionId}
                     disabled={busy !== null}

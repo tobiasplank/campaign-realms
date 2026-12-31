@@ -23,7 +23,7 @@ import { recordedStages } from '../../lib/shops/order';
 import { hasShelfRoom, type PlunderRecord, type RepairRecord, type ShopEvent } from '../../lib/shops/shop';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
-import { priceLabel, stageLabel, type ShopContext } from './context';
+import { priceLabel, stageLabel, timeLabel, type ShopContext } from './context';
 import '../../styles/campaign.css';
 
 interface ShopDealsProps {
@@ -92,7 +92,6 @@ export default function ShopDeals(props: ShopDealsProps) {
   const lines: ({ event: ShopEvent; at: string } | { taken: PlunderRecord; at: string })[] = [...(secret?.journal ?? []).map((event) => ({ event, at: event.at })), ...(secret?.plundered ?? []).map((taken) => ({ taken, at: taken.at }))].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   /** Whoever left the campaign stays unnamed for good, their trades can still be undone */
   const unnamed = (event: ShopEvent) => !props.isNamed(event.characterId) && playersUnread() !== null;
-  const when = (at: string) => new Date(at).toLocaleString(lang, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
   const startUndo = async (event: ShopEvent) => {
     setUndoing({ event, preview: undefined });
@@ -127,7 +126,7 @@ export default function ShopDeals(props: ShopDealsProps) {
                   <Icon name="package" className="mt-0.5 shrink-0 text-xl text-fg-secondary" />
                   <div className="min-w-0 flex-1 text-sm">
                     <p className="font-semibold">{formatMessage(t.papers.taken, { items: line.taken.papers.map((paper) => formatMessage(t.papers.takenBy, { paper: paperText(paper.documentId), name: takerName(paper.to) })).join(', ') })}</p>
-                    <p className="text-2xs text-fg-secondary">{when(line.at)}</p>
+                    <p className="text-2xs text-fg-secondary">{timeLabel(line.at, lang)}</p>
                   </div>
                 </li>
               );
@@ -143,7 +142,7 @@ export default function ShopDeals(props: ShopDealsProps) {
                     </p>
                   ))}
                   <p className="text-2xs text-fg-secondary">
-                    {when(event.at)}
+                    {timeLabel(event.at, lang)}
                     {event.status !== 'declined' && `, ${formatMessage(event.total >= 0 ? t.deals.paid : t.deals.received, { amount: price(Math.abs(event.total)) })}`}
                     {event.status !== 'booked' && (
                       <>

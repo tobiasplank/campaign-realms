@@ -40,6 +40,7 @@ interface ShopCartProps {
   dictionary: TranslationDictionary;
   lang: string;
   merchant: string;
+  /** On a page of its own, which closes once the order is sent; there the button stays at the bottom */
   onSent?: () => void;
 }
 
@@ -187,6 +188,17 @@ export default function ShopCart({ shop, customer, context, dictionary, lang, me
   const missing = holdings && payment === null && currency ? priced.total - purseValue(holdings.coins, currency) : 0;
   const after = customer.after;
   const isBargain = Object.keys(cart.haggle).some((key) => haggled.some((entry) => entry.key === key));
+  const pay = (
+    <Button
+      variant="primary"
+      className="w-full"
+      busy={customer.busy}
+      disabled={payment === null || priced.problems.length > 0 || customer.here !== null || customer.overdrawn}
+      onClick={() => void customer.send().then((sent) => sent && onSent?.())}
+    >
+      {t.pay}
+    </Button>
+  );
 
   return (
     <div className="space-y-5" {...OCCUPIED}>
@@ -239,24 +251,19 @@ export default function ShopCart({ shop, customer, context, dictionary, lang, me
         </p>
         {after && holdings && priced.total !== 0 && (
           <>
-            <CoinStacks purse={after} before={holdings.coins} book={context.book} labels={dictionary.currencies} lang={lang} noTotal />
+            <div className="realm-shop-coins">
+              <CoinStacks purse={after} before={holdings.coins} book={context.book} labels={dictionary.currencies} lang={lang} noTotal />
+            </div>
             <p className="text-sm text-fg-secondary">{Object.keys(after).length > 0 ? formatMessage(t.afterwards, { amount: formatPurse(after, context.book, dictionary.currencies, lang) }) : t.afterwardsNothing}</p>
           </>
         )}
         {priced.problems.length > 0 && <Alert tone="warning">{priced.problems.map((problem) => t.reasons[problem]).join(' ')}</Alert>}
         {holdings && payment === null && <Alert tone="warning" title={t.cantAfford}>{missing > 0 && formatMessage(t.missingCoins, { amount: price(missing) })}</Alert>}
         {customer.overdrawn && <Alert tone="warning">{t.notEnoughItems}</Alert>}
-        <Button
-          variant="primary"
-          className="w-full"
-          busy={customer.busy}
-          disabled={payment === null || priced.problems.length > 0 || customer.here !== null || customer.overdrawn}
-          onClick={() => void customer.send().then((sent) => sent && onSent?.())}
-        >
-          {t.pay}
-        </Button>
+        {!onSent && pay}
         <p className="text-center text-2xs text-fg-secondary">{customer.here ? t.payAfter : isBargain ? t.payHaggled : t.payHint}</p>
       </section>
+      {onSent && <div className="realm-shop-bar">{pay}</div>}
     </div>
   );
 }

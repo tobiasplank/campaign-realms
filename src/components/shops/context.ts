@@ -86,3 +86,6 @@ export function matches(query: string, text: string): boolean {
     .split(/\s+/)
     .every((word) => lower.includes(word));
 }
+
+/** When something was ordered or booked */
+export const timeLabel = (at: string, lang: string): string => new Date(at).toLocaleString(lang, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });

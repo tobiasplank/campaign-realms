@@ -69,6 +69,7 @@ export default function ShopGoods({ shop, customer, context, dictionary, lang, q
   const stageText = (id: string | undefined) => stageLabel(context, dictionary, id) ?? stageLabel(context, dictionary, fallback?.id) ?? '';
   const inCart = (count: number) => (count > 0 ? formatMessage(t.inCart, { count }) : null);
   const facts = (...parts: (string | null | false | undefined)[]) => parts.filter(Boolean).join(', ');
+  const owned = (stage: string | null | undefined, count: number) => (stage ? formatMessage(t.youHaveOf, { stage, count }) : formatMessage(t.youHave, { count }));
 
   const add = (label: string, isFull: boolean, onAdd: () => void) => (
     <Button variant="ghost" size="sm" icon="plus" className="-my-1 -mr-2" aria-label={`${t.addToCart}: ${label}`} disabled={isFull} onClick={onAdd}>
@@ -147,7 +148,7 @@ export default function ShopGoods({ shop, customer, context, dictionary, lang, q
                   key={key}
                   picture={<ItemPicture look={context.lookOf(item.ref)} />}
                   name={name}
-                  detail={facts(stageLabel(context, dictionary, item.condition), formatMessage(t.youHave, { count: item.quantity }), inCart(count))}
+                  detail={facts(owned(stageLabel(context, dictionary, item.condition), item.quantity), inCart(count))}
                   end={end(
                     item.unit === 0 ? t.nothing : price(item.unit),
                     add(name, handedOver(item.ref, item.condition) >= item.quantity, () => customer.sell({ ref: item.ref, ...(item.condition ? { condition: item.condition } : {}), quantity: count + 1 })),
@@ -189,7 +190,7 @@ export default function ShopGoods({ shop, customer, context, dictionary, lang, q
                 <PictureRow
                   picture={<ItemPicture look={context.lookOf(item.ref)} />}
                   name={name}
-                  detail={facts(stageText(item.condition), formatMessage(t.youHave, { count: item.quantity }), inCart(count))}
+                  detail={facts(owned(stageText(item.condition), item.quantity), inCart(count))}
                   onOpen={item === open ? undefined : () => setPicked(key)}
                   end={item === open ? undefined : <span className="text-2xs font-bold text-accent" aria-hidden="true">{t.repairPick}</span>}
                 />
