@@ -43,7 +43,7 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   'components/maps/MapPage.tsx': {
     area: 'maps.late',
     by: ['components/maps/OpenMapPage.tsx', 'components/maps/draw/DrawPage.tsx', 'components/maps/fog/FogPage.tsx'],
-    inside: ['GridPanel', 'PlaceWindow', 'PlacesPanel', 'ThisMapPanel', 'figures/FigurePanel', 'figures/FigureWindow'].map((name) => `components/maps/${name}.tsx`),
+    inside: ['GridPanel', 'PlaceWindow', 'PlacesPanel', 'ThisMapPanel', 'figures/FigurePanel', 'figures/FigureWindow', 'roads/RoadList', 'roads/RoadPanel', 'roads/RoutePanel'].map((name) => `components/maps/${name}.tsx`),
   },
   'components/maps/MapView.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx', 'components/maps/fog/FogPage.tsx'], inside: ['components/maps/PlacesPanel.tsx'] },
   'components/maps/PlaceWindow.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
@@ -55,6 +55,8 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   'components/maps/figures/FiguresNote.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/figures/FigureWindow.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/figures/FightBar.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
+  'components/maps/roads/RoadBar.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
+  'components/maps/roads/RoadLayer.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/fog/FogDialog.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx', 'components/maps/fog/FogPage.tsx'] },
   'components/maps/figures/FigureLayer.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx', 'components/maps/fog/FogPage.tsx'], inside: ['components/maps/figures/FightBar.tsx', 'components/maps/figures/FigurePanel.tsx', 'components/maps/figures/FigureWindow.tsx', 'components/maps/figures/useFigures.ts'] },
   'components/maps/figures/FigureFace.tsx': { area: 'maps.late', by: ['components/maps/figures/PutOnMapDialog.tsx'], inside: ['components/maps/figures/FightBar.tsx', 'components/maps/figures/FigureLayer.tsx', 'components/maps/figures/FigurePanel.tsx', 'components/maps/figures/FigureWindow.tsx'] },
