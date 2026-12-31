@@ -83,6 +83,24 @@
   gap: 1rem 2rem;
 }
 
+/* The quiet part of the painting around the actions reaches further than they do: what stands beside and below lies upon it */
+.realm-shop-head > .realm-on-picture,
+.realm-shop-head ~ * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Beside the scales nothing else is painted: there the painting runs out up to the edge of the page */
+@media (min-width: 800px) {
+  .realm-shop-head > .realm-picture-actions::before {
+    inset: -10rem -8rem -4.5rem -9rem;
+    mask:
+      linear-gradient(90deg, transparent, rgb(0 0 0 / 0.08) 1.5rem, rgb(0 0 0 / 0.5) 5rem, rgb(0 0 0 / 0.92) 8rem, #000 9rem),
+      linear-gradient(#000 calc(100% - 4.5rem), rgb(0 0 0 / 0.92) calc(100% - 4rem), rgb(0 0 0 / 0.5) calc(100% - 2.5rem), rgb(0 0 0 / 0.08) calc(100% - 0.75rem), transparent);
+    mask-composite: intersect;
+  }
+}
+
 .realm-shop-columns {
   display: grid;
   gap: 2rem;
