@@ -27,6 +27,7 @@ import type { FoggedMap } from '../../../lib/maps/fog/store';
 import { openViews, seenMaps, type SeenMap } from '../../../lib/maps/fog/views';
 import type { Point } from '../../../lib/maps/grid';
 import type { FogStroke } from '../../../lib/maps/view/fogPaint';
+import { NO_ROADS } from '../../../lib/maps/network/roads';
 import { MapUploadError } from '../../../lib/maps/upload';
 import { compareLabels } from '../../../lib/ui/collate';
 import { formatMessage } from '../../../lib/ui/format';
@@ -307,7 +308,7 @@ export function Fog({ userId, publicId, lang, access, item, open, graph, places,
   // Figures only show here: all of them over the fog, and in the players' view those its group gets
   const figures = useFigures({ lang, access, item, userId, publicId, isDm: true, grid, needed: false });
   const { item: seenItem, onSpots } = useRoomyItem(
-    useMemo((): MapItem => (seen === null || seen === 'nothing' ? { ...item, open: null, views: null } : { ...item, ...seen, marks: { ...item.marks, places: seen.places }, open: null }), [seen, item]),
+    useMemo((): MapItem => (seen === null || seen === 'nothing' ? { ...item, open: null, views: null } : { ...item, ...seen, marks: { ...item.marks, places: seen.places, roads: NO_ROADS }, open: null }), [seen, item]),
   );
   const theirs = useFigures({ lang, access, item: seenItem, userId, publicId, isDm: false, grid: seenItem.grid, needed: false, onSpots });
   const seenPlaces = useMemo(

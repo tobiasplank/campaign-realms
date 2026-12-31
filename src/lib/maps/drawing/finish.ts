@@ -14,6 +14,7 @@ import { cutterBeside } from '../cutBeside';
 import { MAP_CONTENT } from '../kinds';
 import type { MapPayload, MapPicture } from '../map';
 import type { MapMarks } from '../marks';
+import { hasRoads, NO_ROADS, roadsIn, splitRoads } from '../network/roads';
 import { knownFrom, loadMaps, marksOf, saveMarks, type OpenMap } from '../marksStore';
 import { createMap, deleteMap, uploadTooOld } from '../store';
 import { MAP_EDGE_MAX } from '../tiles';
@@ -64,13 +65,15 @@ async function digestOf(scene: DrawnScene, { cell, grid }: DrawingSettings, pixe
 }
 
 /** Marks at the same spots of a picture with other pixels; what lies beyond a new edge stands at the edge */
-export function marksIn(marks: MapMarks, factor: number, { width, height }: { width: number; height: number }): MapMarks {
+export function marksIn(marks: MapMarks, factor: number, size: { width: number; height: number }): MapMarks {
+  const { width, height } = size;
   const move = <T extends { x: number; y: number }>(mark: T): T => ({ ...mark, x: Math.min(width, mark.x * factor), y: Math.min(height, mark.y * factor) });
-  return { ...marks, places: marks.places.map(move), links: marks.links.map(move) };
+  return { ...marks, places: marks.places.map(move), links: marks.links.map(move), roads: roadsIn(marks.roads, factor, size) };
 }
 
 const byId = <T extends { id: string }>(marks: readonly T[]): T[] => [...marks].sort((a, b) => (a.id < b.id ? -1 : 1));
-const sameMarks = (one: MapMarks, other: MapMarks): boolean => JSON.stringify([one.placeId, byId(one.places), byId(one.links)]) === JSON.stringify([other.placeId, byId(other.places), byId(other.links)]);
+const spell = ({ placeId, places, links, roads }: MapMarks): string => JSON.stringify([placeId, byId(places), byId(links), splitRoads(roads)]);
+const sameMarks = (one: MapMarks, other: MapMarks): boolean => spell(one) === spell(other);
 
 export interface FinishInput {
   campaignId: string;
@@ -265,10 +268,13 @@ export async function finishDrawing({ campaignId, drawing, settings, parts, agre
     const marks = marksIn(marksOf(open), factor, picture);
     // A place in a room that is hidden now goes together with the room, not a step later
     const held = locked ? placesHeldBack(parts) : drawnWith(marks).held;
-    const { places, links } = marksIn({ placeId: null, places: (payload.places ?? []).filter(({ nodeId }) => !held.has(nodeId)), links: payload.links }, factor, picture);
+    const { places, links } = marksIn({ placeId: null, places: (payload.places ?? []).filter(({ nodeId }) => !held.has(nodeId)), links: payload.links, roads: NO_ROADS }, factor, picture);
+    const roads = splitRoads(marks.roads).open;
     const next: MapPayload = { ...payload, picture, grid: gridOn(grid, payload.grid), cell, links };
     if (places.length > 0) next.places = places;
     else delete next.places;
+    if (hasRoads(roads)) next.roads = roads;
+    else delete next.roads;
     // A new key for chosen players needs their list, as in saveMarks
     const rekey = rekeyRequired && handle.visibility !== 'selected';
     const saved = await saveWithRetry(() => {

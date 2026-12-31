@@ -5,6 +5,7 @@ import type { Identity } from '../../../crypto/identity';
 import type { MapPayload } from '../../map';
 import type { MapMarks } from '../../marks';
 import type { OpenMap } from '../../marksStore';
+import { NO_ROADS } from '../../network/roads';
 import type { MapSource, MapUploadParts } from '../../upload';
 import type { FinishInput } from '../finish';
 import type { DrawnScene } from '../paint';
@@ -329,7 +330,7 @@ describe('places', () => {
     const moved = await finish({ settings: { finished }, parts: [...parts, mill(4, 2)] });
     expect(moved).toMatchObject({ outcome: 'changed', marked: true, finished: { places: [{ nodeId: 'mill', x: 4, y: 2 }] } });
     expect(world.painted).toEqual([]);
-    expect(world.marks).toEqual([{ placeId: null, links: [], places: [{ id: 'p', nodeId: 'mill', x: 512, y: 256 }] }]);
+    expect(world.marks).toEqual([{ placeId: null, links: [], places: [{ id: 'p', nodeId: 'mill', x: 512, y: 256 }], roads: NO_ROADS }]);
   });
 
   it('in a room that is hidden go from map and marks together with it', async () => {
@@ -380,6 +381,6 @@ describe('the size of the picture', () => {
   });
 
   it('keeps marks beyond a new edge at the edge', () => {
-    expect(marksIn({ placeId: null, places: [{ id: 'p', x: 90, y: 10, nodeId: 'mill' }], links: [] }, 2, { width: 100, height: 100 }).places).toEqual([{ id: 'p', x: 100, y: 20, nodeId: 'mill' }]);
+    expect(marksIn({ placeId: null, places: [{ id: 'p', x: 90, y: 10, nodeId: 'mill' }], links: [], roads: NO_ROADS }, 2, { width: 100, height: 100 }).places).toEqual([{ id: 'p', x: 100, y: 20, nodeId: 'mill' }]);
   });
 });

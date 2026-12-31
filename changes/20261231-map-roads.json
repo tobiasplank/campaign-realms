@@ -1,0 +1,7 @@
+{
+  "parts": { "maps": "major", "rules-engine": "minor" },
+  "summary": "Put roads and rivers on a map and find out how long the way takes",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases can't open maps that have roads"
+}

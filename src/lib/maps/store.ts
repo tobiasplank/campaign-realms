@@ -13,6 +13,7 @@ import { deleteMapFiles } from './client';
 import { MAP_CONTENT } from './kinds';
 import type { MapPayload } from './map';
 import { deleteSecrets, knownFrom, saveMarks, type OpenMap } from './marksStore';
+import { NO_ROADS } from './network/roads';
 import { MapUploadError, uploadMapPicture, type MapSource, type MapUploadOptions } from './upload';
 
 /** After a day files no map names are deleted: by the nightly check (private.reconcile_media) and by other browsers (drawing/leftovers.ts). Half of it is left for saving. */
@@ -57,7 +58,7 @@ export async function createMap({ campaignId, id = uuidV7(), title, folder, plac
   try {
     const known = knownFrom(await requestContentOutline(campaignId));
     const open = { id, map: { payload: map, handle, rekeyRequired: false, savedAt: new Date().toISOString() }, secret: null, secretIds: [] };
-    await saveMarks(campaignId, open, { placeId, places: [], links: [] }, known, keys, identity);
+    await saveMarks(campaignId, open, { placeId, places: [], links: [], roads: NO_ROADS }, known, keys, identity);
     return { map, handle, placed: true };
   } catch (err) {
     console.error('[maps] Storing the place of a new map failed:', err instanceof Error ? err.name : 'unknown');
