@@ -4,6 +4,7 @@
  * optionally with an explicit DM approval.
  */
 import { useEffect, useState } from 'react';
+import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
 import ChoiceRows from '../base/ChoiceRows';
@@ -14,6 +15,7 @@ import '../../i18n/parts/library';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CharacterOptionRule } from '../../lib/campaignContent/payload';
+import { ContentRequestError } from '../../lib/campaignContent/client';
 import { localize } from '../../lib/srd/content';
 import { loadParties, type OpenParty } from '../../lib/campaign/parties';
 import { fetchCampaignCharacterLists, openOwnSection } from '../../lib/characters/client';
@@ -151,14 +153,20 @@ interface UnlockEditorProps {
   locale: string;
   busy: boolean;
   dictionary: TranslationDictionary;
+  /** Throws when it could not be saved */
   onSave: (rule: CharacterOptionRule | null) => Promise<void>;
 }
+
+/** On small screens the window scrolls, and the reason stands at its top */
+const bringIntoView = (node: HTMLElement | null) => node?.scrollIntoView({ block: 'nearest' });
 
 /** The library's row: who may use the entry, and the window that changes it */
 export default function UnlockEditor({ name, rule, targets, locale, busy, dictionary, onSave }: UnlockEditorProps) {
   const labels = dictionary.contentManager.unlockScope;
   const [editing, setEditing] = useState(false);
   const [next, setNext] = useState<CharacterOptionRule | null>(rule ?? null);
+  /** Why the last try failed; the choice stays, and the same one may be saved again: a part of it may be stored */
+  const [failure, setFailure] = useState<string | null>(null);
   const changed = JSON.stringify(next) !== JSON.stringify(rule ?? null);
   const scope = rule?.scope;
   const names =
@@ -169,6 +177,17 @@ export default function UnlockEditor({ name, rule, targets, locale, busy, dictio
         ]
       : [];
   const who = !rule ? labels.nobody : names.length > 0 ? new Intl.ListFormat(locale, { type: 'conjunction' }).format(names) : labels.modes[modeOf(rule)];
+  const save = async () => {
+    setFailure(null);
+    try {
+      await onSave(next);
+      setEditing(false);
+    } catch (err) {
+      console.error('[content] Saving who may use an entry failed:', err);
+      // The server says why it refused; without its words it was the connection
+      setFailure((err instanceof ContentRequestError && err.message) || labels.failed);
+    }
+  };
   return (
     <div className="realm-surface flex items-center gap-3 px-4 py-3">
       <div className="min-w-0 flex-1">
@@ -181,6 +200,7 @@ export default function UnlockEditor({ name, rule, targets, locale, busy, dictio
         aria-label={formatMessage(labels.changeLabel, { name })}
         onClick={() => {
           setNext(rule ?? null);
+          setFailure(null);
           setEditing(true);
         }}
       >
@@ -195,12 +215,24 @@ export default function UnlockEditor({ name, rule, targets, locale, busy, dictio
           onClose={() => setEditing(false)}
           closeLabel={dictionary.ui.close}
           footer={
-            <Button variant="primary" className="w-full max-w-80" busy={busy} disabled={busy || !changed || emptyUnlockSelection(next)} onClick={() => void onSave(next).then(() => setEditing(false))}>
-              {labels.save}
-            </Button>
+            <>
+              <Button variant="ghost" disabled={busy} onClick={() => setEditing(false)}>
+                {dictionary.ui.cancel}
+              </Button>
+              <Button variant="primary" busy={busy} disabled={busy || (!changed && !failure) || emptyUnlockSelection(next)} onClick={() => void save()}>
+                {labels.save}
+              </Button>
+            </>
           }
         >
-          <UnlockScopeFields value={next} onChange={setNext} targets={targets} locale={locale} labels={labels} hideTitle />
+          <div className="space-y-4">
+            {failure && (
+              <div ref={bringIntoView}>
+                <Alert tone="danger">{failure}</Alert>
+              </div>
+            )}
+            <UnlockScopeFields value={next} onChange={setNext} targets={targets} locale={locale} labels={labels} hideTitle />
+          </div>
         </Dialog>
       )}
     </div>

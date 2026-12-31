@@ -106,6 +106,7 @@ export const texts: typeof english = {
       requiresApprovalHint: "Charaktere, die es nutzen, werden in deiner Prüfung markiert, und Spieler sehen, dass du entscheidest.",
       save: "Übernehmen",
       saved: "Freigabe gespeichert.",
+      failed: "Die Freigabe wurde nicht vollständig gespeichert. Prüfe deine Verbindung und speichere noch einmal.",
     },
     variantHidden: "Charaktere nutzen das SRD-Original, solange diese Variante nur für DMs sichtbar ist.",
     variantHint: "Ersetzt das Original in dieser Kampagne",

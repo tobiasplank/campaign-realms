@@ -104,6 +104,7 @@ export const texts = {
       requiresApprovalHint: "Characters using it are marked in your review, and players see that you decide.",
       save: "Apply",
       saved: "Unlock saved.",
+      failed: "Who may use it was not fully saved. Check your connection and save again.",
     },
     variantHidden: "Characters keep using the SRD original while this variant is visible to DMs only.",
     variantHint: "Replaces the original in this campaign",

@@ -98,16 +98,21 @@ export default function LibraryEntry({ workspace, entry, name, targets }: Librar
 
   // Unlocking also unlocks the campaign content the entry needs with the same rule;
   // then the content is encrypted for the players in scope (phase 10b).
-  const setUnlockRule = (rule: CharacterOptionRule | null) =>
-    run(async () => {
-      if (!row) return;
-      const needed = rule ? contentDependencies(row).filter((dependency) => library.entries.some((candidate) => candidate.id === dependency)) : [];
+  // The window that asked stays open when it fails and says why, so the error goes on to it.
+  const setUnlockRule = async (rule: CharacterOptionRule | null) => {
+    if (!row) return;
+    const needed = rule ? contentDependencies(row).filter((dependency) => library.entries.some((candidate) => candidate.id === dependency)) : [];
+    setBusy(true);
+    try {
       await workspace.changeManifest((manifest) => setCharacterOption(manifest, [row.id, ...needed], rule));
       await reconcileUnlocks(workspace.campaignId, workspace.keys, workspace.identity);
       const fresh = await loadCampaignLibrary(workspace.campaignId, workspace.keys, workspace.identity);
       workspace.setLibrary(() => fresh);
       showToast(t.unlockScope.saved);
-    });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const base = `/campaigns/${workspace.publicId}/content`;
   const edit = (contentId: string) => {
