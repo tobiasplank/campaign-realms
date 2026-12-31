@@ -11,6 +11,7 @@ import { later } from '../../base/Later';
 import SearchField from '../../base/SearchField';
 import DetailDrawer from '../../base/DetailDrawer';
 import Button from '../../base/Button';
+import { withoutMarks } from '../../../lib/campaignContent/shownText';
 import { formatMessage } from '../../../lib/ui/format';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { ChoiceSlot, ContentEntry } from '../../../lib/rules/srd521/types';
@@ -121,7 +122,7 @@ export default function SpellPicker({ slot, picks, onChange, content, labels, di
               const locked = fixed || (reason !== undefined && !checked);
               const name = labels.text(spell.name);
               const { data } = spell;
-              const words = [levels.length > 1 ? spellLevelLabel(data.level, dictionary) : null, labels.text(data.castingTime), labels.text(data.range), data.concentration ? t.concentration : null, data.ritual ? t.ritual : null];
+              const words = [levels.length > 1 ? spellLevelLabel(data.level, dictionary) : null, withoutMarks(labels.text(data.castingTime)), labels.text(data.range), data.concentration ? t.concentration : null, data.ritual ? t.ritual : null];
               return (
                 <ChoiceRow
                   key={spell.ref}

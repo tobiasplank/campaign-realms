@@ -11,6 +11,7 @@ import '../../../i18n/parts/asks';
 import { fetchWaitingOffers, nameOffers, type NamedOffer } from '../../../lib/campaign/offers';
 import { closedOffers, rememberClosed } from '../../../lib/campaign/closedOffers';
 import { characterPath } from '../../../lib/characters/paths';
+import { tradeHash } from '../../../lib/characters/sheetTabs';
 import type { IconName } from '../../../lib/icons/registry.generated';
 import { formatMessage } from '../../../lib/ui/format';
 import { setNeedsYou } from '../../../lib/ui/needsYou';
@@ -19,8 +20,8 @@ import { useDmAutomat } from './useDmAutomat';
 
 const TABLES = ['campaign_trades', 'campaign_inventory_entries', 'character_repair_offers'] as const;
 const ICONS = { trade: 'handshake', gift: 'gift', repair: 'wrench' } as const satisfies Record<NamedOffer['kind'], IconName>;
-/** The sheet opens where the offer is answered; a repair asks there by itself */
-const hrefOf = ({ kind, publicId }: NamedOffer) => `${characterPath(publicId)}${kind === 'repair' ? '' : '#inventory'}`;
+/** The sheet opens where the offer is answered: a trade at its table, a gift in the inventory; a repair asks there by itself */
+const hrefOf = ({ kind, id, publicId }: NamedOffer) => `${characterPath(publicId)}${kind === 'repair' ? '' : kind === 'trade' ? tradeHash(id) : '#inventory'}`;
 const topicOf = ({ kind, id, characterId }: NamedOffer) => `offer:${kind}:${id}:${characterId}`;
 
 interface OwnOffersProps {
