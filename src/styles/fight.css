@@ -1166,11 +1166,12 @@
 }
 
 /* "End turn" stays at the bottom of a narrow fight; while a target is chosen, the attack has the place,
-   after a hit its damage, and in a decided fight the way it ends */
+   after a hit its damage, and in a decided fight the way it ends.
+   All stand above the strip of what runs (campaign-head.css) */
 .realm-turn-bar {
   position: sticky;
   z-index: 30;
-  bottom: 0.75rem;
+  bottom: calc(0.75rem + var(--realm-live-inset, 0px));
 }
 
 /* A quiet ground across the page, so that rows run out below the buttons instead of showing between them */
@@ -1179,7 +1180,7 @@
     content: '';
     position: absolute;
     z-index: -1;
-    inset: -1.5rem -0.75rem -0.75rem calc(-0.75rem - var(--realm-turn-lead, 0%));
+    inset: -1.5rem -0.75rem calc(-0.75rem - var(--realm-live-inset, 0px)) calc(-0.75rem - var(--realm-turn-lead, 0%));
     background: linear-gradient(transparent, var(--realm-ground) 1.25rem);
     pointer-events: none;
   }
@@ -1190,12 +1191,12 @@
 .realm-turn-foot {
   position: sticky;
   z-index: 2;
-  bottom: 0.75rem;
+  bottom: calc(0.75rem + var(--realm-live-inset, 0px));
   isolation: isolate;
 }
 
 .realm-stage:has(.realm-turn-foot) .realm-target-go {
-  bottom: 4.25rem;
+  bottom: calc(4.25rem + var(--realm-live-inset, 0px));
 }
 
 .realm-target-go {
@@ -1209,20 +1210,13 @@
   content: '';
   position: absolute;
   z-index: -1;
-  inset: -1.25rem 0 -0.75rem;
+  inset: -1.25rem 0 calc(-0.75rem - var(--realm-live-inset, 0px));
   background: linear-gradient(transparent, var(--realm-ground) 1rem);
   pointer-events: none;
 }
 
 .realm-stage:has(:is([data-fight-step='target'], [data-damage-due], .realm-fight-decided)) .realm-turn-bar {
   display: none;
-}
-
-/* Toasts stay above the bar */
-@media (max-width: 39.99rem) {
-  body:has(.realm-turn-bar) .realm-toaster {
-    bottom: calc(5.75rem + var(--realm-bottom-inset));
-  }
 }
 
 /* Reaction prompt (G5): an own character is attacked and may react in time. It
