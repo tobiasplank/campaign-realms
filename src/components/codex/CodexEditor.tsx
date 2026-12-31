@@ -40,7 +40,7 @@ import WikiTextEditor from './WikiTextEditor';
 import type { WorldGraph } from '../../lib/world';
 import type { WikiArticle } from '../../lib/world/hints';
 import { ChangedMeanwhileError } from '../../lib/world/formBase';
-import { saveArticleEntry } from '../../lib/world/pairs';
+import { keepsWords, saveArticleEntry, wordsOfArticle } from '../../lib/world/pairs';
 import { linksToStore } from '../../lib/world/stored';
 import { articleOf } from '../../lib/world/together';
 import { WikiOriginEditor, takeOverText } from './WikiOrigin';
@@ -172,10 +172,13 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
           showToast(t.editors.failed, 'danger');
         });
       }
+      let isApart = false;
       if (placing.place) {
         const { place } = placing;
+        const [article, before] = [{ id, visibility, payload }, current && articleOf(current)];
         try {
-          await saveArticleEntry({ campaignId, article: { id, visibility, payload }, before: current && articleOf(current), node: place.node, graph: place.graph, parentId: place.parentId, ties: place.ties, opened: place.opened }, keys, identity);
+          await saveArticleEntry({ campaignId, article, before, node: place.node, graph: place.graph, parentId: place.parentId, ties: place.ties, opened: place.opened }, keys, identity);
+          isApart = place.node !== null && keepsWords(place.node, before && wordsOfArticle(before), wordsOfArticle(article));
         } catch (err) {
           console.error('[codex] Saving the entry of an article failed:', err);
           setEntryFailed(err instanceof ChangedMeanwhileError ? dictionary.worldPairs.form.entryMoved : dictionary.worldPairs.form.entryFailed);
@@ -185,6 +188,7 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
       }
       await onSaved();
       showToast(e.saved);
+      if (isApart) showToast(dictionary.worldPairs.form.entryApart, 'warning');
       navigate({ page: 'entry', code: wikiCode(id) }, true);
     } catch (err) {
       if (err instanceof WikiChangedError) {

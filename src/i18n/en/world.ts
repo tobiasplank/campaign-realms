@@ -103,6 +103,7 @@ export const texts = {
       saved: "Entry saved.",
       stillOnMaps: "“{name}” is hidden now, but players still see it on a map. The app keeps trying to take it off; the notice about the map names a way out.",
       articleFailed: "The wiki article could not be changed. Change it in the wiki.",
+      articleApart: "The wiki article keeps its name and type: members read it who don't know the entry. If they may know the new name, change it in the wiki.",
       saveFailed: "The entry could not be saved.",
       delete: "Delete",
       deleteAsk: "Delete “{name}” for good?",

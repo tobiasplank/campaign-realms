@@ -386,11 +386,14 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   };
 
   /** After the form: what the article shares with its entry follows, and what became due is done */
-  const pairChanged = async (previous: WorldNode | null, input: { title: string; type: string; wikiId: string | null }) => {
+  const pairChanged = async (previous: WorldNode | null, input: { title: string; type: WorldNode['payload']['type']; wikiId: string | null; visibility: 'party' | 'gm' }) => {
     const before = previous?.payload.wikiId;
     if (!keys || !props.codexHref) return world.reload();
     try {
-      if (previous && before && before === input.wikiId) await (await pairsFile()).followEntry(props.campaignId, previous, input.title.trim(), input.type, keys, identity);
+      if (previous && before && before === input.wikiId) {
+        const followed = await (await pairsFile()).followEntry(props.campaignId, previous, { ...input, title: input.title.trim() }, keys, identity);
+        if (followed === 'apart') showToast(dictionary.world.page.articleApart, 'warning');
+      }
     } catch (err) {
       console.error('[world] Changing the article of an entry failed:', err);
       showToast(saveProblem(err, dictionary, dictionary.world.page.articleFailed), 'danger');

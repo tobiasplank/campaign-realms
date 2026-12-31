@@ -63,6 +63,7 @@ export const texts: typeof english = {
       sameApartDetail: 'Der Artikel bekommt einen eigenen Eintrag.',
       entryFailed: 'Der Artikel ist gespeichert, die Zuordnung noch nicht. Speichere noch einmal.',
       entryMoved: 'Der Artikel ist gespeichert, die Zuordnung nicht: Jemand anderes hat sie gerade geändert.',
+      entryApart: 'Der Eintrag in „Orte und Personen“ behält Name, Art und Kurztext: Ihn lesen auch Mitglieder, die den Artikel nicht kennen. Dürfen sie das Neue wissen, ändere es dort.',
       moved: 'Jemand anderes hat gerade geändert, wohin es gehört. Deine Zuordnung würde das überschreiben.',
       movedShow: 'Neuen Stand zeigen',
     },

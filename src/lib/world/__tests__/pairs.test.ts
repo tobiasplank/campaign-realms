@@ -10,7 +10,7 @@ import { emptyWikiDoc } from '../../wiki/doc';
 import type { WikiLinks } from '../../wiki/entry';
 import type { WikiArticle, WorldHint } from '../hints';
 import { buildWorldGraph, loadWorldNodes, saveWorldNode, type WorldNode } from '..';
-import { connect, deleteEntryAlone, enterAgain, letGo, keepApart, linkBoth, putAway, saveArticleEntry, settleChoice, settleClash, takenOver, wordsAfter, wordsOfArticle } from '../pairs';
+import { connect, deleteEntryAlone, enterAgain, letGo, keepApart, keepsWords, linkBoth, putAway, saveArticleEntry, settleChoice, settleClash, takenOver, wordsAfter, wordsOfArticle } from '../pairs';
 import { ChangedMeanwhileError } from '../formBase';
 import { linksToStore } from '../stored';
 import { bringTogether, entryIdOf } from '../together';
@@ -96,6 +96,19 @@ describe('an article saved with its entry', () => {
     expect(wordsAfter(node, words, { ...words, readers: 'gm' }).visibility).toBe('gm');
     expect(wordsAfter({ ...node, visibility: 'gm' }, words, { ...words, title: 'B' })).toMatchObject({ title: 'B', visibility: 'gm' });
     expect(wordsAfter(node, null, { ...words, title: 'B', readers: 'gm' })).toMatchObject({ title: 'A', visibility: 'party' });
+  });
+
+  it('leaves the words of an entry that more members read than the article', () => {
+    const node = { visibility: 'party', payload: { title: 'A', type: 'city', summary: 'Old.' } } as unknown as WorldNode;
+    const words = { title: 'A', type: 'city', summary: 'Old.', readers: 'gm' as const };
+    const now = { ...words, title: 'B', summary: 'New.' };
+    expect(wordsAfter(node, words, now)).toEqual({ title: 'A', type: 'city', summary: 'Old.', visibility: 'party' });
+    expect(keepsWords(node, words, now)).toBe(true);
+    expect(keepsWords(node, words, words)).toBe(false);
+    expect(keepsWords({ ...node, visibility: 'gm' }, words, now)).toBe(false);
+    // Opened or closed together with the article it follows
+    expect(wordsAfter(node, { ...words, readers: 'party' }, now)).toMatchObject({ title: 'B', visibility: 'gm' });
+    expect(wordsAfter(node, words, { ...now, readers: 'party' })).toMatchObject({ title: 'B', visibility: 'party' });
   });
 });
 

@@ -61,6 +61,7 @@ export const texts = {
       sameApartDetail: 'The article gets an entry of its own.',
       entryFailed: 'The article is saved, but where it belongs is not. Save again.',
       entryMoved: 'The article is saved, where it belongs is not: someone else has just changed that.',
+      entryApart: 'The entry in “Places and persons” keeps its name, type and summary: members read it who don\'t know the article. If they may know what is new, change it there.',
       moved: 'Someone else has just changed where it belongs. Your choice would overwrite that.',
       movedShow: 'Show the current state',
     },

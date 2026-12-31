@@ -24,8 +24,8 @@ if (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(REALM_URL).hostname)) 
   console.error('[mcp-e2e] REALM_URL must point at a server on this device.');
   process.exit(2);
 }
-/** Where the local stack keeps the mails it would send */
-const INBOX = 'http://127.0.0.1:54324';
+/** Where the local stack keeps the mails it would send; a stack beside the first one has another port */
+const INBOX = process.env.E2E_INBOX_URL ?? 'http://127.0.0.1:54324';
 const need = (name) => {
   const value = process.env[name];
   if (!value) {
@@ -241,7 +241,7 @@ async function runDm(client) {
   await step(client, 'dm', 'shop_list', { ...c, details: true });
 
   await step(client, 'dm', 'npc_list', c);
-  const captain = { ...c, name: `E2E Captain ${STAMP}`, role: 'Captain of the guard', story: { personality: 'Counts every coin twice.' }, statBlock: 'Bandit Captain' };
+  const captain = { ...c, name: `E2E Captain ${STAMP}`, role: 'Captain of the guard', story: { personality: 'Counts every coin twice.' }, statBlock: 'srd:bandit-captain' };
   const npc = idOf(await step(client, 'dm', 'npc_create', captain));
   const again = await step(client, 'dm', 'npc_create', captain);
   expectText('dm', 'npc_create', again, npc ?? 'none');
@@ -260,8 +260,8 @@ async function runDm(client) {
   const roster = await step(client, 'dm', 'campaign_roster', c);
   const fighter = roster.text.match(/@\[character:([0-9a-f-]{36})\]/)?.[1];
   if (fighter) await step(client, 'dm', 'encounter_prepare', { ...c, name: `E2E Duel ${STAMP}`, opponents: [{ monster: 'Wolf' }], participants: [{ kind: 'character', who: fighter }] });
-  await step(client, 'dm', 'calendar_get', c);
-  const moved = await step(client, 'dm', 'calendar_advance', { ...c, days: 1 });
+  const calendar = await step(client, 'dm', 'calendar_get', c);
+  const moved = await step(client, 'dm', 'calendar_advance', { ...c, days: 1 }, /no in-game calendar/.test(calendar.text) ? 'refused' : 'ok');
   if (!moved.isError) await step(client, 'dm', 'calendar_advance', { ...c, days: -1 });
   await step(client, 'dm', 'chat_read', c);
   await step(client, 'dm', 'log_read', c);

@@ -39,18 +39,28 @@ export const wordsOfArticle = ({ visibility, payload }: WikiArticle): SharedWord
 /**
  * The words of an entry after its article changed: what both said alike stays
  * alike, what the entry says in its own way stays its own. An entry never
- * opens to members because of an article that was not alike.
+ * opens to members because of an article that was not alike, and one that
+ * more members read than the article keeps its words (`keepsWords`).
  */
 export function wordsAfter(node: WorldNode, before: SharedWords | null, now: SharedWords): Omit<SharedWords, 'readers'> & { visibility: 'party' | 'gm' } {
   const { payload } = node;
   const readers = node.visibility === 'party' ? 'party' : 'gm';
-  const alike = <T>(entry: T, was: T | undefined, next: T): T => (before && entry === was ? next : entry);
+  const visibility = before && readers === before.readers ? now.readers : readers;
+  const alike = <T>(entry: T, was: T | undefined, next: T): T => (before && entry === was && (visibility === 'gm' || now.readers === 'party') ? next : entry);
   return {
     title: alike(payload.title as string, before?.title.slice(0, WORLD_LIMITS.title), now.title.slice(0, WORLD_LIMITS.title)),
     type: alike(payload.type as string, before?.type, now.type),
     summary: alike(payload.summary, before?.summary.slice(0, WORLD_LIMITS.summary), now.summary.slice(0, WORLD_LIMITS.summary)),
-    visibility: alike(readers, before?.readers, now.readers),
+    visibility,
   };
+}
+
+/** Whether an entry did not follow its article because more members read the entry */
+export function keepsWords(node: WorldNode, before: SharedWords | null, now: SharedWords): boolean {
+  const kept = wordsAfter(node, before, now);
+  if (kept.visibility === 'gm' || now.readers === 'party') return false;
+  const said = wordsAfter({ ...node, visibility: 'gm' }, before && { ...before, readers: 'gm' }, now);
+  return said.title !== kept.title || said.type !== kept.type || said.summary !== kept.summary;
 }
 
 export interface ArticleEntryInput {
@@ -208,18 +218,26 @@ export async function letGo(campaignId: string, node: WorldNode, keys: CampaignK
 /** The article of an entry goes on without it: noted, so no page makes another one */
 export const leaveArticle = (campaignId: string, articleId: string, keys: CampaignKeys, identity: Identity): Promise<void> => changeNotes(campaignId, (notes) => ({ ...notes, left: [...notes.left, articleId] }), keys, identity);
 
-/** After a form of the register: name and type of the article follow where both had the same. The article keeps its readers and its summary. */
-export async function followEntry(campaignId: string, before: WorldNode, title: string, type: string, keys: CampaignKeys, identity: Identity): Promise<boolean> {
+/** `apart`: more members read the article than the entry, so it keeps its words */
+export type Followed = 'none' | 'followed' | 'apart';
+
+/**
+ * After an entry was saved: name and type of its article follow where both
+ * had the same, unless members read the article who don't know the entry.
+ * The article keeps its readers and its summary.
+ */
+export async function followEntry(campaignId: string, before: WorldNode, { title, type, visibility: readers }: Pick<WorldNodeInput, 'title' | 'type' | 'visibility'>, keys: CampaignKeys, identity: Identity): Promise<Followed> {
   const { payload } = before;
-  if (!payload.wikiId || (payload.title === title && payload.type === type)) return false;
+  if (!payload.wikiId || (payload.title === title && payload.type === type)) return 'none';
   const { items, fragmentIds } = await loadWiki(campaignId, keys, identity);
   const item = items.find(({ id }) => id === payload.wikiId);
-  if (!item || !isWorldType(type)) return false;
+  if (!item || !isWorldType(type)) return 'none';
   const next = { ...item.payload, ...(item.payload.title.slice(0, WORLD_LIMITS.title) === payload.title ? { title } : {}), ...(item.payload.type === payload.type ? { type } : {}) };
-  if (next.title === item.payload.title && next.type === item.payload.type) return false;
+  if (next.title === item.payload.title && next.type === item.payload.type) return 'none';
+  if (readers === 'gm' && (item.visibility !== 'gm' || item.payload.audience)) return 'apart';
   const visibility = item.payload.audience ? 'selected' : item.visibility === 'gm' ? 'gm' : 'party';
   await saveWikiEntry({ campaignId, payload: next, visibility, previous: item, id: item.id, reserved: fragmentIds }, await fetchWikiRecipients(campaignId, identity), keys, identity);
-  return true;
+  return 'followed';
 }
 
 /** Entry and article go together, the article first: after an interruption the entry still stands there with the way to delete it */

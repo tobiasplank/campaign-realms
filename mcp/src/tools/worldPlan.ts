@@ -182,15 +182,38 @@ export const HIDDEN_LINK_TEXT =
 /** The register as a plan starts from it */
 export interface WorldState {
   nodes: readonly WorldNode[];
-  /** Persons, also player characters, who may bear a rank */
-  bearers: readonly TieBearer[];
+  /** Player characters, who may bear a rank like the persons of the register */
+  characters: readonly TieBearer[];
   readers: VisibilityOf;
 }
 
 export async function loadWorldState(open: OpenCampaign): Promise<WorldState> {
   const [nodes, characters, readers] = await Promise.all([loadWorldNodes(open.summary.id, open.keys, open.identity), loadWorldCharacters(open.summary.id, open.keys, open.identity), contentVisibility(open.summary.id)]);
-  return { nodes, bearers: [...nodes, ...characters.map(({ ties }) => ({ visibility: 'party' as const, ties }))], readers: (id) => readers.get(id) };
+  return { nodes, characters: characters.map(({ ties }) => ({ visibility: 'party' as const, ties })), readers: (id) => readers.get(id) };
 }
+
+/** Who reads what may change while many entries are written: asked again whenever the last answer is this old */
+const ASK_AGAIN_MS = 3_000;
+
+/** Who reads what now; `known` says it for what this call makes itself and at the start */
+export function askedReaders(open: OpenCampaign, known: VisibilityOf): () => Promise<VisibilityOf> {
+  let at = Date.now();
+  let now: Awaited<ReturnType<typeof contentVisibility>> | null = null;
+  return async () => {
+    if (Date.now() - at >= ASK_AGAIN_MS) {
+      now = await contentVisibility(open.summary.id);
+      at = Date.now();
+    }
+    return (id) => now?.get(id) ?? known(id);
+  };
+}
+
+/** The entry without an article that does not exist any more, so it can get another one */
+export const withoutLostArticle = <T extends WorldNode | null>(node: T, readers: VisibilityOf): T => {
+  if (!node?.payload.wikiId || readers(node.payload.wikiId) !== undefined) return node;
+  const none = { wikiId: null };
+  return { ...node, payload: { ...node.payload, ...none }, ...(node.stored ? { stored: { ...node.stored, ...none } } : {}), ...(node.links ? { links: { ...node.links, ...none } } : {}) };
+};
 
 interface PlannedEntry {
   key: string | null;
@@ -199,7 +222,9 @@ interface PlannedEntry {
   previous: WorldNode | null;
   /** Null for one that is only reused */
   input: Omit<WorldNodeInput, 'campaignId'> | null;
-  options: SaveWorldOptions;
+  optionsFor: (readers: VisibilityOf) => SaveWorldOptions;
+  /** What the answer says beside what was done */
+  notes: string[];
   article: { id: string; doc: WikiDoc } | null;
 }
 
@@ -243,8 +268,36 @@ function tiesAfter(args: WorldArgs, kind: EntryKind, previous: WorldNode | null,
   };
 }
 
+/** What the call says about an entry it only reuses, and the entry does not: also what a call before it did not get to */
+function unlike(args: WorldArgs, node: WorldNode, idOf: (name: string) => string): string[] {
+  const { places, seat, partOf, member, ranks } = node.ties ?? NO_TIES;
+  const isTied = kindOf(node.payload.type) !== 'place';
+  const said = (name: string | null | undefined) => (name ? idOf(name) : null);
+  const missing = [
+    args.parentId && ![node.payload.parentId, partOf, ...places, ...member.map(({ id }) => id)].includes(said(args.parentId)) && 'parentId',
+    isTied && args.places?.some((name) => !places.includes(idOf(name))) && 'places',
+    isTied && args.seat && said(args.seat) !== seat && 'seat',
+    isTied && args.partOf && said(args.partOf) !== partOf && 'partOf',
+    isTied && args.memberOf?.some(({ id, rank }) => !member.some((entry) => entry.id === idOf(id) && (!rank || entry.rank === rank))) && 'memberOf',
+    isTied && args.ranks?.some((rank) => !ranks.includes(rank)) && 'ranks',
+    args.article && !node.payload.wikiId && 'article',
+  ].filter(Boolean);
+  return missing.length ? [`It does not have what this call gives in ${missing.join(', ')}. If it should, call world_save again with this "id" and these fields.`] : [];
+}
+
+/** A list that was given replaces the old one, but not what only DM roles know of an entry every member reads */
+function keptNotes(args: WorldArgs, previous: WorldNode | null, idOf: (name: string) => string): string[] {
+  if (previous?.visibility !== 'party') return [];
+  const { places, member } = mergeTies((previous.tieRows?.gm ?? []).map((row) => row.ties));
+  const kept = [
+    args.places && places.some((id) => !args.places?.some((name) => idOf(name) === id)) && 'places',
+    args.memberOf && member.some(({ id }) => !args.memberOf?.some((entry) => idOf(entry.id) === id)) && 'memberOf',
+  ].filter(Boolean);
+  return kept.length ? [`What only DM roles know of it in ${kept.join(' and ')} stayed; that is changed in the app.`] : [];
+}
+
 /** Works out what a call does; nothing of it is written while there are `problems` */
-export function planWorld(items: readonly WorldItem[], { nodes: stored, bearers, readers }: WorldState, canWriteArticles: boolean, stage: AiStage, where: (at: number) => string): WorldPlan {
+export function planWorld(items: readonly WorldItem[], { nodes: stored, characters, readers }: WorldState, canWriteArticles: boolean, stage: AiStage, where: (at: number) => string): WorldPlan {
   const nodes = new Map(stored.map((node) => [node.id, node]));
   const problems: string[] = [];
   const ids = new Map<string, string>();
@@ -266,11 +319,22 @@ export function planWorld(items: readonly WorldItem[], { nodes: stored, bearers,
   });
   const idOf = (name: string) => ids.get(name) ?? name;
 
+  /** Who bears a rank after this call decides whether members may read it; what stood apart from them stays apart */
+  const isHiddenRank = (id: string, previous: WorldNode | null, now: VisibilityOf) => {
+    const persons = (list: Iterable<WorldNode>) => [...list].map(({ id: person, visibility, ties }) => ({ visibility: now(person) ?? visibility, ties }));
+    const after = hiddenRanks({ id, tieRows: previous?.tieRows }, [...persons(nodes.values()), ...characters]);
+    const before = previous && hiddenRanks(previous, [...persons(stored), ...characters]);
+    const apart = new Set((previous?.tieRows?.gm ?? []).flatMap((row) => row.ties.ranks));
+    return (rank: string) => after(rank) || (apart.has(rank) && before?.(rank) === true);
+  };
+
   const changed = new Set<string>();
-  const entries = meant.map(({ at, key, args, id, previous, how }): PlannedEntry => {
-    const reused: PlannedEntry = { key, how: 'reused', id, previous, input: null, options: {}, article: null };
+  const entries = meant.map(({ at, key, args, id, previous: known, how }): PlannedEntry => {
+    // Whoever gives an entry its text names an article: one that is gone does not stand in the way
+    const previous = args.article ? withoutLostArticle(known, readers) : known;
+    const reused: PlannedEntry = { key, how: 'reused', id, previous, input: null, optionsFor: () => ({}), notes: how === 'reused' && previous ? unlike(args, previous, idOf) : [], article: null };
     const say = (problem: string) => void problems.push(`${where(at)}: ${problem}`);
-    const node = nodes.get(id);
+    const node = args.article ? withoutLostArticle(nodes.get(id) ?? null, visibilityOf) : nodes.get(id);
     if (how === 'reused' || !node) return reused;
     if (changed.has(id)) say('this entry is changed twice in one call.');
     changed.add(id);
@@ -308,6 +372,7 @@ export function planWorld(items: readonly WorldItem[], { nodes: stored, bearers,
     const isTied = kind !== 'place' && (['places', 'seat', 'partOf', 'memberOf', 'ranks'] as const).some((field) => given[field] !== undefined);
     const ties = isTied ? tiesAfter(given, kind, previous, idOf) : undefined;
     if (ties && (ties.places.length > TIE_LIMITS.places || ties.member.length > TIE_LIMITS.member)) say(`at most ${TIE_LIMITS.places} places and ${TIE_LIMITS.member} organizations.`);
+    if (ties && visibility === 'gm' && previous?.tieRows?.party.length) say('it was hidden from the players only just now, and an open page of a DM is still putting its memberships away. Try again in a minute.');
     if (args.article && !canWriteArticles) say('"article" needs the module "codex", which is switched off in this campaign.');
     if (args.article && node.payload.wikiId) say(`it already has the codex article ${node.payload.wikiId}; extend that one with codex_append.`);
     const article = args.article ? { id: uuidV7(), doc: args.article } : null;
@@ -324,12 +389,17 @@ export function planWorld(items: readonly WorldItem[], { nodes: stored, bearers,
       ...(previous ? (args.ai ? { ai: args.ai } : {}) : { ai: args.ai ?? stage }),
     };
     nodes.set(id, { ...node, payload: { ...node.payload, title: input.title, type, parentId: input.parentId, summary: input.summary ?? '', wikiId: input.wikiId ?? null }, ...(ties ? { ties } : {}) });
-    return { key, how, id, previous, input, options: previous ? { isHiddenRank: hiddenRanks(previous, bearers) } : {}, article };
+    return { key, how, id, previous, input, optionsFor: (now) => ({ visibilityOf: now, isHiddenRank: isHiddenRank(id, previous, now) }), notes: keptNotes(given, previous, idOf), article };
   });
 
   // Only now every reader is known
-  for (const [at, { previous, input, options }] of entries.entries()) {
-    if (input && !canSaveLocked({ campaignId: '', ...input }, previous, visibilityOf, options)) problems.push(`${where(meant[at].at)}: ${HIDDEN_LINK_TEXT}`);
+  for (const [at, { previous, input, optionsFor }] of entries.entries()) {
+    if (!input) continue;
+    const options = optionsFor(visibilityOf);
+    if (canSaveLocked({ campaignId: '', ...input }, previous, visibilityOf, options)) continue;
+    const shown = new Set((previous?.tieRows?.party ?? []).flatMap((row) => row.ties.ranks));
+    const secret = input.visibility === 'party' ? (meant[at].args.ranks ?? []).filter((rank) => !shown.has(rank) && options.isHiddenRank?.(rank)) : [];
+    problems.push(`${where(meant[at].at)}: ${secret.length ? `every member would read ${secret.map((rank) => `"${rank}"`).join(', ')} in "ranks", but only somebody for DM roles holds that rank. Leave it out here; it is added in the app, on the page "Places and persons".` : HIDDEN_LINK_TEXT}`);
   }
   const aboveOf = (id: string): string | null => {
     const node = nodes.get(id);
@@ -377,26 +447,62 @@ export async function dropArticle(open: OpenCampaign, nodeId: string): Promise<v
   await saveNode(open, { title, type, parentId, summary, wikiId: null, visibility: node.visibility === 'party' ? 'party' : 'gm' }, node);
 }
 
+/** Said after a call that stopped halfway */
+const REPEAT_TEXT = 'What is listed as written stays. Before repeating the call take "allowDuplicate" out of it, or that is made a second time.';
+
+/**
+ * An entry could not be stored whole: what stands of it now. A new one that
+ * is there without what it belongs to gets that once more under the same id.
+ */
+async function repair(open: OpenCampaign, { how, id, input }: PlannedEntry, options: SaveWorldOptions): Promise<'whole' | 'partly' | 'missing' | 'unknown'> {
+  const nodes = await loadWorldNodes(open.summary.id, open.keys, open.identity).catch(() => null);
+  if (!nodes) return 'unknown';
+  const found = nodes.find((node) => node.id === id);
+  if (!found) return 'missing';
+  try {
+    if (how !== 'created' || !input) return 'partly';
+    await saveNode(open, input, found, options);
+    return 'whole';
+  } catch {
+    return 'partly';
+  }
+}
+
 /** Carries out a plan without problems; tells whether every entry is there. Stops at the first entry that fails, since later ones may name it. */
 export async function applyWorld(open: OpenCampaign, plan: WorldPlan, stage: AiStage, report: string[], failed: string[]): Promise<boolean> {
-  for (const { key, how, id, previous, input, options, article } of plan.entries) {
+  const readersNow = askedReaders(open, plan.readers);
+  for (const entry of plan.entries) {
+    const { key, how, id, previous, input, optionsFor, notes, article } = entry;
     const name = `world ${key ?? ''}`.trim();
-    const node = plan.nodes.find((entry) => entry.id === id);
-    const title = node?.payload.title ?? '';
+    const title = plan.nodes.find((node) => node.id === id)?.payload.title ?? '';
+    const said = notes.map((note) => ` ${note}`).join('');
     if (!input) {
-      report.push(`${name}: exists already, not changed: ${id} "${title}". Use this id; to change it, name it as "id".`);
+      report.push(`${name}: exists already, not changed: ${id} "${title}". Use this id; to change it, name it as "id".${said}`);
       continue;
     }
+    const options = await readersNow().then(optionsFor, () => optionsFor(plan.readers));
     try {
-      await saveNode(open, input, previous, { ...options, visibilityOf: plan.readers });
+      await saveNode(open, input, previous, options);
     } catch (err) {
-      failed.push(`${name} "${title}": ${explain(err)} Everything after it was not written either.`);
-      return false;
+      const isHidden = err instanceof Error && err.cause instanceof HiddenLinksError;
+      const state = isHidden ? 'missing' : await repair(open, entry, options);
+      if (state !== 'whole') {
+        const what = {
+          missing: how === 'created' ? 'it was not written.' : 'it was not changed.',
+          partly: how === 'created' ? `it was created, but what it belongs to (places, organizations, ranks) may be missing. Complete it: call world_save with "id": "${id}" and all of its fields.` : `it may be changed only in part. Look at it in world_list, then give the change again with "id": "${id}".`,
+          unknown: `whether it was written is not known. Look for ${id} in world_list before you repeat it.`,
+        }[state];
+        if (state !== 'missing') report.push(`${name}: ${id} "${title}" is not complete, see below.`);
+        const why = isHidden ? 'Somebody has just changed who reads something it names. Look at world_list and plan it anew.' : explain(err);
+        failed.push(`${name} ${id} "${title}": ${what} ${why} Everything after it was not written either. ${REPEAT_TEXT}`);
+        return false;
+      }
     }
-    report.push(`${name}: ${how} ${id} "${title}" (${input.type}, ${input.visibility})`);
+    report.push(`${name}: ${how} ${id} "${title}" (${input.type}, ${input.visibility})${said}`);
     if (previous?.payload.wikiId && open.summary.modules.codex)
       try {
-        await followEntry(open.summary.id, previous, input.title, input.type, open.keys, open.identity);
+        if ((await followEntry(open.summary.id, previous, input, open.keys, open.identity)) === 'apart')
+          report.push(`${name}: its codex article keeps its name and type, since members read it who don't know the entry. Tell the user; it is changed in the app.`);
       } catch (err) {
         failed.push(`${name}: its codex article keeps the old name: ${explain(err)}`);
       }
@@ -405,7 +511,7 @@ export async function applyWorld(open: OpenCampaign, plan: WorldPlan, stage: AiS
       await storeArticle(open, { id: article.id, title: input.title, type: input.type, summary: input.summary ?? '', doc: article.doc, visibility: input.visibility, ai: input.ai || stage });
       report.push(`${name}: codex article ${article.id}`);
     } catch (err) {
-      failed.push(`${name}: its codex article was not written: ${explain(err)}`);
+      failed.push(`${name}: its codex article was not written: ${explain(err)} The entry ${id} is there; give it the text with "id" and "article".`);
       await dropArticle(open, id).catch(() => undefined);
     }
   }

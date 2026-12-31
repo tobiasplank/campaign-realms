@@ -78,7 +78,7 @@ describe('saving many entries at once', () => {
   const plan = (entries: Record<string, unknown>[], nodes: WorldNode[] = stored, codex = true) => {
     const problems: string[] = [];
     const items = parseWorldItems(entries, problems, (at) => `entries[${at}]`);
-    const made = planWorld(items, { nodes, bearers: nodes, readers: (id) => nodes.find((entry) => entry.id === id)?.visibility }, codex, 'generated', (at) => `entries[${at}]`);
+    const made = planWorld(items, { nodes, characters: [], readers: (id) => nodes.find((entry) => entry.id === id)?.visibility }, codex, 'generated', (at) => `entries[${at}]`);
     return { ...made, problems: [...problems, ...made.problems] };
   };
 

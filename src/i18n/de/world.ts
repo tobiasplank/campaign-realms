@@ -105,6 +105,7 @@ export const texts: typeof english = {
       saved: "Eintrag gespeichert.",
       stillOnMaps: "„{name}“ ist jetzt verborgen, aber Spieler sehen es noch auf einer Karte. Die App versucht weiter, es herunterzunehmen; der Hinweis zur Karte nennt einen Ausweg.",
       articleFailed: "Der Artikel im Wiki konnte nicht geändert werden. Ändere ihn im Wiki.",
+      articleApart: "Der Artikel im Wiki behält Namen und Art: Ihn lesen auch Mitglieder, die den Eintrag nicht kennen. Dürfen sie den neuen Namen wissen, ändere ihn im Wiki.",
       saveFailed: "Der Eintrag konnte nicht gespeichert werden.",
       delete: "Löschen",
       deleteAsk: "„{name}“ endgültig löschen?",

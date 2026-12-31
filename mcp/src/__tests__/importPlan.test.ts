@@ -37,7 +37,7 @@ describe('links players must not see, before anything is written', () => {
     {
       const at = (index: number) => `world[${index}]`;
       const wrong: string[] = [];
-      const plan = planWorld(parseWorldItems(items.map((item) => ({ type: 'city', ...item })), wrong, at), { nodes, bearers: nodes, readers: (id) => nodes.find((node) => node.id === id)?.visibility }, true, 'assisted', at);
+      const plan = planWorld(parseWorldItems(items.map((item) => ({ type: 'city', ...item })), wrong, at), { nodes, characters: [], readers: (id) => nodes.find((node) => node.id === id)?.visibility }, true, 'assisted', at);
       return [...wrong, ...plan.problems, ...articleProblems(codex.map((raw) => parseCodexArgs(resolveKeys(raw, plan.ids).item)), plan.nodes, plan.readers)];
     };
 

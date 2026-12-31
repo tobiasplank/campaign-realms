@@ -8,13 +8,13 @@
 import type { Tool } from '../protocol';
 import { CAMPAIGN_PROPERTY, campaignArg, choice, InputError, only, optionalId, text } from '../input';
 import { isObject } from '../../../src/lib/validate';
-import { buildWorldGraph, loadWorldNodes, matchesKind, type WorldKind, type WorldNode, type WorldTreeNode } from '../../../src/lib/world';
+import { buildWorldGraph, contentVisibility, loadWorldNodes, matchesKind, type WorldKind, type WorldNode, type WorldTreeNode } from '../../../src/lib/world';
 import { loadWorldCharacters } from '../../../src/lib/world/characters';
 import { WORLD_TYPES } from '../../../src/lib/world/node';
 import { hiddenRanks, type TieBearer } from '../../../src/lib/world/ties';
 import { buildWorldView, characterNode, entryIn, onlyKind, type WorldCharacter, type WorldViewKind } from '../../../src/lib/world/views';
 import { explain, requireDm, type ToolContext } from './context';
-import { applyWorld, KEY_PATTERN, loadWorldState, parseWorldItems, planWorld, WORLD_PROPERTIES } from './worldPlan';
+import { applyWorld, KEY_PATTERN, loadWorldState, parseWorldItems, planWorld, withoutLostArticle, WORLD_PROPERTIES } from './worldPlan';
 
 const KINDS: readonly WorldKind[] = ['any', 'place', 'group', 'person'];
 const VIEWS = ['geographic', 'organizational'] as const satisfies readonly WorldViewKind[];
@@ -58,7 +58,7 @@ export function describeEntry(node: WorldNode, { byId, bearers, isDm }: Register
     if (ties.partOf && ties.partOf !== shown.above?.id) add('part of', link(ties.partOf));
     add('member of', ties.member.filter(({ id }) => id !== shown.above?.id).flatMap(({ id, rank, secret }) => link(id, [rank && `rank ${quoted(rank)}`], secret)));
     if (ties.ranks.length) {
-      const isHidden = isDm ? hiddenRanks(node, bearers) : () => false;
+      const isHidden = isDm && node.visibility === 'party' ? hiddenRanks(node, bearers) : () => false;
       parts.push(`ranks, highest first: ${ties.ranks.map((rank) => `${quoted(rank)}${isHidden(rank) ? ` (${DM_ONLY})` : ''}`).join(', ')}`);
     }
   }
@@ -116,7 +116,8 @@ export function worldTools({ session, budget }: ToolContext): Tool[] {
         if (words.length && (view || branch)) throw new InputError('Give either "query" or "view" and "branch".');
         try {
           const open = await session.open(publicId);
-          const [nodes, characters] = await Promise.all([loadWorldNodes(open.summary.id, open.keys, open.identity), loadWorldCharacters(open.summary.id, open.keys, open.identity)]);
+          const [stored, characters, readers] = await Promise.all([loadWorldNodes(open.summary.id, open.keys, open.identity), loadWorldCharacters(open.summary.id, open.keys, open.identity), contentVisibility(open.summary.id)]);
+          const nodes = stored.map((node) => withoutLostArticle(node, (id) => readers.get(id)));
           const register = registerOf(nodes, characters, Boolean(open.keys.keys.dm));
           if (words.length) {
             const found = [...nodes, ...characters.map(characterNode)].filter(({ payload }) => matchesKind(payload.type, kind) && words.every((word) => `${payload.title} ${payload.summary}`.toLowerCase().includes(word)));

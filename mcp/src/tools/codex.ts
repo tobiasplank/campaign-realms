@@ -18,7 +18,7 @@ import type { VisibilityOf } from '../../../src/lib/world/links';
 import { WORLD_LIMITS } from '../../../src/lib/world/node';
 import { canSaveLocked } from '../../../src/lib/world/saving';
 import { articleDoc, storeArticle } from './article';
-import { dropArticle, findDuplicate, HIDDEN_LINK_TEXT, loadWorldState, saveNode, type WorldState } from './worldPlan';
+import { dropArticle, findDuplicate, HIDDEN_LINK_TEXT, loadWorldState, saveNode, withoutLostArticle, type WorldState } from './worldPlan';
 import { uuidV7 } from '../../../src/lib/crypto/campaignContent';
 import { appendMarkdown, docToMarkdown } from '../../../src/lib/textImport/markdown';
 import { explain, requireDm, requireModule, type ToolContext } from './context';
@@ -92,12 +92,12 @@ export function planArticle(args: CodexArgs, nodes: readonly WorldNode[], reader
   const wrong = (problem: string): CodexPlan => ({ ...plan, problem });
   let previous: WorldNode | null = null;
   if (args.worldId) {
-    previous = nodes.find((entry) => entry.id === args.worldId) ?? null;
+    previous = withoutLostArticle(nodes.find((entry) => entry.id === args.worldId) ?? null, readers);
     if (!previous) return wrong('worldId is not in the world register. Use world_list.');
     if (previous.payload.wikiId) return wrong(`The world entry already has the codex article ${previous.payload.wikiId}; extend that one with codex_append.`);
   } else {
     if (!isWorldType(args.type)) return plan;
-    const same = args.allowDuplicate ? null : findDuplicate(nodes, args.title, args.type);
+    const same = args.allowDuplicate ? null : withoutLostArticle(findDuplicate(nodes, args.title, args.type), readers);
     if (same?.payload.wikiId) return wrong(`"${same.payload.title}" already has the codex article ${same.payload.wikiId}; extend that one with codex_append, or pass allowDuplicate when this is really a different one.`);
     if (same) return wrong(`The world register already has "${same.payload.title}" (${same.payload.type}, ${same.visibility}). Pass worldId ${same.id} when the article is about it, or allowDuplicate when this is really a different one.`);
   }

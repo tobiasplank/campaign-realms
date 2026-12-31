@@ -15,7 +15,7 @@ import { CAMPAIGN_PROPERTY, campaignArg, InputError, only } from '../input';
 import { isObject, isUuid, type PlainObject } from '../../../src/lib/validate';
 import type { WorldNode } from '../../../src/lib/world';
 import type { VisibilityOf } from '../../../src/lib/world/links';
-import { applyWorld, KEY_PATTERN, loadWorldState, parseWorldItems, planWorld, WORLD_PROPERTIES, type WorldState } from './worldPlan';
+import { applyWorld, askedReaders, KEY_PATTERN, loadWorldState, parseWorldItems, planWorld, WORLD_PROPERTIES, type WorldState } from './worldPlan';
 import { JOURNAL_ARG_KEYS, JOURNAL_PROPERTIES, parseJournalArgs, writeJournalEntry } from './journal';
 import { parsePlanArgs, PLAN_ARG_KEYS, PLAN_PROPERTIES, writePlanEntry } from './planning';
 import { createQuestDraft, parseQuestArgs, QUEST_ARG_KEYS, QUEST_PROPERTIES } from './quests';
@@ -179,6 +179,7 @@ export function importTools({ session, budget }: ToolContext): Tool[] {
             state = plan.writes ? await loadWorldState(open) : now;
           } else budget.take(sections.reduce((sum, { items }) => sum + items.length, 0));
 
+          const readersNow = askedReaders(open, state.readers);
           for (const { section, items } of sections) {
             for (const [at, raw] of items.entries()) {
               const where = `${section}[${at}]`;
@@ -188,7 +189,7 @@ export function importTools({ session, budget }: ToolContext): Tool[] {
                 else if (section === 'planning') report.push(`${where}: planning entry ${(await writePlanEntry(open, parsePlanArgs(item), IMPORTED)).id}`);
                 else if (section === 'quests') report.push(`${where}: quest draft ${await createQuestDraft(open, state.nodes, parseQuestArgs(item), IMPORTED)}`);
                 else {
-                  const { id, worldId, node } = await writeCodexArticle(open, state, parseCodexArgs(item), IMPORTED);
+                  const { id, worldId, node } = await writeCodexArticle(open, { ...state, readers: await readersNow() }, parseCodexArgs(item), IMPORTED);
                   if (node) state = { ...state, nodes: [...state.nodes.filter((other) => other.id !== node.id), node] };
                   report.push(`${where}: codex article ${id}${worldId ? ` of the world entry ${worldId}` : ''}`);
                 }
