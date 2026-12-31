@@ -1,19 +1,4 @@
 /* Welcome of a new member (campaigns/[publicId]/welcome.astro, BringCharacter.tsx; redesign, stage 10) */
-.realm-welcome__heading {
-  color: var(--realm-ink);
-  font-family: var(--font-serif);
-  font-size: 1.5rem;
-  font-weight: 500;
-  line-height: 1.25;
-}
-
-.realm-welcome__note {
-  max-width: 42rem;
-  color: var(--realm-ink-soft);
-  font-size: var(--text-xs);
-  line-height: 1.55;
-}
-
 .realm-welcome__long {
   display: none;
 }
@@ -39,7 +24,7 @@
   gap: 0.25rem 1rem;
 }
 
-.realm-welcome__new > .realm-welcome__heading {
+.realm-welcome__new > h2 {
   grid-area: title;
 }
 
@@ -68,12 +53,6 @@
 .realm-welcome__text-link {
   margin-left: -0.5rem;
   padding-inline: 0.5rem;
-}
-
-.realm-welcome__later {
-  display: flex;
-  justify-content: center;
-  margin-top: 1rem;
 }
 
 .realm-welcome__guest {
