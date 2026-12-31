@@ -920,7 +920,8 @@ button.realm-pip:hover::before {
   position: fixed;
   z-index: 45;
   right: 1rem;
-  bottom: calc(1rem + var(--realm-bottom-inset));
+  /* Above the strip of what runs right now (campaign-head.css) */
+  bottom: calc(1rem + var(--realm-bottom-inset) + var(--realm-live-inset, 0px));
   display: grid;
   gap: 0.625rem;
   width: min(23rem, calc(100vw - 2rem));
@@ -976,7 +977,6 @@ button.realm-pip:hover::before {
   .realm-roll-card {
     right: 0.5rem;
     left: 0.5rem;
-    /* Above the strip of what runs right now (campaign-head.css) */
     bottom: calc(0.5rem + var(--realm-bottom-inset) + var(--realm-live-inset, 0px));
     width: auto;
   }
