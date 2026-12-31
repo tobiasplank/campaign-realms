@@ -54,6 +54,8 @@ import { texts as fightLines } from './de/fightLines';
 import { texts as complications } from './de/complications';
 import { texts as codex } from './de/codex';
 import { texts as world } from './de/world';
+import { texts as worldEdit } from './de/worldEdit';
+import { texts as worldPairs } from './de/worldPairs';
 import { texts as maps } from './de/maps';
 import { texts as mapDrawing } from './de/mapDrawing';
 import { texts as unnamed } from './de/unnamed';
@@ -128,6 +130,8 @@ export const de: TranslationDictionary = {
   ...complications,
   ...codex,
   ...world,
+  ...worldEdit,
+  ...worldPairs,
   ...maps,
   ...mapDrawing,
   ...mapFog,

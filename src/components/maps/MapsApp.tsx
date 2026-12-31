@@ -38,6 +38,7 @@ const DraftList = later(() => import('./draw/DraftList'));
 const WaysToMap = later(() => import('./draw/WaysToMap'));
 const AddMapDialog = later(() => import('./AddMapDialog'));
 const EditMapDialog = later(() => import('./EditMapDialog'));
+const ShownMapWatch = later(() => import('../presentation/ShownMapWatch'), { start: 'idle' });
 const MapAudienceDialog = later(() => import('./MapAudienceDialog'));
 
 export interface MapsAppProps {
@@ -55,6 +56,7 @@ export interface MapsAppProps {
   codex: boolean;
   quests: boolean;
   shops: boolean;
+  presentation: boolean;
 }
 
 /** A map as lists and the open map use it */
@@ -93,7 +95,12 @@ function inAddress(name: 'map' | 'draw'): string | null {
 export default function MapsApp(props: MapsAppProps) {
   return (
     <IdentityGate userId={props.userId} labels={getTranslations(props.lang).identity}>
-      {(identity) => <Maps {...props} identity={identity} />}
+      {(identity) => (
+        <>
+          <Maps {...props} identity={identity} />
+          {props.isDm && props.presentation && <ShownMapWatch lang={props.lang} campaignId={props.campaignId} identity={identity} />}
+        </>
+      )}
     </IdentityGate>
   );
 }

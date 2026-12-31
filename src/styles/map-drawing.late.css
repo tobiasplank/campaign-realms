@@ -244,6 +244,29 @@
   }
 }
 
+/* Phones: the head says that a drawing can only be looked at there; what runs and the notes stand below that */
+@media (max-width: 39.99rem) {
+  .realm-map-page:has(> .realm-map-body > .realm-draw) .realm-map-head {
+    background: linear-gradient(var(--realm-ground) 72%, transparent);
+  }
+
+  .realm-workspace:has(.realm-draw) [data-live]:has(.realm-live) {
+    top: 6.75rem;
+  }
+
+  .realm-workspace:has(.realm-draw) [data-live]:has(.realm-live)::before {
+    display: none;
+  }
+
+  .realm-draw .realm-map__notes {
+    top: 6.75rem;
+  }
+
+  .realm-workspace:has(.realm-live) .realm-draw .realm-map__notes {
+    top: 10.625rem;
+  }
+}
+
 /* "Done": what players will see, and what to look at once more (FinishPage.tsx) */
 .realm-draw-finish {
   isolation: isolate;

@@ -35,6 +35,6 @@ const editors = (loaded?.value.members ?? []).filter((member) => isCampaignDm(me
       <div slot="actions" class="realm-maps-head" data-head-actions />
     </ModuleHeader>
     {!loaded && <Unread players title={t('unread.players')} />}
-    <MapsApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} publicId={publicId} isDm={isDm} records={loaded?.value.records ?? []} editors={editors} codex={modules.codex} quests={modules.quests} shops={modules.shops} />
+    <MapsApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} publicId={publicId} isDm={isDm} records={loaded?.value.records ?? []} editors={editors} codex={modules.codex} quests={modules.quests} shops={modules.shops} presentation={modules.presentation} />
   </div>
 </CampaignAreaLayout>

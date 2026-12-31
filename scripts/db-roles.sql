@@ -3966,4 +3966,47 @@ begin
 end;
 $addresses$;
 
+-- Ties of organizations, persons and characters: what DM roles keep to themselves leaves no trace for others (src/lib/world/ties.ts)
+do $ties$
+declare
+  v_camp uuid;
+  v_party uuid := gen_random_uuid();
+  v_gm uuid := gen_random_uuid();
+  v_name text;
+  v_before text;
+begin
+  -- One key copy, for the campaign or for its DM roles
+  create function pg_temp.save_ties(p_camp uuid, p_id uuid, p_kind text, p_visibility text, p_revision integer) returns text language sql as $f$
+    select format('select public.save_campaign_content(%L, %L, %L, %L, 1, %s, decode(repeat(''00'', 12), ''hex''), decode(repeat(''00'', 1024), ''hex''), decode(repeat(''00'', 3500), ''hex''), %L)',
+      p_camp, p_id, p_kind, p_visibility, p_revision,
+      jsonb_build_array(jsonb_build_object('recipientKind', case p_visibility when 'party' then 'campaign' else 'campaign_gm' end, 'recipientId', p_camp, 'campaignKeyVersion', 1, 'wrappedKey', 'AAAA')))
+  $f$;
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+  select pg_temp.uid('dm'), 'Ties test', 1, c.campaign_key_check, 1, c.dm_key_check, c.dm_public_key_x25519, c.dm_public_key_mlkem
+    from public.campaigns c where c.campaign_key_version > 0 and c.owner_id in (select id from t_users) limit 1
+  returning id into strict v_camp;
+  insert into public.campaign_members (campaign_id, user_id, role) values
+    (v_camp, pg_temp.uid('dm'), 'dm'), (v_camp, pg_temp.uid('player'), 'player'), (v_camp, pg_temp.uid('guest'), 'guest')
+    on conflict do nothing;
+
+  perform pg_temp.expect('for selected members', left(pg_temp.try_as('dm', pg_temp.save_ties(v_camp, v_party, 'world_ties', 'selected', 1)), 5), '23514');
+  perform pg_temp.expect('a DM stores a row for all', pg_temp.try_as('dm', pg_temp.save_ties(v_camp, v_party, 'world_ties', 'party', 1)), 'ok');
+  select string_agg(l.event, ',' order by l.id) into v_before from public.campaign_logs l where l.campaign_id = v_camp;
+  perform pg_temp.expect('and one for DM roles', pg_temp.try_as('dm', pg_temp.save_ties(v_camp, v_gm, 'world_ties', 'gm', 1)), 'ok');
+  perform pg_temp.expect('the log says nothing of it', (select string_agg(l.event, ',' order by l.id) from public.campaign_logs l where l.campaign_id = v_camp), v_before);
+  foreach v_name in array array['player', 'guest'] loop
+    perform pg_temp.expect(v_name || ' reads the row for all', pg_temp.try_as(v_name, format('select 1 from public.campaign_content where id = %L', v_party)), 'ok');
+    perform pg_temp.expect(v_name || ' reads the other', pg_temp.try_as(v_name, format('select 1 from public.campaign_content where id = %L', v_gm)), 'nothing');
+    perform pg_temp.expect(v_name || ' reads its versions', pg_temp.try_as(v_name, format('select 1 from public.campaign_content_revisions where content_id = %L', v_gm)), 'nothing');
+    perform pg_temp.expect(v_name || ' reads its keys', pg_temp.try_as(v_name, format('select 1 from public.campaign_content_key_grants where content_id = %L', v_gm)), 'nothing');
+    perform pg_temp.expect(v_name || ' reads how much is stored', pg_temp.try_as(v_name, format('select 1 from public.storage_usage where subject_id = %L', v_camp)), 'nothing');
+    -- The answer is the same whether there is such a row or not
+    perform pg_temp.expect(v_name || ' takes its id', pg_temp.try_as(v_name, pg_temp.save_ties(v_camp, v_gm, 'world_ties', 'party', 1)), pg_temp.try_as(v_name, pg_temp.save_ties(v_camp, gen_random_uuid(), 'world_ties', 'party', 1)));
+    perform pg_temp.expect(v_name || ' writes the row for all', pg_temp.try_as(v_name, pg_temp.save_ties(v_camp, v_party, 'world_ties', 'party', 2)), '42501');
+    perform pg_temp.expect(v_name || ' deletes it', pg_temp.try_as(v_name, format('delete from public.campaign_content where id = %L', v_party)), 'nothing');
+  end loop;
+  delete from public.campaigns where id = v_camp;
+end;
+$ties$;
+
 rollback;

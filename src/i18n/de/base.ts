@@ -11,6 +11,8 @@ export const texts: typeof english = {
     linksHiding: "Wird noch verborgen: {names}. Bis das gespeichert ist, können Spieler es noch lesen.",
     whereabouts: "Aufenthaltsorte",
     linksExposed: "Für Spieler nicht ganz verborgen: {names} in „Welt“.",
+    linksExposedTies: "Für Spieler nicht ganz verborgen: die Zugehörigkeit von {names} in „Welt“.",
+    aCharacter: "einem Charakter",
     linksExposedShops: "Für Spieler nicht ganz verborgen: Ort oder Händler von {names} in „Läden“.",
     linksExposedBoards: "Für Spieler nicht ganz verborgen: Ort des Anschlagbretts {names} in „Quests“.",
     linksExposedQuests: "Für Spieler nicht ganz verborgen: Herkunft oder Beteiligte von {names} in „Quests“.",

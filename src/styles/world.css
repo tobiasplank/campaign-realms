@@ -16,10 +16,72 @@
   gap: 0 0.5rem;
 }
 
+/* Where everybody is, and beside it tree or folders */
+.realm-world-shape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.realm-world-shape > :last-child {
+  flex: none;
+  margin-left: auto;
+}
+
 @media (min-width: 40rem) {
-  .realm-world-tools {
+  .realm-world-tools,
+  .realm-world-bar > .realm-world-shape {
     margin-left: auto;
   }
+}
+
+@media (max-width: 39.99rem) {
+  .realm-world-bar {
+    row-gap: 1rem;
+  }
+
+  .realm-world-bar > .realm-world-shape {
+    width: 100%;
+  }
+}
+
+/* Both words get half of the room where the switch stands alone */
+.realm-world-lens.realm-world-lens {
+  display: flex;
+  flex-wrap: nowrap;
+}
+
+.realm-world-lens > * {
+  flex: 1 1 auto;
+}
+
+@media (max-width: 39.99rem) {
+  .realm-world-bar > .realm-world-lens {
+    width: 100%;
+  }
+}
+
+/* Below a name: where somebody belongs, each with its sign */
+.realm-entry-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  font-size: var(--text-2xs);
+  line-height: 1.4;
+  color: var(--realm-ink-soft);
+}
+
+.realm-entry-notes > span {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.realm-entry-notes svg {
+  flex: none;
+  margin-top: 0.05rem;
 }
 
 /* Wide enough: the folders stand beside the entry, which writes the title */
@@ -228,6 +290,11 @@
   width: 2.6rem;
   height: 2.25rem;
   mask: var(--realm-picture-edge);
+}
+
+.realm-world-pic > * {
+  border: 0;
+  border-radius: 0;
 }
 
 .realm-world-pic[data-sign] {

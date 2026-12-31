@@ -27,6 +27,7 @@ import { reconcileBoardPlaces, reconcilePlaces } from '../../../lib/quests/place
 import { reconcileFragmentAudiences } from '../../../lib/textFragments';
 import { hidingWatch } from '../../../lib/world/hidingWatch';
 import { reconcileWorldLinks } from '../../../lib/world/reconcileLinks';
+import { reconcileWorldTies } from '../../../lib/world/reconcileTies';
 import { reconcileWhereabouts } from '../../../lib/world/reconcileWhereabouts';
 import type { CampaignKeys } from '../../../lib/campaign/keys';
 import type { Identity } from '../../../lib/crypto/identity';
@@ -54,7 +55,7 @@ const PEOPLE_TABLES = ['campaign_party_members', 'characters', 'campaign_npcs', 
 /** Names in the message; more would fill the screen */
 const NAMES_MAX = 3;
 
-type Where = 'linksExposed' | 'linksExposedShops' | 'linksExposedBoards' | 'linksExposedQuests' | 'linksExposedWhereabouts';
+type Where = 'linksExposed' | 'linksExposedTies' | 'linksExposedShops' | 'linksExposedBoards' | 'linksExposedQuests' | 'linksExposedWhereabouts';
 
 function listed(titles: readonly string[]): string {
   const locale = pageLocale();
@@ -170,6 +171,15 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
         ['wiki audiences', modules.codex, () => reconcileWikiAudiences(campaignId, keys, identity)],
         // After the articles, whose readers decide where a link to them stands
         ['world links', true, () => hide('linksExposed', async (onHiding) => (await reconcileWorldLinks(campaignId, keys, identity, onHiding)).failed)],
+        [
+          'world ties',
+          true,
+          () => {
+            // Characters have no title here
+            const named = (names: readonly string[]) => names.map((name) => name || getTranslations(pageLocale()).ui.aCharacter);
+            return hide('linksExposedTies', async (onHiding) => named((await reconcileWorldTies(campaignId, keys, identity, (names) => onHiding(named(names)))).failed));
+          },
+        ],
         // Also while the shops are off: their rows can still be read
         ['shop links', true, () => hide('linksExposedShops', async (onHiding) => (await reconcileShopLinks(campaignId, keys, identity, onHiding)).failed)],
         ['places of boards', true, () => hide('linksExposedBoards', async (onHiding) => (await reconcileBoardPlaces(campaignId, keys, identity, onHiding)).failed)],

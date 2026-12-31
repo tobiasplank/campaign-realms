@@ -1,12 +1,15 @@
 /**
  * The picture of a register entry (plan documentation/20261224_plan_world_tree.md,
- * phase 2): that of its article or its own, otherwise the symbol of its type.
+ * phase 2): that of its article or its own, otherwise the symbol of its type;
+ * a character has its portrait.
  */
+import PortraitImage from '../character/PortraitImage';
 import EntryPicture from '../codex/EntryPicture';
 import { useWikiImage } from '../codex/useWikiImage';
-import { matchesKind, worldIcon, type WorldNode } from '../../lib/world';
+import { matchesKind, signOf, type WorldNode } from '../../lib/world';
 import { shownPicture } from '../../lib/world/shown';
 import type { WikiPayload } from '../../lib/wiki/entry';
+import '../../styles/world.css';
 
 /** Articles the reader can open, by id */
 export type Articles = ReadonlyMap<string, WikiPayload>;
@@ -20,5 +23,6 @@ export const useWorldPicture = (node: WorldNode, articles: Articles): string | n
 
 /** The small picture in lists */
 export default function WorldPicture({ node, articles, large = false }: { node: WorldNode; articles: Articles; large?: boolean }) {
-  return <EntryPicture image={shownPicture(node, articleOf(node, articles))} sign={worldIcon(node.payload.type)} group={matchesKind(node.payload.type, 'group')} large={large} />;
+  if (node.character) return <span className={`realm-world-pic ${large ? 'realm-world-pic--large' : ''}`}><PortraitImage portrait={node.character.portrait} art={node.character.art} alt="" className="h-full w-full" /></span>;
+  return <EntryPicture image={shownPicture(node, articleOf(node, articles))} sign={signOf(node)} group={matchesKind(node.payload.type, 'group')} large={large} />;
 }

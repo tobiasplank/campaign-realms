@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildWorldGraph, descendantIds, matchesKind, planWikiImport, parseWorldRef, searchWorld, typesOf, worldPath, worldRef, worldTree, type WorldNode } from '..';
+import { buildWorldGraph, descendantIds, matchesKind, parseWorldRef, searchWorld, typesOf, worldPath, worldRef, worldTree, type WorldNode } from '..';
 import { parseWorldNode, type WorldType } from '../node';
 import { parseJournalEntry } from '../../journal/entry';
 
@@ -98,34 +98,5 @@ describe('journal places', () => {
     expect(parseJournalEntry(base)?.placeId).toBeUndefined();
     expect(parseJournalEntry({ ...base, placeId: id(3) })?.placeId).toBe(id(3));
     expect(parseJournalEntry({ ...base, placeId: 'x' })).toBeNull();
-  });
-});
-
-describe('codex import', () => {
-  const wiki = (n: number, title: string, type: string, links: { locatedIn?: number; partOf?: number } = {}, visibility: 'party' | 'gm' | 'selected' = 'party') => ({
-    id: id(n),
-    visibility,
-    payload: { title, type, summary: `${title} text`, links: { locatedIn: links.locatedIn ? id(links.locatedIn) : undefined, partOf: links.partOf ? { id: id(links.partOf) } : undefined } },
-  });
-  let counter = 500;
-  const plan = buildWorldGraph([node(3, 'Thornwick', 'city')], 'en');
-  const result = planWikiImport(
-    'c',
-    [wiki(103, 'Thornwick', 'city'), wiki(201, 'Old Mill', 'building', { locatedIn: 103 }), wiki(202, 'Guild', 'organization'), wiki(203, 'Guild Hall Crew', 'military', { partOf: 202 }, 'selected'), wiki(204, 'A sword', 'item'), wiki(205, 'Mara', 'person', { locatedIn: 201 })],
-    plan,
-    () => id(counter++),
-  );
-
-  it('skips linked articles and other types', () => {
-    expect(result.map((input) => input.title)).toEqual(['Old Mill', 'Guild', 'Guild Hall Crew', 'Mara']);
-  });
-
-  it('maps parents to existing and new nodes', () => {
-    const byTitle = new Map(result.map((input) => [input.title, input]));
-    expect(byTitle.get('Old Mill')?.parentId).toBe(id(3));
-    expect(byTitle.get('Guild Hall Crew')?.parentId).toBe(byTitle.get('Guild')?.id);
-    expect(byTitle.get('Mara')?.parentId).toBe(byTitle.get('Old Mill')?.id);
-    expect(byTitle.get('Guild Hall Crew')?.visibility).toBe('gm');
-    expect(byTitle.get('Old Mill')?.wikiId).toBe(id(201));
   });
 });

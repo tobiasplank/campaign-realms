@@ -1,68 +1,18 @@
 /**
  * DM-only links of world persons to an NPC sheet and a stat block
- * (questions 7 and 17): loading and the two pickers of the node form in the
- * world register. The "Into the fight" link stands in fightLinks.ts.
+ * (questions 7 and 17): the two pickers of the node form in the world register
+ * and the lines of the entry. usePersonLinks.ts loads them. The "Into the fight" link stands in fightLinks.ts.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
 import Icon from '../base/Icon';
-import { reportFailure } from '../base/Later';
 import SelectField from '../base/SelectField';
 import type { TranslationDictionary } from '../../i18n/en';
-import type { Identity } from '../../lib/crypto/identity';
-import type { CampaignKeys } from '../../lib/campaign/keys';
 import { formatMessage } from '../../lib/ui/format';
-import type { SourceOption } from '../../lib/encounters/sources';
-import { loadWorldSecrets, type OpenWorldSecret } from '../../lib/world';
 import type { StatBlockLink, WorldSecretPayload } from '../../lib/world/secret';
+import type { PersonLinkData } from './usePersonLinks';
 import '../../styles/campaign.css';
 import '../../styles/world.css';
 
 type Labels = TranslationDictionary['world']['combat'];
-
-export interface PersonLinkData {
-  secrets: Map<string, OpenWorldSecret>;
-  npcs: SourceOption[];
-  statBlocks: SourceOption[];
-  /** Name of an NPC or stat block, by `<source>:<ref>` */
-  nameOf: (source: string, ref: string) => string | null;
-  reload: () => Promise<void>;
-}
-
-/** DM roles only; `enabled` false skips loading */
-export function usePersonLinks(campaignId: string, keys: CampaignKeys | null, identity: Identity, locale: string, enabled: boolean): PersonLinkData | null {
-  const [secrets, setSecrets] = useState<Map<string, OpenWorldSecret> | null>(null);
-  const [sources, setSources] = useState<{ npcs: SourceOption[]; statBlocks: SourceOption[] } | null>(null);
-
-  const reload = useCallback(async () => {
-    if (!keys) return;
-    setSecrets(await loadWorldSecrets(campaignId, keys, identity));
-  }, [campaignId, keys, identity]);
-
-  useEffect(() => {
-    if (!enabled || !keys) return;
-    let active = true;
-    // Only DM roles read the sources, so players never load the encounters' files (fix plan S8)
-    const loadSources = async () => (await import('../../lib/encounters/sources')).loadEncounterSources(campaignId, keys, identity, [], locale);
-    void Promise.all([loadWorldSecrets(campaignId, keys, identity), loadSources()])
-      .then(([loaded, options]) => {
-        if (!active) return;
-        setSecrets(loaded);
-        const byName = (a: SourceOption, b: SourceOption) => a.name.localeCompare(b.name, locale);
-        setSources({ npcs: [...options.npcs].sort(byName), statBlocks: [...options.creatures.sort(byName), ...options.srd.sort(byName)] });
-      })
-      .catch((err: unknown) => {
-        console.error('[world] Loading person links failed:', err);
-        if (active) reportFailure(err, false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [enabled, campaignId, keys, identity, locale]);
-
-  const names = useMemo(() => new Map([...(sources?.npcs ?? []), ...(sources?.statBlocks ?? [])].map((option) => [`${option.source}:${option.ref}`, option.name])), [sources]);
-  if (!enabled || !secrets || !sources) return null;
-  return { secrets, npcs: sources.npcs, statBlocks: sources.statBlocks, nameOf: (source, ref) => names.get(`${source}:${ref}`) ?? null, reload };
-}
 
 /** Pickers of the node form */
 export function PersonLinkFields(props: {
@@ -104,7 +54,7 @@ export function PersonLinkFields(props: {
 }
 
 /** What the person is linked to, for the details view */
-export function PersonLinkSummary({ labels, data, secret }: { labels: Labels; data: PersonLinkData; secret: OpenWorldSecret | undefined }) {
+export function PersonLinkSummary({ labels, data, secret }: { labels: Labels; data: PersonLinkData; secret: { payload: Pick<WorldSecretPayload, 'npcId' | 'statBlock'> } | undefined }) {
   if (!secret) return null;
   const { npcId, statBlock } = secret.payload;
   return (

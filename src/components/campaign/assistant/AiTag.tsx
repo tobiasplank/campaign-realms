@@ -26,7 +26,8 @@ interface AiTagProps {
 export function AiStageTag({ labels, marked }: { labels: TranslationDictionary['aiMark']; marked: AiMarked['ai'] }) {
   if (!marked) return null;
   return (
-    <Tag title={labels.tagHints[marked]}>
+    // On a picture it would take over the shadow of the title, and the ground of the button beside it would lie on its end
+    <Tag title={labels.tagHints[marked]} className="relative z-10 text-shadow-none">
       <span aria-hidden="true">{labels.tags[marked]}</span>
       <span className="sr-only">{labels.tagHints[marked]}</span>
     </Tag>

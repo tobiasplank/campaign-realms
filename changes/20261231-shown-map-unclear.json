@@ -1,0 +1,4 @@
+{
+  "parts": { "presentation": "patch" },
+  "summary": "The Dungeon Master is no longer told that a presented map must go while the view of its fog is only being replaced"
+}

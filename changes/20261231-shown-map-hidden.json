@@ -1,0 +1,4 @@
+{
+  "parts": { "presentation": "patch", "maps": "patch", "world": "patch" },
+  "summary": "The Dungeon Master is told on the pages of maps and world when something just hidden still shows on the presented map, with a button that updates it"
+}

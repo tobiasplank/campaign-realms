@@ -13,7 +13,7 @@ export interface Box {
 /** Something the toasts should not cover, and how bad it is when nothing else is left */
 export interface Taken extends Box {
   weight: number;
-  /** Something just come up to be read (the card with a roll): above it is better than over it, however far up */
+  /** A bar at the edge of the page, or something just come up to be read (the card with a roll): above it is better than over it, however far up */
   clear?: true;
 }
 
@@ -32,12 +32,24 @@ const WIDTH_MIN = 200;
 const STEP = 8;
 /** How far up a message may stand on a page */
 const PAGE_PART = 0.45;
+/** A bar takes no more of the height than this */
+const BAR_PART = 0.4;
+
+/** Lines a message may take beside its buttons */
+const LINES_MAX = 3;
+/** Narrower than this (rem) a column of text beside a button reads badly */
+const COLUMN_MIN = 11;
+/** Whether the buttons of a message go below its text: `lines` it takes beside them, in a column of `rem` */
+export const stacks = (lines: number, rem: number): boolean => lines > LINES_MAX || (lines > 1 && rem < COLUMN_MIN);
 
 function overlap(a: Box, b: Box): number {
   const width = Math.min(a.right, b.right + GAP) - Math.max(a.left, b.left - GAP);
   const height = Math.min(a.bottom, b.bottom + GAP) - Math.max(a.top, b.top - GAP);
   return width > 0 && height > 0 ? width * height : 0;
 }
+
+/** Whether something that stays while the page scrolls is a bar (the phone's menu, "Save", the cart, what runs) and no panel beside the page */
+export const isBar = (box: Box, area: Box): boolean => box.bottom - box.top <= (area.bottom - area.top) * BAR_PART;
 
 /** How much of `taken` a box covers, by weight */
 export const covered = (box: Box, taken: readonly Taken[]): number => taken.reduce((sum, other) => sum + overlap(box, other) * other.weight, 0);

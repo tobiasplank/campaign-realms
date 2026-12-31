@@ -1,0 +1,4 @@
+{
+  "parts": { "assistant": "minor", "world": "patch" },
+  "summary": "The assistant shows places, organizations and persons as two trees, saves many of them with their memberships, ranks and articles at once, and gives every article about one its entry in the world"
+}

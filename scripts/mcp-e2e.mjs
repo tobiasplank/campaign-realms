@@ -24,8 +24,8 @@ if (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(REALM_URL).hostname)) 
   console.error('[mcp-e2e] REALM_URL must point at a server on this device.');
   process.exit(2);
 }
-/** Where the local stack keeps the mails it would send */
-const INBOX = 'http://127.0.0.1:54324';
+/** Where the local stack keeps the mails it would send; a stack beside the first one has another port */
+const INBOX = process.env.E2E_INBOX_URL ?? 'http://127.0.0.1:54324';
 const need = (name) => {
   const value = process.env[name];
   if (!value) {
@@ -164,8 +164,18 @@ async function runDm(client) {
   if (!status.text.startsWith('The assistant is active')) throw new Error('the assistant is not ready in this campaign (switched off or a member has not agreed)');
 
   await step(client, 'dm', 'world_list', c);
-  const place = idOf(await step(client, 'dm', 'world_create', { ...c, title: `E2E Market ${STAMP}`, type: 'building', summary: 'Test place of the MCP run.' }));
-  const person = idOf(await step(client, 'dm', 'world_create', { ...c, title: `E2E Merchant ${STAMP}`, type: 'person', parentId: place, ai: 'assisted' }));
+  const place = idOf(await step(client, 'dm', 'world_save', { ...c, entries: [{ title: `E2E Market ${STAMP}`, type: 'building', summary: 'Test place of the MCP run.' }] }));
+  const people = await step(client, 'dm', 'world_save', {
+    ...c,
+    entries: [
+      { title: `E2E Merchant ${STAMP}`, type: 'person', places: [place], memberOf: [{ id: 'guild', rank: 'Member' }], ai: 'assisted' },
+      { key: 'guild', title: `E2E Guild ${STAMP}`, type: 'organization', places: [place], seat: place, ranks: ['Head', 'Member'], article: 'Traders of the market.' },
+    ],
+  });
+  const person = people.text.match(new RegExp(`(${UUID.source}) "E2E Merchant`, 'i'))?.[1] ?? null;
+  const tree = await step(client, 'dm', 'world_list', { ...c, view: 'organizational' });
+  expectText('dm', 'world_list', tree, `"E2E Merchant ${STAMP}" (person, gm, rank "Member")`);
+  await step(client, 'dm', 'world_list', { ...c, branch: place });
 
   await step(client, 'dm', 'journal_list', c);
   const entry = idOf(await step(client, 'dm', 'journal_write', { ...c, scope: 'party', title: `E2E Entry ${STAMP}`, text: `We reached @[world:${place}].`, placeId: place }));
@@ -231,7 +241,7 @@ async function runDm(client) {
   await step(client, 'dm', 'shop_list', { ...c, details: true });
 
   await step(client, 'dm', 'npc_list', c);
-  const captain = { ...c, name: `E2E Captain ${STAMP}`, role: 'Captain of the guard', story: { personality: 'Counts every coin twice.' }, statBlock: 'Bandit Captain' };
+  const captain = { ...c, name: `E2E Captain ${STAMP}`, role: 'Captain of the guard', story: { personality: 'Counts every coin twice.' }, statBlock: 'srd:bandit-captain' };
   const npc = idOf(await step(client, 'dm', 'npc_create', captain));
   const again = await step(client, 'dm', 'npc_create', captain);
   expectText('dm', 'npc_create', again, npc ?? 'none');
@@ -250,8 +260,8 @@ async function runDm(client) {
   const roster = await step(client, 'dm', 'campaign_roster', c);
   const fighter = roster.text.match(/@\[character:([0-9a-f-]{36})\]/)?.[1];
   if (fighter) await step(client, 'dm', 'encounter_prepare', { ...c, name: `E2E Duel ${STAMP}`, opponents: [{ monster: 'Wolf' }], participants: [{ kind: 'character', who: fighter }] });
-  await step(client, 'dm', 'calendar_get', c);
-  const moved = await step(client, 'dm', 'calendar_advance', { ...c, days: 1 });
+  const calendar = await step(client, 'dm', 'calendar_get', c);
+  const moved = await step(client, 'dm', 'calendar_advance', { ...c, days: 1 }, /no in-game calendar/.test(calendar.text) ? 'refused' : 'ok');
   if (!moved.isError) await step(client, 'dm', 'calendar_advance', { ...c, days: -1 });
   await step(client, 'dm', 'chat_read', c);
   await step(client, 'dm', 'log_read', c);
@@ -293,7 +303,7 @@ async function runPlayer(client) {
   await step(client, 'player', 'npc_list', c);
   // DM tools: refused for players
   for (const [tool, args] of [
-    ['world_create', { ...c, title: 'E2E nope', type: 'building' }],
+    ['world_save', { ...c, entries: [{ title: 'E2E nope', type: 'building' }] }],
     ['plan_list', c],
     ['quest_list', c],
     ['codex_list', c],

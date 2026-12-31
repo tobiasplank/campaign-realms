@@ -181,7 +181,7 @@ export const texts: typeof english = {
       incoming: "Wie andere dazu stehen",
       mentions: "Erwähnt in",
       noText: "Noch nichts geschrieben.",
-      notFoundTitle: "Nicht zu finden",
+      worldLeft: "Der Artikel ist gelöscht, sein Eintrag unter „Orte und Personen“ noch nicht. Lösche ihn dort.", morePlaces: "und {count} weitere", notFoundTitle: "Nicht zu finden",
       notFound: "Diesen Eintrag gibt es nicht oder er wurde nicht mit dir geteilt.",
       updated: "geändert am {date}",
     },

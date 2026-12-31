@@ -85,6 +85,19 @@ html:has(> .realm-workspace) {
 @media (max-width: 68.74rem) {
   .realm-workspace {
     --realm-foot-fade: 2rem;
+    /* Room for messages that stay (toastHost.ts) */
+    --realm-toast-end: var(--realm-toast-room, 0px);
+  }
+
+  /* The main action of an area keeps its place: the room lies above it */
+  [data-area-scroll]:has(> .realm-module-new) {
+    --realm-toast-end: 0px;
+  }
+
+  [data-area-scroll]:has(> .realm-module-new) > [data-area-width]::after {
+    content: "";
+    display: block;
+    height: var(--realm-toast-room, 0px);
   }
 }
 
@@ -102,7 +115,7 @@ html:has(> .realm-workspace) {
   bottom: 0;
   display: block;
   flex-shrink: 0;
-  height: calc(max(var(--realm-foot-fade), var(--realm-live-inset, 0px)) + var(--realm-end-room));
+  height: calc(max(var(--realm-foot-fade), var(--realm-live-inset, 0px)) + var(--realm-end-room) + var(--realm-toast-end, 0px));
   background: linear-gradient(transparent, var(--realm-ground)) bottom / 100% var(--realm-foot-fade) no-repeat;
   pointer-events: none;
 }

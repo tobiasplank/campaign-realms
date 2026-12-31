@@ -92,6 +92,8 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'quest_settings',
   /** DM-only links of a world person to an NPC sheet and a stat block (questions 7 and 17) */
   'world_secret',
+  /** Places, ranks and memberships of organizations, persons and characters: one row for all members, one for DM roles */
+  'world_ties',
   /** A language of the campaign's world, a character option (plan M7) */
   'language',
   /** What every member may read about an ended fight; id = the encounter's id (plan session one feedback, S1b) */

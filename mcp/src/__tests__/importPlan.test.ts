@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { hiddenLinkProblems, resolveKeys, worldOrder } from '../tools/importPlan';
-import { HIDDEN_LINK_TEXT } from '../tools/world';
+import { articleProblems, resolveKeys } from '../tools/importPlan';
+import { parseCodexArgs } from '../tools/codex';
+import { HIDDEN_LINK_TEXT, parseWorldItems, planWorld } from '../tools/worldPlan';
 import type { WorldNode } from '../../../src/lib/world';
 
 const MILL = '01a27ba8-2671-7c3b-a5cf-6b4bcb4ff664';
@@ -20,17 +21,6 @@ describe('import plan (plan MCP server, focus import)', () => {
   it('reports references that are neither keys nor ids', () => {
     expect(resolveKeys({ text: '@[world:tower]', originId: 'hanna' }, new Map()).unknown).toEqual(['tower', 'hanna']);
   });
-
-  it('orders parents before children and finds cycles', () => {
-    const order = worldOrder([
-      { key: 'tavern', parent: 'village' },
-      { key: 'village', parent: 'duchy' },
-      { key: 'duchy', parent: null },
-      { key: 'smith', parent: OLD },
-    ]);
-    expect(order).toEqual([2, 1, 0, 3]);
-    expect(worldOrder([{ key: 'a', parent: 'b' }, { key: 'b', parent: 'a' }])).toBeNull();
-  });
 });
 
 describe('links players must not see, before anything is written', () => {
@@ -42,10 +32,14 @@ describe('links players must not see, before anything is written', () => {
     stored: { parentId: row ? null : (links.parentId ?? null), wikiId: null },
     ...(row ? { links: row } : {}),
   });
-  const world = (items: Record<string, unknown>[]) => items.map(({ key, ...raw }) => ({ key: String(key), raw: { type: 'city', ...raw } }));
   const article = (worldId: string, visibility?: string) => ({ title: 'x', type: 'lore', text: 'x', worldId, ...(visibility ? { visibility } : {}) });
   const problems = (items: Record<string, unknown>[], codex: Record<string, unknown>[] = [], nodes: WorldNode[] = []) =>
-    hiddenLinkProblems(world(items), items.map((_item, at) => at), codex, nodes, (id) => nodes.find((node) => node.id === id)?.visibility);
+    {
+      const at = (index: number) => `world[${index}]`;
+      const wrong: string[] = [];
+      const plan = planWorld(parseWorldItems(items.map((item) => ({ type: 'city', ...item })), wrong, at), { nodes, characters: [], readers: (id) => nodes.find((node) => node.id === id)?.visibility }, true, 'assisted', at);
+      return [...wrong, ...plan.problems, ...articleProblems(codex.map((raw) => parseCodexArgs(resolveKeys(raw, plan.ids).item)), plan.nodes, plan.readers)];
+    };
 
   it('refuses a party node in a gm node of the plan or the register', () => {
     expect(problems([{ key: 'lair', title: 'Lair' }, { key: 'mill', title: 'Mill', parentId: 'lair', visibility: 'party' }])).toEqual([`world[1]: ${HIDDEN_LINK_TEXT}`]);
