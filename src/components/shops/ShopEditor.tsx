@@ -39,12 +39,13 @@ import type { IconName } from '../base/Icon';
 import type { WorldGraph } from '../../lib/world';
 import { formatMessage } from '../../lib/ui/format';
 import { scrollBehavior } from '../../lib/ui/motion';
+import { putBack } from '../../lib/ui/putBack';
 import { showToast, showUndoToast } from '../../lib/ui/toast';
 import ItemPicture from './ItemPicture';
 import ShopHead from './ShopHead';
 import SignWords from './SignWords';
 import { priceLabel, stageLabel, type ShopContext } from './context';
-import { adjustmentName, adjustmentRows, newAdjustmentRow, newStockRow, putBack, stockRows, storedAdjustments, storedStock, toCopper, toGp, type AdjustmentRow, type StockRow } from './editorRows';
+import { adjustmentName, adjustmentRows, newAdjustmentRow, newStockRow, stockRows, storedAdjustments, storedStock, toCopper, toGp, type AdjustmentRow, type StockRow } from './editorRows';
 import '../../styles/campaign.css';
 import '../../styles/shops.css';
 
