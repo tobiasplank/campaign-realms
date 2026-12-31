@@ -1,0 +1,4 @@
+{
+  "parts": { "world": "minor", "journal": "patch", "quests": "patch", "planning": "patch", "design-system": "patch" },
+  "summary": "Give the calendar its new look, choose a day before the date moves, take leaps back, and ask before leaving a form also when only buttons changed it"
+}

@@ -4,15 +4,14 @@
  * veiled passages show as veils. Everything else stays as DM roles set it.
  */
 import { useState } from 'react';
-import Alert from '../base/Alert';
-import Button from '../base/Button';
+import FormPage from '../base/FormPage';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
-import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
+import { holdsVeils } from '../../lib/wiki/doc';
 import { WIKI_LIMITS } from '../../lib/wiki/entry';
 import type { WikiGraph } from '../../lib/wiki/graph';
 import { replaceOthers, saveWikiTextForm, WikiChangedError, wikiTry } from '../../lib/wiki/saving';
@@ -20,6 +19,7 @@ import type { OpenWikiItem } from '../../lib/wiki/store';
 import ChangedNotice from './ChangedNotice';
 import WikiTextEditor from './WikiTextEditor';
 import type { CodexLabels, CodexRoute } from './shared';
+import { useEditorLeave, type EditorGuard } from './useEditorLeave';
 
 interface CodexTextEditProps {
   t: CodexLabels;
@@ -30,10 +30,13 @@ interface CodexTextEditProps {
   identity: Identity;
   item: OpenWikiItem;
   navigate: (route: CodexRoute, replace?: boolean) => void;
+  /** Back to where the editor was opened from */
+  onLeave: () => void;
+  guard: EditorGuard;
   onSaved: () => Promise<void>;
 }
 
-export default function CodexTextEdit({ t, dictionary, graph, campaignId, keys, identity, item, navigate, onSaved }: CodexTextEditProps) {
+export default function CodexTextEdit({ t, dictionary, graph, campaignId, keys, identity, item, navigate, onLeave, guard, onSaved }: CodexTextEditProps) {
   const e = t.editor;
   const [summary, setSummary] = useState(item.stored.summary ?? '');
   const [doc, setDoc] = useState(item.stored.doc);
@@ -41,7 +44,7 @@ export default function CodexTextEdit({ t, dictionary, graph, campaignId, keys, 
   const [error, setError] = useState<string | null>(null);
   const [tries] = useState(() => wikiTry(item.id, item));
   const [changed, setChanged] = useState<WikiChangedError | null>(null);
-  const back = () => navigate({ page: 'entry', code: item.code });
+  const unsaved = useEditorLeave(guard, onLeave, dictionary.ui.close);
   const hasSecrets = item.fragments.length > 0;
 
   const save = async (replace = false) => {
@@ -53,7 +56,7 @@ export default function CodexTextEdit({ t, dictionary, graph, campaignId, keys, 
       await saveWikiTextForm(tries, campaignId, { summary, doc }, item, keys, identity);
       showToast(t.editors.saved);
       await onSaved();
-      back();
+      navigate({ page: 'entry', code: item.code }, true);
     } catch (err) {
       if (err instanceof WikiChangedError) {
         setChanged(err);
@@ -67,33 +70,35 @@ export default function CodexTextEdit({ t, dictionary, graph, campaignId, keys, 
   };
 
   return (
-    <div className="space-y-6">
-      <h2 className="font-serif text-2xl font-bold text-heading">{formatMessage(t.editors.heading, { title: item.payload.title })}</h2>
-      {hasSecrets && <Alert tone="info">{t.editors.secretsHint}</Alert>}
-      <TextField label={e.summary} value={summary} onChange={setSummary} rows={2} maxLength={WIKI_LIMITS.summary} hint={e.summaryHint} />
-      <section className="space-y-2">
-        <h3 className="font-serif text-lg font-semibold text-heading">{e.text}</h3>
-        <WikiTextEditor
-        initial={item.stored.doc}
-        onChange={setDoc}
-        entries={graph.items.filter((other) => other.id !== item.id)}
-        labels={t.toolbar}
-        tableLabels={dictionary.ui.tables}
-        clearLabel={dictionary.ui.clearSearch}
-        placeholder={e.placeholder}
-        veilLabel={t.secrets.veilLabel}
-        />
-      </section>
-      {error && <Alert tone="danger">{error}</Alert>}
-      {changed && <ChangedNotice t={t} latest={changed.latest} replaceable={changed.replaceable} busy={busy} onReplace={() => void save(true)} />}
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="ghost" onClick={back} disabled={busy}>
-          {e.cancel}
-        </Button>
-        <Button variant="primary" icon="save" onClick={() => void save()} busy={busy}>
-          {e.save}
-        </Button>
-      </div>
+    <div {...unsaved.watch}>
+      <FormPage
+        title={t.editors.editText}
+        about={item.payload.title}
+        cancel={e.cancel}
+        save={changed?.replaceable ? t.changed.replace : e.save}
+        busy={busy}
+        error={error}
+        onCancel={unsaved.leave}
+        onSubmit={() => void save(changed?.replaceable)}
+      >
+        {changed && <ChangedNotice t={t} latest={changed.latest} replaceable={changed.replaceable} />}
+        <TextField label={e.summary} value={summary} onChange={setSummary} rows={2} maxLength={WIKI_LIMITS.summary} />
+        <div className="space-y-1.5">
+          <p className="realm-field-label">{e.text}</p>
+          <WikiTextEditor
+            initial={item.stored.doc}
+            onChange={setDoc}
+            entries={graph.items.filter((other) => other.id !== item.id)}
+            labels={t.toolbar}
+            tableLabels={dictionary.ui.tables}
+            clearLabel={dictionary.ui.clearSearch}
+            placeholder={e.placeholder}
+            veilLabel={t.secrets.veilLabel}
+          />
+          {(hasSecrets || holdsVeils(item.stored.doc)) && <p className="text-2xs text-fg-secondary">{hasSecrets ? t.editors.secretsHint : t.editors.veilsHint}</p>}
+        </div>
+      </FormPage>
+      {unsaved.question}
     </div>
   );
 }

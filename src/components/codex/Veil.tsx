@@ -7,22 +7,25 @@ import { useEffect, useRef, useState } from 'react';
 import { veilVariant } from '../../lib/wiki/doc';
 import Bubble from '../base/Bubble';
 
-/** Placeholder of a passage the reader can't open: the veil. It flows only while on screen. */
+/** Placeholder of a passage the reader can't open: a stroke of ink over the words */
 export default function Veil({
   size,
   block,
   label,
   seed,
   hint,
+  noted = false,
   fill = false,
 }: {
   size: number;
   block: boolean;
   label: string;
-  /** Id of the hidden passage or image; picks the palette */
+  /** Id of the hidden passage or image; picks the form of the stroke */
   seed?: string;
   /** Text the DM wrote on the veil (tip or riddle); empty veils show none */
   hint?: string;
+  /** The text stands in a line below, so the veil itself stays plain */
+  noted?: boolean;
   /** Fills its box (gallery previews) */
   fill?: boolean;
 }) {
@@ -32,15 +35,7 @@ export default function Veil({
     ref.current = node;
   };
   const markRef = useRef<HTMLSpanElement>(null);
-  const [active, setActive] = useState(false);
   const [bubble, setBubble] = useState<DOMRect | null>(null);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(([entry]) => setActive(entry.isIntersecting));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
   // The bubble belongs to one place on screen; scrolling hides it
   useEffect(() => {
     if (!bubble) return;
@@ -53,24 +48,24 @@ export default function Veil({
     const mark = markRef.current;
     if (mark && ref.current && mark.scrollWidth > mark.clientWidth + 1) setBubble(ref.current.getBoundingClientRect());
   };
+  const shown = noted ? undefined : hint;
   const Tag = block ? 'div' : 'span';
   const shape = fill ? 'realm-veil--fill' : block ? `realm-veil--block realm-veil--size-${size}` : `realm-veil--inline realm-veil--size-${size}`;
-  const cut = Boolean(hint) && !block && !fill;
+  const cut = Boolean(shown) && !block && !fill;
   return (
     <Tag
       ref={setRef}
-      className={`realm-veil realm-veil--v${veilVariant(seed)} ${shape} ${hint ? 'realm-veil--text' : 'realm-veil--empty'}`}
-      data-active={active ? 'true' : 'false'}
+      className={`realm-veil realm-veil--v${veilVariant(seed)} ${shape} ${shown ? 'realm-veil--text' : 'realm-veil--empty'}`}
       role="img"
-      aria-label={hint ? `${label}: ${hint}` : label}
+      aria-label={shown ? `${label}: ${shown}` : label}
       {...(cut ? { tabIndex: 0, onMouseEnter: show, onMouseLeave: () => setBubble(null), onFocus: show, onBlur: () => setBubble(null) } : {})}
     >
-      {hint && (
+      {shown && (
         <span ref={markRef} className="realm-veil__mark" aria-hidden="true">
-          {hint}
+          {shown}
         </span>
       )}
-      {bubble && hint && <Bubble anchor={bubble}>{hint}</Bubble>}
+      {bubble && shown && <Bubble anchor={bubble}>{shown}</Bubble>}
     </Tag>
   );
 }

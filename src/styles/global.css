@@ -301,28 +301,14 @@
     --realm-coin-platinum: #e3eaee;
     --realm-coin-neutral: var(--realm-text-secondary);
 
-    /* Wiki veil ("magic lava lamp", phase P4): placeholder of a secret
-       passage or image. Tight, slowly flowing spots of color, optionally with a text the DM
-       wrote (a tip or a riddle);
-       each veil picks one of six palettes from its id, so neighbouring
-       veils differ. Secret passages the reader can open get a tinted
-       background and a dashed underline. */
-    /* The spots are built from the theme palette (each role keeps a hue of
-       its own so veils stay colorful) and sink into the page color: deep and
-       calm in dark mode, soft and bright in light mode, in every theme. */
-    --realm-veil-sky: color-mix(in oklab, color-mix(in oklab, var(--realm-forest-light) 45%, #5f9fd6), var(--realm-bg-canvas) 30%);
+    /* Colors of the aura around a sheet (sheet.css), built from the theme palette */
     --realm-veil-amber: color-mix(in oklab, color-mix(in oklab, var(--realm-gold) 65%, #d99a3c), var(--realm-bg-canvas) 30%);
     --realm-veil-violet: color-mix(in oklab, color-mix(in oklab, var(--realm-forest) 40%, #7466cf), var(--realm-bg-canvas) 34%);
     --realm-veil-rose: color-mix(in oklab, color-mix(in oklab, var(--realm-gold-dark) 35%, #cf7aa0), var(--realm-bg-canvas) 30%);
-    --realm-veil-mint: color-mix(in oklab, color-mix(in oklab, var(--realm-forest-sprout) 60%, #79c9aa), var(--realm-bg-canvas) 30%);
     --realm-veil-teal: color-mix(in oklab, color-mix(in oklab, var(--realm-forest-light) 50%, #3a91a8), var(--realm-bg-canvas) 34%);
-    --realm-veil-peach: color-mix(in oklab, color-mix(in oklab, var(--realm-gold-light) 45%, #dc8c66), var(--realm-bg-canvas) 30%);
     --realm-veil-indigo: color-mix(in oklab, color-mix(in oklab, var(--realm-forest-dark) 45%, #4b57bb), var(--realm-bg-canvas) 36%);
-    --realm-veil-border: color-mix(in srgb, var(--realm-text-primary) 14%, transparent);
-    /* Page-colored text with a halo in the opposite tone: readable on every spot */
-    --realm-veil-mark: var(--realm-text-heading);
-    --realm-veil-mark-shadow: 0 0 3px color-mix(in srgb, var(--realm-bg-canvas) 90%, transparent), 0 0 10px color-mix(in srgb, var(--realm-bg-canvas) 70%, transparent);
-    --realm-wiki-secret-bg: color-mix(in srgb, var(--realm-gold) 12%, transparent);
+    /* Secret passages the reader can open */
+    --realm-wiki-secret-bg: color-mix(in srgb, var(--realm-lamp) 28%, transparent);
     --realm-wiki-secret-line: color-mix(in srgb, var(--realm-gold) 70%, transparent);
 
     /* Step slider (StepSlider.tsx): its track and what is spent */
@@ -418,7 +404,6 @@
     --realm-coin-silver: #7f8a94;
     --realm-coin-electrum: #9a8b3c;
     --realm-coin-platinum: #8d9aa4;
-    --realm-veil-border: color-mix(in srgb, var(--realm-text-primary) 12%, transparent);
   }
 
   :root[data-density="compact"] {
@@ -1420,7 +1405,7 @@
 }
 
 /* Tables (DocTable, and the editor's own markup): wide ones scroll inside their box */
-.realm-doc-table { overflow-x: auto; }
+.realm-doc-table { width: fit-content; max-width: 100%; overflow-x: auto; }
 
 /* Speech bubble above an element (Bubble.tsx), e.g. a cut-off veil text */
 .realm-bubble {

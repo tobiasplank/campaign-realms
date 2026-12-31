@@ -1,0 +1,7 @@
+{
+  "parts": { "world": "major", "assistant": "patch" },
+  "summary": "A month of the campaign calendar can stand outside the week, for feast days between two months",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases can't read a calendar with days outside the week"
+}

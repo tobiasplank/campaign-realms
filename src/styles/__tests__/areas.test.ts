@@ -111,7 +111,7 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   // The character sheet shows documents that load later
   'components/codex/Veil.tsx': {
     area: 'writing',
-    by: ['components/codex/GalleryEditor.tsx', 'components/codex/WikiDocView.tsx', 'components/codex/WikiGallery.tsx'],
+    by: ['components/codex/WikiDocView.tsx', 'components/codex/WikiGallery.tsx'],
     inside: ['components/mentions/mentions.tsx'],
   },
   'components/mentions/mentions.tsx': {

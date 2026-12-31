@@ -179,6 +179,7 @@
   line-height: 1.2;
   color: var(--realm-ink);
   overflow-wrap: anywhere;
+  hyphens: auto;
 }
 
 .realm-picture-rows__detail {
@@ -212,8 +213,8 @@
   mask: var(--realm-picture-edge);
 }
 
-/* A row of actions beside the title of a page, high upon the painting: a soft patch of the
-   ground reaches past it on every side, so the row stands where it belongs and reads everywhere.
+/* A row of actions beside the title of a page, high upon the painting: the painting grows quiet
+   around it, wide and without an edge the eye could find, so the row reads everywhere.
    Rows from 14rem down (phones 8.5rem) lie on the veil of the picture and need none */
 .realm-picture-actions {
   position: relative;
@@ -224,13 +225,12 @@
   content: "";
   position: absolute;
   z-index: -1;
-  inset: -2.25rem -1.25rem;
+  inset: -4.5rem -3rem -4.5rem -9rem;
   background: var(--realm-ground);
   opacity: 0.8;
-  /* Eased, or the eye finds the edge */
   mask:
-    linear-gradient(90deg, transparent, rgb(0 0 0 / 0.2) 0.75rem, rgb(0 0 0 / 0.75) 1.75rem, #000 2.5rem calc(100% - 2.5rem), rgb(0 0 0 / 0.75) calc(100% - 1.75rem), rgb(0 0 0 / 0.2) calc(100% - 0.75rem), transparent),
-    linear-gradient(transparent, rgb(0 0 0 / 0.2) 0.9rem, rgb(0 0 0 / 0.75) 2rem, #000 2.75rem calc(100% - 2.75rem), rgb(0 0 0 / 0.75) calc(100% - 2rem), rgb(0 0 0 / 0.2) calc(100% - 0.9rem), transparent);
+    linear-gradient(90deg, transparent, rgb(0 0 0 / 0.08) 1.5rem, rgb(0 0 0 / 0.5) 5rem, rgb(0 0 0 / 0.92) 8rem, #000 9rem calc(100% - 3rem), rgb(0 0 0 / 0.5) calc(100% - 1.25rem), transparent),
+    linear-gradient(transparent, rgb(0 0 0 / 0.08) 0.75rem, rgb(0 0 0 / 0.5) 2.5rem, rgb(0 0 0 / 0.92) 4rem, #000 4.5rem calc(100% - 4.5rem), rgb(0 0 0 / 0.92) calc(100% - 4rem), rgb(0 0 0 / 0.5) calc(100% - 2.5rem), rgb(0 0 0 / 0.08) calc(100% - 0.75rem), transparent);
   mask-composite: intersect;
   pointer-events: none;
 }
@@ -245,7 +245,8 @@
   text-shadow: 0 0 18px var(--realm-ground), 0 0 7px color-mix(in srgb, var(--realm-ground) 70%, transparent);
 }
 
-/* A word to press between them, or the way back above the title: a soft patch of the ground behind it */
+/* A word to press between them: a soft patch of the ground behind it. The way back above a title
+   needs none, the painting itself is quiet there (head-picture.css) */
 .realm-on-picture [class*="btn--ghost"],
 .realm-overview__head [class*="btn--ghost"],
 .realm-back-link {
@@ -264,6 +265,11 @@
   background: color-mix(in srgb, var(--realm-ground) 92%, transparent);
   filter: blur(8px);
   pointer-events: none;
+}
+
+.realm-on-picture > [class*="btn--ghost"]:first-child::before,
+.realm-picture-actions [class*="btn--ghost"]::before {
+  display: none;
 }
 
 /* --- Buttons (Button.astro, Link.astro, Button.tsx) ------------------------- */

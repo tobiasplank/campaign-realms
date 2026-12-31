@@ -60,6 +60,7 @@
 .realm-paper__body { position: relative; display: flex; flex-direction: column; min-height: 0; }
 .realm-paper__sheet {
   --paper: #e6d6ad;
+  --realm-ground: var(--paper);
   /* Ink on parchment for everything inside, Tailwind utilities included */
   --realm-text-primary: #2b1d0e;
   --realm-ink: #2b1d0e;

@@ -373,11 +373,17 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
 
   // The back button leads from a form, a paper, a quest or a board to where it was opened, not out of the quests
   const unsaved = useUnsaved(editing, () => setEditing(null), dictionary.ui.close);
+  /** How the open quest ends is asked in a view of its own */
+  const innerPage = useRef<(() => boolean) | null>(null);
   const deeper = route.view === 'board' || route.view === 'manage';
   useBackStep(editing !== null || selected !== null || deeper, () => {
     if (editing !== null) return unsaved.leave() || selected !== null || deeper;
     if (onPaper) {
       setOnPaper(false);
+      return true;
+    }
+    if (innerPage.current) {
+      innerPage.current();
       return true;
     }
     if (selected !== null) {
@@ -981,6 +987,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
           paperLabels={labels}
           onOpenPaper={() => setOnPaper(true)}
           onBack={() => select(null)}
+          inner={innerPage}
         />
       ) : route.view === 'manage' && isDm && places && keys ? (
         <PlacesManager

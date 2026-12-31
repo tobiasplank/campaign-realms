@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { absoluteDay, addDays, addMonths, clampDate, daysInYear, defaultCalendar, formatGameDate, formatGameDay, fromAbsoluteDay, monthGrid, parseCalendar, weekdayOf, type CalendarPayload } from '..';
+import { absoluteDay, addDays, addMonths, clampDate, daysInYear, defaultCalendar, formatGameDate, formatGameDay, fromAbsoluteDay, monthGrid, parseCalendar, shortWeekdays, weekdayOf, type CalendarPayload } from '..';
 
 const calendar: CalendarPayload = {
   v: 1,
@@ -66,5 +66,18 @@ describe('calendar arithmetic', () => {
     const real = defaultCalendar('en');
     expect(real.weekdays[weekdayOf(real, { year: 1, month: 0, day: 1 })!]).toBe('Monday');
     expect(clampDate({ months: [{ name: 'A', days: 5 }] }, { year: 3, month: 2, day: 9 })).toEqual({ year: 3, month: 0, day: 5 });
+  });
+});
+
+describe('short weekdays', () => {
+  it('takes two letters where they differ and more where they do not', () => {
+    expect(shortWeekdays(['Montag', 'Dienstag', 'Mittwoch'])).toEqual(['Mo', 'Di', 'Mi']);
+    expect(shortWeekdays(['Monday', 'Tuesday', 'Thursday', 'Saturday', 'Sunday'])).toEqual(['Mo', 'Tu', 'Th', 'Sa', 'Su']);
+    expect(shortWeekdays(['Sternentag', 'Steintag', 'Mond'])).toEqual(['Ster', 'Stei', 'Mond']);
+  });
+  it('keeps names that are the same or very short', () => {
+    expect(shortWeekdays(['Tag', 'Tag', 'Ruhe'])).toEqual(['Ta', 'Ta', 'Ru']);
+    expect(shortWeekdays(['A', 'B'])).toEqual(['A', 'B']);
+    expect(shortWeekdays([])).toEqual([]);
   });
 });

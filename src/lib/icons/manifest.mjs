@@ -128,6 +128,7 @@ export const ICON_MANIFEST = {
   swap: 'lucide:arrow-left-right',
   'chevron-left': 'lucide:chevron-left',
   'chevron-right': 'lucide:chevron-right',
+  'chevrons-right': 'lucide:chevrons-right',
   'chevron-down': 'lucide:chevron-down',
   'chevron-up': 'lucide:chevron-up',
   // Collapse and expand of the session cockpit (side panel)
@@ -151,6 +152,7 @@ export const ICON_MANIFEST = {
   users: 'lucide:users',
   eye: 'lucide:eye',
   'eye-off': 'lucide:eye-off',
+  filter: 'lucide:list-filter',
   'circle-help': 'lucide:circle-help',
   table: 'lucide:table-2',
   'layout-grid': 'lucide:layout-grid',
@@ -192,7 +194,6 @@ export const ICON_MANIFEST = {
   'hard-drive': 'lucide:hard-drive',
   layers: 'lucide:layers',
   folder: 'lucide:folder',
-  filter: 'lucide:list-filter',
   palette: 'lucide:palette',
   type: 'lucide:type',
   sun: 'lucide:sun',

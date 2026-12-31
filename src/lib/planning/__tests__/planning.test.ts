@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ensureHeadingIds, newHeadingId, parsePlanDoc, planHeadings, planLinks, type PlanDoc } from '../doc';
-import { backlinks, endSort, isPlanDate, moveSort, nextFolder, openEntries, parsePlanEntry, parsePlanFolder, progress, sortEntries, sortFolders, type PlanEntryPayload } from '../entry';
+import { backlinks, endSort, isPlanDate, moveSort, nextFolder, openEntries, parsePlanEntry, parsePlanFolder, planDay, progress, sortEntries, sortFolders, type PlanEntryPayload } from '../entry';
 import { parseContentPayload } from '../../campaignContent/registry';
 import { PLANNING_CONTENT } from '../kinds';
 import { withoutItem, withSavedEntry, withSavedFolder, type PlanningLoad } from '../store';
@@ -62,6 +62,9 @@ describe('plan payloads', () => {
     expect(parsePlanFolder({ v: 1, title: ' Session 4 ', plannedDate: '2026-12-19', sort: 0 })?.title).toBe('Session 4');
     expect(parsePlanFolder({ v: 1, title: 'Ideas', plannedDate: null, sort: 1 })).not.toBeNull();
     expect(parsePlanFolder({ v: 1, title: 'X', plannedDate: '2026-02-30', sort: 0 })).toBeNull();
+    expect(parsePlanFolder({ v: 1, title: 'X', plannedDate: null, sort: 0, picture: 'banner-coast' })?.picture).toBe('banner-coast');
+    expect(parsePlanFolder({ v: 1, title: 'X', plannedDate: null, sort: 0, picture: '../etc' })).toBeNull();
+    expect(planDay('2027-01-09').getDate()).toBe(9);
     expect(parsePlanEntry(entry(1).payload)).toEqual(entry(1).payload);
     expect(parsePlanEntry({ ...entry(1).payload, ai: true })?.ai).toBe('generated');
     expect(parsePlanEntry({ ...entry(1).payload, ai: 'yes' })).toBeNull();

@@ -31,5 +31,5 @@ function Calendar({ campaignId, identity, isDm, lang }: CalendarAppProps & { ide
   const dictionary = getTranslations(lang);
   const { keys, failed } = useCampaignKeys(campaignId, identity);
   if (failed) return <Alert tone="danger">{dictionary.world.page.loadFailed}</Alert>;
-  return keys && <CalendarPanel campaignId={campaignId} keys={keys} identity={identity} isDm={isDm} lang={lang} labels={dictionary.calendar} />;
+  return keys && <CalendarPanel campaignId={campaignId} keys={keys} identity={identity} isDm={isDm} lang={lang} />;
 }
