@@ -5,12 +5,11 @@
  * whose turn it is, so a lost connection or a second window never leaves half
  * of it. Changes the fold it is given.
  */
-import type { ChaseOffEvent, InitiativeRoll } from './events';
+import type { ChaseOffEvent } from './events';
 import { find, reorder, type Fold } from './fold';
+import { setInitiative } from './foldArrivals';
 import { beginTurn, endTrack } from './foldTrack';
-import { chaseEnds } from './pursuitState';
 import { fightersAfter } from './returnToFight';
-import type { Combatant } from './stateTypes';
 import { nextTurn } from './turns';
 
 /** Ends the pursuit; with `fight` whoever fights on is back, everyone else on the track stays out. Nothing happens once it is over */
@@ -50,26 +49,4 @@ export function endPursuit(fold: Fold, event: ChaseOffEvent, seq: number): void 
     const next = nextTurn(state);
     if (next) beginTurn(fold, next, seq);
   }
-}
-
-function setInitiative(item: Combatant, { value, dice, mod }: InitiativeRoll): void {
-  item.initiative = value;
-  item.initMod = mod;
-  item.dice = dice;
-}
-
-/** Someone who stayed out fights again, with the initiative it had or a new one, and never twice in a round */
-export function comesBack(fold: Fold, item: Combatant, roll: InitiativeRoll | undefined, seq: number): void {
-  const { state } = fold;
-  // Another window was faster: its roll stays
-  if (!item.away) return;
-  item.away = false;
-  if (state.turns.some((turn) => turn.pid === item.pid && turn.round === state.round)) item.acted = state.round;
-  if (roll) {
-    setInitiative(item, roll);
-    // Out of an order set by hand, otherwise the new value would not move it; the others keep their places
-    fold.fixed = fold.fixed.filter((pid) => pid !== item.pid);
-    reorder(fold);
-  }
-  if (chaseEnds(state).has(item.pid)) state.chaseMarks.push({ seq, kind: 'back', pid: item.pid });
 }

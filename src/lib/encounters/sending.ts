@@ -6,8 +6,10 @@
 import type { CampaignKeys } from '../campaign/keys';
 import { int, looseObject, str } from '../api/wire';
 import { encryptCampaignMessage } from '../crypto/campaignCrypto';
+import { tellsOfReserve } from './arrivals';
 import { done, EncounterError, request, type OutgoingEvent } from './client';
 import { COMBATANTS_MAX, EVENT_VERSION, eventProblem, type DmEvent, type EncounterEvent, type EncounterResult, type PublicEvent } from './events';
+import type { EncounterState } from './stateTypes';
 
 /** An outgoing event that readers would reject, found before anything was sent (audit WP-16) */
 export class EventCheckError extends Error {
@@ -27,7 +29,7 @@ export function checkEvents(events: readonly OutgoingEvent[], present = 0): void
   for (const { scope, event } of events) {
     const problem = eventProblem(event, scope);
     if (problem) throw new EventCheckError(problem);
-    if (event.t === 'join') joining += event.combatants.length;
+    if (event.t === 'join' || event.t === 'reserve') joining += event.combatants.length;
   }
   if (present + joining > COMBATANTS_MAX) throw new EventCheckError('too-many');
 }
@@ -38,8 +40,10 @@ export const joiningCharacters = (events: readonly Pick<EncounterEvent, 'event'>
 ];
 
 /** Appends events in the given order, after checking all of them; resolves to the number of the last one */
-export async function appendEvents(campaignId: string, encounterId: string, keys: CampaignKeys, events: readonly OutgoingEvent[], present = 0): Promise<number> {
-  checkEvents(events, present);
+export async function appendEvents(campaignId: string, encounterId: string, keys: CampaignKeys, events: readonly OutgoingEvent[], state?: Pick<EncounterState, 'combatants' | 'reserve'>): Promise<number> {
+  checkEvents(events, state ? state.combatants.length + state.reserve.length : 0);
+  // The last guard behind the views, which never offer them
+  if (state && tellsOfReserve(events, state)) throw new EventCheckError('invalid');
   // The server can't read who joins, and everyone who does must take over the result later (phase 3)
   const characterIds = joiningCharacters(events);
   if (characterIds.length > 0) await request(campaignId, { method: 'POST', body: JSON.stringify({ action: 'register', encounterId, characterIds }) }, done);

@@ -4,7 +4,9 @@
  * S9): lobby, joining and leaving, initiative and order, what players see of
  * opponents, the end. Changes the fold it is given.
  */
-import type { PublicEvent } from './events';
+import type { JoinedCombatant, PublicEvent } from './events';
+import type { Combatant } from './stateTypes';
+import { arrive } from './foldArrivals';
 import { applyFactions, isFactionEvent } from './foldFactions';
 import { campOf } from './sides';
 import { find, reorder, startTurn, type Fold } from './fold';
@@ -37,52 +39,13 @@ export function applyCourse(fold: Fold, event: CourseEvent, seq: number): void {
     case 'join':
       for (const item of event.combatants) {
         if (find(fold, item.pid)) continue;
-        state.combatants.push({
-          pid: item.pid,
-          name: item.name,
-          side: item.side,
-          camp: campOf(item.side),
-          faction: null,
-          kind: item.kind,
-          ...(item.characterId ? { characterId: item.characterId } : {}),
-          surprised: item.surprised === true,
-          initiative: null,
-          initMod: 0,
-          dice: [],
-          health: 'unhurt',
-          revealed: null,
-          stats: null,
-          hp: null,
-          pc: null,
-          reports: [],
-          pendingHp: 0,
-          reported: 0,
-          awaiting: false,
-          setPending: null,
-          attacks: [],
-          conSave: null,
-          saves: {},
-          multi: [],
-          npcId: null,
-          source: null,
-          resources: [],
-          conditions: [],
-          concentrating: false,
-          concBack: null,
-          gaveUp: false,
-          away: false,
-          acted: 0,
-          wish: null,
-          concChecks: [],
-          joined: fold.joined++,
-          chase: null,
-          image: item.image ?? null,
-          spent: [],
-          hidden: item.hidden === true,
-          creatureType: item.creatureType ?? null,
-          dodging: false,
-        });
+        const joined = newCombatant(item, fold.joined++);
+        // Of a secret reinforcement DM roles have the values already
+        const known = state.reserve.find((entry) => entry.item.pid === item.pid)?.item;
+        state.reserve = state.reserve.filter((entry) => entry.item !== known);
+        state.combatants.push(known ? withValues(joined, known) : joined);
       }
+      arrive(fold, seq);
       reorder(fold);
       break;
     case 'unveil': {
@@ -177,4 +140,58 @@ export function applyCourse(fold: Fold, event: CourseEvent, seq: number): void {
     default:
       applyPursuit(fold, event, seq);
   }
+}
+
+/** What only DM roles know of a combatant; a hidden one has its name and picture from there too */
+function withValues(joined: Combatant, { name, image, stats, hp, attacks, conSave, saves, multi, npcId, source, resources, chase, initMod }: Combatant): Combatant {
+  return { ...joined, stats, hp, attacks, conSave, saves, multi, npcId, source, resources, chase, initMod, ...(joined.hidden ? { name: name || joined.name, image: image ?? joined.image } : {}) };
+}
+
+export function newCombatant(item: JoinedCombatant, joined: number): Combatant {
+  return {
+    pid: item.pid,
+    name: item.name,
+    side: item.side,
+    camp: campOf(item.side),
+    faction: null,
+    kind: item.kind,
+    ...(item.characterId ? { characterId: item.characterId } : {}),
+    surprised: item.surprised === true,
+    initiative: null,
+    initMod: 0,
+    dice: [],
+    health: 'unhurt',
+    revealed: null,
+    stats: null,
+    hp: null,
+    pc: null,
+    reports: [],
+    pendingHp: 0,
+    reported: 0,
+    awaiting: false,
+    setPending: null,
+    attacks: [],
+    conSave: null,
+    saves: {},
+    multi: [],
+    npcId: null,
+    source: null,
+    resources: [],
+    conditions: [],
+    concentrating: false,
+    concBack: null,
+    gaveUp: false,
+    away: item.arrives !== undefined,
+    arrives: item.arrives ?? null,
+    acted: 0,
+    wish: null,
+    concChecks: [],
+    joined,
+    chase: null,
+    image: item.image ?? null,
+    spent: [],
+    hidden: item.hidden === true,
+    creatureType: item.creatureType ?? null,
+    dodging: false,
+  };
 }

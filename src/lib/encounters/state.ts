@@ -94,6 +94,8 @@ export function decidedResult(state: EncounterState): EncounterResult | null {
   const opposed = foes.length > 0 || state.combatants.some((item) => item.side === 'enemies');
   // Pursuers that turned back or ran out of breath may come back: they stay out, but nobody beat them
   if (foes.some((item) => item.health !== 'defeated')) return null;
+  // Reinforcements are still on the way
+  if ([...state.combatants, ...state.reserve.map(({ item }) => item)].some((item) => item.camp === 'foe' && item.away && item.arrives !== null)) return null;
   const ends = chaseEnds(state);
   if (state.combatants.some((item) => item.camp === 'foe' && item.away && item.health !== 'defeated' && ends.get(item.pid)?.side === 'pursuer')) return null;
   return opposed ? 'victory' : null;

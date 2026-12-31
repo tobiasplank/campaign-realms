@@ -78,5 +78,8 @@
   {"name": "a prepared pursuit across a market", "value": {"v": 1, "event": {"t": "planned", "quarry": "players", "surroundings": "market"}}},
   {"name": "the die of a pursuit rolled in secret", "value": {"v": 1, "event": {"t": "tabledie", "round": 3, "die": "004"}}},
   {"name": "the kind of place a fight happens at", "value": {"v": 1, "event": {"t": "ground", "surroundings": "caves"}}},
-  {"name": "stats with ability modifiers and skills for a pursuit", "value": {"v": 1, "event": {"t": "stats", "entries": [{"pid": "a1", "ac": 15, "hpMax": 10, "initMod": 2, "chase": {"run": 2, "stealth": 6, "perception": 9, "speed": 30, "conSave": 1, "mods": {"str": -1, "dex": 2, "con": 0, "int": 0, "wis": -1, "cha": -1}, "skills": {"stealth": 6}}}]}}}
+  {"name": "stats with ability modifiers and skills for a pursuit", "value": {"v": 1, "event": {"t": "stats", "entries": [{"pid": "a1", "ac": 15, "hpMax": 10, "initMod": 2, "chase": {"run": 2, "stealth": 6, "perception": 9, "speed": 30, "conSave": 1, "mods": {"str": -1, "dex": 2, "con": 0, "int": 0, "wis": -1, "cha": -1}, "skills": {"stealth": 6}}}]}}},
+  {"name": "reserve", "value": {"v": 1, "event": {"t": "reserve", "combatants": [{"pid": "r1", "name": "Wolf 4", "side": "enemies", "kind": "monster", "arrives": 3}, {"pid": "r2", "name": "", "side": "enemies", "kind": "monster", "hidden": true, "creatureType": "beast", "image": {"art": "monster-beast"}, "arrives": 5}], "rolls": [{"pid": "r1", "value": 14, "dice": [12], "mod": 2}]}}},
+  {"name": "arrive, a secret one", "value": {"v": 1, "event": {"t": "arrive", "pids": ["r1"], "round": 6}}},
+  {"name": "reserve, surprised and not rolled yet", "value": {"v": 1, "event": {"t": "reserve", "combatants": [{"pid": "r3", "name": "Wolf 5", "side": "enemies", "kind": "monster", "surprised": true, "arrives": 2}]}}}
 ]

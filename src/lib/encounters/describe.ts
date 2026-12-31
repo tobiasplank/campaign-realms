@@ -93,6 +93,9 @@ export function describeEncounter(
       concealed.delete(event.pid);
       names.set(event.pid, event.name);
     }
+    // Who comes in with the round this event begins
+    const arrived = derived.arrivals.filter((mark) => mark.seq === entry.seq && !concealed.has(mark.pid)).map((mark) => mark.pid);
+    if (arrived.length > 0) lines.push({ seq: entry.seq + 0.9, createdAt: entry.createdAt, text: say(t.arrived, { names: arrived }), kind: 'milestone', symbol: 'join' });
     for (const [index, part] of partsOf(event, entry.seq).entries()) {
       const text = 'pid' in part && part.pid !== undefined && concealed.has(part.pid) ? null : line(part, entry.seq);
       if (text) lines.push({ seq: entry.seq + index / 10, createdAt: entry.createdAt, text, ...meta(part, entry.seq) });
@@ -123,6 +126,7 @@ export function describeEncounter(
       case 'end':
         return { kind: 'milestone', symbol: 'end' };
       case 'join':
+      case 'arrive':
       case 'unveil':
         return { kind: 'milestone', symbol: 'join' };
       case 'leave':
@@ -224,14 +228,23 @@ export function describeEncounter(
     }
   }
 
+  function arriving(pids: readonly string[], round: number): string {
+    return say(t.arrives, { names: pids }, { round });
+  }
+
   function line(event: PublicEvent, seq: number): string | null {
     switch (event.t) {
       case 'start':
         return formatMessage(t.start, { title: event.title });
       case 'join': {
         const shown = event.combatants.filter((item) => !item.hidden || unknown);
-        return shown.length > 0 ? say(t.join, { names: shown.map((item) => item.pid) }) : null;
+        const here = shown.filter((item) => item.arrives === undefined);
+        const later = [...new Set(shown.flatMap((item) => item.arrives ?? []))].map((round) => arriving(shown.filter((item) => item.arrives === round).map((item) => item.pid), round));
+        return [here.length > 0 ? say(t.join, { names: here.map((item) => item.pid) }) : null, ...later].filter(Boolean).join(' ') || null;
       }
+      // The list of the fight shows the new round; why it changed is nobody's business
+      case 'arrive':
+        return null;
       case 'unveil':
         return formatMessage(t.unveil, { name: event.name });
       case 'leave':

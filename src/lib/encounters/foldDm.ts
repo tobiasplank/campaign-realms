@@ -7,10 +7,13 @@
 import type { DmEvent } from './events';
 import { applyFactions, isFactionEvent } from './foldFactions';
 import { changeCreatureHp, damaged, find, spentChanged, type Fold } from './fold';
+import { setInitiative } from './foldArrivals';
 import { rollRecord } from './foldAttacks';
+import { newCombatant } from './foldCombatants';
 
 export function applyDm(fold: Fold, event: DmEvent, seq: number) {
   const { state } = fold;
+  const inReserve = (pid: string) => state.reserve.find(({ item }) => item.pid === pid)?.item;
   if (isFactionEvent(event)) {
     applyFactions(fold, event, seq, true);
     return;
@@ -53,6 +56,19 @@ export function applyDm(fold: Fold, event: DmEvent, seq: number) {
     if (resource.spent !== before) spentChanged(fold, item, resource, seq);
     return;
   }
+  if (event.t === 'reserve') {
+    for (const join of event.combatants) if (!find(fold, join.pid) && !inReserve(join.pid)) state.reserve.push({ join, item: newCombatant(join, 0) });
+    for (const roll of event.rolls ?? []) {
+      const item = inReserve(roll.pid);
+      if (item) setInitiative(item, roll);
+    }
+    return;
+  }
+  if (event.t === 'arrive') {
+    // Whom players know of only the public event moves
+    for (const { item } of state.reserve) if (event.pids.includes(item.pid)) item.arrives = event.round;
+    return;
+  }
   if (event.t === 'roll') {
     if (event.pid === undefined || find(fold, event.pid)) state.rolls.push(rollRecord(event, seq, true, true));
     return;
@@ -66,7 +82,7 @@ export function applyDm(fold: Fold, event: DmEvent, seq: number) {
     return;
   }
   for (const entry of event.entries) {
-    const item = find(fold, entry.pid);
+    const item = find(fold, entry.pid) ?? inReserve(entry.pid);
     if (!item) continue;
     item.stats = { ac: entry.ac, hpMax: entry.hpMax };
     if (entry.attacks) item.attacks = entry.attacks;

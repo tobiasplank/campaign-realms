@@ -1,0 +1,5 @@
+{
+  "parts": { "encounters": "major" },
+  "summary": "Reinforcements join a fight in a later round, known to everyone or only to Dungeon Masters until then",
+  "minClient": true
+}

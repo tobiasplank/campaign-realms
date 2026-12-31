@@ -374,7 +374,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
       const state = stateOf(live);
       // Characters and NPCs are single persons: once in the encounter, they can't be added again
       const taken = new Set(
-        state.combatants.flatMap((item) => (item.characterId ? [sourceKey('pc', item.characterId)] : item.npcId ? [sourceKey('npc', item.npcId)] : [])),
+        [...state.combatants, ...state.reserve.map(({ item }) => item)].flatMap((item) => (item.characterId ? [sourceKey('pc', item.characterId)] : item.npcId ? [sourceKey('npc', item.npcId)] : [])),
       );
       return (
         <>

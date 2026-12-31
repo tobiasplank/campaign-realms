@@ -52,7 +52,7 @@ export function nextTurn(state: EncounterState): { pid: string; round: number } 
   const caught = new Set(heldTooLong(state));
   const acts = ({ pid, round }: { pid: string; round: number }) => {
     const item = ready.find((entry) => entry.pid === pid);
-    if (!item || item.away || item.acted === round) return false;
+    if (!item || (item.away && (item.arrives === null || item.arrives > round)) || item.acted === round) return false;
     const runner = state.track?.runners.find((entry) => entry.pid === pid);
     return !runner || (runner.out === null && runner.led !== round && !(round > state.round && caught.has(pid)));
   };

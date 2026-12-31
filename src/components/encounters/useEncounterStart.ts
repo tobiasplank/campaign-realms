@@ -222,7 +222,7 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
         return;
       }
       const events = joiningEvents(launch, participant.side, state);
-      await appendEvents(props.campaignId, encounter.id, keys, events, state.combatants.length);
+      await appendEvents(props.campaignId, encounter.id, keys, events, state);
       showToast(formatMessage(t.joined, { name: label || option.name }));
       if (props.view === 'list' && fromLink) window.location.assign(fightHref(props.campaignBase));
     } catch (err) {

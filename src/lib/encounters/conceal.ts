@@ -8,6 +8,7 @@
  */
 import { monsterArt } from '../art';
 import type { CreatureType } from '../srd/schema';
+import { openNames } from './arrivals';
 import { campOf } from './prepared';
 import type { JoinedCombatant, PublicEvent, StatsEntry } from './events';
 import type { EncounterState } from './state';
@@ -52,7 +53,7 @@ export function concealOpponents(
 export function unveilEvent(state: EncounterState, pid: string): PublicEvent | null {
   const item = state.combatants.find((candidate) => candidate.pid === pid);
   if (!item?.hidden || !item.name) return null;
-  return { t: 'unveil', pid, name: item.name, ...(item.image ? { image: item.image } : {}) };
+  return { t: 'unveil', pid, name: openNames(state, [{ pid, name: item.name }]).get(pid) ?? item.name, ...(item.image ? { image: item.image } : {}) };
 }
 
 /**
@@ -60,7 +61,8 @@ export function unveilEvent(state: EncounterState, pid: string): PublicEvent | n
  * it gives for their creature type (null: kind unknown too); without it they
  * are left out, as in stored reports, which every member reads in their own language.
  */
-export function playerView(state: EncounterState, unknown?: (creatureType: CreatureType | null) => string): EncounterState {
+export function playerView(whole: EncounterState, unknown?: (creatureType: CreatureType | null) => string): EncounterState {
+  const state = whole.reserve.length > 0 ? { ...whole, reserve: [] } : whole;
   if (!state.combatants.some((item) => item.hidden)) return state;
   if (unknown) {
     const names = unknownNames([...state.combatants].filter((item) => item.hidden).sort((a, b) => a.joined - b.joined), unknown);

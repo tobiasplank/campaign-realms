@@ -90,6 +90,7 @@ export function reportState(report: EncounterReport): EncounterState {
       concentrating: false,
       concBack: null,
       away: false,
+      arrives: null,
       acted: 0,
       gaveUp: fighter.gaveUp ?? false,
       concChecks: [],

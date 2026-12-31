@@ -11,11 +11,12 @@ import { pursuitSide } from './pursuitState';
 import type { ComplicationEvents } from './complicationEvents';
 import { applyComplication } from './foldComplications';
 import { applyClosing, type ClosingEvent } from './foldEscape';
-import { comesBack, endPursuit } from './foldReturn';
+import { endPursuit } from './foldReturn';
 import { applyPlaces, applyTrack } from './foldTrack';
+import { comesBack, setArrival } from './foldArrivals';
 import type { PursuitMoveRecord } from './stateTypes';
 
-type PursuitEvent = Extract<PublicEvent, { t: 'chase' | 'move' | 'chaseround' | 'chaseoff' | 'pursuit' | 'run' | 'place' | 'away' | ClosingEvent['t'] | ComplicationEvents['t'] }>;
+type PursuitEvent = Extract<PublicEvent, { t: 'chase' | 'move' | 'chaseround' | 'chaseoff' | 'pursuit' | 'run' | 'place' | 'away' | 'arrive' | ClosingEvent['t'] | ComplicationEvents['t'] }>;
 
 /** Changes the pursuit; hands on the events of hit points */
 export function applyPursuit(fold: Fold, event: PursuitEvent | HitPointEvent, seq: number): void {
@@ -67,10 +68,16 @@ export function applyPursuit(fold: Fold, event: PursuitEvent | HitPointEvent, se
     case 'away': {
       const item = find(fold, event.pid);
       if (!item) break;
-      if (event.on) item.away = true;
+      if (event.on) {
+        item.away = true;
+        item.arrives = null;
+      }
       else comesBack(fold, item, event.init, seq);
       break;
     }
+    case 'arrive':
+      setArrival(fold, event, seq);
+      break;
     case 'place':
       applyPlaces(fold, event, seq);
       break;

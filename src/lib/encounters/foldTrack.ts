@@ -7,6 +7,7 @@
  * pursuitTrack.ts. Changes the fold it is given.
  */
 import { naturalOf, PURSUITS_MAX, type ChaseOffEvent, type PlaceEvent, type PublicEvent, type PursuitEvent, type RunEntry, type RunEvent, type RunnerFate } from './events';
+import { arrive } from './foldArrivals';
 import { applyPast, pastFits } from './foldComplications';
 import { find, owe, setCondition, spend, startTurn, type Fold } from './fold';
 import { canMove, huntersOf } from './pursuitState';
@@ -142,6 +143,7 @@ export function beginTurn(fold: Fold, { pid, round }: { pid: string; round: numb
   state.turn = pid;
   state.turnSeq = seq;
   state.round = round;
+  arrive(fold, seq);
   startTurn(fold, pid, seq);
 }
 

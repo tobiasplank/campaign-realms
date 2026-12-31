@@ -12,6 +12,7 @@ import type { CampaignKeys } from '../../lib/campaign/keys';
 import { encounterErrorText, encounterErrorTone, readsCourse, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { isFightStale } from '../../lib/encounters/liveFight';
 import { appendEvents, movesCourse } from '../../lib/encounters/sending';
+import { stateOf } from '../../lib/encounters/openedFights';
 import { loadFightSettings } from '../../lib/encounters/settings';
 import type { EncounterState } from '../../lib/encounters/state';
 import { turnEndEvents } from '../../lib/encounters/turnEnd';
@@ -55,7 +56,7 @@ export function useFightSend({ dictionary, campaignId, userId, keys, loaded, sta
     }
     setBusy(label);
     try {
-      await appendEvents(campaignId, loaded.encounter.id, keys, events);
+      await appendEvents(campaignId, loaded.encounter.id, keys, events, stateOf(loaded));
       onChanged();
       return true;
     } catch (err) {
