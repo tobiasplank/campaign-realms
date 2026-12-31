@@ -6,7 +6,7 @@ import { coarsestTiles, neededTiles } from '../../maps/view/draw';
 import type { PaperPiece } from '../paper';
 import { forgetFile, leftFiles, rememberFile } from '../mapFiles';
 import { MAP_PIECE_LIMITS, parseMapPiece, parsePart, type MapPiece } from '../mapPiece';
-import { drawnArea, hidesMore, newsOf, partOf, seenSheet, stateWords, wholeSheet, wordsOf, type MapSheet } from '../mapSheet';
+import { drawnArea, hiddenNews, hidesMore, newsOf, partOf, seenSheet, stateWords, wholeSheet, wordsOf, type MapSheet } from '../mapSheet';
 import { parseShown } from '../piece';
 import { namesForAll } from '../sheet';
 import { aimed, clearTable, EMPTY_STAGE, parseStage, renewed, show } from '../stage';
@@ -170,6 +170,19 @@ describe('a map that changes while it is shown', () => {
     expect(newsOf('a', now.sheet, { state: 'b', sheet: before })).toBe('changed');
     expect(newsOf('a', null, now)).toBe('unsure');
     expect(newsOf('a', before, null)).toBe('closed');
+  });
+
+  it('tells a DM elsewhere only what everyone still sees although it is hidden', () => {
+    const [before, less] = [seen(mask(32, 32)), { state: 'b', sheet: seen(mask(32, 32, [1])) }];
+    expect(hiddenNews('a', before, null, less)).toBe('hidden');
+    expect(hiddenNews('a', less.sheet, null, { state: 'b', sheet: before })).toBeNull();
+    expect(hiddenNews('b', before, before, less)).toBeNull();
+    // Shown by another page: what was hidden since this one looks
+    expect(hiddenNews('a', null, before, less)).toBe('hidden');
+    expect(hiddenNews('a', null, less.sheet, less)).toBeNull();
+    expect(hiddenNews('a', null, null, less)).toBeNull();
+    expect(hiddenNews('a', null, before, null)).toBe('closed');
+    expect(hiddenNews('a', whole(), null, { state: 'b', sheet: whole({ places: [] }) })).toBe('hidden');
   });
 });
 

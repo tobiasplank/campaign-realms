@@ -68,8 +68,9 @@ export function usePapers(context: Opened, { quests, documents }: PaperAreas, ne
 
 const MAP_TABLES = ['campaign_content', 'campaign_map_fogs', 'campaign_map_views'] as const;
 
-export function useMaps(context: Opened, on: boolean, needed: boolean, lang: Locale): Maps {
-  const ask = useCallback(async () => (await import('./loadMapRows')).loadMapRows(context, lang), [context, lang]);
+/** `lying`: only the map with this id on the table */
+export function useMaps(context: Opened, on: boolean, needed: boolean, lang: Locale, lying?: string): Maps {
+  const ask = useCallback(async () => (await import('./loadMapRows')).loadMapRows(context, lang, lying), [context, lang, lying]);
   const loaded = useLoaded(context, ask, { on, needed, tables: MAP_TABLES, throttleMs: 3000 });
   return { ...loaded, complete: on && loaded.list !== null };
 }

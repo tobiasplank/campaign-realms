@@ -28,14 +28,14 @@ interface Props {
 }
 
 export default function MapChoice({ map, chosen, lang, onChoose }: Props) {
-  const { present: p, map: t } = getTranslations(lang).presentation;
+  const { map: t } = getTranslations(lang).presentation;
   const { versions } = map;
   const version = versions.find(({ stageId }) => stageId === chosen) ?? versions[0];
   if (!version) return <Alert tone="info">{t.nothingHint}</Alert>;
   return (
     <>
       {versions.length > 1 && <SelectField label={t.whose} value={version.stageId} options={versions.map(({ stageId, name }) => ({ value: stageId, label: name }))} onChange={onChoose} />}
-      {!map.open && <Alert tone="info">{!map.fog ? p.notOpenHint : formatMessage(t.fogHint, { group: version.name })}</Alert>}
+      {!map.open && <Alert tone="info">{!map.fog ? t.notOpenHint : formatMessage(t.fogHint, { group: version.name })}</Alert>}
       <Preview key={version.stageId} version={version} title={map.title} lang={lang} />
     </>
   );
