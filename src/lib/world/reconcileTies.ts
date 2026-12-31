@@ -36,7 +36,7 @@ export function misplacedTies(nodes: readonly WorldNode[], characters: readonly 
     if (!rows) return [];
     const stored = mergeTies([...rows.party.map((row) => row.ties), without ?? NO_TIES]);
     // A place has none any more
-    const split = splitTies(node.visibility, node.ties ?? NO_TIES, stored, visibilityOf, hiddenRanks(node, bearers));
+    const split = splitTies(node.visibility, node.ties ?? NO_TIES, stored, visibilityOf, hiddenRanks(node, node.visibility === 'gm' ? [] : bearers));
     return [{ of: { kind: 'world', id: node.id }, rows, split, node, hidden: node.visibility === 'gm', ...(without ? { without } : {}) }];
   });
   const ofCharacters = characters.map((entry): MisplacedTies => {
@@ -104,7 +104,7 @@ async function runOnce(campaignId: string, keys: CampaignKeys, identity: Identit
     const { node, ...input } = entry;
     if (node && fresh.get(node.id) !== node.visibility) continue;
     try {
-      if (node && misnamed(entry)) await saveWorldNode({ ...inputOf(campaignId, node), ties: node.ties }, node, keys, identity, { visibilityOf, isHiddenRank: (rank) => !entry.split.open.ranks.includes(rank) });
+      if (node && misnamed(entry)) await saveWorldNode({ ...inputOf(campaignId, node), ties: node.ties }, node, keys, identity, { visibilityOf, isHiddenRank: (rank) => ![...entry.split.open.ranks, ...(entry.split.hidden.shownRanks ?? [])].includes(rank) });
       else await storeTies({ campaignId, ...input }, keys, identity);
       run.stored++;
     } catch (err) {

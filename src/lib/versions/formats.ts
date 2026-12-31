@@ -368,7 +368,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   cockpit_notes: { ...v1('journal', 'src/lib/journal/entry.ts', '0.14.0-alpha'), optional: {} },
   world: { ...v1('world', 'src/lib/world/node.ts', '0.29.0-alpha'), changed: { entry: '20261225-world-tree-data' }, optional: { ai: true, image: true, memberOf: true } },
   world_secret: { ...v1('world', 'src/lib/world/links.ts', ''), changed: { entry: '20261225-hidden-whereabouts' }, optional: { parentId: true, wikiId: true } },
-  world_ties: { ...v1('world', 'src/lib/world/ties.ts', ''), changed: { entry: '20261231-world-ties' }, optional: { places: true, seat: true, partOf: true, member: true, ranks: true, 'member[].rank': true, 'member[].secret': true } },
+  world_ties: { ...v1('world', 'src/lib/world/ties.ts', ''), changed: { entry: '20261231-world-ties' }, optional: { places: true, seat: true, partOf: true, member: true, ranks: true, shownRanks: true, 'member[].rank': true, 'member[].secret': true } },
   whereabouts: { ...v1('world', 'src/lib/world/whereabouts.ts', '0.30.0-alpha'), changed: { entry: '20261225-hidden-whereabouts' }, optional: { apart: true } },
   calendar: { ...v1('world', 'src/lib/calendar/index.ts', '0.14.0-alpha'), changed: { entry: '20261231-feast-days' }, optional: { time: true, clockOnly: true, longRest: true, 'longRest.party': true, 'months[].outsideWeek': true } },
   plan_folder: { ...v1('planning', 'src/lib/planning/entry.ts', '0.14.0-alpha'), changed: { entry: '20261230-planning-look' }, optional: { picture: true } },

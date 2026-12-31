@@ -3,5 +3,6 @@
   {"name": "a person with a rank and one without", "value": {"v": 1, "of": {"kind": "world", "id": "00000000-0000-7000-8000-0000000000d3"}, "places": ["00000000-0000-7000-8000-0000000000b1"], "member": [{"id": "00000000-0000-7000-8000-0000000000d1", "rank": "Journeyman"}, {"id": "00000000-0000-7000-8000-0000000000d2"}]}},
   {"name": "a secret membership", "value": {"v": 1, "of": {"kind": "world", "id": "00000000-0000-7000-8000-0000000000d3"}, "member": [{"id": "00000000-0000-7000-8000-0000000000d4", "rank": "Informant", "secret": true}]}},
   {"name": "a player character as a member", "value": {"v": 1, "of": {"kind": "character", "id": "00000000-0000-7000-8000-0000000000c1"}, "member": [{"id": "00000000-0000-7000-8000-0000000000d1"}]}},
+  {"name": "an organization for DM roles that keeps one rank back when it is opened", "value": {"v": 1, "of": {"kind": "world", "id": "00000000-0000-7000-8000-0000000000d4"}, "ranks": ["Spymaster", "Informant"], "shownRanks": ["Informant"]}},
   {"name": "nothing left", "value": {"v": 1, "of": {"kind": "world", "id": "00000000-0000-7000-8000-0000000000d1"}}}
 ]

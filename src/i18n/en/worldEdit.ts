@@ -11,7 +11,7 @@ export const texts = {
     memberAdd: "Add",
     memberAdded: "{name} belongs to it now.",
     reloadFirst: "Reload the page before you save. Copy your text first.",
-    changedMeanwhile: "Somebody has changed this entry in the meantime, so nothing was saved. Cancel, open it again and enter your change once more.",
+    changedMeanwhile: "The entry has changed since you opened it. Your change is not completely saved. Cancel, open it again and enter what is missing.",
     memberAlready: "{name} already belongs to it.",
     memberFailed: "The member could not be added. Try again.",
     rankSearch: "Search or enter a rank",

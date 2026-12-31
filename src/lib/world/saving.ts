@@ -114,7 +114,8 @@ export async function saveWorldNode(input: WorldNodeInput, previous: WorldNode |
   const { rankMarks } = options;
   const stored = mergeTies([...(previous?.tieRows?.party.map((row) => row.ties) ?? []), previous?.tiesWithout ?? NO_TIES]);
   const tiesNow = { ...stored, ranks: stored.ranks.filter((rank) => !rankMarks?.get(rank)) };
-  const isHiddenRank = options.isHiddenRank ?? (!previous ? () => false : previous.visibility === 'gm' ? () => true : hiddenRanks(previous, []));
+  // Who bears a rank only the caller knows: opened without asking, an organization shows none
+  const isHiddenRank = options.isHiddenRank ?? (!previous ? () => false : previous.visibility === 'gm' && input.visibility !== 'gm' ? () => true : hiddenRanks(previous, []));
   const splitOfTies = ties && splitTies(input.visibility, ties, tiesNow, visibilityOf, (rank) => rankMarks?.get(rank) ?? isHiddenRank(rank));
   const before = previous ? { parentId: previous.payload.parentId, ties: previous.ties ?? NO_TIES } : null;
   // A caller without ties who names another link means that one

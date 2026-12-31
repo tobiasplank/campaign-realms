@@ -13,7 +13,7 @@ export const texts: typeof english = {
     memberAdd: "Aufnehmen",
     memberAdded: "{name} gehört jetzt dazu.",
     reloadFirst: "Lade die Seite neu, bevor du speicherst. Kopiere vorher deinen Text.",
-    changedMeanwhile: "Jemand hat diesen Eintrag inzwischen geändert, deshalb wurde nichts gespeichert. Brich ab, öffne ihn neu und trag deine Änderung noch einmal ein.",
+    changedMeanwhile: "Der Eintrag hat sich geändert, seit du ihn geöffnet hast. Deine Änderung ist nicht vollständig gespeichert. Brich ab, öffne ihn neu und trag ein, was noch fehlt.",
     memberAlready: "{name} gehört schon dazu.",
     memberFailed: "Das Mitglied konnte nicht aufgenommen werden. Versuche es erneut.",
     rankSearch: "Rang suchen oder eingeben",

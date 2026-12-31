@@ -37,6 +37,8 @@ export interface WorldTies {
   member: Membership[];
   /** Ranks of an organization, highest first */
   ranks: string[];
+  /** Of an organization for DM roles: those members may read once it is opened; what is missing here a DM kept back, or it is not known */
+  shownRanks?: string[];
 }
 
 export const NO_TIES: WorldTies = { places: [], seat: null, partOf: null, member: [], ranks: [] };
@@ -56,9 +58,10 @@ export interface WorldTiesPayload {
   partOf?: string;
   member?: Membership[];
   ranks?: string[];
+  shownRanks?: string[];
 }
 
-const KEYS = ['v', 'of', 'places', 'seat', 'partOf', 'member', 'ranks'];
+const KEYS = ['v', 'of', 'places', 'seat', 'partOf', 'member', 'ranks', 'shownRanks'];
 
 const isId = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
 const isRank = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= TIE_LIMITS.rank && value === value.trim();
@@ -111,13 +114,18 @@ export function parseWorldTies(value: unknown): WorldTiesPayload | null {
     if (!ranks) return null;
     payload.ranks = ranks;
   }
+  if (value.shownRanks !== undefined) {
+    const shown = parseList(value.shownRanks, TIE_LIMITS.ranks, (rank) => (isRank(rank) && payload.ranks?.includes(rank) ? rank : null), (rank) => rank);
+    if (!shown) return null;
+    payload.shownRanks = shown;
+  }
   return payload;
 }
 
 /** The ties of a row; what is missing is empty */
-export const tiesIn = ({ places = [], seat, partOf, member = [], ranks = [] }: Omit<WorldTiesPayload, 'v' | 'of'>): WorldTies => ({ places, seat: seat ?? null, partOf: partOf ?? null, member, ranks });
+export const tiesIn = ({ places = [], seat, partOf, member = [], ranks = [], shownRanks }: Omit<WorldTiesPayload, 'v' | 'of'>): WorldTies => ({ places, seat: seat ?? null, partOf: partOf ?? null, member, ranks, ...(shownRanks ? { shownRanks } : {}) });
 
-export const tiesPayload = (of: TieSubject, { places, seat, partOf, member, ranks }: WorldTies): WorldTiesPayload => ({
+export const tiesPayload = (of: TieSubject, { places, seat, partOf, member, ranks, shownRanks = [] }: WorldTies): WorldTiesPayload => ({
   v: 1,
   of: { kind: of.kind, id: of.id.toLowerCase() },
   ...(places.length > 0 ? { places } : {}),
@@ -125,11 +133,12 @@ export const tiesPayload = (of: TieSubject, { places, seat, partOf, member, rank
   ...(partOf ? { partOf } : {}),
   ...(member.length > 0 ? { member } : {}),
   ...(ranks.length > 0 ? { ranks } : {}),
+  ...(shownRanks.length > 0 ? { shownRanks } : {}),
 });
 
 const membershipKey = ({ id, rank, secret }: Membership) => JSON.stringify([id, rank ?? null, secret ?? false]);
 export const sameTies = (a: WorldTies, b: WorldTies): boolean =>
-  a.seat === b.seat && a.partOf === b.partOf && a.places.join() === b.places.join() && a.member.map(membershipKey).join() === b.member.map(membershipKey).join() && JSON.stringify(a.ranks) === JSON.stringify(b.ranks);
+  a.seat === b.seat && a.partOf === b.partOf && a.places.join() === b.places.join() && a.member.map(membershipKey).join() === b.member.map(membershipKey).join() && JSON.stringify([a.ranks, a.shownRanks ?? []]) === JSON.stringify([b.ranks, b.shownRanks ?? []]);
 
 /** What a form entered, as it may be stored: each once, no longer than allowed, a seat among the places */
 export function cleanTies(ties: WorldTies, selfId: string): WorldTies {
@@ -155,12 +164,14 @@ export function cleanTies(ties: WorldTies, selfId: string): WorldTies {
 export function mergeTies(rows: readonly WorldTies[]): WorldTies {
   const member = new Map<string, Membership>();
   for (const row of rows) for (const entry of row.member) if (!member.has(entry.id)) member.set(entry.id, entry);
+  const ranked = rows.find((row) => row.ranks.length > 0);
   return {
     places: [...new Set(rows.flatMap((row) => row.places))],
     seat: rows.find((row) => row.seat)?.seat ?? null,
     partOf: rows.find((row) => row.partOf)?.partOf ?? null,
     member: [...member.values()],
-    ranks: rows.find((row) => row.ranks.length > 0)?.ranks ?? [],
+    ranks: ranked?.ranks ?? [],
+    ...(ranked?.shownRanks ? { shownRanks: ranked.shownRanks } : {}),
   };
 }
 
@@ -226,9 +237,14 @@ export interface SplitTies {
  * (`stored`: the row every member reads now): unknown is not the same as open.
  * A rank members read already stays where they read it, or its absence would
  * tell them that somebody bears it in secret (`isHiddenRank`: `hiddenRanks`).
+ * An organization for DM roles keeps which ones they may read later (`shownRanks`).
  */
 export function splitTies(visibility: CampaignContentVisibility, ties: WorldTies, stored: WorldTies | null, visibilityOf: VisibilityOf, isHiddenRank: (rank: string) => boolean = () => false): SplitTies {
-  if (visibility === 'gm') return { open: NO_TIES, hidden: ties };
+  if (visibility === 'gm') {
+    const { places, seat, partOf, member, ranks } = ties;
+    const shownRanks = ranks.filter((rank) => !isHiddenRank(rank));
+    return { open: NO_TIES, hidden: { places, seat, partOf, member, ranks, ...(shownRanks.length > 0 ? { shownRanks } : {}) } };
+  }
   const before = new Set(stored ? named(stored) : []);
   const isOpen = (id: string) => {
     const target = visibilityOf(id);
@@ -264,14 +280,15 @@ export function openlyBorne(groupId: string, bearers: Iterable<TieBearer>): Set<
 /**
  * Which ranks of an organization only DM roles know of: those that nobody
  * bears openly although somebody bears them, and those that stood only in
- * the row for DM roles so far. One a DM entered and nobody bears is open.
+ * the row for DM roles so far without a word that members may read them
+ * (`shownRanks`). One a DM entered now and nobody bears is open.
  */
-export function hiddenRanks(group: { id: string; visibility: CampaignContentVisibility; tieRows?: { party: readonly { ties: WorldTies }[]; gm: readonly { ties: WorldTies }[] } }, bearers: Iterable<TieBearer>): (rank: string) => boolean {
+export function hiddenRanks(group: { id: string; tieRows?: { party: readonly { ties: WorldTies }[]; gm: readonly { ties: WorldTies }[] } }, bearers: Iterable<TieBearer>): (rank: string) => boolean {
   const all = [...bearers];
   const open = openlyBorne(group.id, all);
   const borne = new Set(all.flatMap(({ ties }) => ties?.member.find(({ id }) => id === group.id)?.rank ?? []));
-  // Of an entry that was for DM roles as a whole its row says nothing about single ranks
-  const apart = group.visibility === 'gm' ? [] : (group.tieRows?.gm ?? []).flatMap((row) => row.ties.ranks).filter((rank) => !group.tieRows?.party.some((row) => row.ties.ranks.includes(rank)));
+  const shown = new Set([...(group.tieRows?.party ?? []).flatMap((row) => row.ties.ranks), ...(group.tieRows?.gm ?? []).flatMap((row) => row.ties.shownRanks ?? [])]);
+  const apart = (group.tieRows?.gm ?? []).flatMap((row) => row.ties.ranks).filter((rank) => !shown.has(rank));
   return (rank) => (borne.has(rank) ? !open.has(rank) : apart.includes(rank));
 }
 
