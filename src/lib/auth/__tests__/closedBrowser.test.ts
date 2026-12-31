@@ -46,7 +46,7 @@ describe('a page that starts', () => {
     held = [];
     documentLike.wasDiscarded = false;
     vi.clearAllMocks();
-    vi.stubGlobal('localStorage', { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => void stored.set(key, value) });
+    vi.stubGlobal('localStorage', { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => void stored.set(key, value), removeItem: (key: string) => void stored.delete(key) });
     vi.stubGlobal('document', documentLike);
     vi.stubGlobal('window', { setInterval: vi.fn(), addEventListener: vi.fn() });
     vi.stubGlobal('navigator', { ...DESKTOP, locks: { query: async () => ({ held }), request: vi.fn(async () => undefined) } });
@@ -64,6 +64,13 @@ describe('a page that starts', () => {
     expect(stored.get(LAST_OPEN_KEY)).toBe(open(NOW - 6 * 60_000));
   });
 
+  it('forgets when a page was open last once nobody is signed in', async () => {
+    stored.set(LAST_OPEN_KEY, open(NOW - 60_000));
+    root.style.visibility = 'hidden';
+    await watchClosedBrowser(undefined);
+    expect([stored.has(LAST_OPEN_KEY), root.style.visibility, calls.fetch.mock.calls.length]).toEqual([false, '', 0]);
+  });
+
   it('stays after a reload or a link, beside another page, at the first visit and when the browser only put it to sleep', async () => {
     expect([await start(0), await start(4), await start(null, 'new')]).toEqual(['stays', 'stays', 'stays']);
     held = [{ name: 'campaign-realms.open-page' }];
@@ -75,9 +82,9 @@ describe('a page that starts', () => {
     expect(stored.get(LAST_OPEN_KEY)).toBe(open(NOW));
   });
 
-  it('does nothing for members who stay signed in', async () => {
+  it('only forgets when a page was open last for members who stay signed in', async () => {
     expect(await start(60, '')).toBe('stays');
-    expect(stored.get(LAST_OPEN_KEY)).toBe(open(NOW - 60 * 60_000));
+    expect(stored.has(LAST_OPEN_KEY)).toBe(false);
   });
 
   it('shows the page again on a phone that called itself a computer before', async () => {

@@ -73,10 +73,20 @@ function stayOpen(signIn: string): void {
   });
 }
 
+/** A page without such a sign-in, as after signing out, leaves no trace of an earlier one */
+function forgetLastOpen(): void {
+  try {
+    localStorage.removeItem(LAST_OPEN_KEY);
+  } catch {
+    // Storage blocked: nothing is kept there either
+  }
+}
+
 /** Called once by every page (BaseDocument.astro); `signIn` names a sign-in that ends with its browser */
 export async function watchClosedBrowser(signIn: string | undefined): Promise<void> {
   // The page's head may have hidden the page without knowing any of this
   const show = () => (document.documentElement.style.visibility = '');
+  if (!signIn) forgetLastOpen();
   if (!signIn || !('locks' in navigator) || !isComputer(navigator)) return void show();
   try {
     if (wasClosed(localStorage.getItem(LAST_OPEN_KEY), signIn, Date.now()) && !wasAsleep()) {
