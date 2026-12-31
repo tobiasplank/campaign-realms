@@ -7,7 +7,7 @@
 -- party's chest; and the keys of a full campaign; and the last copy of a
 -- campaign key; and the vaults of an account; and fog and figures on maps; and copies of fight events; and what
 -- became of a play request; and edits of DM roles on characters of players; and what they allow on a sheet; and answers to proposals; and the loot of fights; and rows
--- that follow what a member can open; and the second factor; and rests of the group. Works on accounts and campaigns of its own and rolls
+-- that follow what a member can open; and the second factor; and rests of the group; and new addresses nobody confirmed. Works on accounts and campaigns of its own and rolls
 -- everything back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
@@ -3571,8 +3571,8 @@ begin
       ('0190a000-0000-7000-8000-00000000000' || to_hex(v_step))::uuid, v_user, case when v_step in (7, 8) then 'aal2' else 'aal1' end::auth.aal_level, now() - case v_step when 6 then interval '2 days' else interval '90 days' end,
       (now() - case when v_step in (8, 10) then interval '31 days' else interval '1 day' end) at time zone 'utc');
   end loop;
-  insert into public.confirmed_sessions (session_id, user_id, method, stays, used_at)
-  select ('0190a000-0000-7000-8000-00000000000' || v.n)::uuid, v_user, 'mail', v.stays, now() - v.unused
+  insert into public.confirmed_sessions (session_id, user_id, method, stays, used_at, browser, system, country)
+  select ('0190a000-0000-7000-8000-00000000000' || v.n)::uuid, v_user, 'mail', v.stays, now() - v.unused, 'Firefox', 'Linux', 'DE'
   from (values (1, true, interval '29 days'), (2, true, interval '30 days'), (3, false, interval '23 hours'), (4, false, interval '24 hours'), (5, true, interval '20 hours')) v (n, stays, unused);
   insert into public.account_devices (user_id, device_hash, last_seen_at) values (v_user, pg_temp.dig('a'), now() - interval '29 days'), (v_user, pg_temp.dig('b'), now() - interval '31 days'), (v_other, pg_temp.dig('a'), now() - interval '29 days');
   perform public.note_sign_in_use(v_user, c.session_id, pg_temp.dig('a')) from public.confirmed_sessions c where c.user_id = v_user;
@@ -3586,6 +3586,12 @@ begin
   -- What ran out is remembered for 30 days, until everything of the account is ended on purpose
   perform private.purge_sign_ins();
   perform pg_temp.expect('kept as run out', (select string_agg(right(session_id::text, 1) || (ran_out_at is not null), ',' order by session_id) from public.confirmed_sessions where user_id = v_user), '1false,2true,3false,4true,5false');
+  perform pg_temp.expect('without where and when it was used', (select string_agg(right(session_id::text, 1), '' order by session_id) from public.confirmed_sessions where user_id = v_user and used_at is null and browser is null and system is null and country is null and confirmed_at = 'epoch' and not stays), '24');
+  perform pg_temp.expect('the others know it still', (select string_agg(right(session_id::text, 1), '' order by session_id) from public.confirmed_sessions where user_id = v_user and used_at is not null and browser = 'Firefox' and system = 'Linux' and country = 'DE' and confirmed_at > 'epoch'), '135');
+  -- The server noted it, but the sign-in service did not end it
+  insert into auth.sessions (id, user_id, aal, created_at, refreshed_at) values ('0190a000-0000-7000-8000-000000000004', v_user, 'aal1', now() - interval '90 days', now() at time zone 'utc');
+  perform private.end_unused_sign_ins();
+  perform pg_temp.expect('the next run does', (select count(*)::text from auth.sessions where id = '0190a000-0000-7000-8000-000000000004'), '0');
   update public.confirmed_sessions set ran_out_at = now() - interval '31 days' where session_id = '0190a000-0000-7000-8000-000000000002';
   perform private.purge_sign_ins();
   perform pg_temp.expect('not for longer', (select string_agg(right(session_id::text, 1), '' order by session_id) from public.confirmed_sessions where user_id = v_user), '1345');
@@ -3919,5 +3925,45 @@ begin
   perform pg_temp.expect('and taking it over late changes nothing', pg_temp.try_as('replayer', format('select public.take_campaign_rests(%L, array[%L]::uuid[])', v_char, v_second)), 'ok');
 end;
 $rests$;
+
+-- A new address nobody confirmed goes within 48 hours, with its links (20261231080000); the account stays as it was.
+-- The time runs from when the links were sent last
+do $addresses$
+declare
+  v_old uuid;
+  v_new uuid;
+  v_before text;
+  v_state text := 'select concat_ws('' '', nullif(u.email_change, ''''), nullif(u.email_change_token_new, ''''), nullif(u.email_change_token_current, ''''), nullif(u.email_change_confirm_status, 0), u.email_change_sent_at) from auth.users u where u.id = %L';
+  v_text text;
+begin
+  insert into t_users (name) values ('adold'), ('adnew');
+  v_old := pg_temp.uid('adold');
+  v_new := pg_temp.uid('adnew');
+  insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, raw_user_meta_data, created_at,
+    email_change, email_change_token_new, email_change_token_current, email_change_confirm_status, email_change_sent_at)
+  select id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-' || name || '@example.test', 'hash', now() - interval '99 days',
+         jsonb_build_object('username', 'rolestest' || name), now() - interval '100 days', 'roles-other-' || name || '@example.test', 'new-' || id, 'current-' || id, 1,
+         now() - case name when 'adold' then interval '47 hours 1 minute' else interval '46 hours 59 minutes' end
+  from t_users where name in ('adold', 'adnew');
+  insert into auth.one_time_tokens (id, user_id, token_type, token_hash, relates_to)
+  select gen_random_uuid(), u.id, t.kind::auth.one_time_token_type, t.kind || u.id, u.email_change
+  from auth.users u, unnest(array['email_change_token_new', 'email_change_token_current', 'recovery_token']) t (kind) where u.id in (v_old, v_new);
+  select concat_ws(' ', u.email, u.encrypted_password, u.email_confirmed_at) into v_before from auth.users u where u.id = v_old;
+
+  perform private.purge_unconfirmed_addresses();
+  execute format(v_state, v_old) into v_text;
+  perform pg_temp.expect('nothing is left of the address', v_text, '');
+  perform pg_temp.expect('nor of its links, others count on', (select string_agg(token_type::text, ' ') from auth.one_time_tokens where user_id = v_old), 'recovery_token');
+  perform pg_temp.expect('the account stays', (select concat_ws(' ', u.email, u.encrypted_password, u.email_confirmed_at) from auth.users u where u.id = v_old), v_before);
+  perform pg_temp.expect('a younger one waits', (select email_change_token_new from auth.users where id = v_new), 'new-' || v_new);
+  perform pg_temp.expect('with its links', (select count(*)::text from auth.one_time_tokens where user_id = v_new), '3');
+
+  -- Without a time nobody can tell how old it is
+  update auth.users set email_change_sent_at = null where id = v_new;
+  perform private.purge_unconfirmed_addresses();
+  execute format(v_state, v_new) into v_text;
+  perform pg_temp.expect('one without a time goes', v_text, '');
+end;
+$addresses$;
 
 rollback;

@@ -21,6 +21,8 @@ export type ConfirmedBy = (typeof METHODS)[number];
 const SHOWN: Record<'mail' | 'app', ReadonlySet<ConfirmedBy | null>> = { mail: new Set<ConfirmedBy>(['mail', 'app', 'recovery', 'link', 'seed']), app: new Set<ConfirmedBy>(['app']) };
 /** And for how long, no matter when the sign-in began */
 const FRESH_MS = 10 * 60 * 1000;
+/** In place of a time that is forgotten; no code counts as fresh with it */
+const NEVER = new Date(0).toISOString();
 
 /** The session a token belongs to. What it says counts only for tokens the sign-in service just gave or checked */
 export function sessionIdOf(accessToken: string | undefined): string | null {
@@ -60,22 +62,22 @@ export async function readConfirmation(service: ServiceClient | null, userId: st
     return undefined;
   }
   const method = METHODS.find((known) => known === data?.method);
-  return data && method ? { method, at: Date.parse(data.confirmed_at), use: { sessionId, stays: data.stays, usedAt: Date.parse(data.used_at) }, described: data.described } : null;
+  return data && method ? { method, at: Date.parse(data.confirmed_at), use: { sessionId, stays: data.stays, usedAt: data.used_at ? Date.parse(data.used_at) : 0 }, described: data.described } : null;
 }
 
 /** Notes for the account's list of devices where the session is used from, once and without anybody waiting for it */
 export async function describeSession(sessionId: string, headers: Pick<Headers, 'get'>): Promise<void> {
   try {
-    const answer = await createSupabaseServiceClient()?.from('confirmed_sessions').update({ ...deviceNames(headers), described: true }).eq('session_id', sessionId).eq('described', false);
+    const answer = await createSupabaseServiceClient()?.from('confirmed_sessions').update({ ...deviceNames(headers), described: true }).eq('session_id', sessionId).eq('described', false).is('ran_out_at', null);
     if (answer?.error) console.error('[auth] Describing a sign-in failed:', errorCode(answer.error));
   } catch (err) {
     console.error('[auth] Describing a sign-in failed:', errorCode(err));
   }
 }
 
-/** Notes that the session ended only because it went unused; when that fails, open pages leave as with any other end */
+/** Notes that the session ended only because it went unused, and nothing else any more: where and when it was used goes with it. When that fails, open pages leave as with any other end */
 export async function noteRanOut(service: ServiceClient | null, sessionId: string): Promise<void> {
-  const answer = await service?.from('confirmed_sessions').update({ ran_out_at: new Date().toISOString() }).eq('session_id', sessionId).is('ran_out_at', null);
+  const answer = await service?.from('confirmed_sessions').update({ ran_out_at: new Date().toISOString(), used_at: null, browser: null, system: null, country: null, confirmed_at: NEVER, stays: false }).eq('session_id', sessionId).is('ran_out_at', null);
   if (answer?.error) console.error('[auth] Noting an unused sign-in failed:', errorCode(answer.error));
 }
 

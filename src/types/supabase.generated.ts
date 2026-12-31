@@ -3002,7 +3002,7 @@ export type Database = {
           session_id: string
           stays: boolean
           system: string | null
-          used_at: string
+          used_at: string | null
           user_id: string
         }
         ComputedFields: never
@@ -3016,7 +3016,7 @@ export type Database = {
           session_id: string
           stays?: boolean
           system?: string | null
-          used_at?: string
+          used_at?: string | null
           user_id: string
         }
         Update: {
@@ -3029,7 +3029,7 @@ export type Database = {
           session_id?: string
           stays?: boolean
           system?: string | null
-          used_at?: string
+          used_at?: string | null
           user_id?: string
         }
         Relationships: []
