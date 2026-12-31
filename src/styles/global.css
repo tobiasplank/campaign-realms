@@ -1512,6 +1512,12 @@
   padding-inline: 0.5rem;
   text-align: center;
   font-variant-numeric: tabular-nums;
+  /* Minus and plus stand beside it, the browser's own arrows go; the arrow keys still count */
+  appearance: textfield;
+}
+
+.realm-stepper-input::-webkit-inner-spin-button {
+  display: none;
 }
 
 /* Painted strokes reach past their buttons; at the page edge they must not

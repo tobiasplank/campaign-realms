@@ -953,11 +953,6 @@
   font-family: var(--realm-font-numeric);
   font-variant-numeric: lining-nums tabular-nums;
   font-size: 2rem;
-  appearance: textfield;
-}
-
-.realm-fight-amount .realm-stepper-input::-webkit-inner-spin-button {
-  display: none;
 }
 
 /* Few choices share the line */
