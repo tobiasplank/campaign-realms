@@ -1,9 +1,11 @@
 /**
  * "On the table" (plan 07b, step 1): what the DM shows, the same for
  * everyone. DM roles have the queue or an album beside it, everyone the full
- * screen and what was shown today (redesign, stage 8: on phones below the table).
+ * screen and what was shown today. While nothing is presented the painting of
+ * the page's head is the stage, and the sign hangs on its beam (`realm-table-bare`
+ * makes the room, table.css).
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
@@ -26,15 +28,14 @@ import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import HeaderPart from '../campaign/workspace/HeaderPart';
 import { useWide } from '../../lib/ui/useWide';
 import AlbumBeside from './AlbumBeside';
-import EmptyStage from './EmptyStage';
 import type { PaperAreas, PresentPaper } from './loadPapers';
 import { albumBesideTable, keepOpened } from './openedAlbum';
 import PageButtons from './PageButtons';
 import PictureList from './PictureList';
 import { paperRow, pictureRow, type TableRow } from './rows';
-import ShownToday from './ShownToday';
 import StageView, { shownWords } from './StageView';
 import { FullTable } from './TableScreen';
+import TableSign from './TableSign';
 import { useActions } from './useActions';
 import { usePapers } from './usePapers';
 import { useTable, type LoadedTable } from './useTable';
@@ -49,6 +50,8 @@ interface Props {
   lang: Locale;
   userId: string;
   campaignId: string;
+  /** Its title, which the server knows */
+  campaign: string;
   isDm: boolean;
   /** The second screen: this page without controls */
   screenHref: string;
@@ -72,14 +75,13 @@ function Table(props: Props & { identity: Identity }) {
   const names = useViewers(campaignId);
   const waiting = useDelayedFlag(!table && !failed);
   const [full, setFull] = useState(false);
-  const [today, setToday] = useState<{ id?: string } | null>(null);
+  const [today, setToday] = useState(false);
   const wide = useWide();
 
   const stage = table?.stage ?? null;
   const shown = stage?.shown ?? null;
   const earlier = useMemo(() => (stage && table ? shownToday(stage, table.session, new Date()) : []), [stage, table]);
-  // That nothing is presented stands on the empty stage
-  const line = !stage ? null : isDm ? viewersLine(names, t, lang) : shown ? t.line.shown : null;
+  const line = !stage ? null : isDm ? viewersLine(names, t, lang) : shown ? t.line.shown : t.line.waiting;
 
   if (!table || !context) {
     if (failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
@@ -96,7 +98,6 @@ function Table(props: Props & { identity: Identity }) {
   }
   if (!stage) return <Alert tone="info">{t.locked}</Alert>;
 
-  const openToday = (id?: string) => setToday({ id });
   const tools = (
     <>
       {isDm && (
@@ -110,40 +111,33 @@ function Table(props: Props & { identity: Identity }) {
           {t.fullscreen}
         </Button>
       )}
-      {wide && earlier.length > 0 && (
-        <Button variant="ghost" icon="history" onClick={() => openToday()}>
+      {earlier.length > 0 && (
+        <Button variant="ghost" icon="history" onClick={() => setToday(true)}>
           {formatMessage(t.todayCount, { count: earlier.length })}
         </Button>
       )}
     </>
   );
-  const view = shown ? (
-    <StageView piece={shown} lang={lang} />
-  ) : (
-    <EmptyStage title={t.empty.title}>{isDm ? t.empty.dmText : t.empty.playerText}</EmptyStage>
-  );
-  const before = !wide && <ShownToday pieces={earlier} onOpen={openToday} t={t} />;
+  const view = shown ? <StageView piece={shown} lang={lang} /> : <TableSign title={t.empty.title} text={isDm ? t.empty.dmText : t.empty.playerText} />;
 
   return (
     <>
       {line && <HeaderPart place="line">{line}</HeaderPart>}
-      {wide && <HeaderPart place="actions">{tools}</HeaderPart>}
       <p className="sr-only" aria-live="polite">
         {shown ? shownWords(shown, lang) : t.line.nothing}
       </p>
       {isDm ? (
-        <DmTable context={context} table={table} reload={reload} t={t} lang={lang} picturesHref={props.picturesHref} tools={!wide && tools} today={before} areas={props.areas}>
+        <DmTable context={context} table={table} reload={reload} t={t} lang={lang} picturesHref={props.picturesHref} tools={tools} wide={wide} areas={props.areas}>
           {view}
         </DmTable>
       ) : (
-        <div className="space-y-6">
+        <div className={shown ? 'space-y-6' : 'realm-table-bare'}>
           {view}
-          {!wide && shown && <div className="realm-table-tools">{tools}</div>}
-          {before}
+          {shown && wide ? <HeaderPart place="actions">{tools}</HeaderPart> : (shown || earlier.length > 0) && <div className="realm-table-tools">{tools}</div>}
         </div>
       )}
-      {full && <FullTable piece={shown} lang={lang} onClose={() => setFull(false)} />}
-      {today && <TodayDialog pieces={earlier} first={today.id} lang={lang} onClose={() => setToday(null)} dm={isDm ? { context, shownId: shown?.id ?? null, reload } : null} />}
+      {full && <FullTable piece={shown} campaign={props.campaign} lang={lang} onClose={() => setFull(false)} />}
+      {today && <TodayDialog pieces={earlier} lang={lang} onClose={() => setToday(false)} dm={isDm ? { context, shownId: shown?.id ?? null, reload } : null} />}
     </>
   );
 }
@@ -164,16 +158,28 @@ interface DmProps {
   t: Texts;
   lang: Locale;
   picturesHref: string;
-  /** Screens, on phones; wide windows have them in the head of the page */
+  /** Screens and what was shown today: in the head of the page, on phones below the picture, below the stage while it is empty */
   tools: React.ReactNode;
-  today: React.ReactNode;
+  wide: boolean;
   areas: PaperAreas;
   children: React.ReactNode;
 }
 
 const TABS = 'table-beside';
 
-function DmTable({ context, table, reload, t, lang, picturesHref, tools, today, areas, children }: DmProps) {
+/** "Show {line}" on one line: a long title ends in dots, the words around it stay whole in every language */
+function NamedLabel({ template, name }: { template: string; name: string }) {
+  const [before, after = ''] = template.split('{line}');
+  return (
+    <span className="flex min-w-0" title={formatMessage(template, { line: name })}>
+      <span className="shrink-0 whitespace-pre">{before}</span>
+      <span className="min-w-0 truncate">{name}</span>
+      <span className="shrink-0 whitespace-pre">{after}</span>
+    </span>
+  );
+}
+
+function DmTable({ context, table, reload, t, lang, picturesHref, tools, wide, areas, children }: DmProps) {
   const { pictures, queue } = table;
   const [picking, setPicking] = useState(false);
   /** Shown to everyone only after the DM said so */
@@ -228,57 +234,89 @@ function DmTable({ context, table, reload, t, lang, picturesHref, tools, today, 
   const next = byId.get((around ? around.next : nextInQueue(queue, shownId, (id) => byId.has(id))) ?? '');
   const previous = around ? byId.get(around.previous ?? '') : at > 0 ? waiting[at - 1] : undefined;
   const name = next && (next.paper ? next.paper.title : titleOf(next.picture.payload));
-  const nextLabel = around ? (started ? t.album.next : t.album.first) : name ? formatMessage(t.showNext, { line: name }) : t.next;
+  const nextLabel = around ? (started ? t.album.next : t.album.first) : name ? <NamedLabel template={t.showNext} name={name} /> : t.next;
+  const bare = shown === null;
+  // The buttons stand elsewhere once something is shown: who used one of them goes on from here
+  const desk = useRef<HTMLDivElement>(null);
+  const opened = useRef(false);
+  useEffect(() => {
+    // The page itself opens where it begins
+    if (!opened.current) opened.current = true;
+    else if (!picking && !asking && document.activeElement === document.body) desk.current?.focus({ preventScroll: true });
+  }, [bare, picking, asking]);
+  const goesOn = !bare && (next !== undefined || around !== null);
+  const present = (
+    <Button variant={goesOn ? 'ghost' : 'primary'} icon={goesOn ? 'image' : undefined} onClick={() => setPicking(true)}>
+      {t.present.title}
+    </Button>
+  );
   return (
-    <div className="realm-table-desk">
-      <div className="realm-table-desk__stage">
-        {children}
-        {shown?.type === 'paper' && lying && <PageButtons page={shown.page} count={shown.count} t={t} onTurn={(page) => void turn(shown, lying, page)} />}
-        <div className="realm-table-tools">
-          {shownId && (
+    <div ref={desk} tabIndex={-1} className={bare ? 'realm-table-desk realm-table-bare' : 'realm-table-desk'}>
+      {bare ? (
+        children
+      ) : (
+        <div className="realm-table-desk__stage">
+          {children}
+          {shown.type === 'paper' && lying && <PageButtons page={shown.page} count={shown.count} t={t} onTurn={(page) => void turn(shown, lying, page)} />}
+          {wide && (
+            <HeaderPart place="actions">
+              {goesOn && present}
+              {tools}
+            </HeaderPart>
+          )}
+          <div className="realm-table-tools">
+            {/* Leafing buttons are never disabled: they would lose the focus, and it goes on with the same key */}
+            {(previous || (around && started)) && (
+              <Button variant="ghost" icon="arrow-left" aria-disabled={!previous || undefined} onClick={() => leaf(previous)}>
+                {t.album.previous}
+              </Button>
+            )}
             <Button variant="ghost" icon="eye-off" busy={actions.busy === 'table'} disabled={busy} onClick={() => void actions.clear()}>
               {t.clear}
             </Button>
-          )}
-          {/* Leafing buttons are never disabled: they would lose the focus, and it goes on with the same key */}
-          {(previous || (around && started)) && (
-            <Button variant="ghost" icon="arrow-left" aria-disabled={!previous || undefined} onClick={() => leaf(previous)}>
-              {t.album.previous}
-            </Button>
-          )}
-          {(next || around) && (
+            {!wide && goesOn && present}
+            {!wide && tools}
             <span className="realm-table-next">
-              <Button variant="primary" aria-disabled={!next || undefined} onClick={() => leaf(next)}>
-                <span className="line-clamp-1 wrap-anywhere">{nextLabel}</span>
-              </Button>
+              {goesOn ? (
+                <Button variant="primary" aria-disabled={!next || undefined} onClick={() => leaf(next)}>
+                  {nextLabel}
+                </Button>
+              ) : (
+                present
+              )}
             </span>
-          )}
-          <Button variant={next || around ? 'ghost' : 'primary'} icon={next || around ? 'eye' : undefined} onClick={() => setPicking(true)}>
-            {t.present.title}
-          </Button>
-          {tools}
+          </div>
         </div>
-      </div>
+      )}
       <section aria-labelledby={albums.length > 0 ? undefined : 'table-queue'} aria-label={albums.length > 0 ? t.album.beside : undefined} className="realm-table-desk__queue">
-        {albums.length > 0 ? (
-          <Tabs
-            idPrefix={TABS}
-            label={t.album.beside}
-            value={open ? 'album' : 'queue'}
-            onChange={(side) => openAlbum(side === 'album' ? ((open ?? albums[0])?.album.id ?? null) : null)}
-            tabs={[
-              { id: 'queue', label: t.queue },
-              { id: 'album', label: t.album.label },
-            ]}
-          />
-        ) : (
-          <h2 id="table-queue" className="realm-table-heading">
-            {t.queue}
-          </h2>
-        )}
+        {bare && !wide && <div className="realm-table-tools">{tools}</div>}
+        <div className="realm-table-desk__head">
+          {albums.length > 0 ? (
+            <Tabs
+              idPrefix={TABS}
+              label={t.album.beside}
+              value={open ? 'album' : 'queue'}
+              onChange={(side) => openAlbum(side === 'album' ? ((open ?? albums[0])?.album.id ?? null) : null)}
+              tabs={[
+                { id: 'queue', label: t.queue },
+                { id: 'album', label: t.album.label },
+              ]}
+            />
+          ) : (
+            <h2 id="table-queue" className="realm-table-heading">
+              {t.queue}
+            </h2>
+          )}
+          {bare && (
+            <div className="realm-table-tools">
+              {wide && tools}
+              <span className="realm-table-next">{present}</span>
+            </div>
+          )}
+        </div>
         <div {...(albums.length > 0 ? tabPanelProps(TABS, open ? 'album' : 'queue', true) : {})} className="space-y-3">
           {open ? (
-            <AlbumBeside albums={albums} open={open} onOpen={openAlbum} queue={queue} shownId={shownId} nextId={next?.id ?? null} actions={actions} t={t} count={counted(t.gallery.count, open.pictures.length, lang)} />
+            <AlbumBeside albums={albums} open={open} onOpen={openAlbum} queue={queue} shownId={shownId} nextId={goesOn ? (next?.id ?? null) : null} actions={actions} t={t} count={counted(t.gallery.count, open.pictures.length, lang)} />
           ) : waiting.length === 0 ? (
             <p className="text-sm text-fg-secondary">{t.queueEmpty}</p>
           ) : (
@@ -286,7 +324,7 @@ function DmTable({ context, table, reload, t, lang, picturesHref, tools, today, 
               rows={waiting}
               onShow={(row) => void showRow(row)}
               shownId={shownId}
-              nextId={next?.id ?? null}
+              nextId={goesOn ? (next?.id ?? null) : null}
               actions={actions}
               t={t}
               menu={(row, index) => [
@@ -309,7 +347,6 @@ function DmTable({ context, table, reload, t, lang, picturesHref, tools, today, 
           </a>
         </div>
       </section>
-      {today}
       {picking && <PresentDialog lang={lang} table={table} papers={papers} areas={areas} actions={actions} picturesHref={picturesHref} onShow={(row, page) => void showRow(row, page)} onClose={() => setPicking(false)} />}
       {askedPaper && <AskShow paper={askedPaper} lang={lang} busy={busy} onClose={() => setAsking(null)} onShow={() => void agree()} />}
     </div>

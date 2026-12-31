@@ -23,11 +23,12 @@ const SCALE = { min: 0.8, max: 3 } as const;
 /** How much larger the paper may be so that all of it shows */
 function useScale(full: boolean) {
   const place = useRef<HTMLDivElement>(null);
+  const shell = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   useLayoutEffect(() => {
-    const [outer, inner] = [place.current, box.current];
-    if (!full || !outer || !inner) return;
+    const [outer, held, inner] = [place.current, shell.current, box.current];
+    if (!full || !outer || !held || !inner) return;
     const measure = () => {
       const paper = inner.firstElementChild;
       if (!(paper instanceof HTMLElement) || paper.offsetHeight === 0) return;
@@ -35,8 +36,8 @@ function useScale(full: boolean) {
       const room = { width: outer.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight), height: outer.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom) };
       const next = Math.max(SCALE.min, Math.min(SCALE.max, room.width / paper.offsetWidth, room.height / paper.offsetHeight));
       setScale(next);
-      // A scaled box keeps its old place in the page: this gives it the new one
-      inner.style.height = `${paper.offsetHeight * next}px`;
+      // A scaled box keeps its old place in the page: the shell around it, not scaled itself, gives it the new one
+      held.style.height = `${paper.offsetHeight * next}px`;
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -44,18 +45,20 @@ function useScale(full: boolean) {
     if (inner.firstElementChild) observer.observe(inner.firstElementChild);
     return () => observer.disconnect();
   }, [full]);
-  return { place, box, scale };
+  return { place, shell, box, scale };
 }
 
 export default function PaperStage({ piece, lang, full = false }: { piece: PaperPiece; lang: Locale; full?: boolean }) {
   const dictionary = getTranslations(lang);
-  const { place, box, scale } = useScale(full);
+  const { place, shell, box, scale } = useScale(full);
   return (
     <div ref={place} className={full ? 'realm-table-paper realm-table-paper--full' : 'realm-table-paper'}>
-      <div ref={box} className={full ? 'grid items-start justify-items-center' : 'contents'} style={full ? { transform: `scale(${scale})` } : undefined}>
-        <StillPaper outside={{ kind: piece.paper, cover: piece.cover ?? '', seal: piece.seal, wear: piece.wear }} sealed={piece.writing === null} dictionary={dictionary}>
-          {piece.writing && <Writing piece={piece} writing={piece.writing} dictionary={dictionary} />}
-        </StillPaper>
+      <div ref={shell} className={full ? undefined : 'contents'}>
+        <div ref={box} className={full ? 'grid items-start justify-items-center' : 'contents'} style={full ? { transform: `scale(${scale})` } : undefined}>
+          <StillPaper outside={{ kind: piece.paper, cover: piece.cover ?? '', seal: piece.seal, wear: piece.wear }} sealed={piece.writing === null} dictionary={dictionary}>
+            {piece.writing && <Writing piece={piece} writing={piece.writing} dictionary={dictionary} />}
+          </StillPaper>
+        </div>
       </div>
     </div>
   );
