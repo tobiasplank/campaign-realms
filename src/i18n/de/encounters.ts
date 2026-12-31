@@ -750,7 +750,7 @@ export const texts: typeof english = {
       turnOf: { other: "{name} ist am Zug", name: "Du bist am Zug" },
       hiddenRollsOn: "Der DM darf in diesem Kampf verdeckt würfeln.",
       hiddenRolls: "Verdeckte Würfe",
-      hiddenRollsHint: "DM-Rollen dürfen in diesem Kampf verdeckt würfeln; Spieler sehen, dass das eingeschaltet ist.",
+      hiddenRollsHint: "DMs dürfen in diesem Kampf verdeckt würfeln; Spieler sehen, dass das eingeschaltet ist.",
       partly: {
         head: "Läuft bereits",
         preparing: "Der Kampf wird für dich vorbereitet",

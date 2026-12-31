@@ -121,7 +121,7 @@ export default function FightHeader({ fight, wide, upNextText, decided, correcti
         {economy}
       </div>
       <div className="realm-fight-head__ways">
-        {!chasing && isDm && fight.mapButton}
+        {!chasing && isDm && fight.mapButton && <div className="realm-fight-head__map">{fight.mapButton}</div>}
         {wide && isDm ? (
           <>
             {!running &&
