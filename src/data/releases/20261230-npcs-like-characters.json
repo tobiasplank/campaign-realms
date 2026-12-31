@@ -20,20 +20,20 @@
       "de": "Nach einem Kampf liegt in der Beute, was besiegte NPCs bei sich trugen. Was du verteilst, verlässt ihr Inventar."
     },
     {
-      "en": "When you change values, you decide whether they count only for this NPC or for its creature in the campaign content too.",
-      "de": "Änderst du Werte, entscheidest du, ob sie nur für diesen NPC gelten oder auch für seine Vorlage in den Kampagneninhalten."
+      "en": "When you change values, you decide whether they count only for this NPC or for its template under “Content” too.",
+      "de": "Änderst du Werte, entscheidest du, ob sie nur für diesen NPC gelten oder auch für seine Vorlage unter „Inhalte“."
     }
   ],
   "details": {
-    "en": "You find NPCs under “Players & characters” in the tab “NPCs”. “New NPC” only asks for a name, role and picture, everything else you write on the page of the NPC. If you give it a stat block, it gets the matching weapons and armor. Players see an NPC once you reveal it, and never your notes for DMs. If the creature an NPC came from changes later, its page tells you, shows the differences and takes the new values over if you like.",
-    "de": "NPCs findest du unter „Spieler & Charaktere“ im Reiter „NPCs“. „Neuer NPC“ fragt nur nach Name, Rolle und Bild, alles Weitere schreibst du auf der Seite des NPC. Gibst du ihm einen Werteblock, bekommt er die passenden Waffen und Rüstungen. Spieler sehen einen NPC erst, wenn du ihn aufdeckst, und nie deine Notizen für DMs. Ändert sich später die Vorlage, aus der ein NPC entstanden ist, sagt dir seine Seite Bescheid, zeigt die Unterschiede und übernimmt die neuen Werte, wenn du möchtest."
+    "en": "You find NPCs in the menu under “Party” in “NPCs”. With “New NPC” you enter a name, role and picture and choose a template if you like. Everything else you write on the page of the NPC. If you give it a stat block, it gets the matching weapons and armor. Players see an NPC once you reveal it, and never your notes for DMs. If the creature an NPC came from changes later, its page tells you, shows the differences and takes the new values over if you like.",
+    "de": "NPCs findest du im Menü unter „Gruppe“ bei „NPCs“. Bei „Neuer NPC“ gibst du Name, Rolle und Bild an und wählst auf Wunsch eine Vorlage. Alles Weitere schreibst du auf der Seite des NPC. Gibst du ihm einen Werteblock, bekommt er die passenden Waffen und Rüstungen. Spieler sehen einen NPC erst, wenn du ihn aufdeckst, und nie deine Notizen für DMs. Ändert sich später die Vorlage, aus der ein NPC entstanden ist, sagt dir seine Seite Bescheid, zeigt die Unterschiede und übernimmt die neuen Werte, wenn du möchtest."
   },
   "image": {
     "en": "/releases/20261230-npcs-like-characters/npc-en.webp",
     "de": "/releases/20261230-npcs-like-characters/npc-de.webp"
   },
   "alt": {
-    "en": "The page of the NPC Garrick Holm with picture, Armor Class, hit points, further values and the buttons for resting",
-    "de": "Die Seite des NPCs Garrick Holm mit Bild, Rüstungsklasse, Trefferpunkten, weiteren Werten und den Knöpfen für die Rast"
+    "en": "The page of the NPC Garrick Holm with picture, hit points, armor, ability checks, skills and the buttons for resting",
+    "de": "Die Seite des NPCs Garrick Holm mit Bild, Trefferpunkten, Rüstung, Attributswürfen, Fertigkeiten und den Knöpfen für die Rast"
   }
 }

@@ -12,8 +12,8 @@
       "de": "Mit „Spielzeit ändern“ legst du als DM während der Session ein früheres oder späteres Ende fest oder lässt es offen."
     },
     {
-      "en": "A bar at the very top shows everyone how much time is left. It turns from green to gold to red.",
-      "de": "Ein Balken ganz oben zeigt allen, wie viel Zeit noch bleibt. Er geht von Grün über Gold zu Rot."
+      "en": "A bar at the very top shows everyone how much time is left. Shortly before the end it turns red.",
+      "de": "Ein Balken ganz oben zeigt allen, wie viel Zeit noch bleibt. Kurz vor dem Ende wird er rot."
     }
   ],
   "image": {

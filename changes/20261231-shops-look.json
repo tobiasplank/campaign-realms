@@ -2,5 +2,6 @@
   "parts": {
     "shops": "minor"
   },
-  "summary": "Shops on painted pages: goods, cart and coins beside each other, the DM's view with waiting orders and latest deals, and a form in three tabs"
+  "summary": "Shops on painted pages: goods, cart and coins beside each other, the DM's view with waiting orders and latest deals, and a form in three tabs",
+  "note": "20261231-shop-trade-give"
 }

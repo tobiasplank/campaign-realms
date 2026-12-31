@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "shops",
+  "title": {
+    "en": "Shopping, trading and giving",
+    "de": "Einkaufen, handeln und schenken"
+  },
+  "points": [
+    {
+      "en": "In a shop you see before you pay what everything costs and how much money you have left.",
+      "de": "Im Laden siehst du vor dem Bezahlen, was alles kostet und wie viel Geld du danach noch hast."
+    },
+    {
+      "en": "In a trade you both see the two offers at a glance. Nothing changes hands until you have both confirmed.",
+      "de": "Beim Tauschen seht ihr beide Angebote auf einen Blick. Getauscht wird erst, wenn ihr beide bestätigt habt."
+    },
+    {
+      "en": "You can now give away a backpack or a pouch together with its contents.",
+      "de": "Einen Rucksack oder Beutel kannst du jetzt samt Inhalt weitergeben."
+    }
+  ],
+  "details": {
+    "en": "You find shops in the menu under “Adventure”. Your order is booked as soon as a DM has the campaign open. If you haggled, your DM decides on the price.\n\nTo trade or give something away, press “Trade” in your character's inventory. A trade also counts only once a DM has the campaign open. A container arrives empty, with its contents beside it.",
+    "de": "Läden findest du im Menü unter „Abenteuer“. Deine Bestellung wird gebucht, sobald ein DM die Kampagne offen hat. Hast du gefeilscht, entscheidet dein DM selbst über den Preis.\n\nZum Tauschen und Schenken drückst du im Inventar deines Charakters auf „Handeln“. Auch ein Tausch zählt erst, wenn ein DM die Kampagne offen hat. Ein Behälter kommt leer an, sein Inhalt liegt lose dabei."
+  },
+  "image": {
+    "en": "/releases/20261231-shop-trade-give/shop-and-trade-en.webp",
+    "de": "/releases/20261231-shop-trade-give/shop-and-trade-de.webp"
+  },
+  "alt": {
+    "en": "A shop with goods and a cart, next to a trade between two characters",
+    "de": "Ein Laden mit Waren und Warenkorb, daneben ein Tausch zwischen zwei Charakteren"
+  }
+}

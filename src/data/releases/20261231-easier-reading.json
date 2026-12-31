@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "codex",
+  "title": {
+    "en": "Quests, journal and wiki are easier to read",
+    "de": "Quests, Journal und Wiki leichter lesen"
+  },
+  "points": [
+    {
+      "en": "Journal and wiki show the list on the left and what you are reading on the right. A quest opens as a paper.",
+      "de": "Journal und Wiki zeigen links die Liste und rechts, was du gerade liest. Eine Quest öffnest du als Papier."
+    },
+    {
+      "en": "Under “Places” a family tree shows what lies where.",
+      "de": "Unter „Orte“ siehst du als Stammbaum, was wo liegt."
+    },
+    {
+      "en": "If you have typed something and want to leave the page, we ask you first.",
+      "de": "Hast du etwas getippt und willst die Seite verlassen, fragen wir dich vorher."
+    }
+  ],
+  "details": {
+    "en": "Quests and the journal are in the menu under “Adventure”, places, the wiki and the calendar under “World”.\n\nThe search in the quests also tells you where it found something. In the wiki, “View” lets you see the entries as a list, as an encyclopedia, by geography, by organization or by relations.\n\nIn the journal you find every session with its report and its entries. The calendar now has a page of its own.",
+    "de": "Quests und Journal stehen im Menü unter „Abenteuer“, Orte, Wiki und Kalender unter „Welt“.\n\nDie Suche bei den Quests sagt dir auch, an welcher Stelle sie etwas gefunden hat. Im Wiki wählst du über „Ansicht“, ob du die Einträge als Liste, als Enzyklopädie, nach Geografie, nach Organisation oder nach Beziehungen sehen möchtest.\n\nIm Journal findest du jede Session mit ihrem Bericht und ihren Einträgen. Der Kalender hat jetzt eine eigene Seite."
+  },
+  "image": {
+    "en": "/releases/20261231-easier-reading/wiki-and-quests-en.webp",
+    "de": "/releases/20261231-easier-reading/wiki-and-quests-de.webp"
+  },
+  "alt": {
+    "en": "An open entry in the wiki beside the list of all entries, next to a quest as a paper",
+    "de": "Ein geöffneter Eintrag im Wiki neben der Liste aller Einträge, daneben eine Quest als Papier"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "character-sheet",
+  "title": {
+    "en": "Rest together",
+    "de": "Gemeinsam rasten"
+  },
+  "points": [
+    {
+      "en": "The whole party can now rest together. DMs open the rest with “Rest” on the overview of the campaign.",
+      "de": "Die ganze Gruppe kann jetzt zusammen rasten. DMs öffnen die Rast über „Rast“ in der Übersicht der Kampagne."
+    },
+    {
+      "en": "DMs set how long the rest lasts. Everyone sees beforehand what it brings their character.",
+      "de": "DMs stellen ein, wie lange die Rast dauert. Alle sehen vorher, was sie ihrem Charakter bringt."
+    },
+    {
+      "en": "Afterwards the sheets take over hit points and spell slots by themselves.",
+      "de": "Danach übernehmen die Bögen Trefferpunkte und Zauberplätze von selbst."
+    },
+    {
+      "en": "The calendar now shows the time of day in the game too. It moves on with every rest.",
+      "de": "Im Kalender steht jetzt auch die Uhrzeit im Spiel. Mit jeder Rast geht sie weiter."
+    }
+  ],
+  "details": {
+    "en": "Players say “I'm ready” to take part. The DM can add anyone who is away, and they find the recovered values on their next visit.\n\nDMs either enter the length or choose “Until a time”. This decides whether it is a short or a long rest: short from one hour, long from eight hours. Counting everything in between as a short rest is Homebrew. The first time, we ask DMs what time it is in the game.\n\nAfter a short rest you roll your hit dice yourself.\n\nDMs can also keep months out of the week in the calendar, for example for feast days between two months. Use “Edit calendar” and then “Does not count towards the week”.",
+    "de": "Spieler sagen mit „Ich bin bereit“, dass sie dabei sind. Wer gerade nicht da ist, kann vom DM hinzugefügt werden und findet die erholten Werte beim nächsten Besuch vor.\n\nDMs geben entweder die Dauer ein oder wählen „Bis Uhrzeit“. Ob es eine kurze oder eine lange Rast wird, ergibt sich daraus: ab einer Stunde kurz, ab acht Stunden lang. Dass alles dazwischen als kurze Rast zählt, ist Homebrew. Beim ersten Mal fragen wir DMs, wie spät es im Spiel gerade ist.\n\nNach einer kurzen Rast würfelst du deine Trefferwürfel selbst.\n\nDMs können im Kalender außerdem Monate von der Woche ausnehmen, zum Beispiel für Festtage zwischen zwei Monaten. Das geht über „Kalender bearbeiten“ mit „Zählt nicht zur Woche“."
+  },
+  "image": {
+    "en": "/releases/20261231-rest-together/rest-together-en.webp",
+    "de": "/releases/20261231-rest-together/rest-together-de.webp"
+  },
+  "alt": {
+    "en": "The window of the shared rest with the course of the day, next to what the rest brought on a phone",
+    "de": "Das Fenster der gemeinsamen Rast mit dem Verlauf des Tages, daneben am Handy, was die Rast gebracht hat"
+  }
+}

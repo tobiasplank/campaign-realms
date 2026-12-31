@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "encounters",
+  "title": {
+    "en": "Fights at a glance",
+    "de": "Kämpfe auf einen Blick"
+  },
+  "points": [
+    {
+      "en": "In a fight you see at once whose turn it is and what you can do, also on a phone without much scrolling.",
+      "de": "Im Kampf siehst du sofort, wer dran ist und was du tun kannst, auch am Handy ohne langes Scrollen."
+    },
+    {
+      "en": "At the end of a fight, players see what their character was given.",
+      "de": "Am Ende eines Kampfes sehen Spieler, was ihr Charakter bekommen hat."
+    },
+    {
+      "en": "While a fight runs, you get there from every page of the campaign: by the strip at the bottom on phones, in the header on a computer.",
+      "de": "Läuft ein Kampf, kommst du von jeder Seite der Kampagne dorthin: am Handy über den Streifen unten, am Computer oben im Kopf."
+    }
+  ],
+  "details": {
+    "en": "You find fights and chases in the menu under “Play” in “Encounters”. Planned and past fights are there too.\n\nThe strip on the phone also shows a picture the DM is showing right now. Hide it with the cross.",
+    "de": "Du findest Kämpfe und Verfolgungen im Menü unter „Spielen“ bei „Encounters“. Dort stehen auch geplante und vergangene Kämpfe.\n\nDer Streifen am Handy zeigt auch ein Bild an, das der DM gerade zeigt. Mit dem Kreuz blendest du ihn aus."
+  },
+  "image": {
+    "en": "/releases/20261231-fights-at-a-glance/fight-en.webp",
+    "de": "/releases/20261231-fights-at-a-glance/fight-de.webp"
+  },
+  "alt": {
+    "en": "A running fight on a computer and on a phone: whose turn it is at the top, your own spells below",
+    "de": "Ein laufender Kampf am Computer und am Handy: oben, wer dran ist, darunter die eigenen Zauber"
+  }
+}

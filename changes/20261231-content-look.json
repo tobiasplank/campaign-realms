@@ -1,4 +1,5 @@
 {
   "parts": { "content": "minor" },
-  "summary": "Show the campaign's content, your own content and the forms for new entries in the painted look"
+  "summary": "Show the campaign's content, your own content and the forms for new entries in the painted look",
+  "note": "20261231-content-and-planning"
 }

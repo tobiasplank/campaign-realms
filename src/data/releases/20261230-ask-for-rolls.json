@@ -8,8 +8,8 @@
   },
   "points": [
     {
-      "en": "With “Ask for a roll” in the session sidebar, the DM now asks several characters for the same check at once.",
-      "de": "Mit „Wurf verlangen“ in der Seitenleiste verlangt der DM denselben Check jetzt von mehreren Charakteren zugleich."
+      "en": "With “Ask for a roll” above the chat, the DM now asks several characters for the same check at once.",
+      "de": "Mit „Wurf verlangen“ über dem Chat verlangt der DM denselben Check jetzt von mehreren Charakteren zugleich."
     },
     {
       "en": "The search also finds a check by other words: “climb” leads to Athletics.",

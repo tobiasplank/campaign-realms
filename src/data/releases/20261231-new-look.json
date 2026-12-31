@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "design",
+  "title": {
+    "en": "Campaign Realms has a new look",
+    "de": "Campaign Realms sieht neu aus"
+  },
+  "points": [
+    {
+      "en": "All pages are redesigned, with painted pictures, larger text and a new logo.",
+      "de": "Alle Seiten sind neu gestaltet, mit gemalten Bildern, größerer Schrift und einem neuen Logo."
+    },
+    {
+      "en": "Instead of the green you know, you now see “Warm charcoal”. In the settings under “Appearance” you can choose “Green” again.",
+      "de": "Statt des bisherigen Grüns siehst du jetzt „Warme Kohle“. In den Einstellungen unter „Aussehen“ kannst du wieder „Grün“ wählen."
+    },
+    {
+      "en": "You find six themes there in all, each in light and dark.",
+      "de": "Dort findest du insgesamt sechs Themes, jedes in hell und dunkel."
+    },
+    {
+      "en": "With “Mix your own colors” you set the background, the buttons and the accents yourself.",
+      "de": "Mit „Eigene Farben mischen“ legst du Hintergrund, Knöpfe und Akzente selbst fest."
+    }
+  ],
+  "details": {
+    "en": "You find the settings in the menu under your name. You can choose Warm charcoal, Green, Raven black, Dark wood, Night blue and Plum. Next to them you set light or dark, or let it follow your device.\n\nWhile you mix your own colors, a preview shows how they look by day and by night. If text is hard to read on your color, we adjust the tone a little. You can go back to a ready theme at any time.\n\nUnder “Appearance” you also set the font and the spacing and turn off motion.",
+    "de": "Du findest die Einstellungen im Menü unter deinem Namen. Zur Wahl stehen Warme Kohle, Grün, Rabenschwarz, Dunkles Holz, Nachtblau und Pflaume. Ob es hell oder dunkel ist, stellst du daneben ein, auf Wunsch richtet es sich nach deinem Gerät.\n\nBeim Mischen eigener Farben siehst du in einer Vorschau, wie sie bei Tag und bei Nacht wirken. Ist eine Schrift auf deiner Farbe schlecht zu lesen, passen wir den Ton ein wenig an. Zurück zu einem fertigen Theme kommst du jederzeit.\n\nUnter „Aussehen“ stellst du auch die Schrift und die Abstände ein und schaltest Bewegungen ab."
+  },
+  "image": {
+    "en": "/releases/20261231-new-look/new-look-en.webp",
+    "de": "/releases/20261231-new-look/new-look-de.webp"
+  },
+  "alt": {
+    "en": "The overview of a campaign four times side by side, each time in other colors",
+    "de": "Die Übersicht einer Kampagne viermal nebeneinander, jedes Mal in anderen Farben"
+  }
+}
