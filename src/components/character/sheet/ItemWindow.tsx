@@ -13,6 +13,7 @@ import DetailDrawer from '../../base/DetailDrawer';
 import Icon, { type IconName } from '../../base/Icon';
 import NumberStepper from '../../base/NumberStepper';
 import RulesText from '../../base/RulesText';
+import QuestSign from '../../quests/QuestSign';
 import { AiStageTag } from '../../campaign/assistant/AiTag';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/aiMark';
@@ -47,7 +48,7 @@ export interface ItemWindowProps {
   /** Attuned items; null where it needs none or nothing is tracked */
   attunement: { attuned: readonly string[]; onAttune: (ref: string, attuned: boolean) => void } | null;
   held: number;
-  /** The quests it belongs to, a sentence each */
+  /** Titles of the quests it belongs to */
   quests: readonly string[];
   /**
    * Takes pieces away; `ask` first where it can't be taken back; null for readers. `warning`: what to ask where a
@@ -175,11 +176,10 @@ export default function ItemWindow({ item, itemRef, name, text, facts, level, wo
         <AiStageTag labels={dictionary.aiMark} marked={item.ai} />
         {notice}
         {quests.length > 0 && (
-          <ul className="space-y-1 text-xs text-gold">
+          <ul className="space-y-1 text-xs">
             {quests.map((quest) => (
-              <li key={quest} className="flex gap-2 break-words">
-                <Icon name="area-quests" className="mt-0.5 size-4 shrink-0" />
-                <span className="min-w-0">{quest}</span>
+              <li key={quest}>
+                <QuestSign quest={quest} dictionary={dictionary} />
               </li>
             ))}
           </ul>

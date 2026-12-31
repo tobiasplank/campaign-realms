@@ -1,8 +1,8 @@
 /**
- * Which campaign's quests mark the items of a sheet (plan
- * 20261221_plan_next_stage/07, phase 3b): the page that shows the sheet knows
- * the campaign and its modules and stands around it with
- * `SheetQuestsProvider`; the inventory tab reads it through `useQuestMarks`.
+ * Which campaign's quests mark the items of a sheet or a party's chest (plan
+ * 20261221_plan_next_stage/07, phase 3b): what shows them knows
+ * the campaign and its modules and stands around them with
+ * `SheetQuestsProvider`; the items read it through `useQuestMarks`.
  * Null outside a campaign and while the module is off.
  */
 import { createContext, useMemo, type ReactNode } from 'react';

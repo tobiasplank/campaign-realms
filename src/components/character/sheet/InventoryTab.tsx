@@ -369,7 +369,6 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     return quantity > 0 ? [{ ref: entry.ref, ...(entry.condition ? { condition: entry.condition } : {}), quantity }] : [];
   });
 
-  const questLines = (entry: HeldItem) => [...new Set(quests.of(entry).map(({ title }) => formatMessage(dictionary.questMarks.belongs, { quest: title })))];
   const cards = items.flatMap((entry): ItemCard[] => {
     if (!('ref' in entry)) {
       return [
@@ -408,7 +407,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         amount: amountText(entry.ref, entry.quantity, rules),
         measured: itemLength(rules) !== null,
         attuned: attunedOf(entry.ref),
-        quest: questLines(entry)[0] ?? null,
+        quest: quests.titles(entry)[0] ?? null,
         alias: index !== undefined ? <SearchAlias id={searchId.item(index)} /> : undefined,
       },
     ];
@@ -633,7 +632,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         }
         attunement={equipment && attunedOf(line.ref) !== null ? equipment : null}
         held={held}
-        quests={questLines(own)}
+        quests={quests.titles(own)}
         onRemove={
           ledger && !ledger.readOnly && held > 0
             ? {
