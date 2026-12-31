@@ -33,6 +33,8 @@ interface CodexHomeProps extends EntryListProps {
   found: readonly WikiItem[];
   /** Search words are typed: the list shows, whatever the view is */
   searching: boolean;
+  /** What the search finds without the filter, with the way there */
+  others: ReactNode;
   /** Opens the filter; not in views it does not narrow */
   filter: { count: number; open: () => void } | null;
   onView: (view: CodexView) => void;
@@ -126,7 +128,7 @@ function Relations(list: EntryListProps) {
   );
 }
 
-export default function CodexHome({ found, searching, filter, onView, onReset, ...props }: CodexHomeProps) {
+export default function CodexHome({ found, searching, others, filter, onView, onReset, ...props }: CodexHomeProps) {
   const { t, lang, graph, view, navigate, newIds, current } = props;
   const list: EntryListProps = { t, lang, graph, view, navigate };
   const nothing = (text: string) => <p className="text-fg-secondary">{text}</p>;
@@ -134,16 +136,21 @@ export default function CodexHome({ found, searching, filter, onView, onReset, .
   if (searching || view === 'list')
     body =
       found.length > 0 ? (
-        <Rows items={found} {...props} />
+        <>
+          <Rows items={found} {...props} />
+          {others && <div className="mt-4">{others}</div>}
+        </>
       ) : (
-        <div className="space-y-1">
-          <p className="realm-codex-none">{t.noResults}</p>
-          {(filter?.count ?? 0) > 0 && (
-            <Button variant="ghost" className="-ml-2" onClick={onReset}>
-              {t.filters.reset}
-            </Button>
-          )}
-        </div>
+        others || (
+          <div className="space-y-1">
+            <p className="realm-codex-none">{t.noResults}</p>
+            {(filter?.count ?? 0) > 0 && (
+              <Button variant="ghost" className="-ml-2" onClick={onReset}>
+                {t.filters.reset}
+              </Button>
+            )}
+          </div>
+        )
       );
   else if (view === 'relations') body = <Relations {...list} />;
   else if (view === 'encyclopedia') {

@@ -10,6 +10,7 @@ import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
 import Button from '../base/Button';
 import ConfirmBar from '../base/ConfirmBar';
 import Icon, { type IconName } from '../base/Icon';
+import OtherHits from '../base/OtherHits';
 import SearchField from '../base/SearchField';
 import Tabs, { tabPanelProps } from '../base/Tabs';
 import Tag from '../base/Tag';
@@ -27,6 +28,7 @@ import { BUILT_IN_IDS, BUILT_IN_TEMPLATES, builtInDraft, type DocumentDraft } fr
 import { npcHolder } from '../../lib/documents/place';
 import { compareLabels } from '../../lib/ui/collate';
 import { formatMessage } from '../../lib/ui/format';
+import { otherHits } from '../../lib/ui/otherHits';
 import { isObject } from '../../lib/validate';
 
 interface DocumentListProps {
@@ -125,14 +127,14 @@ export default function DocumentList(props: DocumentListProps) {
     { id: 'templates' as const, label: t.templates, icon: 'copy' as const, count: templates.length + BUILT_IN_IDS.length },
   ].filter(({ id, count }) => count > 0 || (id !== 'npcs' && id !== 'players'));
 
-  const passes = (document: OpenDocument): boolean => {
-    if (place === 'templates' || filter === 'all') return true;
-    if (filter === 'unread') return isNew(document);
-    if (filter === 'own') return document.record.creatorId === props.userId;
-    return (document.record.visibility === 'selected') === (filter === 'given');
+  const passes = (document: OpenDocument, wanted: Filter): boolean => {
+    if (wanted === 'all') return true;
+    if (wanted === 'unread') return isNew(document);
+    if (wanted === 'own') return document.record.creatorId === props.userId;
+    return (document.record.visibility === 'selected') === (wanted === 'given');
   };
-  const shown = inPlace(place)
-    .filter((document) => matches(document) && passes(document))
+  const listOf = (where: Place, wanted: Filter) => inPlace(where).filter((document) => matches(document) && passes(document, where === 'templates' ? 'all' : wanted));
+  const shown = listOf(place, filter)
     // What is new lies on top
     .sort((a, b) => Number(isNew(b)) - Number(isNew(a)));
   const builtIn =
@@ -145,6 +147,27 @@ export default function DocumentList(props: DocumentListProps) {
   const beside = roomy ? (shown.find((document) => document.id === props.beside) ?? shown[0] ?? null) : null;
   const filters: readonly Filter[] = isDm ? ['all', 'unread', 'own', 'given', 'kept'] : ['all', 'unread', 'own'];
   const label = places.find(({ id }) => id === place)?.label ?? t.loose;
+  // Left out by the filter; otherwise by the folder. Templates are looked for among themselves
+  const byFilter = place === 'templates' ? null : otherHits(query, filters.map((value) => ({ value, label: t.filters[value] })), filter, (wanted) => listOf(place, wanted));
+  const byFolder = place === 'templates' || byFilter ? null : otherHits<Place>(query, [{ value: 'all', label: t.allFolders }], place, (where) => listOf(where, 'all'));
+  const elsewhere = byFilter ?? byFolder;
+  const others = elsewhere && (
+    <OtherHits
+      dictionary={dictionary}
+      query={query}
+      chosen={byFilter ? t.filters[filter] : label}
+      hits={elsewhere}
+      onShow={() => {
+        if (byFilter) setFilter(byFilter.value);
+        else setPlace('all');
+      }}
+      onReset={() => {
+        props.onQuery('');
+        setFilter('all');
+      }}
+      stage
+    />
+  );
   /** Players on phones see the newest ones lying there, as on a table */
   const lying = !isDm && !roomy && !searching ? shown.slice(0, 3) : [];
 
@@ -193,11 +216,13 @@ export default function DocumentList(props: DocumentListProps) {
         </div>
       )}
       {root && shown.length > 0 && <h2 className="realm-docs-heading">{t.loose}</h2>}
-      {shown.length + builtIn.length === 0 && !root && (
-        <p className="text-sm text-fg-secondary" role="status">
-          {t.noMatches}
-        </p>
-      )}
+      {shown.length + builtIn.length === 0 &&
+        !root &&
+        (others ?? (
+          <p className="text-sm text-fg-secondary" role="status">
+            {t.noMatches}
+          </p>
+        ))}
       {shown.length + builtIn.length > 0 && (
         <ul className="realm-surface realm-list-rule realm-picture-rows">
           {shown.map((document) => (
@@ -219,6 +244,7 @@ export default function DocumentList(props: DocumentListProps) {
           ))}
         </ul>
       )}
+      {shown.length > 0 && others}
     </>
   );
 

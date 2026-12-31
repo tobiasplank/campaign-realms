@@ -47,6 +47,7 @@ export const texts = {
     filters: { all: "All", unread: "Unread", own: "By me", given: "With others", kept: "With nobody" },
     folders: "Folders",
     allDocuments: "All",
+    allFolders: "All folders",
     loose: "Without a folder",
     atNpcs: "With NPCs",
     pickOne: "Choose a paper and it lies here.",

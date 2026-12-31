@@ -16,6 +16,23 @@ export const texts: typeof english = {
     linksExposedQuests: "Für Spieler nicht ganz verborgen: Herkunft oder Beteiligte von {names} in „Quests“.",
     linksExposedWhereabouts: "Für Spieler nicht ganz verborgen: Aufenthaltsorte von Gruppen oder Charakteren in „Welt“.",
     noMatches: "Nichts passt zu deiner Suche.",
+    otherHits: {
+      title: "Nichts gefunden",
+      reset: "Suche und Filter zurücksetzen",
+      filtered: {
+        none: {
+          one: "Unter „{chosen}“ passt nichts zu „{query}“. In „{filter}“ gibt es einen Treffer.",
+          many: "Unter „{chosen}“ passt nichts zu „{query}“. In „{filter}“ gibt es {count} Treffer.",
+        },
+        more: { one: "In „{filter}“ gibt es einen weiteren Treffer.", many: "In „{filter}“ gibt es {count} weitere Treffer." },
+        show: "Treffer in „{filter}“ zeigen",
+      },
+      unfiltered: {
+        none: { one: "Mit diesem Filter passt nichts zu „{query}“. Ohne ihn gibt es einen Treffer.", many: "Mit diesem Filter passt nichts zu „{query}“. Ohne ihn gibt es {count} Treffer." },
+        more: { one: "Ohne Filter gibt es einen weiteren Treffer.", many: "Ohne Filter gibt es {count} weitere Treffer." },
+        show: "Filter zurücksetzen",
+      },
+    },
     options: "Optionen",
     required: "Pflichtfeld",
     showPassword: "Passwort anzeigen",

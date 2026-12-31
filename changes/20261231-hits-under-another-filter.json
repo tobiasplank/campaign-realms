@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch", "documents": "patch", "world": "patch", "codex": "patch", "content": "patch" },
+  "summary": "Say when a search has hits under another filter, and lead there with one tap"
+}

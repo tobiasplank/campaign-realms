@@ -11,6 +11,7 @@ import { later } from '../base/Later';
 import Alert from '../base/Alert';
 import { LoadingNote } from '../base/Placeholder';
 import Button from '../base/Button';
+import OtherHits from '../base/OtherHits';
 import SearchField from '../base/SearchField';
 import SegmentedControl from '../base/SegmentedControl';
 import IdentityGate from '../identity/IdentityGate';
@@ -36,6 +37,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import { useCampaignKeys } from '../campaign/workspace/useCampaignKeys';
 import { formatMessage } from '../../lib/ui/format';
+import { otherHits } from '../../lib/ui/otherHits';
 import { scrollBehavior } from '../../lib/ui/motion';
 import { whenIdle } from '../../lib/ui/whenIdle';
 import { showToast } from '../../lib/ui/toast';
@@ -331,6 +333,21 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
     { value: 'person', label: t.filterPersons },
   ];
 
+  const elsewhere = graph && otherHits(query, filters, kind, (wanted) => searchWorld(graph, query, wanted));
+  const others = elsewhere && (
+    <OtherHits
+      dictionary={dictionary}
+      query={query}
+      chosen={filters.find(({ value }) => value === kind)?.label ?? ''}
+      hits={elsewhere}
+      onShow={() => setKind(elsewhere.value)}
+      onReset={() => {
+        setQuery('');
+        setKind('any');
+      }}
+    />
+  );
+
   const newEntry = (className: string, label = t.newEntry) =>
     props.isDm && (
       <div className={className}>
@@ -415,7 +432,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
         <div className="realm-module-top">
           <div className="realm-module-search">
             {search}
-            {query.trim() && !found && graph && <WorldFound {...entries} results={results} graph={graph} onSelect={setFound} empty={t.nothingFound} />}
+            {query.trim() && !found && graph && <WorldFound {...entries} results={results} graph={graph} onSelect={setFound} empty={t.nothingFound} others={others} />}
             <p role="status" className="sr-only">
               {found ? formatMessage(t.tree.found, { name: graph?.byId.get(found)?.payload.title ?? '' }) : ''}
             </p>
@@ -451,7 +468,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
           ) : (
             <div className="realm-split__scroll grid gap-8">
               {query.trim() ? <WorldResults {...entries} results={results} graph={graph} /> : <WorldFolders {...entries} tree={tree} folders={folders} />}
-              {(query.trim() ? results.length === 0 : tree.length === 0) && <p className="text-fg-secondary">{query.trim() ? t.nothingFound : t.noneOfKind}</p>}
+              {query.trim() ? (others ?? (results.length === 0 && <p className="text-fg-secondary">{t.nothingFound}</p>)) : tree.length === 0 && <p className="text-fg-secondary">{t.noneOfKind}</p>}
               {!query.trim() && aside}
               {props.isDm && (
                 <div className="flex flex-wrap gap-x-4">
