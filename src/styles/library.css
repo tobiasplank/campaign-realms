@@ -75,6 +75,7 @@
 }
 
 .realm-library__picture {
+  position: relative;
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -129,6 +130,113 @@
   font-size: clamp(2rem, 1.5rem + 2vw, 3rem);
   font-weight: 500;
   line-height: 1.1;
+}
+
+/* The field lies upon the painting: a ground of its own keeps it a field */
+.realm-library-mine__search {
+  position: relative;
+  isolation: isolate;
+}
+
+.realm-library-mine__search::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 1px;
+  background: color-mix(in srgb, var(--realm-ground) 78%, transparent);
+  mask: var(--realm-picture-edge);
+}
+
+/* The writing forms: labels of fields stand upon the painting from tablets on, so it is quieter there in both modes */
+.realm-content-form {
+  display: contents;
+}
+
+@media (min-width: 40rem) {
+  body:has(.realm-content-form) {
+    --realm-head-strength: 0.4;
+  }
+}
+
+/* Long names in one word break at a syllable */
+.realm-library__list .realm-picture-rows__name {
+  hyphens: auto;
+}
+
+/* Scores and saving throws of a creature: what a row holds stands once at its start */
+.realm-ability-table {
+  display: grid;
+  gap: 1.25rem;
+  padding: 0.75rem;
+}
+
+.realm-ability-table__half {
+  display: grid;
+  grid-template-columns: 3rem repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.realm-ability-table__head {
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.realm-ability-table__head:first-child {
+  grid-column-start: 2;
+}
+
+.realm-ability-table__row {
+  font-size: var(--text-xs);
+  color: var(--realm-ink-soft);
+}
+
+@media (min-width: 40rem) {
+  .realm-ability-table {
+    grid-template-columns: 3rem repeat(6, minmax(0, 1fr));
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+  }
+
+  .realm-ability-table__half {
+    display: contents;
+  }
+
+  .realm-ability-table__head {
+    grid-row: 1;
+  }
+
+  .realm-ability-table :is(.realm-ability-table__row[data-row="score"], .realm-ability-table__score) {
+    grid-row: 2;
+  }
+
+  .realm-ability-table :is(.realm-ability-table__row[data-row="save"], .realm-ability-table__save) {
+    grid-row: 3;
+  }
+
+  .realm-ability-table__half + .realm-ability-table__half > .realm-ability-table__row {
+    display: none;
+  }
+
+  .realm-ability-table__head:nth-child(2) {
+    grid-column-start: 3;
+  }
+
+  .realm-ability-table__head:nth-child(3) {
+    grid-column-start: 4;
+  }
+
+  .realm-ability-table__half + .realm-ability-table__half > .realm-ability-table__head:first-child {
+    grid-column-start: 5;
+  }
+
+  .realm-ability-table__half + .realm-ability-table__half > .realm-ability-table__head:nth-child(2) {
+    grid-column-start: 6;
+  }
+
+  .realm-ability-table__half + .realm-ability-table__half > .realm-ability-table__head:nth-child(3) {
+    grid-column-start: 7;
+  }
 }
 
 .realm-library-mine {

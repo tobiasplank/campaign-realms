@@ -281,6 +281,7 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
           <div className="realm-library__groups" role="group" aria-label={dictionary.contentManager.groupsLabel}>
             {AREAS.map((id) => (
               <button key={id} type="button" aria-pressed={area === id} onClick={() => list(setArea)(id)}>
+                <Icon name={id === 'notes' ? 'scroll-text' : LIBRARY_GROUPS[id].icon} />
                 <span className={area === id ? 'realm-chosen' : undefined}>{id === 'notes' ? t.note : dictionary.contentManager.groups[id]}</span>
               </button>
             ))}

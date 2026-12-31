@@ -12,7 +12,7 @@ import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
 import EntryDetail from './EntryDetail';
 import UnlockEditor, { type UnlockTargets } from './UnlockEditor';
-import AiTag from '../campaign/assistant/AiTag';
+import { AiNote } from '../campaign/assistant/AiTag';
 import { setEditTarget } from './wizard/handoff';
 import type { ContentWorkspace } from './workspace';
 import { deleteCampaignContent, saveCampaignContent } from '../../lib/campaignContent/client';
@@ -119,7 +119,7 @@ export default function LibraryEntry({ workspace, entry, name, targets }: Librar
 
   return (
     <div className="space-y-6">
-      {payload?.ai && <AiTag lang={locale} marked={payload.ai} onRemove={removeAi} />}
+      {payload?.ai && <AiNote lang={locale} marked={payload.ai} onRemove={removeAi} />}
       <EntryDetail entry={entry} payload={payload} gmPayload={gmPayload} locale={locale} dictionary={dictionary} library={library} />
       {entry.source === 'campaign' && entry.contentId && isCharacterOptionKind(entry.kind) && (
         <UnlockEditor name={name} rule={library.ruleset.manifest.characterOptions[entry.contentId]} targets={targets} locale={locale} busy={busy} dictionary={dictionary} onSave={setUnlockRule} />

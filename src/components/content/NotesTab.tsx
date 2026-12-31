@@ -22,6 +22,7 @@ import type { NotePayload } from '../../lib/campaignContent/payload';
 import { forgetContent } from '../../lib/campaignContent/resolve';
 import { saveWithRetry, type OpenNote } from '../../lib/campaignContent/library';
 import '../../i18n/parts/library';
+import '../../styles/campaign.css';
 
 type NoteVisibility = 'gm' | 'party';
 
@@ -114,10 +115,12 @@ export default function NotesTab({ workspace }: { workspace: ContentWorkspace })
     }
   };
 
-  const add = (
-    <Button variant="primary" icon="plus" className="max-sm:w-full max-sm:max-w-80" onClick={() => edit(null)}>
-      {t.add}
-    </Button>
+  const add = (className?: string) => (
+    <div className={className}>
+      <Button variant="primary" icon="plus" className="max-lg:w-full max-lg:max-w-80" onClick={() => edit(null)}>
+        {t.add}
+      </Button>
+    </div>
   );
 
   if (draft) {
@@ -163,7 +166,7 @@ export default function NotesTab({ workspace }: { workspace: ContentWorkspace })
 
   if (notes.length === 0) {
     return (
-      <EmptyArt size="stage" art="empty-journal" title={t.empty} action={add}>
+      <EmptyArt size="stage" art="empty-journal" title={t.empty} action={add()}>
         {t.intro}
       </EmptyArt>
     );
@@ -172,7 +175,7 @@ export default function NotesTab({ workspace }: { workspace: ContentWorkspace })
   return (
     <div className="max-w-3xl space-y-5">
       <p className="text-sm text-fg-secondary">{t.intro}</p>
-      {add}
+      {add('max-lg:hidden')}
       {error && <Alert tone="danger">{error}</Alert>}
       <ul className="space-y-4">
         {notes.map((note) => (
@@ -193,6 +196,7 @@ export default function NotesTab({ workspace }: { workspace: ContentWorkspace })
           </li>
         ))}
       </ul>
+      {add('realm-module-new lg:hidden')}
     </div>
   );
 }

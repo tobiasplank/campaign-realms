@@ -6,8 +6,8 @@ export default function FactRows({ rows }: { rows: readonly (readonly [label: st
   return (
     <dl className="realm-surface realm-list-rule px-4">
       {rows.map(([label, value]) => (
-        <div key={label} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-x-4 py-2">
-          <dt className="break-words text-2xs text-fg-secondary">{label}</dt>
+        <div key={label} className="grid grid-cols-[minmax(6.75rem,2fr)_minmax(0,3fr)] items-center gap-x-3 py-2">
+          <dt className="hyphens-auto break-words text-2xs text-fg-secondary">{label}</dt>
           <dd className="break-words text-xs font-semibold text-fg">{value}</dd>
         </div>
       ))}

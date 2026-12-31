@@ -59,6 +59,7 @@ import {
 } from './OptionFields';
 import WearerFields from './WearerFields';
 import { FieldPart, RowSurface } from './FormParts';
+import '../../../styles/library.css';
 import TemplatePicker, { fetchSrdTemplate, type SrdTemplate } from './TemplatePicker';
 import { gearChoices, gearProblemText, StartingEquipmentFields, ToolProficiencyFields } from './GearFields';
 import type { GiftChoices } from './GrantEditor';
@@ -861,12 +862,16 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       step('proficiencies', t.steps.proficiencies, <ClassProficiencyFields {...fields} gear={gear} />, (draft) => classProblem(draft.class, 'proficiencies', dictionary)),
       step('equipment', t.steps.equipment, equipmentFields(data.class, setClass, false), (draft) => equipmentProblem(draft.class)),
       step('spellcasting', t.steps.spellcasting, <ClassSpellcastingFields {...fields} />, (draft) => classProblem(draft.class, 'spellcasting', dictionary)),
-      step('progression', t.steps.progression, <ClassProgressionFields {...fields} />, (draft) => classProblem(draft.class, 'progression', dictionary)),
       step(
         'features',
-        t.steps.features,
-        <FeatureListFields features={data.class.features} onChange={(features) => setClass({ features })} levelMode={{ type: 'multi' }} grantLang={lang} counters={counterChoices(data.class.kept.counters, lang)} dictionary={dictionary} />,
-        (draft) => featureProblem(draft.class.features, dictionary) ?? featureGrantProblem(draft.class.features, lang, dictionary),
+        t.steps.progression,
+        <>
+          <div className="max-w-4xl">
+            <ClassProgressionFields {...fields} />
+          </div>
+          <FeatureListFields features={data.class.features} onChange={(features) => setClass({ features })} levelMode={{ type: 'multi' }} grantLang={lang} counters={counterChoices(data.class.kept.counters, lang)} dictionary={dictionary} />
+        </>,
+        (draft) => classProblem(draft.class, 'progression', dictionary) ?? featureProblem(draft.class.features, dictionary) ?? featureGrantProblem(draft.class.features, lang, dictionary),
         undefined,
         true,
       ),
@@ -1065,25 +1070,27 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   const languageName = (t.languages as Partial<Record<string, string>>)[lang] ?? lang;
 
   return (
-    <Wizard<ContentDraft>
-      title={title}
-      subject={data.name.trim() || undefined}
-      subtitle={formatMessage(t.subtitle, { language: languageName })}
-      steps={steps}
-      data={data}
-      onUpdate={update}
-      labels={dictionary.wizard}
-      submitLabel={t.submit}
-      submittingLabel={t.submitting}
-      isSubmitting={submitting || done}
-      onSubmit={() => void submit()}
-      cancelHref={props.cancelHref}
-      isDirty={!done && !leaveTo && JSON.stringify(data) !== initialJson}
-      notice={notice}
-      aside={aside}
-      navFooterNote={<p className="text-2xs text-fg-muted">{t.navNote}</p>}
-      requestedStep={requestedStep}
-    />
+    <div className="realm-content-form">
+      <Wizard<ContentDraft>
+        title={title}
+        subject={data.name.trim() || undefined}
+        subtitle={formatMessage(t.subtitle, { language: languageName })}
+        steps={steps}
+        data={data}
+        onUpdate={update}
+        labels={dictionary.wizard}
+        submitLabel={t.submit}
+        submittingLabel={t.submitting}
+        isSubmitting={submitting || done}
+        onSubmit={() => void submit()}
+        cancelHref={props.cancelHref}
+        isDirty={!done && !leaveTo && JSON.stringify(data) !== initialJson}
+        notice={notice}
+        aside={aside}
+        navFooterNote={<p className="text-2xs text-fg-muted">{t.navNote}</p>}
+        requestedStep={requestedStep}
+      />
+    </div>
   );
 }
 

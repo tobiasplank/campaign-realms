@@ -327,7 +327,7 @@ export function ItemPropertiesFields({ form, onChange, dictionary }: ItemFieldsP
           options={(['melee', 'ranged'] as const).map((value) => ({ value, label: t.weaponRanges[value] }))}
           onChange={(range) => setWeapon({ range })}
         />
-        <TextField label={t.damageDice} value={weapon.dice} onChange={(dice) => setWeapon({ dice })} maxLength={20} />
+        <TextField label={t.damageDice} value={weapon.dice} onChange={(dice) => setWeapon({ dice })} hint={t.damageDiceHint} maxLength={20} />
         <SelectField
           label={t.damageType}
           value={weapon.damageType}

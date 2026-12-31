@@ -3,6 +3,7 @@
  * shared by the creature wizard and the stat block of commoners: type, vitals,
  * abilities and details, traits and actions.
  */
+import { Fragment } from 'react';
 import Button from '../../base/Button';
 import ComboboxField, { type ComboboxOption } from '../../base/ComboboxField';
 import NumberField from '../../base/NumberField';
@@ -13,6 +14,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/content';
 import '../../../i18n/parts/vocabulary';
+import '../../../styles/library.css';
 import { formatMessage } from '../../../lib/ui/format';
 import {
   ABILITIES,
@@ -186,22 +188,37 @@ export function CreatureAbilityFields(props: CreatureFieldsProps) {
   return (
     <div className="space-y-6">
       <div className="space-y-1.5">
-      <div className="realm-surface grid grid-cols-3 gap-x-3 gap-y-5 p-3 sm:grid-cols-6">
-        {ABILITIES.map((ability) => {
-          const score = form.abilities[ability].score;
-          return (
-            <fieldset key={ability} className="min-w-0 space-y-2">
-              <legend className="mb-1 hyphens-auto break-words text-xs text-heading" title={rules.abilities[ability]}>
-                <span aria-hidden="true">{rules.abilityShort[ability]}</span>
-                <span className="sr-only">{rules.abilities[ability]}</span> <span className="text-fg-muted">{signed(abilityModifier(score))}</span>
-              </legend>
-              <NumberField label={t.score} value={score} min={1} max={30} onChange={(value) => value !== null && setAbility(ability, { score: value })} />
-              <NumberField label={t.save} value={form.abilities[ability].save} min={-10} max={30} onChange={(value) => value !== null && setAbility(ability, { save: value })} />
-            </fieldset>
-          );
-        })}
-      </div>
-      <p className="text-2xs text-fg-muted">{t.saveHint}</p>
+        <div className="realm-surface realm-ability-table">
+          {[ABILITIES.slice(0, 3), ABILITIES.slice(3)].map((half, block) => (
+            <div key={block} className="realm-ability-table__half">
+              {half.map((ability) => (
+                <p key={ability} className="realm-ability-table__head" aria-hidden="true" title={rules.abilities[ability]}>
+                  {rules.abilityShort[ability]} <span className="font-normal text-fg-muted">{signed(abilityModifier(form.abilities[ability].score))}</span>
+                </p>
+              ))}
+              {(['score', 'save'] as const).map((field) => (
+                <Fragment key={field}>
+                  <p className="realm-ability-table__row" data-row={field} aria-hidden="true">
+                    {t[field]}
+                  </p>
+                  {half.map((ability) => (
+                    <NumberField
+                      key={ability}
+                      className={`realm-ability-table__${field}`}
+                      label={formatMessage(t.abilityField, { ability: rules.abilities[ability], field: t[field] })}
+                      hideLabel
+                      value={form.abilities[ability][field]}
+                      min={field === 'score' ? 1 : -10}
+                      max={30}
+                      onChange={(value) => value !== null && setAbility(ability, { [field]: value })}
+                    />
+                  ))}
+                </Fragment>
+              ))}
+            </div>
+          ))}
+        </div>
+        <p className="text-2xs text-fg-muted">{t.saveHint}</p>
       </div>
 
       <CreatureDetailLines {...props} />

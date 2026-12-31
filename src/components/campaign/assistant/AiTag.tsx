@@ -45,8 +45,19 @@ export default function AiTag({ lang, marked, onRemove }: AiTagProps) {
   );
 }
 
+/** The mark as a sentence, where an entry stands open: how the assistant took part, and the removal in words */
+export function AiNote({ lang, marked, onRemove }: AiTagProps) {
+  if (!marked) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <p className="text-2xs text-fg-secondary">{getTranslations(lang).aiMark.tagHints[marked]}</p>
+      {onRemove && <AiRemoveButton lang={lang} marked={marked} onRemove={onRemove} inWords />}
+    </div>
+  );
+}
+
 /** The removal alone: asks once more, then stores the content without the mark */
-export function AiRemoveButton({ lang, marked, onRemove }: { lang: Locale; marked: AiMarked['ai']; onRemove: () => Promise<boolean | void> }) {
+export function AiRemoveButton({ lang, marked, onRemove, inWords = false }: { lang: Locale; marked: AiMarked['ai']; onRemove: () => Promise<boolean | void>; inWords?: boolean }) {
   const [busy, setBusy] = useState(false);
   if (!marked) return null;
   const t = getTranslations(lang).aiMark;
@@ -61,6 +72,13 @@ export function AiRemoveButton({ lang, marked, onRemove }: { lang: Locale; marke
       setBusy(false);
     }
   };
+  if (inWords) {
+    return (
+      <ConfirmButton size="sm" variant="ghost" confirmLabel={t.removeTagConfirm} busy={busy} onConfirm={remove}>
+        {t.removeTag}
+      </ConfirmButton>
+    );
+  }
   return (
     <ConfirmButton size="sm" variant="ghost" icon="close" ariaLabel={t.removeTag} confirmLabel={t.removeTagConfirm} busy={busy} onConfirm={remove}>
       <span className="sr-only">{t.removeTag}</span>

@@ -84,7 +84,9 @@ async function fetchSrdDetail(srdKey: string): Promise<DetailContent | null> {
 
 export default function EntryDetail({ entry, payload, gmPayload, locale, dictionary, library }: EntryDetailProps) {
   const t = dictionary.contentManager;
-  const [content, setContent] = useState<DetailContent | null>(payload ? { name: payload.name, description: payload.description, data: payload.data } : null);
+  const [loaded, setLoaded] = useState<DetailContent | null>(null);
+  // Always from the payload at hand: restoring a version or a change of another DM swaps it while the entry stays open
+  const content: DetailContent | null = payload ? { name: payload.name, description: payload.description, data: payload.data } : loaded;
   const [failed, setFailed] = useState<'load' | 'missing' | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -93,9 +95,9 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
     let active = true;
     setFailed(null);
     fetchSrdDetail(entry.srdKey)
-      .then((loaded) => {
+      .then((detail) => {
         if (!active) return;
-        if (loaded) setContent(loaded);
+        if (detail) setLoaded(detail);
         else setFailed('missing');
       })
       .catch((err) => {
