@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch" },
+  "summary": "Opening an own character updates its level and class in the lists when saving a level up had stopped before that"
+}

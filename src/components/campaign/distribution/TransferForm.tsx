@@ -1,81 +1,64 @@
 /**
- * Choice of coins and items from a holding (phase P2c): a member puts
- * things from their character into a party storage, asks to take things
- * out of it, or offers them to another character (phase P2d), optionally
- * asking for coins in return. Counts never exceed what the source holds.
+ * Asking to take coins or items out of the party chest (phase P2c, redesign
+ * step 19): a row with a count for everything it holds, for whom and why.
+ * A DM role or the leader decides.
  */
 import { useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
-import NumberField from '../../base/NumberField';
+import NumberStepper from '../../base/NumberStepper';
+import PictureRow from '../../base/PictureRow';
 import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
-import CoinIcon from '../currency/CoinIcon';
-import { purseLines, coinAbbr } from '../currency/labels';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/players';
 import '../../../i18n/parts/trades';
-import { activeCoins, CURRENCY_LIMITS, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
-import { INVENTORY_LIMITS, itemKey, piecesOf, type HeldItem, type Holdings, type ItemChange } from '../../../lib/campaign/inventory';
+import type { CurrencyBook, Purse } from '../../../lib/campaign/currency';
+import { INVENTORY_LIMITS, itemKey, piecesOf, type Holdings, type ItemChange } from '../../../lib/campaign/inventory';
 import { isTooLarge } from '../../../lib/campaign/inventoryStore';
 import { formatMessage } from '../../../lib/ui/format';
-import { clip } from '../../../lib/validate';
+import CoinMark from '../currency/CoinMark';
+import { coinMetal, purseLines } from '../currency/labels';
+import ItemPicture from './ItemPicture';
+import type { ItemTexts } from './itemTexts';
 
 interface TransferFormProps {
-  title: string;
-  hint?: string;
-  /** What the source holds */
+  /** What the chest holds */
   source: Holdings;
   book: CurrencyBook;
-  labelOf: (item: HeldItem | ItemChange) => string;
-  /** Targets to choose from (e.g. the character's parties); hidden with one */
+  texts: ItemTexts;
+  /** The caller's characters in the party; no choice with one */
   targets: { id: string; name: string }[];
-  targetLabel: string;
-  submitLabel: string;
-  /** `asked`: coins wanted in return (only with `askLabel`) */
-  onSubmit: (target: string, coins: Purse, items: ItemChange[], reason: string, asked: Purse) => Promise<void>;
-  /** Shows coin fields for what the target gives in return */
-  askLabel?: string;
-  /** Shows the target choice even with one target */
-  alwaysShowTarget?: boolean;
+  onSubmit: (target: string, coins: Purse, items: ItemChange[], reason: string) => Promise<void>;
   onCancel: () => void;
-  /** "{count} held" or "{count} in the storage" */
-  heldLabel: string;
   dictionary: TranslationDictionary;
+  lang: string;
 }
 
-const positive = (counts: Record<string, number | null>): Purse =>
-  Object.fromEntries(Object.entries(counts).filter((entry): entry is [string, number] => typeof entry[1] === 'number' && entry[1] > 0));
-
-export default function TransferForm({ title, hint, source, book, labelOf, targets, targetLabel, submitLabel, onSubmit, onCancel, heldLabel, dictionary, askLabel, alwaysShowTarget = false }: TransferFormProps) {
+export default function TransferForm({ source, book, texts, targets, onSubmit, onCancel, dictionary, lang }: TransferFormProps) {
   const t = dictionary.partyStorage;
-  const c = dictionary.currencies;
   const [target, setTarget] = useState(targets[0]?.id ?? '');
-  const [coins, setCoins] = useState<Record<string, number | null>>({});
-  const [asked, setAsked] = useState<Record<string, number | null>>({});
-  const [items, setItems] = useState<Record<string, number | null>>({});
+  const [counts, setCounts] = useState<Record<string, number>>({});
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const lines = purseLines(source.coins, book);
+  const coins = purseLines(source.coins, book).map(({ key, count, currency, coin }) => ({ key, max: count, name: currency && coin ? coinMetal(currency, coin, dictionary.currencies) : dictionary.currencies.unknownCoin, picture: <CoinMark coin={coin} /> }));
+  const items = source.items.map((item) => ({ key: itemKey(item), item, max: Math.min(item.quantity, INVENTORY_LIMITS.quantity), name: texts.labelOf(item), picture: <ItemPicture itemRef={'ref' in item ? item.ref : null} content={texts.content} /> }));
+  // The chest may change while the form is open
+  const chosen = ({ key, max }: { key: string; max: number }) => Math.min(counts[key] ?? 0, max);
+
   const submit = async () => {
+    const purse: Purse = Object.fromEntries(coins.flatMap((line) => (chosen(line) > 0 ? [[line.key, chosen(line)]] : [])));
+    const pieces = items.flatMap((line) => (chosen(line) > 0 ? [piecesOf(line.item, chosen(line))] : []));
+    if (Object.keys(purse).length === 0 && pieces.length === 0) return setError(t.nothingChosen);
     setError(null);
-    const chosenCoins = positive(coins);
-    const askedCoins = askLabel ? positive(asked) : {};
-    const chosenItems = source.items.flatMap((item) => {
-      const count = items[itemKey(item)] ?? 0;
-      return count > 0 ? [piecesOf(item, count)] : [];
-    });
-    if (Object.keys(chosenCoins).length === 0 && chosenItems.length === 0 && Object.keys(askedCoins).length === 0) return setError(t.nothingChosen);
-    if (Object.entries(chosenCoins).some(([key, count]) => count > (source.coins[key] ?? 0))) return setError(t.tooMuch);
-    if (chosenItems.some((item) => item.quantity > (source.items.find((held) => itemKey(held) === itemKey(item))?.quantity ?? 0))) return setError(t.tooMuch);
     setBusy(true);
     try {
-      await onSubmit(target, chosenCoins, chosenItems, reason.trim(), askedCoins);
+      await onSubmit(target, purse, pieces, reason.trim());
     } catch (err) {
-      console.error('[party storage] Transfer failed:', err);
+      console.error('[party storage] Request failed:', err);
       setError(isTooLarge(err) ? dictionary.trades.tooLarge : t.actionFailed);
     } finally {
       setBusy(false);
@@ -83,94 +66,40 @@ export default function TransferForm({ title, hint, source, book, labelOf, targe
   };
 
   return (
-    <div className="space-y-4 rounded-lg border border-line-subtle bg-surface-sunken/40 p-3">
-      <div className="space-y-1">
-        <p className="text-sm font-semibold text-fg">{title}</p>
-        {hint && <p className="text-2xs text-fg-muted">{hint}</p>}
-      </div>
-      {(targets.length > 1 || alwaysShowTarget) && <SelectField label={targetLabel} value={target} onChange={setTarget} options={targets.map((entry) => ({ value: entry.id, label: entry.name }))} className="w-72" />}
-      {lines.length > 0 && (
-        <fieldset className="space-y-2">
-          <legend className="text-xs font-semibold text-fg-secondary">{t.coins}</legend>
-          <div className="flex flex-wrap items-start gap-3">
-            {lines.map((line) => (
-              <div key={line.key} className="flex items-end gap-2">
-                {line.coin && (
-                  <span className="mb-3 text-xl">
-                    <CoinIcon icon={line.coin.icon} />
-                  </span>
-                )}
-                <NumberField
-                  label={line.currency && line.coin ? coinAbbr(line.currency, line.coin, c) : c.unknownCoin}
-                  value={coins[line.key] ?? null}
-                  onChange={(value) => setCoins((current) => ({ ...current, [line.key]: value }))}
-                  min={0}
-                  max={line.count}
-                  optional
-                  hint={formatMessage(heldLabel, { count: line.count })}
-                  className="w-28"
-                />
-              </div>
-            ))}
-          </div>
-        </fieldset>
-      )}
-      {source.items.length > 0 && (
-        <fieldset className="space-y-2">
-          <legend className="text-xs font-semibold text-fg-secondary">{t.items}</legend>
-          <div className="flex flex-wrap gap-3">
-            {source.items.map((item) => (
-              <NumberField
-                key={itemKey(item)}
-                label={labelOf(item)}
-                value={items[itemKey(item)] ?? null}
-                onChange={(value) => setItems((current) => ({ ...current, [itemKey(item)]: value }))}
+    <div className="space-y-5">
+      <h3 className="font-serif text-xl font-semibold text-heading">{t.withdraw}</h3>
+      <ul className="realm-surface realm-list-rule realm-picture-rows">
+        {[...coins, ...items].map((line) => (
+          <PictureRow
+            key={line.key}
+            picture={line.picture}
+            name={line.name}
+            detail={formatMessage(t.inStorage, { count: line.max.toLocaleString(lang) })}
+            end={
+              <NumberStepper
+                label={formatMessage(t.countOf, { item: line.name })}
+                decreaseLabel={t.lessOf}
+                increaseLabel={t.moreOf}
+                value={chosen(line)}
                 min={0}
-                max={Math.min(item.quantity, INVENTORY_LIMITS.quantity)}
-                optional
-                hint={[formatMessage(heldLabel, { count: item.quantity }), 'name' in item && item.text ? clip(item.text, 60) : ''].filter(Boolean).join(' · ')}
-                className="w-44"
+                max={line.max}
+                typeable={line.max > 20}
+                onChange={(value) => setCounts((current) => ({ ...current, [line.key]: value }))}
               />
-            ))}
-          </div>
-        </fieldset>
-      )}
-      {askLabel && (
-        <fieldset className="space-y-2">
-          <legend className="text-xs font-semibold text-fg-secondary">{askLabel}</legend>
-          <div className="flex flex-wrap items-start gap-3">
-            {book.currencies.flatMap((currency) =>
-              activeCoins(currency).map((coin) => {
-                const key = `${currency.id}:${coin.id}`;
-                return (
-                  <div key={key} className="flex items-end gap-2">
-                    <span className="mb-3 text-xl">
-                      <CoinIcon icon={coin.icon} />
-                    </span>
-                    <NumberField
-                      label={coinAbbr(currency, coin, c)}
-                      value={asked[key] ?? null}
-                      onChange={(value) => setAsked((current) => ({ ...current, [key]: value }))}
-                      min={0}
-                      max={CURRENCY_LIMITS.count}
-                      optional
-                      className="w-28"
-                    />
-                  </div>
-                );
-              }),
-            )}
-          </div>
-        </fieldset>
-      )}
+            }
+          />
+        ))}
+      </ul>
+      {targets.length > 1 && <SelectField label={t.character} value={target} onChange={setTarget} options={targets.map((entry) => ({ value: entry.id, label: entry.name }))} />}
       <TextField label={t.reason} value={reason} onChange={setReason} maxLength={INVENTORY_LIMITS.reason} />
+      <p className="text-xs text-fg-secondary">{t.withdrawHint}</p>
       {error && <Alert tone="warning">{error}</Alert>}
-      <div className="flex flex-wrap gap-2">
-        <Button variant="primary" size="sm" busy={busy} disabled={busy || !target} onClick={() => void submit()}>
-          {submitLabel}
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+        <Button variant="ghost" onClick={onCancel} disabled={busy}>
+          {t.back}
         </Button>
-        <Button variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
-          {t.cancel}
+        <Button variant="primary" className="min-w-60" busy={busy} disabled={busy || !target} onClick={() => void submit()}>
+          {t.submitWithdraw}
         </Button>
       </div>
     </div>

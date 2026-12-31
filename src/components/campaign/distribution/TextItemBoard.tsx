@@ -4,7 +4,7 @@
  * which, replacing them with real items, what became of others of the same
  * name, and what is secretly prepared behind one until it is revealed.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useConfirmation } from '../../base/ConfirmBar';
 import ActionMenu, { type ActionMenuItem } from '../../base/ActionMenu';
 import Alert from '../../base/Alert';
@@ -13,8 +13,8 @@ import DetailDrawer from '../../base/DetailDrawer';
 import Dialog from '../../base/Dialog';
 import Icon from '../../base/Icon';
 import { later } from '../../base/Later';
+import PictureRow from '../../base/PictureRow';
 import SegmentedControl from '../../base/SegmentedControl';
-import Tag from '../../base/Tag';
 import TextField from '../../base/TextField';
 import Toggle from '../../base/Toggle';
 import TextItemPicture from '../../character/sheet/TextItemPicture';
@@ -49,6 +49,7 @@ import { rememberTextItem, takeTextItem } from '../../../lib/items/textItemHando
 import type { PartyData } from '../workspace/usePartyData';
 import { holderNames, type DistributionLedger } from './useDistributionLedger';
 import '../../../styles/campaign.css';
+import '../../../styles/party.css';
 
 // Loaded with the first text item someone replaces
 const ReplaceDialog = later(() => import('./ReplaceDialog'));
@@ -239,11 +240,14 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
     window.location.assign(withHidden(address.href, mode === 'prepare'));
   };
 
-  const menu = (row: TextRow): ActionMenuItem[] => [
-    { id: 'details', label: dictionary.ui.details, icon: 'info', onSelect: () => open(row) },
-    { id: 'prepare', label: row.prepared ? t.prepareChange : t.prepare, icon: 'eye-off', onSelect: () => choose(row, 'prepare', row.prepared) },
+  /** What can be done with a row, in its menu and in its details */
+  const actions = (row: TextRow): ActionMenuItem[] => [
+    ...(row.prepared
+      ? [{ id: 'reveal', label: t.reveal, hint: formatMessage(t.revealHint, { item: itemName(row.prepared) }), icon: 'eye' as const, disabled: working !== null || row.holdings.every((entry) => entry.offered), onSelect: () => reveal(row, row.prepared!) }]
+      : []),
+    { id: 'prepare', label: row.prepared ? t.prepareChange : t.prepare, hint: t.prepareNote, icon: 'eye-off', onSelect: () => choose(row, 'prepare', row.prepared) },
     ...(row.prepared ? [{ id: 'unprepare', label: t.prepareRemove, icon: 'close' as const, onSelect: () => void note(row.key, (notes) => withPrepared(notes, row.line, null, board.history), t.prepareRemoved) }] : []),
-    filter === 'left' ? { id: 'reopen', label: t.reopen, icon: 'undo', onSelect: () => void setLeft(row, false) } : { id: 'leave', label: t.leave, icon: 'check', onSelect: () => void setLeft(row, true) },
+    board.left.includes(row) ? { id: 'reopen', label: t.reopen, icon: 'undo', onSelect: () => void setLeft(row, false) } : { id: 'leave', label: t.leave, hint: t.leaveHint, icon: 'check', onSelect: () => void setLeft(row, true) },
     ...(row.holdings.some((entry) => entry.trades?.length)
       ? [
           {
@@ -267,6 +271,7 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
       tone: 'danger',
       separated: true,
       onSelect: () => {
+        setOpenKey(null);
         setFailure(null);
         setRemoving(row.holdings);
       },
@@ -275,79 +280,63 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
 
   const rows = filter === 'left' ? board.left : board.open;
   const shown = [...board.open, ...board.left].find((row) => row.key === openKey) ?? null;
-  const preparedItem = shown?.prepared ? ledger.items.content.get('item', ledger.items.content.current(shown.prepared)) : null;
+  const pictureOf = (ref: string) => {
+    const entry = ledger.items.content.get('item', ledger.items.content.current(ref));
+    return <ItemSymbol image={entryImage(entry)} icon={KIND_ICONS[cardKind(ref, entry?.data)]} className="realm-text-item-icon" />;
+  };
   const date = new Intl.DateTimeFormat(lang, { dateStyle: 'medium' });
   const offeredText = (held: readonly HeldText[]) => formatMessage(t.offered, { names: listed(held.filter((entry) => entry.offered).map(({ holder }) => holderName(holder))) });
-  const holdersText = (row: TextRow) => row.holdings.map(({ holder, item }) => formatMessage(t.holderCount, { holder: holderName(holder), count: item.quantity })).join(' · ');
+  const holdersText = (row: TextRow) => formatMessage(t.heldBy, { names: listed(row.holdings.map(({ holder, item }) => (item.quantity === 1 ? holderName(holder) : formatMessage(t.holderCount, { holder: holderName(holder), count: item.quantity })))) });
 
   return (
-    <section className="realm-frame realm-frame--standard space-y-4 rounded-xl border border-line-gold bg-surface p-4 sm:p-5" aria-labelledby="text-items">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 id="text-items" className="font-serif text-lg font-bold text-heading">
-          {t.heading}
-        </h3>
-        <SegmentedControl<Filter>
-          label={t.filter}
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { value: 'open', label: t.filters.open },
-            { value: 'replaced', label: t.filters.replaced },
-            { value: 'left', label: t.filters.left },
-          ]}
-        />
-      </div>
+    <div className="space-y-4">
+      <SegmentedControl<Filter>
+        className="realm-segmented--fill"
+        label={t.filter}
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { value: 'open', label: t.filters.open },
+          { value: 'replaced', label: t.filters.replaced },
+          { value: 'left', label: t.filters.left },
+        ]}
+      />
 
       {filter === 'replaced' ? (
         board.exchanges.length === 0 ? (
-          <p className="text-sm text-fg-muted">{t.noneReplaced}</p>
+          <p className="text-sm text-fg-secondary">{t.noneReplaced}</p>
         ) : (
-          <ul className="space-y-2">
+          <ul className="realm-surface realm-list-rule realm-picture-rows realm-picture-rows--below">
             {board.exchanges.map((exchange) => (
-              <ExchangeRow key={`${exchange.holder}-${exchange.id}`} exchange={exchange} holder={holderName(exchange.holder)} name={itemName(exchange.to)} date={date.format(new Date(exchange.at))} busy={busy && working === exchange.id} disabled={working !== null} onShow={closedState(ledger.items, exchange.to) ? () => void show(exchange.id, exchange.to) : null} onUndo={() => void run(exchange.id, 'Taking an exchange back', () => takeBack([{ draft: exchange.draft, item: exchange.from }]))} dictionary={dictionary} />
+              <ExchangeRow key={`${exchange.holder}-${exchange.id}`} exchange={exchange} holder={holderName(exchange.holder)} name={itemName(exchange.to)} picture={pictureOf(exchange.to)} date={date.format(new Date(exchange.at))} busy={busy && working === exchange.id} disabled={working !== null} onShow={closedState(ledger.items, exchange.to) ? () => void show(exchange.id, exchange.to) : null} onUndo={() => void run(exchange.id, 'Taking an exchange back', () => takeBack([{ draft: exchange.draft, item: exchange.from }]))} dictionary={dictionary} />
             ))}
           </ul>
         )
       ) : rows.length === 0 ? (
-        <p className="text-sm text-fg-muted">{filter === 'left' ? t.noneLeft : t.noneOpen}</p>
+        <p className="text-sm text-fg-secondary">{filter === 'left' ? t.noneLeft : t.noneOpen}</p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="realm-surface realm-list-rule realm-picture-rows">
           {rows.map((row) => {
             const hint = filter === 'open' ? row.became : null;
             return (
-              <li key={row.key} className="realm-text-item-row">
-                <span className="realm-text-item-icon" aria-hidden="true">
-                  <Icon name={KIND_ICONS.text} />
-                </span>
-                <div className="min-w-0 grow space-y-0.5">
-                  <p className="flex flex-wrap items-center gap-x-2">
-                    <button type="button" className="break-words text-left text-sm font-semibold text-fg hover:text-accent" aria-haspopup="dialog" onClick={() => open(row)}>
-                      {row.item.name}
-                    </button>
-                    {row.prepared && (
-                      <span className="flex items-center gap-1 text-2xs text-accent">
-                        <Icon name="eye-off" />
-                        {t.prepared}
-                      </span>
-                    )}
-                  </p>
-                  {row.item.text && <p className="line-clamp-1 text-2xs text-fg-muted">{row.item.text}</p>}
-                  <p className="text-2xs text-fg-secondary">{holdersText(row)}</p>
-                  {row.holdings.some((entry) => entry.offered) && <p className="text-2xs text-warning">{t.offeredHere}</p>}
-                  {hint && <p className="text-2xs text-warning">{formatMessage(t.became, { holder: holderName(hint.holder), item: itemName(hint.to) })}</p>}
-                </div>
-                <div className="realm-text-item-actions">
-                  {hint && (
-                    <Button variant="ghost" size="sm" disabled={working !== null} busy={busy && working === row.key} onClick={() => void setLeft(row, true)}>
-                      {t.leave}
-                    </Button>
-                  )}
-                  <Button variant="secondary" size="sm" icon="swap" disabled={working !== null} onClick={() => choose(row, 'replace', hint ? ledger.items.content.current(hint.to) : null)}>
-                    {hint ? t.replaceToo : t.replace}
+              <li key={row.key} className="flex-wrap">
+                <button type="button" className="realm-picture-rows__link" aria-haspopup="dialog" onClick={() => open(row)}>
+                  <span className="min-w-0 flex-1">
+                    <span className="realm-picture-rows__name">{row.item.name}</span>
+                    <span className="realm-picture-rows__detail">{holdersText(row)}</span>
+                    {row.item.text && <span className="realm-picture-rows__detail line-clamp-1!">{row.item.text}</span>}
+                    {row.prepared && <span className="realm-picture-rows__detail text-gold!">{t.prepared}</span>}
+                    {row.holdings.some((entry) => entry.offered) && <span className="realm-picture-rows__detail">{t.offeredHere}</span>}
+                    {hint && <span className="realm-picture-rows__detail text-gold!">{formatMessage(t.became, { holder: holderName(hint.holder), item: itemName(hint.to) })}</span>}
+                  </span>
+                </button>
+                <span className="flex items-center">
+                  <Button variant="ghost" size="sm" disabled={working !== null} onClick={() => choose(row, 'replace', hint ? ledger.items.content.current(hint.to) : null)}>
+                    {t.replace}
                   </Button>
-                  <ActionMenu label={formatMessage(t.actionsFor, { item: row.item.name })} items={menu(row)} />
-                </div>
-                {confirmation.bar(row.key)}
+                  <ActionMenu label={formatMessage(t.actionsFor, { item: row.item.name })} items={actions(row)} />
+                </span>
+                {!shown && confirmation.bar(row.key)}
               </li>
             );
           })}
@@ -378,46 +367,39 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
                   {formatMessage(t.opensOnReveal, { item: itemName(shown.prepared) })}
                 </Alert>
               )}
-              <Button variant={shown.prepared ? 'ghost' : 'primary'} size="sm" icon="swap" disabled={working !== null} onClick={() => choose(shown, 'replace')}>
-                {shown.prepared ? t.replaceOther : t.replace}
+              <Button variant="primary" disabled={working !== null} onClick={() => choose(shown, 'replace')}>
+                {t.replace}
               </Button>
-              {shown.prepared ? (
-                <Button variant="primary" size="sm" icon="sparkles" busy={busy && working === 'exchange'} disabled={working !== null || shown.holdings.every((entry) => entry.offered)} onClick={() => reveal(shown, shown.prepared!)}>
-                  {t.reveal}
-                </Button>
-              ) : (
-                <Button variant="secondary" size="sm" icon="eye-off" onClick={() => choose(shown, 'prepare')}>
-                  {t.prepare}
-                </Button>
-              )}
             </div>
           )
         }
       >
         {shown && (
-          <div className="space-y-4">
+          <div className="space-y-5">
             {shown.item.image && <TextItemPicture image={shown.item.image} name={shown.item.name} label={dictionary.characters.equipment.textItems.pictureOf} />}
-            <p className={`whitespace-pre-wrap break-words text-sm ${shown.item.text ? 'text-fg-secondary' : 'text-fg-muted'}`}>{shown.item.text ?? t.noDescription}</p>
+            <p className={`whitespace-pre-wrap break-words text-sm ${shown.item.text ? 'text-fg' : 'text-fg-secondary'}`}>{shown.item.text ?? t.noDescription}</p>
             {shown.prepared && (
-              <section className="space-y-3 rounded-xl border border-line-subtle bg-surface-sunken p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="flex items-center gap-2 font-serif text-base font-bold text-heading">
-                    <Icon name="eye-off" className="text-accent" />
-                    {t.behind}
-                  </h3>
-                  <Tag>{t.dmOnly}</Tag>
-                </div>
-                <div className="flex items-center gap-3">
-                  <ItemSymbol image={entryImage(preparedItem)} icon={KIND_ICONS[cardKind(shown.prepared, preparedItem?.data)]} className="realm-text-item-icon" />
-                  <span className="min-w-0 grow">
-                    <span className="block text-sm font-semibold text-fg">{itemName(shown.prepared)}</span>
-                    {parseContentRef(shown.prepared)?.source === 'campaign' && <span className="block text-2xs text-fg-muted">{t.campaignItem}</span>}
-                  </span>
-                  <Button variant="ghost" size="sm" icon="pencil" aria-label={t.prepareChange} title={t.prepareChange} onClick={() => choose(shown, 'prepare', shown.prepared)} />
-                </div>
-                <p className="text-2xs text-fg-muted">{t.revealHint}</p>
+              <section>
+                <h3 className="realm-field-label mb-1.5">{t.behind}</h3>
+                <ul className="realm-surface realm-list-rule realm-picture-rows">
+                  <PictureRow picture={pictureOf(shown.prepared)} name={itemName(shown.prepared)} detail={[parseContentRef(shown.prepared)?.source === 'campaign' ? t.campaignItem : null, t.dmOnly].filter(Boolean).join(' · ')} />
+                </ul>
               </section>
             )}
+            <ul className="realm-surface realm-list-rule">
+              {actions(shown).map((action) => (
+                <li key={action.id}>
+                  <button type="button" className="realm-waiting realm-waiting--link w-full text-left" disabled={action.disabled} onClick={action.onSelect}>
+                    {action.icon && <Icon name={action.icon} className={`shrink-0 text-xl ${action.tone === 'danger' ? 'text-danger' : 'text-fg-secondary'}`} />}
+                    <span className="min-w-0 flex-1">
+                      <span className={`block text-sm font-semibold ${action.tone === 'danger' ? 'text-danger' : ''}`}>{action.label}</span>
+                      {action.hint && <span className="block text-xs text-fg-secondary">{action.hint}</span>}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {confirmation.bar(shown.key)}
           </div>
         )}
       </DetailDrawer>
@@ -432,10 +414,10 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
           board={board}
           failure={failure}
           holderName={holderName}
-          onCreate={(template) => create(choosing, template)}
-          onSubmit={async (targets, ref) => {
+          onCreate={(mode, template) => create({ ...choosing, mode }, template)}
+          onSubmit={async (mode, targets, ref) => {
             const line = textLineOf(targets[0].item);
-            const done = choosing.mode === 'prepare' ? await note('prepare', (notes) => withPrepared(notes, line, ref, board.history), formatMessage(t.prepareDone, { item: targets[0].item.name })) : await exchange(targets, ref);
+            const done = mode === 'prepare' ? await note('prepare', (notes) => withPrepared(notes, line, ref, board.history), formatMessage(t.prepareDone, { item: targets[0].item.name })) : await exchange(targets, ref);
             if (done) setChoosing(null);
             return done;
           }}
@@ -467,38 +449,40 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
           dictionary={dictionary}
         />
       )}
-    </section>
+    </div>
   );
 }
 
-function ExchangeRow({ exchange, holder, name, date, busy, disabled, onShow, onUndo, dictionary }: { exchange: TextExchange; holder: string; name: string; date: string; busy: boolean; disabled: boolean; onShow: (() => void) | null; onUndo: () => void; dictionary: TranslationDictionary }) {
+function ExchangeRow({ exchange, holder, name, picture, date, busy, disabled, onShow, onUndo, dictionary }: { exchange: TextExchange; holder: string; name: string; picture: ReactNode; date: string; busy: boolean; disabled: boolean; onShow: (() => void) | null; onUndo: () => void; dictionary: TranslationDictionary }) {
   const t = dictionary.textBoard;
   return (
-    <li className="realm-text-item-row">
-      <span className="realm-text-item-icon" aria-hidden="true">
-        <Icon name="swap" />
-      </span>
-      <div className="min-w-0 grow space-y-0.5">
-        <p className="break-words text-sm font-semibold text-fg">{formatMessage(t.nowIs, { item: exchange.from.name, new: name })}</p>
-        <p className="text-2xs text-fg-secondary">{[formatMessage(t.holderCount, { holder, count: exchange.quantity }), date].join(' · ')}</p>
-        {onShow && <p className="text-2xs text-warning">{t.notShown}</p>}
-        {!exchange.undoable && <p className="text-2xs text-fg-muted">{exchange.answer ? t.fromRequest : t.undoGone}</p>}
-      </div>
-      {(exchange.undoable || onShow) && (
-        <div className="realm-text-item-actions">
-          {onShow && (
-            <Button variant="secondary" size="sm" icon="eye" busy={busy} disabled={disabled} onClick={onShow}>
-              {t.show}
-            </Button>
-          )}
-          {exchange.undoable && (
-            <Button variant="ghost" size="sm" icon="undo" busy={busy} disabled={disabled} onClick={onUndo}>
-              {t.undo}
-            </Button>
-          )}
-        </div>
-      )}
-    </li>
+    <PictureRow
+      picture={picture}
+      name={formatMessage(t.nowIs, { item: exchange.from.name, new: name })}
+      detail={
+        <>
+          <span className="block">{[formatMessage(t.holding, { holder, count: exchange.quantity }), date].join(' · ')}</span>
+          {onShow && <span className="block text-warning">{t.notShown}</span>}
+          {!exchange.undoable && <span className="block">{exchange.answer ? t.fromRequest : t.undoGone}</span>}
+        </>
+      }
+      end={
+        (exchange.undoable || onShow) && (
+          <span className="ml-auto flex flex-wrap items-center justify-end">
+            {onShow && (
+              <Button variant="ghost" size="sm" busy={busy} disabled={disabled} onClick={onShow}>
+                {t.show}
+              </Button>
+            )}
+            {exchange.undoable && (
+              <Button variant="ghost" size="sm" busy={busy} disabled={disabled} onClick={onUndo}>
+                {t.undo}
+              </Button>
+            )}
+          </span>
+        )
+      }
+    />
   );
 }
 

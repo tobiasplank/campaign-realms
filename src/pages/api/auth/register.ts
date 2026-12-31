@@ -4,18 +4,21 @@
  * the same answer after the same time (sameAnswer.ts).
  */
 import type { APIRoute } from 'astro';
-import { escapeLike } from '../../../lib/validate';
 import { createSupabaseServiceClient } from '../../../lib/supabase';
 import { getSystemSettings } from '../../../lib/settings';
 import { json, readTextFields, safeRedirectPath } from '../../../lib/http';
 import { confirmRedirectUrl } from '../../../lib/auth/confirm';
 import { isInviteCode, normalizeInviteCode } from '../../../lib/campaign/invites';
+import { newPasswordError } from '../../../lib/auth/passwordReset';
+import { wishToStay } from '../../../lib/auth/staySignedIn';
 import { errorCode } from '../../../lib/api/errors';
+import { isNameTaken } from '../../../lib/auth/freeName';
 import { answerAfter, dependsOnAddress } from '../../../lib/auth/sameAnswer';
 
-export const POST: APIRoute = async ({ request, locals, url }) => {
+export const POST: APIRoute = async (context) => {
+  const { request, locals, url } = context;
   try {
-    const fields = await readTextFields(request, ['email', 'username', 'password', 'confirmPassword', 'redirect', 'invite']);
+    const fields = await readTextFields(request, ['email', 'username', 'password', 'confirmPassword', 'redirect', 'invite', 'stay']);
     if (!fields) {
       return new Response(
         JSON.stringify({ error: 'missingFields' }),
@@ -43,9 +46,9 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
       );
     }
 
-    if (password.length < 8) {
+    if (await newPasswordError(password, password, { username, email })) {
       return new Response(
-        JSON.stringify({ error: 'passwordMinLengthError' }),
+        JSON.stringify({ error: 'passwordRules' }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -83,30 +86,16 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
       }
     }
 
-    // Usernames are unique case-insensitively (profiles_username_lower_idx);
-    // LIKE wildcards are escaped so the check matches the name exactly.
-    const { data: existingUser, error: usernameError } = await dbClient
-      .from('profiles')
-      .select('id')
-      .ilike('username', escapeLike(username))
-      .maybeSingle();
-    if (usernameError) console.warn('[Auth Register] Username check failed:', errorCode(usernameError));
-    const usernameExists = existingUser !== null;
-
-    if (usernameExists) {
-      return new Response(
-        JSON.stringify({ error: 'usernameAlreadyTaken' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
     // Register user via Supabase Auth. With email confirmations on there is
     // no session yet; the link in the mail leads to /api/auth/confirm. The
     // locale picks the language of the mail template.
     const next = safeRedirectPath(redirectTarget);
     const logFailure = (failed: unknown) => console.error('[Auth Register] Sign-up failed:', failed ? errorCode(failed) : 'no user returned');
-    const answer = await answerAfter(
-      locals.supabase.auth.signUp({
+    // Counts once the link of the mail is opened in this browser; whether there is an account already must not show
+    wishToStay(context, fields.stay);
+    const signUp = async () => {
+      if (await isNameTaken(dbClient, serviceClient, username)) return { taken: true as const, error: null };
+      return locals.supabase.auth.signUp({
         email,
         password,
         options: {
@@ -118,11 +107,12 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
             ...(inviteCode ? { registration_code: inviteCode } : {}),
           },
         },
-      }),
-      logFailure,
-    );
+      });
+    };
+    const answer = await answerAfter(signUp(), logFailure);
     const lookInInbox = () => json({ success: true, confirmationRequired: true, redirect: next });
     if (!answer) return lookInInbox();
+    if ('taken' in answer) return json({ error: 'usernameAlreadyTaken' }, 400);
     if (!('data' in answer)) throw answer.error;
     const { data, error } = answer;
 

@@ -75,6 +75,8 @@ describe('recovery codes', () => {
     const hash = await hashRecoveryCode('abcd-efgh');
     expect(hash).toMatch(/^[0-9a-f]{64}$/);
     expect(await hashRecoveryCode('  ABCD-EFGH ')).toBe(hash);
+    expect(await hashRecoveryCode('abcdefgh')).toBe(hash);
+    expect(await hashRecoveryCode('ABCD – EFGH')).toBe(hash);
     expect(await hashRecoveryCode('ABCD-EFGJ')).not.toBe(hash);
   });
 });

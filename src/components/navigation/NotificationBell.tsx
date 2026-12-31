@@ -6,6 +6,7 @@
  * single entries or clear all (plan 20261220, phase 7): the entries hide at
  * once and are deleted when the undo toast leaves without "Undo".
  */
+import { ago } from '../../lib/ui/ago';
 import { apiFetch } from '../../lib/api/request';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Icon from '../base/Icon';
@@ -132,14 +133,6 @@ export default function NotificationBell({ labels, locale }: Props) {
 
   const newest = list.items[0]?.createdAt;
 
-  const time = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
-  const ago = (iso: string) => {
-    const minutes = Math.round((new Date(iso).getTime() - Date.now()) / 60_000);
-    if (Math.abs(minutes) < 60) return time.format(minutes, 'minute');
-    const hours = Math.round(minutes / 60);
-    if (Math.abs(hours) < 24) return time.format(hours, 'hour');
-    return time.format(Math.round(hours / 24), 'day');
-  };
   const text = (item: NotificationItem) =>
     fill(labels.kinds[item.kind], {
       actor: item.actorName ?? labels.someone,
@@ -195,7 +188,7 @@ export default function NotificationBell({ labels, locale }: Props) {
                       <span className={`block text-xs ${item.read ? 'text-fg-secondary' : 'text-fg'}`}>{text(item)}</span>
                       <span className="block text-2xs text-fg-muted">
                         {!item.read && <span className="sr-only">{labels.unread}: </span>}
-                        {ago(item.createdAt)}
+                        {ago(locale, item.createdAt)}
                       </span>
                     </span>
                   </>

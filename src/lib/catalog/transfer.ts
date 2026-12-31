@@ -321,3 +321,15 @@ export function applyFields<T>(target: T, fields: readonly { path: FieldPath; va
   for (const field of fields) result = setAt(result, field.path, field.value);
   return result as T;
 }
+
+/** What a member decides about a field that was changed in the target too; without a decision it stays there as it is */
+export type ConflictDecision = { kind: 'take' } | { kind: 'text'; value: string };
+
+/** The values that are written: changes the target can take, and conflicts as they were decided */
+export const decidedFields = (fields: readonly PlannedField[], decisionOf: (field: PlannedField) => ConflictDecision | undefined): { path: FieldPath; value: FieldValue | undefined }[] =>
+  fields.flatMap((field) => {
+    if (field.state === 'apply') return [{ path: field.path, value: field.after }];
+    const decision = field.state === 'conflict' ? decisionOf(field) : undefined;
+    if (!decision) return [];
+    return [{ path: field.path, value: decision.kind === 'text' ? decision.value : field.after }];
+  });

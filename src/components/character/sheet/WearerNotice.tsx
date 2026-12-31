@@ -40,7 +40,7 @@ export default function WearerNotice({ id, itemRef, item, worn, ledger, dictiona
   // The last named character of an item made for certain characters only stays: with nobody left it would fit everyone
   const canChange = ledger?.allowWearer && (!exception || (item?.data.wearers && withNamedWearer(item.data.wearers, ledger.characterId, false)));
   return (
-    <div id={id} className="space-y-2 rounded-lg border border-line-subtle bg-surface p-3">
+    <div id={id} className="realm-surface space-y-2 p-4">
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-sm font-semibold text-fg">{reason ?? t.allowed}</p>
         <Tag>{dictionary.ui.houseRule}</Tag>

@@ -1,184 +1,620 @@
 /*
- * The celebration of a new level (LevelUpMoment.tsx): `later` loads this by
- * address with the dialog (src/lib/ui/lateStyles.ts), so pages start without
- * it. The dialog fills the window; rays and sparks play behind its panel.
+ * The two moments of a new level: "Level 4 reached!" (LevelUpMoment.tsx) and
+ * "Done" (LevelUpDone.tsx). `later` loads this by address with the dialog
+ * (src/lib/ui/lateStyles.ts), so pages start without it. Both fill the window.
+ * While the pictures load, `data-play="wait"` keeps out of sight what comes in.
  */
+@import "./level-up.css";
+
 .realm-level-up {
   width: 100%;
   height: 100dvh;
   max-width: none;
   max-height: none;
   margin: 0;
-  padding: 1.5rem 0.75rem;
+  padding: 0;
   border: 0;
-  background: transparent;
-  color: var(--realm-text-primary);
+  background: var(--realm-ground);
+  color: var(--realm-ink);
   overflow: hidden auto;
   overscroll-behavior: contain;
 }
 
-.realm-level-up[open] {
-  display: grid;
-}
-
 .realm-level-up::backdrop {
-  background-color: var(--realm-overlay-backdrop);
-  backdrop-filter: blur(6px);
-}
-
-/* What plays behind the panel; it never takes a click */
-.realm-level-up__show {
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.realm-level-up__rays {
-  position: absolute;
-  inset: 50% auto auto 50%;
-  width: max(150vmax, 60rem);
-  aspect-ratio: 1;
-  margin: calc(max(150vmax, 60rem) / -2) 0 0 calc(max(150vmax, 60rem) / -2);
-  background: repeating-conic-gradient(color-mix(in srgb, var(--realm-gold-light) 34%, transparent) 0 5deg, transparent 5deg 15deg);
-  mask: radial-gradient(circle, #000 8%, transparent 52%);
-  animation:
-    realm-level-up-rise 1.2s ease-out both,
-    realm-level-up-turn 90s linear infinite;
-}
-
-.realm-level-up__spark {
-  position: absolute;
-  width: var(--spark-size);
-  height: var(--spark-size);
-  border-radius: 50%;
-  background: var(--realm-gold-light);
-  box-shadow: 0 0 8px 2px color-mix(in srgb, var(--realm-gold-light) 70%, transparent);
-  animation: realm-level-up-spark 6s linear var(--spark-start) infinite;
-}
-
-.realm-level-up__panel {
-  position: relative;
-  width: min(100%, 30rem);
-  margin: auto;
-  padding: var(--realm-frame-inset, 0px);
-  background-color: var(--realm-bg-card);
-  animation: realm-level-up-panel 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) both;
-}
-
-.realm-level-up__art {
-  display: block;
-  overflow: hidden;
-  border-radius: 0.6rem 0.6rem 0 0;
-  mask: linear-gradient(#000 70%, transparent);
-}
-
-.realm-level-up__art img {
-  display: block;
-  width: 100%;
-  height: clamp(9rem, 28dvh, 14rem);
-  object-fit: cover;
-  object-position: 50% 40%;
-  transform: scale(1.12);
-}
-
-.realm-level-up__body {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0 1.25rem 1rem;
-  text-align: center;
-}
-
-.realm-level-up__ring {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 5.5rem;
-  height: 5.5rem;
-  margin-top: -3.2rem;
-  border: 3px solid var(--realm-text-gold);
-  border-radius: 50%;
-  background: var(--realm-bg-card);
-  box-shadow:
-    0 0 0 5px var(--realm-bg-card),
-    0 0 32px 4px color-mix(in srgb, var(--realm-text-gold) 55%, transparent);
-  animation: realm-level-up-stamp 0.6s ease-out 0.35s both;
-}
-
-/* `centerInk` moves the figures into the exact middle */
-.realm-level-up__ring span {
-  font-family: var(--realm-font-heading);
-  font-size: 3rem;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--realm-text-gold);
+  background: var(--realm-ground);
 }
 
 .realm-level-up__title {
-  font-family: var(--realm-font-heading);
-  font-size: clamp(1.7rem, 7vw, 2.1rem);
-  font-weight: 700;
-  line-height: 1.1;
-  color: var(--realm-text-heading);
+  position: relative;
+  color: var(--realm-ink);
+  font-family: var(--font-serif);
+  font-size: clamp(2.125rem, 1.4rem + 3.2vw, 3.625rem);
+  font-weight: 500;
+  line-height: 1.08;
+  outline: none;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+/* --- Reached ---------------------------------------------------------------------- */
+.realm-level-up:not(.realm-level-done) {
+  --coin-turns: 1620ms;
+  --splash-at: 1880ms;
+  --splash-far: 190px;
+}
+
+.realm-level-up:not(.realm-level-done)[open] {
+  display: grid;
+  align-items: end;
+}
+
+.realm-level-up__picture {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 62dvh;
+  overflow: hidden;
+}
+
+.realm-level-up__picture::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 -1px;
+  background: linear-gradient(transparent 45%, color-mix(in srgb, var(--realm-ground) 80%, transparent) 86%, var(--realm-ground));
+}
+
+.realm-level-up__art,
+.realm-level-up__art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.realm-level-up__art img {
+  object-fit: cover;
+  object-position: 34% 40%;
+}
+
+.realm-level-up__light {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(60% 50% at 36% 42%, rgb(255 216 140 / 0.6), transparent);
+  mix-blend-mode: soft-light;
+  opacity: 0.35;
+}
+
+/* Broad strokes in the color of the page lie over the painting and are drawn away */
+.realm-level-up__stroke {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--at) * 16.4% - 5%);
+  left: -14%;
+  width: 128%;
+  height: 28%;
+  background: var(--realm-ground);
+  mask: var(--realm-stroke-bar);
+  transform: translateX(110%);
+}
+
+.realm-level-up__stroke:nth-of-type(even) {
+  transform: translateX(-110%);
+}
+
+.realm-level-up__close {
+  position: absolute;
+  z-index: 2;
+  top: 0.75rem;
+  right: 0.75rem;
+}
+
+.realm-level-up__body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 34dvh 1.5rem max(1.5rem, 5dvh);
+  text-align: center;
+}
+
+.realm-level-up__body > .realm-level-up__title {
+  padding-bottom: 0.875rem;
+  margin-top: 0.75rem;
+}
+
+.realm-level-up__body > .realm-level-up__title::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 9px;
+  background: var(--realm-lamp);
+  mask: var(--realm-line-gold);
+}
+
+.realm-level-up__line {
+  max-width: 34ch;
+  margin-top: 0.625rem;
+  font-size: var(--text-sm);
+  hyphens: auto;
   overflow-wrap: anywhere;
 }
 
-.realm-level-up__news {
-  display: flex;
-  gap: 0.5rem;
-  padding: 0.6rem 0.8rem;
-  border: 1px solid var(--realm-border-subtle);
-  border-radius: 0.6rem;
-  background: var(--realm-bg-sunken);
-  font-size: var(--text-sm);
-  color: var(--realm-text-secondary);
-  text-align: start;
-}
-
-.realm-level-up__news svg {
-  flex-shrink: 0;
-  margin-top: 0.15rem;
+.realm-level-up__line > svg {
+  display: inline;
+  margin-right: 0.375rem;
+  vertical-align: -0.2em;
 }
 
 .realm-level-up__go {
-  justify-content: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
   width: 100%;
-  min-height: 3.75rem;
-  font-size: 1.25rem;
+  margin-top: 1.5rem;
 }
 
-@keyframes realm-level-up-rise {
-  from { opacity: 0; scale: 0.4; }
+.realm-level-up__go > .realm-btn--primary {
+  justify-content: center;
+  width: min(19.5rem, 100% - 1.5rem);
 }
 
-@keyframes realm-level-up-turn {
-  to { rotate: 1turn; }
+/* In a small window the buttons stay in sight while the rest scrolls below them */
+.realm-level-up__go,
+.realm-level-done__go {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  background: linear-gradient(transparent, var(--realm-ground) 1.25rem);
 }
 
-@keyframes realm-level-up-spark {
-  0% { opacity: 0; translate: 0 1.5rem; }
-  30% { opacity: 0.9; }
-  100% { opacity: 0; translate: 0 -5rem; }
+@media (max-width: 799px) and (max-height: 700px) {
+  .realm-level-up__picture {
+    height: 44dvh;
+  }
+
+  .realm-level-up__body {
+    padding-top: 16dvh;
+    padding-bottom: 0;
+  }
+
+  .realm-level-up__go {
+    padding-block: 1.25rem 0.5rem;
+    margin-top: 0;
+  }
 }
 
-@keyframes realm-level-up-panel {
-  from { opacity: 0; transform: translateY(1.5rem) scale(0.92); }
-}
+@media (min-width: 800px) {
+  .realm-level-up:not(.realm-level-done)[open] {
+    align-items: center;
+  }
 
-@keyframes realm-level-up-stamp {
-  from { opacity: 0; transform: scale(2.2); }
-  60% { opacity: 1; transform: scale(0.94); }
-}
+  .realm-level-up__picture {
+    right: 22%;
+    height: 100%;
+    min-height: 100dvh;
+  }
 
-/* Reduced motion: the painting and the ring say it alone */
-:root[data-reduced-motion="true"] .realm-level-up__show {
-  display: none;
-}
+  .realm-level-up__picture::after {
+    background: linear-gradient(90deg, transparent 48%, color-mix(in srgb, var(--realm-ground) 82%, transparent) 82%, var(--realm-ground));
+  }
 
-@media (prefers-reduced-motion: reduce) {
-  .realm-level-up__show {
+  .realm-level-up__art img {
+    object-position: 38% 40%;
+  }
+
+  .realm-level-up__body {
+    align-items: flex-start;
+    padding: 2rem 5% 2rem 59%;
+    text-align: left;
+  }
+
+  .realm-level-up__line {
+    max-width: 40ch;
+    font-size: 1.1875rem;
+  }
+
+  .realm-level-up__line > svg,
+  .realm-level-up__close {
     display: none;
   }
+
+  .realm-level-up__go {
+    position: static;
+    background: none;
+    flex-flow: row wrap;
+    gap: 0.75rem 1.875rem;
+    padding-left: 0.75rem;
+  }
+
+  .realm-level-up__go > .realm-btn--primary {
+    width: auto;
+  }
+}
+
+/* --- Done --------------------------------------------------------------------------- */
+.realm-level-done {
+  --coin: 4.25rem;
+  --coin-turns: 1380ms;
+  --splash-at: 1640ms;
+  --splash-far: 130px;
+}
+
+/* The strokes behind the portrait stand for the character (strokes.ts): full
+   colors for classes, pale ones for backgrounds, so any two differ in lightness
+   as well. They are the same in every theme and read on each ground
+   (__tests__/strokes.test.ts). */
+.realm-level-done {
+  --stroke-class-barbarian: oklch(0.62 0.109 27);
+  --stroke-class-bard: oklch(0.61 0.082 356);
+  --stroke-class-cleric: oklch(0.72 0.061 215);
+  --stroke-class-druid: oklch(0.62 0.082 138);
+  --stroke-class-fighter: oklch(0.65 0.03 250);
+  --stroke-class-monk: oklch(0.70 0.095 58);
+  --stroke-class-paladin: oklch(0.62 0.095 256);
+  --stroke-class-ranger: oklch(0.63 0.061 172);
+  --stroke-class-rogue: oklch(0.58 0.06 305);
+  --stroke-class-sorcerer: oklch(0.65 0.109 42);
+  --stroke-class-warlock: oklch(0.60 0.102 315);
+  --stroke-class-wizard: oklch(0.60 0.102 282);
+  --stroke-background-acolyte: oklch(0.89 0.035 88);
+  --stroke-background-criminal: oklch(0.84 0.014 290);
+  --stroke-background-sage: oklch(0.86 0.028 195);
+  --stroke-background-soldier: oklch(0.83 0.038 44);
+  --stroke-background-dawn: oklch(0.86 0.049 60);
+  --stroke-background-moss: oklch(0.86 0.049 130);
+  --stroke-background-mist: oklch(0.85 0.035 250);
+  --stroke-background-heather: oklch(0.84 0.042 325);
+}
+
+:root[data-mode="light"] .realm-level-done {
+  --stroke-class-barbarian: oklch(0.40 0.125 27);
+  --stroke-class-bard: oklch(0.44 0.109 352);
+  --stroke-class-cleric: oklch(0.47 0.07 215);
+  --stroke-class-druid: oklch(0.40 0.094 138);
+  --stroke-class-fighter: oklch(0.43 0.03 250);
+  --stroke-class-monk: oklch(0.47 0.109 58);
+  --stroke-class-paladin: oklch(0.40 0.109 256);
+  --stroke-class-ranger: oklch(0.41 0.07 172);
+  --stroke-class-rogue: oklch(0.36 0.06 305);
+  --stroke-class-sorcerer: oklch(0.43 0.125 42);
+  --stroke-class-warlock: oklch(0.38 0.117 315);
+  --stroke-class-wizard: oklch(0.38 0.117 282);
+  --stroke-background-acolyte: oklch(0.62 0.045 88);
+  --stroke-background-criminal: oklch(0.62 0.018 290);
+  --stroke-background-sage: oklch(0.62 0.042 195);
+  --stroke-background-soldier: oklch(0.62 0.055 44);
+  --stroke-background-dawn: oklch(0.62 0.063 60);
+  --stroke-background-moss: oklch(0.62 0.063 130);
+  --stroke-background-mist: oklch(0.62 0.045 250);
+  --stroke-background-heather: oklch(0.62 0.054 325);
+}
+
+.realm-level-done__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100%;
+  padding: 1.125rem 1.5rem max(1.25rem, env(safe-area-inset-bottom));
+}
+
+.realm-level-done__portrait {
+  position: relative;
+  flex-shrink: 0;
+  width: min(10.75rem, 24dvh);
+  aspect-ratio: 172 / 188;
+}
+
+.realm-level-done__portrait > .realm-art {
+  position: absolute;
+  display: flex;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  mask: var(--realm-picture-edge);
+}
+
+.realm-level-done__portrait > .realm-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 14%;
+}
+
+.realm-level-done__portrait > i {
+  position: absolute;
+  inset: 10% -4.625rem auto;
+  height: 40%;
+  background: var(--realm-oil), var(--stroke, var(--realm-lamp));
+  background-blend-mode: soft-light;
+  mask: var(--realm-stroke);
+  rotate: -7deg;
+}
+
+.realm-level-done__portrait > i + i {
+  top: 52%;
+  rotate: 4deg;
+}
+
+.realm-level-done__portrait > .realm-coin {
+  position: absolute;
+  right: -1.625rem;
+  bottom: -1.25rem;
+}
+
+.realm-level-done__words {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  width: 100%;
+  max-width: 27.5rem;
+  margin-top: 1.625rem;
+}
+
+.realm-level-done .realm-level-up__title {
+  font-size: clamp(1.75rem, 1.3rem + 2vw, 2.875rem);
+  text-align: center;
+}
+
+.realm-level-done__line {
+  margin-top: 0.25rem;
+  color: var(--realm-ink-soft);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.realm-level-done__values {
+  width: 100%;
+  margin-top: 0.875rem;
+}
+
+.realm-level-done__values > div {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.375rem;
+}
+
+.realm-level-done__values dt {
+  flex: 1;
+  min-width: 0;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+.realm-level-done__values dd {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--realm-ink-soft);
+  font-size: var(--text-sm);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.realm-level-done__values b {
+  min-width: 2.625rem;
+  color: var(--realm-lamp);
+  font-family: var(--realm-font-numeric);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1;
+  text-align: right;
+}
+
+.realm-level-done__more {
+  align-self: flex-start;
+  margin-top: 0.375rem;
+  color: var(--realm-ink-soft);
+  font-size: var(--text-xs);
+}
+
+.realm-level-done__gains {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.375rem 1.125rem;
+  width: 100%;
+  margin-top: 0.875rem;
+  perspective: 900px;
+}
+
+.realm-level-done__gains > li {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.realm-level-done__go {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding-block: 1.5rem 0.25rem;
+  margin-top: auto;
+}
+
+@media (min-width: 800px) {
+  .realm-level-done {
+    --coin: 7rem;
+  }
+
+  .realm-level-done__inner {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 9%;
+    padding: 2rem 5%;
+  }
+
+  .realm-level-done__portrait {
+    width: min(18.75rem, 26vw);
+    aspect-ratio: 30 / 34;
+  }
+
+  .realm-level-done__words {
+    flex: 0 1 27.5rem;
+    align-items: flex-start;
+    margin-top: 0;
+  }
+
+  .realm-level-done .realm-level-up__title,
+  .realm-level-done__line {
+    text-align: left;
+  }
+
+  .realm-level-done__gains {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .realm-level-done__go {
+    justify-content: flex-start;
+    padding-left: 0.75rem;
+    margin-top: 0;
+  }
+}
+
+/* --- What moves ------------------------------------------------------------------------ */
+/* A new level is drawn once the painting is there: until then the strokes cover it */
+.realm-level-up[data-play="wait"] .realm-level-up__stroke {
+  transform: none;
+}
+
+.realm-level-up[data-play="wait"] :is(.realm-coin, .realm-level-up__title, .realm-level-up__line, .realm-level-up__light, .realm-level-up__go, .realm-level-done__portrait > *, .realm-level-done__line, .realm-level-done__values, .realm-level-done__more, .realm-level-done__gains, .realm-level-done__go) {
+  opacity: 0;
+}
+
+.realm-level-up[data-play="on"] {
+  --in: cubic-bezier(0.2, 0.75, 0.25, 1);
+  --paint: cubic-bezier(0.45, 0.05, 0.3, 1);
+}
+
+[data-play="on"] .realm-level-up__stroke {
+  animation: realm-stroke-away 760ms cubic-bezier(0.55, 0.05, 0.35, 1) calc(var(--at) * 95ms) backwards;
+}
+
+[data-play="on"] .realm-level-up__art img {
+  animation: realm-picture-settle 3800ms cubic-bezier(0.2, 0.6, 0.3, 1);
+}
+
+[data-play="on"] .realm-level-up__light {
+  animation: realm-light-up 2000ms ease 1500ms backwards;
+}
+
+[data-play="on"] .realm-level-up__body > .realm-coin {
+  animation: realm-coin-fall 480ms cubic-bezier(0.5, 0, 0.6, 1) 950ms backwards;
+}
+
+[data-play="on"] .realm-level-up__title {
+  animation: realm-rise-in 560ms var(--in) 2050ms backwards;
+}
+
+[data-play="on"] .realm-level-up__title::after {
+  animation: realm-paint-in 520ms ease-out 2380ms backwards;
+}
+
+[data-play="on"] .realm-level-up__line {
+  animation: realm-rise-in 520ms var(--in) 2560ms backwards;
+}
+
+[data-play="on"] .realm-level-up__line + .realm-level-up__line {
+  animation-delay: 2700ms;
+}
+
+[data-play="on"] :is(.realm-level-up__go, .realm-level-done__go) {
+  animation: realm-paint-in 560ms var(--paint) var(--button-at, 2880ms) backwards;
+}
+
+.realm-level-done[data-play="on"] {
+  --button-at: 3500ms;
+}
+
+[data-play="on"] .realm-level-done__portrait > .realm-art {
+  animation: realm-portrait-in 620ms var(--in) 60ms backwards;
+}
+
+[data-play="on"] .realm-level-done__portrait > i {
+  animation: realm-paint-in 520ms var(--paint) 250ms backwards;
+}
+
+[data-play="on"] .realm-level-done__portrait > i + i {
+  animation-name: realm-paint-back;
+  animation-delay: 480ms;
+}
+
+[data-play="on"] .realm-level-done__portrait > .realm-coin {
+  animation: realm-coin-stamp 380ms cubic-bezier(0.6, 0, 0.7, 1) 950ms backwards;
+}
+
+.realm-level-done[data-play="on"] .realm-level-up__title {
+  animation-delay: 1650ms;
+}
+
+[data-play="on"] .realm-level-done__line {
+  animation: realm-rise-in 520ms var(--in) 1740ms backwards;
+}
+
+[data-play="on"] .realm-level-done__values > div {
+  animation: realm-rise-in 420ms var(--in) calc(1950ms + var(--at) * 190ms) backwards;
+}
+
+[data-play="on"] .realm-level-done__values .realm-count {
+  animation: realm-count 500ms ease-out calc(2190ms + var(--at) * 190ms) backwards;
+}
+
+[data-play="on"] .realm-level-done__values b {
+  animation: realm-number-grow 460ms ease calc(2350ms + var(--at) * 190ms);
+}
+
+[data-play="on"] .realm-level-done__gains > li {
+  animation: realm-card-turn 620ms var(--in) calc(3000ms + var(--at) * 200ms) backwards;
+}
+
+[data-play="on"] .realm-level-done__more {
+  animation: realm-rise-in 420ms var(--in) 3200ms backwards;
+}
+
+@keyframes realm-stroke-away {
+  from { transform: none; }
+}
+
+@keyframes realm-picture-settle {
+  from { transform: scale(1.09); }
+}
+
+@keyframes realm-light-up {
+  from { opacity: 0; }
+  40% { opacity: 1; }
+}
+
+@keyframes realm-coin-fall {
+  from { opacity: 0; transform: translateY(-34px) scale(1.35); }
+  70% { opacity: 1; transform: scale(0.94); }
+}
+
+@keyframes realm-coin-stamp {
+  from { opacity: 0; transform: scale(1.9) rotate(-14deg); }
+  75% { opacity: 1; transform: scale(0.92) rotate(3deg); }
+}
+
+@keyframes realm-paint-in {
+  from { clip-path: inset(-20px calc(100% + 24px) -20px -20px); }
+  to { clip-path: inset(-20px); }
+}
+
+@keyframes realm-paint-back {
+  from { clip-path: inset(-20px -20px -20px calc(100% + 24px)); }
+  to { clip-path: inset(-20px); }
+}
+
+@keyframes realm-portrait-in {
+  from { opacity: 0; transform: scale(0.92); }
+}
+
+@keyframes realm-number-grow {
+  40% { transform: scale(1.32); }
+}
+
+@keyframes realm-card-turn {
+  from { opacity: 0; transform: rotateY(-80deg); }
+  30% { opacity: 1; }
 }

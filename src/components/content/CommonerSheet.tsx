@@ -18,6 +18,9 @@ import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
 import type { CharacterBuild } from '../../lib/rules/srd521/types';
 import { loadWizardSources } from '../../lib/srd/wizardSources';
 import { formatMessage } from '../../lib/ui/format';
+import styles from '../../styles/sheet.late.css?url';
+
+export { styles };
 
 type SourcesState = { kind: 'loading' } | { kind: 'ready'; sources: ContentSource[] } | { kind: 'failed' };
 
@@ -57,7 +60,7 @@ export default function CommonerSheet({ build, library, lang, dictionary }: { bu
   const summary = [labels.text(resolved.species?.name), labels.text(resolved.classEntry?.name), formatMessage(dictionary.characterWizard.preview.level, { level: build.level })];
   return (
     <div className="space-y-3">
-      <p className="text-sm font-semibold text-fg">{summary.filter(Boolean).join(' · ')}</p>
+      <p className="text-sm font-semibold text-fg">{summary.filter(Boolean).join(', ')}</p>
       <CharacterSheetView sheet={sheet} content={content} labels={labels} dictionary={dictionary} />
     </div>
   );

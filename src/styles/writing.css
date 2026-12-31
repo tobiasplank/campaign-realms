@@ -9,13 +9,14 @@
  * ------------------------------------------------------------------------- */
 .realm-wiki-text {
   color: var(--realm-text-primary);
-  font-size: 1rem;
+  font-size: var(--text-sm);
   line-height: 1.7;
 }
-/* Read view of wiki entries: the story face; the first paragraph opens with the initial */
+/* Read view of wiki entries: the face of stories */
 .realm-wiki-text--story {
-  font-family: var(--realm-font-narrative);
-  font-size: 1.075rem;
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  line-height: 1.45;
 }
 .realm-wiki-text > * + * {
   margin-top: 0.75em;
@@ -28,23 +29,23 @@
 .realm-wiki-text h6 {
   font-family: var(--realm-font-heading);
   color: var(--realm-text-heading);
-  font-weight: 700;
-  line-height: 1.3;
-  margin-top: 1.4em;
+  font-weight: 500;
+  line-height: 1.25;
+  margin-top: 1.1em;
   scroll-margin-top: 6rem;
 }
-.realm-wiki-text h1 { font-size: 1.75rem; }
-.realm-wiki-text h2 { font-size: 1.45rem; }
-.realm-wiki-text h3 { font-size: 1.25rem; }
-.realm-wiki-text h4 { font-size: 1.125rem; }
+.realm-wiki-text h1 { font-size: 1.875rem; }
+.realm-wiki-text h2 { font-size: 1.6875rem; }
+.realm-wiki-text h3 { font-size: 1.5rem; }
+.realm-wiki-text h4 { font-size: 1.34375rem; font-weight: 600; }
 .realm-wiki-text h5,
-.realm-wiki-text h6 { font-size: 1rem; color: var(--realm-text-subheading); }
+.realm-wiki-text h6 { font-size: 1.1875rem; font-weight: 600; }
 .realm-wiki-text > :first-child { margin-top: 0; }
 .realm-wiki-text ul { list-style: disc; padding-left: 1.5rem; }
 .realm-wiki-text ol { list-style: decimal; padding-left: 1.5rem; }
 .realm-wiki-text li > * + * { margin-top: 0.35em; }
 .realm-wiki-text blockquote {
-  border-left: 3px solid var(--realm-border-gold);
+  border-left: 3px solid var(--realm-lamp);
   padding-left: 1rem;
   color: var(--realm-text-secondary);
   font-style: italic;
@@ -57,38 +58,116 @@
 .realm-wiki-editor .ProseMirror table { display: block; overflow-x: auto; }
 .realm-wiki-editor .ProseMirror * + .tableWrapper,
 .realm-wiki-editor .ProseMirror .tableWrapper + * { margin-top: 0.75em; }
-.realm-wiki-text table { border-collapse: collapse; line-height: 1.5; }
+.realm-wiki-text table { border-collapse: collapse; font-size: var(--text-sm); line-height: 1.4; font-family: var(--font-sans); }
 .realm-wiki-text :is(th, td) {
   min-width: 5rem;
   padding: 0.4rem 0.75rem;
-  border: 1px solid var(--realm-border-default);
+  border-bottom: 1px solid var(--realm-border-subtle);
   text-align: left;
   vertical-align: top;
 }
-.realm-wiki-text th { background: var(--realm-bg-sunken); color: var(--realm-text-heading); font-weight: 600; }
+.realm-wiki-text th { color: var(--realm-text-heading); font-weight: 600; }
+.realm-wiki-text tbody tr:last-child > * { border-bottom: 0; }
 .realm-wiki-text :is(th, td).text-center { text-align: center; }
 .realm-wiki-text :is(th, td).text-right { text-align: right; }
 .realm-wiki-text :is(th, td) > * + * { margin-top: 0.35em; }
+.realm-wiki-editor .ProseMirror > :where(* + *) { margin-top: 0.75em; }
+.realm-wiki-editor .ProseMirror > :first-child { margin-top: 0; }
 .realm-wiki-editor .selectedCell { background: var(--realm-bg-card-hover); }
 .realm-wiki-text strong { font-weight: 700; color: var(--realm-text-heading); }
 .realm-wiki-text a,
 .realm-wiki-text .realm-wiki-link {
-  color: var(--realm-text-accent);
-  text-decoration: underline;
-  text-decoration-color: var(--realm-border-accent);
-  text-underline-offset: 0.2em;
+  color: var(--realm-action);
+  font-weight: 700;
   cursor: pointer;
 }
 .realm-wiki-text a:hover,
-.realm-wiki-text .realm-wiki-link:hover { color: var(--realm-text-accent-hover); }
+.realm-wiki-text .realm-wiki-link:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 /* Planning (phase P): a section the reader jumped to lights up briefly */
-.realm-plan-section { border-radius: 0.5rem; margin-top: 1.25em; transition: box-shadow 0.4s ease, background-color 0.4s ease; }
+.realm-plan-section { display: flex; align-items: center; gap: 1rem; margin-top: 1.25em; transition: background-color 0.4s ease; }
+.realm-plan-section > :first-child { flex: 1; min-width: 0; }
+.realm-plan-section > .realm-checkbox { justify-content: center; align-items: center; flex: none; width: 2.75rem; height: 2.75rem; }
 .realm-plan-section:first-child { margin-top: 0; }
-.realm-wiki-text .realm-plan-section :is(h2, h3, h4, h5) { margin-top: 0; margin-bottom: 0.25em; }
-.realm-plan-section--target { box-shadow: 0 0 0 2px var(--realm-border-accent); background-color: var(--realm-bg-card-hover); }
+.realm-wiki-text .realm-plan-section :is(h2, h3, h4, h5) { margin-top: 0; }
+.realm-plan-section--target { background-color: color-mix(in srgb, var(--realm-lamp) 20%, transparent); }
+
+/* Planning: folders, one folder and the open entry side by side, as far as there is room */
+.realm-plan { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.realm-plan-kind { display: block; font-family: var(--font-sans); font-size: var(--text-2xs); font-weight: 600; color: var(--realm-text-gold); }
+.realm-plan-action { font-family: var(--font-sans); font-size: var(--text-sm); }
+.realm-plan-sign { display: grid; place-items: center; flex: none; width: 2.75rem; font-size: 1.375rem; color: var(--realm-ink-soft); }
+.realm-plan-entries .realm-checkbox { justify-content: center; align-items: center; width: 2.75rem; height: 2.75rem; margin: 0 -0.625rem 0 -0.5rem; }
+@media (max-width: 63.99rem) {
+  .realm-plan[data-level="folders"] > :not([data-part="folders"]),
+  .realm-plan[data-level="folder"] > :not([data-part="folder"]),
+  .realm-plan[data-level="entry"] > :not([data-part="entry"]) { display: none; }
+}
+@media (min-width: 64rem) {
+  .realm-plan { grid-template-columns: 19rem minmax(0, 1fr); gap: 2.75rem; }
+  .realm-plan { margin-top: 2.5rem; }
+  .realm-plan__back--folder { display: none; }
+}
+@media (min-width: 64rem) and (max-width: 79.99rem) {
+  .realm-plan[data-level="entry"] > [data-part="folders"],
+  .realm-plan:not([data-level="entry"]) > [data-part="entry"],
+  .realm-plan:not([data-level="entry"]) .realm-plan__back--folders { display: none; }
+}
+@media (min-width: 80rem) {
+  .realm-plan { grid-template-columns: 17.5rem 21rem minmax(0, 1fr); }
+  .realm-plan__back--folders { display: none; }
+}
+
+/* An entry of the wiki, and lists of them (src/components/codex/) */
+.realm-codex-entry { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 80rem) { .realm-codex-entry { grid-template-columns: minmax(0, 1fr) 18rem; gap: 3rem; } }
+.realm-codex-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.realm-codex-lead { display: flex; align-items: flex-start; gap: 1.25rem; font-family: var(--font-serif); font-size: 1.25rem; line-height: 1.45; }
+.realm-codex-lead > p { min-width: 0; max-width: 44rem; overflow-wrap: anywhere; hyphens: auto; }
+.realm-codex-portrait { flex: none; width: min(8.75rem, 34vw); aspect-ratio: 1; height: auto; mask: var(--realm-picture-edge); }
+aside > .realm-codex-portrait { width: 13rem; }
+/* A line of help that opens on a press */
+.realm-text-fold { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 700; color: var(--realm-action); cursor: pointer; }
+.realm-codex-contents { margin-top: -0.75rem; }
+.realm-codex-contents[open] > summary > .realm-icon { rotate: 180deg; }
+.realm-codex-contents > summary { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; font-weight: 700; color: var(--realm-action); cursor: pointer; }
+.realm-codex-contents a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.realm-codex-contents a:hover { color: var(--realm-action); text-decoration: underline; }
+.realm-codex-summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 0.125rem; color: var(--realm-ink); }
+.realm-codex-none { font-family: var(--font-serif); font-size: 1.6875rem; line-height: 1.2; }
+.realm-codex-relation { display: grid; flex: 1; justify-items: center; min-width: 0; text-align: center; font-size: var(--text-2xs); }
+.realm-codex-relation a { display: inline-flex; align-items: center; min-height: 1.5rem; }
+.realm-codex-relation a:hover { color: var(--realm-action); text-decoration: underline; }
+:is(.realm-codex-relation b, .realm-codex-regard)[data-tone="good"] { font-weight: 600; color: var(--realm-text-gold); }
+:is(.realm-codex-relation b, .realm-codex-regard)[data-tone="bad"] { font-weight: 600; color: var(--realm-status-danger-text); }
+/* A picture of the entry on its sheet, as large as it is or the page allows */
+.realm-codex-picture { width: fit-content; max-width: 100%; margin: 0; padding: 0.5rem; background: linear-gradient(var(--realm-codex-dusk, transparent) 0 0), url("./paint/paperl.webp"); clip-path: var(--realm-cut-panel); }
+/* Its paper margin lies in the dusk by night */
+:root:not([data-mode="light"]) .realm-codex-picture { --realm-codex-dusk: color-mix(in srgb, var(--realm-ground) 55%, transparent); }
+
+/* The choice of a painted landscape */
+.realm-plan-pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.75rem; }
+.realm-plan-pictures > label { position: relative; display: grid; gap: 0.25rem; cursor: pointer; text-align: center; font-size: var(--text-2xs); }
+.realm-plan-pictures__view { position: relative; display: block; height: 4.5rem; background: var(--realm-bg-card); mask: var(--realm-picture-edge); overflow: hidden; }
+.realm-plan-pictures > label:has(:checked) { font-weight: 600; }
+.realm-plan-pictures > label:has(:checked)::after { content: ""; height: 0.375rem; background: var(--realm-lamp); mask: var(--realm-picture-edge); }
+.realm-plan-pictures > label:has(:focus-visible) { outline: 2px solid var(--realm-focus-ring); outline-offset: 2px; }
+
+/* The text one writes lies on a field like every other */
+.realm-wiki-editor.realm-input { padding: 0; font-family: var(--font-serif); font-size: 1.25rem; font-weight: 400; line-height: 1.45; }
+.realm-wiki-editor.realm-input:focus-within { --realm-field-line: var(--realm-lamp); --realm-field-weight: 2px; }
+
+/* Tools above a text, and the text itself on a surface */
+.realm-text-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem; max-width: 30rem; }
+@media (width < 30rem) { .realm-text-tools { gap: 0; } }
+@media (width < 22.5rem) { .realm-text-tools .realm-text-tool--block { font-size: var(--text-2xs); gap: 0; } }
+.realm-text-tool { display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; min-width: 2.75rem; min-height: 2.75rem; color: var(--realm-ink-soft); font-size: 1.125rem; cursor: pointer; }
+.realm-text-tool:hover, .realm-text-tool[aria-pressed="true"] { color: var(--realm-action); }
+.realm-text-tool[aria-pressed="true"] { box-shadow: inset 0 -3px 0 -1px var(--realm-lamp); }
+.realm-text-tool--block { color: var(--realm-action); font-size: var(--text-sm); font-weight: 700; white-space: nowrap; }
 .realm-wiki-text .realm-wiki-link--missing {
   color: var(--realm-text-muted);
-  text-decoration-style: dotted;
+  font-weight: inherit;
+  text-decoration: underline dotted;
   cursor: default;
 }
 /* @-mentions (phase M): a chip with the resolved name, a card on hover */
@@ -135,6 +214,19 @@
 }
 .realm-mention-wrap:hover .realm-mention-card,
 .realm-mention-wrap:focus-within .realm-mention-card { opacity: 1; transform: none; }
+/* The same surface and line as `.realm-input`; its line lights up while someone writes */
+.realm-mention-box {
+  border: 1px solid transparent;
+  border-image: var(--realm-leaf-field) 24 fill / 24px / 0 stretch;
+  --realm-field-line: var(--realm-ink-soft);
+  --realm-field-weight: 1px;
+  background:
+    linear-gradient(90deg, transparent 1%, var(--realm-field-line) 4%, var(--realm-field-line) 88%, transparent 99%) center bottom / 100% calc(var(--realm-field-weight) + 0.5px) no-repeat,
+    linear-gradient(90deg, transparent 5%, var(--realm-field-line) 12%, var(--realm-field-line) 58%, transparent 84%) center bottom / 100% calc(var(--realm-field-weight) * 2.6) no-repeat;
+  background-origin: border-box;
+}
+.realm-mention-box:focus-within { --realm-field-line: var(--realm-lamp); --realm-field-weight: 2px; }
+@media (forced-colors: active) { .realm-mention-box:focus-within { outline: 2px solid; } }
 .realm-mention-editor .ProseMirror { min-height: 8rem; outline: none; padding: 0.75rem 1rem; white-space: pre-wrap; }
 .realm-mention-editor--compact .ProseMirror { min-height: 3.5rem; }
 /* The field before its editor is there (MentionField.tsx), with the same measures */
@@ -162,14 +254,9 @@
   pointer-events: none;
 }
 
-/* Text style picker in the wiki toolbar: compact, as wide as its label */
-.realm-input.realm-wiki-block-select {
-  width: auto;
-  height: 2rem;
-  padding: 0 2rem 0 0.625rem;
-  font-size: var(--text-xs);
-  line-height: 2rem;
-}
+/* What a line says about the passage above it (WikiDocView.tsx) */
+.realm-wiki-text > .realm-wiki-note { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.3em; font-family: var(--font-sans); font-size: var(--text-2xs); line-height: 1.35; color: var(--realm-ink-soft); }
+.realm-wiki-text > .realm-wiki-note > .realm-icon { flex: none; font-size: 1.25rem; }
 
 /* Wiki secrets (phase P4): passages the reader can open, and the veil over
    the ones they can't */
@@ -178,54 +265,31 @@
   border-bottom: 1px dashed var(--realm-wiki-secret-line);
 }
 .realm-wiki-text .realm-wiki-secret {
+  padding: 0.1em 0.15em;
   background-color: var(--realm-wiki-secret-bg);
-  border-bottom: 1px dashed var(--realm-wiki-secret-line);
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
 
 .realm-veil {
-  --veil-a: var(--realm-veil-sky);
-  --veil-b: var(--realm-veil-amber);
-  --veil-c: var(--realm-veil-violet);
-  --veil-d: var(--realm-veil-rose);
-  --veil-e: var(--realm-veil-indigo);
   position: relative;
-  overflow: hidden;
   isolation: isolate;
-  background-color: var(--veil-c);
-  /* Many small spots; every color shows up more than once */
-  background-image:
-    radial-gradient(circle at var(--veil-p1, 6% 22%), var(--veil-a) 0, transparent 16%),
-    radial-gradient(circle at var(--veil-p2, 18% 78%), var(--veil-b) 0, transparent 15%),
-    radial-gradient(circle at var(--veil-p3, 31% 34%), var(--veil-d) 0, transparent 14%),
-    radial-gradient(circle at 42% 88%, var(--veil-a) 0, transparent 15%),
-    radial-gradient(circle at 50% 18%, var(--veil-e) 0, transparent 14%),
-    radial-gradient(circle at 61% 62%, var(--veil-b) 0, transparent 16%),
-    radial-gradient(circle at 72% 12%, var(--veil-a) 0, transparent 13%),
-    radial-gradient(circle at 80% 80%, var(--veil-d) 0, transparent 15%),
-    radial-gradient(circle at 91% 38%, var(--veil-b) 0, transparent 14%),
-    radial-gradient(circle at 24% 52%, var(--veil-e) 0, transparent 12%),
-    radial-gradient(circle at 68% 40%, var(--veil-d) 0, transparent 11%),
-    radial-gradient(circle at 96% 92%, var(--veil-a) 0, transparent 13%),
-    radial-gradient(circle at 36% 6%, var(--veil-b) 0, transparent 12%),
-    radial-gradient(circle at 4% 96%, var(--veil-d) 0, transparent 13%),
-    linear-gradient(var(--veil-angle, 110deg), var(--veil-c), var(--veil-e) 50%, var(--veil-c));
-  background-size: 170% 170%;
-  animation: realm-veil-flow var(--veil-speed, 16s) ease-in-out infinite alternate;
-  animation-delay: var(--veil-delay, 0s);
-  border: 1px solid var(--realm-veil-border);
   user-select: none;
 }
-.realm-veil--v2 { --veil-a: var(--realm-veil-rose); --veil-b: var(--realm-veil-sky); --veil-c: var(--realm-veil-violet); --veil-d: var(--realm-veil-amber); --veil-e: var(--realm-veil-indigo); --veil-p1: 12% 60%; --veil-p2: 28% 14%; --veil-p3: 55% 45%; --veil-angle: 200deg; --veil-speed: 19s; --veil-delay: -6s; }
-.realm-veil--v3 { --veil-a: var(--realm-veil-mint); --veil-b: var(--realm-veil-amber); --veil-c: var(--realm-veil-teal); --veil-d: var(--realm-veil-sky); --veil-e: var(--realm-veil-violet); --veil-p1: 30% 80%; --veil-p2: 10% 10%; --veil-p3: 47% 70%; --veil-angle: 60deg; --veil-speed: 14s; --veil-delay: -3s; }
-.realm-veil--v4 { --veil-a: var(--realm-veil-peach); --veil-b: var(--realm-veil-rose); --veil-c: var(--realm-veil-indigo); --veil-d: var(--realm-veil-amber); --veil-e: var(--realm-veil-teal); --veil-p1: 85% 60%; --veil-p2: 14% 32%; --veil-p3: 38% 72%; --veil-angle: 150deg; --veil-speed: 21s; --veil-delay: -11s; }
-.realm-veil--v5 { --veil-a: var(--realm-veil-amber); --veil-b: var(--realm-veil-mint); --veil-c: var(--realm-veil-sky); --veil-d: var(--realm-veil-violet); --veil-e: var(--realm-veil-peach); --veil-p1: 50% 92%; --veil-p2: 8% 40%; --veil-p3: 88% 66%; --veil-angle: 20deg; --veil-speed: 17s; --veil-delay: -8s; }
-.realm-veil--v6 { --veil-a: var(--realm-veil-violet); --veil-b: var(--realm-veil-rose); --veil-c: var(--realm-veil-indigo); --veil-d: var(--realm-veil-teal); --veil-e: var(--realm-veil-amber); --veil-p1: 22% 26%; --veil-p2: 64% 76%; --veil-p3: 94% 8%; --veil-angle: 250deg; --veil-speed: 23s; --veil-delay: -14s; }
-.realm-veil[data-active="false"] {
-  animation-play-state: paused;
+/* A stroke of ink over the words; its mirrored forms keep neighbours apart */
+.realm-veil::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--realm-ink) 46%, var(--realm-ground));
+  mask: var(--realm-stroke-bar);
 }
-/* Sits on the text line like a word: centered between cap height and descenders */
+.realm-veil--v2::before { transform: scaleX(-1); }
+.realm-veil--v3::before { transform: scaleY(-1); }
+.realm-veil--v4::before { transform: scale(-1); }
+/* Words of the DM stand on a darker one */
+.realm-veil--text::before { background: var(--realm-ink-soft); }
 /* Size steps: an empty veil takes exactly this size; a veil with text grows
    past it when the text needs more room. */
 .realm-veil--size-1 { --veil-w: 3em; --veil-h: 2.5rem; }
@@ -233,15 +297,11 @@
 .realm-veil--size-3 { --veil-w: 12em; --veil-h: 6rem; }
 .realm-veil--size-4 { --veil-w: 18em; --veil-h: 9rem; }
 .realm-veil--size-5 { --veil-w: 24em; --veil-h: 13rem; }
+/* overflow: hidden puts an inline veil's baseline at its bottom edge, so
+   both kinds cover the line like a word, from cap height to descenders */
 .realm-veil--inline {
   display: inline-block;
   max-width: 100%;
-  border-radius: 0.25em;
-}
-/* overflow: hidden puts an inline veil's baseline at its bottom edge, so
-   both kinds sit 0.2em below the text baseline and cover the line like a
-   word, from cap height to descenders */
-.realm-veil--inline {
   height: 1.05em;
   vertical-align: -0.2em;
 }
@@ -249,13 +309,16 @@
   width: var(--veil-w);
 }
 .realm-veil--inline.realm-veil--text {
+  overflow: hidden;
   min-width: var(--veil-w);
   /* Longer texts end in an ellipsis; hovering shows them in a bubble */
   max-width: min(100%, 24em);
-  padding: 0 0.5em;
-  line-height: 1.05em;
+  height: 1.35em;
+  padding: 0 1em;
+  line-height: 1.35em;
   white-space: nowrap;
   text-align: center;
+  vertical-align: -0.35em;
 }
 /* A block of its own, so its line box uses the mark's font only and the
    text sits centered in the veil */
@@ -271,9 +334,9 @@
   justify-content: center;
   width: 100%;
   margin: 0.75em 0;
-  padding: 1rem 1.5rem;
-  border-radius: 0.5rem;
+  padding: 1rem 2.5rem;
 }
+.realm-veil--block::before { mask: var(--realm-stroke); }
 .realm-veil--block.realm-veil--empty { height: var(--veil-h); }
 .realm-veil--block.realm-veil--text { min-height: var(--veil-h); }
 .realm-veil--fill {
@@ -282,15 +345,13 @@
   justify-content: center;
   width: 100%;
   height: 100%;
-  border: 0;
 }
 .realm-veil__mark {
   font-family: var(--font-serif);
   font-weight: 700;
   font-size: 0.9em;
   line-height: 1.25;
-  color: var(--realm-veil-mark);
-  text-shadow: var(--realm-veil-mark-shadow);
+  color: var(--realm-ground);
 }
 .realm-veil--block .realm-veil__mark {
   font-size: 1.125rem;
@@ -303,9 +364,4 @@
 }
 .ProseMirror .realm-veil.ProseMirror-selectednode {
   outline: 2px solid var(--realm-border-accent);
-}
-@media (prefers-reduced-motion: reduce) {
-  .realm-veil {
-    animation: none;
-  }
 }

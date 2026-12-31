@@ -11,7 +11,7 @@ import { formatMessage } from '../../../lib/ui/format';
 export default function TextItemPicture({ image, name, label }: { image: NonNullable<TextDetails['image']>; name: string; label: string }) {
   const url = useWikiImage(image);
   return (
-    <div className="flex h-56 items-center justify-center overflow-hidden rounded-lg border border-line-subtle bg-surface-sunken text-2xl text-fg-muted">
+    <div className="flex h-56 items-center justify-center realm-painted-picture overflow-hidden bg-surface-sunken text-2xl text-fg-muted">
       {url ? <img src={url} alt={formatMessage(label, { item: name })} width={image.width} height={image.height} className="h-full w-full object-contain" /> : <Icon name={url === null ? 'image' : 'loader'} className={url === null ? undefined : 'animate-spin'} />}
     </div>
   );

@@ -6,12 +6,14 @@
  * storage to the members. With ?npc=<id> DM roles start with that NPC chosen.
  */
 import CampaignAreaLayout from '../../../../layouts/CampaignAreaLayout.astro';
+import ModuleHeader from '../../../../components/campaign/workspace/ModuleHeader.astro';
 import DistributionWizard from '../../../../components/campaign/distribution/DistributionWizard';
 import { memberPage } from '../../../../lib/campaignContent/pages';
 import { hasCampaignRight, isCampaignDm } from '../../../../lib/rbac';
 import { loadCampaignPlayers, UUID } from '../../../../lib/characters/server';
 import { SOURCE_PARTS } from '../../../../lib/srd/rulesFiles';
 import { pageRulesFiles } from '../../../../lib/srd/rulesFilesServer';
+import { loadLedParties } from '../../../../lib/campaign/ledParties';
 import { campaignPath } from '../../../../lib/campaign/invites';
 import Unread from '../../../../components/base/Unread.astro';
 import { unreadPage } from '../../../../lib/api/unread';
@@ -28,18 +30,9 @@ const backHref = `${campaignPath(publicId)}/players`;
 const partyParam = Astro.url.searchParams.get('party');
 let leaderPartyId: string | null = null;
 if (partyParam && UUID.test(partyParam)) {
-  const { data: settings, error } = await page.supabase
-    .from('campaign_party_settings')
-    .select('party_id, leader:characters!campaign_party_settings_leader_character_id_fkey(owner_id, kind, npc:campaign_npcs(controller_id))')
-    .eq('party_id', partyParam)
-    .eq('campaign_id', campaign.id)
-    .maybeSingle();
+  const { parties, error } = await loadLedParties(page.supabase, campaign.id, page.userId, partyParam);
   if (error) return unreadPage(Astro, error);
-  // The leader's reader acts: the owner, for an NPC leader its controller (else its owner)
-  const leader = settings?.leader;
-  const npc = leader && (Array.isArray(leader.npc) ? leader.npc[0] : leader.npc);
-  const reader = leader?.kind === 'npc' && npc?.controller_id ? npc.controller_id : leader?.owner_id;
-  if (settings && reader === page.userId) leaderPartyId = settings.party_id;
+  leaderPartyId = parties[0] ?? null;
 }
 if (!hasCampaignRight(page.role, 'hand_out_storage', { leadsParty: leaderPartyId !== null })) return Astro.redirect(backHref);
 // DM roles: ?npc=<id> chooses that NPC in advance
@@ -49,7 +42,8 @@ const preselectNpc = npcParam && UUID.test(npcParam) ? npcParam : null;
 const [players, rulesFiles] = await Promise.all([pageRead(Astro, () => loadCampaignPlayers(page.supabase, campaign.id)), pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS)]);
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('distribution.wizardTitle')} current="players" width="wide">
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('distribution.wizardTitle')} current="distribution" width="wide">
+  <ModuleHeader area="distribution" title={t('distribution.wizardTitle')} />
   {players ? <DistributionWizard
     client:only="react"
     lang={locale}

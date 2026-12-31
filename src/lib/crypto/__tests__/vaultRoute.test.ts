@@ -13,13 +13,16 @@ const server = vi.hoisted(() => ({
   added: false,
   error: null as null | { code: string; details?: string },
   service: true,
+  confirmed: true as boolean | undefined,
   calls: [] as unknown[],
   mails: [] as string[],
 }));
 
 vi.mock('../../mail/security', () => ({ sendSecurityMail: async (_user: unknown, kind: string) => void server.mails.push(kind) }));
+vi.mock('../../auth/signInAttempt', () => ({ factorOf: async () => 'mail' }));
+vi.mock('../../auth/confirmedSessions', () => ({ hasFreshCode: async () => server.confirmed }));
 vi.mock('../../supabase', () => ({
-  createSupabaseServerClient: () => ({ auth: { getUser: async () => ({ data: { user: { id: 'member' } } }) } }),
+  createSupabaseServerClient: () => ({ auth: { getUser: async () => ({ data: { user: { id: 'member' } } }), getSession: async () => ({ data: { session: null } }) } }),
   createSupabaseServiceClient: () =>
     server.service
       ? {
@@ -40,11 +43,11 @@ const KEYS = { x25519PublicKey: b64(32), mlkemPublicKey: b64(1184), keyVersion: 
 async function save(body: { publicKeys?: object; vaults?: object[] }) {
   const url = new URL('https://realm.example/api/crypto/vault');
   const request = new Request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  const response = await POST({ locals: { locale: 'en' }, request, url } as unknown as APIContext);
+  const response = await POST({ locals: { locale: 'en', t: (key: string) => key }, request, url } as unknown as APIContext);
   return response.status;
 }
 
-beforeEach(() => Object.assign(server, { replaced: [], added: false, error: null, service: true, calls: [], mails: [] }));
+beforeEach(() => Object.assign(server, { replaced: [], added: false, error: null, service: true, confirmed: true, calls: [], mails: [] }));
 afterEach(() => vi.restoreAllMocks());
 
 describe('storing vaults', () => {
@@ -90,6 +93,27 @@ describe('storing vaults', () => {
     Object.assign(server, { error, replaced: BOTH });
     expect(await save({ publicKeys: KEYS, vaults: [PASSWORD] })).toBe(status);
     expect(server.mails).toEqual([]);
+  });
+
+  it('tells the database whether a code was shown, and sends the page for one', async () => {
+    server.confirmed = false;
+    Object.assign(server, { error: { code: '42501', details: 'code_needed' } });
+    expect(await save({ publicKeys: KEYS, vaults: [PASSWORD] })).toBe(401);
+    expect(server.calls).toMatchObject([{ args: { p_confirmed: false } }]);
+    expect(server.mails).toEqual([]);
+  });
+
+  it('stores nothing while nobody can say whether a code was shown', async () => {
+    server.confirmed = undefined;
+    expect(await save({ publicKeys: KEYS, vaults: [PASSWORD] })).toBe(503);
+    expect(server.calls).toEqual([]);
+  });
+
+  it('hands over the earlier passwords as they came', async () => {
+    const usedPasswords = PASSWORD.encryptedPrivateKey;
+    expect(await save({ usedPasswords } as object)).toBe(200);
+    expect(server.calls).toMatchObject([{ args: { p_vaults: [], p_used_passwords: usedPasswords, p_confirmed: true } }]);
+    expect(await save({ usedPasswords: 'plain text' } as object)).toBe(400);
   });
 
   it('stores nothing without the service role', async () => {

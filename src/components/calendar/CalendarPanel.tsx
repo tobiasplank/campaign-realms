@@ -1,57 +1,66 @@
 /**
- * Campaign calendar (phase J2): the current in-game date and a month view
- * for every member; DM roles set the calendar up (months, weekdays, year
- * label) and advance the date during play.
+ * Campaign calendar (phase J2; redesign, plan
+ * 20261230_plan_redesign_foundation.md): the date in the game and its month
+ * for every member. DM roles go on by a day, a week or a month, or choose a
+ * day and set the date to it; the calendar itself opens as a page of its own.
  */
-import { useEffect, useMemo, useState } from 'react';
-import Alert from '../base/Alert';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Button from '../base/Button';
-import NumberField from '../base/NumberField';
-import SelectField from '../base/SelectField';
-import TextField from '../base/TextField';
+import Icon, { type IconName } from '../base/Icon';
+import { later } from '../base/Later';
+import PictureRow from '../base/PictureRow';
+import { LoadingNote } from '../base/Placeholder';
+import { useBackStep } from '../base/useBackStep';
+import { useUnsaved } from '../base/useUnsaved';
+import KeyEmpty from '../campaign/workspace/KeyEmpty';
 import { useCalendar } from './useCalendar';
+import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/base';
+import '../../i18n/parts/world';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { formatMessage } from '../../lib/ui/format';
-import { showToast } from '../../lib/ui/toast';
+import { scrollBehavior } from '../../lib/ui/motion';
+import { showToast, showUndoToast } from '../../lib/ui/toast';
 import { saveCalendar, type OpenCalendar } from '../../lib/calendar/store';
-import {
-  CALENDAR_LIMITS,
-  addDays,
-  addMonths,
-  clampDate,
-  defaultCalendar,
-  formatGameDate,
-  isValidDate,
-  monthGrid,
-  parseCalendar,
-  type CalendarPayload,
-  type GameDate,
-} from '../../lib/calendar';
+import { addDays, addMonths, addWeek, defaultCalendar, formatGameDate, formatGameDay, isValidDate, monthGrid, shortWeekdays, type CalendarPayload, type GameDate } from '../../lib/calendar';
+import '../../styles/campaign.css';
+import '../../styles/world.css';
 
-type Labels = TranslationDictionary['calendar'];
+const CalendarEditor = later(() => import('./CalendarEditor'), { spinner: true });
+const GameTime = later(() => import('../rests/GameTime'));
 
 interface CalendarPanelProps {
   campaignId: string;
   keys: CampaignKeys;
   identity: Identity;
   isDm: boolean;
-  lang: string;
-  labels: Labels;
+  lang: Locale;
 }
 
-export default function CalendarPanel(props: CalendarPanelProps) {
-  const { labels: t } = props;
-  const { calendar, setCalendar } = useCalendar(props.campaignId, props.keys, props.identity);
-  const [editing, setEditing] = useState(false);
-  const [busy, setBusy] = useState(false);
+type Labels = TranslationDictionary['calendar'];
 
-  const store = async (payload: CalendarPayload, previous: OpenCalendar | null, message?: string) => {
+const sameDate = (a: GameDate, b: GameDate) => a.year === b.year && a.month === b.month && a.day === b.day;
+
+export default function CalendarPanel(props: CalendarPanelProps) {
+  const dictionary = getTranslations(props.lang);
+  const t = dictionary.calendar;
+  const { calendar, clock, setClock } = useCalendar(props.campaignId, props.keys, props.identity);
+  const [form, setForm] = useState<{ initial: CalendarPayload; previous: OpenCalendar | null } | null>(null);
+  const [picked, setPicked] = useState<GameDate | null>(null);
+  const [busy, setBusy] = useState(false);
+  /** The newest version, for taking a step back later */
+  const newest = useRef(calendar);
+  newest.current = calendar;
+  const unsaved = useUnsaved(form, () => setForm(null), dictionary.ui.close);
+  useBackStep(form !== null, unsaved.leave);
+
+  const store = async (payload: CalendarPayload, previous: OpenCalendar | null) => {
     setBusy(true);
     try {
-      setCalendar(await saveCalendar(props.campaignId, payload, previous, props.keys, props.identity));
-      if (message) showToast(message, 'success');
+      setClock(await saveCalendar(props.campaignId, payload, previous, props.keys, props.identity));
       return true;
     } catch (err) {
       console.error('[calendar] Saving the calendar failed:', err);
@@ -62,254 +71,196 @@ export default function CalendarPanel(props: CalendarPanelProps) {
     }
   };
 
-  if (calendar === undefined) return <p className="text-sm text-fg-muted">{t.loading}</p>;
+  if (calendar === undefined) return <LoadingNote>{t.loading}</LoadingNote>;
 
-  if (editing) {
+  if (form)
     return (
-      <CalendarEditor
-        initial={calendar?.payload ?? defaultCalendar(props.lang)}
-        labels={t}
-        busy={busy}
-        onCancel={() => setEditing(false)}
-        onSave={async (payload) => {
-          if (await store(payload, calendar, t.saved)) setEditing(false);
-        }}
-      />
+      <>
+        <div {...unsaved.watch}>
+          <CalendarEditor
+            initial={form.initial}
+            labels={t}
+            busy={busy}
+            onCancel={unsaved.leave}
+            onSave={async (payload) => {
+              // The time of day stays, also when the row held nothing else before
+              const time = form.previous?.payload.time;
+              if (!(await store({ ...payload, ...(time !== undefined ? { time } : {}) }, form.previous))) return;
+              setForm(null);
+              setPicked(null);
+              showToast(t.saved);
+            }}
+          />
+        </div>
+        {unsaved.question}
+      </>
     );
-  }
 
-  if (calendar === null) {
+  // Without a calendar the row holds nothing but the time
+  const saveTime = (time: number) => store({ ...(clock?.payload ?? { ...defaultCalendar(props.lang), clockOnly: true as const }), time }, clock ?? null);
+  const gameTime = <GameTime lang={props.lang} time={clock?.payload.time} isDm={props.isDm} busy={busy} onTime={saveTime} />;
+
+  if (calendar === null)
     return (
-      <div className="space-y-3 rounded-xl border border-line realm-surface p-5">
-        <p className="text-sm text-fg-secondary">{props.isDm ? t.emptyDm : t.empty}</p>
-        {props.isDm && (
-          <Button variant="primary" icon="calendar" onClick={() => setEditing(true)}>
-            {t.setUp}
-          </Button>
-        )}
+      <div className="space-y-4">
+        <KeyEmpty
+          needs="campaign"
+          rows={['calendar']}
+          size="stage"
+          title={t.emptyTitle}
+          action={
+            props.isDm && (
+              <Button variant="primary" onClick={() => setForm({ initial: defaultCalendar(props.lang), previous: clock ?? null })}>
+                {t.setUp}
+              </Button>
+            )
+          }
+        >
+          {props.isDm ? t.emptyDm : t.empty}
+        </KeyEmpty>
+        {gameTime}
       </div>
     );
-  }
 
-  const payload = calendar.payload;
-  const moveTo = (date: GameDate) => void store({ ...payload, current: date }, calendar);
+  const { payload } = calendar;
+  const { current } = payload;
+  /** `undo`: a leap that no single step takes back */
+  const moveTo = async (date: GameDate, undo: boolean) => {
+    if (!(await store({ ...payload, current: date }, calendar))) return;
+    setPicked(null);
+    if (!undo) return;
+    showUndoToast(
+      formatMessage(t.dateSet, { date: formatGameDate(payload, date, t.formats) }),
+      async () => {
+        const now = newest.current;
+        if (now && isValidDate(now.payload, current)) await store({ ...now.payload, current }, now);
+      },
+      'success',
+      undefined,
+      'calendar-date',
+    );
+  };
+  const steps: { icon: IconName; name: string; date: GameDate; undo: boolean }[] = [
+    { icon: 'chevron-right', name: t.nextDay, date: addDays(payload, current, 1), undo: false },
+    ...(payload.weekdays.length > 0 ? [{ icon: 'chevrons-right' as const, name: t.nextWeek, date: addWeek(payload, current), undo: true }] : []),
+    { icon: 'calendar', name: t.nextMonth, date: addMonths(payload, current, 1), undo: true },
+    { icon: 'chevron-left', name: t.previousDay, date: addDays(payload, current, -1), undo: false },
+  ];
+  const edit = (
+    <Button variant="ghost" icon="pencil" disabled={busy} onClick={() => setForm({ initial: payload, previous: calendar })}>
+      {t.edit}
+    </Button>
+  );
+  const actions = document.getElementById('calendar-actions');
+  const set = picked && !sameDate(picked, current) && isValidDate(payload, picked) ? picked : null;
   return (
-    <div className="space-y-4">
-      <section className="space-y-4 rounded-xl border border-line realm-surface p-5" aria-label={t.currentLabel}>
-        <div className="space-y-1">
-          <p className="text-2xs font-semibold uppercase tracking-wider text-gold">{t.currentLabel}</p>
-          <p className="font-serif text-2xl font-bold text-heading" aria-live="polite">
-            {formatGameDate(payload, payload.current, t.formats)}
-          </p>
+    <div className="realm-calendar" data-steps={props.isDm || undefined}>
+      {props.isDm && actions && createPortal(edit, actions)}
+      <p className="realm-calendar__now" aria-live="polite">
+        <span className="sr-only">{t.currentLabel}: </span>
+        {/* The day stays with its month */}
+        {formatGameDate(payload, current, t.formats).replace(/(\d) |(\d\.) /, '$1$2\u00a0')}
+      </p>
+      {props.isDm && (
+        <ul className="realm-calendar__steps realm-surface realm-list-rule realm-picture-rows" aria-busy={busy}>
+          {steps.map((step) => (
+            <PictureRow
+              key={step.name}
+              picture={<Icon name={step.icon} className="shrink-0 text-xl text-fg-secondary" />}
+              name={<span className="font-sans text-sm">{step.name}</span>}
+              detail={formatGameDay(payload, step.date, t.formats)}
+              onOpen={() => !busy && void moveTo(step.date, step.undo)}
+              end={<Icon name="chevron-right" className="shrink-0 text-fg-secondary" />}
+            />
+          ))}
+        </ul>
+      )}
+      <div className="realm-calendar__month space-y-3">
+        <MonthView calendar={payload} labels={t} picked={set} onPick={props.isDm ? setPicked : undefined} />
+        {props.isDm && <p className="text-fg-secondary">{t.pickHint}</p>}
+        {props.isDm && <div className="text-center lg:hidden">{edit}</div>}
+        <div className="pt-3">{gameTime}</div>
+      </div>
+      {set && (
+        <div className="realm-calendar__set realm-module-new">
+          <Button variant="primary" className="w-full" busy={busy} onClick={() => void moveTo(set, true)}>
+            {set.year === current.year && set.month === current.month ? formatMessage(t.setTo, { day: set.day }) : formatMessage(t.setToFar, { date: formatGameDay(payload, set, t.formats) })}
+          </Button>
         </div>
-        {props.isDm && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="secondary" icon="chevron-left" disabled={busy} onClick={() => moveTo(addDays(payload, payload.current, -1))}>
-              {t.previousDay}
-            </Button>
-            <Button size="sm" variant="primary" icon="chevron-right" disabled={busy} onClick={() => moveTo(addDays(payload, payload.current, 1))}>
-              {t.nextDay}
-            </Button>
-            {payload.weekdays.length > 0 && (
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => moveTo(addDays(payload, payload.current, payload.weekdays.length))}>
-                {t.nextWeek}
-              </Button>
-            )}
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => moveTo(addMonths(payload, payload.current, 1))}>
-              {t.nextMonth}
-            </Button>
-            <Button size="sm" variant="ghost" icon="pencil" disabled={busy} onClick={() => setEditing(true)}>
-              {t.edit}
-            </Button>
-          </div>
-        )}
-      </section>
-      <MonthView calendar={payload} labels={t} onPick={props.isDm && !busy ? moveTo : undefined} />
+      )}
     </div>
   );
 }
 
-function MonthView(props: { calendar: CalendarPayload; labels: Labels; onPick?: (date: GameDate) => void }) {
-  const { calendar, labels: t } = props;
+function MonthView({ calendar, labels: t, picked, onPick }: { calendar: CalendarPayload; labels: Labels; picked: GameDate | null; onPick?: (date: GameDate) => void }) {
   const [shown, setShown] = useState({ year: calendar.current.year, month: calendar.current.month });
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- follow the current date when the DM moves it to another month
-  useEffect(() => setShown({ year: calendar.current.year, month: calendar.current.month }), [calendar.current.year, calendar.current.month]);
+  // Follows the date when it moves to another month
+  const { year: nowYear, month: nowMonth } = calendar.current;
+  useEffect(() => setShown({ year: nowYear, month: nowMonth }), [nowYear, nowMonth]);
   const month = Math.min(shown.month, calendar.months.length - 1);
   const grid = useMemo(() => monthGrid(calendar, shown.year, month), [calendar, shown.year, month]);
+  const heads = useMemo(() => shortWeekdays(calendar.weekdays), [calendar.weekdays]);
   const step = (delta: number) => {
     const next = addMonths(calendar, { year: shown.year, month, day: 1 }, delta);
     setShown({ year: next.year, month: next.month });
   };
-  const yearText = calendar.yearLabel ? `${shown.year} ${calendar.yearLabel}` : String(shown.year);
-  const isCurrent = (day: number) => calendar.current.year === shown.year && calendar.current.month === month && calendar.current.day === day;
+  // The button that sets the date must not lie over the day just chosen
+  const table = useRef<HTMLTableElement>(null);
+  useEffect(() => {
+    if (picked) table.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
+  }, [picked]);
+  const { name } = calendar.months[month];
+  // The year stands only where it is another one than today's
+  const title = shown.year === calendar.current.year ? name : [name, shown.year, calendar.yearLabel].filter((part) => part !== '').join(' ');
 
   return (
-    <section className="space-y-3 rounded-xl border border-line realm-surface p-5" aria-label={t.monthLabel}>
+    <section className="realm-surface realm-month" aria-label={t.monthLabel}>
       <div className="flex items-center justify-between gap-2">
-        <Button size="sm" variant="ghost" icon="chevron-left" onClick={() => step(-1)} aria-label={t.previousMonth} />
-        <h3 className="font-serif text-lg font-semibold text-heading">
-          {calendar.months[month].name} {yearText}
-        </h3>
-        <Button size="sm" variant="ghost" icon="chevron-right" onClick={() => step(1)} aria-label={t.nextMonthView} />
+        <Button variant="ghost" icon="chevron-left" onClick={() => step(-1)} aria-label={t.previousMonth} />
+        <h2 className="min-w-0 font-serif text-xl font-semibold text-heading [overflow-wrap:anywhere]" aria-live="polite">
+          {title}
+        </h2>
+        <Button variant="ghost" icon="chevron-right" onClick={() => step(1)} aria-label={t.nextMonthView} />
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full table-fixed border-collapse text-center text-sm">
-          {calendar.weekdays.length > 0 && (
-            <thead>
-              <tr>
-                {calendar.weekdays.map((name, index) => (
-                  <th key={index} scope="col" className="truncate px-1 pb-2 text-2xs font-medium text-fg-muted" title={name}>
-                    {name.slice(0, 3)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-          )}
-          <tbody>
-            {grid.map((row, rowIndex) => (
-              <tr key={rowIndex}>
-                {row.map((day, index) => (
-                  <td key={index} className="p-0.5">
-                    {day !== null &&
-                      (props.onPick ? (
-                        <button
-                          type="button"
-                          className={`w-full rounded-md py-1.5 hover:bg-surface-hover ${isCurrent(day) ? 'border border-line-accent bg-surface-sunken font-semibold text-accent' : 'text-fg'}`}
-                          aria-current={isCurrent(day) ? 'date' : undefined}
-                          aria-label={formatMessage(t.setTo, { date: formatGameDate(calendar, { year: shown.year, month, day }, t.formats) })}
-                          onClick={() => props.onPick!({ year: shown.year, month, day })}
-                        >
-                          {day}
-                        </button>
-                      ) : (
-                        <span className={`block rounded-md py-1.5 ${isCurrent(day) ? 'border border-line-accent bg-surface-sunken font-semibold text-accent' : 'text-fg-secondary'}`} aria-current={isCurrent(day) ? 'date' : undefined}>
-                          {day}
-                        </span>
-                      ))}
+      <table ref={table}>
+        {calendar.weekdays.length > 0 && !calendar.months[month].outsideWeek && (
+          <thead>
+            <tr>
+              {calendar.weekdays.map((weekday, index) => (
+                <th key={index} scope="col" abbr={weekday}>
+                  <span aria-hidden="true">{heads[index]}</span>
+                  <span className="sr-only">{weekday}</span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+        )}
+        <tbody>
+          {grid.map((row, rowIndex) => (
+            <tr key={rowIndex}>
+              {row.map((day, index) => {
+                if (day === null) return <td key={index} />;
+                const date = { year: shown.year, month, day };
+                const today = sameDate(calendar.current, date);
+                const number = <span className={today ? 'realm-chosen' : undefined}>{day}</span>;
+                return (
+                  <td key={index}>
+                    {onPick ? (
+                      <button type="button" aria-current={today ? 'date' : undefined} aria-pressed={picked !== null && sameDate(picked, date)} aria-label={formatMessage(t.pickDay, { date: formatGameDate(calendar, date, t.formats) })} onClick={() => onPick(date)}>
+                        {number}
+                      </button>
+                    ) : (
+                      <span className="realm-month__day" aria-current={today ? 'date' : undefined}>
+                        {number}
+                      </span>
+                    )}
                   </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {props.onPick && <p className="text-2xs text-fg-muted">{t.pickHint}</p>}
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </section>
   );
 }
-
-function CalendarEditor(props: { initial: CalendarPayload; labels: Labels; busy: boolean; onCancel: () => void; onSave: (payload: CalendarPayload) => Promise<void> }) {
-  const { labels: t } = props;
-  const [months, setMonths] = useState(props.initial.months.map((month) => ({ ...month })));
-  const [weekdays, setWeekdays] = useState([...props.initial.weekdays]);
-  const [yearLabel, setYearLabel] = useState(props.initial.yearLabel);
-  const [firstWeekday, setFirstWeekday] = useState(props.initial.firstWeekday);
-  const [current, setCurrent] = useState(props.initial.current);
-  const [error, setError] = useState<string | null>(null);
-
-  const monthOptions = months.map((month, index) => ({ value: String(index), label: month.name || formatMessage(t.monthFallback, { number: index + 1 }) }));
-  const weekdayOptions = weekdays.map((name, index) => ({ value: String(index), label: name || formatMessage(t.weekdayFallback, { number: index + 1 }) }));
-
-  const moveMonth = (index: number, delta: number) =>
-    setMonths((list) => {
-      const next = [...list];
-      const [item] = next.splice(index, 1);
-      next.splice(index + delta, 0, item);
-      return next;
-    });
-
-  const submit = async () => {
-    const draft = {
-      v: 1 as const,
-      months: months.map((month) => ({ name: month.name.trim(), days: month.days })),
-      weekdays: weekdays.map((name) => name.trim()),
-      yearLabel: yearLabel.trim(),
-      firstWeekday: Math.min(firstWeekday, Math.max(0, weekdays.length - 1)),
-      current: { year: current.year, month: 0, day: 1 },
-    };
-    if (draft.months.length === 0 || draft.months.some((month) => !month.name) || draft.weekdays.some((name) => !name)) return setError(t.namesRequired);
-    const date = clampDate(draft, current);
-    const payload = parseCalendar({ ...draft, current: date });
-    if (!payload || !isValidDate(payload, date)) return setError(t.invalid);
-    setError(null);
-    await props.onSave(payload);
-  };
-
-  return (
-    <form
-      className="space-y-5 rounded-xl border border-line realm-surface p-5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit();
-      }}
-    >
-      <h3 className="font-serif text-xl font-bold text-heading">{t.editTitle}</h3>
-      <p className="text-xs text-fg-secondary">{t.editIntro}</p>
-      {error && <Alert tone="danger">{error}</Alert>}
-
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-fg">{t.months}</legend>
-        {months.map((month, index) => (
-          <div key={index} className="flex flex-wrap items-end gap-2">
-            <TextField className="min-w-0 flex-1" label={formatMessage(t.monthName, { number: index + 1 })} value={month.name} onChange={(name) => setMonths((list) => list.map((item, i) => (i === index ? { ...item, name } : item)))} maxLength={CALENDAR_LIMITS.name} />
-            <NumberField className="w-28" label={t.days} value={month.days} min={1} max={CALENDAR_LIMITS.daysPerMonth} onChange={(days) => days !== null && setMonths((list) => list.map((item, i) => (i === index ? { ...item, days } : item)))} />
-            <Button type="button" size="sm" variant="ghost" icon="arrow-up" disabled={index === 0} onClick={() => moveMonth(index, -1)} aria-label={t.moveUp} />
-            <Button type="button" size="sm" variant="ghost" icon="arrow-down" disabled={index === months.length - 1} onClick={() => moveMonth(index, 1)} aria-label={t.moveDown} />
-            <Button type="button" size="sm" variant="ghost" icon="trash" disabled={months.length === 1} onClick={() => setMonths((list) => list.filter((_, i) => i !== index))} aria-label={t.remove} />
-          </div>
-        ))}
-        {months.length < CALENDAR_LIMITS.months && (
-          <Button type="button" size="sm" variant="ghost" icon="plus" onClick={() => setMonths((list) => [...list, { name: '', days: 30 }])}>
-            {t.addMonth}
-          </Button>
-        )}
-      </fieldset>
-
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-fg">{t.weekdays}</legend>
-        <p className="text-2xs text-fg-muted">{t.weekdaysHint}</p>
-        {weekdays.map((name, index) => (
-          <div key={index} className="flex items-end gap-2">
-            <TextField className="min-w-0 flex-1" label={formatMessage(t.weekdayName, { number: index + 1 })} value={name} onChange={(value) => setWeekdays((list) => list.map((item, i) => (i === index ? value : item)))} maxLength={CALENDAR_LIMITS.name} />
-            <Button type="button" size="sm" variant="ghost" icon="trash" onClick={() => setWeekdays((list) => list.filter((_, i) => i !== index))} aria-label={t.remove} />
-          </div>
-        ))}
-        {weekdays.length < CALENDAR_LIMITS.weekdays && (
-          <Button type="button" size="sm" variant="ghost" icon="plus" onClick={() => setWeekdays((list) => [...list, ''])}>
-            {t.addWeekday}
-          </Button>
-        )}
-      </fieldset>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <TextField label={t.yearLabel} value={yearLabel} onChange={setYearLabel} maxLength={CALENDAR_LIMITS.yearLabel} hint={t.yearLabelHint} />
-        {weekdays.length > 0 && <SelectField label={t.firstWeekday} value={String(Math.min(firstWeekday, weekdays.length - 1))} options={weekdayOptions} onChange={(value) => setFirstWeekday(Number(value))} hint={t.firstWeekdayHint} />}
-      </div>
-
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-fg">{t.currentLabel}</legend>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <NumberField label={t.day} value={current.day} min={1} max={CALENDAR_LIMITS.daysPerMonth} onChange={(day) => day !== null && setCurrent((date) => ({ ...date, day }))} />
-          <SelectField label={t.month} value={String(Math.min(current.month, months.length - 1))} options={monthOptions} onChange={(value) => setCurrent((date) => ({ ...date, month: Number(value) }))} />
-          <NumberField label={t.year} value={current.year} min={-CALENDAR_LIMITS.year} max={CALENDAR_LIMITS.year} onChange={(year) => year !== null && setCurrent((date) => ({ ...date, year }))} />
-        </div>
-      </fieldset>
-
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" icon="save" busy={props.busy}>
-          {t.save}
-        </Button>
-        <Button type="button" variant="ghost" onClick={props.onCancel} disabled={props.busy}>
-          {t.cancel}
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-/** The current in-game date as text, for other islands (journal) */
-export function currentDateText(calendar: OpenCalendar | null | undefined, labels: Labels): string | null {
-  if (!calendar) return null;
-  return formatGameDate(calendar.payload, calendar.payload.current, labels.formats);
-}
-

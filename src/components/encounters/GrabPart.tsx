@@ -22,6 +22,7 @@ import SegmentedControl from '../base/SegmentedControl';
 import { ActionCard } from './ActionCards';
 import TargetPicker, { type TargetNote } from './TargetPicker';
 import type { CharacterPicture } from './useCharacterPortraits';
+import '../../styles/fight.css';
 
 export type GrabChoice = 'hold' | 'shove';
 
@@ -93,11 +94,13 @@ export default function GrabPart({ part, dictionary, state, actor, body, exhaust
   const aimed = pool.some((item) => item.pid === target) ? target : null;
   return (
     <>
-      <p className="font-serif text-base font-semibold text-heading">{chosen === 'hold' ? t.hold : t.shove}</p>
-      <p className="text-xs text-fg-secondary">{t.sizeHint}</p>
+      <div>
+      <h3 className="realm-fight-heading realm-fight-heading--action">{chosen === 'hold' ? t.hold : t.shove}</h3>
+      <p className="text-sm text-fg-secondary">{t.sizeHint}</p>
+      </div>
       <div className="space-y-1.5">
-        <p className="text-xs font-semibold text-fg">{formatMessage(t.targetWithin, { distance: beside })}</p>
-        <TargetPicker dictionary={dictionary} pool={pool} chosen={aimed ? [aimed] : []} isDm={isDm} portraits={portraits} label={formatMessage(t.targetWithin, { distance: beside })} onToggle={(pid) => setTarget(pid === aimed ? null : pid)} noteOf={distance && ((item) => distance(actor.pid, item.pid, BESIDE))} />
+        <h4 className="text-sm font-bold text-fg">{formatMessage(t.targetWithin, { distance: beside })}</h4>
+        <TargetPicker dictionary={dictionary} pool={pool} chosen={aimed ? [aimed] : []} isDm={isDm} portraits={portraits} label={formatMessage(t.targetWithin, { distance: beside })} single onToggle={setTarget} noteOf={distance && ((item) => distance(actor.pid, item.pid, BESIDE))} />
       </div>
       {chosen === 'shove' && (
         <SegmentedControl
@@ -110,7 +113,7 @@ export default function GrabPart({ part, dictionary, state, actor, body, exhaust
           onChange={setWay}
         />
       )}
-      <Button variant="primary" icon={chosen === 'hold' ? 'handshake' : 'swap'} disabled={busy || aimed === null} onClick={() => aimed && send({ scope: 'all', event: grabEvent(state, actor.pid, aimed, dc, chosen === 'hold' ? 'hold' : way) })}>
+      <Button variant="primary" fullWidth icon={chosen === 'hold' ? 'handshake' : 'swap'} disabled={busy || aimed === null} onClick={() => aimed && send({ scope: 'all', event: grabEvent(state, actor.pid, aimed, dc, chosen === 'hold' ? 'hold' : way) })}>
         {chosen === 'hold' ? t.hold : t.shove}
       </Button>
     </>

@@ -1,0 +1,4 @@
+{
+  "parts": { "character-wizard": "minor", "character-sheet": "minor", "players": "patch", "design-system": "patch" },
+  "summary": "Compare a character before and after its campaign's rules, and choose who plays it next, in the new look"
+}

@@ -19,7 +19,7 @@ export default function RollButton({
   muted?: boolean;
   children: ReactNode;
 }) {
-  const className = `font-mono text-sm font-semibold px-1.5 rounded ${muted ? 'text-fg-secondary' : 'text-fg'}`;
+  const className = `realm-num text-base font-semibold px-1.5 rounded ${muted ? 'text-fg-secondary' : 'text-fg'}`;
   if (!enabled) return <span className={className} title={label}>{children}</span>;
   return (
     <button type="button" className={`realm-rollable ${className}`} title={label} aria-label={formatMessage(rollLabel, { label })} onClick={onRoll}>

@@ -4,7 +4,6 @@
  * opens in a tab of its own, so the typed text stays.
  */
 import Alert from '../base/Alert';
-import Button from '../base/Button';
 import type { OpenWikiItem } from '../../lib/wiki/store';
 import { routeQuery, type CodexLabels } from './shared';
 
@@ -14,26 +13,19 @@ interface ChangedNoticeProps {
   latest: OpenWikiItem | null;
   /** Whether the own version may take its place */
   replaceable: boolean;
-  busy: boolean;
-  onReplace: () => void;
 }
 
-export default function ChangedNotice({ t, latest, replaceable, busy, onReplace }: ChangedNoticeProps) {
+export default function ChangedNotice({ t, latest, replaceable }: ChangedNoticeProps) {
   return (
-    <div className="space-y-3">
-      <Alert tone="warning">{latest ? (replaceable ? t.changed.text : t.changed.carryOver) : replaceable ? t.changed.deleted : t.changed.gone}</Alert>
-      <div className="flex flex-wrap gap-2">
-        {latest && (
-          <a className="realm-btn realm-btn--secondary realm-btn--sm" href={routeQuery({ page: 'entry', code: latest.code })} target="_blank" rel="noopener">
-            {t.changed.view}
-          </a>
-        )}
-        {replaceable && (
-          <Button type="button" size="sm" icon="save" onClick={onReplace} disabled={busy}>
-            {t.changed.replace}
-          </Button>
-        )}
-      </div>
+    <div className="space-y-1">
+      <Alert tone="warning" icon="info" title={t.changed.title}>
+        {latest ? (replaceable ? t.changed.text : t.changed.carryOver) : replaceable ? t.changed.deleted : t.changed.gone}
+      </Alert>
+      {latest && (
+        <a className="realm-btn realm-btn--ghost realm-btn--md -ml-2" href={routeQuery({ page: 'entry', code: latest.code })} target="_blank" rel="noopener">
+          {t.changed.view}
+        </a>
+      )}
     </div>
   );
 }

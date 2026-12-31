@@ -1,146 +1,159 @@
 /**
- * Coins and items a character puts into a gift or a trade: the chosen
- * things on top, below the coins it holds and a searchable, filterable and
- * sortable list of its items that shows a few at a time.
+ * Coins, items and papers a character puts into a gift or a trade (redesign
+ * step 19): a row with a count for the main coin and, on request, the
+ * others, below them the items with search and filter words, a few at a
+ * time. A container goes along with what lies in it, if wanted.
  */
-import { useMemo, useState } from 'react';
-import Icon from '../../base/Icon';
-import NumberField from '../../base/NumberField';
+import { Fragment, useMemo, useState } from 'react';
+import Button from '../../base/Button';
+import { later } from '../../base/Later';
 import NumberStepper from '../../base/NumberStepper';
+import PictureRow from '../../base/PictureRow';
 import SearchField from '../../base/SearchField';
 import SegmentedControl from '../../base/SegmentedControl';
 import SelectField from '../../base/SelectField';
-import CoinIcon from '../../campaign/currency/CoinIcon';
-import { coinAbbr, coinName, purseLines } from '../../campaign/currency/labels';
+import Toggle from '../../base/Toggle';
+import CoinMark from '../../campaign/currency/CoinMark';
+import { coinMetal, purseLines } from '../../campaign/currency/labels';
+import { itemsText } from '../../campaign/distribution/shared';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
+import '../../../i18n/parts/documents';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/trades';
-import type { CurrencyBook } from '../../../lib/campaign/currency';
+import { mainCoin } from '../../../lib/campaign/currency';
 import type { HeldItem, Holdings, TransferLine } from '../../../lib/campaign/inventory';
-import { countOf, ITEM_FILTERS, ITEM_SORTS, lineKey, pickItems, withCoinCount, withItemCount, type ItemFilter, type ItemSort } from '../../../lib/campaign/offerPicker';
+import { countOf, hasContents, ITEM_FILTERS, ITEM_SORTS, lineKey, pickItems, withCoinCount, withContents, withItemCount, type ItemFilter, type ItemSort } from '../../../lib/campaign/offerPicker';
 import { formatMessage } from '../../../lib/ui/format';
+import '../../../styles/campaign.css';
+import type { TradeGoods } from './goods';
+import type { TradePapersProps } from './TradePapers';
+
+const TradePapers = later(() => import('./TradePapers'), { spinner: true });
 
 /** Items shown before "Show all" */
 const VISIBLE = 6;
+/** From so many on a number of items is typed as well, as coins always are */
+const TYPED_FROM = 20;
 
 interface OfferPickerProps {
   source: Holdings;
   value: TransferLine;
   onChange: (line: TransferLine) => void;
-  book: CurrencyBook;
-  labelOf: (item: HeldItem) => string;
-  categoryOf: (item: HeldItem) => Exclude<ItemFilter, 'all'>;
+  goods: TradeGoods;
+  /** Papers may lie beside the goods; null where they can't */
+  papers: Omit<TradePapersProps, 'query' | 'dictionary'> | null;
   dictionary: TranslationDictionary;
   lang: string;
 }
 
-export default function OfferPicker({ source, value, onChange, book, labelOf, categoryOf, dictionary, lang }: OfferPickerProps) {
+export default function OfferPicker({ source, value, onChange, goods, papers, dictionary, lang }: OfferPickerProps) {
   const t = dictionary.trades;
-  const c = dictionary.currencies;
+  const { labelOf, categoryOf, detailOf, contentsOf } = goods;
   const [text, setText] = useState('');
-  const [filter, setFilter] = useState<ItemFilter>('all');
+  const [filter, setFilter] = useState<ItemFilter | 'paper'>('all');
   const [sort, setSort] = useState<ItemSort>('name');
   const [showAll, setShowAll] = useState(false);
-  const coins = purseLines(source.coins, book).filter((line) => line.currency && line.coin && line.count > 0);
-  const matches = useMemo(() => pickItems(source.items, { text, filter, sort }, labelOf, categoryOf, lang), [source.items, text, filter, sort, labelOf, categoryOf, lang]);
-  const shown = showAll || text ? matches : matches.slice(0, VISIBLE);
-  const chosen = source.items.filter((item) => countOf(value, item) > 0);
+  const [moreCoins, setMoreCoins] = useState(false);
+  const coins = purseLines(source.coins, goods.book).flatMap(({ key, count, currency, coin }) => (currency && coin && count > 0 ? [{ key, count, currency, coin }] : []));
+  const main = coins.find(({ currency, coin }) => mainCoin(currency)?.id === coin.id) ?? coins[0];
+  const shownCoins = moreCoins ? coins : coins.filter((line) => line === main || value.coins[line.key]);
+  const matches = useMemo(() => (filter === 'paper' ? [] : pickItems(source.items, { text, filter, sort }, labelOf, categoryOf, lang)), [source.items, text, filter, sort, labelOf, categoryOf, lang]);
+  // What was chosen stays in sight, also below the first few
+  const shown = showAll || text ? matches : matches.filter((item, index) => index < VISIBLE || countOf(value, item) > 0);
+  const filters = [...ITEM_FILTERS, ...(papers ? (['paper'] as const) : [])];
 
-  const stepper = (item: HeldItem) => (
-    <NumberStepper
-      value={countOf(value, item)}
-      min={0}
-      max={item.quantity}
-      onChange={(count) => onChange(withItemCount(value, item, count))}
-      label={labelOf(item)}
-      decreaseLabel={formatMessage(t.less, { item: labelOf(item) })}
-      increaseLabel={formatMessage(t.more, { item: labelOf(item) })}
-    />
+  /** What lies in the chosen pieces of a container follows their number once it goes along */
+  const setCount = (item: HeldItem, count: number) => {
+    const before = contentsOf(item, countOf(value, item));
+    const along = before.length > 0 && hasContents(value, source.items, before);
+    const next = withItemCount(value, item, count);
+    onChange(along ? withContents(withContents(next, source.items, before, false), source.items, contentsOf(item, count), true) : next);
+  };
+  const stepper = (name: string, count: number, max: number, change: (count: number) => void, typeable = max > TYPED_FROM) => (
+    <NumberStepper value={count} min={0} max={max} typeable={typeable} onChange={change} label={name} decreaseLabel={formatMessage(t.less, { item: name })} increaseLabel={formatMessage(t.more, { item: name })} />
   );
+  const held = (count: number) => formatMessage(t.held, { count: count.toLocaleString(lang) });
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {coins.length > 0 && (
-        <fieldset className="space-y-2">
-          <legend className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{t.coins}</legend>
-          <div className="grid gap-2 grid-cols-2 sm:grid-cols-3">
-            {coins.map((line) => (
-              <div key={line.key} className="flex items-end gap-2">
-                <CoinIcon icon={line.coin!.icon} />
-                <NumberField
-                  label={`${coinAbbr(line.currency!, line.coin!, c)} (${formatMessage(t.held, { count: line.count.toLocaleString(lang) })})`}
-                  value={value.coins[line.key] ?? null}
-                  onChange={(count) => onChange(withCoinCount(value, line.key, count ?? 0, line.count))}
-                  min={0}
-                  max={line.count}
-                  optional
-                  className="flex-1"
-                />
-                <span className="sr-only">{coinName(line.currency!, line.coin!, c)}</span>
-              </div>
-            ))}
-          </div>
-        </fieldset>
-      )}
-
-      {chosen.length > 0 && (
-        <div className="space-y-1.5">
-          <p className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{t.chosen}</p>
-          <ul className="space-y-1">
-            {chosen.map((item) => (
-              <li key={lineKey(item)} className="flex items-center justify-between gap-2 rounded-md bg-surface-sunken px-2.5 py-1.5 text-xs">
-                <span className="min-w-0">
-                  <span className="block truncate text-fg">{labelOf(item)}</span>
-                  {'name' in item && item.text && <span className="block truncate text-2xs text-fg-muted">{item.text}</span>}
-                </span>
-                {stepper(item)}
-              </li>
-            ))}
+        <section className="space-y-2">
+          <h3 className="font-serif text-xl font-semibold text-heading">{t.coins}</h3>
+          <ul className="realm-surface realm-list-rule realm-picture-rows">
+            {shownCoins.map(({ key, count, currency, coin }) => {
+              const name = coinMetal(currency, coin, dictionary.currencies);
+              return <PictureRow key={key} picture={<CoinMark coin={coin} />} name={name} detail={held(count)} end={stepper(name, value.coins[key] ?? 0, count, (next) => onChange(withCoinCount(value, key, next, count)), true)} />;
+            })}
           </ul>
-        </div>
+          {!moreCoins && shownCoins.length < coins.length && (
+            <Button size="sm" variant="ghost" onClick={() => setMoreCoins(true)}>
+              {t.moreCoins}
+            </Button>
+          )}
+        </section>
       )}
 
-      {source.items.length > 0 && (
-        <div className="space-y-2">
-          <p className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{t.items}</p>
-          <div className="flex flex-wrap items-end gap-2">
-            <SearchField label={t.search} hideLabel value={text} onChange={setText} placeholder={t.search} clearLabel={dictionary.ui.clearSearch} className="flex-1 min-w-48" />
-            <SelectField label={t.sort} value={sort} onChange={setSort} options={ITEM_SORTS.map((option) => ({ value: option, label: t.sorts[option] }))} className="w-40" />
+      {(source.items.length > 0 || papers) && (
+        <section className="space-y-3">
+          <h3 className="font-serif text-xl font-semibold text-heading">{t.items}</h3>
+          <div className="flex flex-wrap items-center gap-3">
+            <SearchField label={t.search} hideLabel value={text} onChange={setText} placeholder={t.search} clearLabel={dictionary.ui.clearSearch} className="w-full sm:w-auto sm:flex-1" />
+            {source.items.length > 1 && <SelectField label={t.sort} hideLabel value={sort} onChange={setSort} options={ITEM_SORTS.map((option) => ({ value: option, label: t.sorts[option] }))} className="w-44" />}
           </div>
-          <SegmentedControl label={t.filter} value={filter} onChange={setFilter} options={ITEM_FILTERS.map((option) => ({ value: option, label: t.filters[option] }))} />
-          {matches.length === 0 ? (
-            <p className="py-3 text-center text-xs text-fg-muted">{t.noMatches}</p>
-          ) : (
-            <ul className="divide-y divide-line-subtle text-xs">
-              {shown.map((item) => (
-                <li key={lineKey(item)} className="flex items-center justify-between gap-2 py-1.5">
-                  <span className="min-w-0">
-                    <span className="block truncate text-fg">{labelOf(item)}</span>
-                    <span className="block truncate text-2xs text-fg-muted">
-                      {formatMessage(t.held, { count: item.quantity })}
-                      {/* Two text items may share a name */}
-                      {'name' in item && item.text ? ` · ${item.text}` : ''}
-                    </span>
-                  </span>
-                  {countOf(value, item) > 0 ? (
-                    stepper(item)
-                  ) : (
-                    <button type="button" className="realm-btn realm-btn--ghost realm-btn--sm" onClick={() => onChange(withItemCount(value, item, 1))}>
-                      <Icon name="plus" />
-                      {t.add}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          {!text && matches.length > VISIBLE && (
-            <button type="button" className="realm-details-link" onClick={() => setShowAll((all) => !all)}>
+          <SegmentedControl className="realm-segmented--filter" label={t.filter} value={filter} onChange={setFilter} options={filters.map((option) => ({ value: option, label: t.filters[option] }))} />
+          {filter !== 'paper' &&
+            (matches.length === 0 ? (
+              <p className="py-3 text-center text-sm text-fg-secondary">{t.noMatches}</p>
+            ) : (
+              <ul className="realm-surface realm-list-rule realm-picture-rows">
+                {shown.map((item) => {
+                  const count = countOf(value, item);
+                  const name = labelOf(item);
+                  const inside = contentsOf(item, count);
+                  const along = hasContents(value, source.items, inside);
+                  return (
+                    <Fragment key={lineKey(item)}>
+                      <PictureRow
+                        picture={goods.pictureOf(item)}
+                        name={name}
+                        detail={[held(item.quantity), detailOf(item)].filter(Boolean).join(' · ')}
+                        end={
+                          count > 0 ? (
+                            stepper(name, count, item.quantity, (next) => setCount(item, next))
+                          ) : (
+                            <Button size="sm" variant="secondary" icon="plus" aria-label={formatMessage(t.add, { item: name })} onClick={() => setCount(item, 1)} />
+                          )
+                        }
+                      />
+                      {inside.length > 0 && (
+                        <li>
+                          <Toggle
+                            className="flex-1"
+                            label={t.withContents}
+                            description={along ? formatMessage(t.contentsLoose, { items: itemsText(inside, labelOf, lang) }) : itemsText(inside, labelOf, lang)}
+                            checked={along}
+                            onChange={(on) => onChange(withContents(value, source.items, inside, on))}
+                          />
+                        </li>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </ul>
+            ))}
+          {filter !== 'paper' && !text && matches.length > VISIBLE && (
+            <Button size="sm" variant="ghost" onClick={() => setShowAll(!showAll)}>
               {showAll ? t.showFewer : formatMessage(t.showAll, { count: matches.length })}
-            </button>
+            </Button>
           )}
-        </div>
+          {/* Stays while other words are chosen: what was laid down is kept there */}
+          {papers && (
+            <div hidden={filter !== 'all' && filter !== 'paper'}>
+              <TradePapers {...papers} query={text} dictionary={dictionary} />
+            </div>
+          )}
+        </section>
       )}
     </div>
   );

@@ -1,9 +1,7 @@
 /** English texts of making a character an NPC (the typed source, see ../en.ts). */
 export const texts = {
   toNpc: {
-    menu: "Turn into an NPC",
-    menuHint: "The character moves to the NPCs for good.",
-    title: "Turn {character} into an NPC",
+    title: "{character} becomes an NPC",
     text: "The character stays the same but no longer belongs to the player characters.",
     stays: "What stays",
     staysSheet: "Sheet, inventory and portrait",
@@ -17,8 +15,8 @@ export const texts = {
     goesShares: "Shares, checkpoints and open proposals",
     goesVotes: "Votes for the leader, an elected leadership and the deputy role",
     final: "This can't be undone.",
-    confirm: "Turn into an NPC",
     cancel: "Cancel",
+    confirm: "Turn into an NPC",
     done: "{character} is an NPC now.",
     failed: "The character couldn't be turned into an NPC.",
     damaged: "A part of the character can't be read, so it can't be turned into an NPC.",

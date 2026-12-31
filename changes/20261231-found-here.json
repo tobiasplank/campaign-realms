@@ -1,0 +1,4 @@
+{
+  "parts": { "codex": "patch", "world": "patch", "accounts": "patch" },
+  "summary": "Name what lies at a place in the wiki rightly, show the time of day below the calendar's month and say exactly when a sign-in without the tick ends"
+}

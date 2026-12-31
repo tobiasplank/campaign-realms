@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "character-wizard": "patch", "content": "patch", "players": "patch" },
+  "summary": "Open an offered trade right from its hint, show casting times without formatting marks and word the choice of parties and amounts clearly"
+}

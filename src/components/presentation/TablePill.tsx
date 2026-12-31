@@ -1,10 +1,11 @@
 /**
  * A hint on the other pages of the campaign and on the own character sheet that
- * the DM shows something (plan 07b, 20261229_plan_picture_albums.md): a pill with the way to the table. It loads when the page has nothing
+ * the DM shows something (plan 07b, 20261229_plan_picture_albums.md): the way to the table, in the header of campaign pages and on phones as a strip above the bar. It loads when the page has nothing
  * else to do, never asks for the vault, and hidden it stays away until
  * something else is shown.
  */
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Icon from '../base/Icon';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/presentation';
@@ -15,7 +16,7 @@ import type { StagePiece } from '../../lib/presentation/piece';
 import { loadStage } from '../../lib/presentation/store';
 import { onIdentityUnlocked } from '../../lib/realtime/events';
 import { useRealtime } from '../../lib/realtime/useRealtime';
-import '../../styles/campaign.css';
+import '../../styles/campaign-head.css';
 
 const TABLES = ['campaign_content'] as const;
 const HIDDEN_KEY = 'realm:table-pill-hidden';
@@ -67,6 +68,7 @@ export default function TablePill({ lang, userId, campaignId, tableHref }: Props
   useEffect(() => void load(), [load]);
   useRealtime(campaignId, TABLES, () => void load(), { enabled: identity !== null, throttleMs: 1000 });
 
+  const [place] = useState(() => document.querySelector('[data-live]'));
   const told = shown && hidden !== markOf(shown);
   // Said once: the words stay the same while the DM leafs through an album
   const spoken = (
@@ -79,22 +81,25 @@ export default function TablePill({ lang, userId, campaignId, tableHref }: Props
     window.sessionStorage.setItem(HIDDEN_KEY, markOf(shown));
     setHidden(markOf(shown));
   };
+  const strip = (
+    <aside className="realm-live" data-table aria-label={t.label}>
+      <a className="realm-live__link" href={tableHref} title={shown.line}>
+        <Icon name="eye" className="shrink-0" />
+        <span className="min-w-0 truncate">
+          <span className="realm-live__long">{t.text}</span>
+          <span className="realm-live__short">{t.look}</span>
+        </span>
+        <span className="realm-live__go">{t.open}</span>
+      </a>
+      <button type="button" className="realm-btn realm-btn--icon realm-live__hide shrink-0" aria-label={t.hide} title={t.hide} onClick={hide}>
+        <Icon name="close" />
+      </button>
+    </aside>
+  );
   return (
     <>
       {spoken}
-      <aside className="realm-fight-pill" data-table aria-label={t.label}>
-        <Icon name="eye" className="shrink-0 text-accent" />
-        <div className="min-w-0">
-          <p className="text-sm font-semibold leading-snug text-fg">{t.text}</p>
-          {shown.line && <p className="truncate text-2xs text-fg-secondary">{shown.line}</p>}
-        </div>
-        <a className="realm-btn realm-btn--primary realm-btn--sm shrink-0" href={tableHref}>
-          {t.open}
-        </a>
-        <button type="button" className="realm-btn realm-btn--ghost realm-btn--sm shrink-0" aria-label={t.hide} title={t.hide} onClick={hide}>
-          <Icon name="close" />
-        </button>
-      </aside>
+      {place ? createPortal(strip, place) : strip}
     </>
   );
 }

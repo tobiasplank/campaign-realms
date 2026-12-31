@@ -1,13 +1,14 @@
 /**
- * Items of a holder as small cards (plan
- * 20261221_plan_next_stage/06_text_items.md): the party chest, what a
- * request takes, what an NPC carries. Picture or symbol, name and count; a
- * click opens the details, where members ask to take an item out of the chest.
+ * Items of the party chest as rows (plan
+ * 20261221_plan_next_stage/06_text_items.md, redesign step 19): picture or
+ * symbol, name and count; a click opens the details, where members ask to
+ * take an item out.
  */
 import { useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import DetailDrawer from '../../base/DetailDrawer';
+import PictureRow from '../../base/PictureRow';
 import NumberStepper from '../../base/NumberStepper';
 import SearchField from '../../base/SearchField';
 import SelectField from '../../base/SelectField';
@@ -26,9 +27,9 @@ import '../../../i18n/parts/items';
 import '../../../i18n/parts/players';
 import '../../../i18n/parts/vocabulary';
 import '../../../i18n/parts/trades';
+import '../../../styles/campaign.css';
 import '../../../styles/play.css';
 import '../../../styles/sheet.css';
-import styles from '../../../styles/held-items.late.css?url';
 import type { Locale } from '../../../i18n';
 import { type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
 import { INVENTORY_LIMITS, itemKey, piecesOf, type HeldItem, type ItemChange } from '../../../lib/campaign/inventory';
@@ -39,13 +40,11 @@ import { useSrdPictures } from '../../../lib/srd/useSrdPicture';
 import { compareLabels } from '../../../lib/ui/collate';
 import { formatMessage } from '../../../lib/ui/format';
 import { formatMeasure } from '../../../lib/ui/units';
-import type { ItemTexts } from './shared';
+import type { ItemTexts } from './itemTexts';
 import { isTooLarge } from '../../../lib/campaign/inventoryStore';
 
-export { styles };
-
 /** So many items show before "show all", which also brings the search */
-const SHOWN = 8;
+const SHOWN = 5;
 
 interface HeldItemsProps {
   items: readonly HeldItem[];
@@ -84,7 +83,7 @@ export default function HeldItems({ items, texts, book, countText, withdraw, dic
     .map((entry) => {
       const known = 'ref' in entry ? content.get('item', entry.ref) : null;
       const kind = 'ref' in entry ? cardKind(entry.ref, known?.data) : 'text';
-      return { key: itemKey(entry), name: 'ref' in entry ? labels.entry('item', entry.ref) : entry.name, quantity: entry.quantity, kind, image: entryImage(known), rarity: cardRarity(known?.data), line: [e.kinds[kind], conditionOf(entry), amountOf(entry)].filter(Boolean).join(' · ') };
+      return { key: itemKey(entry), name: 'ref' in entry ? labels.entry('item', entry.ref) : entry.name, quantity: entry.quantity, kind, image: entryImage(known), rarity: cardRarity(known?.data), line: [conditionOf(entry), amountOf(entry)].filter(Boolean).join(' · ') };
     })
     .sort((a, b) => compareLabels(a.name, b.name, lang));
   const needle = query.trim().toLocaleLowerCase(lang);
@@ -97,36 +96,44 @@ export default function HeldItems({ items, texts, book, countText, withdraw, dic
     <div className="space-y-2">
       {all && <SearchField label={e.search} hideLabel value={query} onChange={setQuery} placeholder={e.search} clearLabel={dictionary.ui.clearSearch} />}
       {shown.length === 0 && <p className="py-4 text-center text-xs text-fg-muted">{e.noMatches}</p>}
-      <ul className="realm-storage-grid">
+      <ul className="realm-surface realm-list-rule realm-picture-rows">
         {shown.map((card) => (
-          <li key={card.key} className="realm-item-card realm-storage-item" data-rarity={card.rarity}>
-            <ItemSymbol image={card.image} icon={KIND_ICONS[card.kind]} className="realm-item-card__icon" />
-            <span className="min-w-0 flex-1">
-              <span className="block break-words text-sm font-semibold text-fg">
-                <button type="button" className="realm-item-card__open" aria-haspopup="dialog" onClick={() => setOpenKey(card.key)}>
-                  {card.name}
-                </button>
-              </span>
-              <span className="block text-2xs text-fg-muted">{card.line}</span>
-              {card.rarity !== 'mundane' && <span className="realm-item-card__rarity block">{dictionary.vocabulary.rarities[card.rarity]}</span>}
-            </span>
-            {card.quantity > 1 && <span className="shrink-0 font-mono text-sm font-semibold text-fg-secondary">{card.quantity}×</span>}
-          </li>
+          <PictureRow
+            key={card.key}
+            id={card.key}
+            picture={<ItemSymbol image={card.image} icon={KIND_ICONS[card.kind]} className="realm-text-item-icon" />}
+            name={card.name}
+            detail={
+              <>
+                {countText && formatMessage(countText, { count: card.quantity.toLocaleString(lang) })}
+                {card.rarity !== 'mundane' && (
+                  <>
+                    {', '}
+                    <span className="realm-rarity-name" data-rarity={card.rarity}>
+                      {dictionary.vocabulary.rarities[card.rarity]}
+                    </span>
+                  </>
+                )}
+                {card.line && <span className="block">{card.line}</span>}
+              </>
+            }
+            onOpen={() => setOpenKey(card.key)}
+          />
         ))}
       </ul>
       {cards.length > SHOWN && (
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={all ? 'chevron-up' : 'chevron-down'}
-          aria-expanded={all}
-          onClick={() => {
-            setAll(!all);
-            setQuery('');
-          }}
-        >
-          {all ? t.showFewer : formatMessage(t.showAll, { count: cards.length })}
-        </Button>
+        <div className="text-center">
+          <Button
+            variant="ghost"
+            aria-expanded={all}
+            onClick={() => {
+              setAll(!all);
+              setQuery('');
+            }}
+          >
+            {all ? t.showFewer : formatMessage(t.showAll, { count: cards.length })}
+          </Button>
+        </div>
       )}
       <DetailDrawer
         open={item !== null}

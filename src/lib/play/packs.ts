@@ -42,19 +42,26 @@ export interface Container {
   /** 1-based, among the containers of the same item */
   index: number;
   capacity: number;
+  /** The condition of this piece, where the campaign tracks conditions */
+  condition?: string;
 }
 
 /** The containers among held lines (lines of one item in several conditions count together) */
 export function containersOf(lines: readonly (Line & { quantity: number })[], itemOf: ItemOf): Container[] {
-  const counts = new Map<string, number>();
-  for (const line of lines) counts.set(line.ref, (counts.get(line.ref) ?? 0) + line.quantity);
-  return [...counts].flatMap(([ref, count]) => {
+  const byRef = new Map<string, (Line & { quantity: number })[]>();
+  for (const line of lines) byRef.set(line.ref, [...(byRef.get(line.ref) ?? []), line]);
+  return [...byRef].flatMap(([ref, held]) => {
     const capacity = itemUse(itemOf(ref)).container?.capacity;
-    return capacity ? Array.from({ length: count }, (_, index) => ({ key: `${ref}#${index + 1}`, ref, index: index + 1, capacity })) : [];
+    if (!capacity) return [];
+    const pieces = held.flatMap(({ quantity, condition }) => Array.from({ length: Math.max(0, quantity) }, () => (condition ? { condition } : {})));
+    return pieces.map((piece, index) => ({ key: `${ref}#${index + 1}`, ref, index: index + 1, capacity, ...piece }));
   });
 }
 
 export const isContainer = (ref: string, itemOf: ItemOf) => !!itemUse(itemOf(ref)).container;
+
+/** Whoever gets these things finds a container empty and the rest beside it: packing is each owner's own */
+export const arrivesLoose = (items: readonly ({ ref: string } | { name: string })[], itemOf: ItemOf) => items.length > 1 && items.some((item) => 'ref' in item && isContainer(item.ref, itemOf));
 
 /**
  * The packs as they are now: packs of containers no longer held go, empty
@@ -131,6 +138,25 @@ export function unpackItem(packs: Packs, key: string, line: Line, quantity: numb
   };
 }
 
+/**
+ * Puts a line into the pack `key`: from another pack (`from`) everything of it
+ * there, from an equipment slot (`fromSlot`) that one piece, otherwise every
+ * loose piece, or what the other packs hold when none is loose. Worn pieces
+ * (`worn` of `held`) stay where they are.
+ */
+export function moveToPack(packs: Packs, key: string, line: Line & { from?: string; fromSlot?: string }, held: number, worn: number): Packs {
+  if (line.from) {
+    const quantity = packs[line.from]?.items.find((entry) => sameLine(entry, line))?.quantity ?? 0;
+    if (quantity <= 0) return packs;
+    return packItem(unpackItem(packs, line.from, line, quantity), key, line, quantity, held - worn);
+  }
+  // It comes off in the same step, so it counts as loose
+  if (line.fromSlot) return packItem(packs, key, line, 1, held - worn + 1);
+  const free = held - worn;
+  const loose = Math.max(0, free - packedCount(packs, line));
+  return packItem(packs, key, line, loose || free, free);
+}
+
 export const renamePack = (packs: Packs, key: string, name: string): Packs =>
   withPack(packs, key, (pack) => {
     const { name: _old, ...rest } = pack;
@@ -143,6 +169,19 @@ export const assignPack = (packs: Packs, key: string, companion: string | null):
     const { companion: _old, ...rest } = pack;
     return companion ? { ...rest, companion } : rest;
   });
+
+/** What lies in the containers of a line when `count` of them go: the last ones, as `packsNow` drops their packs too */
+export function contentsOf(packs: Packs, containers: readonly Container[], line: Line, count: number): PackLine[] {
+  const going = count > 0 ? containers.filter((container) => sameLine(container, line)).slice(-count) : [];
+  return going.reduce<PackLine[]>(
+    (lines, { key }) =>
+      (packs[key]?.items ?? []).reduce((sum, item) => {
+        const same = sum.find((entry) => sameLine(entry, item));
+        return same ? sum.map((entry) => (entry === same ? { ...entry, quantity: entry.quantity + item.quantity } : entry)) : [...sum, item];
+      }, lines),
+    [],
+  );
+}
 
 /** Weight of a pack's contents in pounds, as the carried weight counts it (`carriedWeight`: empty vessels plus their water) */
 export const packWeight = (pack: Pack, itemOf: ItemOf, liquids?: Record<string, number>) => carriedWeight(pack.items, itemOf, 0, liquids);

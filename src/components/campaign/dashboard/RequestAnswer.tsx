@@ -10,6 +10,7 @@ import { nameStateOf } from '../../../lib/campaign/nameState';
 import { playersUnread } from '../../../lib/campaign/playersUnread';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import { AcceptButton, NameHint } from '../workspace/AcceptButton';
+import '../../../styles/dashboard.css';
 
 interface RequestAnswerProps {
   characterId: string;
@@ -30,11 +31,11 @@ export default function RequestAnswer({ characterId, cards, cardsRead, records, 
   // Declining stays possible unless all names are missing
   const undecided = state === 'unread' && (!cardsRead || playersUnread() !== null);
   return (
-    <div className="space-y-2 sm:max-w-xs">
+    <div className="sm:max-w-xs">
       {cardsRead !== null && <NameHint state={state} dictionary={dictionary} />}
-      <div className="flex flex-wrap gap-2">
-        <AcceptButton state={state} label={t.accept} busy={busy} disabled={disabled} onAccept={onAccept} dictionary={dictionary} />
-        <Button size="sm" variant="ghost" icon="close" disabled={disabled || undecided} onClick={onDecline}>
+      <div className="flex flex-wrap">
+        <AcceptButton variant="ghost" state={state} label={t.accept} busy={busy} disabled={disabled} onAccept={onAccept} dictionary={dictionary} />
+        <Button size="sm" variant="ghost" className="realm-open-point__quiet" disabled={disabled || undecided} onClick={onDecline}>
           {t.decline}
         </Button>
       </div>

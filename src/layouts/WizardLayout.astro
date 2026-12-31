@@ -1,38 +1,57 @@
 ---
 /**
  * WizardLayout: page shell for every wizard (campaign creation and
- * settings, character creation). Navbar on top, wizard island below. What
- * the slot "clock" holds stands between them and may use the middle of the
- * navbar (SessionClock.tsx).
+ * settings, character creation). Navbar on top, wizard island below. The
+ * slot "clock" takes the session clock, which puts itself into the navbar
+ * (SessionClock.tsx). A wizard puts its own bar into the navbar. The
+ * slot "picture" takes a painting of the page's own instead of `picture`,
+ * "close" the way out beside the account.
  */
 import Layout from './Layout.astro';
 import AppNavbar from '../components/base/AppNavbar.astro';
 import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
+import HeadPicture from '../components/base/HeadPicture';
+import type { ArtId } from '../lib/art';
 import type { UnitSystem } from '../lib/ui/units';
+import '../styles/wizard.css';
 
 interface Props {
   title: string;
   /** The campaign's unit system on pages of a campaign character */
   units?: UnitSystem;
-  /** Wider page (character wizard: class cards with emblems) */
-  wide?: boolean;
+  /** A painting behind the navbar and the top of the page (character sheets, assistants): the dice stand in the navbar, and the page is as wide as in a campaign */
+  picture?: ArtId;
 }
 
-const { title, units, wide = false } = Astro.props;
+const { title, units, picture } = Astro.props;
 const user = Astro.locals.user;
 ---
 
 <Layout title={title} units={units}>
-  <div class="min-h-screen flex flex-col">
+  <div class="realm-wizard-page min-h-screen flex flex-col" data-upon-picture={picture ?? (Astro.slots.has('picture') || undefined)}>
+    {picture && <div data-soft-picture><HeadPicture id={picture} /></div>}
+    <slot name="picture" />
     <AppNavbar sticky brandHref="/dashboard">
       {Astro.slots.has('clock') && <div slot="middle" class="hidden" data-session-clock></div>}
+      {picture && <div data-dice="always"></div>}
+      <slot name="close" />
       {user && <ProfileDropdown user={user} />}
     </AppNavbar>
 
     <slot name="clock" />
 
-    <main class:list={['flex-1 mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8', wide ? 'realm-wizard-main--wide' : 'max-w-7xl']}>
+    <main class="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
       <slot />
     </main>
   </div>
 </Layout>
+
+<script>
+  // Upon a painting the navbar has no ground of its own until the page scrolls under it (sheet.css, wizard.css)
+  const page = document.querySelector<HTMLElement>('[data-upon-picture]');
+  if (page) {
+    const mark = () => page.toggleAttribute('data-scrolled', window.scrollY > 8);
+    mark();
+    window.addEventListener('scroll', mark, { passive: true });
+  }
+</script>

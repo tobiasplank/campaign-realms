@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "minor" },
+  "summary": "Coin stacks and the experience bar show what comes in green and what goes in red, coins fall onto the stack or lift off it"
+}

@@ -1,0 +1,4 @@
+{
+  "parts": { "character-wizard": "patch" },
+  "summary": "Adjusting a character without a portrait shows its symbol in the middle of the picture"
+}

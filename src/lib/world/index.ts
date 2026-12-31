@@ -53,11 +53,11 @@ export function matchesKind(type: string, kind: WorldKind): boolean {
   return true;
 }
 
-type WorldIcon = 'globe' | 'crown' | 'trees' | 'castle' | 'home' | 'landmark' | 'shield' | 'swords' | 'map-pin' | 'users' | 'user';
-const TYPE_ICONS: Partial<Record<WorldType, WorldIcon>> = { continent: 'globe', kingdom: 'crown', duchy: 'crown', region: 'trees', city: 'castle', village: 'home', building: 'landmark', authority: 'shield', military: 'swords' };
+type WorldIcon = 'globe' | 'crown' | 'trees' | 'castle' | 'home' | 'landmark' | 'shield' | 'swords' | 'map-pin' | 'flag' | 'users' | 'user';
+const TYPE_ICONS: Partial<Record<string, WorldIcon>> = { continent: 'globe', kingdom: 'crown', duchy: 'crown', region: 'trees', city: 'castle', village: 'home', building: 'landmark', organization: 'flag', authority: 'shield', military: 'swords' };
 
 /** Icon of a node where it has no picture */
-export const worldIcon = (type: WorldType): WorldIcon => TYPE_ICONS[type] ?? (matchesKind(type, 'group') ? 'users' : matchesKind(type, 'person') ? 'user' : 'map-pin');
+export const worldIcon = (type: string): WorldIcon => TYPE_ICONS[type] ?? (matchesKind(type, 'group') ? 'users' : matchesKind(type, 'person') ? 'user' : 'map-pin');
 
 /** Types a new node of this kind may have */
 export const typesOf = (kind: WorldKind): WorldType[] => WORLD_TYPES.filter((type) => matchesKind(type, kind));

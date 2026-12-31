@@ -1,10 +1,8 @@
 /**
  * End screen of an encounter (plan 20261215_plan_encounter_gui.md, G7):
  * what everyone reads once the DM ended the fight. Pure: derived from the
- * encounter state, the XP the ending DM's browser put into the end event,
- * and the XP split of the distribution (equal shares).
+ * encounter state and the XP the ending DM's browser put into the end event.
  */
-import { shareAmount } from '../campaign/distribution';
 import type { EncounterResult } from './events';
 import { chaseEnds } from './pursuitState';
 import type { ChaseEnd, Combatant, EncounterState } from './state';
@@ -14,14 +12,13 @@ export type CharacterOutcome = 'standing' | 'dying' | 'dead' | 'gaveUp' | NonNul
 export interface SummaryCharacter {
   combatant: Combatant;
   outcome: CharacterOutcome;
-  /** Equal share of the encounter's XP, null when the XP is unknown */
-  xp: number | null;
 }
 
 export interface EncounterSummary {
   title: string;
   result: EncounterResult | null;
   rounds: number;
+  /** What the encounter is worth, not what anyone was given; null when unknown */
   xp: number | null;
   characters: SummaryCharacter[];
   defeated: Combatant[];
@@ -51,7 +48,6 @@ export function summarize(state: EncounterState): EncounterSummary {
     seen.add(item.characterId);
     return true;
   });
-  const shares = state.xp === null ? null : shareAmount(state.xp, pcs.map((item) => item.pid), 'equal').shares;
   const opponents = combatants.filter((item) => item.side === 'enemies' && item.kind !== 'pc');
   const escaped = state.pursuit?.quarry === 'opponents' && state.pursuit.outcome === 'escaped';
   const ends = chaseEnds(state);
@@ -64,7 +60,7 @@ export function summarize(state: EncounterState): EncounterSummary {
     result: state.result,
     rounds: state.round,
     xp: state.xp,
-    characters: pcs.map((combatant) => ({ combatant, outcome: outcomeOf(combatant, ends.get(combatant.pid)), xp: shares ? (shares[combatant.pid] ?? 0) : null })),
+    characters: pcs.map((combatant) => ({ combatant, outcome: outcomeOf(combatant, ends.get(combatant.pid)) })),
     defeated: opponents.filter((item) => item.health === 'defeated'),
     fled: escaped ? standing : standing.filter((item) => away.has(item.pid)),
     remaining: escaped ? [] : standing.filter((item) => !away.has(item.pid)),

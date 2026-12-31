@@ -6,17 +6,19 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { useRealtime } from '../../lib/realtime/useRealtime';
-import { loadCalendar, type OpenCalendar } from '../../lib/calendar/store';
+import { formatGameDate } from '../../lib/calendar';
+import type { TranslationDictionary } from '../../i18n/en';
+import { loadClock, shownCalendar, type OpenCalendar } from '../../lib/calendar/store';
 
 const LIVE_TABLES = ['campaign_content'] as const;
 
 export function useCalendar(campaignId: string, keys: CampaignKeys | null, identity: Identity) {
-  /** undefined while loading, null without a calendar */
-  const [calendar, setCalendar] = useState<OpenCalendar | null | undefined>(undefined);
+  /** The stored row, which holds only the time of day while there is no calendar; undefined while loading */
+  const [clock, setClock] = useState<OpenCalendar | null | undefined>(undefined);
   const reload = useCallback(async () => {
     if (!keys) return;
     try {
-      setCalendar(await loadCalendar(campaignId, keys, identity));
+      setClock(await loadClock(campaignId, keys, identity));
     } catch (err) {
       console.error('[calendar] Loading the calendar failed:', err);
     }
@@ -25,5 +27,13 @@ export function useCalendar(campaignId: string, keys: CampaignKeys | null, ident
     void reload();
   }, [reload]);
   useRealtime(campaignId, LIVE_TABLES, () => void reload(), { enabled: keys !== null, throttleMs: 1000 });
-  return { calendar, setCalendar, reload };
+  /** null without a calendar */
+  const calendar = clock === undefined ? undefined : shownCalendar(clock);
+  return { calendar, clock, setClock, reload };
+}
+
+/** The current in-game date as text (journal) */
+export function currentDateText(calendar: OpenCalendar | null | undefined, labels: TranslationDictionary['calendar']): string | null {
+  if (!calendar) return null;
+  return formatGameDate(calendar.payload, calendar.payload.current, labels.formats);
 }

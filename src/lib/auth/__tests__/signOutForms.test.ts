@@ -51,15 +51,16 @@ describe('signing out', () => {
 
   it('is what every sign-out button does', () => {
     const src = join(import.meta.dirname, '../../..');
-    /** The route itself, the guards that let it through, the function above, and the button for all devices, which asks first and forgets the keys itself */
-    const others = ['components/settings/SignOutEverywhereSection.astro', 'middleware.ts', 'lib/auth/mfaGate.ts', 'lib/auth/signOutForms.ts', 'pages/api/auth/logout.ts'];
+    /** The route itself, the guards that let it through, the function above, the button for all devices, which asks first and forgets the keys itself, and the page of a closed browser, which leaves as after any other end */
+    const others = ['components/settings/SignOutEverywhere.tsx', 'middleware.ts', 'lib/auth/mfaGate.ts', 'lib/auth/signOutForms.ts', 'lib/auth/closedBrowser.ts', 'pages/api/auth/logout.ts'];
     const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((file) => /\.(astro|tsx?)$/.test(file) && !file.includes('__tests__') && !others.includes(file));
     const buttons = files.map((file) => ({ file, text: readFileSync(join(src, file), 'utf8') })).filter(({ text }) => text.includes('auth/logout'));
     expect(buttons.length).toBeGreaterThanOrEqual(3);
-    // Each is a plain form, and its own part watches it
+    // Each is a plain form, and its own part watches it, account menus with everything else they do
+    expect(readFileSync(join(src, 'lib/ui/accountActions.ts'), 'utf8')).toMatch(/export function startAccountActions\(\): void \{\n {2}watchSignOut\(\);/);
     for (const { file, text } of buttons) {
       expect([file, text.split('auth/logout').length - 1]).toEqual([file, text.split('<form action="/api/auth/logout" method="POST"').length - 1]);
-      expect([file, text.includes('watchSignOut();')]).toEqual([file, true]);
+      expect([file, /(watchSignOut|startAccountActions)\(\);/.test(text)]).toEqual([file, true]);
     }
   });
 });

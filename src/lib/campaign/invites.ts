@@ -28,7 +28,9 @@ export const campaignPath = (publicId: string): string => `/campaigns/${publicId
 /** Page of the running fight */
 export const fightPath = (publicId: string): string => `${campaignPath(publicId)}/fight`;
 /** Overview of the text items for DM roles (plan 06) */
-export const textBoardPath = (publicId: string): string => `${campaignPath(publicId)}/players?tab=distribution`;
+export const textBoardPath = (publicId: string): string => `${campaignPath(publicId)}/players?tab=distribution&part=texts`;
+/** Players' requests for items, for DM roles */
+export const itemRequestsPath = (publicId: string): string => `${campaignPath(publicId)}/players?tab=distribution&part=requests`;
 /** Route of the caller's keys; pages of the campaign ask for it early (src/lib/api/early.ts) */
 export const campaignKeysUrl = (campaignId: string): string => `/api/campaigns/${campaignId}/keys`;
 /** Choices after joining: create a character, bring one, or later (plan section 6.11) */
@@ -41,10 +43,11 @@ export const isPublicId = (value: string | undefined | null): value is string =>
 /**
  * Normalizes user input like private.normalize_invite_code(): case-insensitive,
  * separators ignored, O read as 0 and I/L read as 1. Accepts a pasted invite
- * URL as well and keeps only its last path segment.
+ * or registration link as well, also with text around it.
  */
 export function normalizeInviteCode(input: string): string {
-  const lastSegment = input.trim().split(/[/?#]/).filter(Boolean).pop() ?? '';
+  const inLink = /(?:\/join\/|[?&]invite=)([0-9A-Za-z-]+)/.exec(input)?.[1];
+  const lastSegment = inLink ?? input.trim().split(/[/?#]/).filter(Boolean).pop() ?? '';
   return lastSegment
     .replace(/[^0-9A-Za-z]/g, '')
     .toUpperCase()

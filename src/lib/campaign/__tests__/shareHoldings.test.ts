@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HeldItem } from '../inventory';
-import { itemShares } from '../shareHoldings';
+import { lackingIn, itemShares } from '../shareHoldings';
 
 const held = { items: [{ ref: 'srd:longsword', quantity: 1, condition: 'good' }, { ref: 'srd:arrow', quantity: 20 }, { name: 'Old key', quantity: 1 }, { name: 'old Key', quantity: 2, note: 'from the mill' }] as HeldItem[] };
 
@@ -30,5 +30,23 @@ describe('itemShares', () => {
 
   it('knows only the change where the holdings can not be read', () => {
     expect(itemShares(null, [{ ref: 'srd:arrow', quantity: -5 }])[0]).toMatchObject({ before: null, after: null, amount: -5, short: false });
+  });
+});
+
+describe('lackingIn', () => {
+  const chest = { items: [{ ref: 'srd:arrow', quantity: 20 }, { name: 'Old key', quantity: 1 }, { name: 'Old key', quantity: 2, text: 'From the mill' }] as HeldItem[], coins: { 'srd:gp': 40, 'srd:sp': 9 } };
+
+  it('says nothing as long as the chest holds what is handed out', () => {
+    expect(lackingIn(chest, { coins: { 'srd:gp': 40 }, items: [{ ref: 'srd:arrow', quantity: 12 }, { ref: 'srd:arrow', quantity: 8 }] })).toEqual({ coins: {}, items: [] });
+  });
+
+  it('names coins and items beyond that, also from an empty chest', () => {
+    expect(lackingIn(chest, { coins: { 'srd:gp': 150, 'srd:sp': 9 }, items: [{ ref: 'srd:arrow', quantity: 12 }, { ref: 'srd:arrow', quantity: 12 }] })).toEqual({ coins: { 'srd:gp': 110 }, items: [{ ref: 'srd:arrow', quantity: 4 }] });
+    expect(lackingIn({ coins: {}, items: [] }, { coins: { 'srd:gp': 150 }, items: [{ ref: 'srd:shield', quantity: 1 }] })).toEqual({ coins: { 'srd:gp': 150 }, items: [{ ref: 'srd:shield', quantity: 1 }] });
+  });
+
+  it('keeps text items apart by what they say, and gives lines without a condition the default', () => {
+    expect(lackingIn(chest, { coins: {}, items: [{ name: 'Old key', quantity: 2 }] }).items).toMatchObject([{ name: 'Old key', quantity: 1 }]);
+    expect(lackingIn(chest, { coins: {}, items: [{ ref: 'srd:arrow', quantity: 20, condition: 'good' }] }, 'good').items).toEqual([]);
   });
 });

@@ -1,4 +1,5 @@
 [
   {"name": "first shape", "value": {"v": 1, "title": "Session 4", "plannedDate": "2027-01-09", "sort": 0}},
-  {"name": "collection", "value": {"v": 1, "title": "Ideas", "plannedDate": null, "sort": 3}}
+  {"name": "collection", "value": {"v": 1, "title": "Ideas", "plannedDate": null, "sort": 3}},
+  {"name": "with a painted picture", "value": {"v": 1, "title": "The lighthouse", "plannedDate": "2027-02-06", "sort": 4, "picture": "banner-coast"}}
 ]

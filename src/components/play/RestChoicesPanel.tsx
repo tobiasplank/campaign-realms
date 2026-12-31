@@ -2,17 +2,21 @@
  * Choices the rules let a character change after a rest: after a Long Rest
  * prepared spells, a Wizard cantrip, Weapon Mastery, the Circle of the
  * Land's land, the High Elf cantrip; after a Short Rest one prepared Wizard
- * spell (Memorize Spell). Opens after the rest; the changes go into the
+ * spell (Memorize Spell). A window that names each choice in a row and opens
+ * one at a time (redesign, stage 6); the changes go into the
  * play state (`restChoices`) and apply at the table at once, without DM
  * approval. Slots with a limit per rest (one spell for Paladins and Rangers)
  * count the changes against the picks at the moment the panel opened.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
+import Alert from '../base/Alert';
 import Button from '../base/Button';
+import Dialog from '../base/Dialog';
 import OptionCard from '../base/OptionCard';
 import SpellPicker from '../character/wizard/SpellPicker';
 import type { RulesLabels } from '../character/labels';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
 import '../../i18n/parts/restChoices';
 import { resolveBuild } from '../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../lib/rules/srd521/content';
@@ -22,7 +26,9 @@ import type { RestKind } from '../../lib/srd/schema';
 import { resetRestChoices, setRestChoice, type CharacterPlayState, type RestWindow } from '../../lib/play/state';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
-import { scrollBehavior } from '../../lib/ui/motion';
+
+/** More picks than these are only counted in the row */
+const NAMES_MAX = 3;
 
 interface RestChoicesPanelProps {
   /** The rest that just ended */
@@ -33,13 +39,16 @@ interface RestChoicesPanelProps {
   build: CharacterBuild;
   state: CharacterPlayState;
   onChange: (next: CharacterPlayState) => void;
+  /** The player is done with the choices of this rest */
   onClose: () => void;
+  /** Only closes the window, the choices stay open */
+  onHide: () => void;
   content: RulesContent;
   labels: RulesLabels;
   dictionary: TranslationDictionary;
 }
 
-export default function RestChoicesPanel({ rest, since, build, state, onChange, onClose, content, labels, dictionary }: RestChoicesPanelProps) {
+export default function RestChoicesPanel({ rest, since, build, state, onChange, onClose, onHide, content, labels, dictionary }: RestChoicesPanelProps) {
   const t = dictionary.restChoices;
   const text = rest === 'short' ? { title: t.titleShort, text: t.textShort } : { title: t.title, text: t.text };
   const base = useMemo(() => resolveBuild(build, content), [build, content]);
@@ -72,11 +81,7 @@ export default function RestChoicesPanel({ rest, since, build, state, onChange, 
   };
 
   const changed = state.restChoices !== undefined;
-  // Opens after the long rest, below the play panel: bring it into view
-  const section = useRef<HTMLElement>(null);
-  useEffect(() => {
-    section.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
-  }, []);
+  const [open, setOpen] = useState<string | null>(swaps.length === 1 ? swaps[0].slot.id : null);
   const reset = () => {
     setDrafts(new Map());
     onChange(resetRestChoices(state));
@@ -88,18 +93,14 @@ export default function RestChoicesPanel({ rest, since, build, state, onChange, 
   };
 
   return (
-    <section ref={section} className="p-4 rounded-xl border border-line-accent realm-surface space-y-5" aria-labelledby="rest-choices-heading">
-      <header className="space-y-1">
-        <h2 id="rest-choices-heading" className="font-serif text-lg font-bold text-heading">
-          {text.title}
-        </h2>
-        <p className="text-xs text-fg-muted">{text.text}</p>
-        <p className="text-2xs text-fg-faint">{t.hint}</p>
-      </header>
+    <Dialog open title={text.title} description={text.text} onClose={onHide} closeLabel={dictionary.ui.close}>
+      <div className="space-y-4">
+      <ul className="realm-surface realm-list-rule px-4">
       {swaps.map((swap) => {
         const { slot, limit } = swap;
         const picks = draftOf(swap) ?? swap.picks;
         const title = labels.slotTitle(slot);
+        const names = picks.map((value) => labels.pick(slot, value, resolved));
         const before = start.get(slot.id) ?? [];
         const used = restChanges(before, picks);
         const atLimit = limit !== null && used >= limit;
@@ -107,12 +108,22 @@ export default function RestChoicesPanel({ rest, since, build, state, onChange, 
         const locked = new Map((slot.options ?? []).filter((value) => atLimit && !picks.includes(value) && !before.includes(value)).map((value) => [value, t.limitReached] as const));
         const spells = slot.kind === 'cantrip' || slot.kind === 'spell';
         return (
-          <section key={slot.id} className="space-y-3" aria-label={title}>
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="text-sm font-semibold text-fg">{title}</h3>
-              <span className="text-2xs text-fg-muted">{limit === null ? t.changesAny : formatMessage(t.changesLimited, { used, limit })}</span>
+          <li key={slot.id} className="py-2">
+            <div className="flex min-h-11 items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="text-sm font-semibold text-fg">{title}</h3>
+                <p className="text-xs text-fg-secondary [overflow-wrap:anywhere]">{names.length > NAMES_MAX ? formatMessage(t.picked, { count: names.length }) : names.join(', ')}</p>
+              </div>
+              {swaps.length > 1 && (
+                <Button variant="ghost" size="sm" aria-expanded={open === slot.id} aria-label={`${title}: ${open === slot.id ? t.fold : t.ask.change}`} onClick={() => setOpen(open === slot.id ? null : slot.id)}>
+                  {open === slot.id ? t.fold : t.ask.change}
+                </Button>
+              )}
             </div>
-            {draftOf(swap) !== null && <p className="text-xs text-warning">{formatMessage(t.draft, { picked: picks.length, count: slot.count })}</p>}
+            {draftOf(swap) !== null && <Alert tone="warning">{formatMessage(t.draft, { picked: picks.length, count: slot.count })}</Alert>}
+            {open === slot.id && (
+            <div className="space-y-3 pt-2 pb-1">
+            <p className="text-xs text-fg-secondary">{limit === null ? t.changesAny : formatMessage(t.changesLimited, { used, limit })}</p>
             {spells ? (
               <SpellPicker slot={slot} picks={picks} onChange={(next) => setPicks(swap, next)} content={content} labels={labels} dictionary={dictionary} takenBy={locked} />
             ) : (
@@ -135,24 +146,24 @@ export default function RestChoicesPanel({ rest, since, build, state, onChange, 
                 })}
               </div>
             )}
-          </section>
+            </div>
+            )}
+          </li>
         );
       })}
-      <footer className="flex flex-wrap items-center justify-end gap-3">
+      </ul>
+      <p className="text-xs text-fg-secondary">{t.hint}</p>
+      <div className="flex flex-col items-center gap-2 pb-1">
+        <Button variant="primary" className="w-full max-w-80" onClick={close}>
+          {changed ? t.done : t.goOn}
+        </Button>
         {changed && (
-          <Button
-            variant="ghost"
-            size="sm"
-            icon="rotate-ccw"
-            onClick={reset}
-          >
+          <Button icon="rotate-ccw" onClick={reset}>
             {t.reset}
           </Button>
         )}
-        <Button variant="primary" size="sm" icon="check" onClick={close}>
-          {t.done}
-        </Button>
-      </footer>
-    </section>
+      </div>
+      </div>
+    </Dialog>
   );
 }

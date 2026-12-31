@@ -1,9 +1,11 @@
 /**
- * Tabs: React tab bar with the look of TabButton.astro (.realm-tab). The
+ * Tabs: React tab bar (.realm-tab). The
  * parent renders the panels with `tabPanelProps(id)`. Arrow keys, Home and
  * End move between tabs (WAI-ARIA tabs pattern, automatic activation).
  * Too many tabs for the width scroll horizontally; with `compact` the
- * labels hide below `sm` and stay as accessible names.
+ * labels hide below `sm` and stay as accessible names (`compact="others"`:
+ * all but the open tab's); with `stacked` the tabs share the width and their
+ * symbols stand above the words.
  */
 import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 import Icon from './Icon';
@@ -24,8 +26,10 @@ interface TabsProps<T extends string> {
   onChange: (id: T) => void;
   label: string;
   variant?: 'underline' | 'pill';
-  /** Icon only below `sm` */
-  compact?: boolean;
+  /** Icon only below `sm`; `others`: the open tab keeps its word there */
+  compact?: boolean | 'others';
+  /** Symbols above the words on every width */
+  stacked?: boolean;
   /** Prefix of the tab and panel ids; defaults to a generated id */
   idPrefix?: string;
   className?: string;
@@ -39,7 +43,7 @@ export function tabPanelProps(prefix: string, id: string, active: boolean) {
   return { id: panelId(prefix, id), role: 'tabpanel', 'aria-labelledby': tabId(prefix, id), hidden: !active, tabIndex: 0 } as const;
 }
 
-export default function Tabs<T extends string>({ tabs, value, onChange, label, variant = 'underline', compact = false, idPrefix, className }: TabsProps<T>) {
+export default function Tabs<T extends string>({ tabs, value, onChange, label, variant = 'underline', compact = false, stacked = false, idPrefix, className }: TabsProps<T>) {
   const generated = useId();
   const prefix = idPrefix ?? generated;
   const list = useRef<HTMLDivElement>(null);
@@ -69,7 +73,7 @@ export default function Tabs<T extends string>({ tabs, value, onChange, label, v
   };
 
   return (
-    <div ref={list} role="tablist" aria-label={label} className={`realm-tabs${className ? ` ${className}` : ''}`}>
+    <div ref={list} role="tablist" aria-label={label} className={`realm-tabs${stacked ? ' realm-tabs--fill realm-tabs--stacked' : ''}${className ? ` ${className}` : ''}`}>
       {tabs.map((tab) => {
         const active = tab.id === value;
         return (
@@ -89,7 +93,7 @@ export default function Tabs<T extends string>({ tabs, value, onChange, label, v
             onKeyDown={move}
           >
             {tab.icon && <Icon name={tab.icon} className="realm-tab__icon" />}
-            <span className={compact ? 'max-sm:sr-only' : undefined}>{tab.label}</span>
+            <span className={compact && !(compact === 'others' && active) ? 'max-sm:sr-only' : undefined}>{tab.label}</span>
             {tab.count !== undefined && <span className="realm-tab__count">{tab.count}</span>}
           </button>
         );

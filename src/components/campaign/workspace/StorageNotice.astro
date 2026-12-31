@@ -30,12 +30,12 @@ const text = {
 } as const;
 ---
 
-<div class="px-4 pt-4 sm:px-6" data-storage-notice={near ? `realm:storage-notice:${campaign}${room === 'maps' ? ':maps' : ''}` : undefined}>
+<div class="shrink-0 px-4 pt-4 sm:px-6" data-workspace-notice data-storage-notice={near ? `realm:storage-notice:${campaign}${room === 'maps' ? ':maps' : ''}` : undefined}>
   <Alert tone={near ? 'info' : 'warning'} wide>
     <span class="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <span class="min-w-0 flex-1 basis-64">{formatMessage(t(text[room][notice.level]), { percent })}</span>
       <span class="flex items-center gap-1">
-        <a class="realm-btn realm-btn--secondary realm-btn--sm" href={`${settingsHref}?step=storage`}>{t('campaignWorkspace.storage.open')}</a>
+        <a class="realm-btn realm-btn--secondary realm-btn--sm" href={`${settingsHref}?section=storage`}>{t('campaignWorkspace.storage.open')}</a>
         {near && (
           <button type="button" class="realm-btn realm-btn--ghost realm-btn--sm" data-storage-hide aria-label={t('campaignWorkspace.storage.hide')} title={t('campaignWorkspace.storage.hide')}>
             <Icon name="close" />

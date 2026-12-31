@@ -43,7 +43,7 @@ describe('idle sign-out', () => {
     const runtime = installRuntime(new URL('http://localhost:4321'), async () => answer());
     try {
       let now = 1000;
-      const session = new Session(runtime, () => now);
+      const session = new Session(runtime, null, () => now);
       expect(session.expireIdle()).toBe(false);
       await session.signIn('someone@example.test', 'secret');
       expect(session.phase).toBe('locked');
@@ -71,7 +71,7 @@ describe('session ended by the server', () => {
       new Response(JSON.stringify({ success: true, mfaRequired: false, user: { id: 'u1' } }), { status, headers: { 'content-type': 'application/json', 'set-cookie': 'sb=token; Path=/' } }),
     );
     try {
-      const session = new Session(runtime, () => 0);
+      const session = new Session(runtime, null, () => 0);
       await session.signIn('someone@example.test', 'secret');
       // A 401 while not yet unlocked (wrong code, for example) changes nothing
       status = 401;

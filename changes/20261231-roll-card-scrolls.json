@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch" },
+  "summary": "Let the card with a roll scroll within the window, so its close button always stays in reach."
+}

@@ -5,11 +5,12 @@
  */
 import { useState } from 'react';
 import Button from '../base/Button';
-import Checkbox from '../base/Checkbox';
 import Dialog from '../base/Dialog';
+import Icon from '../base/Icon';
 import TextField from '../base/TextField';
+import ChoiceRow from './ChoiceRow';
+import { PaperThumb } from './DocumentPaper';
 import type { TranslationDictionary } from '../../i18n/en';
-import '../../styles/play.css';
 import '../../i18n/parts/base';
 import '../../i18n/parts/documents';
 import type { OpenDocument } from '../../lib/documents';
@@ -44,7 +45,7 @@ export default function FolderDialog({ chosen, documents, folders, dictionary, b
           <Button variant="ghost" onClick={onClose} disabled={busy}>
             {f.cancel}
           </Button>
-          <Button variant="primary" icon="save" busy={busy} disabled={isNew && (!name.trim() || picked.length === 0)} onClick={save}>
+          <Button variant="primary" busy={busy} disabled={isNew && (!name.trim() || picked.length === 0)} onClick={save}>
             {f.submit}
           </Button>
         </>
@@ -53,25 +54,27 @@ export default function FolderDialog({ chosen, documents, folders, dictionary, b
       <div className="space-y-4">
         <TextField label={f.name} value={name} onChange={setName} maxLength={DOCUMENT_LIMITS.folder} hint={isNew ? undefined : f.nameHint} />
         {!isNew && folders.length > 0 && (
-          <div className="flex flex-wrap gap-2" role="group" aria-label={t.folders}>
+          <div className="realm-surface realm-list-rule" role="radiogroup" aria-label={t.folders}>
             {folders.map((folder) => (
-              <button key={folder} type="button" className="realm-filter-chip" aria-pressed={folder === name.trim()} onClick={() => setName(folder)}>
-                {folder}
-              </button>
+              <ChoiceRow key={folder} lead={<Icon name="folder" />} name={folder} chosen={folder === name.trim()} onChoose={() => setName(folder)} />
             ))}
           </div>
         )}
         {isNew && (
-          <div className="space-y-2" role="group" aria-label={f.documents}>
-            <p className="text-xs font-medium text-fg-secondary">{f.documents}</p>
-            {documents.map((document) => (
-              <Checkbox
-                key={document.id}
-                label={document.inside.state === 'open' ? document.inside.row.payload.title : t.kinds[document.payload.kind]}
-                checked={picked.includes(document.id)}
-                onChange={(on) => setPicked((now) => (on ? [...now, document.id] : now.filter((id) => id !== document.id)))}
-              />
-            ))}
+          <div className="space-y-1" role="group" aria-label={f.documents}>
+            <p className="realm-field-label">{f.documents}</p>
+            <div className="realm-surface realm-list-rule">
+              {documents.map((document) => (
+                <ChoiceRow
+                  key={document.id}
+                  several
+                  lead={<PaperThumb document={document} />}
+                  name={document.inside.state === 'open' ? document.inside.row.payload.title : t.kinds[document.payload.kind]}
+                  chosen={picked.includes(document.id)}
+                  onChoose={() => setPicked((now) => (now.includes(document.id) ? now.filter((id) => id !== document.id) : [...now, document.id]))}
+                />
+              ))}
+            </div>
           </div>
         )}
       </div>

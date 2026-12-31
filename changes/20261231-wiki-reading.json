@@ -1,0 +1,5 @@
+{
+  "parts": { "codex": "minor", "world": "patch", "quests": "patch", "design-system": "patch" },
+  "summary": "Read the wiki beside its list, filter it on a page of its own on phones, and see hidden passages as a stroke of ink",
+  "note": "20261231-easier-reading"
+}

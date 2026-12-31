@@ -1,22 +1,22 @@
 /**
- * XP bar on the character page (step L6, plan section 4.2): progress from
- * the threshold of the sheet's level to the next one. Full and glowing once
+ * XP bar on the character page (step L6, plan section 4.2): the total on its
+ * way to the next level, so stroke and numbers count the same. Says so once
  * the character has reached the next level, matching the Level up button.
  *
  * In a campaign the total comes from the DM's ledger (read-only for players,
  * DM roles set it here); outside one the player keeps it in the play state.
  * A click on an editable bar opens a small number field.
  */
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import Button from '../base/Button';
 import NumberField from '../base/NumberField';
-import ProgressBar from '../base/ProgressBar';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Locale } from '../../i18n';
 import { MAX_LEVEL } from '../../lib/rules/srd521/validate';
 import { levelForXp, xpForLevel } from '../../lib/rules/srd521/advancement';
 import { PLAY_XP_MAX } from '../../lib/play/state';
 import { formatMessage } from '../../lib/ui/format';
+import '../../styles/play.css';
 
 interface XpBarProps {
   xp: number;
@@ -58,19 +58,18 @@ export default function XpBar({ xp, level, onChange, labels, lang }: XpBarProps)
   }
 
   const atMax = level >= MAX_LEVEL;
-  const floor = xpForLevel(level);
   const next = atMax ? null : xpForLevel(level + 1);
   const reached = Math.max(level, levelForXp(xp));
+  const amount = next === null ? formatMessage(labels.total, { xp: number(xp) }) : formatMessage(labels.progress, { xp: number(xp), next: number(next) });
+  const share = next === null ? 100 : Math.min(100, Math.round((xp / next) * 1000) / 10);
   const bar = (
-    <ProgressBar
-      label={labels.label}
-      value={next === null ? 1 : Math.max(0, xp - floor)}
-      max={next === null ? 1 : next - floor}
-      caption={next === null ? formatMessage(labels.total, { xp: number(xp) }) : formatMessage(labels.progress, { xp: number(xp), next: number(next) })}
-      aside={formatMessage(reached > level ? labels.reached : labels.next, { level: atMax ? MAX_LEVEL : reached > level ? reached : level + 1 })}
-      valueText={next === null ? formatMessage(labels.total, { xp: number(xp) }) : formatMessage(labels.progress, { xp: number(xp), next: number(next) })}
-      className="w-full"
-    />
+    <span className="block w-full">
+      <span className="flex items-baseline justify-between gap-3 text-xs">
+        <span>{reached > level ? formatMessage(labels.reached, { level: reached }) : labels.short}</span>
+        <span className="font-semibold lining-nums">{amount}</span>
+      </span>
+      <span className="realm-xp-stroke" role="progressbar" aria-label={labels.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share)} aria-valuetext={amount} style={{ '--xp': `${share}%` } as CSSProperties} />
+    </span>
   );
   if (!onChange) return bar;
   return (

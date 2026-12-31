@@ -16,8 +16,8 @@ const runs = Number(process.argv.find((arg) => arg.startsWith('--runs='))?.slice
 const { large } = readState();
 const app = await openApp();
 const runtime = installRuntime(app.version);
-const [identityLib, memory, keysLib] = await Promise.all(['src/lib/crypto/identity.ts', 'src/lib/crypto/memoryStore.ts', 'src/lib/campaign/keys.ts'].map(app.load));
-const { act } = createMembers({ runtime, identityLib, memory, keysLib, password: need('PERF_PASSWORD'), vault: need('PERF_VAULT') });
+const [identityLib, vaultLib, memory, keysLib] = await Promise.all(['src/lib/crypto/identity.ts', 'src/lib/crypto/vaultActions.ts', 'src/lib/crypto/memoryStore.ts', 'src/lib/campaign/keys.ts'].map(app.load));
+const { act } = createMembers({ runtime, identityLib, vaultLib, memory, keysLib, password: need('PERF_PASSWORD'), vault: need('PERF_VAULT') });
 
 const statistics = () => {
   const rows = sql(`select json_build_object('id', queryid::text, 'calls', calls, 'ms', total_exec_time, 'rows', rows, 'blocks', shared_blks_hit + shared_blks_read, 'query', left(regexp_replace(query, '\\s+', ' ', 'g'), 400)) from pg_stat_statements where dbid = (select oid from pg_database where datname = 'postgres') and query not like '%pg_stat_statements%'`);

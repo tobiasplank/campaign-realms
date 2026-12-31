@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "minor", "character-sheet": "patch", "documents": "patch", "design-system": "patch" },
+  "summary": "Trades and gifts show pictures of everyone and everything, a container can go along with its contents, and what was traded flies to its new owner."
+}

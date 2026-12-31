@@ -27,6 +27,14 @@ export function coinName(currency: Currency, coin: Coin, t: Labels): string {
   return standard ? t.coins[standard].name : t.unnamedCoin;
 }
 
+const METALS = { cp: 'copper', sp: 'silver', ep: 'electrum', gp: 'gold', pp: 'platinum' } as const satisfies Record<StandardCoin, keyof Labels['tones']>;
+
+/** The word below a number of coins: "68, Gold"; own coins keep the name the DM gave them */
+export function coinMetal(currency: Currency, coin: Coin, t: Labels): string {
+  const standard = coin.name ? null : standardCoin(currency, coin);
+  return standard ? t.tones[METALS[standard]] : coinName(currency, coin, t);
+}
+
 export function coinAbbr(currency: Currency, coin: Coin, t: Labels): string {
   if (coin.abbr) return coin.abbr;
   const standard = standardCoin(currency, coin);
@@ -34,7 +42,7 @@ export function coinAbbr(currency: Currency, coin: Coin, t: Labels): string {
 }
 
 export const currencyName = (currency: Currency, t: Labels): string =>
-  currency.name ?? (currency.id === STANDARD_CURRENCY ? t.standardName : t.unnamedCurrency);
+  currency.name || (currency.id === STANDARD_CURRENCY ? t.standardName : t.unnamedCurrency);
 
 export const smallestCoin = (currency: Currency): Coin | undefined => activeCoins(currency).find((coin) => coin.value === 1) ?? currency.coins.find((coin) => coin.value === 1);
 

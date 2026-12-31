@@ -13,20 +13,24 @@ import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
 import Icon from '../base/Icon';
 import { later } from '../base/Later';
-import { reportOutcome } from '../../lib/encounters/card';
+import { reportOutcome, reportSides } from '../../lib/encounters/card';
 import { deleteEncounter, loadBookings, type PastFight } from '../../lib/encounters/pastFights';
 import { showToast } from '../../lib/ui/toast';
 import { formatMessage } from '../../lib/ui/format';
+import { otherHits } from '../../lib/ui/otherHits';
 import { NOBODY, readerAmong } from '../../lib/encounters/reader';
 import { logCount } from '../../lib/encounters/fightLog';
 import { reportState } from '../../lib/encounters/reportState';
 import FightLog from './FightLog';
 import EncounterSummary from './EncounterSummary';
-import { RewardTag, STATUS_ICONS } from './FightCard';
+import OtherHits from '../base/OtherHits';
+import SearchField from '../base/SearchField';
+import FightRow, { FIGHT_LIST } from './FightRow';
 import { pastTitle, useFightManager, type FightManagerInput } from './useFightManager';
 import type { FightHistory as History } from './useFightReports';
 import '../../i18n/parts/base';
 import '../../i18n/parts/encounters';
+import '../../styles/fight.css';
 
 /** Of the end screen it shows */
 export { styles } from './EncounterSummary';
@@ -36,11 +40,17 @@ const DeleteFightsDialog = later(() => import('./DeleteFightsDialog'));
 
 const FIGHT_PARAM = 'fight';
 
+const KINDS = ['all', 'victory', 'defeat', 'pursuit'] as const;
+type Kind = (typeof KINDS)[number];
+/** So many fights are seen at a glance */
+const FILTER_FROM = 6;
+
 interface FightHistoryProps extends FightManagerInput {
   history: History | null;
   failed: boolean;
   /** The reader's own characters, by id; none for DM roles, who read names */
   own: ReadonlySet<string>;
+  xpUsed: boolean;
 }
 
 function fightFromUrl(): string | null {
@@ -49,7 +59,7 @@ function fightFromUrl(): string | null {
   return value && /^[0-9a-f-]{36}$/.test(value) ? value : null;
 }
 
-export default function FightHistory({ history, failed, own, ...manager }: FightHistoryProps) {
+export default function FightHistory({ history, failed, own, xpUsed, ...manager }: FightHistoryProps) {
   const { dictionary, lang, portraits } = manager;
   const t = dictionary.encounters.history;
   const m = dictionary.encounters.manage;
@@ -59,6 +69,8 @@ export default function FightHistory({ history, failed, own, ...manager }: Fight
   // DM roles choose several fights to delete; null outside of that
   const [selected, setSelected] = useState<ReadonlySet<string> | null>(null);
   const [asking, setAsking] = useState(false);
+  const [query, setQuery] = useState('');
+  const [kind, setKind] = useState<Kind>('all');
   const [busy, setBusy] = useState(false);
   // Who is missing in the chosen fights, by the names of their reports
   const [missingNames, setMissingNames] = useState<ReadonlyMap<string, string[]>>(new Map());
@@ -90,35 +102,41 @@ export default function FightHistory({ history, failed, own, ...manager }: Fight
     const stored = history.reports.get(fight.id);
     const reward = rewardOf(fight, stored, history.loot.get(fight.id));
     const you = state ? readerAmong(state.combatants, (id) => own.has(id)) : NOBODY;
+    const ways = items(fight, stored, history.unconfirmed.has(fight.id));
     return (
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <button type="button" className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline" onClick={() => setOpen(null)}>
-            <Icon name="arrow-left" />
-            {t.back}
-          </button>
-          <ActionMenu label={formatMessage(dictionary.encounters.pause.menu, { title: pastTitle(dictionary, stored) })} items={items(fight, stored, history.unconfirmed.has(fight.id))} />
-        </div>
+      <div className="realm-past-fight">
+        <Button size="sm" icon="arrow-left" className="justify-self-start realm-on-picture" onClick={() => setOpen(null)}>
+          {t.back}
+        </Button>
         {state ? (
           <>
-            <EncounterSummary dictionary={dictionary} lang={lang} state={state} endedAt={fight.endedAt} portraits={portraits} onClose={() => setOpen(null)} note={report?.note} changed={report?.edited !== undefined} you={you} past
+            <EncounterSummary dictionary={dictionary} lang={lang} state={state} endedAt={fight.endedAt} portraits={portraits} onClose={() => setOpen(null)} note={report?.note} changed={report?.edited !== undefined} you={you} xpUsed={xpUsed} past
               {...(reward ? { onDistribute: () => distribute(fight, stored), onSkip: () => skip(fight), busy: working !== null } : {})}
               distributedAt={reward?.state === 'given' ? reward.at : null}
               skippedAt={reward?.state === 'skipped' ? reward.at : null}
             />
-            <section className="space-y-2 rounded-xl border border-line-subtle realm-surface p-4" aria-labelledby="fight-log">
-              <h2 id="fight-log" className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">
-                {formatMessage(dictionary.encounters.attack.logCount, { count: logCount(state) })}
+            <section className="space-y-3" aria-labelledby="fight-log">
+              <h2 id="fight-log" className="realm-fight-heading realm-fight-heading--action">
+                {dictionary.encounters.run.head.happened}
               </h2>
               {logCount(state) > 0 ? (
-                <FightLog dictionary={dictionary} lang={lang} state={state} isDm={false} busy={false} portraits={portraits} you={you} onResolve={() => undefined} />
+                <FightLog dictionary={dictionary} lang={lang} state={state} isDm={false} busy={false} you={you} onResolve={() => undefined} />
               ) : (
-                <p className="text-xs text-fg-muted">{dictionary.encounters.stage.noActions}</p>
+                <p className="text-sm text-fg-secondary">{dictionary.encounters.stage.noActions}</p>
               )}
             </section>
           </>
         ) : (
-          <p className="text-sm text-fg-muted">{t.noReport}</p>
+          <p className="text-sm text-fg-secondary">{t.noReport}</p>
+        )}
+        {ways.length > 0 && (
+          <div className="realm-past-fight__ways">
+            {ways.map((way) => (
+              <Button key={way.id} variant={way.tone === 'danger' ? 'danger' : 'secondary'} icon={way.icon} onClick={way.onSelect}>
+                {way.label}
+              </Button>
+            ))}
+          </div>
         )}
         {dialogs}
       </div>
@@ -164,22 +182,58 @@ export default function FightHistory({ history, failed, own, ...manager }: Fight
     manager.onChanged();
   };
 
+  const needle = query.trim().toLocaleLowerCase();
+  const passes = (item: PastFight, wanted: Kind): boolean => {
+    const report = history.reports.get(item.id)?.report;
+    if (wanted !== 'all' && (!report || reportOutcome(report) !== wanted)) return false;
+    return needle === '' || `${pastTitle(dictionary, history.reports.get(item.id))} ${report?.place ?? ''}`.toLocaleLowerCase().includes(needle);
+  };
+  // What was chosen to be deleted stays in sight
+  const listed = history.fights.filter((item) => selected?.has(item.id) || passes(item, kind));
+  const elsewhere = otherHits(query, KINDS.map((value) => ({ value, label: t.kinds[value] })), kind, (wanted) => history.fights.filter((item) => passes(item, wanted)));
+  const others = elsewhere && (
+    <OtherHits
+      dictionary={dictionary}
+      query={query}
+      chosen={t.kinds[kind]}
+      hits={elsewhere}
+      onShow={() => setKind(elsewhere.value)}
+      onReset={() => {
+        setQuery('');
+        setKind('all');
+      }}
+      stage
+    />
+  );
+
   return (
     <div className="space-y-4">
+      {history.fights.length > FILTER_FROM && (
+        <div className="space-y-2">
+          <SearchField label={t.search} hideLabel value={query} onChange={setQuery} placeholder={t.search} clearLabel={dictionary.ui.clearSearch} className="max-w-md" />
+          <div className="flex flex-wrap gap-x-2" role="group" aria-label={t.kinds.label}>
+            {KINDS.map((entry) => (
+              <button key={entry} type="button" className="realm-chip" aria-pressed={kind === entry} onClick={() => setKind(entry)}>
+                {t.kinds[entry]}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {manager.isDm && history.fights.length > 1 && !selected && (
         <div className="flex justify-end">
-          <Button size="sm" variant="secondary" icon="list-checks" onClick={() => setSelected(new Set())}>
+          <Button size="sm" icon="list-checks" onClick={() => setSelected(new Set())}>
             {m.select}
           </Button>
         </div>
       )}
       {selected && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line-accent bg-surface px-4 py-2">
-          <strong className="text-sm text-fg" aria-live="polite">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <strong className="text-sm" aria-live="polite">
             {formatMessage(m.selected, { count: selected.size })}
           </strong>
           <span className="flex flex-wrap gap-2">
-            <Button size="sm" variant="ghost" onClick={() => setSelected(null)}>
+            <Button size="sm" onClick={() => setSelected(null)}>
               {m.done}
             </Button>
             <Button size="sm" variant="danger" icon="trash" disabled={deletable.length === 0} onClick={() => setAsking(true)}>
@@ -192,53 +246,49 @@ export default function FightHistory({ history, failed, own, ...manager }: Fight
         <EmptyArt size="stage" art="empty-encounters" title={t.emptyPage.title}>
           {t.emptyPage.text}
         </EmptyArt>
+      ) : listed.length === 0 ? (
+        (others ?? <p className="text-sm text-fg-secondary">{t.noMatches}</p>)
       ) : (
-        <ul className="space-y-2" aria-label={t.title}>
-          {history.fights.map((item) => {
+        <ul className={FIGHT_LIST} aria-label={t.title}>
+          {listed.map((item) => {
             const stored = history.reports.get(item.id);
             const report = stored?.report;
             const title = pastTitle(dictionary, stored);
             const outcome = report ? reportOutcome(report) : null;
             const reward = rewardOf(item, stored, history.loot.get(item.id));
             const reason = selected?.has(item.id) ? reasonOf(item) : null;
-            const facts = [
-              ...(report && outcome ? [card.status[outcome], formatMessage(report.rounds === 1 ? card.rounds.one : card.rounds.many, { count: report.rounds })] : []),
-              date.format(new Date(item.endedAt)),
-              ...(report?.edited ? [card.changed] : []),
-              ...(reward?.state === 'given' || reward?.state === 'skipped' ? [formatMessage(r[reward.state], { time: day.format(new Date(reward.at)) })] : []),
-            ];
-            const text = (
-              <>
-                <Icon name={outcome ? STATUS_ICONS[outcome] : 'flag'} className="shrink-0 text-accent" />
-                <span className="min-w-0 flex-1">
-                  <span className="block break-words text-sm font-semibold text-fg">{title}</span>
-                  <span className="block text-xs text-fg-secondary">{facts.join(' · ')}</span>
-                  {reason ? <span className="block text-xs text-warning">{reason}</span> : manager.isDm && history.unconfirmed.has(item.id) && <span className="block text-xs text-fg-muted">{m.waitingMark}</span>}
-                  {reward?.state === 'open' && <span className="mt-1 block"><RewardTag dictionary={dictionary} /></span>}
-                </span>
-              </>
-            );
+            const choosing = selected !== null;
+            const on = selected?.has(item.id) ?? false;
             return (
-              <li key={item.id} className="flex items-center gap-2 rounded-lg border border-line-subtle bg-surface pr-2 hover:bg-surface-hover">
-                {selected ? (
-                  <>
-                    <Checkbox className="pl-4" checked={selected.has(item.id)} hideLabel label={formatMessage(m.selectNamed, { title })} onChange={(on) => toggle(item, on)} />
-                    <span className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-1">{text}</span>
-                  </>
-                ) : (
-                  <>
-                    <button type="button" className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left" onClick={() => setOpen(item.id)}>
-                      {text}
-                      <Icon name="chevron-right" className="shrink-0 text-fg-muted" />
-                    </button>
-                    <ActionMenu label={formatMessage(dictionary.encounters.pause.menu, { title })} items={items(item, stored, history.unconfirmed.has(item.id), reward)} />
-                  </>
-                )}
-              </li>
+              <FightRow
+                key={item.id}
+                dictionary={dictionary}
+                status={outcome}
+                title={title}
+                facts={report ? [formatMessage(report.rounds === 1 ? card.rounds.one : card.rounds.many, { count: report.rounds })] : []}
+                meta={[
+                  date.format(new Date(item.endedAt)),
+                  ...(report?.edited ? [card.changed] : []),
+                  ...(reward?.state === 'open' ? [r.open] : reward?.state === 'given' || reward?.state === 'skipped' ? [formatMessage(r[reward.state], { time: day.format(new Date(reward.at)) })] : []),
+                  ...(reason ? [<span key="reason" className="text-warning">{reason}</span>] : manager.isDm && history.unconfirmed.has(item.id) ? [m.waitingMark] : []),
+                ]}
+                image={report ? (reportSides(report).lead?.image ?? null) : null}
+                party={report && reportSides(report).party}
+                portraits={portraits}
+                {...(choosing ? {} : { onOpen: () => setOpen(item.id), opens: 'page' as const })}
+                actions={
+                  choosing ? (
+                    <Checkbox checked={on} hideLabel label={formatMessage(m.selectNamed, { title })} onChange={(next) => toggle(item, next)} />
+                  ) : (
+                    manager.isDm && <ActionMenu label={formatMessage(dictionary.encounters.pause.menu, { title })} items={items(item, stored, history.unconfirmed.has(item.id), reward)} />
+                  )
+                }
+              />
             );
           })}
         </ul>
       )}
+      {listed.length > 0 && others}
       {asking && (
         <DeleteFightsDialog
           dictionary={dictionary}

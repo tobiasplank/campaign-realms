@@ -3,7 +3,7 @@ import { concealOpponents } from '../conceal';
 import { parseEventBody, type DmEvent, type EncounterEvent, type JoinedCombatant, type PublicEvent } from '../events';
 import { logActions } from '../fightLog';
 import { launchFactions, withoutSides } from '../factionLaunch';
-import { factionMarkText, factionNews, opposes, relateEvent, relationBetween, revealFaction } from '../factionState';
+import { factionMarkText, factionNews, mayBeFoe, opposes, relateEvent, relationBetween, revealFaction } from '../factionState';
 import { adopt, aligned, becomesOurs, factionOf, freeTone, heirOf, relate, sideFactions, type FactionSource } from '../factionDraft';
 import { FACTIONS_MAX, parseFactions, parsePreparedFactions, parseRelations, relationOf, withRelation, type Faction, type PreparedFaction } from '../factions';
 import { lobbySections } from '../lobby';
@@ -223,6 +223,15 @@ describe('factions in a fight', () => {
     expect(state.combatants.map((item) => item.camp).sort()).toEqual(['foe', 'foe', 'friend', 'neutral']);
     expect(opposes(state, get(state, 'bram'), get(state, 'n'))).toBe(true);
     expect(relationBetween(state, get(state, 'bram'), get(state, 'w1'))).toBe('hostile');
+  });
+
+  it('offers whoever players cannot place yet beside the opponents', () => {
+    const state = deriveState(opening(), authority);
+    const bram = get(state, 'bram');
+    const unknown = { ...get(state, 'w1'), pid: 'x', faction: null, hidden: true, side: 'neutral' as const, camp: 'neutral' as const };
+    expect(opposes(state, bram, unknown)).toBe(false);
+    expect(mayBeFoe(state, bram, unknown)).toBe(true);
+    expect(mayBeFoe(state, unknown, unknown)).toBe(false);
   });
 });
 

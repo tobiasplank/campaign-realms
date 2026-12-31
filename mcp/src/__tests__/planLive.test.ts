@@ -143,7 +143,9 @@ describe('live writes into planning entries (D7)', () => {
       return 4;
     };
     expect(await appendWhileLive({ campaignId: CAMPAIGN, entryId: ENTRY, dm: DM, revision: 3, stored: initial, blocks, store: storeWhileJoining, timing: FAST })).toBe('alone');
-    expect(relayed.sent.map((packet) => packet.type)).toEqual(['hello', 'awareness', 'sync', 'awareness', 'bye']);
+    // The browser's hello is answered with the text and with who is there; sealed at the same time, either may leave first
+    const types = relayed.sent.map((packet) => packet.type);
+    expect([types.slice(0, 2), types.slice(2, 4).sort(), types.slice(4)]).toEqual([['hello', 'awareness'], ['awareness', 'sync'], ['bye']]);
     await browser!.take();
     const text = browser!.doc.getXmlFragment('default').toString();
     expect(text.indexOf('Start text.')).toBeGreaterThan(-1);

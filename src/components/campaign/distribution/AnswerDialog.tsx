@@ -8,10 +8,10 @@
 import { useMemo, useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
+import ChoiceRows from '../../base/ChoiceRows';
+import ConfirmButton from '../../base/ConfirmButton';
 import Dialog from '../../base/Dialog';
-import Icon from '../../base/Icon';
 import NumberStepper from '../../base/NumberStepper';
-import SegmentedControl from '../../base/SegmentedControl';
 import TextField from '../../base/TextField';
 import Toggle from '../../base/Toggle';
 import { formatPurse } from '../currency/labels';
@@ -99,36 +99,36 @@ export default function AnswerDialog({ request, ledger, holder, labelOf, working
               {formatMessage(t.opens, { item: labelOf({ ref: entry.ref, quantity }) })}
             </Alert>
           )}
-          <Button variant="ghost" icon="close" tone="danger-hover" disabled={working} onClick={() => void onAnswer(null, {}, sentence)}>
+          <ConfirmButton variant="danger" size="md" confirmLabel={t.declineSure} disabled={working} onConfirm={() => onAnswer(null, {}, sentence)}>
             {t.decline}
-          </Button>
-          <Button variant="primary" icon="check" busy={busy} disabled={!given || working} onClick={() => given && void onAnswer(given, paid && payment ? payment : {}, sentence)}>
+          </ConfirmButton>
+          <Button variant="primary" busy={busy} disabled={!given || working} onClick={() => given && void onAnswer(given, paid && payment ? payment : {}, sentence)}>
             {t.give}
           </Button>
         </>
       }
     >
       <div className="space-y-5">
-        {request.message && <blockquote className="whitespace-pre-wrap break-words border-l-2 border-line-gold pl-3 text-sm text-fg-secondary">{request.message}</blockquote>}
-        {from && (
-          <p className="flex items-start gap-2 text-sm text-fg-secondary">
-            <Icon name="swap" className="mt-0.5 shrink-0 text-accent" />
-            {formatMessage(t.replaces, { item: labelOf(from) })}
-          </p>
+        {(request.message || from) && (
+          <div className="space-y-1 text-sm text-fg-secondary">
+            {request.message && <p className="whitespace-pre-wrap break-words">{formatMessage(dictionary.distributionHistory.reason, { text: request.message })}</p>}
+            {from && <p>{formatMessage(t.replaces, { item: labelOf(from) })}</p>}
+          </div>
         )}
-        {modes.length > 1 && <SegmentedControl<Mode> label={t.how} value={mode} onChange={setMode} options={modes.map((value) => ({ value, label: t.modes[value] }))} />}
+        {modes.length > 1 && <ChoiceRows<Mode> label={t.how} value={mode} onChange={setMode} options={modes.map((value) => ({ value, label: t.modes[value], detail: formatMessage(t.modeDetails[value], { holder }) }))} />}
         {mode === 'other' && <ItemChoice ledger={ledger} candidates={candidates} suggestions={suggestions} picked={picked} onPick={setPicked} secretText={dictionary.textBoard.secretUntil} dictionary={dictionary} lang={lang} />}
         {(mode !== 'other' || entry) && (
-          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line-subtle bg-surface-sunken p-3">
+          <div className="realm-surface flex flex-wrap items-center gap-3.5 p-3">
             <ItemSymbol image={entryImage(entry)} icon={entry ? KIND_ICONS[cardKind(entry.ref, entry.data)] : KIND_ICONS.text} className="realm-text-item-icon" />
-            <span className="min-w-0 grow break-words text-sm font-semibold text-fg">{given && labelOf(given)}</span>
+            <span className="realm-picture-rows__name min-w-32 flex-1">{given && labelOf(given)}</span>
             <NumberStepper label={t.quantity} decreaseLabel={t.less} increaseLabel={t.more} value={quantity} min={1} max={INVENTORY_LIMITS.quantity} onChange={setQuantity} typeable />
           </div>
         )}
-        {mode === 'text' && <p className="text-2xs text-fg-muted">{formatMessage(t.textHint, { holder })}</p>}
         {entry &&
           (copper > 0 ? (
-            <Toggle checked={paid && payment !== null} disabled={payment === null} onChange={setPaid} label={formatMessage(payment ? t.pays : t.cantPay, amounts)} />
+            <div className="realm-surface px-4 py-3">
+              <Toggle checked={paid && payment !== null} disabled={payment === null} onChange={setPaid} label={formatMessage(payment ? t.pays : t.cantPay, amounts)} description={formatMessage(payment ? t.has : t.hasFree, amounts)} />
+            </div>
           ) : (
             <p className="text-2xs text-fg-muted">{t.noPrice}</p>
           ))}

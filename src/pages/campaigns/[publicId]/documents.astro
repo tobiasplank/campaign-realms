@@ -6,7 +6,7 @@
  * the documents module is on.
  */
 import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
-import MaterialsHeader from '../../../components/campaign/workspace/MaterialsHeader.astro';
+import ModuleHeader from '../../../components/campaign/workspace/ModuleHeader.astro';
 import DocumentsApp from '../../../components/documents/DocumentsApp';
 import { memberPage } from '../../../lib/campaignContent/pages';
 import { campaignPath } from '../../../lib/campaign/invites';
@@ -32,7 +32,10 @@ const loaded = await partRead(() => loadCampaignPlayers(page.supabase, campaign.
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('documents.pageTitle')} current="documents" width="wide">
   <div class="space-y-6">
-    <MaterialsHeader tab="documents" publicId={publicId} modules={modules} isDm={isDm} />
+    <ModuleHeader area="documents" title={t('campaignWorkspace.menu.areas.documents')}>
+      <p class="min-h-6 text-fg" data-head-line />
+      <div slot="actions" class="realm-docs-head" data-head-actions />
+    </ModuleHeader>
     {!loaded && <Unread players title={t('unread.players')} />}
     <DocumentsApp
       client:only="react"

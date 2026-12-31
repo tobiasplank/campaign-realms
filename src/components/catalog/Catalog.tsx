@@ -6,21 +6,21 @@
  * The stored index is shown first; the sync then decrypts only rows that
  * changed and stores the index again when anything differs.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { withSrdNames } from '../base/withRules';
 import { later } from '../base/Later';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
+import EmptyArt from '../base/EmptyArt';
 import Icon from '../base/Icon';
+import { LoadingNote, PlaceholderRows } from '../base/Placeholder';
 import SegmentedControl from '../base/SegmentedControl';
-import SelectField from '../base/SelectField';
-import Tag from '../base/Tag';
+import OtherHits from '../base/OtherHits';
 import SearchField from '../base/SearchField';
-import Toggle from '../base/Toggle';
 import IdentityGate from '../identity/IdentityGate';
-import { searchable } from '../content/workspace';
-import DetailDrawer from '../base/DetailDrawer';
-import CollectionManager from './CollectionManager';
+import { usePageView } from '../navigation/usePageView';
+import CatalogPicture, { useCatalogPictures } from './CatalogPicture';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
 import '../../i18n/parts/content';
@@ -28,19 +28,35 @@ import '../../i18n/parts/identity';
 import '../../i18n/parts/library';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
+import { otherHits, unfilteredHits } from '../../lib/ui/otherHits';
+import { compareLabels } from '../../lib/ui/collate';
+import { dismissToast, showLastingToast } from '../../lib/ui/toast';
+import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import { localize } from '../../lib/srd/content';
 import type { Identity } from '../../lib/crypto/identity';
-import { LIBRARY_KINDS, type SrdIndexEntry } from '../../lib/campaignContent/resolve';
-import { groupCatalog, type CatalogGroup, type CatalogIndex, type CatalogKind } from '../../lib/catalog/model';
+import type { SrdIndexEntry } from '../../lib/campaignContent/resolve';
+import { groupCatalog, type CatalogGroup, type CatalogIndex } from '../../lib/catalog/model';
+import { ContentRequestError } from '../../lib/campaignContent/client';
 import { loadStoredIndex, saveIndex, syncCatalog, type CampaignSource, type CatalogCampaign } from '../../lib/catalog/sync';
+import { activeFilters, CATALOG_TABS, filterGroups, kindsOn, NO_FILTERS, onTab, tabOf, type CatalogTab } from '../../lib/catalog/view';
+import '../../styles/catalog.css';
 
 // Loaded when they are shown (fix plan S8)
 const CatalogDetail = later(() => import('./CatalogDetail'), { spinner: true });
+const CatalogFilter = later(() => import('./CatalogFilter'));
+const CollectionManager = later(() => import('./CollectionManager'));
 
 const PAGE_SIZE = 50;
-const CATALOG_KINDS: readonly CatalogKind[] = [...LIBRARY_KINDS, 'note'];
+/** The message that collections were not saved */
+const SAVE_TOPIC = 'catalog-save';
+/** From here on the open entry stands beside the list */
+const BESIDE = '(min-width: 64rem)';
 
-type SourceFilter = 'all' | 'srd' | 'own';
+const listen = (onChange: () => void) => {
+  const query = window.matchMedia(BESIDE);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+};
 
 interface CatalogProps {
   lang: Locale;
@@ -51,48 +67,64 @@ interface CatalogProps {
 
 type Status = 'loading' | 'failed' | 'syncing' | 'ready';
 
-export const kindLabel = (kind: CatalogKind, dictionary: TranslationDictionary) =>
-  kind === 'note' ? dictionary.catalog.noteTag : dictionary.contentManager.kindTags[kind];
-
 /** Display name of a group: its first version's name, else the SRD name */
-export const groupName = (group: CatalogGroup, locale: string) => localize(group.members[0]?.name ?? group.srd?.name ?? {}, locale);
+const groupName = (group: CatalogGroup, locale: string) => localize(group.members[0]?.name ?? group.srd?.name ?? {}, locale);
+
+/** "Spell, SRD variant, 2 campaigns" */
+function groupFacts(group: CatalogGroup, dictionary: TranslationDictionary): string {
+  const t = dictionary.catalog;
+  const count = new Set(group.members.map((member) => member.campaignId)).size;
+  const readonly = group.members.every((member) => member.readonly);
+  return [
+    group.kind === 'note' ? t.noteTag : dictionary.contentManager.kindTags[group.kind],
+    group.srd ? t.srdTag : !readonly && t.ownTag,
+    formatMessage(count === 1 ? t.campaignsTag.one : t.campaignsTag.several, { count }),
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
 
 function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'userId'> & { identity: Identity }) {
   const dictionary = getTranslations(lang);
   const t = dictionary.catalog;
+  useCatalogPictures();
+  const beside = useSyncExternalStore(listen, () => window.matchMedia(BESIDE).matches);
   const [status, setStatus] = useState<Status>('loading');
+  const waiting = useDelayedFlag(status === 'loading');
+  const checking = useDelayedFlag(status === 'syncing');
   const [index, setIndex] = useState<CatalogIndex | null>(null);
   const [sources, setSources] = useState<Map<string, CampaignSource>>(new Map());
-  const [saveFailed, setSaveFailed] = useState(false);
   const indexRef = useRef<CatalogIndex | null>(null);
   const revisionRef = useRef(0);
   // Saves run one after another, so each one builds on the previous revision
   const saving = useRef<Promise<void>>(Promise.resolve());
 
   const [query, setQuery] = useState('');
-  const [kind, setKind] = useState<CatalogKind | null>(null);
-  const [campaign, setCampaign] = useState('all');
-  const [source, setSource] = useState<SourceFilter>('all');
-  const [language, setLanguage] = useState('all');
-  const [collection, setCollection] = useState('all');
-  const [differsOnly, setDiffersOnly] = useState(false);
+  const [tab, setTab] = useState<CatalogTab>('all');
+  const [filters, setFilters] = useState(NO_FILTERS);
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [open, setOpen] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<'filter' | 'collections' | null>(null);
+  /** The row an entry was opened from gets the focus back */
+  const focusBack = useRef<string | null>(null);
 
+  const saveFailedText = t.indexSaveFailed;
+  const retryText = t.retry;
   const persist = useCallback(
-    (value: CatalogIndex) => {
+    function store(value: CatalogIndex) {
       saving.current = saving.current.then(async () => {
         try {
           const stored = await saveIndex(value, identity, revisionRef.current);
           revisionRef.current = stored.revision;
-          setSaveFailed(false);
+          dismissToast(SAVE_TOPIC);
         } catch (err) {
           console.error('[catalog] Saving the index failed:', err);
-          setSaveFailed(true);
+          // Stays in view wherever collections change: down in an entry, in the list or in the window of the collections
+          showLastingToast((err instanceof ContentRequestError && err.message) || saveFailedText, { label: retryText, run: () => store(indexRef.current ?? value) }, 'danger', SAVE_TOPIC);
         }
       });
     },
-    [identity],
+    [identity, saveFailedText, retryText],
   );
 
   /** Brings the shown index up to date; the list stays visible meanwhile */
@@ -153,175 +185,228 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
     if (!index) return [];
     return groupCatalog(srd, index.entries)
       .filter((group) => group.members.length > 0)
-      .sort((a, b) => groupName(a, lang).localeCompare(groupName(b, lang), lang));
+      .sort((a, b) => compareLabels(groupName(a, lang), groupName(b, lang), lang));
   }, [srd, index, lang]);
 
   const languages = useMemo(() => [...new Set(groups.flatMap((group) => group.members.flatMap((member) => Object.keys(member.name).filter((key) => member.name[key]))))].sort(), [groups]);
 
-  const filtered = useMemo(() => {
-    const needle = searchable(query.trim());
-    const chosen = index?.collections.find((candidate) => candidate.id === collection);
-    return groups.filter((group) => {
-      if (kind && group.kind !== kind) return false;
-      if (campaign !== 'all' && !group.members.some((member) => member.campaignId === campaign)) return false;
-      if (source === 'srd' && !group.srd) return false;
-      if (source === 'own' && group.srd) return false;
-      if (language !== 'all' && !group.members.some((member) => Boolean(member.name[language]))) return false;
-      if (differsOnly && !group.differs) return false;
-      if (chosen && !chosen.lineages.includes(group.lineageId)) return false;
-      if (!needle) return true;
-      const names = [...group.members.flatMap((member) => Object.values(member.name)), ...(group.srd ? Object.values(group.srd.name) : [])];
-      return names.some((name) => searchable(name).includes(needle));
-    });
-  }, [groups, index, query, kind, campaign, source, language, differsOnly, collection]);
+  const filtered = useMemo(() => filterGroups(groups, tab, query, filters, index?.collections ?? []), [groups, tab, query, filters, index]);
+
+  // The first entry stands open beside the list, so the room there says something
+  const openGroup = filtered.find((group) => group.lineageId === open) ?? (beside ? filtered[0] : undefined);
+  const leavePage = usePageView(openGroup && !beside ? { title: groupName(openGroup, lang), intro: groupFacts(openGroup, dictionary) } : null, () => {
+    focusBack.current = open;
+    setOpen(null);
+  });
 
   if (status === 'loading') {
     return (
-      <p className="flex items-center justify-center gap-2 py-16 text-sm text-fg-muted">
-        <Icon name="loader" className="animate-spin text-accent" />
-        {t.loading}
-      </p>
+      <div className="space-y-4">
+        {waiting && <LoadingNote>{t.loading}</LoadingNote>}
+        <PlaceholderRows count={6} className="h-20" />
+      </div>
     );
   }
   if (status === 'failed' || !index) {
     return (
-      <div className="space-y-3">
-        <Alert tone="danger">{t.loadFailed}</Alert>
-        <Button variant="secondary" size="sm" icon="rotate-ccw" onClick={() => void load()}>
-          {t.retry}
-        </Button>
-      </div>
+      <Alert tone="danger" title={t.loadFailedTitle}>
+        {t.loadFailed}
+        {/* Below the words: beside them a phone leaves three narrow lines */}
+        <span className="mt-1 block">
+          <Button variant="ghost" className="-ml-3" onClick={() => void load()}>
+            {t.retry}
+          </Button>
+        </span>
+      </Alert>
     );
   }
 
-  const failedCampaigns = [...sources.values()].filter((value) => value.failed).length;
-  const counts = new Map<CatalogKind, number>();
-  for (const group of groups) counts.set(group.kind, (counts.get(group.kind) ?? 0) + 1);
-  const campaignTitles = new Map(campaigns.map((value) => [value.id, value.title]));
-  const resetPage = <T,>(set: (value: T) => void) => (value: T) => {
+  const failedCampaigns = [...sources.values()].filter((value) => value.failed).map((value) => value.campaign.title);
+  const names = new Map(campaigns.map((value) => [value.id, value]));
+  const fromStart = <T,>(set: (value: T) => void) => (value: T) => {
     set(value);
     setLimit(PAGE_SIZE);
   };
+  const openTab = (value: CatalogTab) => {
+    setTab(value);
+    setFilters(onTab(filters, value));
+  };
   const shown = filtered.slice(0, limit);
-  const openGroup = open ? filtered.find((group) => group.lineageId === open) : undefined;
+  const filtering = activeFilters(filters);
+  const tabs = CATALOG_TABS.filter((value) => value === 'all' || value === tab || groups.some((group) => tabOf(group.kind) === value));
+  const collections = index.collections.length;
+  // Another tab drops the exact kind, which belongs to this one
+  const listOf = (value: CatalogTab) => filterGroups(groups, value, query, value === tab ? filters : { ...filters, kind: 'all' }, index.collections);
+  const byTab = otherHits(query, tabs.map((value) => ({ value, label: t.kinds[value] })), tab, listOf);
+  const byFilter = byTab ? null : unfilteredHits(query, filtered.length, filterGroups(groups, tab, query, NO_FILTERS, index.collections).length);
+  const elsewhere = byTab ?? byFilter;
+  const resetFilter = () => fromStart(setFilters)(NO_FILTERS);
+  const others = elsewhere && (
+    <OtherHits
+      dictionary={dictionary}
+      query={query}
+      chosen={byTab ? t.kinds[tab] : null}
+      hits={elsewhere}
+      onShow={() => {
+        if (!byTab) return resetFilter();
+        fromStart(setTab)(byTab.value);
+        setFilters({ ...filters, kind: 'all' });
+      }}
+      stage
+      more={
+        byTab && !byTab.more && filtering > 0 && (
+          <Button variant="ghost" onClick={resetFilter}>
+            {t.filterReset}
+          </Button>
+        )
+      }
+    />
+  );
+  const search = <SearchField hideLabel label={t.search} value={query} onChange={fromStart(setQuery)} placeholder={t.searchPlaceholder} clearLabel={dictionary.ui.clearSearch} />;
+  // Beside the title where there is room for it
+  const tools = beside ? document.getElementById('catalog-search') : null;
+
+  const detail = openGroup && (
+    <CatalogDetail
+      key={openGroup.lineageId}
+      group={openGroup}
+      name={groupName(openGroup, lang)}
+      facts={groupFacts(openGroup, dictionary)}
+      beside={beside}
+      dictionary={dictionary}
+      locale={lang}
+      identity={identity}
+      sources={sources}
+      names={names}
+      index={index}
+      srd={srd}
+      campaigns={campaigns}
+      onChanged={refresh}
+      changeIndex={changeIndex}
+      onCollections={() => setDialog('collections')}
+    />
+  );
+  const dialogs = (
+    <>
+      {dialog === 'filter' && (
+        <CatalogFilter
+          dictionary={dictionary}
+          filters={filters}
+          onChange={fromStart(setFilters)}
+          kinds={kindsOn(groups, tab)}
+          campaigns={campaigns}
+          languages={languages.map((value) => ({ value, label: (dictionary.contentWizard.languages as Record<string, string>)[value] ?? value }))}
+          collections={index.collections}
+          count={filtered.length}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'collections' && <CollectionManager dictionary={dictionary} index={index} changeIndex={changeIndex} onClose={() => setDialog(null)} />}
+    </>
+  );
+  if (detail && !beside)
+    return (
+      <>
+        {detail}
+        {dialogs}
+      </>
+    );
 
   return (
     <div className="space-y-5">
-      {status === 'syncing' && (
-        <p className="flex items-center gap-2 text-xs text-fg-muted" role="status">
-          <Icon name="loader" className="animate-spin text-accent" />
-          {t.syncing}
-        </p>
+      {checking && <LoadingNote>{t.syncing}</LoadingNote>}
+      {failedCampaigns.length > 0 && (
+        <Alert tone="warning" title={t.campaignsFailedTitle}>
+          {formatMessage(failedCampaigns.length === 1 ? t.campaignsFailed.one : t.campaignsFailed.several, { names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(failedCampaigns.map((name) => formatMessage(t.reuse.quoted, { name }))) })}
+        </Alert>
       )}
-      {failedCampaigns > 0 && <Alert tone="warning">{formatMessage(t.campaignsFailed, { count: failedCampaigns })}</Alert>}
-      {saveFailed && <Alert tone="danger">{t.indexSaveFailed}</Alert>}
-      {campaigns.length === 0 && <Alert tone="info">{t.noCampaigns}</Alert>}
 
-      <CollectionManager dictionary={dictionary} index={index} changeIndex={changeIndex} />
-
-      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
-        <SearchField label={t.search} value={query} onChange={resetPage(setQuery)} placeholder={t.searchPlaceholder} clearLabel={dictionary.ui.clearSearch} />
-        <SegmentedControl<SourceFilter>
-          label={t.sourceFilter}
-          value={source}
-          onChange={resetPage(setSource)}
-          options={(['all', 'srd', 'own'] as const).map((value) => ({ value, label: t.sources[value] }))}
-        />
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <SelectField
-          label={t.campaignFilter}
-          value={campaign}
-          onChange={resetPage(setCampaign)}
-          options={[{ value: 'all', label: t.allCampaigns }, ...campaigns.map((value) => ({ value: value.id, label: value.title }))]}
-        />
-        <SelectField
-          label={t.languageFilter}
-          value={language}
-          onChange={resetPage(setLanguage)}
-          options={[{ value: 'all', label: t.allLanguages }, ...languages.map((value) => ({ value, label: (dictionary.contentWizard.languages as Record<string, string>)[value] ?? value }))]}
-        />
-        <SelectField
-          label={t.collectionFilter}
-          value={collection}
-          onChange={resetPage(setCollection)}
-          options={[{ value: 'all', label: t.allCollections }, ...index.collections.map((value) => ({ value: value.id, label: value.name }))]}
-        />
-      </div>
-
-      <div className="flex flex-wrap gap-2" role="group" aria-label={t.kindFilter}>
-        {[null, ...CATALOG_KINDS.filter((value) => counts.has(value))].map((value) => (
-          <Button key={value ?? 'all'} type="button" size="sm" variant={kind === value ? 'primary' : 'secondary'} aria-pressed={kind === value} onClick={() => resetPage(setKind)(value)}>
-            {value ? `${value === 'note' ? t.note : dictionary.contentManager.kinds[value]} (${counts.get(value) ?? 0})` : t.allKinds}
-          </Button>
-        ))}
-      </div>
-
-      <Toggle checked={differsOnly} onChange={resetPage(setDiffersOnly)} label={t.differsOnly} size="sm" />
-
-      <p className="text-2xs text-fg-muted" aria-live="polite">
-        {formatMessage(t.count, { shown: shown.length, total: filtered.length })}
-      </p>
-
-      {filtered.length === 0 ? (
-        <p className="rounded-xl border border-line-subtle realm-surface px-4 py-6 text-center text-sm text-fg-muted">{groups.length === 0 ? t.empty : t.noMatches}</p>
+      {groups.length === 0 ? (
+        <EmptyArt size="stage" art="empty-wiki" title={campaigns.length === 0 ? t.noCampaignsTitle : t.emptyTitle}>
+          {campaigns.length === 0 ? t.noCampaigns : t.empty}
+        </EmptyArt>
       ) : (
-        <ul className="divide-y divide-line-subtle overflow-hidden rounded-xl border border-line realm-surface">
-          {shown.map((group) => {
-            const expanded = open === group.lineageId;
-            const campaignCount = new Set(group.members.map((member) => member.campaignId)).size;
-            const versionCount = new Set(group.members.map((member) => member.hash)).size;
-            return (
-              <li key={group.lineageId}>
-                <button
-                  type="button"
-                  className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left hover:bg-surface-hover"
-                  aria-haspopup="dialog"
-                  aria-expanded={expanded}
-                  onClick={() => setOpen(expanded ? null : group.lineageId)}
-                >
-                  <span className="min-w-0 flex-1 font-medium text-fg">{groupName(group, lang)}</span>
-                  <span className="flex flex-wrap gap-1.5">
-                    <Tag>{kindLabel(group.kind, dictionary)}</Tag>
-                    {group.srd && <Tag variant="gold">{t.srdTag}</Tag>}
-                    <Tag variant="neutral">{formatMessage(t.campaignsTag, { count: campaignCount })}</Tag>
-                    {versionCount > 1 && <Tag variant="neutral">{formatMessage(t.versionsTag, { count: versionCount })}</Tag>}
-                    {group.differs && <Tag variant="warning">{t.differsTag}</Tag>}
-                    {group.members.every((member) => member.readonly) && <Tag variant="neutral">{t.readonlyTag}</Tag>}
+        <>
+          <SegmentedControl<CatalogTab> className="realm-segmented--filter" label={t.kindFilter} value={tab} onChange={fromStart(openTab)} options={tabs.map((value) => ({ value, label: t.kinds[value] }))} />
+          {tools ? createPortal(search, tools) : search}
+          <div className="realm-catalog">
+            <div className="min-w-0 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-x-4">
+                <p className="text-xs text-fg-secondary" aria-live="polite">
+                  {formatMessage(t.count, { shown: shown.length, total: filtered.length })}
+                </p>
+                <Button variant="ghost" icon="filter" aria-haspopup="dialog" onClick={() => setDialog('filter')}>
+                  {filtering > 0 ? formatMessage(t.filterActive, { count: filtering }) : t.filter}
+                </Button>
+              </div>
+
+              {filtered.length === 0 ? (
+                others || (
+                  <EmptyArt
+                    size="stage"
+                    title={t.noMatchesTitle}
+                    more={
+                      filtering > 0 && (
+                        <Button variant="ghost" onClick={resetFilter}>
+                          {t.filterReset}
+                        </Button>
+                      )
+                    }
+                  >
+                    {t.noMatches}
+                  </EmptyArt>
+                )
+              ) : (
+                <ul className="realm-surface realm-list-rule realm-catalog__list">
+                  {shown.map((group) => (
+                    <li key={group.lineageId}>
+                      <button type="button" className="realm-catalog__row" aria-current={beside && group === openGroup ? 'true' : undefined} onClick={() => {
+                          leavePage();
+                          setOpen(group.lineageId);
+                        }}
+                        ref={(row) => {
+                          if (!row || focusBack.current !== group.lineageId) return;
+                          focusBack.current = null;
+                          row.focus({ preventScroll: true });
+                        }}
+                      >
+                        <CatalogPicture group={group} />
+                        <span className="min-w-0 flex-1">
+                          <span className={`realm-catalog__name${beside && group === openGroup ? ' realm-chosen' : ''}`}>{groupName(group, lang)}</span>
+                          <span className="block text-xs text-fg-secondary">{groupFacts(group, dictionary)}</span>
+                          {group.differs && <span className="block text-xs font-bold text-gold">{t.differsTag}</span>}
+                          {group.members.every((member) => member.readonly) && <span className="block text-xs font-bold text-gold">{t.readonlyTag}</span>}
+                        </span>
+                        <Icon name="chevron-right" className="realm-catalog__go" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {filtered.length > shown.length && (
+                <Button variant="ghost" className="w-full" onClick={() => setLimit(limit + PAGE_SIZE)}>
+                  {t.showMore}
+                </Button>
+              )}
+              {filtered.length > 0 && others}
+
+              <button type="button" className="realm-surface realm-catalog__more" aria-haspopup="dialog" onClick={() => setDialog('collections')}>
+                <Icon name="folder" className="shrink-0 text-xl text-fg-secondary" />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-bold text-fg">{t.collections.heading}</span>
+                  <span className="block text-xs text-fg-secondary">
+                    {formatMessage(collections === 0 ? t.collections.count.none : collections === 1 ? t.collections.count.one : t.collections.count.several, { count: collections })}
                   </span>
-                  <Icon name="chevron-right" className="text-fg-muted" />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                </span>
+                <Icon name="chevron-right" className="shrink-0 text-fg-secondary" />
+              </button>
+            </div>
+            {beside && <div className="min-w-0">{detail}</div>}
+          </div>
+        </>
       )}
 
-      {/* The open entry sits in the detail drawer, so the list keeps its place ([UI-2]) */}
-      <DetailDrawer open={openGroup !== undefined} title={openGroup ? groupName(openGroup, lang) : ''} subtitle={openGroup ? kindLabel(openGroup.kind, dictionary) : undefined} onClose={() => setOpen(null)} closeLabel={dictionary.ui.close}>
-        {openGroup && (
-          <CatalogDetail
-            group={openGroup}
-            dictionary={dictionary}
-            locale={lang}
-            identity={identity}
-            sources={sources}
-            campaignTitles={campaignTitles}
-            index={index}
-            srd={srd}
-            campaigns={campaigns}
-            onChanged={refresh}
-            changeIndex={changeIndex}
-          />
-        )}
-      </DetailDrawer>
-
-      {filtered.length > shown.length && (
-        <Button variant="secondary" size="sm" onClick={() => setLimit(limit + PAGE_SIZE)}>
-          {t.showMore}
-        </Button>
-      )}
+      {dialogs}
     </div>
   );
 }

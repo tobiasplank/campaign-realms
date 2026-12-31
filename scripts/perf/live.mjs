@@ -21,8 +21,8 @@ const base = `/campaigns/${large.publicId}`;
 const top = large.heroes.find((hero) => hero.level === 20);
 const app = await openApp();
 const runtime = installRuntime(app.version);
-const [identityLib, memory, keysLib, encounters] = await Promise.all(['src/lib/crypto/identity.ts', 'src/lib/crypto/memoryStore.ts', 'src/lib/campaign/keys.ts', 'src/lib/encounters/client.ts'].map(app.load));
-const { act } = createMembers({ runtime, identityLib, memory, keysLib, password: need('PERF_PASSWORD'), vault: need('PERF_VAULT') });
+const [identityLib, vaultLib, memory, keysLib, encounters] = await Promise.all(['src/lib/crypto/identity.ts', 'src/lib/crypto/vaultActions.ts', 'src/lib/crypto/memoryStore.ts', 'src/lib/campaign/keys.ts', 'src/lib/encounters/client.ts'].map(app.load));
+const { act } = createMembers({ runtime, identityLib, vaultLib, memory, keysLib, password: need('PERF_PASSWORD'), vault: need('PERF_VAULT') });
 
 /** An open page with a count of what it asks the server for */
 async function watch(name, profile, member, path) {

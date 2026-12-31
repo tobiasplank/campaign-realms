@@ -1,7 +1,8 @@
 ---
 /**
  * Base primitive ([ARCH-3]): semantic heading h1 to h6 with sizes,
- * gold/amber/muted variants and optional reveal animation.
+ * gold/muted variants and optional reveal animation. Sizes: tokens
+ * --realm-heading-* in global.css.
  */
 import type { HTMLAttributes } from 'astro/types';
 
@@ -10,7 +11,7 @@ type HeadingTag = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
 interface Props extends HTMLAttributes<'h1'> {
   tagName?: HeadingTag;
   tagSize?: HeadingTag | 'display';
-  variant?: 'default' | 'gold' | 'amber' | 'emerald' | 'green' | 'forest' | 'muted' | 'subtle';
+  variant?: 'default' | 'gold' | 'muted';
   animated?: boolean;
 }
 
@@ -67,68 +68,41 @@ const Tag = tagName;
 <style>
   .heading {
     font-family: var(--font-serif);
-    font-weight: 700;
-    line-height: 1.25;
-    letter-spacing: 0.02em;
-  }
-
-  .heading--display {
-    font-size: clamp(2.5rem, 7vw, 4.5rem);
-    font-weight: 900;
-    letter-spacing: -0.01em;
-    line-height: 1.1;
-  }
-
-  .heading--h1 {
-    font-size: clamp(2rem, 5vw, 5rem);
-  }
-
-  .heading--h2 {
-    font-size: clamp(1.5rem, 4vw, 3rem);
-  }
-
-  .heading--h3 {
-    font-size: clamp(1.25rem, 3vw, 2rem);
-  }
-
-  .heading--h4 {
-    font-size: clamp(1.1rem, 2.5vw, 1.5rem);
-  }
-
-  .heading--h5 {
-    font-size: 1rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-  }
-
-  .heading--h6 {
-    font-size: 0.875rem;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-  }
-
-  /* Variants */
-  .heading--variant-default {
+    font-weight: 500;
+    line-height: 1.15;
+    text-wrap: balance;
     color: var(--realm-text-heading);
   }
 
-  .heading--variant-emerald,
-  .heading--variant-green,
-  .heading--variant-forest {
-    color: var(--realm-text-heading-accent);
-    background: var(--realm-heading-gradient-accent);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+  .heading--display {
+    font-size: var(--realm-heading-display);
+    line-height: 1.05;
+  }
+
+  .heading--h1 {
+    font-size: var(--realm-heading-page);
+    line-height: 1.05;
+  }
+
+  .heading--h2 {
+    font-size: var(--realm-heading-large);
+  }
+
+  .heading--h3 {
+    font-size: var(--realm-heading-section);
+  }
+
+  .heading--h4 {
+    font-size: var(--realm-heading-group);
+  }
+
+  .heading--h5,
+  .heading--h6 {
+    font-size: var(--realm-heading-entry);
+    font-weight: 600;
   }
 
   .heading--variant-gold {
-    color: var(--realm-text-gold);
-    background: var(--realm-heading-gradient-gold);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-
-  .heading--variant-amber {
     color: var(--realm-text-gold);
   }
 
@@ -136,16 +110,11 @@ const Tag = tagName;
     color: var(--realm-text-subheading);
   }
 
-  .heading--variant-subtle {
-    color: var(--realm-text-secondary);
-  }
-
   /* Animation */
   .heading--animated {
     opacity: 0;
-    filter: blur(6px);
-    transform: translateY(0.75rem);
-    will-change: opacity, filter, transform;
+      transform: translateY(0.75rem);
+    will-change: opacity, transform;
   }
 
   .heading--animated.heading--visible {
@@ -155,12 +124,10 @@ const Tag = tagName;
   @keyframes heading-enter {
     from {
       opacity: 0;
-      filter: blur(6px);
       transform: translateY(0.75rem);
     }
     to {
       opacity: 1;
-      filter: blur(0);
       transform: translateY(0);
     }
   }
@@ -168,7 +135,6 @@ const Tag = tagName;
   @media (prefers-reduced-motion: reduce) {
     .heading--animated {
       opacity: 1;
-      filter: none;
       transform: none;
     }
     .heading--animated.heading--visible {

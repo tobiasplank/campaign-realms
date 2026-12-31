@@ -2,12 +2,12 @@
 /**
  * Shell of the legal pages (imprint, privacy policy): public, no sign-in, no
  * vault. The body text comes from the localized Markdown files in src/legal/.
+ * A long text brings its headings: a list beside it from 64rem on, folded
+ * above it below that.
  */
-import Layout from './Layout.astro';
-import AppNavbar from '../components/base/AppNavbar.astro';
-import Heading from '../components/base/Heading.astro';
-import Link from '../components/base/Link.astro';
-import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
+import PictureLayout from './PictureLayout.astro';
+import Icon from '../components/base/Icon.astro';
+import type { LegalHeading } from '../lib/legal/documents';
 import '../styles/legal.css';
 const { t } = Astro.locals;
 
@@ -15,35 +15,81 @@ interface Props {
   title: string;
   /** "Last updated" date, ISO */
   updated: string;
+  headings?: readonly LegalHeading[];
 }
 
-const { title, updated } = Astro.props;
-const user = Astro.locals.user;
+const { title, updated, headings = [] } = Astro.props;
 const locale = Astro.locals.locale || 'en';
 const updatedLabel = new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(updated));
 ---
 
-<Layout title={`${title} | ${t('nav.brand')}`}>
-  <div class="min-h-screen flex flex-col">
-    <AppNavbar brandHref={user ? '/dashboard' : '/'}>
-      {user ? (
-        <ProfileDropdown user={user} />
-      ) : (
-        <>
-          <Link href="/login" variant="nav">{t('nav.login')}</Link>
-          <Link href="/register" variant="primary" size="sm" shape="default">{t('nav.register')}</Link>
-        </>
-      )}
-    </AppNavbar>
-
-    <main class="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
-      <header class="space-y-2">
-        <Heading tagName="h1" tagSize="h2">{title}</Heading>
-        <p class="text-xs text-fg-muted">{t('legal.updated', { date: updatedLabel })}</p>
-      </header>
-      <article class="realm-legal">
-        <slot />
-      </article>
-    </main>
+<PictureLayout title={title} tabTitle={title.replaceAll('\u00AD', '')} intro={t('legal.updated', { date: updatedLabel })} picture="banner-forest">
+  <div class:list={[{ 'realm-legal-page': headings.length > 0 }]}>
+    {headings.length > 0 && (
+      <>
+        <details class="realm-surface realm-legal-fold">
+          <summary>
+            {t('legal.contents')}
+            <Icon name="chevron-down" />
+          </summary>
+          <ol>
+            {headings.map(({ slug, text }) => <li><a href={`#${slug}`} data-legal-link>{text}</a></li>)}
+          </ol>
+        </details>
+        <nav class="realm-legal-contents" aria-labelledby="legal-contents">
+          <h2 id="legal-contents">{t('legal.contents')}</h2>
+          <ol>
+            {headings.map(({ slug, text }) => <li><a href={`#${slug}`} data-legal-link>{text}</a></li>)}
+          </ol>
+        </nav>
+      </>
+    )}
+    <article class="realm-legal">
+      <slot />
+    </article>
   </div>
-</Layout>
+</PictureLayout>
+
+<script>
+  import { partInView } from '../lib/ui/partInView';
+
+  // The list marks the part one reads, or the one chosen from it until the reader moves
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-legal-link]')];
+  const parts = [...new Set(links.map((link) => link.hash.slice(1)))].flatMap((id) => document.getElementById(decodeURIComponent(id)) ?? []);
+  if (parts.length > 0) {
+    let waits = false;
+    let chosen: string | null = null;
+    const mark = () => {
+      waits = false;
+      const ended = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      const here = partInView(parts.map((part) => ({ id: part.id, top: part.getBoundingClientRect().top })), { height: window.innerHeight, ended, chosen });
+      for (const link of links) {
+        const current = decodeURIComponent(link.hash.slice(1)) === here;
+        link.classList.toggle('realm-chosen', current);
+        if (current) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      }
+    };
+    const later = () => {
+      if (waits) return;
+      waits = true;
+      requestAnimationFrame(mark);
+    };
+    const choose = (hash: string) => {
+      chosen = decodeURIComponent(hash.slice(1)) || null;
+      later();
+    };
+    // Reading on by oneself: with the wheel, a finger, the keys or the scroll bar
+    for (const move of ['wheel', 'touchmove', 'pointerdown', 'keydown']) window.addEventListener(move, () => (chosen = null), { passive: true });
+    for (const link of links) link.addEventListener('click', () => choose(link.hash));
+    window.addEventListener('hashchange', () => choose(location.hash));
+    choose(location.hash);
+    mark();
+    window.addEventListener('scroll', later, { passive: true });
+    window.addEventListener('resize', later);
+  }
+  const fold = document.querySelector<HTMLDetailsElement>('.realm-legal-fold');
+  fold?.addEventListener('click', (event) => {
+    if (event.target instanceof Element && event.target.closest('a')) fold.open = false;
+  });
+</script>

@@ -1,74 +1,102 @@
 /**
  * Notes for the next turn (plan 20261215_plan_homebrew_mechanics_and_reserve.md,
- * H, phase M8): outside their turn players write down what they plan for
- * their character; the note shows when the turn starts and is cleared there.
- * It lives in the owner's play state (`turnNote`), never in encounter
- * events, so only the owner and the DM roles the play state is shared with
- * read it.
+ * H, phase M8; redesign, stage 7): players write down what they plan for their
+ * character and read it when the turn starts. It lives in the owner's play
+ * state (`turnNote`), never in encounter events, so only the owner and the DM
+ * roles the play state is shared with read it.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
 import '../../i18n/parts/encounters';
+import '../../i18n/parts/fightField';
 import { setTurnNote, TURN_NOTE_MAX } from '../../lib/play/state';
+import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import type { OwnPlay } from './CharacterLink';
+import '../../styles/fight.css';
 
 interface TurnNoteProps {
   dictionary: TranslationDictionary;
   play: OwnPlay;
+  /** Set where several characters of the reader fight */
+  name: string | null;
+  /** Beside the turn, with a heading; otherwise one short line */
+  wide: boolean;
+  /** Its turn runs: the plan can be crossed off */
+  active: boolean;
 }
 
-/** Writing the note outside the turn */
-export function TurnNoteEditor({ dictionary, play }: TurnNoteProps) {
-  const t = dictionary.encounters.run.turnNote;
+export default function TurnNote({ dictionary, play, name, wide, active }: TurnNoteProps) {
+  const t = dictionary.encounters.run;
+  const texts = t.turnNote;
   const stored = play.state.turnNote ?? '';
-  const [draft, setDraft] = useState(stored);
-  // A note saved or cleared elsewhere (another tab, the turn view) replaces the draft
-  useEffect(() => setDraft(stored), [stored]);
-  const changed = draft.trim() !== stored;
+  const [draft, setDraft] = useState<string | null>(null);
+  const place = useRef<HTMLDivElement>(null);
+  const heading = name === null ? dictionary.fightField.own.plan : formatMessage(dictionary.fightField.own.planOf, { name });
+  // A plan crossed off or saved elsewhere (another tab, the sheet) ends the writing here
+  useEffect(() => setDraft(null), [stored]);
+  const writing = draft !== null;
+  // The pencil that was pressed makes room for the field
+  useEffect(() => {
+    if (writing) place.current?.querySelector('textarea')?.focus();
+  }, [writing]);
   const save = (text: string) => {
     play.update(setTurnNote(play.state, text));
-    if (text.trim()) showToast(t.saved);
+    if (text.trim()) showToast(texts.saved);
+    setDraft(null);
   };
-  return (
-    <div className="mt-2 space-y-1.5">
-      <TextField label={t.label} value={draft} onChange={setDraft} rows={2} maxLength={TURN_NOTE_MAX} hint={t.hint} />
-      {(changed || stored) && (
-        <div className="flex flex-wrap gap-2">
-          {changed && (
-            <Button size="sm" variant="secondary" icon="notebook" onClick={() => save(draft)}>
-              {t.save}
-            </Button>
-          )}
-          {stored && (
-            <Button size="sm" variant="ghost" onClick={() => save('')}>
-              {t.clear}
-            </Button>
-          )}
-        </div>
-      )}
-    </div>
+  const pencil = (
+    <Button className="realm-btn--icon" icon="pencil" aria-label={`${heading}: ${dictionary.fightField.own.editPlan}`} title={dictionary.fightField.own.editPlan} onClick={() => setDraft(stored)} />
   );
-}
-
-/** The note when the turn starts, with a button that clears it */
-export function TurnNoteReminder({ dictionary, play }: TurnNoteProps) {
-  const t = dictionary.encounters.run.turnNote;
-  const note = play.state.turnNote;
-  if (!note) return null;
-  return (
-    <div className="flex flex-wrap items-start gap-3 rounded-lg border border-line-gold bg-surface-sunken px-3 py-2">
-      <Icon name="notebook" className="mt-0.5 text-gold" />
-      <div className="min-w-0 flex-1">
-        <p className="text-xs font-semibold text-fg">{t.heading}</p>
-        <p className="whitespace-pre-wrap break-words text-sm text-fg-secondary">{note}</p>
+  if (draft !== null)
+    return (
+      <div ref={place} className="space-y-1.5" data-planned>
+        <TextField label={name === null ? texts.label : heading} value={draft} onChange={setDraft} rows={2} maxLength={TURN_NOTE_MAX} hint={texts.hint} />
+        <div className="flex flex-wrap gap-x-5">
+          <Button size="sm" icon="check" onClick={() => save(draft)}>
+            {texts.save}
+          </Button>
+          {stored && (
+            <Button size="sm" onClick={() => save('')}>
+              {texts.clear}
+            </Button>
+          )}
+          <Button size="sm" onClick={() => setDraft(null)}>
+            {dictionary.ui.cancel}
+          </Button>
+        </div>
       </div>
-      <Button size="sm" variant="ghost" icon="check" onClick={() => play.update(setTurnNote(play.state, ''))}>
-        {t.done}
+    );
+  const done =
+    active &&
+    stored &&
+    (wide ? (
+      <Button size="sm" icon="check" onClick={() => save('')}>
+        {texts.done}
       </Button>
+    ) : (
+      <Button className="realm-btn--icon" icon="check" aria-label={`${heading}: ${texts.done}`} title={texts.done} onClick={() => save('')} />
+    ));
+  if (!wide && !stored) return <Button className="realm-btn--icon" icon="notebook" aria-label={`${heading}: ${dictionary.fightField.own.editPlan}`} title={heading} onClick={() => setDraft('')} />;
+  return wide ? (
+    <section aria-label={heading}>
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="realm-fight-heading">{heading}</h3>
+        {pencil}
+      </div>
+      <p className={stored ? 'whitespace-pre-wrap break-words text-sm text-fg' : 'text-sm text-fg-secondary'}>{stored || dictionary.fightField.own.noPlan}</p>
+      {done}
+    </section>
+  ) : (
+    <div className="flex items-center gap-2" role="group" aria-label={heading} data-planned>
+      <Icon name="notebook" className="shrink-0 text-gold" />
+      <p className="min-w-0 flex-1 break-words text-sm">{stored}</p>
+      {done}
+      {pencil}
     </div>
   );
 }

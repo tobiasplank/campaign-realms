@@ -11,35 +11,6 @@
   background: linear-gradient(135deg, var(--realm-bg-card) 0%, var(--realm-forest-deep) 55%, var(--realm-bg-canvas) 100%);
 }
 
-/* Core value tiles next to the hit points (character page, CoreStats.tsx) */
-.realm-stat-tile {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-width: 6.5rem;
-  padding: 0.5rem 1rem;
-  border-radius: 0.75rem;
-  border: 1px solid var(--realm-border-subtle);
-  background: var(--realm-bg-sunken);
-  text-align: left;
-}
-
-.realm-stat-tile--action {
-  border-color: var(--realm-border-accent);
-  cursor: pointer;
-  transition: background 120ms, border-color 120ms;
-}
-
-.realm-stat-tile--action:hover {
-  background: var(--realm-bg-card-hover);
-  border-color: var(--realm-border-accent-strong);
-}
-
-.realm-stat-tile--action:focus-visible {
-  outline: 2px solid var(--realm-border-accent-strong);
-  outline-offset: 1px;
-}
-
 /* Active conditions in the header of the character page (ConditionsBar.tsx) */
 .realm-condition {
   display: inline-flex;
@@ -79,441 +50,115 @@
 
 .realm-roll-log-anchor {
   bottom: calc(1.25rem + var(--realm-bottom-inset));
-  transition: left 250ms;
 }
 
-/* Pages outside the workspace that show the dice hexagon (dashboard, character
+/* Pages outside the workspace that show the floating dice (dashboard, character
    pages): on phones the page ends above it, so the footer isn't covered (S8) */
 @media (max-width: 39.99rem) {
   body:has(.realm-roll-log-anchor):not(.realm-workspace) {
     padding-bottom: 5rem;
   }
 
-  /* The hint of the table stands above the hexagon, the page ends above both */
-  body:not(.realm-workspace) .realm-fight-pill {
-    bottom: calc(5.5rem + var(--realm-bottom-inset));
+  /* The strip of what runs lies at the lower edge as everywhere, the button above it, and the page ends above both */
+  body:has(.realm-live):not(.realm-workspace) .realm-roll-log-anchor {
+    bottom: calc(5.25rem + var(--realm-bottom-inset));
   }
 
-  body:has(.realm-fight-pill):not(.realm-workspace) {
+  body:has(.realm-live):not(.realm-workspace) {
     padding-bottom: 10rem;
-  }
-}
-
-.realm-hp-ring {
-  --realm-hp-color: color-mix(in oklab, var(--realm-text-accent), var(--realm-hp-empty) var(--realm-hp-shade));
-  border-radius: 0.75rem;
-  padding: 3px;
-  background: conic-gradient(var(--realm-border-subtle) 0% var(--realm-hp-loss), var(--realm-hp-color) var(--realm-hp-loss) 100%);
-  transition: --realm-hp-loss 600ms ease, --realm-hp-shade 600ms ease;
-}
-
-/* Temporary hit points fade to grey instead of the danger color */
-.realm-hp-ring--temp {
-  --realm-hp-color: color-mix(in oklab, var(--realm-text-accent), var(--realm-text-faint) var(--realm-hp-shade));
-}
-
-/* Nothing left (temporary hit points at 0): grey value, bare track */
-.realm-hp-ring--empty {
-  --realm-hp-color: var(--realm-text-faint);
-}
-
-.realm-hp-ring--input:hover .realm-hp-ring__face {
-  background: linear-gradient(var(--realm-bg-card-hover), var(--realm-bg-card-hover)), var(--realm-bg-canvas);
-}
-
-/* Amount field of the hit point controls: themed up and down buttons
-   inside the field instead of the browser's number spinners */
-.realm-amount {
-  position: relative;
-}
-
-.realm-amount .realm-input {
-  padding-right: 2.25rem;
-}
-
-.realm-amount__steps {
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  bottom: 3px;
-  display: flex;
-  flex-direction: column;
-  width: 1.75rem;
-  border-left: 1px solid var(--realm-border-subtle);
-}
-
-.realm-amount__step {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--realm-text-muted);
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  transition: color 120ms, background 120ms;
-}
-
-.realm-amount__step:first-child {
-  border-top-right-radius: 0.5rem;
-}
-
-.realm-amount__step:last-child {
-  border-bottom-right-radius: 0.5rem;
-}
-
-.realm-amount__step:hover {
-  color: var(--realm-text-accent);
-  background: var(--realm-bg-card-hover);
-}
-
-.realm-amount__step svg {
-  width: 1rem;
-  height: 1rem;
-}
-
-/* The value of temporary hit points is an input inside the pill */
-.realm-hp-ring--input {
-  cursor: text;
-}
-
-.realm-hp-ring__field {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.realm-hp-ring__input {
-  width: 4ch;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 0.375rem;
-  background: transparent;
-  font: inherit;
-  outline: none;
-  transition: background 120ms, border-color 120ms, box-shadow 120ms;
-}
-
-/* Editing: the value turns into a small number field */
-.realm-hp-ring--editing .realm-hp-ring__input {
-  width: 3.25rem;
-  padding: 0 0.375rem;
-  background: var(--realm-bg-canvas);
-  border-color: var(--input-focus-border);
-  box-shadow: 0 0 0 3px var(--input-focus-ring);
-  font-size: 1.25rem;
-}
-
-.realm-hp-ring__steps {
-  display: flex;
-  flex-direction: column;
-}
-
-.realm-hp-ring__steps button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--realm-text-muted);
-  cursor: pointer;
-  border-radius: 0.25rem;
-}
-
-.realm-hp-ring__steps button:hover {
-  color: var(--realm-text-accent);
-  background: var(--realm-bg-card-hover);
-}
-
-.realm-hp-ring__steps svg {
-  width: 1rem;
-  height: 1rem;
-}
-
-.realm-hp-ring__face {
-  height: 100%;
-  border-radius: calc(0.75rem - 3px);
-  /* The sunken tint is translucent; the canvas below keeps the ring out of the face */
-  background: linear-gradient(var(--realm-bg-sunken), var(--realm-bg-sunken)), var(--realm-bg-canvas);
-}
-
-.realm-hp-ring__value {
-  color: var(--realm-hp-color);
-  transition: color 600ms ease;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .realm-hp-ring,
-  .realm-hp-ring__value {
-    transition: none;
   }
 }
 
 /* Death save marks as diamonds: green successes, red failures (phase F2) */
 .realm-death-mark {
-  width: 1.1rem;
-  height: 1.1rem;
-  margin: 0.3rem;
-  transform: rotate(45deg);
-  border-radius: 0.2rem;
-  border: 2px solid currentColor;
-  background: transparent;
-  opacity: 0.6;
+  display: grid;
+  place-items: center;
+  width: 2.375rem;
+  height: 2.375rem;
+  margin: 0.1875rem;
+  border: 2px solid var(--realm-ink-soft);
+  border-radius: 50%;
+  color: var(--death-ink);
   cursor: pointer;
-  transition: opacity 120ms, background 120ms, box-shadow 120ms;
 }
 
 .realm-death-mark--success {
-  color: var(--realm-status-success-text);
+  --death-ink: #f4f8ee;
+  --death-fill: #35692f;
 }
 
 .realm-death-mark--failure {
-  color: var(--realm-status-danger-text);
+  --death-ink: #fff3e6;
+  --death-fill: #a8322a;
 }
 
 .realm-death-mark:hover {
-  opacity: 1;
+  border-color: var(--death-fill);
 }
 
 .realm-death-mark[aria-pressed='true'] {
-  opacity: 1;
-  background: currentColor;
-  box-shadow: 0 0 10px color-mix(in srgb, currentColor 55%, transparent);
+  border-color: var(--death-fill);
+  background: var(--death-fill);
 }
 
 .realm-death-mark:focus-visible {
-  outline: 2px solid var(--realm-border-accent-strong);
+  outline: 2.5px solid var(--realm-lamp);
   outline-offset: 2px;
 }
 
-/* Floating panels anchored to a button (roll log) */
-.realm-popover {
-  box-shadow: var(--realm-dropdown-shadow);
+/* Experience: a gold stroke on the way to the next level (XpBar.tsx) */
+.realm-xp-stroke {
+  display: block;
+  height: 0.625rem;
+  margin-top: 0.25rem;
+  background: linear-gradient(90deg, var(--realm-lamp) var(--xp), color-mix(in srgb, var(--realm-ink) 26%, transparent) var(--xp));
+  mask: var(--realm-stroke-bar);
 }
 
-/* Spell slot and use pips of the interactive sheet: an octagon ring (outer
-   clip) around a face (inner clip) that fills when the use is available. */
+/* Uses as dots: filled while available, a ring once spent */
 .realm-pip {
   position: relative;
   width: 1.375rem;
-  height: 1.375rem;
-  border: none;
+  height: 1.75rem;
   padding: 0;
-  background: var(--realm-border-accent-strong);
-  clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%);
+  border: 0;
+  background: none;
+}
+
+button.realm-pip {
   cursor: pointer;
 }
 
 .realm-pip::before {
   content: '';
   position: absolute;
-  inset: 2px;
-  background: var(--realm-bg-canvas);
-  clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%);
-  transition: background 120ms;
+  inset: 0.375rem 0.1875rem;
+  border: 2px solid var(--realm-ink-soft);
+  border-radius: 50%;
 }
 
-.realm-pip[aria-pressed='true']::before {
-  background: var(--realm-text-accent);
+.realm-pip:is([aria-pressed='true'], [data-filled])::before {
+  border-color: var(--realm-lamp);
+  background: var(--realm-lamp);
 }
 
-.realm-pip:hover::before {
-  background: var(--realm-bg-card-hover);
-}
-
-.realm-pip[aria-pressed='true']:hover::before {
-  background: var(--realm-text-accent-hover);
+button.realm-pip:hover::before {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--realm-lamp) 40%, transparent);
 }
 
 .realm-pip:focus-visible {
-  outline: 2px solid var(--realm-border-accent-strong);
-  outline-offset: 2px;
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: 1px;
 }
 
-.realm-slot {
-  --realm-slot-color: color-mix(in oklab, var(--realm-text-accent), var(--realm-text-faint) var(--realm-slot-spent));
-  --realm-slot-gap: 6deg;
-  position: relative;
-  display: block;
-  width: 4.5rem;
-  height: 4.5rem;
-  padding: 0;
-  border: none;
-  border-radius: 9999px;
-  background: none;
-  cursor: pointer;
-  transition: --realm-slot-spent 600ms ease;
-}
-
-.realm-slot--empty {
-  --realm-slot-color: var(--realm-text-faint);
-}
-
-.realm-slot__frame,
-.realm-slot__face {
-  position: absolute;
-  border-radius: 9999px;
-}
-
-.realm-slot__frame {
-  inset: 0;
-  background: conic-gradient(var(--realm-border-subtle) 0% var(--realm-slot-spent), var(--realm-slot-color) var(--realm-slot-spent) 100%);
-  mask-image: repeating-conic-gradient(
-    from calc(var(--realm-slot-gap) / -2),
-    transparent 0deg var(--realm-slot-gap),
-    black var(--realm-slot-gap) calc(360deg / var(--realm-slot-count))
-  );
-}
-
-/* A single slot has no neighbor to separate */
-.realm-slot--single .realm-slot__frame {
-  mask-image: none;
-}
-
-.realm-slot__face {
-  inset: 4px;
-  background: linear-gradient(var(--realm-bg-sunken), var(--realm-bg-sunken)), var(--realm-bg-canvas);
-  transition: background 120ms;
-}
-
-.realm-slot:hover .realm-slot__face,
-.realm-slot--editing .realm-slot__face,
-.realm-slot[aria-expanded='true'] .realm-slot__face {
-  background: linear-gradient(var(--realm-bg-card-hover), var(--realm-bg-card-hover)), var(--realm-bg-canvas);
-}
-
-.realm-slot__label {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-}
-
-.realm-slot__value {
-  color: var(--realm-slot-color);
-}
-
-/* The number in a segment ring is a field (SegmentRing.tsx) */
-.realm-slot__input {
-  min-width: 1ch;
-  max-width: 3ch;
-  padding: 0;
-  border: none;
-  background: none;
-  font: inherit;
-  text-align: center;
-  outline: none;
-  cursor: pointer;
-}
-
-.realm-slot--editing .realm-slot__input {
-  width: 3ch;
-  cursor: text;
-}
-
-.realm-slot--editing,
-.realm-slot:has(.realm-slot__input:focus-visible) {
-  outline: 2px solid var(--realm-border-accent-strong);
-  outline-offset: 4px;
-}
-
-.realm-slot:focus-visible {
-  outline: 2px solid var(--realm-border-accent-strong);
-  outline-offset: 4px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .realm-slot {
-    transition: none;
+@media (pointer: coarse) {
+  .realm-pip {
+    width: 1.625rem;
+    height: 2.25rem;
   }
-}
 
-/* Heroic Inspiration (InspirationPortrait.tsx): a frame around the portrait
-   with an icon at the bottom center and a caption below; grey without
-   inspiration, glowing gold with it. */
-.realm-inspiration-toggle {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1.25rem;
-  flex-shrink: 0;
-  padding: 0;
-  border: none;
-  border-radius: 1rem;
-  background: transparent;
-  cursor: pointer;
-}
-
-.realm-inspiration-toggle:focus-visible {
-  outline: 2px solid var(--realm-border-accent-strong);
-  outline-offset: 4px;
-}
-
-.realm-inspiration {
-  position: relative;
-  display: inline-flex;
-  padding: 4px;
-  border: 2px solid var(--realm-inspiration-frame);
-  border-radius: 1rem;
-  transition: border-color 200ms, box-shadow 300ms;
-}
-
-.realm-inspiration-toggle:hover .realm-inspiration {
-  border-color: var(--realm-border-accent);
-}
-
-.realm-inspiration__badge {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  border: 2px solid var(--realm-inspiration-frame);
-  border-radius: 9999px;
-  background: var(--realm-bg-canvas);
-  color: var(--realm-inspiration-icon);
-  transform: translate(-50%, 55%);
-  transition: border-color 200ms, color 200ms, box-shadow 300ms;
-}
-
-.realm-inspiration__badge .realm-icon,
-.realm-inspiration__badge svg {
-  width: 1.125rem;
-  height: 1.125rem;
-}
-
-.realm-inspiration__caption {
-  font-size: var(--text-2xs);
-  line-height: 1.2;
-  white-space: nowrap;
-  color: var(--realm-inspiration-icon);
-  transition: color 200ms;
-}
-
-.realm-inspiration-toggle--active .realm-inspiration,
-.realm-inspiration-toggle--active:hover .realm-inspiration {
-  border-color: var(--realm-inspiration-frame-active);
-  box-shadow: var(--realm-inspiration-glow);
-  animation: realm-inspiration-flash 900ms ease-out;
-}
-
-.realm-inspiration-toggle--active .realm-inspiration__badge {
-  border-color: var(--realm-inspiration-frame-active);
-  color: var(--realm-inspiration-icon-active);
-  box-shadow: var(--realm-inspiration-glow);
-}
-
-.realm-inspiration-toggle--active .realm-inspiration__caption {
-  color: var(--realm-text-gold);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .realm-inspiration-toggle--active .realm-inspiration {
-    animation: none;
+  .realm-pip::before {
+    inset: 0.5625rem 0.25rem;
   }
 }
 
@@ -547,7 +192,7 @@
   border: 1px solid var(--realm-border-accent);
   background: var(--realm-bg-canvas);
   color: var(--realm-text-accent);
-  font-size: 0.8125rem;
+  font-size: var(--text-2xs);
   line-height: 1.125rem;
   text-align: center;
 }
@@ -587,6 +232,69 @@
   z-index: 1;
   outline: 2px solid var(--realm-border-accent-strong);
   outline-offset: 3px;
+}
+
+/* Small "i" for details (InfoDot.tsx) and its placement in a host */
+.realm-info-dot {
+  display: inline-grid;
+  transition: opacity 120ms, transform 180ms ease, color 120ms, background 120ms, box-shadow 120ms;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border-radius: 9999px;
+  color: var(--realm-text-faint);
+  cursor: pointer;
+}
+
+.realm-info-dot:focus-visible {
+  outline: 2px solid var(--realm-border-accent-strong);
+  outline-offset: 1px;
+}
+
+.realm-info-host--left > .realm-info-dot {
+  top: 50%;
+  left: var(--info-inset);
+  transform: translateY(-50%);
+}
+
+.realm-info-host--left > :not(.realm-info-dot) {
+  padding-left: calc(var(--info-inset) + 1.875rem);
+}
+
+/* The "i" lights up where a click shows the details: on its own hover for
+   values that roll, on the whole surface for surfaces that open as a whole */
+.realm-info-dot--marker {
+  cursor: inherit;
+  pointer-events: none;
+}
+
+/* Fewer "i" on screen: with a mouse, each shows only while its surface is
+   hovered or holds the focus (touch screens keep them visible) */
+@media (hover: hover) {
+  .realm-info-dot {
+    opacity: 0;
+    transition: opacity 120ms, transform 180ms ease, color 120ms, background 120ms, box-shadow 120ms;
+  }
+
+  /* A hidden "i" on the left takes no room: the content slides aside when it appears */
+  .realm-info-host--left > :not(.realm-info-dot) {
+    padding-left: var(--info-rest);
+    transition: padding-left 180ms ease;
+  }
+
+  .realm-info-host--left:is(:hover, :focus-within) > :not(.realm-info-dot) {
+    padding-left: calc(var(--info-inset) + 1.875rem);
+  }
+
+  .realm-info-host--left > .realm-info-dot {
+    transform: translate(-0.375rem, -50%);
+  }
+
+  .realm-info-host--left:is(:hover, :focus-within) > .realm-info-dot {
+    transform: translate(0, -50%);
+  }
 }
 
 .realm-info-host {
@@ -657,10 +365,8 @@
 .realm-info-dot:focus-visible,
 .realm-cover:hover .realm-info-dot--marker,
 .realm-cover:has(.realm-cover__open:focus-visible) .realm-info-dot--marker,
-.realm-item-card:hover .realm-info-dot--marker,
 .realm-action-row:hover .realm-info-dot--marker,
-.realm-action-row:focus-visible .realm-info-dot--marker,
-.realm-item-card:has(.realm-item-card__open:focus-visible) .realm-info-dot--marker {
+.realm-action-row:focus-visible .realm-info-dot--marker {
   color: var(--realm-text-accent);
   background: color-mix(in srgb, var(--realm-text-accent) 14%, transparent);
   box-shadow:
@@ -669,7 +375,7 @@
 }
 @media (hover: hover) {
 
-  :is(.realm-info-host, .realm-cover, .realm-item-card, .realm-action-row, .realm-weapon-card, .realm-spell-card, .realm-info-scope):is(:hover, :focus-within) .realm-info-dot {
+  :is(.realm-info-host, .realm-cover, .realm-action-row, .realm-weapon-card, .realm-info-scope):is(:hover, :focus-within) .realm-info-dot {
     opacity: 1;
   }
 
@@ -687,102 +393,17 @@
   }
 }
 
-/* An "i" at the right end of a card's title row takes no room while hidden:
-   on hover it appears and the buttons beside it slide aside. --slide-gap is
-   the gap of the row, which the hidden dot gives back. */
-@media (hover: hover) {
-  .realm-info-dot--slide {
-    width: 0;
-    margin-left: calc(-1 * var(--slide-gap, 0.5rem));
-    overflow: hidden;
-    transition: opacity 120ms, width 180ms ease, margin 180ms ease, color 120ms, background 120ms, box-shadow 120ms;
-  }
-
-  :is(.realm-cover, .realm-item-card, .realm-spell-card, .realm-weapon-card):is(:hover, :focus-within) .realm-info-dot--slide {
-    width: 1.5rem;
-    margin-left: 0;
-  }
-}
-
 @media (hover: hover) and (prefers-reduced-motion: reduce) {
   .realm-info-host--left > :not(.realm-info-dot),
   .realm-info-host--left > .realm-info-dot,
-  .realm-info-dot--inline,
-  .realm-info-dot--slide {
+  .realm-info-dot--inline {
     transition: none;
   }
 }
 
-.realm-filter-chip {
-  padding: 0.25rem 0.75rem;
-  border: 1px solid var(--realm-border-subtle);
-  border-radius: 999px;
-  font-size: 0.875rem;
-  color: var(--realm-text-secondary);
-  background: var(--realm-bg-sunken);
-}
-
-.realm-filter-chip:hover {
-  border-color: var(--realm-border-accent);
-}
-
-.realm-filter-chip[aria-pressed='true'] {
-  border-color: var(--realm-border-accent);
-  color: var(--realm-text-accent);
-  font-weight: 600;
-}
-
-/* Target chips in the encounter: the side shows as a dot of its color */
-.realm-filter-chip[data-camp]::before {
-  content: '';
-  display: inline-block;
-  width: 0.5rem;
-  height: 0.5rem;
-  margin-right: 0.375rem;
-  border-radius: 999px;
-  background: var(--realm-side-neutral);
-  vertical-align: middle;
-}
-
-.realm-filter-chip[data-camp='friend']::before {
-  background: var(--realm-side-friend);
-}
-
-.realm-filter-chip[data-camp='foe']::before {
-  background: var(--realm-side-foe);
-}
-
-.realm-filter-chip:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* The deep tile of the character sheet: ability checks, saves, senses,
-   limited uses, weapon, spell, item, feature and persona cards share it.
-   Interactive tiles (a roll or details on click) light up on hover. */
-.realm-tile {
-  border: 1px solid var(--realm-border-subtle);
-  border-radius: 0.75rem;
-  background: var(--realm-bg-sunken);
-  transition: background 120ms, border-color 120ms, box-shadow 120ms;
-}
-
-.realm-tile.realm-rollable {
-  border-radius: 0.75rem;
-}
-
-.realm-tile:is(button, .realm-rollable):hover,
-.realm-tile.realm-cover:has(.realm-cover__open):hover,
-.realm-tile.realm-cover:focus-within {
-  background: var(--realm-bg-card-hover);
-  border-color: var(--realm-border-accent);
-}
-
 /* ==========================================================================
    Fantasy identity foundation (plan 20261219, phase 5 F0): numerals,
-   textured surfaces, dividers and list rules. The frame set on <html>
-   (`data-frame`, from the appearance settings) picks the ornaments;
-   `schlicht` turns them off (flat surface, diamond divider, plain lines).
+   the vitals of the sheet. Surfaces, lines and buttons: paint.css.
    Styleguide: /dev/styleguide (development only).
    ========================================================================== */
 
@@ -793,383 +414,176 @@
   font-variant-numeric: lining-nums tabular-nums;
 }
 
-/* Theme texture on small elements: over their own background color */
-:root:not([data-frame="schlicht"]) :is(.realm-capsule, .realm-doll-slot, .realm-save-pill) {
-  background-image: var(--realm-texture);
-}
-
-.realm-vitals {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 1rem 1.5rem;
-}
-
-.realm-vitals__col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.realm-vitals__col--capsules {
-  align-items: stretch;
-}
-
-.realm-vitals__stack {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 0.375rem;
-  width: 7.5rem;
-  height: 7.5rem;
-}
-
-.realm-vitals__stack > * {
-  width: 100%;
-}
-
-.realm-vitals__caption {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: 2.25rem;
-  font-size: 0.75rem;
-  color: var(--color-fg-muted);
-}
-
-/* Both rests in fields of a fixed width: the long rest asks in its own place, so the second tap hits it */
-.realm-vitals__rests {
-  display: grid;
-  grid-template-columns: repeat(2, 9rem);
-  justify-content: end;
-  gap: 0.5rem;
-}
-
-.realm-vitals__rests > .realm-btn {
-  min-width: 0;
-  min-height: 2.75rem;
-  padding-inline: 0.5rem;
-}
-
-@media (max-width: 639px) {
-  .realm-vitals {
-    justify-content: center;
-  }
-  .realm-vitals__stack {
-    flex-flow: row wrap;
-    flex-basis: 100%;
-    width: auto;
-    height: auto;
-  }
-  /* Narrow screens and large text: what no longer fits beside the amount goes below it */
-  .realm-vitals__stack > *,
-  .realm-vitals__stack > .realm-split-button {
-    width: auto;
-    min-width: min-content;
-    flex: 1 1 0;
-  }
-  .realm-vitals__stack > .realm-amount {
-    flex: 0 0 6.25rem;
-  }
-  /* "Menge" fits next to the steppers (F5) */
-  .realm-vitals__stack > .realm-amount .realm-input {
-    padding-left: 0.6rem;
-    padding-right: 2.1rem;
-  }
-  .realm-vitals__col--capsules {
-    flex-basis: 100%;
-    min-width: 0;
-  }
-  .realm-vitals__rests {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.75rem), 1fr));
-    justify-content: stretch;
-  }
-}
-
-/* Armor Class: coat of arms with gold edge */
-.realm-shield {
+/* Hit points as one brush stroke (HitPointBar.tsx). --hp, --hp-mark and
+   --hp-temp are shares of the stroke; gold is only for temporary hit points. */
+.realm-hp-bar {
+  --hp-lost: #5b3a30;
+  --hp-red: #a8322a;
+  --hp-gain: #ee5b45;
+  --hp-loss: #cf968c;
+  --hp-gold: #b5812a;
+  --hp-ink: #fff3e6;
+  /* The gold keeps room for its number, wherever it stands */
+  --hp-gold-width: max(var(--hp-temp), 6.5rem);
+  --hp-gold-end: min(100%, max(calc(var(--hp-mark) + var(--hp-gold-width)), 14.75rem));
   position: relative;
-  width: 6.5rem;
-  height: 7.5rem;
+  height: 3.125rem;
+  color: var(--hp-ink);
 }
 
-.realm-shield__shape,
-.realm-potion__shape {
+.realm-hp-bar__stroke {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.35));
+  overflow: hidden;
+  background: var(--realm-oil), var(--hp-lost);
+  background-blend-mode: soft-light;
+  mask: var(--realm-stroke-bar);
 }
 
-.realm-shield__body {
-  fill: color-mix(in srgb, var(--realm-bg-sunken) 90%, var(--color-gold));
-  stroke: var(--color-gold);
-  stroke-width: 3;
-  stroke-linejoin: round;
-}
-
-.realm-shield__inner {
-  fill: none;
-  stroke: color-mix(in srgb, var(--color-gold) 40%, transparent);
-  stroke-width: 1.2;
-}
-
-.realm-shield__text {
+.realm-hp-bar__layer {
+  --hp-layer: var(--hp-red);
+  --hp-end: var(--hp);
   position: absolute;
-  inset: 0 0 14%;
+  inset: -7px auto -7px -30px;
+  width: calc(var(--hp-end) + 30px);
+  background: var(--realm-oil), var(--hp-layer);
+  background-blend-mode: soft-light;
+  mask:
+    url("./paint/edge2.webp") right / 160px 100% no-repeat,
+    linear-gradient(#000, #000) left / calc(100% - 159px) 100% no-repeat;
+  transition: width 700ms ease-out;
+}
+
+.realm-hp-bar__layer[data-empty] {
+  width: 0;
+}
+
+.realm-hp-bar[data-temp] .realm-hp-bar__layer:not(.realm-hp-bar__layer--temp) {
+  max-width: calc(100% - var(--hp-gold-width) + 30px);
+}
+
+.realm-hp-bar__layer--gain {
+  --hp-layer: var(--hp-gain);
+  --hp-end: var(--hp-mark);
+}
+
+.realm-hp-bar__layer--loss {
+  --hp-layer: var(--hp-loss);
+  --hp-end: var(--hp-mark);
+}
+
+.realm-hp-bar__layer--temp {
+  --hp-end: var(--hp-gold-end);
+  /* Darker as far as the light value reaches over it (its digits and the word between), bright under its own dark number */
+  --hp-gold-from: calc(30px + 5.5rem + var(--hp-digits) * 0.75rem);
+  background: var(--realm-oil), linear-gradient(90deg, #74500f var(--hp-gold-from), var(--hp-gold) calc(var(--hp-gold-from) + 2rem));
+}
+
+.realm-hp-bar__text,
+.realm-hp-bar__temp {
+  position: absolute;
+  inset: 0 auto 0 0;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
+  font-family: var(--realm-font-numeric);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: 600;
+  white-space: pre;
+  text-shadow: 0 1px 3px rgb(30 8 4 / 0.75);
 }
 
-.realm-shield__short {
-  font-family: var(--realm-font-heading);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  color: var(--color-gold);
+.realm-hp-bar__text {
+  padding-left: max(1.875rem, 10%);
+  font-size: 1.4375rem;
 }
 
-.realm-shield__value {
-  font-size: 2.5rem;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--color-heading);
-}
-
-/* Hit points: round flask, dark red liquid, temporary hit points as gold */
-.realm-potion {
-  position: relative;
-  width: 6.25rem;
-  height: 7.5rem;
-}
-
-.realm-potion__neck,
-.realm-potion__glass {
-  fill: var(--realm-bg-sunken);
-}
-
-.realm-potion__neck {
-  stroke: var(--color-gold);
-  stroke-width: 2.5;
-}
-
-.realm-potion__rim {
-  fill: none;
-  stroke: var(--color-gold);
-  stroke-width: 3;
-}
-
-.realm-potion__cork {
-  fill: var(--color-gold);
-}
-
-.realm-potion__stop-top {
-  stop-color: #b42323;
-}
-
-.realm-potion__stop-bottom {
-  stop-color: #5f0d10;
-}
-
-.realm-potion__temp {
-  fill: var(--color-gold);
-  opacity: 0.85;
-}
-
-.realm-potion__surface {
-  fill: none;
-  stroke: rgb(255 255 255 / 0.28);
-  stroke-width: 1.2;
-}
-
-/* Hit points sink or rise smoothly; a change sloshes the surface and floats
-   its difference up (plan F4) */
-.realm-potion__level {
-  transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.realm-potion__surface--slosh {
-  animation: realm-potion-slosh 0.5s linear 3;
-}
-.realm-potion__delta {
-  position: absolute;
-  top: -1.4rem;
-  left: 0;
-  right: 0;
-  z-index: 2;
-  text-align: center;
-  font-weight: 700;
-  font-size: 1.15rem;
-  text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
-  pointer-events: none;
-  opacity: 0;
-  animation: realm-potion-delta 1.5s ease-out;
-}
-.realm-potion__delta--loss { color: #ff6b6b; }
-.realm-potion__delta--gain { color: #6ee7a0; }
-@media (prefers-reduced-motion: reduce) {
-  .realm-potion__level { transition: none; }
-  .realm-potion__surface--slosh, .realm-potion__delta { animation: none !important; }
-  .realm-potion__delta { display: none; }
-}
-:root[data-reduced-motion="true"] .realm-potion__level { transition: none; }
-:root[data-reduced-motion="true"] .realm-potion__surface--slosh { animation: none !important; }
-:root[data-reduced-motion="true"] .realm-potion__delta { display: none; }
-
-.realm-potion__shine {
-  fill: none;
-  stroke: rgb(255 255 255 / 0.3);
-  stroke-width: 3;
-  stroke-linecap: round;
-}
-
-.realm-potion__text {
-  position: absolute;
-  inset: 36% 0 12%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  text-shadow: 0 1px 3px rgb(0 0 0 / 0.75);
-  pointer-events: none;
-}
-
-.realm-potion--empty .realm-potion__text {
-  color: var(--color-fg-muted);
+.realm-hp-bar__temp {
+  justify-content: flex-end;
+  width: var(--hp-gold-end);
+  padding-right: max(4rem, 16%);
+  font-size: 1.3125rem;
+  color: #140e03;
   text-shadow: none;
+  pointer-events: none;
 }
 
-.realm-potion__value {
-  font-size: 2.1rem;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.realm-potion__max {
-  font-size: 0.8rem;
-  opacity: 0.85;
-}
-
-.realm-potion__input {
-  pointer-events: auto;
+.realm-hp-bar__input {
   padding: 0;
   border: 0;
-  border-radius: 0.25rem;
-  background: transparent;
+  background: none;
   color: inherit;
   font: inherit;
   text-align: center;
+  text-shadow: inherit;
   cursor: text;
+  pointer-events: auto;
 }
 
-.realm-potion__input:focus {
-  outline: 2px solid var(--color-gold);
-  background: rgb(0 0 0 / 0.4);
+.realm-hp-bar__input:focus {
+  outline: 2px solid var(--hp-ink);
+  outline-offset: 1px;
 }
 
-.realm-potion__badge {
-  position: absolute;
-  top: 26%;
-  right: -0.5rem;
-  display: flex;
-  align-items: center;
-  padding: 0.05rem 0.45rem;
-  border-radius: 999px;
-  background: var(--color-gold);
-  color: #1d1606;
-  font-size: 0.8rem;
-  font-weight: 700;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.4);
+@media (forced-colors: active) {
+  .realm-hp-bar {
+    border: 1px solid;
+  }
+
+  .realm-hp-bar__text,
+  .realm-hp-bar__temp,
+  .realm-hp-bar__input {
+    color: CanvasText;
+    text-shadow: none;
+  }
 }
 
-/* Small values as capsules with a ringed icon */
-.realm-capsule {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  width: 100%;
-  min-width: 0;
-  height: 100%;
-  padding: 0 1rem 0 0.45rem;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--color-gold) 28%, var(--realm-border-subtle));
-  background: var(--realm-bg-sunken);
-  text-align: left;
+/* One large amount with minus and plus (AmountStepper.tsx) */
+.realm-input.realm-amount-value {
+  width: 7rem;
+  min-height: 4.5rem;
+  padding: 0.25rem;
+  font-size: 2.75rem;
+  font-weight: 600;
+  text-align: center;
 }
 
-.realm-capsule__icon {
-  display: flex;
+.realm-amount-step {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
-  width: 2.6rem;
-  height: 2.6rem;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--color-gold) 55%, transparent);
-  color: var(--color-gold);
-  font-size: 1.15rem;
-}
-
-.realm-capsule__value {
-  display: block;
+  width: 3rem;
+  height: 3rem;
+  border-image: var(--realm-leaf) 24 fill / 14px / 0 round;
   font-size: 1.25rem;
-  font-weight: 700;
-  line-height: 1.1;
-  color: var(--color-heading);
+  color: var(--realm-ink);
 }
 
-.realm-capsule__label {
-  display: block;
-  overflow: hidden;
-  font-size: 0.72rem;
-  color: var(--color-fg-muted);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+.realm-amount-step:hover:not(:disabled) {
+  border-image-source: var(--realm-leaf-strong);
 }
 
-.realm-capsule--action {
-  cursor: pointer;
-  transition: border-color 120ms, background 120ms;
+.realm-amount-step:disabled {
+  color: var(--realm-ink-dim);
 }
 
-.realm-capsule--action:hover {
-  border-color: var(--realm-border-accent-strong);
-  background: var(--realm-bg-card-hover);
+.realm-amount-step:focus-visible {
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: 3px;
 }
 
-.realm-capsule--action:focus-visible {
-  outline: 2px solid var(--realm-border-accent-strong);
-  outline-offset: 2px;
-}
-
-@media (max-width: 639px) {
-  .realm-capsule {
-    padding-right: 0.6rem;
-  }
-  .realm-capsule__icon {
-    width: 2.1rem;
-    height: 2.1rem;
-  }
-}
-
-/* Coins as stacks in their metal (CoinStacks, phase F2) */
+/* Coins as stacks in their metal (CoinStacks): painted discs, the metals look the same by day and night */
 .realm-coin-stacks {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 1rem 1.75rem;
+  gap: 1rem 1.25rem;
 }
 
 .realm-coin-stack {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.2rem;
   min-width: 3.5rem;
 }
 
@@ -1177,49 +591,180 @@
   display: flex;
   flex-direction: column-reverse;
   align-items: center;
-  margin-bottom: 0.3rem;
-}
-
-/* The stacks show real metals (C2): gold stays gold even where the theme's gold is silver */
-.realm-coin-stack.realm-coin--gold {
-  color: #d6a842;
+  margin-bottom: 0.375rem;
 }
 
 .realm-coin-stack__disc {
-  width: 2.6rem;
-  height: 0.7rem;
-  margin-top: -0.32rem;
+  position: relative;
+  width: 2.5rem;
+  height: 1.0625rem;
+  margin-top: -0.75rem;
   border-radius: 50%;
-  background: linear-gradient(180deg, color-mix(in srgb, currentColor 100%, white 35%), currentColor 45%, color-mix(in srgb, currentColor 65%, black));
-  box-shadow: 0 1px 0 color-mix(in srgb, currentColor 50%, black);
+  background:
+    radial-gradient(ellipse 40% 34% at 34% 28%, rgb(255 255 255 / 0.45), transparent),
+    radial-gradient(ellipse closest-side, currentColor 66%, color-mix(in srgb, currentColor 50%, black) 70% 78%, currentColor 82%);
+  box-shadow: 0 2px 0 color-mix(in srgb, currentColor 40%, black);
+}
+
+.realm-coin-stack__disc:last-child {
+  margin-top: 0;
 }
 
 .realm-coin-stack__disc:nth-child(even) {
-  transform: translateX(1.5px);
+  left: 1px;
 }
 
-@property --realm-hp-loss {
-  syntax: '<percentage>';
-  inherits: true;
-  initial-value: 0%;
+/* No coin of this kind */
+.realm-coin-stack__none {
+  width: 2.5rem;
+  height: 1rem;
+  border: 1.5px dashed var(--realm-ink-dim);
+  border-radius: 50%;
 }
 
-@property --realm-hp-shade {
-  syntax: '<percentage>';
-  inherits: true;
-  initial-value: 0%;
+.realm-coin-stack.realm-coin--copper { color: #b0683a; }
+.realm-coin-stack.realm-coin--silver { color: #b9c0c6; }
+.realm-coin-stack.realm-coin--electrum { color: #cfc37c; }
+.realm-coin-stack.realm-coin--gold { color: #d9a32c; }
+.realm-coin-stack.realm-coin--platinum { color: #dfe6ea; }
+
+/* A painted coin in its metal beside its number (PurseView.tsx): metals look the same by day and night, unlike inked words */
+.realm-coin-disc {
+  position: relative;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 48% 52% 50% 50% / 52% 49% 51% 48%;
+  background:
+    radial-gradient(ellipse 45% 28% at 34% 24%, rgb(255 255 255 / 0.6), transparent),
+    radial-gradient(circle at 62% 72%, color-mix(in srgb, currentColor 62%, black), transparent 58%),
+    currentColor;
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, currentColor 55%, black),
+    inset 1.5px 1.5px 0 2px color-mix(in srgb, currentColor 65%, white),
+    0 1.5px 2px rgb(0 0 0 / 0.35);
 }
-@property --realm-slot-spent {
-  syntax: '<percentage>';
-  inherits: true;
-  initial-value: 0%;
+
+/* The struck face within the rim */
+.realm-coin-disc::after {
+  content: "";
+  position: absolute;
+  inset: 24%;
+  border: 1.5px solid color-mix(in srgb, currentColor 62%, black);
+  border-radius: 52% 48% 49% 51%;
+  opacity: 0.75;
 }
-@keyframes realm-potion-slosh {
-  to { transform: translateX(-50px); }
+
+.realm-coin-disc.realm-coin--copper { color: #b8733f; }
+.realm-coin-disc.realm-coin--silver { color: #b4bcc4; }
+.realm-coin-disc.realm-coin--electrum { color: #cfc37c; }
+.realm-coin-disc.realm-coin--gold { color: #d9a93c; }
+.realm-coin-disc.realm-coin--platinum { color: #d5dee3; }
+
+/* Hit Dice in the window of a rest (RestDialog.tsx): rolled ones with their number, the others still to take */
+.realm-rest-die {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.25rem;
+  border-image: var(--realm-leaf) 24 fill / 14px / 0 round;
+  font-size: var(--text-sm);
+  color: var(--realm-ink-soft);
 }
-@keyframes realm-potion-delta {
-  0% { opacity: 0; transform: translateY(0.5rem); }
-  15% { opacity: 1; transform: none; }
-  70% { opacity: 1; }
-  100% { opacity: 0; transform: translateY(-1.4rem); }
+
+.realm-rest-die[data-rolled] {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: var(--realm-lamp);
+}
+
+/* The result of a roll (RollCard.tsx): below everything, on wide pages in the corner */
+.realm-roll-card {
+  position: fixed;
+  z-index: 45;
+  right: 1rem;
+  /* Above the strip of what runs right now (campaign-head.css) */
+  --realm-roll-card-bottom: calc(1rem + var(--realm-bottom-inset) + var(--realm-live-inset, 0px));
+  bottom: var(--realm-roll-card-bottom);
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  /* The list it stands in (`space-y`) would lift it */
+  margin: 0;
+  /* Never under the header (campaign pages name its height): the rolls scroll, the close button stays */
+  max-height: calc(100dvh - var(--realm-roll-card-bottom) - var(--realm-head-height, 4rem) - var(--realm-top-inset, 0px) - 0.5rem);
+  gap: 0.625rem;
+  width: min(23rem, calc(100vw - 2rem));
+  padding: 1.125rem 1.25rem 0.875rem;
+  isolation: isolate;
+  color: var(--realm-ink);
+  filter: drop-shadow(0 0 0.75px var(--realm-raised-edge)) drop-shadow(0 14px 18px rgb(0 0 0 / 0.45));
+  animation: realm-roll-card-in 220ms ease-out;
+}
+
+.realm-roll-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--realm-bg-raised);
+  clip-path: var(--realm-cut-panel);
+}
+
+/* As wide as the card, so nothing cuts the focus outlines at its sides */
+.realm-roll-card__body {
+  display: grid;
+  gap: 0.625rem;
+  margin: 0 -1.25rem -0.875rem;
+  padding: 0.25rem 1.25rem 0.875rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Names of features and damage types can be longer than the card is wide */
+.realm-roll-card .realm-btn {
+  max-width: 100%;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.realm-roll-card__total {
+  min-width: 4.5rem;
+  font-size: 4rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--realm-lamp);
+  animation: realm-roll-total-in 320ms cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.realm-roll-card__total[data-part] {
+  min-width: 3.5rem;
+  font-size: 2.75rem;
+}
+
+.realm-roll-card__total[data-natural='fumble'] {
+  color: var(--realm-danger);
+}
+
+@keyframes realm-roll-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+}
+
+@keyframes realm-roll-total-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@media (max-width: 39.9375rem) {
+  .realm-roll-card {
+    right: 0.5rem;
+    left: 0.5rem;
+    --realm-roll-card-bottom: calc(0.5rem + var(--realm-bottom-inset) + var(--realm-live-inset, 0px));
+    width: auto;
+  }
 }

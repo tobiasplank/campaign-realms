@@ -253,6 +253,21 @@ export function withoutSwaps(plan: LevelUpPlan, slot: string, picks: readonly st
 }
 
 /**
+ * What the replacements of the first `count` levels come to: A by B and later B
+ * by C is A by C, and what comes back in the end is no replacement. `resolved`
+ * is the build after these levels; replacements that did not apply are left out.
+ */
+export function netSwaps(plan: LevelUpPlan, count: number, resolved: ResolvedBuild): Omit<LevelUpSwap, 'level'>[] {
+  const net: Omit<LevelUpSwap, 'level'>[] = [];
+  for (const { slot, remove, add } of planSwaps(plan, count)) {
+    const earlier = net.find((swap) => swap.slot === slot && swap.add === remove);
+    if (earlier) earlier.add = add;
+    else net.push({ slot, remove, add });
+  }
+  return net.filter(({ slot, remove, add }) => remove !== add && (resolved.picks.get(slot) ?? []).includes(add));
+}
+
+/**
  * The build after the first `count` levels of the plan. Hit points: the
  * fixed value (half the die plus one) is also a valid roll, so a character
  * that took fixed values so far and rolls now keeps its maximum: earlier

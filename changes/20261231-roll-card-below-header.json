@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch" },
+  "summary": "Keep the card with a roll below the header on low windows, so its close button can be pressed on a phone held sideways."
+}

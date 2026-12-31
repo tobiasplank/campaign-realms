@@ -5,19 +5,16 @@
  * that belonged to the previous one; changing the level drops picks of
  * slots the new level doesn't have.
  */
-import { EntryNotice } from '../../content/SrdNotice';
 import { useState } from 'react';
-import DetailDrawer from '../../base/DetailDrawer';
-import Icon from '../../base/Icon';
 import Button from '../../base/Button';
+import { later } from '../../base/Later';
 import NumberStepper from '../../base/NumberStepper';
-import OptionCard from '../../base/OptionCard';
 import ArtPicture from '../../base/ArtPicture';
-import { entryArt, portraitArt, speciesPortraits } from '../../../lib/art';
+import { entryArt, speciesPortraits } from '../../../lib/art';
 import { WizardSearchHit } from '../../base/wizard/WizardSearch';
-import RulesText from '../../base/RulesText';
 import SegmentedControl from '../../base/SegmentedControl';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
+import { compareLabels } from '../../../lib/ui/collate';
 import { formatMessage } from '../../../lib/ui/format';
 import Alert from '../../base/Alert';
 import SelectField from '../../base/SelectField';
@@ -34,19 +31,20 @@ import {
 import { isLevelOrderConsistent } from '../../../lib/rules/srd521/levelOrder';
 import type { CharacterBuild, ChoiceSlot, HitPointMethod, Issue, MulticlassLevel, SpellcastingInfo } from '../../../lib/rules/srd521/types';
 import ChoiceSlots from './ChoiceSlots';
-import { optionPictures, useOptionPictures } from './optionPictures';
-import PortraitImage from '../PortraitImage';
-import { PortraitFileInput, PortraitTools } from './StepDetails';
-import { usePortraitUpload } from './usePortraitUpload';
-import PortraitGallery from './PortraitGallery';
+import { ChoiceFacts, ChoiceHead, ChoiceList, ChoiceRow, ChoiceTile, ChoiceTiles, Dots } from './choice';
+import { optionPictures, thingPicture, useOptionPictures } from './optionPictures';
+import { trainingLabel, type RulesLabels } from '../labels';
+import { SCHOOL_ICONS } from '../schoolIcons';
+import { teaser } from '../../../lib/srd/teaser';
 import type { StepProps } from './types';
+import type { LocalizedText } from '../../../lib/srd/content';
 import { useRollStream } from '../../play/RollStream';
 import { diceFormula } from '../../../lib/campaign/rollAnnounce';
 import { formatMeasure } from '../../../lib/ui/units';
-import '../../../styles/sheet.css';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 
+const EntryFeatures = later(() => import('./EntryFeatures'));
 
 /** A fair roll of one die (crypto random) */
 export const rollDie = (sides: number) => {
@@ -59,6 +57,10 @@ function withoutChoices(build: CharacterBuild, prefix: string): CharacterBuild['
   return Object.fromEntries(Object.entries(build.choices).filter(([id]) => !id.startsWith(prefix)));
 }
 
+/** In the order of the names a reader sees, not of the English ones */
+const byName = <T extends { name: LocalizedText }>(entries: readonly T[], labels: RulesLabels): T[] =>
+  [...entries].sort((a, b) => compareLabels(labels.text(a.name), labels.text(b.name)));
+
 interface StepClassProps extends StepProps {
   /** Highest starting level (the campaign's limit, or the rules maximum) */
   maxLevel: number;
@@ -70,6 +72,8 @@ interface StepClassProps extends StepProps {
   levelLocked?: boolean;
   /** Issues of the rules check, for the multiclass messages */
   issues?: readonly Issue[];
+  /** Hit points of the sheet, once the ability scores are there */
+  hitPoints?: number;
 }
 
 /** Drops further classes from the end until the first class keeps at least one level */
@@ -97,7 +101,7 @@ function withoutRemovedClasses(build: CharacterBuild, kept: readonly MulticlassL
 }
 
 export function StepClass(props: StepClassProps) {
-  const { data, update, content, resolved, labels, t, maxLevel, campaignLimit, allowMulticlass = false, levelLocked = false, issues = [] } = props;
+  const { data, update, content, resolved, labels, t, maxLevel, campaignLimit, allowMulticlass = false, levelLocked = false, issues = [], hitPoints } = props;
   const build = data.build;
   const further = build.multiclass ?? [];
   /** Applies a new first class, level or class list; hit dice per level change, so rolls start over */
@@ -136,169 +140,196 @@ export function StepClass(props: StepClassProps) {
   const firstLevels = initialClassLevel(build);
   const showMulticlass = Boolean(build.class) && (further.length > 0 || (!levelLocked && allowMulticlass && build.level > 1));
   const takenRefs = new Set([build.class, ...further.map((entry) => entry.class)]);
-  const available = content.list('class').filter((entry) => !takenRefs.has(entry.ref));
+  const available = byName(content.list('class'), labels).filter((entry) => !takenRefs.has(entry.ref));
+  const primaryOf = (ref: string) => content.get('class', ref)?.data.primaryAbilities;
   const primaryText = (ref: string) => {
-    const entry = content.get('class', ref);
-    if (!entry) return '';
-    const { mode, abilities } = entry.data.primaryAbilities;
-    return formatMessage(t.classStep.multiclassPrerequisite, { abilities: abilities.map(labels.ability).join(mode === 'any' ? ' / ' : ', ') });
+    const primary = primaryOf(ref);
+    return primary ? formatMessage(t.classStep.multiclassPrerequisite, { abilities: primary.abilities.map(labels.ability).join(primary.mode === 'any' ? ' / ' : ', ') }) : '';
   };
+  const emblem = (ref: string) => {
+    const art = entryArt('class', ref);
+    return art ? <ArtPicture id={art} icon="swords" /> : thingPicture('option', null, 'swords');
+  };
+  const chosen = resolved.classEntry;
+  const [more, setMore] = useState(false);
+  const [adding, setAdding] = useState(false);
   const multiclassIssues = issues.filter((issue) => issue.severity !== 'warning' && issue.path.startsWith('multiclass'));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <WizardStepHeader title={t.classStep.title} description={t.classStep.text} />
-      {levelLocked ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface px-4 py-3">
-          <div>
-            <span className="block text-sm font-semibold text-fg">{t.classStep.levelCurrent}</span>
-            <span className="block text-2xs text-fg-muted">{t.classStep.levelLocked}</span>
-          </div>
-          <span className="text-sm font-semibold text-fg">{build.level}</span>
-        </div>
-      ) : (maxLevel > 1 || build.level > 1) && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface px-4 py-3">
-          <div>
-            <span className="block text-sm font-semibold text-fg">{t.classStep.level}</span>
-            <span className="block text-2xs text-fg-muted">
-              {formatMessage(campaignLimit ? t.classStep.levelHintCampaign : t.classStep.levelHint, { max: maxLevel })}
-            </span>
-          </div>
-          <NumberStepper
-            value={build.level}
-            min={1}
-            max={Math.max(maxLevel, build.level)}
-            onChange={setLevel}
-            label={t.classStep.level}
-            decreaseLabel={t.classStep.levelDecrease}
-            increaseLabel={t.classStep.levelIncrease}
-          />
-        </div>
-      )}
-      <div role="radiogroup" aria-label={t.classStep.title} className="realm-option-grid">
-        {content.list('class').map((entry) => {
-          const data = entry.data;
-          const primary = data.primaryAbilities.abilities.map(labels.ability).join(data.primaryAbilities.mode === 'any' ? ' / ' : ', ');
-          const saves = data.savingThrows.map(labels.ability).join(', ');
-          const art = entryArt('class', entry.ref);
+      <ChoiceTiles label={t.classStep.title} role="radio">
+        {byName(content.list('class'), labels).map((entry) => {
+          const { hitDie: die, primaryAbilities: primary, savingThrows } = entry.data;
           return (
-            <WizardSearchHit key={entry.ref} texts={[...Object.values(entry.name), primary, saves]}>
-              <OptionCard
+            <WizardSearchHit key={entry.ref} texts={[...Object.values(entry.name), ...primary.abilities.map(labels.ability), ...savingThrows.map(labels.ability)]}>
+              <ChoiceTile
+                role="radio"
                 title={labels.text(entry.name)}
-                origin={labels.origin(entry.ref)}
-                checked={props.data.build.class === entry.ref}
+                text={`${formatMessage(t.classStep.die, { die })} · ${primary.abilities.map(labels.abilityShort).join(', ')}`}
+                hint={entry.requiresApproval ? t.choices.needsApproval : labels.origin(entry.ref)}
+                picture={emblem(entry.ref)}
+                checked={build.class === entry.ref}
                 onSelect={() => select(entry.ref)}
-                hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
-                badge={formatMessage(t.classStep.hitDie, { die: data.hitDie })}
-                description={formatMessage(t.classStep.primary, { abilities: primary })}
-                media={art ? <ArtPicture id={art} icon="swords" /> : undefined}
-              >
-                <span className="block text-2xs text-fg-faint">{formatMessage(t.classStep.saves, { abilities: saves })}</span>
-              </OptionCard>
+              />
             </WizardSearchHit>
           );
         })}
-      </div>
-      {showMulticlass && build.class && (
-        <section className="space-y-3 pt-2 border-t border-line-subtle" aria-label={t.classStep.multiclassTitle} id="multiclass">
-          <h3 className="font-serif font-bold text-heading">{t.classStep.multiclassTitle}</h3>
-          <p className="text-xs text-fg-muted">{t.classStep.multiclassText}</p>
-          <ul className="space-y-2">
-            <li className="rounded-lg border border-line-subtle bg-surface px-4 py-3">
-              <span className="block text-sm font-semibold text-fg">
-                {formatMessage(t.classStep.multiclassFirst, { class: labels.entry('class', build.class), levels: firstLevels })}
-              </span>
-              {further.length > 0 && <span className="block text-2xs text-fg-muted">{primaryText(build.class)}</span>}
-            </li>
-            {further.map((entry, index) => {
-              const name = labels.entry('class', entry.class);
-              const othersLevels = further.reduce((sum, other, otherIndex) => (otherIndex === index ? sum : sum + other.level), 0);
-              return (
-                <li key={entry.class} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface px-4 py-3">
-                  <div>
-                    <span className="block text-sm font-semibold text-fg">{name}</span>
-                    <span className="block text-2xs text-fg-muted">{primaryText(entry.class)}</span>
-                  </div>
-                  {levelLocked ? (
-                    <span className="text-sm text-fg-secondary">{formatMessage(t.classStep.multiclassLevelCount, { levels: entry.level })}</span>
-                  ) : (
-                  <div className="flex items-center gap-3">
-                    <NumberStepper
-                      value={entry.level}
-                      min={1}
-                      max={Math.max(entry.level, build.level - 1 - othersLevels)}
-                      onChange={(level) => setFurther(further.map((other, otherIndex) => (otherIndex === index ? { ...other, level } : other)))}
-                      label={formatMessage(t.classStep.multiclassLevels, { class: name })}
-                      decreaseLabel={formatMessage(t.classStep.multiclassDecrease, { class: name })}
-                      increaseLabel={formatMessage(t.classStep.multiclassIncrease, { class: name })}
-                    />
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      icon="trash"
-                      aria-label={formatMessage(t.classStep.multiclassRemoveLabel, { class: name })}
-                      onClick={() => setFurther(further.filter((_, otherIndex) => otherIndex !== index))}
-                    >
-                      {t.classStep.multiclassRemove}
-                    </Button>
-                  </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-          {!levelLocked && allowMulticlass && available.length > 0 && (firstLevels > 1 ? (
-            <SelectField<string>
-              label={t.classStep.multiclassAdd}
-              value=""
-              options={[{ value: '', label: t.classStep.multiclassChoose }, ...available.map((entry) => ({ value: entry.ref, label: labels.text(entry.name) }))]}
-              onChange={(ref) => ref && setFurther([...further, { class: ref, level: 1 }])}
-            />
+      </ChoiceTiles>
+      {chosen && (
+        <section className="space-y-3" aria-label={labels.text(chosen.name)}>
+          <ChoiceHead title={labels.text(chosen.name)}>
+            <Button size="sm" icon="info" onClick={() => setMore(true)}>
+              {t.choices.more}
+            </Button>
+          </ChoiceHead>
+          <ChoiceFacts
+            facts={[
+              [t.classStep.hitDie, formatMessage(t.classStep.die, { die: chosen.data.hitDie })],
+              [t.classStep.primary, chosen.data.primaryAbilities.abilities.map(labels.ability).join(chosen.data.primaryAbilities.mode === 'any' ? ' / ' : ', ')],
+              [t.classStep.saves, chosen.data.savingThrows.map(labels.ability).join(', ')],
+              [t.classStep.armor, chosen.data.armor.map((value) => trainingLabel('armor', value, labels, props.dictionary)).join(', ') || t.classStep.noArmor],
+            ]}
+          />
+          {more && <EntryFeatures entry={chosen} features={chosen.data.features} labels={labels} dictionary={props.dictionary} onClose={() => setMore(false)} />}
+        </section>
+      )}
+      {(levelLocked || maxLevel > 1 || build.level > 1) && (
+        <div className="realm-surface flex items-center justify-between gap-3 px-4 py-3">
+          <div className="min-w-0">
+            <span className="block text-sm font-semibold text-fg">{levelLocked ? t.classStep.levelCurrent : t.classStep.level}</span>
+            <span className="block text-xs text-fg-secondary">
+              {levelLocked ? t.classStep.levelLocked : formatMessage(campaignLimit ? t.classStep.levelHintCampaign : t.classStep.levelHint, { max: maxLevel })}
+            </span>
+          </div>
+          {levelLocked ? (
+            <span className="font-serif text-2xl font-semibold text-fg lining-nums">{build.level}</span>
           ) : (
-            <p className="text-xs text-fg-muted">{t.classStep.multiclassFull}</p>
-          ))}
+            <NumberStepper
+              value={build.level}
+              min={1}
+              max={Math.max(maxLevel, build.level)}
+              onChange={setLevel}
+              label={t.classStep.level}
+              decreaseLabel={t.classStep.levelDecrease}
+              increaseLabel={t.classStep.levelIncrease}
+            />
+          )}
+        </div>
+      )}
+      {hitDie && build.level > 1 && (
+        <section className="space-y-3" aria-label={t.classStep.hitPointsTitle}>
+          <ChoiceHead title={t.classStep.hitPointsTitle} />
+          <SegmentedControl<HitPointMethod>
+            label={t.classStep.hitPointsTitle}
+            value={build.hitPoints.method}
+            onChange={(method) => (method === 'average' ? setHitPoints('average', []) : roll())}
+            options={[
+              { value: 'average', label: t.classStep.hitPointsAverage },
+              { value: 'rolled', label: t.classStep.hitPointsRolled },
+            ]}
+            className="realm-choice-segments"
+          />
+          {build.hitPoints.method === 'rolled' && (
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              {build.hitPoints.rolls.length > 0 && (
+                <span role="img" aria-label={formatMessage(t.classStep.hitPointRolls, { values: build.hitPoints.rolls.join(', ') })} className="flex flex-wrap gap-1.5">
+                  {build.hitPoints.rolls.map((value, index) => (
+                    <span key={index} className="realm-choice-die">
+                      {value}
+                    </span>
+                  ))}
+                </span>
+              )}
+              <Button size="sm" icon={build.hitPoints.rolls.length > 0 ? 'rotate-ccw' : 'dices'} onClick={roll}>
+                {build.hitPoints.rolls.length > 0
+                  ? t.classStep.rollHitPointsAgain
+                  : mixedDice
+                    ? formatMessage(t.classStep.rollHitPointsMulti, {
+                        dice: diceGroups.map((group) => formatMessage(t.classStep.hitDiceCount, group)).join(', '),
+                      })
+                    : formatMessage(t.classStep.rollHitPoints, { count: dice.length, die: dice[0] ?? hitDie })}
+              </Button>
+            </div>
+          )}
+          <p className="text-sm text-fg-secondary">
+            {hitPoints !== undefined && (build.hitPoints.method === 'average' || build.hitPoints.rolls.length > 0)
+              ? formatMessage(t.classStep.hitPointsTotal, { points: hitPoints })
+              : mixedDice
+                ? formatMessage(t.classStep.hitPointsTextMulti, { values: averages })
+                : formatMessage(t.classStep.hitPointsText, { value: averageHitDie(dice[0] ?? hitDie) })}
+          </p>
+        </section>
+      )}
+      {showMulticlass && build.class && (
+        <section className="space-y-3" aria-label={t.classStep.multiclassTitle} id="multiclass">
+          <ChoiceHead title={t.classStep.multiclassTitle}>
+            {!levelLocked && allowMulticlass && available.length > 0 && firstLevels > 1 && !adding && (
+              <Button size="sm" icon="plus" onClick={() => setAdding(true)}>
+                {t.classStep.multiclassAdd}
+              </Button>
+            )}
+          </ChoiceHead>
+          {adding && firstLevels > 1 && (
+            <>
+              <p className="text-sm text-fg-secondary">{t.classStep.multiclassText}</p>
+              <SelectField<string>
+                label={t.classStep.multiclassAdd}
+                value=""
+                options={[{ value: '', label: t.classStep.multiclassChoose }, ...available.map((entry) => ({ value: entry.ref, label: labels.text(entry.name) }))]}
+                onChange={(ref) => {
+                  if (!ref) return;
+                  setAdding(false);
+                  setFurther([...further, { class: ref, level: 1 }]);
+                }}
+              />
+            </>
+          )}
+          {further.length > 0 && (
+            <ul className="realm-surface realm-list-rule realm-choice-list">
+              <li className="realm-choice-row">
+                <span className="realm-choice-row__picture">{emblem(build.class)}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="realm-choice-row__name">{labels.entry('class', build.class)}</span>
+                  <span className="realm-choice-row__text">{t.classStep.multiclassRest}</span>
+                </span>
+                <span className="font-serif text-xl font-semibold text-fg lining-nums">{firstLevels}</span>
+              </li>
+              {further.map((entry, index) => {
+                const name = labels.entry('class', entry.class);
+                const others = further.reduce((sum, other, at) => (at === index ? sum : sum + other.level), 0);
+                return (
+                  <li key={entry.class} className="realm-choice-row flex-wrap">
+                    <span className="realm-choice-row__picture">{emblem(entry.class)}</span>
+                    <span className="min-w-0 flex-1 basis-32">
+                      <span className="realm-choice-row__name">{name}</span>
+                      <span className="realm-choice-row__text">{primaryText(entry.class)}</span>
+                    </span>
+                    {levelLocked ? (
+                      <span className="font-serif text-xl font-semibold text-fg lining-nums">{entry.level}</span>
+                    ) : (
+                      <NumberStepper
+                        value={entry.level}
+                        min={1}
+                        max={Math.max(entry.level, build.level - 1 - others)}
+                        onChange={(level) => setFurther(further.map((other, at) => (at === index ? { ...other, level } : other)))}
+                        label={formatMessage(t.classStep.multiclassLevels, { class: name })}
+                        decreaseLabel={formatMessage(t.classStep.multiclassDecrease, { class: name })}
+                        increaseLabel={formatMessage(t.classStep.multiclassIncrease, { class: name })}
+                        remove={{ label: formatMessage(t.classStep.multiclassRemoveLabel, { class: name }), onRemove: () => setFurther(further.filter((_, at) => at !== index)) }}
+                      />
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {!levelLocked && allowMulticlass && available.length > 0 && firstLevels <= 1 && <p className="text-sm text-fg-secondary">{t.classStep.multiclassFull}</p>}
           {multiclassIssues.map((issue, index) => (
             <Alert key={`${issue.code}|${issue.path}|${String(issue.params?.ref ?? '')}|${index}`} tone="warning">
               {labels.issue(issue)}
             </Alert>
           ))}
-        </section>
-      )}
-      {hitDie && build.level > 1 && (
-        <section className="space-y-3 pt-2 border-t border-line-subtle" aria-label={t.classStep.hitPointsTitle}>
-          <h3 className="font-serif font-bold text-heading">{t.classStep.hitPointsTitle}</h3>
-          <>
-              <p className="text-xs text-fg-muted">
-                {mixedDice
-                  ? formatMessage(t.classStep.hitPointsTextMulti, { values: averages })
-                  : formatMessage(t.classStep.hitPointsText, { value: averageHitDie(dice[0] ?? hitDie) })}
-              </p>
-              <SegmentedControl<HitPointMethod>
-                label={t.classStep.hitPointsTitle}
-                value={build.hitPoints.method}
-                onChange={(method) => (method === 'average' ? setHitPoints('average', []) : roll())}
-                options={[
-                  { value: 'average', label: t.classStep.hitPointsAverage },
-                  { value: 'rolled', label: t.classStep.hitPointsRolled },
-                ]}
-              />
-              {build.hitPoints.method === 'rolled' && (
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button size="sm" icon="dices" onClick={roll}>
-                    {build.hitPoints.rolls.length > 0
-                      ? t.classStep.rollHitPointsAgain
-                      : mixedDice
-                        ? formatMessage(t.classStep.rollHitPointsMulti, {
-                            dice: diceGroups.map((group) => formatMessage(t.classStep.hitDiceCount, group)).join(', '),
-                          })
-                        : formatMessage(t.classStep.rollHitPoints, { count: dice.length, die: dice[0] ?? hitDie })}
-                  </Button>
-                  {build.hitPoints.rolls.length > 0 && (
-                    <span className="text-xs text-fg-secondary">{formatMessage(t.classStep.hitPointRolls, { values: build.hitPoints.rolls.join(', ') })}</span>
-                  )}
-                </div>
-              )}
-          </>
         </section>
       )}
     </div>
@@ -328,122 +359,127 @@ export function StepSubclass(props: StepProps) {
           const choices = { ...withoutChoices(data.build, `${subclassFeaturePrefix(cls.prefix)}.`), [slot.id]: [ref] };
           update({ build: { ...data.build, choices } });
         };
+        const brings = picked ? content.get('subclass', picked) : null;
         const picture = optionPictures(pictured, content, 'subclass', slot.options ?? []);
         const title = formatMessage(t.subclassStep.classTitle, { class: labels.text(cls.entry.name), level: cls.level });
         return (
           <section key={slot.id} className="space-y-3" aria-label={multi ? title : t.subclassStep.title} id={slotAnchorId(slot.id)}>
-            {multi && (
-              <>
-                <h3 className="font-serif font-bold text-heading">{title}</h3>
-                <p className="text-xs text-fg-muted">{formatMessage(t.subclassStep.text, { levels: cls.entry.data.subclassFeatureLevels.join(', ') })}</p>
-              </>
-            )}
-            <div role="radiogroup" aria-label={multi ? title : t.subclassStep.title} className={(slot.options?.length ?? 0) > 1 ? 'realm-option-grid' : 'grid gap-4'}>
+            {multi && <ChoiceHead title={title} hint={formatMessage(t.subclassStep.text, { levels: cls.entry.data.subclassFeatureLevels.join(', ') })} />}
+            <ChoiceList label={multi ? title : t.subclassStep.title} role="radio">
               {(slot.options ?? []).map((ref) => {
                 const entry = content.get('subclass', ref);
                 if (!entry) return null;
-                const features = entry.data.features.filter((feature) => feature.level <= cls.level).map((feature) => labels.text(feature.name));
+                const name = labels.text(entry.name);
                 return (
-                  <WizardSearchHit key={ref} texts={[...Object.values(entry.name), ...features]}>
-                    <div className="space-y-1.5">
-                      <OptionCard
-                        title={labels.text(entry.name)}
-                        origin={labels.origin(ref)}
-                        media={picture?.(ref)}
-                        checked={picked === ref}
-                        onSelect={() => select(ref)}
-                        hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
-                        description={features.join(' · ')}
-                      />
-                      <button type="button" className="realm-details-link" onClick={() => setDetailRef(ref)}>
-                        <Icon name="info" />
-                        {dictionary.ui.details}
-                      </button>
-                    </div>
+                  <WizardSearchHit key={ref} texts={[...Object.values(entry.name), ...entry.data.features.map((feature) => labels.text(feature.name))]}>
+                    <ChoiceRow
+                      role="radio"
+                      title={name}
+                      text={teaser(labels.text(entry.description))}
+                      origin={labels.origin(ref)}
+                      picture={picture?.(ref)}
+                      checked={picked === ref}
+                      hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
+                      onSelect={() => select(ref)}
+                      info={{ label: formatMessage(t.choices.detailsOf, { name }), open: () => setDetailRef(ref) }}
+                    />
                   </WizardSearchHit>
                 );
               })}
-            </div>
+            </ChoiceList>
+            {brings && (
+              <div className="space-y-3 pt-4">
+                <ChoiceHead title={formatMessage(t.subclassStep.brings, { name: labels.text(brings.name) })}>
+                  <Button size="sm" icon="info" onClick={() => setDetailRef(brings.ref)}>
+                    {t.choices.more}
+                  </Button>
+                </ChoiceHead>
+                <ul className="space-y-3 text-sm">
+                  {brings.data.features
+                    .filter((feature) => feature.level <= cls.level)
+                    .map((feature) => (
+                      <li key={feature.key}>
+                        <span className="font-semibold text-fg">
+                          {labels.text(feature.name)}, {formatMessage(t.preview.level, { level: feature.level })}
+                        </span>
+                        <span className="block text-fg-secondary">{teaser(labels.text(feature.description))}</span>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            )}
           </section>
         );
       })}
-      {detailEntry && (
-        <DetailDrawer open title={labels.text(detailEntry.name)} onClose={() => setDetailRef(null)} closeLabel={dictionary.ui.close}>
-          <div className="space-y-4">
-            <RulesText text={labels.text(detailEntry.description)} />
-            <h3 className="text-2xs font-semibold uppercase tracking-wide text-fg-muted">{t.subclassStep.features}</h3>
-            {detailEntry.data.features.map((feature) => (
-              <div key={feature.key} className="space-y-1">
-                <p className="text-xs font-semibold text-fg">
-                  {labels.text(feature.name)} <span className="font-normal text-fg-faint">({formatMessage(t.preview.level, { level: feature.level })})</span>
-                </p>
-                <RulesText text={labels.text(feature.description)} />
-              </div>
-            ))}
-            <EntryNotice dictionary={dictionary} entry={detailEntry} />
-          </div>
-        </DetailDrawer>
-      )}
+      {detailEntry && <EntryFeatures entry={detailEntry} features={detailEntry.data.features} labels={labels} dictionary={dictionary} onClose={() => setDetailRef(null)} />}
     </div>
   );
 }
 
-/** Spell slots of the character: shared slots and Pact Magic slots */
-function slotSummary(spellcasting: readonly SpellcastingInfo[], t: StepProps['t']): string {
+/** Spell slots of the character: shared slots and Pact Magic slots, a circle for each */
+function SpellSlots({ spellcasting, t }: { spellcasting: readonly SpellcastingInfo[]; t: StepProps['t'] }) {
   const shared = spellcasting.find((info) => info.spellSlots.length > 0)?.spellSlots ?? [];
   const pact = spellcasting.find((info) => info.pactSlots)?.pactSlots ?? null;
-  return [
-    ...shared.map((count, index) => formatMessage(t.spellsStep.slotLevel, { level: index + 1, count })),
-    ...(pact ? [formatMessage(t.spellsStep.pactSlots, pact)] : []),
-  ].join(' · ');
+  if (shared.length === 0 && !pact) return null;
+  return (
+    <ul aria-label={t.spellsStep.slots} className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+      {shared.map((count, index) => (
+        <li key={index} className="flex items-center gap-2">
+          <span className="sr-only">{formatMessage(t.spellsStep.slotLevel, { level: index + 1, count })}</span>
+          <span aria-hidden="true">{formatMessage(t.spellsStep.slotName, { level: index + 1 })}</span>
+          <Dots filled={count} count={count} />
+        </li>
+      ))}
+      {pact && <li>{formatMessage(t.spellsStep.pactSlots, pact)}</li>}
+    </ul>
+  );
 }
 
 export function StepSpells(props: StepProps & { spellcasting: readonly SpellcastingInfo[] }) {
-  const { resolved, labels, t, spellcasting } = props;
+  const { resolved, content, labels, t, spellcasting } = props;
   const slots = resolved.slots.filter(isClassSpellSlot);
   const multi = spellcasting.length > 1;
-  const summary = slotSummary(spellcasting, t);
   const covered = new Set(spellcasting.map((info) => info.prefix));
   // Spell choices of a class the engine has no spellcasting info for (should not happen) stay visible.
   const loose = slots.filter((slot) => !covered.has(classPrefixOf(slot.id) ?? ''));
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <WizardStepHeader title={t.spellsStep.title} description={t.spellsStep.text} />
-      {multi && summary && (
-        <p className="rounded-lg border border-line-subtle bg-surface px-3 py-2 text-xs">
-          <span className="block text-2xs text-fg-muted">{t.spellsStep.slots}</span>
-          <span className="font-semibold text-fg">{summary}</span>
-        </p>
-      )}
+      {multi && <SpellSlots spellcasting={spellcasting} t={t} />}
       {spellcasting.map((info) => {
         const own = slots.filter((slot) => classPrefixOf(slot.id) === info.prefix);
         const cls = resolved.classes.find((entry) => entry.prefix === info.prefix);
         const title = cls ? formatMessage(t.subclassStep.classTitle, { class: labels.text(cls.entry.name), level: cls.level }) : '';
         return (
-          <section key={info.prefix} className={multi ? 'space-y-4 pt-2 border-t border-line-subtle' : 'space-y-6'} aria-label={multi ? title : undefined}>
-            {multi && <h3 className="font-serif font-bold text-heading">{title}</h3>}
-            <dl className="grid gap-2 sm:grid-cols-3 text-xs">
-              {[
-                [t.spellsStep.saveDc, String(info.saveDc)],
-                [t.spellsStep.attack, labels.modifier(info.attackBonus)],
-                ...(multi ? [] : [[t.spellsStep.slots, summary]]),
-              ].map(([term, value]) => (
-                <div key={term} className="rounded-lg border border-line-subtle bg-surface px-3 py-2">
-                  <dt className="text-2xs text-fg-muted">{term}</dt>
-                  <dd className="font-semibold text-fg">{value}</dd>
-                </div>
-              ))}
-            </dl>
+          <section key={info.prefix} className="space-y-8" aria-label={multi ? title : undefined}>
+            <div className="space-y-3">
+              {multi && <ChoiceHead title={title} />}
+              <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+                {[
+                  [t.spellsStep.attack, labels.modifier(info.attackBonus)],
+                  [t.spellsStep.saveDc, String(info.saveDc)],
+                ].map(([term, value]) => (
+                  <div key={term} className="flex items-baseline gap-2">
+                    <dt>{term}</dt>
+                    <dd className="font-serif text-xl font-semibold text-fg lining-nums">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              {!multi && <SpellSlots spellcasting={spellcasting} t={t} />}
+            </div>
             {info.alwaysPrepared.length > 0 && (
-              <div className="space-y-2" role="group" aria-label={t.spellsStep.alwaysPreparedTitle}>
-                <h4 className="text-sm font-semibold text-fg">{t.spellsStep.alwaysPreparedTitle}</h4>
-                <p className="text-xs text-fg-muted">{t.spellsStep.alwaysPreparedText}</p>
-                <ul className="flex flex-wrap gap-2 text-xs">
-                  {info.alwaysPrepared.map((ref) => (
-                    <li key={ref} className="px-2 py-1 rounded-md border border-line-gold text-gold">
-                      {labels.entry('spell', ref)}
-                    </li>
-                  ))}
+              <div className="space-y-3" role="group" aria-label={t.spellsStep.alwaysPreparedTitle}>
+                <ChoiceHead title={t.spellsStep.alwaysPreparedTitle} hint={t.spellsStep.alwaysPreparedText} />
+                <ul className="realm-surface realm-list-rule realm-choice-list" data-columns>
+                  {info.alwaysPrepared.map((ref) => {
+                    const spell = content.get('spell', ref);
+                    return (
+                      <li key={ref} className="realm-choice-row">
+                        <span className="realm-choice-row__picture">{thingPicture('spell', spell, spell ? SCHOOL_ICONS[spell.data.school] : 'sparkles')}</span>
+                        <span className="realm-choice-row__word min-w-0 flex-1">{labels.entry('spell', ref)}</span>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             )}
@@ -474,49 +510,34 @@ export function StepBackground(props: StepProps) {
     update({ build: { ...data.build, background: ref, backgroundBonus: {}, choices: withoutChoices(data.build, 'background.') } });
   };
   const slots = resolved.slots.filter((slot) => slot.source === 'background');
-  const backgrounds = content.list('background');
+  const backgrounds = byName(content.list('background'), labels);
   const picture = optionPictures(useOptionPictures(), content, 'background', backgrounds.map(({ ref }) => ref));
   return (
     <div className="space-y-6">
       <WizardStepHeader title={t.originStep.title} description={t.originStep.text} />
-      <div role="radiogroup" aria-label={t.originStep.title} className="realm-option-grid">
+      <ChoiceList label={t.originStep.title} role="radio">
         {backgrounds.map((entry) => {
           const feat = labels.backgroundFeat(entry.data);
           const skills = entry.data.skills.map(labels.skill).join(', ');
           const tools = entry.data.tools.fixed.map((tool) => labels.entry('item', content.resolve('item', tool))).join(', ');
           return (
             <WizardSearchHit key={entry.ref} texts={[...Object.values(entry.name), feat, skills, tools]}>
-              <OptionCard
+              <ChoiceRow
+                role="radio"
                 title={labels.text(entry.name)}
                 origin={labels.origin(entry.ref)}
-                media={picture?.(entry.ref)}
+                picture={picture?.(entry.ref)}
+                text={feat}
+                more={[entry.data.abilityScores.map(labels.abilityShort).join(', '), skills, tools].filter(Boolean).join(' · ')}
                 checked={data.build.background === entry.ref}
-                onSelect={() => select(entry.ref)}
                 hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
-                description={feat}
-              >
-                <span className="block text-2xs text-fg-faint">
-                  {formatMessage(t.originStep.abilities, { abilities: entry.data.abilityScores.map(labels.abilityShort).join(', ') })}
-                </span>
-                <span className="block text-2xs text-fg-faint">
-                  {formatMessage(t.originStep.skills, { skills })}
-                </span>
-                {entry.data.tools.fixed.length > 0 && (
-                  <span className="block text-2xs text-fg-faint">
-                    {formatMessage(t.originStep.tools, { tools })}
-                  </span>
-                )}
-              </OptionCard>
+                onSelect={() => select(entry.ref)}
+              />
             </WizardSearchHit>
           );
         })}
-      </div>
-      {slots.length > 0 && (
-        <div className="space-y-4 pt-2 border-t border-line-subtle">
-          <h3 className="font-serif font-bold text-heading">{t.originStep.choicesTitle}</h3>
-          <ChoiceSlots {...props} slots={slots} />
-        </div>
-      )}
+      </ChoiceList>
+      {slots.length > 0 && <ChoiceSlots key={data.build.background} {...props} slots={slots} />}
     </div>
   );
 }
@@ -532,121 +553,48 @@ export function StepSpecies(props: StepProps) {
     update({ build: { ...data.build, species: ref, choices: withoutChoices(data.build, 'species.') }, art });
   };
   const slots = resolved.slots.filter((slot) => slot.source === 'species');
-  const portraits = data.build.species ? speciesPortraits(data.build.species) : [];
-  const upload = usePortraitUpload(data, update, t.detailsStep, props.pictures);
-  const [gallery, setGallery] = useState(false);
-  const choosePainted = (id: string) => (data.portrait ? upload.remove(id) : update({ art: id }));
-  // A painted portrait of another species, chosen in the gallery, shows as its own choice
-  const foreign = !data.portrait && data.art && !portraits.some((id) => id === data.art) ? portraitArt(data.art) : null;
+  const { dictionary } = props;
+  const chosen = data.build.species ? content.get('species', data.build.species) : null;
+  const [more, setMore] = useState(false);
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <WizardStepHeader title={t.speciesStep.title} description={t.speciesStep.text} />
-      <div role="radiogroup" aria-label={t.speciesStep.title} className="realm-option-grid">
-        {content.list('species').map((entry) => {
+      <ChoiceTiles label={t.speciesStep.title} role="radio">
+        {byName(content.list('species'), labels).map((entry) => {
           const art = entryArt('species', entry.ref);
           return (
-          <WizardSearchHit key={entry.ref} texts={Object.values(entry.name)}>
-            <OptionCard
-              media={art ? <ArtPicture id={art} /> : undefined}
-              title={labels.text(entry.name)}
-              origin={labels.origin(entry.ref)}
-              checked={data.build.species === entry.ref}
-              onSelect={() => select(entry.ref)}
-              hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
-              badge={entry.data.edition === '5.1' ? props.dictionary.srdEntry.edition51 : undefined}
-              description={[
-                entry.data.sizes.map((size) => props.dictionary.rules.sizes[size]).join(' / '),
-                formatMessage(t.speciesStep.speed, { speed: formatMeasure(entry.data.speed, 'foot') }),
-                entry.data.darkvision ? formatMessage(t.speciesStep.darkvision, { range: formatMeasure(entry.data.darkvision, 'foot') }) : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            />
-          </WizardSearchHit>
+            <WizardSearchHit key={entry.ref} texts={Object.values(entry.name)}>
+              <ChoiceTile
+                role="radio"
+                title={labels.text(entry.name)}
+                text={entry.data.edition === '5.1' ? dictionary.srdEntry.edition51 : labels.origin(entry.ref)}
+                hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
+                picture={art ? <ArtPicture id={art} /> : thingPicture('option', null, 'user')}
+                checked={data.build.species === entry.ref}
+                onSelect={() => select(entry.ref)}
+              />
+            </WizardSearchHit>
           );
         })}
-      </div>
-      {data.build.species && !props.playerOnly && (
-        <div className="space-y-3 pt-2 border-t border-line-subtle">
-          <h3 className="font-serif font-bold text-heading">{t.speciesStep.portraitTitle}</h3>
-          <p className="text-xs text-fg-muted">{t.speciesStep.portraitText}</p>
-          <div role="radiogroup" aria-label={t.speciesStep.portraitTitle} className="realm-portrait-choices">
-            {portraits.map((id, index) => {
-              const checked = !data.portrait && data.art === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="radio"
-                  aria-checked={checked}
-                  aria-label={formatMessage(t.speciesStep.portraitOption, { number: index + 1 })}
-                  className="realm-portrait-choice"
-                  onClick={() => choosePainted(id)}
-                >
-                  <ArtPicture id={id} />
-                  {checked && <Icon name="check" className="realm-portrait-choice__mark" />}
-                </button>
-              );
-            })}
-            {foreign && (
-              <button type="button" role="radio" aria-checked aria-label={t.speciesStep.portraitChosen} className="realm-portrait-choice">
-                <ArtPicture id={foreign} />
-                <Icon name="check" className="realm-portrait-choice__mark" />
-              </button>
-            )}
-            <button
-              type="button"
-              role="radio"
-              aria-checked={data.portrait !== null}
-              aria-label={data.portrait ? t.detailsStep.portraitChoose : undefined}
-              className="realm-portrait-choice realm-portrait-choice--icon"
-              onClick={upload.open}
-              disabled={upload.uploading}
-            >
-              {data.portrait ? (
-                <PortraitImage portrait={data.portrait} alt={formatMessage(props.dictionary.characters.card.portraitAlt, { name: data.name })} className="w-full h-full border-0 rounded-none" />
-              ) : (
-                <>
-                  <Icon name={upload.uploading ? 'loader' : 'upload'} size={28} className={upload.uploading ? 'animate-spin' : undefined} />
-                  <span className="text-2xs">{upload.uploading ? t.detailsStep.portraitUploading : t.speciesStep.portraitUpload}</span>
-                </>
-              )}
-              {data.portrait && <Icon name="check" className="realm-portrait-choice__mark" />}
-            </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={!data.portrait && !data.art}
-              className="realm-portrait-choice realm-portrait-choice--icon"
-              onClick={() => (data.portrait ? upload.remove() : update({ art: undefined }))}
-            >
-              <Icon name="emblem-character" size={32} />
-              <span className="text-2xs">{t.speciesStep.portraitNone}</span>
-            </button>
-          </div>
-          <Button variant="secondary" size="sm" icon="image" onClick={() => setGallery(true)}>
-            {t.speciesStep.portraitAll}
-          </Button>
-          <PortraitGallery
-            open={gallery}
-            onClose={() => setGallery(false)}
-            selected={data.portrait ? null : (data.art ?? null)}
-            onSelect={choosePainted}
-            content={content}
-            labels={labels}
-            t={t.speciesStep}
-            closeLabel={props.dictionary.ui.close}
+      </ChoiceTiles>
+      {chosen && (
+        <section className="space-y-3" aria-label={labels.text(chosen.name)}>
+          <ChoiceHead title={labels.text(chosen.name)}>
+            <Button size="sm" icon="info" onClick={() => setMore(true)}>
+              {t.choices.more}
+            </Button>
+          </ChoiceHead>
+          <ChoiceFacts
+            facts={[
+              [t.speciesStep.size, chosen.data.sizes.map((size) => dictionary.rules.sizes[size]).join(' / ')],
+              [t.speciesStep.speed, formatMeasure(chosen.data.speed, 'foot')],
+              chosen.data.darkvision ? [t.speciesStep.darkvision, formatMeasure(chosen.data.darkvision, 'foot')] : null,
+            ]}
           />
-          <PortraitFileInput upload={upload} />
-          <PortraitTools data={data} update={update} upload={upload} dictionary={props.dictionary} t={t.detailsStep} />
-        </div>
+          {more && <EntryFeatures entry={chosen} features={chosen.data.traits} levels={false} labels={labels} dictionary={dictionary} onClose={() => setMore(false)} />}
+        </section>
       )}
-      {slots.length > 0 && (
-        <div className="space-y-4 pt-2 border-t border-line-subtle">
-          <h3 className="font-serif font-bold text-heading">{t.speciesStep.choicesTitle}</h3>
-          <ChoiceSlots {...props} slots={slots} />
-        </div>
-      )}
+      {slots.length > 0 && <ChoiceSlots key={data.build.species} {...props} slots={slots} />}
     </div>
   );
 }

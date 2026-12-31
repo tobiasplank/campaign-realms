@@ -8,12 +8,11 @@
 import { useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
-import Checkbox from '../../base/Checkbox';
+import ChoiceRows from '../../base/ChoiceRows';
 import ConfirmButton from '../../base/ConfirmButton';
 import Dialog from '../../base/Dialog';
 import Icon, { type IconName } from '../../base/Icon';
-import SegmentedControl from '../../base/SegmentedControl';
-import SelectField from '../../base/SelectField';
+import Toggle from '../../base/Toggle';
 import UserAvatar from '../../base/UserAvatar';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/crowns';
@@ -21,7 +20,8 @@ import { CROWN_TERMS, passCrown, setDeputy } from '../../../lib/campaign/crowns'
 import { TRANSFER_PREVIOUS_ROLES, type TransferPreviousRole } from '../../../lib/campaign/roles';
 import { formatMessage } from '../../../lib/ui/format';
 import { shownMessage } from '../../../lib/ui/serverMessage';
-import { CROWN_CLASS, CrownMark } from './CrownTag';
+import { CROWN_CLASS } from './CrownTag';
+import '../../../styles/party.css';
 
 /** A DM who can carry a crown */
 export interface CrownPerson {
@@ -41,28 +41,49 @@ interface CrownDialogProps {
   onClose: () => void;
 }
 
-const Points = ({ points }: { points: { icon: IconName; text: string }[] }) => (
-  <ul className="space-y-2 text-sm text-fg-secondary">
+const Points = ({ points }: { points: { icon: IconName; title: string; text?: string }[] }) => (
+  <ul className="realm-surface realm-list-rule px-4">
     {points.map((point) => (
-      <li key={point.text} className="flex items-start gap-2.5">
-        <Icon name={point.icon} className="mt-0.5 shrink-0 text-accent" />
-        <span>{point.text}</span>
+      <li key={point.title} className="flex items-center gap-3 py-3 text-xs">
+        <Icon name={point.icon} className="shrink-0 text-xl text-fg-secondary" />
+        <span>
+          <strong className="block text-sm">{point.title}</strong>
+          {point.text}
+        </span>
       </li>
     ))}
   </ul>
 );
 
-/** The chosen DM, with a choice when there are several */
+/** Whom the crown goes to: a row with the picture, a choice among several */
+function Choice({ label, person, deputyId, candidates, unnamed, busy, onChoose, dictionary }: { label: string; person: CrownPerson; deputyId: string | null; candidates: CrownPerson[]; unnamed: string; busy: boolean; onChoose: (id: string) => void; dictionary: TranslationDictionary }) {
+  return (
+    <ChoiceRows
+      label={label}
+      value={person.id}
+      onChange={onChoose}
+      options={candidates.map((candidate) => ({
+        value: candidate.id,
+        label: candidate.name || unnamed,
+        detail: candidate.id === deputyId ? dictionary.crowns.carriesSilver : dictionary.roles.dm,
+        disabled: busy,
+        picture: <UserAvatar src={candidate.avatarUrl} name={candidate.name || unnamed} size="md" className="realm-member__picture" />,
+      }))}
+    />
+  );
+}
+
+/** The chosen DM */
 function useChoice(candidates: CrownPerson[], unnamed: string) {
   const [id, setId] = useState(candidates[0]?.id ?? '');
   const person = candidates.find((candidate) => candidate.id === id) ?? candidates[0];
-  return { person, name: person?.name || unnamed, setId, options: candidates.map((candidate) => ({ value: candidate.id, label: candidate.name || unnamed })) };
+  return { person, name: person?.name || unnamed, setId };
 }
 
-export function PassCrownDialog({ campaignId, candidates, deputyId, deputyName, me, dictionary, onClose, onPassed }: CrownDialogProps & { me: CrownPerson; onPassed: (name: string) => void }) {
+export function PassCrownDialog({ campaignId, candidates, deputyId, deputyName, dictionary, onClose, onPassed }: CrownDialogProps & { onPassed: (name: string) => void }) {
   const c = dictionary.crowns;
   const t = c.pass;
-  const { person, name, setId, options } = useChoice(candidates, c.unnamed);
+  const { person, name, setId } = useChoice(candidates, c.unnamed);
   const [role, setRole] = useState<TransferPreviousRole>('dm');
   const [becomeDeputy, setBecomeDeputy] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -83,59 +104,28 @@ export function PassCrownDialog({ campaignId, candidates, deputyId, deputyName, 
   };
 
   return (
-    <Dialog
-      open
-      title={candidates.length > 1 ? t.titleOpen : formatMessage(t.title, { name })}
-      icon="crown"
-      iconClassName={CROWN_CLASS.gold}
-      onClose={onClose}
-      closeLabel={c.close}
-      footer={
-        <>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={onClose}>
-            {c.cancel}
-          </Button>
-          <ConfirmButton size="sm" variant="danger" icon="crown" confirmLabel={t.confirm} busy={busy} onConfirm={pass}>
+    <Dialog open size="sm" title={t.heading} description={t.about} icon="crown" iconClassName={CROWN_CLASS.gold} onClose={onClose} closeLabel={c.close}>
+      <div className="space-y-5 pb-3">
+        {error && <Alert tone="danger">{error}</Alert>}
+        <Choice label={t.choose} person={person} deputyId={deputyId} candidates={candidates} unnamed={c.unnamed} busy={busy} onChoose={setId} dictionary={dictionary} />
+        <div>
+          <h3 className="font-serif text-xl font-semibold">{formatMessage(t.only, { name })}</h3>
+          <p className="text-sm">{t.rights}</p>
+        </div>
+        <ChoiceRows<TransferPreviousRole> label={t.role} value={role} onChange={setRole} options={TRANSFER_PREVIOUS_ROLES.map((value) => ({ value, label: dictionary.roles[value], disabled: busy }))} hint={role === 'dm' ? undefined : t.roleHint} />
+        {role === 'dm' && (
+          <div className="realm-surface px-4 py-3">
+            <Toggle checked={becomeDeputy} onChange={setBecomeDeputy} label={t.deputy} description={deputyHint} disabled={busy} />
+          </div>
+        )}
+        <div className="flex flex-col items-center gap-1">
+          <ConfirmButton variant="primary" className="w-full max-w-80" confirmLabel={t.confirm} busy={busy} onConfirm={pass}>
             {t.button}
           </ConfirmButton>
-        </>
-      }
-    >
-      <div className="space-y-5">
-        {error && <Alert tone="danger">{error}</Alert>}
-        {candidates.length > 1 && <SelectField label={t.choose} value={person.id} options={options} onChange={setId} disabled={busy} />}
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-center text-sm">
-          <div className="flex min-w-0 flex-col items-center gap-1">
-            <UserAvatar src={me.avatarUrl} name={me.name || c.unnamed} size="lg" />
-            <span className="font-semibold text-fg">{t.you}</span>
-            <span className="text-xs text-fg-muted">{role === 'dm' ? t.staysDm : role === 'player' ? t.becomesPlayer : t.becomesGuest}</span>
-          </div>
-          <div className="flex flex-col items-center gap-1 text-fg-muted">
-            <CrownMark kind="gold" className="text-2xl" />
-            <Icon name="arrow-right" />
-          </div>
-          <div className="flex min-w-0 flex-col items-center gap-1">
-            <UserAvatar src={person.avatarUrl} name={name} size="lg" />
-            <span className="max-w-full truncate font-semibold text-fg">{name}</span>
-            <span className="text-xs text-fg-muted">{t.becomesOwner}</span>
-          </div>
+          <Button variant="ghost" disabled={busy} onClick={onClose}>
+            {c.cancel}
+          </Button>
         </div>
-        <div className="space-y-2">
-          <p className="text-sm font-semibold text-fg">{formatMessage(t.only, { name })}</p>
-          <Points
-            points={[
-              { icon: 'shield', text: t.appoint },
-              { icon: 'crown', text: t.give },
-              { icon: 'trash', text: t.delete },
-            ]}
-          />
-        </div>
-        <div className="space-y-2">
-          <p className="text-sm font-semibold text-fg">{t.role}</p>
-          <SegmentedControl<TransferPreviousRole> label={t.role} value={role} onChange={setRole} options={TRANSFER_PREVIOUS_ROLES.map((value) => ({ value, label: dictionary.roles[value] }))} />
-          {role !== 'dm' && <p className="text-xs text-warning">{t.roleHint}</p>}
-        </div>
-        {role === 'dm' && <Checkbox checked={becomeDeputy} onChange={setBecomeDeputy} label={t.deputy} description={deputyHint} disabled={busy} />}
       </div>
     </Dialog>
   );
@@ -144,7 +134,7 @@ export function PassCrownDialog({ campaignId, candidates, deputyId, deputyName, 
 export function SilverCrownDialog({ campaignId, candidates, deputyId, deputyName, dictionary, onClose, onGiven }: CrownDialogProps & { onGiven: (id: string, name: string) => void }) {
   const c = dictionary.crowns;
   const t = c.silver;
-  const { person, name, setId, options } = useChoice(candidates, c.unnamed);
+  const { person, name, setId } = useChoice(candidates, c.unnamed);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!person) return null;
@@ -162,36 +152,27 @@ export function SilverCrownDialog({ campaignId, candidates, deputyId, deputyName
   };
 
   return (
-    <Dialog
-      open
-      title={candidates.length > 1 ? t.titleOpen : formatMessage(t.title, { name })}
-      icon="crown"
-      iconClassName={CROWN_CLASS.silver}
-      onClose={onClose}
-      closeLabel={c.close}
-      footer={
-        <>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={onClose}>
-            {c.cancel}
-          </Button>
-          <Button size="sm" variant="primary" icon="crown" busy={busy} onClick={() => void give()}>
-            {t.button}
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-4">
+    <Dialog open size="sm" title={t.heading} description={t.about} icon="crown" iconClassName={CROWN_CLASS.silver} onClose={onClose} closeLabel={c.close}>
+      <div className="space-y-5 pb-3">
         {error && <Alert tone="danger">{error}</Alert>}
-        {candidates.length > 1 && <SelectField label={t.choose} value={person.id} options={options} onChange={setId} disabled={busy} />}
-        <p className="text-sm text-fg-secondary">{formatMessage(t.text, { name })}</p>
+        <Choice label={t.choose} person={person} deputyId={deputyId} candidates={candidates} unnamed={c.unnamed} busy={busy} onChoose={setId} dictionary={dictionary} />
+        <p className="text-sm">{formatMessage(t.text, { name })}</p>
         <Points
           points={[
-            { icon: 'log-out', text: formatMessage(t.leave, { name }) },
-            { icon: 'hourglass', text: formatMessage(t.away, { name, days: CROWN_TERMS.deputy.absent, answer: CROWN_TERMS.deputy.answer }) },
-            { icon: 'undo', text: t.back },
-            ...(deputyId && deputyId !== person.id ? [{ icon: 'info' as const, text: formatMessage(t.replaces, { name: deputyName || c.unnamed }) }] : []),
+            { icon: 'log-out', title: t.leave, text: formatMessage(t.leaveThen, { name }) },
+            { icon: 'hourglass', title: formatMessage(t.away, { days: CROWN_TERMS.deputy.absent }), text: formatMessage(t.awayThen, { name, answer: CROWN_TERMS.deputy.answer }) },
+            { icon: 'undo', title: t.back },
+            ...(deputyId && deputyId !== person.id ? [{ icon: 'info' as const, title: formatMessage(t.replaces, { name: deputyName || c.unnamed }) }] : []),
           ]}
         />
+        <div className="flex flex-col items-center gap-1">
+          <Button variant="primary" className="w-full max-w-80" busy={busy} onClick={() => void give()}>
+            {t.button}
+          </Button>
+          <Button variant="ghost" disabled={busy} onClick={onClose}>
+            {c.cancel}
+          </Button>
+        </div>
       </div>
     </Dialog>
   );

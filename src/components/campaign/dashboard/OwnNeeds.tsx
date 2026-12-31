@@ -5,13 +5,13 @@ import AttentionRow from './AttentionRow';
 
 export default function OwnNeeds({ rows }: { rows: readonly NeedsYouRow[] }) {
   return (
-    <ul className="space-y-2">
-      {rows.map(({ key, icon, text, openLabel, open }) =>
+    <ul className="realm-list-rule">
+      {rows.map(({ key, text, openLabel, open }) =>
         typeof open === 'string' ? (
-          <AttentionRow key={key} icon={icon} text={text} href={open} linkLabel={openLabel} />
+          <AttentionRow key={key} text={text} href={open} linkLabel={openLabel} />
         ) : (
-          <AttentionRow key={key} icon={icon} text={text}>
-            <Button size="sm" variant="ghost" icon="arrow-right" onClick={open}>
+          <AttentionRow key={key} text={text}>
+            <Button size="sm" variant="ghost" onClick={open}>
               {openLabel}
             </Button>
           </AttentionRow>

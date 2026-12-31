@@ -1,0 +1,219 @@
+/* The painting behind the top of a page (HeadPicture.tsx). It begins under the
+   header, which has no ground of its own there, and fades into the page. */
+.realm-head-picture {
+  --realm-head-veil: var(--realm-ground);
+  /* `--realm-head-strength` on `body`: a page whose words stand in the middle of the painting makes it quieter */
+
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 19rem;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.realm-head-picture[data-tall] {
+  height: 26.875rem;
+}
+
+.realm-head-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 66% 45%;
+  opacity: var(--realm-head-strength, 1);
+}
+
+/* A place by day and by night: one painting for each mode */
+:root[data-mode="light"] .realm-head-picture [data-art-mode="dark"],
+:root:not([data-mode="light"]) .realm-head-picture [data-art-mode="light"] {
+  display: none;
+}
+
+/* By day dark script loses more to the painting than light script does at night */
+:root[data-mode="light"] .realm-head-picture img {
+  opacity: var(--realm-head-strength, 0.85);
+}
+
+.realm-head-picture::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--realm-head-veil) 72%, transparent) 0,
+    color-mix(in srgb, var(--realm-head-veil) 14%, transparent) 20%,
+    color-mix(in srgb, var(--realm-head-veil) 66%, transparent) 38%,
+    color-mix(in srgb, var(--realm-head-veil) 78%, transparent) 52%,
+    color-mix(in srgb, var(--realm-head-veil) 88%, transparent) 66%,
+    var(--realm-head-veil) 97%
+  );
+}
+
+/* Phones by night: the painting is dark itself. It stays a picture and only
+   gets quiet where the lists begin; actions upon it bring a ground of their
+   own (`realm-picture-actions`) */
+@media (max-width: 799.98px) {
+  :root:not([data-mode="light"]) .realm-head-picture:not([data-tall])::after {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--realm-head-veil) 68%, transparent) 0,
+      color-mix(in srgb, var(--realm-head-veil) 16%, transparent) 16%,
+      color-mix(in srgb, var(--realm-head-veil) 54%, transparent) 28%,
+      color-mix(in srgb, var(--realm-head-veil) 60%, transparent) 52%,
+      color-mix(in srgb, var(--realm-head-veil) 78%, transparent) 66%,
+      var(--realm-head-veil) 97%
+    );
+  }
+
+  /* And by day: clear between the name and the title, quiet from the title on (measured with every painting, 5.5:1 and more) */
+  :root[data-mode="light"] .realm-head-picture:not([data-tall]) img {
+    opacity: var(--realm-head-strength, 1);
+  }
+
+  :root[data-mode="light"] .realm-head-picture:not([data-tall])::after {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--realm-head-veil) 66%, transparent) 0,
+      color-mix(in srgb, var(--realm-head-veil) 8%, transparent) 16%,
+      color-mix(in srgb, var(--realm-head-veil) 24%, transparent) 27%,
+      color-mix(in srgb, var(--realm-head-veil) 66%, transparent) 40%,
+      color-mix(in srgb, var(--realm-head-veil) 74%, transparent) 55%,
+      color-mix(in srgb, var(--realm-head-veil) 86%, transparent) 66%,
+      var(--realm-head-veil) 97%
+    );
+  }
+}
+
+/* Phones, pages with a way back above their title: the words begin higher, so the painting grows quiet sooner */
+@media (max-width: 799.98px) {
+  :root:has(.realm-on-picture > [class*="btn--ghost"]:first-child, .realm-split__back, .realm-page__back) .realm-head-picture:not([data-tall])::after {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--realm-head-veil) 68%, transparent) 0,
+      color-mix(in srgb, var(--realm-head-veil) 12%, transparent) 15%,
+      color-mix(in srgb, var(--realm-head-veil) 30%, transparent) 22%,
+      color-mix(in srgb, var(--realm-head-veil) 84%, transparent) 33%,
+      color-mix(in srgb, var(--realm-head-veil) 84%, transparent) 55%,
+      color-mix(in srgb, var(--realm-head-veil) 88%, transparent) 66%,
+      var(--realm-head-veil) 97%
+    );
+  }
+}
+
+/* Phones by day, pages outside a campaign (PictureLayout.astro): without a header the title begins at the
+   very top, so the painting is quiet there and clears below the words */
+@media (max-width: 799.98px) {
+  :root[data-mode="light"] .realm-page:not([data-stage]):not(:has(.realm-page__back)) > .realm-head-picture::after {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--realm-head-veil) 60%, transparent) 0,
+      color-mix(in srgb, var(--realm-head-veil) 60%, transparent) 34%,
+      color-mix(in srgb, var(--realm-head-veil) 24%, transparent) 48%,
+      color-mix(in srgb, var(--realm-head-veil) 84%, transparent) 62%,
+      var(--realm-head-veil) 97%
+    );
+  }
+}
+
+/* Phones, pages whose painting is what they show: quiet behind title and line on top, clear between them and the words below */
+@media (max-width: 799.98px) {
+  .realm-page[data-stage] > .realm-head-picture::after {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--realm-head-veil) 64%, transparent) 0,
+      color-mix(in srgb, var(--realm-head-veil) 64%, transparent) 26%,
+      color-mix(in srgb, var(--realm-head-veil) 8%, transparent) 40%,
+      color-mix(in srgb, var(--realm-head-veil) 16%, transparent) 56%,
+      color-mix(in srgb, var(--realm-head-veil) 88%, transparent) 70%,
+      var(--realm-head-veil) 97%
+    );
+  }
+}
+
+/* Their bar lies upon the painting too, until the page scrolls under it (WizardLayout.astro) */
+[data-upon-picture]:not([data-scrolled]):has([data-clear-motif]) .realm-navbar {
+  border-color: transparent;
+  background: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+/* Phones, pages with little to say (joining, an invitation, the welcome): the
+   title stands on top, and below it the motif stays free by day and by night.
+   Their header carries `data-clear-motif` and leaves that room (11rem high) */
+@media (max-width: 799.98px) {
+  :root:has([data-clear-motif]) .realm-head-picture:not([data-tall]) {
+    height: 21rem;
+  }
+
+  :root:has([data-clear-motif]) .realm-head-picture:not([data-tall]) img {
+    opacity: 1;
+  }
+
+  :root:has([data-clear-motif]) .realm-head-picture:not([data-tall])::after {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--realm-head-veil) 68%, transparent) 0,
+      color-mix(in srgb, var(--realm-head-veil) 44%, transparent) 18%,
+      color-mix(in srgb, var(--realm-head-veil) 60%, transparent) 28%,
+      color-mix(in srgb, var(--realm-head-veil) 58%, transparent) 43%,
+      color-mix(in srgb, var(--realm-head-veil) 6%, transparent) 54%,
+      color-mix(in srgb, var(--realm-head-veil) 6%, transparent) 65%,
+      color-mix(in srgb, var(--realm-head-veil) 80%, transparent) 79%,
+      var(--realm-head-veil) 97%
+    );
+  }
+}
+
+@media (min-width: 800px) {
+  .realm-head-picture {
+    height: clamp(22.5rem, 17vw, 36rem);
+  }
+
+  .realm-head-picture[data-tall] {
+    height: clamp(32.5rem, 22vw, 46rem);
+  }
+
+  .realm-head-picture img {
+    object-position: 50% 45%;
+  }
+
+  /* The camp by night: its fire burns in the left half, where the title stands. It moves right of it, the wood behind the title fades */
+  .realm-head-picture[data-tall] [data-art-mode="dark"] img {
+    margin-left: 24%;
+    mask: linear-gradient(90deg, transparent, #000 22%);
+  }
+
+  /* The menu and the row above the content read upon the veil, down there from 14rem on.
+     The title stands left on the calm part, the motif stays clear on the right */
+  .realm-head-picture::after {
+    background:
+      linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--realm-head-veil) 80%, transparent) 0,
+        color-mix(in srgb, var(--realm-head-veil) 62%, transparent) 3.5rem,
+        color-mix(in srgb, var(--realm-head-veil) 12%, transparent) 7.5rem,
+        color-mix(in srgb, var(--realm-head-veil) 12%, transparent) 46%,
+        color-mix(in srgb, var(--realm-head-veil) 70%, transparent) 62%,
+        color-mix(in srgb, var(--realm-head-veil) 86%, transparent) 82%,
+        var(--realm-head-veil) 98%
+      ),
+      linear-gradient(90deg, color-mix(in srgb, var(--realm-head-veil) 88%, transparent) 0, color-mix(in srgb, var(--realm-head-veil) 76%, transparent) 32%, transparent 64%);
+  }
+}
+
+/* On very wide windows the page stands in the middle: the motif moves right of it, and more of its height shows */
+@media (min-width: 137.5rem) {
+  .realm-head-picture:not([data-tall]) img {
+    width: max(90rem, 56%);
+    margin-left: auto;
+    mask: linear-gradient(90deg, transparent, #000 32rem);
+  }
+}
+
+@media print {
+  .realm-head-picture {
+    display: none;
+  }
+}

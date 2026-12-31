@@ -64,17 +64,14 @@
     "/campaigns/[publicId]/logs": {
       "css": 66
     },
-    "/campaigns/[publicId]/planning": {
-      "css": 66
-    },
     "/campaigns/[publicId]/maps": {
       "css": 66
     },
     "/campaigns/[publicId]/pictures": {
       "css": 67
     },
-    "/campaigns/[publicId]/table": {
-      "css": 67
+    "/campaigns/[publicId]/planning": {
+      "css": 66
     },
     "/campaigns/[publicId]/players": {
       "js": 406,
@@ -100,6 +97,9 @@
     },
     "/campaigns/[publicId]/shops": {
       "css": 66
+    },
+    "/campaigns/[publicId]/table": {
+      "css": 67
     },
     "/campaigns/[publicId]/welcome": {
       "css": 60
@@ -150,6 +150,9 @@
     "/login": {
       "css": 44
     },
+    "/login/address-changed": {
+      "css": 44
+    },
     "/login/forgot": {
       "css": 44
     },
@@ -163,6 +166,9 @@
       "css": 44
     },
     "/maintenance": {
+      "css": 44
+    },
+    "/onboarding/code": {
       "css": 44
     },
     "/onboarding/mfa": {
@@ -179,6 +185,15 @@
     },
     "/register/check-email": {
       "css": 44
+    },
+    "/settings/app": {
+      "css": 42
+    },
+    "/settings/codes": {
+      "css": 42
+    },
+    "/settings/vault": {
+      "css": 42
     },
     "/unavailable": {
       "css": 44

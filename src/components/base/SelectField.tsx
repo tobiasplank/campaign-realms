@@ -25,12 +25,12 @@ export default function SelectField<T extends string>({ label, value, options, o
   const id = useId();
   return (
     <div className={className ? `space-y-1.5 ${className}` : 'space-y-1.5'}>
-      <label htmlFor={id} className={hideLabel ? 'sr-only' : 'block text-sm font-medium text-fg'}>
+      <label htmlFor={id} className={hideLabel ? 'sr-only' : 'realm-field-label'}>
         {label}
       </label>
       <select
         id={id}
-        className="realm-input realm-select"
+        className="realm-input realm-input--field realm-select"
         value={value}
         disabled={disabled}
         aria-describedby={hint ? `${id}-hint` : undefined}
@@ -43,7 +43,7 @@ export default function SelectField<T extends string>({ label, value, options, o
         ))}
       </select>
       {hint && (
-        <p id={`${id}-hint`} className="text-2xs text-fg-faint">
+        <p id={`${id}-hint`} className="text-2xs text-fg-muted">
           {hint}
         </p>
       )}

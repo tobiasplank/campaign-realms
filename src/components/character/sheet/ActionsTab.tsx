@@ -1,10 +1,10 @@
 /**
- * "Actions" tab: weapon cards, limited uses (segment rings; the card opens
- * the rules of the feature or spell) and the standard actions of SRD 5.2.1
- * every character can take, in A to Z columns like the skills, with their
- * rules summary in the detail drawer.
+ * "Actions" tab: weapons, actions of features and extra damage; beside them
+ * limited uses with hit dice (dots; the "i" opens the rules of the feature or
+ * spell) and the standard actions of SRD 5.2.1 every character can take, from
+ * A to Z like the skills, with their rules summary in the detail drawer.
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type CSSProperties } from 'react';
 import Button from '../../base/Button';
 import DetailDrawer from '../../base/DetailDrawer';
 import RulesText from '../../base/RulesText';
@@ -14,11 +14,12 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/vocabulary';
+import '../../../i18n/parts/sheetInfo';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { setEquipped, spentUses, type CharacterPlayState, type PlayLimits, type PlayResource } from '../../../lib/play/state';
 import { assumedEquipped, wornFromLines } from '../../../lib/play/equipment';
-import { ClassResources, rechargeLabel } from '../../play/PlayPanel';
+import { ClassResources, rechargeLabel } from '../../play/playParts';
 import { localDice } from '../../../lib/play/dice';
 import type { Roller } from '../../play/useRoller';
 import type { InventoryLedgerView } from '../useInventoryLedger';
@@ -47,11 +48,11 @@ interface ActionsTabProps {
   inventory?: InventoryLedgerView | null;
 }
 
-const heading = 'font-serif font-bold text-heading mb-2';
+const heading = 'realm-sheet-title';
 
 export default function ActionsTab({ sheet, content, labels, dictionary, roller, play, attacks = true, inventory }: ActionsTabProps) {
   const t = dictionary.characters.sheet;
-  const info = dictionary.characters.info;
+  const info = dictionary.sheetInfo;
   const [detail, setDetail] = useState<{ kind: 'action'; action: StandardAction } | { kind: 'use'; use: PlayResource } | null>(null);
   const close = useCallback(() => setDetail(null), []);
   const visible = useSearchFilter();
@@ -75,7 +76,9 @@ export default function ActionsTab({ sheet, content, labels, dictionary, roller,
     ...(sheet.traits?.extraDamage ?? []).map((damage) => ({ name: labels.text(damage.name), dice: damage.dice, type: dictionary.vocabulary.damageTypes[damage.damageType], when: damage.when ? labels.text(damage.when) : null, once: damage.oncePerTurn === true })),
   ];
   return (
-    <div className="space-y-6">
+    <>
+    <div className="realm-sheet-columns">
+      <div className="realm-sheet-column empty:hidden">
       {attacks && shows('attacks') && <WeaponCards
           sheet={sheet}
           content={content}
@@ -87,33 +90,17 @@ export default function ActionsTab({ sheet, content, labels, dictionary, roller,
           wield={play ? { equipped: play.state.equipped ? wornFromLines(play.state.equipped, sheet.carried ?? sheet.equipment.items, (sheet.itemConditions?.stages.length ?? 0) > 0) : assumedEquipped(sheet), onChange: (equipped) => play.onChange(setEquipped(play.state, equipped)) } : undefined}
         />}
 
-      {play && play.limits.uses.length > 0 && shows('uses') && (
-        <section>
-          <h3 className={heading}>{t.uses}</h3>
-          <ClassResources
-            state={play.state}
-            limits={play.limits}
-            onChange={play.onChange}
-            dictionary={dictionary}
-            labels={labels}
-            visible={(key) => visible(searchId.use(key))}
-            note={(key) => <SearchAlias id={searchId.use(key)} />}
-            onDetails={(use) => setDetail({ kind: 'use', use })}
-          />
-        </section>
-      )}
-
       {attacks && shows('attacks') && <TraitActions actions={sheet.traits?.actions ?? []} limits={play?.limits} state={play?.state} dictionary={dictionary} labels={labels} roller={roller} heading={heading} onChange={play?.onChange} />}
 
       {extraDamage.length > 0 && shows('attacks') && (
         <section>
           <h3 className={heading}>{t.extraDamage}</h3>
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <ul className="realm-surface realm-list-rule px-4">
             {extraDamage.map(({ name, dice, type, when, once }, index) => {
               return (
-                <li key={`${name}.${index}`} className="realm-tile flex flex-wrap items-center gap-3 p-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-fg">{name}</p>
+                <li key={`${name}.${index}`} className="flex flex-wrap items-center gap-3 py-2">
+                  <div className="min-w-48 flex-1">
+                    <p className="text-sm text-fg">{name}</p>
                     <p className="text-xs text-fg-secondary">{formatMessage(t.extraDamageDice, { dice: localDice(dice, dictionary.characters.rolls), type })}</p>
                     {when && <p className="text-2xs text-fg-muted">{when}</p>}
                     {once && <p className="text-2xs text-fg-muted">{t.extraDamageOnce}</p>}
@@ -130,17 +117,37 @@ export default function ActionsTab({ sheet, content, labels, dictionary, roller,
         </section>
       )}
 
+      </div>
+
+      <div className="realm-sheet-column">
+      {play && (play.limits.uses.length > 0 || play.limits.hitDice.length > 0) && shows('uses') && (
+        <section>
+          <h3 className={heading}>{t.uses}</h3>
+          <ClassResources
+            hitDice
+            state={play.state}
+            limits={play.limits}
+            onChange={play.onChange}
+            dictionary={dictionary}
+            labels={labels}
+            visible={(key) => visible(searchId.use(key))}
+            note={(key) => <SearchAlias id={searchId.use(key)} />}
+            onDetails={(use) => setDetail({ kind: 'use', use })}
+          />
+        </section>
+      )}
+
       {attacks && actions.length > 0 && (
       <section>
-        <h3 className="font-serif font-bold text-heading">{t.standardActions}</h3>
+        <h3 className={heading}>{t.standardActions}</h3>
         <p className="text-2xs text-fg-muted mb-2">{t.standardActionsHint}</p>
-        <ul className="realm-tile realm-ruled-columns p-3 text-xs">
-          {actions.map((action) => (
-            <li key={action}>
+        <ul className="realm-surface realm-sheet-values realm-sheet-values--rows" style={{ '--rows': Math.ceil(actions.length / 2) } as CSSProperties}>
+          {actions.map((action, index) => (
+            <li key={action} data-end={index === actions.length - 1 || index === Math.ceil(actions.length / 2) - 1 || undefined}>
               {/* The whole row opens the details: the marker lights up on hover of the row */}
-              <button type="button" className="realm-action-row" aria-haspopup="dialog" onClick={() => setDetail({ kind: 'action', action })}>
+              <button type="button" className="realm-sheet-value realm-action-row" aria-haspopup="dialog" onClick={() => setDetail({ kind: 'action', action })}>
                 <InfoMarker className="realm-info-dot--inline" />
-                <span className="flex-1 text-fg font-semibold">
+                <span className="min-w-0 flex-1 hyphens-auto">
                   {t.actions[action].name}
                   <SearchAlias id={searchId.action(action)} />
                 </span>
@@ -150,6 +157,9 @@ export default function ActionsTab({ sheet, content, labels, dictionary, roller,
         </ul>
       </section>
       )}
+
+      </div>
+    </div>
 
       <DetailDrawer
         open={detail !== null}
@@ -162,7 +172,7 @@ export default function ActionsTab({ sheet, content, labels, dictionary, roller,
           <div className="space-y-4">
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
               <dt className="text-fg-muted">{info.use.left}</dt>
-              <dd className="font-mono font-semibold text-fg">{formatMessage(info.use.leftValue, { left: Math.max(0, detail.use.max - spentUses(play.state, detail.use.key)), max: detail.use.max })}</dd>
+              <dd className="realm-num font-semibold text-fg">{formatMessage(info.use.leftValue, { left: Math.max(0, detail.use.max - spentUses(play.state, detail.use.key)), max: detail.use.max })}</dd>
               <dt className="text-fg-muted">{info.use.recharge}</dt>
               <dd className="text-fg">{rechargeLabel(detail.use.recharge, dictionary.characters.play)}</dd>
             </dl>
@@ -170,6 +180,6 @@ export default function ActionsTab({ sheet, content, labels, dictionary, roller,
           </div>
         )}
       </DetailDrawer>
-    </div>
+    </>
   );
 }

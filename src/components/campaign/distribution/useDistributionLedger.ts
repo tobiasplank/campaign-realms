@@ -1,8 +1,8 @@
 /**
- * Everything the tab "Distribution" shows, loaded once for its two views
+ * Everything the tab "Distribution" shows, loaded once for all its views
  * (AGENTS.md [ARCH-7]): the overview of the text items (plan
- * 20261221_plan_next_stage/06_text_items.md, phase 4) and the log. DM roles
- * only: opened with the DM key.
+ * 20261221_plan_next_stage/06_text_items.md, phase 4), requests, handovers and the log.
+ * DM roles only: opened with the DM key.
  */
 import { useCallback, useEffect, useState } from 'react';
 import type { Locale } from '../../../i18n';
@@ -14,8 +14,9 @@ import { openCharacterCards } from '../../../lib/campaign/characterCards';
 import type { CurrencyBook } from '../../../lib/campaign/currency';
 import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
 import type { HeldItem, ItemChange } from '../../../lib/campaign/inventory';
-import { fetchAllInventory, openInventory, type OpenedEntry, type UnreadEntry } from '../../../lib/campaign/inventoryStore';
+import { fetchAllInventory, openConditionRequests, openInventory, type OpenedEntry, type UnreadEntry } from '../../../lib/campaign/inventoryStore';
 import { loadCharacterBases, type StartingEquipment } from '../../../lib/campaign/startingEquipment';
+import { unreadTransfers, waitingTransfers } from '../../../lib/campaign/transferChecks';
 import { loadCampaignContext, type CampaignContext } from '../../../lib/characters/campaignContext';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import { activeStages, type ConditionSettings } from '../../../lib/items/conditions';
@@ -29,6 +30,7 @@ import type { ContentSource } from '../../../lib/rules/srd521/content';
 import { formatMessage } from '../../../lib/ui/format';
 import { createRulesLabels } from '../../character/labels';
 import type { PartyData } from '../workspace/usePartyData';
+import type { HolderPicture } from '../shared/HolderFace';
 import { withConditionLabels } from './shared';
 
 export interface DistributionLedger {
@@ -49,6 +51,8 @@ export interface DistributionLedger {
   board: TextBoard | null;
   /** Names of characters and NPCs by id */
   names: Map<string, string>;
+  /** Their portraits */
+  pictures: Map<string, HolderPicture>;
   labelOf: (item: HeldItem | ItemChange) => string;
 }
 
@@ -80,12 +84,15 @@ export function useDistributionLedger(campaignId: string, identity: Identity, re
       ]);
       const conditions = stages?.settings ?? null;
       const names = new Map([...cards].map(([id, card]) => [id, card.name]));
+      const pictures = new Map<string, HolderPicture>(cards);
       const [opened, bases] = await Promise.all([
         openInventory(campaignId, response, { kind: 'dm', keys }),
         loadCharacterBases(campaignId, records, keys, identity, sources, context),
         ...npcs.records.map(async (record) => {
           const card = await openNpcSection(record, 'card', npcs, keys, identity).catch(() => null);
-          if (card?.ok) names.set(record.id, card.value.name);
+          if (!card?.ok) return;
+          names.set(record.id, card.value.name);
+          pictures.set(record.id, { portrait: card.value.portrait ?? null, art: card.value.art });
         }),
       ]);
       const equipment = new Map([...bases].map(([id, base]) => [id, base.equipment]));
@@ -106,6 +113,7 @@ export function useDistributionLedger(campaignId: string, identity: Identity, re
         items,
         board: notes && textBoard({ entries, equipment, book, conditions, notes: notes.notes }),
         names,
+        pictures,
         labelOf: withConditionLabels((item) => ('ref' in item ? labels.entry('item', item.ref) : item.name), activeStages(conditions), dictionary),
       };
     })()
@@ -124,6 +132,35 @@ export function useDistributionLedger(campaignId: string, identity: Identity, re
   }, [campaignId, identity, records, sources, dictionary, lang, run]);
 
   return { ledger, failed, reload };
+}
+
+/** What was booked together: a distribution, a trade, a request with its answer */
+export interface LogGroup {
+  id: string;
+  at: string;
+  entries: OpenedEntry[];
+}
+
+/** The log, latest first */
+export function logGroups(entries: readonly OpenedEntry[]): LogGroup[] {
+  const groups = new Map<string, LogGroup>();
+  for (const opened of entries) {
+    const id = opened.entry.distributionId ?? opened.entry.id;
+    const group = groups.get(id) ?? { id, at: opened.entry.createdAt, entries: [] };
+    group.entries.push(opened);
+    groups.set(id, group);
+  }
+  return [...groups.values()].sort((a, b) => b.at.localeCompare(a.at));
+}
+
+/** Handovers and repairs that wait for a DM role's word */
+export function waitingHandovers(ledger: DistributionLedger) {
+  const closed = unreadTransfers(ledger.entries, ledger.unread);
+  return {
+    repairs: openConditionRequests(ledger.entries, ledger.book),
+    closed,
+    transfers: waitingTransfers(ledger.entries).filter((transfer) => !closed.some((item) => item.distributionId === transfer.distributionId)),
+  };
 }
 
 /** Name of a character, NPC or party storage by its ledger key */

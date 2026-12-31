@@ -6,7 +6,7 @@
  * the portrait (play state in the `state` section), and the roll log button
  * at the bottom right.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { withRules } from '../base/withRules';
 import Alert from '../base/Alert';
 import BackLink from '../base/BackLink';
@@ -17,10 +17,12 @@ import { RollStreamProvider } from '../play/RollStream';
 import { RepairLinkContext } from './useRepairOffers';
 import { useInventoryLedger } from './useInventoryLedger';
 import CharacterSheetTabs from './sheet/CharacterSheetTabs';
-import { CharacterHeader, OwnerActions } from './CharacterHeader';
+import Tag from '../base/Tag';
+import { CharacterHeader, LevelUpLink, OwnerActions, type HeadParts } from './CharacterHeader';
+import SheetLayout from './SheetLayout';
 import type { LevelUpNoticeProps } from './levelUp/LevelUpNotice';
 import { LEVEL_UP_EVENT } from '../../lib/characters/levelUpEvent';
-import CoreStats from './sheet/CoreStats';
+import { stillHead } from './sheet/CoreStats';
 import PortraitImage from './PortraitImage';
 import RekeyNotice from './RekeyNotice';
 import { CampaignApproval } from './CampaignSharing';
@@ -28,18 +30,19 @@ import { createRulesLabels } from './labels';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/advancing';
 import '../../i18n/parts/base';
-import '../../i18n/parts/campaign';
+import '../../i18n/parts/rollStream';
 import '../../i18n/parts/characterWizard';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/dashboards';
 import '../../i18n/parts/identity';
-import '../../i18n/parts/players';
 import '../../i18n/parts/advancement';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import type { Identity } from '../../lib/crypto/identity';
 import { isStateShared, PLAY_STATE_SHARE, type ApprovalRecord, type CharacterRecord } from '../../lib/characters/wire';
 import { shareSection } from '../../lib/characters/sharing';
+import { mayFollow } from '../../lib/characters/cardFollow';
+import { resolveBuild } from '../../lib/rules/srd521/choices';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { campaignPath, textBoardPath } from '../../lib/campaign/invites';
 import { characterConformPath, characterEditPath, characterLevelUpPath, characterPath, characterCheckpointsPath } from '../../lib/characters/paths';
@@ -74,13 +77,13 @@ import { useAllowances } from './useAllowances';
 import { useCampaignSheet } from './useCampaignSheet';
 import { useOwnRecord } from './useOwnRecord';
 import { useApprovalNeed } from './useApprovalNeed';
+import { useCardFollow } from './useCardFollow';
 import { useGiftBooking } from './useGiftBooking';
 import { queueToast, showToast } from '../../lib/ui/toast';
 import { whenIdle } from '../../lib/ui/whenIdle';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import type { CharacterSheetSection } from '../../lib/rules/srd521/parse';
 import type { CharacterPlayState } from '../../lib/play/state';
-import InspirationPortrait from '../play/InspirationPortrait';
 import RollLogButton from '../play/RollLogButton';
 import { SheetPapersProvider } from '../documents/SheetPapers';
 import type { CampaignModules } from '../../types/database.types';
@@ -109,6 +112,7 @@ const NOTHING_ASKED: ReadonlySet<string> = new Set();
 
 interface Opened {
   card: SectionValues['card'] | null;
+  cardHandle: SectionHandle | null;
   sheet: SectionValues['sheet'] | null;
   /** Key and revision of the sheet, to store companion changes */
   sheetHandle: SectionHandle | null;
@@ -131,6 +135,7 @@ async function openAll(record: CharacterRecord, identity: Identity): Promise<Ope
   const [card, sheet, story] = results;
   return {
     card: card.ok ? card.value : null,
+    cardHandle: card.ok ? card.handle : null,
     sheet: sheet.ok ? sheet.value : null,
     sheetHandle: sheet.ok ? sheet.handle : null,
     story: story.ok ? story.value : null,
@@ -150,7 +155,9 @@ function View({
   lang,
   campaign,
   approvals,
+  onCardStored,
 }: {
+  onCardStored: () => Promise<void>;
   campaign: CharacterPageProps['campaign'];
   approvals: ApprovalRecord[];
   record: CharacterRecord;
@@ -231,6 +238,17 @@ function View({
   const ownerIsDm = campaign?.ownerIsDm === true;
   const approval = useApprovalNeed(ownerIsDm ? null : approvalOf, openedSheet, content, identity);
   const everyChangeWaits = inCampaign && !ownerIsDm && approval?.mode === 'always';
+  // A level up that stopped after the sheet left the card behind; only a sheet that counts is followed
+  const sheetCounts = record.campaignId === null || (inCampaign && (ownerIsDm || approval?.settled === true));
+  const cardFollow = useMemo(() => {
+    if (!openedSheet || !opened?.card || !opened.cardHandle || opened.damaged || opened.rollback || !sheetCounts || !mayFollow(record)) return null;
+    const { build } = openedSheet.value;
+    // Only one that stayed behind needs its classes named
+    if (opened.card.level === build.level) return null;
+    const classes = resolveBuild(build, content).classes.map((cls) => ({ ref: cls.entry.ref, level: cls.level }));
+    return { record, card: { value: opened.card, handle: opened.cardHandle }, sheet: { build, handle: openedSheet.handle }, classes, classLabel: labels.classes(classes) };
+  }, [opened, openedSheet, sheetCounts, record, content, labels]);
+  useCardFollow(cardFollow, openedSheet?.handle.revision ?? null, identity, onCardStored);
   // Gifts of homebrew grants the sheet owes go into the ledger (phase M6)
   useGiftBooking({
     inventory,
@@ -336,6 +354,7 @@ function View({
   const companionsBefore = opened.sheet?.companions ?? [];
   // A new companion always waits for a DM role (approvalNeed.ts)
   const companionWaits = inCampaign && !ownerIsDm;
+  const profileHref = `${characterEditPath(record.publicId)}?step=details`;
   const companionEdit: CompanionEdit | undefined =
     opened.sheet && opened.sheetHandle && !opened.damaged && !record.rekeyRequired
       ? {
@@ -393,7 +412,7 @@ function View({
       if (!standing) return null;
       const entry = !campaign?.ownerIsDm && <AdvancementEntry state={advancementState} rules={advancementRules} level={level} labels={dictionary.advancement} closeLabel={dictionary.ui.close} lang={lang} />;
       if (advancementRules.advancement === 'milestone') {
-        return <div className="pt-2 max-w-md">{campaign?.ownerIsDm ? <LevelGrant state={advancementState} level={level} own labels={dictionary.advancement} /> : entry}</div>;
+        return <div>{campaign?.ownerIsDm ? <LevelGrant state={advancementState} level={level} own labels={dictionary.advancement} /> : entry}</div>;
       }
       if (advancementRules.advancement !== 'xp') return null;
       // DM roles keep the XP of their own characters in the ledger, like the players' ones
@@ -408,7 +427,7 @@ function View({
             )
         : undefined;
       return (
-        <div className="pt-2 max-w-md space-y-3">
+        <div className="space-y-3">
           <XpBar xp={standing.xp} level={level} labels={bar} lang={lang} onChange={setDmXp} />
           {entry}
         </div>
@@ -418,7 +437,7 @@ function View({
     const own = session.play.state.xp;
     const setXp = (xp: number) => session.play.update({ ...session.play.state, xp });
     return (
-      <div className="pt-2 max-w-md">
+      <div>
         {/* Without an own count the bar starts at the threshold of the sheet's level */}
         <XpBar xp={own ?? xpForLevel(level)} level={level} onChange={setXp} labels={bar} lang={lang} />
       </div>
@@ -426,37 +445,18 @@ function View({
   };
 
   const body = (session: PlaySessionValue | null) => {
-    const portrait = (
-      <PortraitImage portrait={opened.card?.portrait ?? null} art={opened.card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="w-24 h-24 shrink-0" />
-    );
-    const head = (parts?: { vitals?: ReactNode; conditions?: ReactNode }) => (
+    const head = (parts?: HeadParts) => (
       <CharacterHeader
-        vitals={parts?.vitals}
-        conditions={parts?.conditions}
-        portrait={
-          session ? (
-            <InspirationPortrait
-              active={session.play.state.inspiration}
-              onChange={(inspiration) => session.play.update({ ...session.play.state, inspiration })}
-              labels={dictionary.characters.play}
-            >
-              {portrait}
-            </InspirationPortrait>
-          ) : (
-            portrait
-          )
-        }
+        parts={parts}
+        dictionary={dictionary}
+        portrait={<PortraitImage portrait={opened.card?.portrait ?? null} art={opened.card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="realm-sheet-head__image" />}
         name={name}
-        subtitle={opened.card ? [opened.card.speciesLabel, opened.card.classLabel, formatMessage(t.card.level, { level: opened.card.level })].filter(Boolean).join(' · ') : null}
+        subtitle={opened.card ? [opened.card.speciesLabel, opened.card.classLabel, formatMessage(t.card.level, { level: opened.card.level })].filter(Boolean).join(', ') : null}
         actions={
           <OwnerActions
             dictionary={dictionary}
             complete={record.status === 'complete'}
-            levelUpHref={canLevelUp ? characterLevelUpPath(record.publicId) : null}
-            onLevelUp={() => {
-              levelUpAsked.current = true;
-              window.dispatchEvent(new Event(LEVEL_UP_EVENT));
-            }}
+            name={name}
             editHref={characterEditPath(record.publicId)}
             checkpointsHref={characterCheckpointsPath(record.publicId)}
             onDuplicate={() => void duplicate()}
@@ -465,21 +465,26 @@ function View({
             damaged={opened.damaged}
           />
         }
-        aside={
-          showApproval && campaign ? (
-            <CampaignApproval
-              need={approval}
-              ownerIsDm={ownerIsDm}
-              dictionary={dictionary}
-              lang={lang}
-            />
+        experience={
+          playable && build ? (
+            <div className="space-y-1">
+              {xpBar(session, build.level)}
+              {canLevelUp && (
+                <LevelUpLink
+                  href={characterLevelUpPath(record.publicId)}
+                  onLevelUp={() => {
+                    levelUpAsked.current = true;
+                    window.dispatchEvent(new Event(LEVEL_UP_EVENT));
+                  }}
+                  dictionary={dictionary}
+                />
+              )}
+            </div>
           ) : undefined
         }
       >
-        {record.status !== 'complete' && (
-          <span className="inline-block text-2xs px-2 py-0.5 rounded border border-warning-line text-warning bg-warning-surface">{t.card.draft}</span>
-        )}
-        {playable && build && xpBar(session, build.level)}
+        {record.status !== 'complete' && <Tag variant="warning">{t.card.draft}</Tag>}
+        {showApproval && campaign && <CampaignApproval need={approval} ownerIsDm={ownerIsDm} dictionary={dictionary} lang={lang} />}
       </CharacterHeader>
     );
     const notices = (
@@ -505,15 +510,21 @@ function View({
       )}
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
       {opened.damaged && !liveRecord.handoverFrom && <Alert tone="danger">{t.card.damaged}</Alert>}
-      {opened.rollback && <Alert tone="warning">{t.card.rollback}</Alert>}
+      {opened.rollback && (
+        <Alert tone="warning" title={t.card.rollbackTitle} action={<a className="realm-btn realm-btn--sm" href={characterCheckpointsPath(record.publicId)}>{t.card.rollbackCheck}</a>}>
+          {t.card.rollback}
+        </Alert>
+      )}
       {needsConform && (
-        <Alert tone="warning">
-          <span className="flex flex-wrap items-center justify-between gap-3">
-            <span>{formatMessage(dictionary.conform.notice, { name })}</span>
-            <a className="realm-btn realm-btn--secondary realm-btn--sm" href={characterConformPath(record.publicId)}>
+        <Alert
+          tone="warning"
+          action={
+            <a className="realm-btn realm-btn--secondary" href={characterConformPath(record.publicId)}>
               {dictionary.conform.noticeAction}
             </a>
-          </span>
+          }
+        >
+          {formatMessage(dictionary.conform.notice, { name })}
         </Alert>
       )}
       {spellbookEdit && !needsConform && handled && (
@@ -553,7 +564,7 @@ function View({
     );
     return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
+      <div className="realm-sheet-back flex items-center justify-between gap-3">
         <BackLink labels={dictionary.ui} fallbackName={dictionary.dashboard.title} />
         {session?.play.saving && (
           <span className="flex items-center gap-1.5 text-2xs text-fg-muted" role="status">
@@ -563,9 +574,6 @@ function View({
         )}
       </div>
 
-      {!(session && sheet) && head(sheet ? { vitals: <CoreStats sheet={sheet} labels={labels} dictionary={dictionary} /> } : undefined)}
-      {!(session && sheet) && notices}
-      <div className="space-y-6 min-w-0">
           {session && sheet ? (
             <PlayableSheet
               session={session}
@@ -576,16 +584,21 @@ function View({
               lang={lang}
               userId={identity.userId}
               companionEdit={companionEdit}
+              profileHref={profileHref}
               spellbookEdit={spellbookEdit}
               spellsAfterRest={campaign?.spellsAfterRest}
               inventory={inventory}
-              portrait={<PortraitImage portrait={opened.card?.portrait ?? null} art={opened.card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="realm-doll__image" tall />}
+              portrait={<PortraitImage portrait={opened.card?.portrait ?? null} art={opened.card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} tall />}
+              name={name}
               head={head}
               afterHead={notices}
             />
-          ) : sheet ? (
-            <>
+          ) : (
+            <SheetLayout head={head(sheet ? stillHead(sheet, labels, dictionary) : undefined)}>
+              {sheet ? (
               <CharacterSheetTabs
+                notices={notices}
+                brief={{ name }}
                 sheet={sheet}
                 build={opened.sheet?.build ?? null}
                 story={opened.story}
@@ -598,15 +611,19 @@ function View({
                 userId={identity.userId}
                 companions={opened.sheet?.companions ?? []}
                 companionEdit={companionEdit}
+                profileHref={profileHref}
                 inventory={inventory}
               />
-            </>
-          ) : (
-            <section className="p-5 rounded-xl border border-line realm-surface">
-              <p className="text-sm text-fg-muted">{dictionary.characterWizard.preview.empty}</p>
-            </section>
+              ) : (
+                <>
+                  {notices}
+                  <section className="p-5 realm-surface">
+                    <p className="text-sm text-fg-muted">{dictionary.characterWizard.preview.empty}</p>
+                  </section>
+                </>
+              )}
+            </SheetLayout>
           )}
-      </div>
     </div>
     );
   };
@@ -644,6 +661,7 @@ function View({
 }
 
 const LiveEdit = later(() => import('./LiveEdit'));
+const GroupRest = later(() => import('../rests/GroupRest'), { start: 'idle' });
 const TablePill = later(() => import('../presentation/TablePill'), { start: 'idle' });
 const EDIT_TABLES = ['character_edits'] as const;
 const APPROVAL_TABLES = ['character_approvals'] as const;
@@ -653,6 +671,7 @@ function CharacterPage({ lang, userId, sources, record: initialRecord, campaign,
   const [approvals, setApprovals] = useState(initialApprovals);
   // What a DM role or another device of the owner changes stands here at once, without loading the page again
   const [record, reloadRecord] = useOwnRecord(initialRecord, dictionary);
+  const own = useMemo(() => [{ id: record.id, publicId: record.publicId }], [record.id, record.publicId]);
   const [look, setLook] = useState(initialRecord.editWaits ? 1 : 0);
   useRealtime(record.campaignId, EDIT_TABLES, () => setLook((count) => count + 1), { throttleMs: 1500, enabled: record.campaignId !== null });
   // A change may arrive while there is no network: its code is here by then
@@ -668,6 +687,7 @@ function CharacterPage({ lang, userId, sources, record: initialRecord, campaign,
     <>
     <RollLogButton userId={userId} dictionary={dictionary} lang={lang} />
     {campaign?.modules.presentation && !campaign.ownerIsDm && <TablePill lang={lang} userId={userId} campaignId={campaign.id} tableHref={`${campaignPath(campaign.publicId)}/table`} />}
+    {campaign && record.status === 'complete' && <GroupRest lang={lang} userId={userId} campaignId={campaign.id} isDm={campaign.ownerIsDm ?? false} own={own} fights={campaign.modules.encounters} onSheet />}
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
         <EditGate record={record} identity={identity} lang={lang}>
@@ -683,6 +703,7 @@ function CharacterPage({ lang, userId, sources, record: initialRecord, campaign,
           lang={lang}
           campaign={campaign}
           approvals={approvals}
+          onCardStored={reloadRecord}
         />
         </SheetPapersProvider>
           )}

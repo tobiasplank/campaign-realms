@@ -5,7 +5,7 @@
  */
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/vocabulary';
-import { formatModifier, localDice } from '../../lib/play/dice';
+import { localDice } from '../../lib/play/dice';
 import type { ContentEntry } from '../../lib/rules/srd521/types';
 import { spellAt, spellFacts, withModifier, type SpellDamage, type SpellFacts } from '../../lib/rules/srd521/spellFacts';
 import type { DamageType, ItemData } from '../../lib/srd/schema';
@@ -40,17 +40,18 @@ export function factsOfSpell(spell: Pick<ContentEntry<'spell'>, 'ref' | 'descrip
 export function spellEffectFacts(spell: Pick<ContentEntry<'spell'>, 'ref' | 'description' | 'data' | 'textFacts'>, dictionary: TranslationDictionary, caster?: { level: number; modifier: number | null }): Fact[] {
   const t = dictionary.vocabulary.values;
   const { level } = spell.data;
-  const { damage, heal } = spellAt(factsOfSpell(spell), level, level, caster?.level ?? 1);
+  const { damage, heal, shots } = spellAt(factsOfSpell(spell), level, level, caster?.level ?? 1);
   const modifier = caster?.modifier ?? null;
   const damageOf = (entry: SpellDamage) => {
-    if (modifier !== null) return typed(withModifier(entry, modifier).replace(/\s+/g, ''), entry.type, dictionary);
+    if (modifier !== null) return typed(withModifier(entry, modifier), entry.type, dictionary);
     const dice = typed(entry.dice, entry.type, dictionary);
     return entry.modifier ? formatMessage(t.withModifier, { dice }) : dice;
   };
-  const facts: Fact[] = damage.length > 0 ? [[t.damage, damage.map(damageOf).join(' + ')]] : [];
+  const each = damage.map(damageOf).join(' + ');
+  const facts: Fact[] = each ? [[t.damage, shots ? formatMessage(t.times, { count: shots, damage: each }) : each]] : [];
   if (heal) {
     const dice = typed(heal.dice, undefined, dictionary);
-    facts.push([t.healing, !heal.modifier ? dice : modifier === null ? formatMessage(t.withModifier, { dice }) : `${dice}${formatModifier(modifier)}`]);
+    facts.push([t.healing, !heal.modifier ? dice : modifier === null ? formatMessage(t.withModifier, { dice }) : dice + (modifier === 0 ? '' : ` ${modifier < 0 ? '-' : '+'} ${Math.abs(modifier)}`)]);
   }
   return facts;
 }

@@ -1,0 +1,5 @@
+/** A text with a number in the form the language needs */
+import { formatMessage } from './format';
+
+export const counted = (forms: { one: string; other: string }, count: number, lang: string): string =>
+  formatMessage(new Intl.PluralRules(lang).select(count) === 'one' ? forms.one : forms.other, { count: new Intl.NumberFormat(lang).format(count) });

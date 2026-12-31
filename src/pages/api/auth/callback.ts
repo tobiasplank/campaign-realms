@@ -1,14 +1,20 @@
 /**
  * Return address of the external sign-in providers. After the code
  * exchange the same gates apply as for password logins (phase 13):
- * suspended accounts and the auth killswitch for non-admins.
+ * suspended accounts, the auth killswitch for non-admins and the second factor.
+ * The exchange runs on a client that writes no session, so the browser gets
+ * one only when the sign-in is complete.
  */
 import type { APIRoute } from 'astro';
 import { safeRedirectPath } from '../../../lib/http';
 import { afterLoginPath } from '../../../lib/auth/vaultOnboarding';
-import { createSupabaseServiceClient } from '../../../lib/supabase';
+import { createSupabaseExchangeClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import { readProfileFlags } from '../../../lib/auth/profileFlags';
 import { getSystemSettings } from '../../../lib/settings';
+import { MFA_CHALLENGE_PATH } from '../../../lib/auth/mfaGate';
+import { noteEvent } from '../../../lib/auth/accountEvents';
+import { connectedProvider } from '../../../lib/auth/newProvider';
+import { continueSignIn } from '../../../lib/auth/signInAttempt';
 import { noteSignIn } from '../../../lib/auth/devices';
 import { errorCode } from '../../../lib/api/errors';
 
@@ -20,8 +26,9 @@ export const GET: APIRoute = async (context) => {
 
   if (code) {
     try {
-      const { data, error } = await locals.supabase.auth.exchangeCodeForSession(code);
-      if (!error && data.user) {
+      const exchange = createSupabaseExchangeClient(context);
+      const { data, error } = await exchange.auth.exchangeCodeForSession(code);
+      if (!error && data.user && data.session) {
         const service = createSupabaseServiceClient();
         const [settings, flags] = await Promise.all([
           getSystemSettings(service ?? locals.supabase),
@@ -29,19 +36,22 @@ export const GET: APIRoute = async (context) => {
         ]);
         // Without the account's flags nobody comes in, as in login.ts
         if (!flags) {
-          await locals.supabase.auth.signOut({ scope: 'local' });
+          await exchange.auth.signOut({ scope: 'local' });
           return fail('tryLater');
         }
         if (flags.isBanned) {
-          await locals.supabase.auth.signOut();
+          await exchange.auth.signOut();
           return fail('userBanned');
         }
         if (!settings.auth_enabled && !flags.isAdmin) {
-          await locals.supabase.auth.signOut({ scope: 'local' });
+          await exchange.auth.signOut({ scope: 'local' });
           return fail('authDisabled');
         }
-        // With a second factor the sign-in is complete only after mfa/challenge.ts
-        if (!flags.mfaEnabled) await noteSignIn(context, data.user);
+        if (connectedProvider(data.user, Date.now())) await noteEvent(context, data.user.id, 'providerConnected');
+        const signIn = await continueSignIn(context, data.user, data.session);
+        if (signIn.step === 'refused') return fail(signIn.problem);
+        if (signIn.step === 'code') return redirect(`${MFA_CHALLENGE_PATH}?redirect=${encodeURIComponent(afterLoginPath(next))}`, 302);
+        await noteSignIn(context, data.user);
         return redirect(afterLoginPath(next), 302);
       }
       if (error?.code === 'user_banned') return fail('userBanned');

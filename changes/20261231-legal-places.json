@@ -1,0 +1,4 @@
+{
+  "parts": { "assistant": "patch", "accounts": "patch" },
+  "summary": "Name in the consent, the guide and the privacy policy where the consent to the assistant is withdrawn now, and how long a new mail address waits"
+}

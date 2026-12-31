@@ -39,7 +39,7 @@ export const texts = {
         "species.missing": "No species is chosen yet.",
         "content.unknown": "A chosen entry is no longer available in this campaign.",
         "content.former": "“{name}” comes from a previous campaign and needs a replacement.",
-        "content.homebrew-not-allowed": "The sheet uses campaign content, which this campaign does not allow for characters.",
+        "content.homebrew-not-allowed": "The sheet uses content of a campaign, which this campaign does not allow for characters.",
         "level.out-of-range": "The character is level {level}. Possible are {min} to {max}.",
         "level.not-allowed": "The character is level {level}. This campaign allows starting at level {max} at most.",
         "level.not-earned": "The character is level {level} but has only reached level {earned} so far.",

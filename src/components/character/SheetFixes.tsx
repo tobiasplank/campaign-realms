@@ -101,18 +101,17 @@ export default function SheetFixes({ characterId, build, content, options, label
         <PointCard title={aboutIncreases.headline} text={[aboutIncreases.text, aboutIncreases.meaning].filter(Boolean).join(' ')}>
           <IncreaseQuestions question={question} labels={labels} dictionary={dictionary} lang={lang} />
           {question.stuck ? (
-            <a className="realm-btn realm-btn--primary realm-btn--md" href={`${editHref}?step=${question.stuck.step}`}>
-              <Icon name="arrow-right" />
+            <a className="realm-btn realm-btn--primary" href={`${editHref}?step=${question.stuck.step}`}>
               {t.change}
             </a>
           ) : (
             <>
               {failed && <Alert tone="danger">{t.failed}</Alert>}
               <div className="flex flex-wrap items-center gap-3">
-                <Button variant="primary" icon="check" busy={busy} disabled={!question.value || busy} onClick={() => void apply()}>
+                <Button variant="primary" busy={busy} disabled={!question.value || busy} onClick={() => void apply()}>
                   {increaseAction(question, labels, dictionary, lang)}
                 </Button>
-                {question.value && needsApproval && <span className="text-xs text-fg-muted">{t.approvalNote}</span>}
+                {question.value && needsApproval && <span className="text-sm text-fg-secondary">{t.approvalNote}</span>}
               </div>
             </>
           )}
@@ -120,7 +119,7 @@ export default function SheetFixes({ characterId, build, content, options, label
       )}
       {others.length > 0 && <OpenChoices points={others} dictionary={dictionary} />}
       {allowed.length > 0 && (
-        <p className="flex items-start gap-2 text-xs text-fg-muted">
+        <p className="flex items-start gap-2 text-sm text-fg-secondary">
           <Icon name="check" className="mt-0.5 shrink-0" />
           {formatMessage(t.allowed, { points: allowed.map((problem) => textOf(problem).title).join(', ') })}
         </p>

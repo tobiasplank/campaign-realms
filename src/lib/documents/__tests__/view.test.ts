@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BUILT_IN_IDS, builtInDraft, copyDraft, draftOf, emptyDraft, fitDraft, textTooLong } from '../draft';
 import { SEEN_MAX, parseSeen, rememberSeen, seenKey, unreadIds } from '../seen';
-import { carriedDocuments, chestDocuments, holdersOf, matchesSearch, plainPage, searchText } from '../view';
+import { carriedDocuments, chestDocuments, holdersOf, matchesSearch, nameOfMember, plainPage, searchText } from '../view';
 import type { OpenDocument } from '../index';
 import { parseDocument, parseDocumentText } from '../document';
 import { en } from '../../../i18n/en';
@@ -69,6 +69,11 @@ describe('lists of documents', () => {
     for (const query of ['dearest', 'LIGHTHOUSE come', 'duress', 'letter mira', '']) expect(matchesSearch(text, query)).toBe(true);
     expect(matchesSearch(text, 'dearest dragon')).toBe(false);
     expect(matchesSearch(searchText({ ...open(), secret: null, inside: { state: 'sealed' } }, 'Letter', nameOf), 'dearest')).toBe(false);
+  });
+
+  it('finds no words for a player that must be deciphered', () => {
+    expect(matchesSearch(searchText({ ...open(), secret: null }, 'Letter', nameOf), 'lighthouse')).toBe(false);
+    expect(matchesSearch(searchText({ ...open(), secret: null }, 'Letter', nameOf), 'dearest')).toBe(true);
   });
 
   it('names a party when exactly its players hold the document', () => {
@@ -152,5 +157,17 @@ describe('fitDraft', () => {
     const pages = (count: number) => ({ ...full, inside: { ...full.inside, pages: Array.from({ length: count }, () => 'a'.repeat(8000)) } });
     expect(textTooLong(pages(5))).toBe(false);
     expect(textTooLong(pages(6))).toBe(true);
+  });
+});
+
+describe('who broke a seal', () => {
+  const of = (id: string, user: string, name = '') => ({ id, owner: { id: user, name } });
+  const names = new Map([['a', 'Mira'], ['b', 'Bram'], ['c', 'Tam']]);
+  it('is the only character of the account, never all of several', () => {
+    const characters = [of('a', 'u1', 'Kim'), of('b', 'u1', 'Kim'), of('c', 'u2', 'Lou')];
+    expect(nameOfMember('u2', characters, names, [])).toBe('Tam');
+    expect(nameOfMember('u1', characters, names, [{ id: 'u1', name: 'Kim R.' }])).toBe('Kim R.');
+    expect(nameOfMember('u1', characters, names, [])).toBe('Kim');
+    expect(nameOfMember('gone', characters, names, [])).toBeNull();
   });
 });

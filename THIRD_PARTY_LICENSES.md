@@ -6,7 +6,7 @@ All fonts and icons are bundled with the application and served from our own
 origin. No font or icon is loaded from an external service at runtime.
 
 Rules content is limited to the System Reference Document 5.2.1 and, for a few creatures, 5.1 (CC-BY-4.0).
-CampaignRealms is a 5E-compatible tool and is not affiliated with or endorsed by Wizards of the Coast.
+Campaign Realms is a 5E-compatible tool and is not affiliated with or endorsed by Wizards of the Coast.
 
 ## Fonts
 
@@ -14,12 +14,6 @@ CampaignRealms is a 5E-compatible tool and is not affiliated with or endorsed by
 
 - Package: `@fontsource-variable/inter` 5.3.0
 - Authors: Rasmus Andersson (https://github.com/rsms/inter)
-- License: SIL Open Font License 1.1 (https://openfontlicense.org)
-
-### Cinzel
-
-- Package: `@fontsource-variable/cinzel` 5.3.0
-- Authors: Natanael Gama (https://github.com/NDISCOVER/Cinzel)
 - License: SIL Open Font License 1.1 (https://openfontlicense.org)
 
 ### EB Garamond
@@ -32,6 +26,12 @@ CampaignRealms is a 5E-compatible tool and is not affiliated with or endorsed by
 
 - Package: `@fontsource-variable/alegreya` 5.3.1
 - Authors: Juan Pablo del Peral, Huerta Tipográfica (https://github.com/huertatipografica/Alegreya)
+- License: SIL Open Font License 1.1 (https://openfontlicense.org)
+
+### Alegreya Sans
+
+- Package: `@fontsource/alegreya-sans` 6.0.1
+- Author: Juan Pablo del Peral, Huerta Tipográfica (https://github.com/huertatipografica/Alegreya-Sans)
 - License: SIL Open Font License 1.1 (https://openfontlicense.org)
 
 ### IM Fell English and IM Fell English SC
@@ -67,21 +67,21 @@ CampaignRealms is a 5E-compatible tool and is not affiliated with or endorsed by
 
 Attribution (required by CC BY 3.0): Icons by Lorc, Delapouite and contributors, from https://game-icons.net, licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Icons are used unmodified except for color (currentColor) and size.
 
-Icons used: `castle`, `chest`, `crossed-swords`, `hood`, `person`, `shield`, `treasure-map`
+Icons used: `castle`, `chest`, `hood`, `person`, `shield`, `treasure-map`
 
 ### Simple Icons
 
 - Author: Simple Icons Collaborators (https://github.com/simple-icons/simple-icons)
 - License: CC0 1.0 (https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md)
 
-Icons used: `github`, `google`
+Icons used: `discord`, `github`, `google`
 
 ### Lucide
 
 - Author: Lucide Contributors (https://github.com/lucide-icons/lucide)
 - License: ISC (https://github.com/lucide-icons/lucide/blob/main/LICENSE)
 
-Icons used: `archive`, `armchair`, `arrow-down`, `arrow-left`, `arrow-left-right`, `arrow-right`, `arrow-up`, `at-sign`, `backpack`, `ban`, `bed`, `bell`, `bell-off`, `bold`, `book-open`, `bot`, `bow-arrow`, `brain`, `brick-wall`, `bring-to-front`, `brush`, `bug`, `calculator`, `calendar-days`, `castle`, `check`, `check-check`, `chevron-down`, `chevron-left`, `chevron-right`, `chevron-up`, `circle`, `circle-alert`, `circle-arrow-up`, `circle-check`, `circle-dot`, `circle-help`, `circle-pause`, `circle-play`, `clock`, `cloud-fog`, `coins`, `copy`, `crop`, `crosshair`, `crown`, `database`, `diamond`, `dices`, `door-open`, `download`, `droplet`, `ellipsis-vertical`, `eraser`, `eye`, `eye-off`, `files`, `fingerprint`, `flag`, `flame`, `flask-conical`, `folder`, `footprints`, `gem`, `gift`, `globe`, `grid-3x3`, `grip-horizontal`, `hand`, `hand-coins`, `handshake`, `hard-drive`, `hard-hat`, `heading`, `heart`, `heart-handshake`, `heart-pulse`, `hexagon`, `history`, `hourglass`, `house`, `image`, `image-off`, `info`, `italic`, `key-round`, `landmark`, `languages`, `lasso`, `layers`, `layout-dashboard`, `layout-grid`, `link`, `link-2-off`, `list`, `list-checks`, `list-ordered`, `list-tree`, `loader-circle`, `lock`, `lock-open`, `log-in`, `log-out`, `mail`, `mail-check`, `map`, `map-pin`, `maximize-2`, `menu`, `message-square`, `minus`, `monitor`, `moon-star`, `mouse-pointer-2`, `music`, `network`, `notebook-pen`, `octagon`, `package`, `palette`, `panels-top-left`, `paw-print`, `pencil`, `plus`, `redo-2`, `rotate-ccw`, `route`, `ruler`, `save`, `scroll-text`, `search`, `send`, `send-to-back`, `settings`, `shield`, `shield-alert`, `shield-check`, `shirt`, `shopping-cart`, `skull`, `sparkle`, `sparkles`, `square`, `square-check`, `star`, `store`, `strikethrough`, `sun`, `sword`, `swords`, `table-2`, `tags`, `text-quote`, `trash-2`, `trees`, `triangle-alert`, `type`, `underline`, `undo-2`, `upload`, `user`, `user-check`, `user-minus`, `user-plus`, `users`, `utensils`, `venetian-mask`, `vote`, `wand-sparkles`, `watch`, `waves`, `weight`, `wind`, `wrench`, `x`, `zap`
+Icons used: `archive`, `armchair`, `arrow-down`, `arrow-left`, `arrow-left-right`, `arrow-right`, `arrow-up`, `at-sign`, `backpack`, `ban`, `bed`, `bell`, `bell-off`, `bold`, `book-open`, `bot`, `bow-arrow`, `brain`, `brick-wall`, `bring-to-front`, `brush`, `bug`, `calculator`, `calendar-days`, `castle`, `check`, `check-check`, `chevron-down`, `chevron-left`, `chevron-right`, `chevron-up`, `chevrons-right`, `circle`, `circle-alert`, `circle-arrow-up`, `circle-check`, `circle-dot`, `circle-help`, `circle-pause`, `circle-play`, `clock`, `cloud-fog`, `coins`, `compass`, `copy`, `crop`, `crosshair`, `crown`, `database`, `diamond`, `dices`, `door-open`, `download`, `droplet`, `ellipsis-vertical`, `eraser`, `eye`, `eye-off`, `files`, `fingerprint`, `flag`, `flame`, `flask-conical`, `folder`, `footprints`, `gem`, `gift`, `globe`, `grid-3x3`, `grip-horizontal`, `hand`, `hand-coins`, `handshake`, `hard-drive`, `hard-hat`, `heading`, `heart`, `heart-handshake`, `heart-pulse`, `hexagon`, `history`, `hourglass`, `house`, `image`, `image-off`, `info`, `italic`, `key-round`, `landmark`, `languages`, `layers`, `layout-dashboard`, `layout-grid`, `line-squiggle`, `link`, `link-2-off`, `list`, `list-checks`, `list-filter`, `list-ordered`, `list-tree`, `loader-circle`, `lock`, `lock-open`, `log-in`, `log-out`, `mail`, `mail-check`, `map`, `map-pin`, `maximize-2`, `menu`, `message-square`, `minus`, `monitor`, `moon-star`, `mouse-pointer-2`, `music`, `network`, `notebook-pen`, `octagon`, `package`, `palette`, `panels-top-left`, `paw-print`, `pencil`, `plus`, `redo-2`, `rotate-ccw`, `route`, `ruler`, `save`, `scroll-text`, `search`, `send`, `send-to-back`, `settings`, `shield`, `shield-alert`, `shield-check`, `shirt`, `shopping-cart`, `skull`, `sparkle`, `sparkles`, `square`, `star`, `store`, `strikethrough`, `sun`, `sword`, `swords`, `table-2`, `tags`, `text-quote`, `trash-2`, `trees`, `triangle-alert`, `type`, `underline`, `undo-2`, `upload`, `user`, `user-check`, `user-minus`, `user-plus`, `users`, `utensils`, `venetian-mask`, `vote`, `wand-sparkles`, `watch`, `waves`, `weight`, `wind`, `wrench`, `x`, `zap`
 
 ## Software
 
@@ -128,6 +128,13 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
+
+### Common passwords
+
+- Used in: `src/data/common-passwords.json` (words nobody should build a password on)
+- Source: Mark Burnett's ten million passwords release (https://medium.com/xato-security/today-i-am-releasing-ten-million-passwords-b6278bbe7495), released to the public domain by its author
+- Taken from `@zxcvbn-ts/language-common` 4.2.0 (https://github.com/zxcvbn-ts/zxcvbn), author zxcvbn-ts, MIT; as in the original zxcvbn: Mark Burnett for releasing his 10M password corpus
+- Changes: only words of letters among the most frequent entries, and German and fantasy words of our own
 
 ## Rules Content
 
@@ -224,7 +231,7 @@ The objects of drawn maps in public/maps/objects are our own renderings, from ab
 
 ## Artwork
 
-The default pictures in public/art are AI-generated for CampaignRealms; the prompts follow our brief (no official D&D content, no imitation of named artists).
+The default pictures in public/art are AI-generated for Campaign Realms; the prompts follow our brief (no official D&D content, no imitation of named artists).
 
 ### `auth-tower`, `auth-tavern`, `auth-camp`, `auth-gate`
 
@@ -275,7 +282,7 @@ The default pictures in public/art are AI-generated for CampaignRealms; the prom
 - Generated: 2026-12-21
 - Terms: Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.
 
-### `event-session`, `event-combat`, `event-victory`, `event-defeat`, `event-escape`, `event-ended`, `event-level-up`, `event-death`, `page-404`, `page-maintenance`
+### `event-session`, `event-victory`, `event-defeat`, `event-escape`, `event-ended`, `event-level-up`, `event-death`, `page-404`, `page-maintenance`
 
 - Our own AI-generated artwork, no third-party copyright; no attribution required
 - Tool: Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, endpoint version 20261208, images API at 2K, loose impressionist plein air study in a muted mid-value palette with edges that fade out for the brush mask, no style reference, scripts/paint-art.mjs)
@@ -287,6 +294,13 @@ The default pictures in public/art are AI-generated for CampaignRealms; the prom
 - Our own AI-generated artwork, no third-party copyright; no attribution required
 - Tool: Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, images API at 2K, loose impressionist plein air study in a muted mid-value palette with edges that fade out for the brush mask, event-escape as style reference, then one edit of the painted picture that corrects the shackles and the background, scripts/paint-art.mjs)
 - Generated: 2026-12-24
+- Terms: Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.
+
+### `event-combat`, `place-hearth`, `place-map-table`, `place-notice-board`, `place-writing-desk`, `place-letters`, `place-library`, `place-game-table`, `place-shop`, `place-easel`, `place-study`, `place-observatory`
+
+- Our own AI-generated artwork, no third-party copyright; no attribution required
+- Tool: Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, images API at 4K, impressionist oil painting in 21:9 with a calm left third, no paper edge; event-combat with its former picture as reference)
+- Generated: 2026-12-30
 - Terms: Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.
 
 ### Pictures of SRD entries, 2026-12-24: 3 of kind `background`, 17 of kind `feat`, 486 of kind `item`, 17 of kind `language`, 66 of kind `monster`, 8 of kind `spell`, 11 of kind `subclass`

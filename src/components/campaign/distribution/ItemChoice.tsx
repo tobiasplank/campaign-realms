@@ -25,10 +25,12 @@ import { earlierRefs, type TextBoard } from '../../../lib/items/textBoard';
 import { parseContentRef } from '../../../lib/srd/content';
 import { compareLabels } from '../../../lib/ui/collate';
 import { formatMessage } from '../../../lib/ui/format';
+import ItemOption from '../shared/ItemOption';
 import type { DistributionLedger } from './useDistributionLedger';
 import '../../../styles/campaign.css';
 
 const MATCHES_MAX = 8;
+const ROWS = 'realm-surface realm-list-rule realm-picture-rows';
 const NOBODY: ReadonlySet<string> = new Set();
 
 /** Every item with its names, and the ones that fit the words; `item` has to stay the same object */
@@ -47,7 +49,7 @@ interface ItemChoiceProps {
   onPick: (ref: string) => void;
   /** What stands under an item only DM roles see */
   secretText: string;
-  /** Below the search, e.g. making a new item */
+  /** Below the suggestions, e.g. making a new item */
   children?: ReactNode;
   dictionary: TranslationDictionary;
   lang: Locale;
@@ -78,23 +80,16 @@ export default function ItemChoice({ ledger, candidates, suggestions, picked, on
       rarity === 'mundane' ? null : dictionary.vocabulary.rarities[rarity],
       entry.data.cost ? formatPurse(copperToCoins(entry.data.cost, ledger.book), ledger.book, dictionary.currencies, lang) : null,
     ].filter(Boolean);
-    const on = picked === value;
     return (
-      <button key={value} type="button" role="radio" aria-checked={on} className="realm-option-card realm-text-item-option" onClick={() => onPick(value)}>
-        <ItemSymbol image={entryImage(entry)} icon={KIND_ICONS[cardKind(value, entry.data)]} className="realm-text-item-icon" />
-        <span className="min-w-0">
-          <span className="block text-sm font-semibold text-fg">{label(value)}</span>
-          {facts.length > 0 && <span className="block text-2xs text-fg-muted">{facts.join(' · ')}</span>}
-          {reason && <span className="block text-2xs text-accent">{reason}</span>}
-          {closedState(ledger.items, value) === 'secret' && (
-            <span className="flex items-start gap-1 text-2xs text-fg-muted">
-              <Icon name="eye-off" className="mt-0.5 shrink-0" />
-              {secretText}
-            </span>
-          )}
-        </span>
-        {on && <Icon name="check-circle" className="text-lg text-accent" />}
-      </button>
+      <ItemOption key={value} chosen={picked === value} onChoose={() => onPick(value)} picture={<ItemSymbol image={entryImage(entry)} icon={KIND_ICONS[cardKind(value, entry.data)]} className="realm-text-item-icon" />} name={label(value)}>
+        {(facts.length > 0 || reason) && <span className="realm-picture-rows__detail">{[reason, ...facts].filter(Boolean).join(' · ')}</span>}
+        {closedState(ledger.items, value) === 'secret' && (
+          <span className="realm-picture-rows__detail">
+            <Icon name="eye-off" className="mr-1 inline align-[-0.125em]" />
+            {secretText}
+          </span>
+        )}
+      </ItemOption>
     );
   };
 
@@ -105,21 +100,21 @@ export default function ItemChoice({ ledger, candidates, suggestions, picked, on
   return (
     <div role="radiogroup" aria-label={t.chooseItem} className="space-y-4">
       {extra && (
-        <section className="space-y-2">
-          <h3 className="font-serif text-base font-bold text-heading">{t.chosen}</h3>
-          <div className="space-y-2">{option(extra, null)}</div>
+        <section>
+          <h3 className="realm-field-label mb-1.5">{t.chosen}</h3>
+          <div className={ROWS}>{option(extra, null)}</div>
         </section>
       )}
       <section className="space-y-3">
         <SearchField label={t.search} value={search} onChange={setSearch} placeholder={t.searchPlaceholder} clearLabel={dictionary.ui.clearSearch} />
-        {needle && matches.length === 0 && <p className="text-xs text-fg-muted">{t.noMatches}</p>}
-        {matches.length > 0 && <div className="space-y-2">{matches.slice(0, MATCHES_MAX).map((entry) => option(entry.ref, null))}</div>}
-        {matches.length > MATCHES_MAX && <p className="text-2xs text-fg-muted">{formatMessage(t.moreMatches, { count: matches.length - MATCHES_MAX })}</p>}
-        {children}
+        {needle && matches.length === 0 && <p className="text-xs text-fg-secondary">{t.noMatches}</p>}
+        {matches.length > 0 && <div className={ROWS}>{matches.slice(0, MATCHES_MAX).map((entry) => option(entry.ref, null))}</div>}
+        {matches.length > MATCHES_MAX && <p className="text-2xs text-fg-secondary">{formatMessage(t.moreMatches, { count: matches.length - MATCHES_MAX })}</p>}
       </section>
-      <section className="space-y-2">
-        <h3 className="font-serif text-base font-bold text-heading">{t.suggestions}</h3>
-        {suggestions.length === 0 ? <p className="text-xs text-fg-muted">{t.noSuggestions}</p> : <div className="space-y-2">{suggestions.map((entry) => option(entry.ref, reasonText(entry.reason)))}</div>}
+      <section>
+        <h3 className="realm-field-label mb-1.5">{t.suggestions}</h3>
+        {suggestions.length === 0 ? <p className="text-xs text-fg-secondary">{t.noSuggestions}</p> : <div className={ROWS}>{suggestions.map((entry) => option(entry.ref, reasonText(entry.reason)))}</div>}
+        {children && <div className="mt-2 flex flex-wrap justify-center gap-x-3">{children}</div>}
       </section>
     </div>
   );

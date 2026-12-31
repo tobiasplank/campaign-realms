@@ -1,0 +1,7 @@
+{
+  "parts": {
+    "character-wizard": "minor",
+    "character-sheet": "patch"
+  },
+  "summary": "Meet premade characters with their portraits and see at once who sees what of a character"
+}

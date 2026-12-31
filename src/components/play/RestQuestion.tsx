@@ -22,9 +22,9 @@ interface RestQuestionProps {
 export default function RestQuestion({ about, others, onChange, onKeep, dictionary }: RestQuestionProps) {
   const t = dictionary.restChoices.ask;
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-line-subtle bg-surface-sunken px-3 py-1.5" role="status">
-      <p className="flex min-w-0 flex-1 basis-60 items-center gap-2 text-xs text-fg-secondary">
-        <Icon name="bed" className="shrink-0 text-fg-muted" />
+    <div className="realm-surface flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1.5" role="status">
+      <p className="flex min-w-0 flex-1 basis-60 items-center gap-2 text-sm text-fg">
+        <Icon name="bed" className="shrink-0 text-fg-secondary" />
         {(others ? t.others : t)[about]}
       </p>
       <span className="flex items-center gap-1">

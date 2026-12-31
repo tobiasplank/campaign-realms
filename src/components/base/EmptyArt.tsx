@@ -18,7 +18,8 @@ interface CompactProps {
 
 interface StageProps {
   size: 'stage';
-  art: ArtId;
+  /** Without one only the texts show (nothing found) */
+  art?: ArtId;
   title: string;
   /** Heading level the page needs */
   titleAs?: 'h2' | 'h3';
@@ -26,29 +27,32 @@ interface StageProps {
   children: ReactNode;
   /** The page's main button; readers who can't add anything get none */
   action?: ReactNode;
+  /** Text buttons below it: other ways on */
+  more?: ReactNode;
   /** False for a stage below the fold: the picture then loads lazily */
   eager?: boolean;
   className?: string;
 }
 
 export default function EmptyArt(props: CompactProps | StageProps) {
-  const { art, children, className } = props;
+  const { children, className } = props;
   if (props.size === 'stage') {
     const Title = props.titleAs ?? 'h2';
     return (
       <div className={['realm-empty-stage', className].filter(Boolean).join(' ')}>
-        <Artwork id={art} sizes="(min-width: 48rem) 46rem, 100vw" className="realm-empty-stage__art" eager={props.eager ?? true} brush />
+        {props.art && <Artwork id={props.art} sizes="(min-width: 48rem) 46rem, 100vw" className="realm-empty-stage__art" eager={props.eager ?? true} brush />}
         <div className="realm-empty-stage__text">
           <Title>{props.title}</Title>
           {children && <p>{children}</p>}
           {props.action && <div className="realm-empty-stage__action">{props.action}</div>}
+          {props.more && <div className="realm-empty-stage__more">{props.more}</div>}
         </div>
       </div>
     );
   }
   return (
     <div className={['realm-empty-art', className].filter(Boolean).join(' ')}>
-      <Artwork id={art} sizes="13rem" brush />
+      <Artwork id={props.art} sizes="13rem" brush />
       <p>{children}</p>
     </div>
   );

@@ -13,6 +13,8 @@ import type { Identity } from '../../lib/crypto/identity';
 import type { ContentSource } from '../../lib/rules/srd521/content';
 import { stageName, type ConditionStage } from '../../lib/items/conditions';
 import type { PoolItem } from '../../lib/encounters/lootGenerator';
+import type { CardKind } from '../../lib/items/cards';
+import type { SrdImage } from '../../lib/srd/overrides';
 import type { LootLine } from '../../lib/encounters/prepared';
 import { codeFile, CodeFileError } from '../../lib/ui/codeFile';
 import { whenIdle } from '../../lib/ui/whenIdle';
@@ -21,6 +23,9 @@ export interface LootItemOption extends PoolItem {
   label: string;
   /** SRD slug (gear of stat blocks is matched by it) */
   slug?: string;
+  /** Its picture, or the symbol of its kind */
+  image: SrdImage | null;
+  kind: CardKind;
   armor: boolean;
   weapon: boolean;
   /** Uses per stage under automatic wear; null when the item doesn't wear */

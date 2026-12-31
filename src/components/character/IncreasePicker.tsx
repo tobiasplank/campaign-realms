@@ -9,6 +9,7 @@ import { canIncrease, type Increases } from '../../lib/rules/srd521/increases';
 import type { AbilityScores } from '../../lib/rules/srd521/types';
 import type { Ability } from '../../lib/srd/vocabulary';
 import type { RulesLabels } from './labels';
+import { ChoiceWords } from './wizard/choice';
 
 interface IncreasePickerProps {
   allowed: readonly Ability[];
@@ -28,7 +29,7 @@ export default function IncreasePicker({ allowed, value, base, labels, t, onChan
   const plusTwo = allowed.find((ability) => value[ability] === 2) ?? null;
   const plusOne = even ? null : (ones[0] ?? null);
   const split = (two: Ability | null, one: Ability | null) => onChange({ ...(two ? { [two]: 2 } : {}), ...(one && one !== two ? { [one]: 1 } : {}) });
-  const options = (points: number) => allowed.map((ability) => ({ value: ability, label: labels.abilityShort(ability), disabled: !canIncrease(base, ability, points) }));
+  const words = (points: number, picked: Ability | null) => allowed.map((ability) => ({ value: ability, label: labels.ability(ability), checked: ability === picked, disabled: !canIncrease(base, ability, points) }));
   const limited = allowed.some((ability) => !canIncrease(base, ability, 2));
   const first = allowed.find((ability) => canIncrease(base, ability, 2)) ?? null;
 
@@ -44,18 +45,18 @@ export default function IncreasePicker({ allowed, value, base, labels, t, onChan
         ]}
       />
       {!even && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <span className="block text-xs font-semibold text-fg-secondary">{t.plusTwo}</span>
-            <SegmentedControl label={t.plusTwo} value={plusTwo} onChange={(next) => split(next, next === plusOne ? plusTwo : plusOne)} options={options(2)} />
+        <div className="flex flex-wrap gap-x-10 gap-y-2">
+          <div>
+            <span className="block text-xs text-fg-secondary">{t.plusTwo}</span>
+            <ChoiceWords label={t.plusTwo} role="radio" words={words(2, plusTwo)} onSelect={(next) => split(next, next === plusOne ? plusTwo : plusOne)} />
           </div>
-          <div className="space-y-1.5">
-            <span className="block text-xs font-semibold text-fg-secondary">{t.plusOne}</span>
-            <SegmentedControl label={t.plusOne} value={plusOne} onChange={(next) => split(next === plusTwo ? plusOne : plusTwo, next)} options={options(1)} />
+          <div>
+            <span className="block text-xs text-fg-secondary">{t.plusOne}</span>
+            <ChoiceWords label={t.plusOne} role="radio" words={words(1, plusOne)} onSelect={(next) => split(next === plusTwo ? plusOne : plusTwo, next)} />
           </div>
         </div>
       )}
-      {limited && <p className="text-xs text-fg-muted">{t.bonusLimit}</p>}
+      {limited && <p className="text-xs text-fg-secondary">{t.bonusLimit}</p>}
     </div>
   );
 }

@@ -10,9 +10,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { NpcEditorProps } from './NpcClassEditor';
 import { withSrdNames } from '../../base/withRules';
 import Alert from '../../base/Alert';
-import Button from '../../base/Button';
 import Icon from '../../base/Icon';
-import SearchField from '../../base/SearchField';
+import { later } from '../../base/Later';
 import TextField from '../../base/TextField';
 import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
@@ -21,7 +20,6 @@ import PortraitImage from '../../character/PortraitImage';
 import IdentityGate from '../../identity/IdentityGate';
 import StatBlock from '../../content/StatBlock';
 import { formatChallengeRating } from '../../content/statBlockLines';
-import { searchable } from '../../content/workspace';
 import { CreatureAbilityFields, creatureProblem, CreatureSectionFields, CreatureTypeFields, CreatureVitalsFields } from '../../content/wizard/CreatureFields';
 import { statBlockChoices } from '../../content/wizard/statBlockRefs';
 import { getTranslations } from '../../../i18n';
@@ -48,7 +46,7 @@ import type { SrdName } from '../../../lib/srd/load';
 import type { MonsterData } from '../../../lib/srd/schema';
 import { fetchNpcs, openNpcSection, openNpcSectionWith } from '../../../lib/npcs/client';
 import { saveNpcStatBlock } from '../../../lib/npcs/saving';
-import { givenValues, ownValues, valuesPrint, type BaseOrigin, type StatBlockCopy } from '../../../lib/npcs/given';
+import { givenValues, ownValues, valuesPrint, type BaseOrigin } from '../../../lib/npcs/given';
 import { giveNpcValues } from '../../../lib/npcs/giveStore';
 import { campaignCandidates, srdCandidates, type Candidate } from '../../../lib/npcs/statBlockSources';
 import { npcStatBlockSheet, parseNpcStatBlockSheet, type NpcStatBlockSheet, type StatBlockSource } from '../../../lib/npcs/statBlock';
@@ -57,7 +55,12 @@ import { loadNpcBase, saveTemplatePrint } from '../../../lib/npcs/secretStore';
 import { baseOf, campaignTemplate, templateChanged } from '../../../lib/npcs/template';
 import { npcsLike, saveTemplate, TemplateMoved } from '../../../lib/npcs/templateStore';
 import type { NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
-import NpcTemplateSave, { type TemplateChoice } from './NpcTemplateSave';
+import type { TemplateChoice } from './NpcTemplateSave';
+
+// Loaded when they are shown: they belong to one step or one question
+const NpcBasePicker = later(() => import('./NpcBasePicker'), { spinner: true });
+const NpcTemplateSave = later(() => import('./NpcTemplateSave'));
+const NpcReplaceLevels = later(() => import('./NpcReplaceLevels'));
 
 interface NpcBlockEditorProps extends NpcEditorProps {
   /** Other values are wanted: the first step offers stat blocks to copy, also when there is one */
@@ -97,9 +100,6 @@ interface Draft {
   /** The copied stat block and its form as copied: kept when the form stays unchanged */
   original: { name: LocalizedText; data: MonsterData; form: string } | null;
 }
-
-const RESULT_LIMIT = 30;
-const SOURCE_ORDER: Record<Candidate['source'], number> = { npc: 0, creature: 1, commoner: 2, srd: 3 };
 
 function NpcBlockEditor(props: NpcBlockEditorProps) {
   const dictionary = getTranslations(props.lang);
@@ -199,6 +199,8 @@ function Editor(props: NpcBlockEditorProps & { identity: Identity; dictionary: T
   const [submitting, setSubmitting] = useState(false);
   /** The question where the change applies, with the state of the creature it shows */
   const [scope, setScope] = useState<(TemplateChoice & { print: string }) | null>(null);
+  /** The question whether the class levels go */
+  const [replacing, setReplacing] = useState(false);
   const [notice, setNotice] = useState<WizardNotice | null>(null);
   const update = (patch: Partial<Draft>) => {
     setNotice(null);
@@ -245,10 +247,10 @@ function Editor(props: NpcBlockEditorProps & { identity: Identity; dictionary: T
       validate: (draft) => (draft.form ? nameProblem(draft) : s.pickFirst),
       render: () => (
         <div className="space-y-5">
-          {header(s.baseStep, s.baseIntro)}
-          <BasePicker
+          {header(s.baseStep)}
+          <NpcBasePicker
             candidates={loaded.candidates}
-            draft={data}
+            chosen={data.form && { source: data.source, label: data.basedOn }}
             lang={lang}
             dictionary={dictionary}
             onPick={(candidate, block) => {
@@ -288,7 +290,6 @@ function Editor(props: NpcBlockEditorProps & { identity: Identity; dictionary: T
     render: () => (
       <div className="space-y-5">
         {header(s.summaryStep, s.summaryIntro)}
-        {loaded.replacesBuild && <Alert tone="warning">{s.replacesBuild}</Alert>}
         {rebased(data) && <Alert tone="info">{s.resetsPlay}</Alert>}
         {preview && <StatBlock name={preview.name} data={preview.data} locale={lang} dictionary={dictionary} />}
       </div>
@@ -349,7 +350,7 @@ function Editor(props: NpcBlockEditorProps & { identity: Identity; dictionary: T
 
   const aside = preview ? (
     <div className="space-y-2">
-      {loaded.card && <PortraitImage portrait={loaded.card.portrait} art={loaded.card.art} alt="" className="w-20 h-20" />}
+      {loaded.card && <PortraitImage portrait={loaded.card.portrait} art={loaded.card.art} alt="" className="realm-picture-rows__picture realm-picture-rows__picture--large" />}
       <span className="block font-serif font-bold text-heading truncate">{npcName}</span>
       <span className="block text-2xs text-fg-muted">{[localize(preview.name, lang), localize(preview.data.typeLine, lang)].filter(Boolean).join(' · ')}</span>
       <dl className="grid grid-cols-3 gap-2 text-center">
@@ -358,9 +359,9 @@ function Editor(props: NpcBlockEditorProps & { identity: Identity; dictionary: T
           [dictionary.statBlock.hitPoints, String(preview.data.hitPoints.average)],
           [dictionary.statBlock.challenge, formatChallengeRating(preview.data.challengeRating)],
         ].map(([label, value]) => (
-          <div key={label} className="rounded-lg border border-line-subtle bg-surface px-2 py-1.5">
+          <div key={label} className="flex flex-col-reverse">
             <dt className="text-2xs text-fg-muted">{label}</dt>
-            <dd className="font-mono text-lg font-bold text-fg">{value}</dd>
+            <dd className="font-serif text-2xl text-heading">{value}</dd>
           </div>
         ))}
       </dl>
@@ -374,7 +375,6 @@ function Editor(props: NpcBlockEditorProps & { identity: Identity; dictionary: T
       <Wizard
         title={formatMessage(loaded.sheet ? s.editTitle : s.createTitle, { name: npcName })}
         subtitle={editing ? s.editSubtitle : s.subtitle}
-        icon="scroll-text"
         steps={steps}
         data={data}
         onUpdate={update}
@@ -383,98 +383,24 @@ function Editor(props: NpcBlockEditorProps & { identity: Identity; dictionary: T
         saveAnytime={editing}
         submittingLabel={dictionary.characterWizard.submitting}
         isSubmitting={submitting}
-        onSubmit={() => void submit()}
+        onSubmit={() => (loaded.replacesBuild ? setReplacing(true) : void submit())}
         cancelHref={npcHref}
         isDirty={dirty && !submitting}
         notice={notice}
         aside={aside}
       />
+      {replacing && (
+        <NpcReplaceLevels
+          onReplace={() => {
+            setReplacing(false);
+            void submit();
+          }}
+          onClose={() => setReplacing(false)}
+          dictionary={dictionary}
+        />
+      )}
       {scope && <NpcTemplateSave name={npcName} choice={scope} busy={submitting} onSave={(both) => void submit(both)} onClose={() => setScope(null)} lang={lang} dictionary={dictionary} />}
     </>
-  );
-}
-
-/** Search over the stat blocks to copy, or an empty start */
-function BasePicker({
-  candidates,
-  draft,
-  lang,
-  dictionary,
-  onPick,
-  onEmpty,
-}: {
-  candidates: Candidate[];
-  draft: Draft;
-  lang: string;
-  dictionary: TranslationDictionary;
-  onPick: (candidate: Candidate, block: StatBlockCopy) => void;
-  onEmpty: () => void;
-}) {
-  const s = dictionary.npcs.statBlock;
-  const [query, setQuery] = useState('');
-  const [loading, setLoading] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  const collator = useMemo(() => new Intl.Collator(lang), [lang]);
-
-  const results = useMemo(() => {
-    const needle = searchable(query.trim());
-    return candidates
-      .filter((candidate) => !needle || candidate.names.some((name) => searchable(name).includes(needle)))
-      .sort((a, b) => SOURCE_ORDER[a.source] - SOURCE_ORDER[b.source] || collator.compare(a.label, b.label))
-      .slice(0, RESULT_LIMIT);
-  }, [candidates, query, collator]);
-
-  const pick = async (candidate: Candidate) => {
-    setLoading(candidate.key);
-    setFailed(false);
-    try {
-      const block = await candidate.load();
-      if (!block) throw new Error('stat block missing');
-      onPick(candidate, block);
-    } catch (err) {
-      console.error('[npc stat block] Loading the stat block failed:', err);
-      setFailed(true);
-    } finally {
-      setLoading(null);
-    }
-  };
-
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface-sunken px-4 py-3">
-        <p className="text-sm text-fg-secondary">
-          {draft.form ? formatMessage(s.current, { name: draft.basedOn ?? (draft.source === 'new' ? s.sources.new : draft.name) }) : s.nothingYet}
-        </p>
-        <Button type="button" size="sm" variant="secondary" icon="plus" onClick={onEmpty}>
-          {s.startEmpty}
-        </Button>
-      </div>
-      <SearchField label={s.search} value={query} onChange={setQuery} placeholder={s.searchPlaceholder} clearLabel={dictionary.ui.clearSearch} />
-      {failed && <Alert tone="danger">{s.loadFailed}</Alert>}
-      {results.length === 0 ? (
-        <p className="text-xs text-fg-muted">{s.noResults}</p>
-      ) : (
-        <ul className="grid gap-2 sm:grid-cols-2" aria-label={s.results}>
-          {results.map((candidate) => (
-            <li key={candidate.key}>
-              <button
-                type="button"
-                className="flex w-full items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface px-3 py-2 text-left text-sm text-fg-secondary hover:bg-surface-hover"
-                disabled={loading !== null}
-                onClick={() => void pick(candidate)}
-              >
-                <span className="min-w-0 truncate text-fg">{candidate.label}</span>
-                <span className="flex shrink-0 items-center gap-2 text-2xs text-fg-muted">
-                  {loading === candidate.key && <Icon name="loader" className="animate-spin text-accent" />}
-                  <span>{s.sources[candidate.source]}</span>
-                  {candidate.challengeRating !== null && <span>{formatMessage(s.cr, { cr: formatChallengeRating(candidate.challengeRating) })}</span>}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }
 

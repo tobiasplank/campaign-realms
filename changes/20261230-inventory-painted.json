@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "minor", "inventory": "minor", "design-system": "patch" },
+  "summary": "Show the inventory as painted rows with one window per item and per container, and the gear around the portrait only on phones."
+}

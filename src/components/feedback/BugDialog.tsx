@@ -1,17 +1,24 @@
 /**
  * The bug report (phase F). It shows exactly what will be sent: sanitized
- * error data, no ids, no names, no encrypted content.
+ * error data, no ids, no names, no encrypted content; in plain lines, with
+ * the technical traces below them as they are (redesign, stage 4).
  */
 import { useCallback, useMemo, useState } from 'react';
-import Alert from '../base/Alert';
 import Button from '../base/Button';
-import DetailDrawer from '../base/DetailDrawer';
+import Dialog from '../base/Dialog';
+import Icon from '../base/Icon';
 import TextField from '../base/TextField';
+import { DeskScene, ReportWays } from './reportParts';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
 import { buildBugReport, sendBugReport, type BugDetail } from '../../lib/feedback/capture';
 import { REPORT_LIMITS } from '../../lib/feedback/sanitize';
+import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
+import sceneStyles from '../../styles/releases.late.css?url';
+
+/** The painting behind the title, by address: `later` loads it before the dialog shows */
+export const styles = sceneStyles;
 
 export default function BugDialog({ detail, lang, onClose }: { detail: BugDetail; lang: Locale; onClose: () => void }) {
   const t = getTranslations(lang).reports;
@@ -31,35 +38,55 @@ export default function BugDialog({ detail, lang, onClose }: { detail: BugDetail
     } else showToast(t.sendFailed, 'warning');
   };
 
+  // The message of an error is part of the traces; what a page says itself stands on its own line
+  const traces = report ? [report.message, report.stack, ...report.errors.flatMap((error) => [error.message, error.stack])].filter(Boolean).join('\n') : '';
+
   return (
-    <DetailDrawer
+    <Dialog
+      scene={<DeskScene />}
       open
+      size="sm"
       title={t.bugTitle}
+      description={t.bugIntro}
       onClose={close}
       closeLabel={t.close}
       footer={
-        <div className="flex flex-wrap gap-2">
-          <Button variant="primary" icon="check" busy={busy} disabled={!report} onClick={() => void send()}>
+        <ReportWays>
+          <Button variant="primary" busy={busy} disabled={!report} onClick={() => void send()}>
             {t.bugSend}
           </Button>
           <Button variant="ghost" onClick={close} disabled={busy}>
             {t.cancel}
           </Button>
-        </div>
+        </ReportWays>
       }
     >
       <div className="space-y-4">
-        <Alert tone="warning">{t.bugWarning}</Alert>
         <TextField label={t.bugComment} value={comment} onChange={setComment} rows={3} maxLength={REPORT_LIMITS.comment} hint={t.bugCommentHint} />
-        <div className="space-y-1">
-          <p className="text-xs font-medium text-fg-secondary">{t.bugPreview}</p>
-          {report ? (
-            <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-md border border-line-subtle bg-surface-sunken p-3 font-mono text-2xs text-fg-secondary">{JSON.stringify(report, null, 2)}</pre>
-          ) : (
-            <p className="text-2xs text-fg-muted">{t.bugEmpty}</p>
-          )}
-        </div>
+        {report ? (
+          <details className="group realm-surface px-4 py-3" open>
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold text-fg">
+              {t.bugPreview}
+              <Icon name="chevron-down" className="transition-transform group-open:rotate-180" />
+            </summary>
+            <ul className="mt-2 space-y-1 text-sm text-fg-secondary">
+              {report.comment && <li>{t.sent.comment}</li>}
+              <li className="wrap-anywhere">{formatMessage(t.sent.page, { page: report.route })}</li>
+              <li className="wrap-anywhere">{formatMessage(t.sent.version, { version: report.version, browser: report.userAgent })}</li>
+              <li>{formatMessage(t.sent.language, { language: new Intl.DisplayNames(lang, { type: 'language' }).of(report.locale) ?? report.locale })}</li>
+              <li>{formatMessage(t.sent.code, { code: report.code })}</li>
+              {traces && (
+                <li className="space-y-1">
+                  <p>{t.sent.traces}</p>
+                  <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-2xs">{traces}</pre>
+                </li>
+              )}
+            </ul>
+          </details>
+        ) : (
+          <p className="text-sm text-fg-secondary">{t.bugEmpty}</p>
+        )}
       </div>
-    </DetailDrawer>
+    </Dialog>
   );
 }

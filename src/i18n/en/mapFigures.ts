@@ -2,11 +2,12 @@
 export const texts = {
   mapFigures: {
     title: "Figures",
+    you: "You",
     close: "Close",
     unknown: "Unknown",
     onMap: "On the map",
     nobody: "No figure stands on this map.",
-    kept: "Kept back, only DM roles see it",
+    kept: "Kept back, only DMs see it",
     inFog: "In the fog, players don't see it",
     who: {
       own: "Your character",
@@ -17,7 +18,11 @@ export const texts = {
       unknown: "Unknown figure",
     },
     panel: {
-      open: "Figures on the map",
+      sides: { party: "Party", npcs: "NPCs", markers: "Markers" },
+      sidesLabel: "Kind of figure",
+      showWord: "Show",
+      placeWord: "Place",
+      cancelWord: "Cancel",
       noCharacters: "There are no characters in this campaign yet.",
       namesFailed: "Some names could not be loaded. Reload the page and try again.",
       noParty: "Without a party",
@@ -26,8 +31,6 @@ export const texts = {
       show: "Show {name} on the map",
       chosen: "Click on the map",
       wholeParty: "Place the whole party",
-      npc: "NPC",
-      marker: "Marker",
       findNpc: "Search NPCs",
       clearSearch: "Clear search",
       noNpc: "No NPC fits this search.",
@@ -38,8 +41,7 @@ export const texts = {
       markerPlace: "Place marker",
       hidden: "Place hidden",
       hiddenHint: "Players see them only once you show them.",
-      several: "Choose several",
-      severalHint: "Click figures one after the other, then drag one and the others go along.",
+      several: "Choose several on the map",
     },
     placing: {
       one: "Click where {name} should stand.",
@@ -49,13 +51,15 @@ export const texts = {
     chosen: {
       count: "{count} figures chosen",
       one: "1 figure chosen",
-      none: "Click the figures you want to choose.",
+      none: "Click the figures you want to choose. Then drag one of them and the others go along.",
       show: "Show",
       keep: "Keep back",
       drop: "Take off",
       done: "Done",
     },
     window: {
+      keepHint: "Players then don't see the figure",
+      showHint: "Only DMs see the figure now",
       size: "Size",
       show: "Show to players",
       keep: "Keep back",
@@ -64,6 +68,8 @@ export const texts = {
       npc: "Open NPC",
     },
     fight: {
+      head: "Fight",
+      headRound: "Fight, round {round}",
       bar: "Running fight",
       turnOf: "{name} is acting",
       movement: "Movement {distance}",

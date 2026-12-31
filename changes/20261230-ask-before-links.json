@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "patch", "world": "patch", "quests": "patch", "journal": "patch" },
+  "summary": "Ask before a link, the back button or closing the tab gives up what was typed in a form, also in the world and when a quest ends"
+}

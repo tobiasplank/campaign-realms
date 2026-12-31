@@ -1,0 +1,222 @@
+/* Your content (/catalog): list, open entry, versions side by side.
+   Loaded only with the components that use these classes: each of them imports
+   this file itself (src/styles/__tests__/areas.test.ts checks it). */
+
+/* Holds the search beside the title where there is room (Catalog.tsx) */
+.realm-catalog-search {
+  width: 20rem;
+}
+
+.realm-page__tools:has(> .realm-catalog-search:empty) {
+  display: none;
+}
+
+/* The picture of an entry, or the symbol of its kind on the same patch */
+.realm-catalog-picture {
+  /* The picture in it is placed against this frame */
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 4.25rem;
+  height: 4.25rem;
+  overflow: hidden;
+  background: var(--realm-well);
+  color: var(--realm-ink-soft);
+  font-size: 1.75rem;
+  mask: var(--realm-picture-edge);
+}
+
+.realm-catalog-picture[data-large] {
+  width: 12rem;
+  height: 12rem;
+  font-size: 4.5rem;
+}
+
+.realm-catalog-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.realm-catalog-campaign {
+  flex: none;
+  width: 4.5rem;
+  height: 3rem;
+  overflow: hidden;
+  mask: var(--realm-picture-edge);
+}
+
+.realm-catalog-campaign :is(picture, img) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.realm-catalog__list {
+  padding-inline: 0.75rem;
+}
+
+.realm-catalog__row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  padding-block: 0.625rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.realm-catalog__row:is(:hover, :focus-visible) .realm-catalog__name {
+  color: var(--realm-action-hover);
+}
+
+:is(.realm-catalog__row, .realm-catalog__more, .realm-catalog__action, .realm-catalog__field summary):focus-visible {
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
+.realm-catalog__name {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  color: var(--realm-ink);
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.realm-catalog__name.realm-chosen {
+  margin-bottom: 0.4375rem;
+}
+
+.realm-catalog__name.realm-chosen::after {
+  inset: auto 0 -0.4375rem;
+}
+
+.realm-catalog__go {
+  flex-shrink: 0;
+  color: var(--realm-ink-soft);
+}
+
+.realm-catalog__more,
+.realm-catalog__action {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.75rem 1rem;
+  color: var(--realm-ink);
+  text-align: start;
+  cursor: pointer;
+}
+
+.realm-catalog__action {
+  padding-inline: 0;
+  font-weight: 700;
+}
+
+.realm-catalog__heading {
+  color: var(--realm-ink);
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+/* Below the name of its campaign, on a line of its own */
+.realm-catalog__history {
+  flex-basis: 100%;
+  justify-content: flex-start;
+  padding-inline: 0;
+}
+
+/* Versions side by side: the name of the field above its values */
+.realm-catalog__compare {
+  display: grid;
+  gap: 1.25rem;
+  padding: 1rem;
+}
+
+.realm-catalog__compare > [role="row"] {
+  display: grid;
+  grid-template-columns: repeat(var(--realm-columns), minmax(0, 1fr));
+  gap: 0.125rem 1.25rem;
+}
+
+.realm-catalog__compare [role="rowheader"] {
+  grid-column: 1 / -1;
+}
+
+.realm-catalog__compare > * > * {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.realm-catalog__values {
+  padding-inline: 1rem;
+}
+
+.realm-catalog__values > div {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding-block: 0.75rem;
+}
+
+.realm-catalog__values dt {
+  flex: 0 0 5.75rem;
+  color: var(--realm-ink-soft);
+}
+
+.realm-catalog__values dd {
+  flex: 1;
+  min-width: 0;
+  color: var(--realm-ink);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.realm-catalog__field summary {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 3.125rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.realm-catalog__field summary::-webkit-details-marker {
+  display: none;
+}
+
+.realm-catalog__field[open] summary svg {
+  transform: rotate(180deg);
+}
+
+/* The list left, the open entry right; the list then lies on the page itself */
+@media (min-width: 64rem) {
+  .realm-catalog {
+    display: grid;
+    grid-template-columns: 25rem minmax(0, 1fr);
+    align-items: start;
+    gap: 3.5rem;
+  }
+
+  .realm-catalog .realm-catalog__list {
+    padding-inline: 0;
+    /* Not `border-image: none`: the build writes it as an empty value */
+    border-image-source: none;
+  }
+
+  .realm-catalog .realm-catalog__list > *::before,
+  .realm-catalog__go {
+    display: none;
+  }
+}

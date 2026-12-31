@@ -1,6 +1,6 @@
 /**
  * Full-page vault steps:
- * - `onboarding` (/onboarding/vault): second step of the registration. Create
+ * - `onboarding` (/onboarding/vault): last step of the registration. Create
  *   the vault, store the recovery seed, then continue to the target.
  * - `unlock` (/login/unlock): step after login. Unlock the vault for this
  *   browser (or restore it with the seed), or continue without unlocking.
@@ -8,18 +8,22 @@
  *   tab of its own (`ownTab`) it closes itself afterwards.
  * Both skip themselves when nothing is left to do.
  */
+import '../../styles/auth.css';
 import { useCallback, useEffect, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
+import StepTitle from '../auth/StepTitle';
 import { loadIdentityState, type IdentityState } from '../../lib/crypto/identity';
 import { keepsIdentity } from '../../lib/crypto/identitySession';
 import { forgetSeedUnconfirmed, isSeedUnconfirmed } from '../../lib/crypto/seedConfirmed';
 import { onIdentityUnlocked } from '../../lib/realtime/events';
+import type { AlertTone } from '../../lib/ui/alert';
+import { leadSentence } from '../../lib/ui/leadSentence';
 import { forgetUnlockRedirect } from '../../lib/ui/unlockStep';
-import { VaultCreateForm, VaultSeedPanel, VaultUnlockForm, type IdentityLabels } from './VaultForms';
+import { VaultCreateForm, VaultSeedPanel, VaultUnlockForm, type IdentityLabels, type NewVaultPassword } from './VaultForms';
 
-interface VaultFlowProps {
+interface VaultFlowProps extends NewVaultPassword {
   mode: 'onboarding' | 'unlock';
   userId: string;
   labels: IdentityLabels;
@@ -27,6 +31,8 @@ interface VaultFlowProps {
   redirect: string;
   /** Opened beside a page with unsaved work: close this tab instead of going on */
   ownTab?: boolean;
+  /** Back from the code page to the 12 words */
+  bySeed?: boolean;
 }
 
 type View =
@@ -43,7 +49,7 @@ type View =
 /** The step leaves no entry in the history, so "back" never leads into it */
 const go = (path: string) => window.location.replace(path);
 
-export default function VaultFlow({ mode, userId, labels, redirect, ownTab = false }: VaultFlowProps) {
+export default function VaultFlow({ mode, userId, labels, redirect, newPassword, about, ownTab = false, bySeed = false }: VaultFlowProps) {
   const [view, setView] = useState<View>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
@@ -97,26 +103,49 @@ export default function VaultFlow({ mode, userId, labels, redirect, ownTab = fal
     );
   }
 
+  const title = mode === 'onboarding' ? labels.createTitle : labels.unlockTitle;
+  const note = (tone: AlertTone, message: string) => {
+    const lead = leadSentence(message);
+    return (
+      <Alert tone={tone} title={lead.title}>
+        {lead.text}
+      </Alert>
+    );
+  };
+
   if (view.kind === 'error') {
     return (
       <div className="space-y-4">
-        <Alert tone="danger">{labels.loadFailed}</Alert>
-        <Button variant="secondary" size="sm" icon="rotate-ccw" onClick={() => setAttempt((count) => count + 1)}>
-          {labels.retry}
-        </Button>
+        <StepTitle>{title}</StepTitle>
+        {note('warning', labels.loadFailed)}
+        <div className="realm-auth__ways">
+          <Button variant="primary" onClick={() => setAttempt((count) => count + 1)}>
+            {labels.retry}
+          </Button>
+        </div>
       </div>
     );
   }
 
-  if (view.kind === 'done') return <Alert tone="success">{labels.unlockedClose}</Alert>;
+  if (view.kind === 'done') {
+    return (
+      <div className="space-y-4">
+        <StepTitle focus>{title}</StepTitle>
+        {note('success', labels.unlockedClose)}
+      </div>
+    );
+  }
 
   if (view.kind === 'no-seed') {
     return (
       <div className="space-y-4">
-        <Alert tone="info">{labels.seedUnconfirmed}</Alert>
-        <Button variant="primary" size="sm" onClick={leave}>
-          {labels.continue}
-        </Button>
+        <StepTitle focus>{title}</StepTitle>
+        {note('info', labels.seedUnconfirmed)}
+        <div className="realm-auth__ways">
+          <Button variant="primary" onClick={leave}>
+            {labels.continue}
+          </Button>
+        </div>
       </div>
     );
   }
@@ -124,33 +153,24 @@ export default function VaultFlow({ mode, userId, labels, redirect, ownTab = fal
   if (view.kind === 'not-kept') {
     return (
       <div className="space-y-4">
-        <Alert tone="warning">{labels.notKept}</Alert>
-        {view.noSeed && <Alert tone="info">{labels.seedUnconfirmed}</Alert>}
-        <a href={redirect} className="realm-btn realm-btn--secondary realm-btn--sm">
-          {labels.continue}
-        </a>
+        <StepTitle focus>{title}</StepTitle>
+        {note('warning', labels.notKept)}
+        {view.noSeed && note('info', labels.seedUnconfirmed)}
+        <div className="realm-auth__ways">
+          <a href={redirect} className="realm-btn realm-btn--ghost realm-btn--md">
+            {labels.continue}
+          </a>
+        </div>
       </div>
     );
   }
 
-  const step = mode === 'onboarding' && <p className="text-2xs font-semibold uppercase tracking-wide text-fg-muted">{labels.stepVault}</p>;
-
   if (view.kind === 'create') {
-    return (
-      <div className="space-y-3">
-        {step}
-        <VaultCreateForm userId={userId} labels={labels} onCreated={(_identity, mnemonic) => (mnemonic ? setView({ kind: 'seed', mnemonic }) : void finish(true))} />
-      </div>
-    );
+    return <VaultCreateForm userId={userId} labels={labels} newPassword={newPassword} about={about} onCreated={(_identity, mnemonic) => (mnemonic ? setView({ kind: 'seed', mnemonic }) : void finish(true))} />;
   }
 
   if (view.kind === 'seed') {
-    return (
-      <div className="space-y-3">
-        {step}
-        <VaultSeedPanel mnemonic={view.mnemonic} labels={labels} requireConfirm onDone={leave} />
-      </div>
-    );
+    return <VaultSeedPanel mnemonic={view.mnemonic} labels={labels} step onDone={leave} />;
   }
 
   return (
@@ -158,10 +178,13 @@ export default function VaultFlow({ mode, userId, labels, redirect, ownTab = fal
       userId={userId}
       state={view.state}
       labels={labels}
+      newPassword={newPassword}
+      about={about}
+      bySeed={bySeed}
       onUnlocked={() => void finish()}
       footer={
         !ownTab && (
-          <a href={redirect} className="text-xs text-fg-muted underline-offset-2 hover:underline hover:text-fg">
+          <a href={redirect} className="realm-btn realm-btn--ghost realm-btn--md">
             {labels.unlockLater}
           </a>
         )

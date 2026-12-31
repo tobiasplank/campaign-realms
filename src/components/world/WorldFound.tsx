@@ -4,11 +4,18 @@
  * search.
  */
 import { WorldResults } from './WorldFolders';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import styles from '../../styles/world-tree.late.css?url';
 
 export { styles };
 
-export default function WorldFound({ empty, ...list }: ComponentProps<typeof WorldResults> & { empty: string }) {
-  return <div className="realm-world-found">{list.results.length > 0 ? <WorldResults {...list} /> : <p className="p-2 text-xs text-fg-muted">{empty}</p>}</div>;
+export default function WorldFound({ empty, others, ...list }: ComponentProps<typeof WorldResults> & { empty: string; /** Hits under another filter */ others: ReactNode }) {
+  return (
+    <div className="realm-world-found realm-panel">
+      <div>
+        {list.results.length > 0 ? <WorldResults {...list} /> : !others && <p>{empty}</p>}
+        {others}
+      </div>
+    </div>
+  );
 }

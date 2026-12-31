@@ -1,0 +1,108 @@
+/* ==========================================================================
+   Adjusting a character to its campaign's rules (src/components/character/
+   conform/; redesign, stage 6): before and after, and why.
+   ========================================================================== */
+.realm-conform {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem 2.5rem;
+  align-items: start;
+}
+
+@media (min-width: 72rem) {
+  .realm-wizard:not([data-narrow]) .realm-conform {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  }
+
+  .realm-wizard:not([data-narrow]) .realm-conform__reasons {
+    grid-area: 1 / 2;
+  }
+}
+
+.realm-conform__reasons {
+  display: grid;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+.realm-conform__cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.realm-conform__table,
+.realm-wizard[data-narrow] .realm-conform__cards {
+  display: none;
+}
+
+.realm-wizard[data-narrow] .realm-conform__table {
+  display: block;
+  padding: 0.5rem 0.75rem;
+}
+
+/* A portrait that is not there yet shows its symbol in the middle, here and in the head on phones */
+.realm-conform-face.realm-art {
+  display: flex;
+}
+
+.realm-conform__picture .realm-art {
+  width: 4.5rem;
+  aspect-ratio: 1;
+  border: 0;
+  mask: var(--realm-picture-edge);
+}
+
+.realm-conform__value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.realm-conform__value > dt,
+.realm-conform__table tbody th {
+  color: var(--realm-ink-soft);
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+
+.realm-conform__value > dd {
+  font-family: var(--font-serif);
+  font-size: 1.1875rem;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.realm-conform :is(dd, td)[data-new] {
+  color: var(--realm-lamp);
+  font-weight: 600;
+}
+
+.realm-conform__table table {
+  width: 100%;
+  table-layout: fixed;
+  text-align: left;
+}
+
+.realm-conform__table :is(th, td) {
+  padding: 0.5rem 0.25rem;
+  vertical-align: baseline;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+.realm-conform__table thead th {
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.realm-conform__table tbody td {
+  font-family: var(--font-serif);
+  font-size: var(--text-sm);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.realm-conform__table tbody tr {
+  border-top: 1px solid var(--realm-border-subtle);
+}

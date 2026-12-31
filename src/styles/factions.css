@@ -1,5 +1,5 @@
 /* Factions of a fight (plan 20261221_plan_next_stage/05_pursuits_and_factions.md,
-   phase 1): sign, cards of the wizard, relations, legend. The tone is only a
+   phase 1): sign, choice of sign and tone, relations, legend. The tone is only a
    help for the eye: name, symbol and relation stand in text beside it. */
 [data-faction-tone] {
   --faction-tone: var(--realm-border-default);
@@ -49,7 +49,7 @@
   border-radius: 999px;
   background: var(--realm-bg-sunken);
   color: var(--faction-tone);
-  font-size: 1rem;
+  font-size: var(--text-sm);
 }
 
 .realm-faction-badge[data-size='lg'] {
@@ -72,59 +72,57 @@
   object-fit: cover;
 }
 
-.realm-faction-card {
-  display: grid;
-  align-content: start;
-  gap: 0.875rem;
-  min-width: 0;
-  padding: 1rem;
-  border: 1px solid var(--realm-border-subtle);
-  border-top: 3px solid var(--faction-tone);
-  border-radius: 0.875rem;
-  background: var(--realm-bg-card);
-}
-
 .realm-faction-tone {
   display: inline-flex;
+  position: relative;
   align-items: center;
   justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 999px;
-  background: var(--faction-tone);
+  width: 3.5rem;
+  height: 2.75rem;
   color: var(--realm-faction-on);
 }
 
-.realm-faction-tone[aria-checked='true'] {
-  box-shadow: 0 0 0 2px var(--realm-bg-sunken), 0 0 0 4px var(--realm-text-primary);
+.realm-faction-tone::before {
+  content: '';
+  position: absolute;
+  inset: 0.375rem 0;
+  background: var(--faction-tone);
+  mask: var(--realm-stroke);
+}
+
+.realm-faction-tone > * {
+  position: relative;
 }
 
 .realm-faction-symbol {
   display: inline-flex;
+  position: relative;
   align-items: center;
   justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border: 1px solid var(--realm-border-control);
-  border-radius: 0.625rem;
-  color: var(--realm-text-primary);
+  width: 2.75rem;
+  height: 2.75rem;
+  font-size: 1.5rem;
+  color: var(--realm-ink-soft);
 }
 
 .realm-faction-symbol[aria-checked='true'] {
-  border-color: var(--btn-primary-border);
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-color);
+  color: var(--realm-ink);
+}
+
+/* The chosen one: a golden stroke below */
+:is(.realm-faction-symbol, .realm-faction-tone)[aria-checked='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -0.5rem;
+  height: 0.5rem;
+  background: var(--realm-lamp);
+  mask: var(--realm-stroke);
 }
 
 .realm-faction-tone:focus-visible,
 .realm-faction-symbol:focus-visible {
-  outline: 2px solid var(--realm-focus-ring);
+  outline: 2px solid var(--realm-border-accent-strong);
   outline-offset: 5px;
-}
-
-/* A faction's line-up in the lobby */
-.realm-faction-lineup {
-  border-bottom: 2px solid var(--faction-tone);
 }
 
 .realm-faction-news {
@@ -136,4 +134,79 @@
   border-radius: 0.75rem;
   background: var(--realm-bg-sunken);
   font-weight: 600;
+}
+
+/* Pictures of who fights, with the sign of their side (CombatantAvatar.tsx, plan 20261215_plan_encounter_gui.md, G1; redesign, stage
+   7): portraits with a brushed edge, defeated combatants are greyed out. The
+   side is named in text beside the picture ([A11Y-3]). */
+.realm-combatant-avatar {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.realm-combatant-avatar > :first-child {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  mask: var(--realm-picture-edge);
+}
+
+.realm-combatant-avatar[data-defeated='true'] {
+  filter: grayscale(1) brightness(0.6);
+}
+
+/* Hidden opponents (G7, plan 20261220 phase 8): when a DM role reveals one,
+   the fog lifts from its picture and a gold glow passes once. Turned off with
+   the other animations for reduced motion. */
+.realm-combatant-avatar[data-unveiling='true'] {
+  animation: realm-unveil-glow 1.6s ease-out;
+}
+
+.realm-combatant-avatar[data-unveiling='true'] > * {
+  animation: realm-unveil-clear 1.6s ease-out;
+}
+
+.realm-combatant-avatar[data-unveiling='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--realm-text-muted) 70%, transparent) 0%, transparent 75%);
+  animation: realm-unveil-fog 1.6s ease-out forwards;
+}
+
+@keyframes realm-unveil-clear {
+  from {
+    filter: blur(6px) grayscale(1);
+    opacity: 0.35;
+    transform: scale(1.08);
+  }
+  to {
+    filter: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes realm-unveil-fog {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+@keyframes realm-unveil-glow {
+  0%,
+  100% {
+    filter: none;
+  }
+  40% {
+    filter: drop-shadow(0 0 10px var(--realm-lamp));
+  }
 }

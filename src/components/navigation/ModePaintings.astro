@@ -1,0 +1,34 @@
+---
+/**
+ * The paintings behind a page that has no campaign (start page, sign-in): one
+ * for each mode, or one for both. Only the shown one is loaded, because the
+ * other is lazy and not displayed. Decorative.
+ */
+import { artFor, artSrcSet, artUrl, type ArtId } from '../../lib/art';
+
+interface Props {
+  dark: ArtId;
+  /** The painting of the light mode; the same one when left out */
+  light?: ArtId;
+  /** Where each one is cut (`object-position`) */
+  positions?: { dark: string; light: string };
+  sizes: string | { dark: string; light: string };
+  /** The first picture of the page */
+  first?: boolean;
+}
+
+const { dark, light = dark, positions, sizes, first = false } = Astro.props;
+const sizesOf = (mode: 'dark' | 'light') => (typeof sizes === 'string' ? sizes : sizes[mode]);
+const single = light === dark && positions?.dark === positions?.light;
+const pictures = single
+  ? [{ id: dark, mode: undefined, at: positions?.dark, sizes: sizesOf('dark') }]
+  : [{ id: dark, mode: 'dark', at: positions?.dark, sizes: sizesOf('dark') }, { id: light, mode: 'light', at: positions?.light, sizes: sizesOf('light') }];
+---
+
+{pictures.map(({ id, mode, at, sizes }) => artFor(id) && (
+  <picture class="realm-art" data-art-mode={mode}>
+    <source type="image/avif" srcset={artSrcSet(id, 'avif')} sizes={sizes} />
+    <source type="image/webp" srcset={artSrcSet(id, 'webp')} sizes={sizes} />
+    <img src={artUrl(id)} alt="" loading="lazy" decoding="async" fetchpriority={first ? 'high' : undefined} style={at && `object-position: ${at}`} />
+  </picture>
+))}

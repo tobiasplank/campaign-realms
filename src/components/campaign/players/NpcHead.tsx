@@ -5,19 +5,21 @@
  * for a DM role sees it without the buttons.
  */
 import { useState, type ReactNode } from 'react';
-import ActionMenu from '../../base/ActionMenu';
+import ActionMenu, { type ActionMenuItem } from '../../base/ActionMenu';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
-import ConfirmButton from '../../base/ConfirmButton';
+import { useConfirmation } from '../../base/ConfirmBar';
 import Icon from '../../base/Icon';
 import TextField from '../../base/TextField';
-import { CharacterHeader } from '../../character/CharacterHeader';
+import { CharacterHeader, type HeadParts } from '../../character/CharacterHeader';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
 import '../../../i18n/parts/npcs';
 import '../../../i18n/parts/npcPage';
 import { NpcProfileChanged } from '../../../lib/npcs/profileStore';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
+import '../../../styles/sheet.css';
 
 export interface NpcNames {
   name: string;
@@ -42,23 +44,21 @@ export interface NpcActions {
 
 export default function NpcHead({
   names,
-  values,
+  about,
   portrait,
   leading,
   actions,
-  vitals,
-  conditions,
+  parts,
   dictionary,
 }: {
   names: NpcNames;
   /** The stat block's name, or species, class and level */
-  values: string;
+  about: string;
   portrait: ReactNode;
   /** The reader is the member who leads the NPC */
   leading: boolean;
   actions: NpcActions | null;
-  vitals?: ReactNode;
-  conditions?: ReactNode;
+  parts: HeadParts;
   dictionary: TranslationDictionary;
 }) {
   const t = dictionary.npcs;
@@ -70,6 +70,11 @@ export default function NpcHead({
     setBusy(true);
     await actions?.onReveal();
     setBusy(false);
+  };
+  const confirmation = useConfirmation(dictionary.ui.cancel);
+  const menu = ({ editHref, unread, onAssign, onCompare, onValues, onDelete }: NpcActions): ActionMenuItem[] => {
+    const values: ActionMenuItem[] = editHref || unread ? [...(onCompare ? [{ id: 'compare', label: p.templateMenu, icon: 'scroll-text' as const, onSelect: onCompare }] : []), { id: 'values', label: p.otherValues, icon: 'swap', onSelect: onValues }] : [];
+    return [{ id: 'assign', label: t.assign, icon: 'user-plus', onSelect: onAssign }, ...values, { id: 'delete', label: t.delete, icon: 'trash', tone: 'danger', separated: true, onSelect: () => confirmation.ask({ key: 'delete', text: t.deleteConfirm, label: t.delete, run: onDelete }) }];
   };
   return (
     <CharacterHeader
@@ -83,43 +88,40 @@ export default function NpcHead({
         )
       }
       naming={actions && renaming ? <NameFields names={names} onRename={actions.onRename} onClose={() => setRenaming(false)} dictionary={dictionary} /> : undefined}
-      subtitle={[names.role, values].filter(Boolean).join(' · ')}
-      vitals={vitals}
-      conditions={conditions}
+      subtitle={[about === names.role || about.startsWith(`${names.role}, `) ? '' : names.role, about].filter(Boolean).join(', ')}
+      parts={parts}
+      dictionary={dictionary}
       actions={
         actions && (
           <>
             {actions.editHref ? (
-              <a className="realm-btn realm-btn--secondary realm-btn--sm justify-center" href={actions.editHref}>
+              <a className="realm-btn realm-btn--secondary realm-btn--sm realm-sheet-head__whole" href={actions.editHref}>
                 <Icon name="pencil" />
                 {p.edit}
               </a>
             ) : actions.unread ? null : (
-              <Button variant="secondary" size="sm" icon="plus" aria-haspopup="dialog" onClick={actions.onValues}>
+              <Button variant="secondary" size="sm" className="realm-sheet-head__whole" icon="plus" aria-haspopup="dialog" onClick={actions.onValues}>
                 {p.giveValues}
               </Button>
             )}
-            <Button variant="secondary" size="sm" icon={actions.revealed ? 'eye-off' : 'eye'} busy={busy} onClick={() => void reveal()}>
+            <Button variant="secondary" size="sm" className="realm-sheet-head__whole" icon={actions.revealed ? 'eye-off' : 'eye'} busy={busy} onClick={() => void reveal()}>
               {actions.revealed ? t.hide : t.reveal}
             </Button>
-            <Button variant="secondary" size="sm" icon="user-plus" aria-haspopup="dialog" onClick={actions.onAssign}>
-              {t.assign}
-            </Button>
-            <ConfirmButton variant="secondary" tone="danger-hover" size="sm" icon="trash" confirmLabel={t.deleteConfirm} onConfirm={actions.onDelete}>
-              {t.delete}
-            </ConfirmButton>
-            {(actions.editHref || actions.unread) && <ActionMenu label={formatMessage(p.more, { name })} items={[...(actions.onCompare ? [{ id: 'compare', label: p.templateMenu, icon: 'scroll-text' as const, onSelect: actions.onCompare }] : []), { id: 'values', label: p.otherValues, icon: 'swap', onSelect: actions.onValues }]} />}
+            <div className="realm-sheet-head__menu">
+              <ActionMenu label={formatMessage(p.more, { name })} items={menu(actions)} />
+            </div>
+            {confirmation.bar('delete')}
           </>
         )
       }
     >
       {actions && !actions.revealed && (
-        <p className="flex items-center justify-center gap-1.5 pt-1 text-xs text-fg-muted sm:justify-start">
+        <p className="flex items-center gap-1.5 text-xs text-fg-muted">
           <Icon name="eye-off" />
           {p.hiddenLine}
         </p>
       )}
-      {leading && <p className="pt-1 text-xs text-fg-muted">{formatMessage(p.leading, { name })}</p>}
+      {leading && <p className="text-xs text-fg-muted">{formatMessage(p.leading, { name })}</p>}
     </CharacterHeader>
   );
 }

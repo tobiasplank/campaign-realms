@@ -1,5 +1,5 @@
 /**
- * The panel behind the dice hexagon (RollLogButton.tsx): the latest rolls and
+ * The panel behind the dice button (RollLogButton.tsx): the latest rolls and
  * the dice tray. Loads once the page has nothing else to do (fix plan
  * documentation/20261223_audit_2a_fixplan.md, S8); the typed formula stays
  * with the button, so closing the panel keeps it.
@@ -61,10 +61,10 @@ export default function RollLogPanel({ id, userId, lang, dictionary, formula, on
     <section
       id={id}
       aria-label={t.heading}
-      className="w-[min(24rem,calc(100vw-2.5rem))] max-h-[min(36rem,calc(100dvh-8rem))] flex flex-col rounded-xl border border-line bg-surface realm-popover"
+      className="w-[min(24rem,calc(100vw-2.5rem))] max-h-[min(36rem,calc(100dvh-8rem))] realm-panel flex flex-col p-1"
     >
-      <header className="flex items-center justify-between gap-2 px-4 py-3 border-b border-line-subtle">
-        <h2 className="font-serif font-bold text-heading">{t.heading}</h2>
+      <header className="flex items-center justify-between gap-2 px-4 pt-3">
+        <h2 className="font-serif font-bold text-heading text-xl">{t.heading}</h2>
         <div className="flex items-center gap-1">
           {entries.length > 0 && (
             <Button
@@ -91,7 +91,7 @@ export default function RollLogPanel({ id, userId, lang, dictionary, formula, on
           <li key={entry.id} className="py-2 flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-xs text-fg truncate">
-                {entry.label}
+                {entry.part ? `${entry.label} · ${entry.part}` : entry.label}
                 {entry.source && <span className="text-fg-faint"> · {entry.source}</span>}
               </p>
               <p className="text-2xs text-fg-muted">
@@ -99,12 +99,12 @@ export default function RollLogPanel({ id, userId, lang, dictionary, formula, on
               </p>
               {entry.natural && <p className={`text-2xs ${entry.natural === 'critical' ? 'text-gold' : 'text-danger'}`}>{entry.natural === 'critical' ? t.critical : t.fumble}</p>}
             </div>
-            <span className={`font-mono text-lg font-bold ${entry.natural === 'critical' ? 'text-gold' : entry.natural === 'fumble' ? 'text-danger' : 'text-heading'}`}>{entry.total}</span>
+            <span className={`realm-num text-lg font-semibold ${entry.natural === 'critical' ? 'text-gold' : entry.natural === 'fumble' ? 'text-danger' : 'text-heading'}`}>{entry.total}</span>
           </li>
         ))}
       </ol>
 
-      <footer className="px-4 py-3 border-t border-line-subtle space-y-2">
+      <footer className="px-4 py-3 space-y-2">
         <h3 className="text-2xs font-semibold text-fg-muted">{t.quickDice}</h3>
         {/* Clicking stacks dice into the formula below; nothing is rolled yet */}
         <div className="flex flex-wrap gap-1.5">
@@ -114,7 +114,7 @@ export default function RollLogPanel({ id, userId, lang, dictionary, formula, on
               <button
                 key={sides}
                 type="button"
-                className={`realm-btn realm-btn--${count > 0 ? 'primary' : 'secondary'} realm-btn--sm font-mono relative`}
+                className={`realm-btn realm-btn--${count > 0 ? 'primary' : 'secondary'} realm-btn--sm realm-num relative`}
                 aria-label={count > 0 ? formatMessage(t.dieCount, { die: localDice(`d${sides}`, t), count }) : formatMessage(t.addDie, { die: localDice(`d${sides}`, t) })}
                 onClick={() => addDie(sides)}
               >
@@ -141,7 +141,7 @@ export default function RollLogPanel({ id, userId, lang, dictionary, formula, on
             aria-label={t.formula}
             aria-invalid={invalid || undefined}
             placeholder={t.formula}
-            className="realm-input min-w-0 flex-1 font-mono"
+            className="realm-input realm-num min-w-0 flex-1"
           />
           {formula && (
             <button type="button" className="realm-btn realm-btn--ghost realm-btn--sm" aria-label={t.clearTray} title={t.clearTray} onClick={() => onFormula(() => '')}>

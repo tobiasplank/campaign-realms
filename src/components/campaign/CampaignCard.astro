@@ -1,18 +1,18 @@
 ---
 /**
- * CampaignCard: campaign tile with cover image, role and languages.
+ * CampaignCard: a campaign on the page after signing in (redesign, plan
+ * 20261230_plan_redesign_foundation.md, stage 3): its picture with a brushed
+ * edge, its name and what the member is in it. On phones a row of a list.
+ * Whom a player plays is known once the character list has opened the names
+ * (`data-played-by`, playedCampaigns.ts).
  */
 import { cropStyleAttribute, type ImageCrop } from '../../lib/images/crop';
-import Card from '../base/Card.astro';
-import Tag from '../base/Tag.astro';
-import Icon from '../base/Icon.astro';
 import Artwork from '../base/Artwork';
+import Icon from '../base/Icon.astro';
 import type { BannerPreset } from '../../lib/art';
-import { roleNameKey } from '../../lib/campaign/roles';
 import { campaignPath } from '../../lib/campaign/invites';
 import type { CampaignRole } from '../../types/database.types';
-import '../../styles/play.css';
-import '../../styles/campaign.css';
+import '../../styles/start.css';
 const { t } = Astro.locals;
 
 export interface CampaignCardData {
@@ -23,70 +23,40 @@ export interface CampaignCardData {
   thumbnailUrl?: string | null;
   /** Card crop of the image (phase F8) */
   thumbnailCrop?: ImageCrop | null;
-  /** Painted banner shown without an image (`campaignBanner`) */
-  banner?: BannerPreset | null;
-  languages?: string[] | null;
+  /** Painted landscape shown without an image (`campaignBanner`) */
+  banner: BannerPreset;
   role: CampaignRole;
   isGameMaster: boolean;
+  /** Every change of a sheet waits for an approval */
+  approvesAll: boolean;
+  /** What decides whether a sheet waits (`sheetRulesMark`) */
+  rules: string;
 }
 
 interface Props {
   campaign: CampaignCardData;
+  /** Ids of the member's characters in it, for players */
+  playedBy: string[];
 }
 
-const { campaign } = Astro.props;
-const banner = campaign.thumbnailUrl ? null : (campaign.banner ?? null);
+const { campaign, playedBy } = Astro.props;
+const role = campaign.isGameMaster ? 'youLead' : campaign.role === 'guest' ? 'youWatch' : 'youPlay';
 ---
 
-<Card href={campaignPath(campaign.publicId)} variant="interactive" shape="rounded" padding="none" class="group overflow-hidden flex flex-col">
-  <!-- Cover -->
-  <div class="relative aspect-[16/9] w-full overflow-hidden bg-surface-sunken flex items-center justify-center border-b border-line-subtle">
-    {campaign.thumbnailUrl ? (
-      <img
-        src={campaign.thumbnailUrl}
-        alt={campaign.name}
-        style={cropStyleAttribute(campaign.thumbnailCrop)}
-        class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-      />
-    ) : banner ? (
-      <Artwork id={banner} sizes="(min-width: 64rem) 24rem, 100vw" className="realm-campaign-fallback transition-transform duration-300 group-hover:scale-105" />
-    ) : (
-      <div class="w-full h-full realm-cover-placeholder flex items-center justify-center text-4xl text-fg-faint">
-        <Icon name="emblem-castle" />
-      </div>
-    )}
-    <div class="absolute inset-0 realm-cover-shade pointer-events-none" />
-
-    <!-- Opaque, blurred backing keeps the translucent role tag readable on any cover image -->
-    <span class="absolute top-3 left-3 z-10 inline-flex rounded-full bg-canvas/85 backdrop-blur-sm shadow-md">
-      <Tag variant={campaign.isGameMaster ? 'gold' : 'primary'} size="sm" shape="pill">
-        {t(roleNameKey(campaign.role))}
-      </Tag>
+<li class="realm-start-campaign">
+  <a href={campaignPath(campaign.publicId)} class="realm-start-campaign__link">
+    <span class="realm-start-campaign__picture">
+      {campaign.thumbnailUrl ? (
+        <img src={campaign.thumbnailUrl} alt="" style={cropStyleAttribute(campaign.thumbnailCrop)} />
+      ) : (
+        <Artwork id={campaign.banner} sizes="(min-width: 40rem) 26rem, 6rem" />
+      )}
     </span>
-  </div>
-
-  <!-- Body -->
-  <div class="p-4 flex-1 flex flex-col justify-between space-y-2">
-    <div>
-      <h3 class="font-serif font-bold text-fg group-hover:text-brand transition-colors text-base line-clamp-1">
-        {campaign.name}
-      </h3>
-      <p class="text-xs text-fg-muted line-clamp-2 mt-1">
-        {campaign.description || t('dashboard.noDescription')}
-      </p>
-    </div>
-
-    {campaign.languages && campaign.languages.length > 0 && (
-      <div class="pt-2 border-t border-line-subtle flex items-center gap-1.5">
-        <span class="text-2xs uppercase font-bold text-fg-faint">{t('dashboard.languagesLabel')}</span>
-        <div class="flex flex-wrap gap-1">
-          {campaign.languages.map((language) => (
-            <span class="text-2xs uppercase font-semibold text-fg-muted bg-surface-sunken px-1.5 py-0.5 rounded border border-line-subtle">
-              {language}
-            </span>
-          ))}
-        </div>
-      </div>
-    )}
-  </div>
-</Card>
+    <span class="min-w-0 flex-1">
+      <span class="realm-start-campaign__name">{campaign.name}</span>
+      <strong class="block text-xs" {...(role === 'youPlay' && playedBy.length > 0 ? { 'data-played-by': playedBy.join(' '), 'data-play-as': t('dashboard.youPlayAs') } : {})}>{t(`dashboard.${role}`)}</strong>
+      {campaign.description && <span class="realm-start-campaign__text">{campaign.description}</span>}
+    </span>
+    <Icon name="chevron-right" class="realm-start-campaign__on" />
+  </a>
+</li>

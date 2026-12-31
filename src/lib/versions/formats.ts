@@ -27,11 +27,12 @@ import type { PartyPayload, PartyPicture } from '../campaign/party';
 import type { CastRepair, RollMessage, RollOccasion } from '../campaign/rollStream';
 import type { PaperLook } from '../campaign/paperLook';
 import type { CharacterOptionRule, EntryKind, EntryPayload, NotePayload, RulesetManifest } from '../campaignContent/payload';
-import type { CalendarPayload } from '../calendar/index';
+import type { CalendarMonth, CalendarPayload, LongRestEnd } from '../calendar/index';
 import type { CatalogIndex } from '../catalog/model';
 import type { CharacterEdit, EditedBuild } from '../characters/edits';
 import type { CharacterSectionName } from '../crypto/characterSections';
 import type { AesEncryptedPayload, HybridPrivateKeys } from '../crypto/types';
+import type { UsedPasswords } from '../crypto/usedPasswords';
 import type { DocumentPayload, DocumentSecretPayload, DocumentTextPayload } from '../documents/document';
 import type { DocumentPlacePayload } from '../documents/place';
 import type { Complication, PastEntry } from '../encounters/complicationEvents';
@@ -67,7 +68,9 @@ import type { WornItem } from '../play/equipment';
 import type { OwnChange } from '../play/encounterTrack';
 import type { Pack } from '../play/packs';
 import type { PlayRequestBody, RollAsk } from '../play/requests';
-import type { CharacterPlayState, EncounterMarker, RestWindow } from '../play/state';
+import type { CharacterPlayState, EncounterMarker, GroupRest, RestWindow } from '../play/state';
+import type { RestGains } from '../rests/gains';
+import type { RestPlan } from '../rests/plan';
 import type { ScenePicturePayload, StagePiece } from '../presentation/piece';
 import type { Album, AlbumsPayload } from '../presentation/albums';
 import type { Allowance, SheetAllowance } from '../characters/allowances';
@@ -140,7 +143,7 @@ interface OptionalFields {
   world: OptionalKeys<WorldNodePayload>;
   world_secret: OptionalKeys<WorldSecretPayload | WorldLinksPayload | HiddenWhereaboutsPayload>;
   whereabouts: OptionalKeys<WhereaboutsPayload>;
-  calendar: OptionalKeys<CalendarPayload>;
+  calendar: OptionalKeys<CalendarPayload> | Inside<'longRest', LongRestEnd> | Inside<'months[]', CalendarMonth>;
   plan_folder: OptionalKeys<PlanFolderPayload>;
   plan_entry: OptionalKeys<PlanEntryPayload>;
   map: OptionalKeys<MapPayload> | Inside<'fog', MapFog> | Inside<'grid', MapGridSettings> | Inside<'links[]', MapLink> | Inside<'places[]', MapPlace>;
@@ -185,6 +188,7 @@ interface OptionalFields {
     | Inside<'companions.*', CompanionPlay>
     | Inside<'encounter', EncounterMarker>
     | Inside<'restWindow', RestWindow>
+    | Inside<'groupRest', GroupRest>
     | Inside<'encounter.track.own[]', OwnChange>
     | Inside<'equipped.*', WornItem>
     | Inside<'packs.*', Pack>;
@@ -196,6 +200,8 @@ interface OptionalFields {
   character_edit: OptionalKeys<CharacterEdit> | Inside<'build.value', EditedBuild> | Inside<'story', NonNullable<CharacterEdit['story']>>;
   advancement_request: OptionalKeys<AdvancementRequest>;
   play_request: OptionalKeys<PlayRequestBody> | Inside<'roll', RollAsk> | Inside<'result', HandedOver> | Inside<'result.effects[]', OwnEffect>;
+  rest_plan: OptionalKeys<RestPlan>;
+  rest_gains: OptionalKeys<RestGains>;
   repair_offer: OptionalKeys<RepairOfferBody> | Inside<'cast', NonNullable<RepairOfferBody['cast']>>;
   repair_answer: OptionalKeys<RepairAnswerBody>;
 
@@ -221,6 +227,7 @@ interface OptionalFields {
   catalog_index: OptionalKeys<CatalogIndex> | 'hashScheme';
   key_vault: Exclude<OptionalKeys<AesEncryptedPayload>, 'tag'>;
   vault_keys: OptionalKeys<HybridPrivateKeys>;
+  used_vault_passwords: OptionalKeys<UsedPasswords>;
   release_note: OptionalKeys<NoteContent>;
 }
 
@@ -280,7 +287,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   encounter: { ...v1('encounters', 'src/lib/encounters/prepared.ts', '0.30.0-alpha'), changed: { entry: '20261224-place-surroundings' }, optional: { 'pursuit.distance': true, 'pursuit.surroundings': true, factions: true, relations: true, 'participants[].faction': true, 'factions[].name': true, 'factions[].image': true, 'factions[].showSymbol': true, 'factions[].own': true, 'factions[].ref': true, 'factions[].hidden': true, description: true, ai: true, xp: true, dmNotes: true, location: true, tags: true, slides: true, loot: true, lootMode: true, playedAt: true, pursuit: true, hideOpponents: true, hideKind: true, 'participants[].xp': true, 'participants[].loot': true, 'participants[].label': true, 'slides[].text': true, 'loot.items': true, 'loot.coins': true, 'loot.items[].condition': true } },
   encounter_report: { ...v1('encounters', 'src/lib/encounters/report.ts', '0.30.0-alpha'), changed: { entry: '20261226-secret-complications' }, optional: { chase: true, 'chase.round': true, 'chase.runners[].round': true, 'chase.runners[].by': true, escaped: true, acts: true, place: true, note: true, edited: true, 'edited.title': true, 'edited.result': true, 'fighters[].image': true, 'fighters[].characterId': true, 'fighters[].pc': true, 'fighters[].gaveUp': true, 'lines[].heals': true, 'lines[].save': true, 'acts[].target': true } },
   encounter_note: { part: 'encounters', file: 'src/lib/encounters/note.ts', writes: 1, reads: [1], changed: { entry: '20261223-paused-fight-notes' }, optional: { title: true, note: true } },
-  encounter_event: { ...v1('encounters', 'src/lib/encounters/eventParse.ts', '0.30.0-alpha'), changed: { entry: '20261227-leave-keeps-damage' }, optional: { 'leave.owed': true, 'turn.ends': true, 'roundend.die': true, 'roundend.hidden': true, 'complication.die': true, 'complication.entry': true, 'complication.entry.id': true, 'complication.entry.text': true, 'complication.entry.damage': true, 'complication.entry.veil': true, 'run.runs[].past[].harm': true, 'pursuit.rules.complicationDc': true, 'pursuit.rules.complicationLoss': true, 'ideaanswer.way': true, 'ideaanswer.free': true, 'run.runs[].past': true, 'sight.quarry[].reason': true, 'giveup.run': true, 'grab.run': true, 'grab.cost': true, 'save.ability': true, 'chaseoff.fates': true, 'chaseoff.fight': true, 'chaseoff.rolls': true, 'away.init': true, 'place.places[].at': true, 'place.places[].fate': true, 'place.places[].role': true, 'factions.relations': true, 'factions.factions[].image': true, 'brief.description': true, 'brief.place': true, 'brief.difficulty': true, 'unveil.image': true, 'pchp.critical': true, 'pchp.lower': true, 'pcset.deathSaves': true, 'pcset.temp': true, 'pcset.lower': true, 'pcstate.applied': true, 'attack.level': true, 'attack.cost': true, 'attack.paid': true, 'attack.later': true, 'attack.conc': true, 'attack.ranged': true, 'attack.more': true, 'attack.run': true, 'saveact.level': true, 'saveact.cost': true, 'saveact.condition': true, 'saveact.paid': true, 'saveact.conc': true, 'effect.level': true, 'effect.cost': true, 'effect.paid': true, 'effect.damage': true, 'effect.conc': true, 'effect.heal': true, 'resolve.target': true, 'resolve.override': true, 'act.cost': true, 'act.target': true, 'act.paid': true, 'roll.pid': true, 'move.speed': true, 'move.perception': true, 'move.con': true, 'chaseround.hidden': true, 'pursuit.runners[].exhaustion': true, 'pursuit.surroundings': true, 'run.runs[].sprint': true, 'run.runs[].push': true, 'run.runs[].con': true, 'end.xp': true, 'end.result': true, 'join.combatants[].creatureType': true, 'join.combatants[].image': true, 'join.combatants[].characterId': true, 'join.combatants[].hidden': true, 'join.combatants[].surprised': true, 'story.slides[].text': true } },
+  encounter_event: { ...v1('encounters', 'src/lib/encounters/eventParse.ts', '0.30.0-alpha'), changed: { entry: '20261230-fight-look-details' }, optional: { 'leave.owed': true, 'turn.ends': true, 'roundend.die': true, 'roundend.hidden': true, 'complication.die': true, 'complication.entry': true, 'complication.entry.id': true, 'complication.entry.text': true, 'complication.entry.damage': true, 'complication.entry.veil': true, 'run.runs[].past[].harm': true, 'pursuit.rules.complicationDc': true, 'pursuit.rules.complicationLoss': true, 'ideaanswer.way': true, 'ideaanswer.free': true, 'run.runs[].past': true, 'sight.quarry[].reason': true, 'giveup.run': true, 'grab.run': true, 'grab.cost': true, 'save.ability': true, 'chaseoff.fates': true, 'chaseoff.fight': true, 'chaseoff.rolls': true, 'away.init': true, 'place.places[].at': true, 'place.places[].fate': true, 'place.places[].role': true, 'factions.relations': true, 'factions.factions[].image': true, 'brief.description': true, 'brief.place': true, 'brief.difficulty': true, 'unveil.image': true, 'pchp.critical': true, 'pchp.lower': true, 'pcset.deathSaves': true, 'pcset.temp': true, 'pcset.lower': true, 'pcstate.applied': true, 'attack.level': true, 'attack.cost': true, 'attack.paid': true, 'attack.later': true, 'attack.conc': true, 'attack.ranged': true, 'attack.more': true, 'attack.run': true, 'saveact.level': true, 'saveact.cost': true, 'saveact.condition': true, 'saveact.paid': true, 'saveact.conc': true, 'effect.level': true, 'effect.cost': true, 'effect.paid': true, 'effect.damage': true, 'effect.conc': true, 'effect.heal': true, 'resolve.target': true, 'resolve.override': true, 'act.cost': true, 'act.target': true, 'act.paid': true, 'roll.pid': true, 'move.speed': true, 'move.perception': true, 'move.con': true, 'chaseround.hidden': true, 'pursuit.runners[].exhaustion': true, 'pursuit.surroundings': true, 'run.runs[].sprint': true, 'run.runs[].push': true, 'run.runs[].con': true, 'end.xp': true, 'end.result': true, 'join.combatants[].creatureType': true, 'join.combatants[].image': true, 'join.combatants[].characterId': true, 'join.combatants[].hidden': true, 'join.combatants[].surprised': true, 'story.slides[].text': true } },
   encounter_event_gm: { ...v1('encounters', 'src/lib/encounters/eventParse.ts', '0.30.0-alpha'), changed: { entry: '20261226-secret-complications' }, optional: { 'stats.entries[].chase.mods': true, 'stats.entries[].chase.skills': true, 'planned.distance': true, 'planned.surroundings': true, 'stats.entries[].chase.grab': true, 'stats.entries[].attacks[].reach': true, 'stats.entries[].attacks[].range': true, 'factions.relations': true, 'factions.factions[].image': true, 'roll.pid': true, 'reward.xp': true, 'reward.items': true, 'reward.coins': true, 'stats.entries[].name': true, 'stats.entries[].source': true, 'stats.entries[].image': true, 'stats.entries[].npcId': true, 'stats.entries[].temp': true, 'stats.entries[].saves': true, 'stats.entries[].hp': true, 'stats.entries[].chase': true, 'stats.entries[].chase.exhaustion': true, 'stats.entries[].chase.breath': true, 'stats.entries[].attacks': true, 'stats.entries[].conSave': true, 'stats.entries[].multi': true, 'stats.entries[].resources': true, 'stats.entries[].attacks[].concentration': true, 'stats.entries[].attacks[].cost': true, 'stats.entries[].attacks[].condition': true, 'stats.entries[].attacks[].save': true, 'stats.entries[].attacks[].ranged': true, 'stats.entries[].attacks[].effect': true, 'stats.entries[].attacks[].heal': true, 'stats.entries[].attacks[].mastery': true, 'stats.entries[].resources[].name': true, 'stats.entries[].resources[].min': true, 'stats.entries[].resources[].spent': true, 'reward.groups[].xp': true, 'reward.groups[].loot': true } },
 
   // Maps
@@ -288,7 +295,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   map_secret: { part: 'maps', file: 'src/lib/maps/map.ts', writes: 1, reads: [1], changed: { entry: '20261224-map-foundation' }, optional: {} },
   map_drawing: { part: 'maps', file: 'src/lib/maps/drawing/head.ts', writes: 1, reads: [1], changed: { entry: '20261225-map-drawing-store' }, optional: {} },
   // Unpacked; stored as deflated JSON (pieces.ts)
-  map_piece: { part: 'maps', file: 'src/lib/maps/drawing/pieces.ts', writes: 1, reads: [1], changed: { entry: '20261225-map-drawing-editor' }, optional: { settings: true, 'settings.placeId': true, 'settings.finished': true, 'settings.finished.places': true, 'entries[].secrets': true, 'entries[].part.secret': true, 'entries[].part.group': true, 'entries[].part.locked': true, 'entries[].part.ai': true, 'entries[].part.cuts': true, 'entries[].part.mirrored': true, 'entries[].part.shownIn': true, 'entries[].part.openings[].secret': true, 'entries[].part.outline.corners[].bend': true } },
+  map_piece: { part: 'maps', file: 'src/lib/maps/drawing/pieces.ts', writes: 1, reads: [1], changed: { entry: '20261225-map-drawing-editor' }, optional: { settings: true, 'settings.placeId': true, 'settings.folder': true, 'settings.finished': true, 'settings.finished.places': true, 'entries[].secrets': true, 'entries[].part.secret': true, 'entries[].part.group': true, 'entries[].part.locked': true, 'entries[].part.ai': true, 'entries[].part.cuts': true, 'entries[].part.mirrored': true, 'entries[].part.shownIn': true, 'entries[].part.openings[].secret': true, 'entries[].part.outline.corners[].bend': true } },
   map_view: { part: 'maps', file: 'src/lib/maps/fog/view.ts', writes: 1, reads: [1], changed: { entry: '20261225-map-fog-store' }, optional: {} },
   // What DM roles want a group to see, in campaign_map_fogs
   map_fog: { part: 'maps', file: 'src/lib/maps/fog/state.ts', writes: 1, reads: [1], changed: { entry: '20261226-map-fog-browser' }, optional: {} },
@@ -329,7 +336,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   // `trackers` was the list of the player's own counters until they were removed. Pages from before 2026-12-29 refuse
   // keys they don't know but still read and drop this one, so it now carries what the damage was counted on (`DamageOn`).
   // Once a release with `minClient` shuts those pages out, a key with a name of its own can take over
-  character_state: { ...v1('character-sheet', 'src/lib/play/state.ts', '0.27.0-alpha'), changed: { entry: '20261229-edits-live' }, optional: { trackers: true, restWindow: true, 'restWindow.before': true, fights: true, repairs: true, xp: true, wear: true, notes: true, companions: true, tempMax: true, conditions: true, exhaustion: true, chased: true, turnNote: true, summons: true, restChoices: true, favoriteSpells: true, attuned: true, encounter: true, equipped: true, packs: true, sustenance: true, liquids: true, stowedFuel: true, doses: true, 'companions.*.notes': true, 'companions.*.conditions': true, 'encounter.track': true, 'encounter.track.own[].damage': true, 'encounter.track.own[].exhaustion': true, 'encounter.track.own[].chased': true, 'encounter.track.own[].temp': true, 'encounter.track.own[].saves': true, 'encounter.track.own[].on': true, 'encounter.track.own[].off': true, 'equipped.*.condition': true, 'equipped.*.grip': true, 'equipped.*.fuel': true, 'packs.*.name': true, 'packs.*.companion': true } },
+  character_state: { ...v1('character-sheet', 'src/lib/play/state.ts', '0.27.0-alpha'), changed: { entry: '20261230-shared-rest' }, optional: { trackers: true, groupRest: true, 'groupRest.dice': true, restWindow: true, 'restWindow.before': true, fights: true, repairs: true, xp: true, wear: true, notes: true, companions: true, tempMax: true, conditions: true, exhaustion: true, chased: true, turnNote: true, summons: true, restChoices: true, favoriteSpells: true, attuned: true, encounter: true, equipped: true, packs: true, sustenance: true, liquids: true, stowedFuel: true, doses: true, 'companions.*.notes': true, 'companions.*.conditions': true, 'encounter.track': true, 'encounter.track.own[].damage': true, 'encounter.track.own[].exhaustion': true, 'encounter.track.own[].chased': true, 'encounter.track.own[].temp': true, 'encounter.track.own[].saves': true, 'encounter.track.own[].on': true, 'encounter.track.own[].off': true, 'equipped.*.condition': true, 'equipped.*.grip': true, 'equipped.*.fuel': true, 'packs.*.name': true, 'packs.*.companion': true } },
   npc_secret: { part: 'players', file: 'src/lib/npcs/secret.ts', writes: 1, reads: [1], changed: { entry: '20261229-npc-fields' }, optional: { base: true, 'base.print': true } },
   npc_sheet: { ...v1('players', 'src/lib/npcs/statBlock.ts', '0.26.0-alpha'), changed: { entry: '20261230-npc-weapons' }, optional: { assigned: true, 'statBlock.sections.*.entries[].use': true, 'statBlock.sections.*.entries[].item': true, 'statBlock.sections.*.entries[].crumbles': true } },
   npc_play: { ...v1('players', 'src/lib/npcs/statBlock.ts', '0.24.0-alpha'), changed: { entry: '20261229-npc-fields' }, optional: { fights: true, notes: true, conditions: true, encounter: true, legendaryActions: true, legendaryResistances: true, inLair: true, used: true, attuned: true, wear: true, repairs: true, equipped: true, packs: true, liquids: true, stowedFuel: true, doses: true } },
@@ -341,6 +348,8 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
     optional: { build: true, notes: true, name: true, profile: true, story: true, 'build.value.references': true, 'story.appearance': true, 'story.personality': true, 'story.ideals': true, 'story.bonds': true, 'story.flaws': true, 'story.backstory': true, 'story.secrets': true },
   },
   advancement_request: { ...v1('character-sheet', 'src/lib/campaign/advancements.ts', '0.8.0-alpha'), changed: { entry: '20261228-enter-experience' }, optional: { level: true } },
+  rest_plan: { part: 'character-sheet', file: 'src/lib/rests/plan.ts', writes: 1, reads: [1], changed: { entry: '20261230-shared-rest' }, optional: { party: true } },
+  rest_gains: { part: 'character-sheet', file: 'src/lib/rests/gains.ts', writes: 1, reads: [1], changed: { entry: '20261230-shared-rest' }, optional: { trance: true, down: true } },
   play_request: { part: 'character-sheet', file: 'src/lib/play/requests.ts', writes: null, reads: [], changed: { entry: '20261230-ask-for-rolls' }, optional: { merge: true, fight: true, result: true, 'result.edit': true, 'result.effects[].chased': true, 'result.effects[].temp': true, 'result.effects[].deathSaves': true, 'result.effects[].voided': true, 'result.effects[].attack': true, 'roll.critical': true, 'roll.percent': true, 'roll.ability': true, 'roll.skill': true, 'roll.then': true } },
   repair_offer: { ...v1('inventory', 'src/lib/items/repairOffers.ts', '0.20.0-alpha'), optional: { cast: true, 'cast.ref': true } },
   repair_answer: { ...v1('inventory', 'src/lib/items/repairOffers.ts', '0.19.0-alpha'), optional: { item: true, line: true } },
@@ -357,8 +366,8 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   world: { ...v1('world', 'src/lib/world/node.ts', '0.29.0-alpha'), changed: { entry: '20261225-world-tree-data' }, optional: { ai: true, image: true, memberOf: true } },
   world_secret: { ...v1('world', 'src/lib/world/links.ts', ''), changed: { entry: '20261225-hidden-whereabouts' }, optional: { parentId: true, wikiId: true } },
   whereabouts: { ...v1('world', 'src/lib/world/whereabouts.ts', '0.30.0-alpha'), changed: { entry: '20261225-hidden-whereabouts' }, optional: { apart: true } },
-  calendar: { ...v1('world', 'src/lib/calendar/index.ts', '0.14.0-alpha'), optional: {} },
-  plan_folder: { ...v1('planning', 'src/lib/planning/entry.ts', '0.14.0-alpha'), optional: {} },
+  calendar: { ...v1('world', 'src/lib/calendar/index.ts', '0.14.0-alpha'), changed: { entry: '20261231-feast-days' }, optional: { time: true, clockOnly: true, longRest: true, 'longRest.party': true, 'months[].outsideWeek': true } },
+  plan_folder: { ...v1('planning', 'src/lib/planning/entry.ts', '0.14.0-alpha'), changed: { entry: '20261230-planning-look' }, optional: { picture: true } },
   plan_entry: { ...v1('planning', 'src/lib/planning/entry.ts', '0.29.0-alpha'), changed: { entry: '20261223-planning-tables' }, optional: { ai: true } },
 
   // Shops and inventory
@@ -376,6 +385,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   catalog_index: { ...v1('content', 'src/lib/catalog/model.ts', '0.4.0-alpha'), optional: { hashScheme: true }, ignoresUnknown: true },
   key_vault: { part: 'encryption', file: 'src/lib/crypto/vaultWire.ts', writes: null, reads: [], changed: { version: '0.0.1-alpha' }, optional: {} },
   vault_keys: { part: 'encryption', file: 'src/lib/crypto/vaultWire.ts', writes: null, reads: [], changed: { version: '0.1.0-alpha' }, optional: { ed25519PrivateKey: true, mldsaSecretKey: true } },
+  used_vault_passwords: { part: 'encryption', file: 'src/lib/crypto/usedPasswords.ts', writes: 1, reads: [1], changed: { entry: '20261230-password-rules' }, optional: {} },
   release_note: { part: 'accounts', file: 'src/lib/releases/notes.ts', writes: null, reads: [], changed: { entry: '20261223-large-release-notes' }, optional: { details: true, art: true, image: true, alt: true } },
 };
 

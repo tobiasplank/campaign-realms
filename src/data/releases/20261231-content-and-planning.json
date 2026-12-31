@@ -1,0 +1,35 @@
+{
+  "audience": "dm",
+  "highlight": false,
+  "area": "content",
+  "title": {
+    "en": "Content and planning",
+    "de": "Inhalte und Planung"
+  },
+  "points": [
+    {
+      "en": "“Content” shows the rules, your own content and variants in one list. You filter it by kind and source.",
+      "de": "Unter „Inhalte“ stehen Regelwerk, eigene Inhalte und Varianten in einer Liste. Du filterst sie nach Art und Herkunft."
+    },
+    {
+      "en": "“Your content” shows in which campaigns you use an entry, and opens it right there.",
+      "de": "Unter „Eigene Inhalte“ siehst du, in welchen Kampagnen du einen Eintrag nutzt, und öffnest ihn direkt dort."
+    },
+    {
+      "en": "In the planning you can give every folder a painted picture.",
+      "de": "In der Planung kannst du jedem Ordner ein gemaltes Bild geben."
+    }
+  ],
+  "details": {
+    "en": "“Content” is in the menu of the campaign under “Manage”, planning under “Adventure”. You find “Your content” outside a campaign in the menu at the top.",
+    "de": "„Inhalte“ steht im Menü der Kampagne unter „Leitung“, die Planung unter „Abenteuer“. „Eigene Inhalte“ findest du außerhalb einer Kampagne oben im Menü."
+  },
+  "image": {
+    "en": "/releases/20261231-content-and-planning/planning-en.webp",
+    "de": "/releases/20261231-content-and-planning/planning-de.webp"
+  },
+  "alt": {
+    "en": "The planning of a campaign with pictures for the folders, next to an item of your own",
+    "de": "Die Planung einer Kampagne mit Bildern für die Ordner, daneben ein eigener Gegenstand"
+  }
+}

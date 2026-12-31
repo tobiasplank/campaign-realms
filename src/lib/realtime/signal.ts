@@ -47,6 +47,8 @@ export const REALTIME_TABLES = [
   'campaign_map_views',
   'campaign_map_boards',
   'campaign_map_figures',
+  'campaign_rests',
+  'campaign_rest_characters',
 ] as const;
 
 export type RealtimeTable = (typeof REALTIME_TABLES)[number];

@@ -5,11 +5,16 @@
  */
 import Form from '../base/Form.astro';
 import Input from '../base/Input.astro';
-import Alert from '../base/Alert.astro';
+import NewPassword from './NewPassword';
+import StayField from './StayField.astro';
+import SignUpSteps from './SignUpSteps.astro';
+import Heading from '../base/Heading.astro';
 const { t } = Astro.locals;
 import { getTranslations } from '../../i18n';
 import { messagesAttribute } from '../../lib/ui/pageMessages';
-const pageTexts = messagesAttribute({ ...getTranslations(Astro.locals.locale).auth.errors });
+import '../../styles/auth.css';
+const { auth } = getTranslations(Astro.locals.locale);
+const pageTexts = messagesAttribute({ ...auth.errors });
 
 interface Props {
   redirect?: string;
@@ -30,172 +35,109 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
   id="register-form"
   action="/api/auth/register"
   method="POST"
-  title={t('auth.register.title')}
-  subtitle={t('auth.register.subtitle')}
   submitText={t('auth.register.submitButton')}
   loadingText={t('auth.register.loadingButton')}
-  submitVariant="primary"
-  submitShape="octagon"
   errorMessage={urlError}
-  footerText={t('auth.register.hasAccountPrompt')}
-  footerLinkText={t('auth.register.loginLink')}
-  footerLinkHref={`/login${redirect ? `?redirect=${encodeURIComponent(redirect)}` : ''}`}
 >
+  <Fragment slot="header">
+    <SignUpSteps current="account" />
+    <Heading tagName="h1">{t('auth.register.title')}</Heading>
+    {inviteCode && <p class="realm-auth__lead">{t('auth.register.invited')}</p>}
+  </Fragment>
   <input type="hidden" name="redirect" value={redirect} />
   {inviteCode && <input type="hidden" name="invite" value={inviteCode} />}
 
-  <p class="text-2xs font-semibold uppercase tracking-wide text-fg-muted">{t('auth.register.stepAccount')}</p>
-  {inviteCode && <Alert tone="info">{t('auth.register.invitedNotice')}</Alert>}
+  <Input label={t('auth.register.emailLabel')} name="email" type="email" required={true} autocomplete="email" />
+  <Input label={t('auth.register.usernameLabel')} name="username" type="text" required={true} autocomplete="username" autocapitalize="none" spellcheck="false" hint={t('auth.register.usernameHint')} />
+  <div>
+    <NewPassword
+      client:load
+      kind="account"
+      labels={auth.newPassword}
+      passwordLabel={t('auth.register.passwordLabel')}
+      confirmLabel={t('auth.register.confirmPasswordLabel')}
+      aboutFields={{ username: 'username', email: 'email' }}
+    />
+  </div>
 
-  <Input
-    label={t('auth.register.emailLabel')}
-    name="email"
-    type="email"
-    placeholder={t('auth.register.emailPlaceholder')}
-    required={true}
-    autocomplete="email"
-    shape="default"
-  />
+  <StayField />
 
-  <Input
-    label={t('auth.register.usernameLabel')}
-    name="username"
-    type="text"
-    placeholder={t('auth.register.usernamePlaceholder')}
-    required={true}
-    autocomplete="username"
-    shape="default"
-  />
-
-  <Input
-    label={t('auth.register.passwordLabel')}
-    name="password"
-    type="password"
-    placeholder={t('auth.register.passwordPlaceholder')}
-    required={true}
-    autocomplete="new-password"
-    shape="default"
-  />
-
-  <Input
-    label={t('auth.register.confirmPasswordLabel')}
-    name="confirmPassword"
-    type="password"
-    placeholder={t('auth.register.confirmPasswordPlaceholder')}
-    required={true}
-    autocomplete="new-password"
-    shape="default"
-  />
-
-  <p class="text-2xs text-fg-muted leading-snug">
-    {t('auth.register.vaultNotice')}
-  </p>
-
-  <p class="text-2xs text-fg-faint leading-tight">
-    {privacyBefore}<a href="/privacy" target="_blank" class="text-accent underline underline-offset-2">{t('auth.register.privacyLink')}</a>{privacyAfter}
-  </p>
+  <div slot="footer" class="space-y-3">
+    <p class="realm-auth__note">{privacyBefore}<a href="/privacy" target="_blank">{t('auth.register.privacyLink')}</a>{privacyAfter}</p>
+    <slot />
+    <p class="realm-auth__note text-center">
+      {t('auth.register.hasAccountPrompt')} <a href={`/login${redirect ? `?redirect=${encodeURIComponent(redirect)}` : ''}`} class="realm-auth__link">{t('auth.register.loginLink')}</a>
+    </p>
+  </div>
 </Form>
 
 <div id="register-texts" data-messages={pageTexts} hidden></div>
 
 <script>
-    import { apiFetch } from '../../lib/api/request';
+  import { apiFetch } from '../../lib/api/request';
+  import { readAnswer } from '../../lib/api/client';
+  import { rememberPendingEmail } from '../../lib/auth/pendingEmail';
+  import { hideAlert, showAlert } from '../../lib/ui/alert';
+  import { setButtonBusy } from '../../lib/ui/button';
+  import { setFieldError } from '../../lib/ui/fieldError';
+  import { answerPassword, typedPassword } from '../../lib/ui/newPasswordForm';
   import { pageMessages } from '../../lib/ui/pageMessages';
 
   const texts = pageMessages('register-texts');
-  import { rememberPendingEmail } from '../../lib/auth/pendingEmail';
-  import { readAnswer } from '../../lib/api/client';
-
   const form = document.getElementById('register-form') as HTMLFormElement | null;
   const submitBtn = document.getElementById('register-form-submit-btn') as HTMLButtonElement | null;
-  const btnText = document.getElementById('register-form-btn-text');
-  const btnLoading = document.getElementById('register-form-btn-loading');
-  const errorAlert = document.getElementById('register-form-error-alert');
-  const errorText = document.getElementById('register-form-error-text');
 
-  function showError(msgKey: string) {
-    if (errorAlert && errorText) {
-      errorText.textContent = texts[msgKey] ?? texts.unknownError;
-      errorAlert.classList.remove('hidden');
-    }
-  }
+  /** What is wrong with one field stands below it */
+  const FIELD_OF: Record<string, string> = {
+    usernameInvalid: 'username',
+    usernameAlreadyTaken: 'username',
+  };
+  const showError = (key: string) => {
+    const field = Object.hasOwn(FIELD_OF, key) ? FIELD_OF[key] : null;
+    if (key === 'passwordRules' && form) answerPassword(form, texts[key], false);
+    else if (field) setFieldError(field, texts[key]);
+    else showAlert('register-form-error-alert', texts[key] ?? texts.unknownError, 'warning');
+  };
 
-  function hideError() {
-    if (errorAlert) {
-      errorAlert.classList.add('hidden');
-    }
-  }
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    hideAlert('register-form-error-alert');
+    for (const field of new Set(Object.values(FIELD_OF))) setFieldError(field, null);
 
-  function setLoading(loading: boolean) {
-    if (submitBtn) {
-      submitBtn.disabled = loading;
-    }
-    if (btnText && btnLoading) {
-      if (loading) {
-        btnText.classList.add('hidden');
-        btnLoading.classList.remove('hidden');
-        btnLoading.classList.add('flex');
-      } else {
-        btnText.classList.remove('hidden');
-        btnLoading.classList.add('hidden');
-        btnLoading.classList.remove('flex');
-      }
-    }
-  }
+    const formData = new FormData(form);
+    const email = formData.get('email')?.toString() || '';
+    const username = formData.get('username')?.toString() || '';
+    // The fields of the island passed their rules before this runs
+    const { password } = typedPassword(form);
+    const redirect = formData.get('redirect')?.toString() || '/dashboard';
+    const invite = formData.get('invite')?.toString() || undefined;
 
-  if (form) {
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      hideError();
+    setButtonBusy(submitBtn, true);
+    try {
+      const response = await apiFetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, username, password, redirect, invite, stay: formData.get('stay')?.toString() }),
+      });
 
-      const formData = new FormData(form);
-      const email = formData.get('email')?.toString() || '';
-      const username = formData.get('username')?.toString() || '';
-      const password = formData.get('password')?.toString() || '';
-      const confirmPassword = formData.get('confirmPassword')?.toString() || '';
-      const redirect = formData.get('redirect')?.toString() || '/dashboard';
-      const invite = formData.get('invite')?.toString() || undefined;
+      const data = await readAnswer(response);
+      const error = data.text('error');
 
-      if (password !== confirmPassword) {
-        showError('passwordMismatchError');
+      if (!response.ok || error) {
+        setButtonBusy(submitBtn, false);
+        showError(error ?? 'unknownError');
         return;
       }
 
-      if (password.length < 8) {
-        showError('passwordMinLengthError');
+      if (data.flag('confirmationRequired')) {
+        rememberPendingEmail(email.trim().toLowerCase());
+        window.location.href = `/register/check-email?redirect=${encodeURIComponent(data.text('redirect') || redirect)}`;
         return;
       }
-
-      setLoading(true);
-
-      try {
-        const response = await apiFetch('/api/auth/register', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ email, username, password, redirect, invite }),
-        });
-
-        const data = await readAnswer(response);
-        const error = data.text('error');
-
-        if (!response.ok || error) {
-          showError(error ?? 'unknownError');
-          setLoading(false);
-          return;
-        }
-
-        if (data.flag('confirmationRequired')) {
-          rememberPendingEmail(email.trim().toLowerCase());
-          window.location.href = `/register/check-email?redirect=${encodeURIComponent(data.text('redirect') || redirect)}`;
-          return;
-        }
-        window.location.href = data.text('redirect') || redirect || '/dashboard';
-      } catch {
-        showError('serverError');
-        setLoading(false);
-      }
-    });
-  }
+      window.location.href = data.text('redirect') || redirect || '/dashboard';
+    } catch {
+      setButtonBusy(submitBtn, false);
+      showError('serverError');
+    }
+  });
 </script>

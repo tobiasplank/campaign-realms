@@ -4,19 +4,19 @@
  * finger after a tap, or moved with the arrow keys. A dashed way shows how
  * far. Nothing is stored before a figure is put down.
  */
-import { memo, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import Icon from '../../base/Icon';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapFigures';
-import { apart } from '../../../lib/maps/figures/look';
+import { apart, nameSpots, type DrawnFigure, type NameSpot } from '../../../lib/maps/figures/look';
 import { figureWidth, landing } from '../../../lib/maps/figures/spots';
-import { calledIn, type Token } from '../../../lib/maps/figures/token';
+import { calledIn, shortNames, type Token } from '../../../lib/maps/figures/token';
 import { cellHeight, type Point } from '../../../lib/maps/grid';
 import type { MapGridSettings } from '../../../lib/maps/map';
 import { mapIcon } from '../../../lib/icons/maps';
-import type { FighterRing } from '../../../lib/maps/figures/fight';
+import type { Fighter, FighterRing } from '../../../lib/maps/figures/fight';
 import { cellsAlong, type CellScale } from '../../../lib/maps/measure';
-import type { MapSize } from '../../../lib/maps/tiles';
+import type { MapSize, MapView } from '../../../lib/maps/tiles';
 import { formatMessage } from '../../../lib/ui/format';
 import { measured } from '../MeasureBar';
 import { useUnveiling } from '../../encounters/useUnveiling';
@@ -44,6 +44,8 @@ interface FigureLayerProps {
   /** Sizes follow the grid also where the reader doesn't see it */
   sized: MapGridSettings | null;
   controls: MapControls;
+  /** A fight runs here: a player's map opens with their own figure clear of the bars */
+  fighting?: boolean;
   /** Figure whose window is open */
   open: string | null;
   chosen: ReadonlySet<string>;
@@ -57,6 +59,8 @@ interface FigureLayerProps {
 
 /** A pointer that moved less still clicks */
 const CLICK_PX = 5;
+/** The name of the map and the bar of the fight, as high as on phones */
+const FIGHT_ROOM = { top: 140, bottom: 220 } as const;
 const KEYS: Partial<Record<string, Point>> = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } };
 
 /** Figures on their way, not yet put down */
@@ -71,7 +75,7 @@ interface Going {
 const place = ({ x, y }: Point, width: number) => ({ '--x': x, '--y': y, '--w': width }) as CSSProperties;
 
 /** Memoized: the map renders with every step of the zoom */
-export default memo(function FigureLayer({ lang, tokens, size, grid, cell, bare, sized, controls, open, chosen, choosing, onOpen, onChoose, onMove }: FigureLayerProps) {
+export default memo(function FigureLayer({ lang, tokens, size, grid, cell, bare, sized, controls, fighting = false, open, chosen, choosing, onOpen, onChoose, onMove }: FigureLayerProps) {
   const t = getTranslations(lang).mapFigures;
   const [going, setGoing] = useState<Going | null>(null);
   const held = useRef<{ token: FigureToken; offset: Point; at: Point; moved: boolean } | null>(null);
@@ -89,6 +93,11 @@ export default memo(function FigureLayer({ lang, tokens, size, grid, cell, bare,
   const movesTo = (from: FigureToken, to: Point, keys: ReadonlySet<string>): FigureMove[] =>
     tokens.flatMap((token) => (token.key === from.key ? [{ token, to }] : keys.has(token.key) && token.movable ? [{ token, to: lands(token, { x: token.x + to.x - from.x, y: token.y + to.y - from.y }) }] : []));
   const under = new Map(going && lead ? movesTo(lead, going.to, going.keys).map(({ token, to }) => [token.key, to]) : []);
+  /** On its way a figure has its whole size, on a shared spot it stands smaller beside the others */
+  const shownAt = (token: FigureToken): DrawnFigure => {
+    const to = under.get(token.key);
+    return (!to && drawn.get(token)) || { x: (to ?? token).x, y: (to ?? token).y, width: widthOf(token) };
+  };
   const length = going && lead && grid ? measured(lang, cellsAlong(grid, [lead, going.to], 'grid'), cell) : null;
 
   const tokenOf = (target: EventTarget): FigureToken | undefined => {
@@ -166,10 +175,53 @@ export default memo(function FigureLayer({ lang, tokens, size, grid, cell, bare,
     }
   };
 
+  const short = useMemo(() => shortNames(tokens), [tokens]);
+  // A player with one character reads it as their own
+  const alone = onOpen && !onChoose && tokens.filter(({ own }) => own).length === 1;
+
+  const layer = useRef<HTMLDivElement>(null);
+  const names = useRef(new Map<string, MapSize>());
+  const spots = useRef(new Map<HTMLElement, NameSpot>());
+  /** Written past React, which renders nothing while the map moves */
+  const settle = useRef<(view: MapView) => void>(() => {});
+  useLayoutEffect(() => {
+    const buttons = new Map([...(layer.current?.querySelectorAll<HTMLElement>('[data-figure]') ?? [])].map((button) => [button.dataset.figure, button]));
+    const figures = ordered.flatMap((token) => {
+      const button = buttons.get(token.key);
+      const label = button?.querySelector<HTMLElement>('.realm-figure__name');
+      if (!button || !label) return [];
+      const text = label.textContent ?? '';
+      const name = names.current.get(text) ?? { width: label.offsetWidth, height: label.offsetHeight };
+      if (name.width > 0) names.current.set(text, name);
+      const { x, y, width } = shownAt(token);
+      return [{ button, key: token.key, x, y, width, name, asked: token.key === open || chosen.has(token.key) }];
+    });
+    settle.current = ({ x, y, scale, width, height }) => {
+      const found = nameSpots(figures.map((figure) => ({ ...figure, x: (figure.x - x) * scale, y: (figure.y - y) * scale, width: figure.width * scale })), { width, height });
+      for (const { key, button } of figures) {
+        const [spot, before] = [found.get(key), spots.current.get(button)];
+        if (!spot || (before?.shown === spot.shown && before.above === spot.above && before.shift === spot.shift)) continue;
+        spots.current.set(button, spot);
+        button.toggleAttribute('data-crowded', !spot.shown);
+        button.toggleAttribute('data-name-above', spot.above);
+        button.style.setProperty('--shift', `${spot.shift}px`);
+      }
+    };
+  });
+  const arrived = useRef(false);
+  const own = fighting && !onChoose ? tokens.find((token) => token.own) : undefined;
+  useEffect(() => {
+    if (!own || arrived.current) return;
+    arrived.current = true;
+    controls.arrive(own, FIGHT_ROOM);
+  }, [own, controls]);
+  // After every render, too: figures may have moved
+  useEffect(() => controls.watch((view) => settle.current(view)));
+
   const [dx, dy] = going && lead ? [going.to.x - lead.x, going.to.y - lead.y] : [0, 0];
   return (
     // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions -- one listener for all figures, which are buttons
-    <div className="realm-figures" data-still={onOpen ? undefined : ''} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onClick={click} onKeyDown={press} onBlur={() => going?.by === 'keyboard' && putDown()}>
+    <div ref={layer} className="realm-figures" data-still={onOpen ? undefined : ''} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onClick={click} onKeyDown={press} onBlur={() => going?.by === 'keyboard' && putDown()}>
       {going && lead && (dx !== 0 || dy !== 0) && (
         <>
           <span className="realm-figure-from" style={place(lead, widthOf(lead))} />
@@ -177,8 +229,8 @@ export default memo(function FigureLayer({ lang, tokens, size, grid, cell, bare,
         </>
       )}
       {ordered.map((token) => {
-        const at = under.get(token.key) ?? drawn.get(token) ?? token;
-        return <FigureButton key={token.key} lang={lang} token={token} x={at.x} y={at.y} width={widthOf(token)} going={under.has(token.key)} open={open === token.key} chosen={chosen.has(token.key)} choosing={choosing} still={!onOpen} name={calledIn(t, token)} note={token.kept ? t.kept : token.unseen ? t.inFog : ''} />;
+        const at = shownAt(token);
+        return <FigureButton key={token.key} lang={lang} token={token} x={at.x} y={at.y} width={at.width} going={under.has(token.key)} open={open === token.key} chosen={chosen.has(token.key)} choosing={choosing} still={!onOpen} name={calledIn(t, token)} short={token.own && alone ? t.you : short.get(token.key)} note={token.kept ? t.kept : token.unseen ? t.inFog : ''} />;
       })}
       {going && lead && length && (
         <span className="realm-figure-length" style={place(going.to, widthOf(lead))}>
@@ -207,6 +259,8 @@ interface FigureButtonProps {
   choosing: boolean;
   still: boolean;
   name: string;
+  /** Stands on the map instead of the whole name */
+  short?: string;
   /** Why players don't see it */
   note: string;
 }
@@ -216,19 +270,27 @@ const ROUND = 100;
 const GAP = 3;
 
 /** Hit points around the picture: what is left, from the top to the right */
-function Ring({ ring }: { ring: FighterRing }) {
+/** The line around a figure from the top on, in the shape of its camp (`--shape` in maps.late.css) */
+const RING_WAY: Record<Fighter['camp'], string> = {
+  friend: 'M50 3A47 47 0 0 1 50 97A47 47 0 0 1 50 3',
+  foe: 'M50 3H83Q97 3 97 17V83Q97 97 83 97H17Q3 97 3 83V17Q3 3 17 3H50',
+  neutral: 'M50 3A47 47 0 0 1 97 50V83Q97 97 83 97H17Q3 97 3 83V50A47 47 0 0 1 50 3',
+};
+
+function Ring({ ring, camp }: { ring: FighterRing; camp: Fighter['camp'] }) {
   const left = 'parts' in ring ? 0 : (Math.max(0, Math.min(ring.hp, ring.hpMax)) / Math.max(1, ring.hpMax)) * ROUND;
+  const way = { d: RING_WAY[camp], pathLength: ROUND };
   return (
     <svg className="realm-figure-ring" viewBox="0 0 100 100" aria-hidden="true">
-      <circle cx="50" cy="50" r="47" pathLength={ROUND} className="realm-figure-ring__lost" />
+      <path {...way} className="realm-figure-ring__lost" />
       {'parts' in ring
-        ? Array.from({ length: ring.parts }, (_, part) => <circle key={part} cx="50" cy="50" r="47" pathLength={ROUND} strokeDasharray={`${ROUND / 4 - GAP} ${ROUND}`} strokeDashoffset={-(part * ROUND) / 4 - GAP / 2} />)
-        : left > 0 && <circle cx="50" cy="50" r="47" pathLength={ROUND} strokeDasharray={`${left} ${ROUND}`} />}
+        ? Array.from({ length: ring.parts }, (_, part) => <path key={part} {...way} strokeDasharray={`${ROUND / 4 - GAP} ${ROUND}`} strokeDashoffset={-(part * ROUND) / 4 - GAP / 2} />)
+        : left > 0 && <path {...way} strokeDasharray={`${left} ${ROUND}`} />}
     </svg>
   );
 }
 
-const FigureButton = memo(function FigureButton({ lang, token, x, y, width, going, open, chosen, choosing, still, name, note }: FigureButtonProps) {
+const FigureButton = memo(function FigureButton({ lang, token, x, y, width, going, open, chosen, choosing, still, name, short, note }: FigureButtonProps) {
   const { fighter } = token;
   const unveiling = useUnveiling(fighter?.hidden === true);
   const masked = getTranslations(lang).mapFigures.fight.hidden;
@@ -257,9 +319,16 @@ const FigureButton = memo(function FigureButton({ lang, token, x, y, width, goin
       aria-describedby={token.movable ? 'realm-figure-keys' : undefined}
     >
       <FigureFace kind={token.kind} face={token.card} fighter={fighter} />
-      {fighter?.ring && <Ring ring={fighter.ring} />}
+      {fighter?.ring && <Ring ring={fighter.ring} camp={fighter.camp} />}
       <span className="realm-figure__name">
-        {name}
+        {short === undefined || short === name ? (
+          name
+        ) : (
+          <>
+            <span aria-hidden="true">{short}</span>
+            <span className="sr-only">{name}</span>
+          </>
+        )}
         {says.length > 0 && <span className="sr-only">. {says.join('. ')}</span>}
       </span>
       {token.kept ? <Icon name="eye-off" className="realm-figure__kept" /> : fighter?.masked && <Icon name={mapIcon('mask')} className="realm-figure__kept" />}

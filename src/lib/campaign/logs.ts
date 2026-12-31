@@ -26,6 +26,26 @@ export { LOG_SEVERITIES, isLogSeverity, type LogSeverity };
 export const LOG_CATEGORIES = ['character', 'approval', 'proposal', 'advancement', 'membership', 'party', 'inventory', 'npc', 'wiki', 'encounter', 'journal', 'item', 'quest', 'shop'] as const;
 export type LogCategory = (typeof LOG_CATEGORIES)[number];
 
+/** What the log's column offers; every category stands in exactly one group */
+export const LOG_GROUPS = {
+  characters: ['character', 'approval', 'proposal', 'advancement', 'npc'],
+  party: ['membership', 'party'],
+  goods: ['inventory', 'item', 'shop'],
+  play: ['encounter', 'quest'],
+  knowledge: ['wiki', 'journal'],
+} as const satisfies Record<string, readonly LogCategory[]>;
+export type LogGroupId = keyof typeof LOG_GROUPS;
+export const LOG_GROUP_IDS = Object.keys(LOG_GROUPS).flatMap((id) => (isLogGroup(id) ? [id] : []));
+function isLogGroup(id: string): id is LogGroupId {
+  return id in LOG_GROUPS;
+}
+
+/** The group a filter stays in; null for everything, `mixed` when an address asks for categories of several */
+export function logGroupOf(categories: readonly LogCategory[]): LogGroupId | 'mixed' | null {
+  if (categories.length === 0) return null;
+  return LOG_GROUP_IDS.find((id) => categories.every((category) => LOG_GROUPS[id].some((entry) => entry === category))) ?? 'mixed';
+}
+
 export const LOG_EVENTS = [
   'character.submitted',
   'character.left',

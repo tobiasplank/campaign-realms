@@ -15,6 +15,7 @@ import { OPENED_KEY, PAPER_CLOSE_MS, PAPER_MARK_MS, choosePlay, openingMs, parse
 import type { QuestEnding } from '../../lib/quests/quest';
 import { reducedMotion, scrollBehavior } from '../../lib/ui/motion';
 import styles from '../../styles/paper.late.css?url';
+import { openModal, ownCancel } from '../../lib/ui/modal';
 
 /** By address, so that pages start without them; `later` loads them before the dialog shows */
 export { styles };
@@ -35,9 +36,11 @@ export interface PaperDialogProps {
   onClose: () => void;
   closeLabel: string;
   children: ReactNode;
+  /** Said by the app and not written on the paper: stands below it, and both scroll together */
+  below?: ReactNode;
 }
 
-export default function PaperDialog({ open, id, ...props }: PaperDialogProps) {
+export default function PaperDialog({ open, id, below, ...props }: PaperDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const [closing, setClosing] = useState(false);
   const { onClose } = props;
@@ -45,7 +48,7 @@ export default function PaperDialog({ open, id, ...props }: PaperDialogProps) {
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
+    if (open) openModal(dialog);
     if (!open && dialog.open) dialog.close();
     if (!open) setClosing(false);
   }, [open]);
@@ -81,25 +84,21 @@ export default function PaperDialog({ open, id, ...props }: PaperDialogProps) {
     // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-noninteractive-element-interactions -- a click beside the paper closes; the native dialog closes with Escape
     <dialog
       ref={ref}
-      className="realm-paper-dialog"
+      className={below ? 'realm-paper-dialog realm-paper-dialog--below' : 'realm-paper-dialog'}
       data-closing={closing || undefined}
       aria-label={props.title}
-      onCancel={(event) => {
-        // Only the dialog's own Escape: a file input inside also sends `cancel`
-        if (event.target !== ref.current) return;
-        event.preventDefault();
-        close();
-      }}
+      onCancel={ownCancel(close)}
       onClick={(event) => {
         if (event.target === ref.current) close();
       }}
     >
       {open && <OpenPaper key={id ?? 'none'} {...props} closing={closing} onClose={close} />}
+      {open && below && <div className="realm-paper-below">{below}</div>}
     </dialog>
   );
 }
 
-function OpenPaper({ look, ending = null, markFresh = false, onMarked, wear, wax, closing, onClose, closeLabel, children }: Omit<PaperDialogProps, 'open' | 'id'> & { closing: boolean }) {
+function OpenPaper({ look, ending = null, markFresh = false, onMarked, wear, wax, closing, onClose, closeLabel, children }: Omit<PaperDialogProps, 'open' | 'id' | 'below'> & { closing: boolean }) {
   const paper = useRef<HTMLDivElement>(null);
   const [play, setPlay] = useState(() => choosePlay(look, parseOpened(window.localStorage.getItem(OPENED_KEY)), reducedMotion()));
   const [marking, setMarking] = useState<'play' | null>(null);

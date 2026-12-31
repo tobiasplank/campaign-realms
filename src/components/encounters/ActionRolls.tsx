@@ -32,9 +32,9 @@ export default function ActionRolls({ dictionary, actor, actsThisTurn, rolled, s
   return (
     <>
         {actsThisTurn.length > 0 && (
-          <ul className="mb-2 flex flex-wrap gap-1.5">
+          <ul className="space-y-1 text-sm">
             {actsThisTurn.map((record) => (
-              <li key={record.seq} className="realm-economy-chip">
+              <li key={record.seq} className="flex items-center gap-2">
                 <Icon name={ACT_ICONS[record.action]} />
                 {record.target ? say(t.actLineTarget, { name: actor.pid, target: record.target }, { action: sheetTexts[record.action].name }) : say(t.actLine, { name: actor.pid }, { action: sheetTexts[record.action].name })}
               </li>
@@ -44,7 +44,7 @@ export default function ActionRolls({ dictionary, actor, actsThisTurn, rolled, s
         {rolled.length === 0 ? (
           actsThisTurn.length === 0 && <p className="text-sm text-fg-muted">{t.tabs.noRolls}</p>
         ) : (
-          <ul className="grid gap-2 @md:grid-cols-2" aria-live="polite">
+          <ul className="realm-surface realm-list-rule" aria-live="polite">
             {rolled.map((record) => (
               <ActionResult key={`${record.seq}:${record.target}`} record={record} dictionary={dictionary} say={say} busy={busy} onDamage={onDamage} note={noteOf(record)} />
             ))}

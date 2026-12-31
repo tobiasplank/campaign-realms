@@ -6,23 +6,24 @@
  * parties or are made new.
  */
 import { useState, type ReactNode } from 'react';
-import type { ActionMenuItem } from '../base/ActionMenu';
+import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
 import { later } from '../base/Later';
 import Tag from '../base/Tag';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
-import { adopt, aligned, factionOf, freeTone, heirOf, inFaction, relationInDraft, sideFactions, type FactionSource } from '../../lib/encounters/factionDraft';
-import { FACTIONS_MAX, type PreparedFaction, type RelationEntry } from '../../lib/encounters/factions';
+import { adopt, aligned, factionOf, freeTone, heirOf, inFaction, relate, relationInDraft, sideFactions, type FactionSource } from '../../lib/encounters/factionDraft';
+import { FACTION_RELATIONS, FACTIONS_MAX, type FactionRelation, type PreparedFaction, type RelationEntry } from '../../lib/encounters/factions';
 import { ENCOUNTER_PARTICIPANTS_MAX, ENCOUNTER_SIDES, participantKey, type EncounterDraft, type PreparedParticipant } from '../../lib/encounters/prepared';
 import { formatMessage } from '../../lib/ui/format';
 import FactionBadge from './FactionBadge';
 import type { FactionPickerProps } from './FactionPicker';
-import RelationTag from './RelationTag';
+import ParticipantGroup from './ParticipantGroup';
 import '../../styles/factions.css';
+import '../../styles/fight.css';
 
-const FactionEditor = later(() => import('./FactionEditor'), { spinner: true });
+const FactionEditor = later(() => import('./FactionEditor'));
 const FactionPicker = later<FactionPickerProps>(() => import('./FactionPicker'));
 
 export type FactionPatch = Pick<EncounterDraft, 'participants' | 'factions' | 'relations'>;
@@ -35,9 +36,11 @@ interface FactionBoardProps {
   /** Where factions come from */
   sources: Pick<FactionPickerProps, 'campaignId' | 'keys' | 'identity' | 'graph' | 'parties'>;
   tile: (item: PreparedParticipant, moves: ActionMenuItem[]) => ReactNode;
+  /** Opens the search for one faction, where it doesn't stand beside the board */
+  onAdd?: (name: string, place: (item: PreparedParticipant) => PreparedParticipant) => void;
 }
 
-export default function FactionBoard({ dictionary, draft, onChange, sources, tile }: FactionBoardProps) {
+export default function FactionBoard({ dictionary, draft, onChange, sources, tile, onAdd }: FactionBoardProps) {
   const t = dictionary.encounters.factions;
   const [editing, setEditing] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
@@ -94,65 +97,97 @@ export default function FactionBoard({ dictionary, draft, onChange, sources, til
           onSelect: () => onChange({ ...draft, participants: draft.participants.map((other) => (other.key === item.key ? { ...other, side } : other)) }),
         }));
 
+  const pairs = factions.flatMap((a, index) => factions.slice(index + 1).map((b) => [a, b] as const));
+  const setRelation = (a: PreparedFaction, b: PreparedFaction, relation: FactionRelation) => commit((current) => ({ ...current, ...relate(current, a.id, b.id, relation) }));
+  /** Who joins here from the start; without own factions everyone only has a side */
+  const place = (faction: PreparedFaction) => (item: PreparedParticipant) => (own ? inFaction(item, faction) : { ...item, side: faction.side });
+  const open = factions.find((item) => item.id === editing);
+  const full = factions.length >= FACTIONS_MAX;
+
   return (
-    <section className="space-y-3" aria-labelledby="participant-factions">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="participant-factions" className="font-serif font-bold text-heading">
-          {t.title}
-        </h2>
-        <Button variant="secondary" icon="plus" disabled={factions.length >= FACTIONS_MAX} title={factions.length >= FACTIONS_MAX ? formatMessage(t.full, { max: FACTIONS_MAX }) : undefined} onClick={() => setPicking(true)}>
-          {t.add}
-        </Button>
-      </div>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+    <div className="space-y-6">
+      <div className="realm-participant-groups">
         {factions.map((faction) => {
           const name = nameOf(faction);
           const members = board.participants.filter((item) => factionOf(factions, item)?.id === faction.id);
-          const open = editing === faction.id;
+          const known = [faction === ours ? null : t.relations[relationInDraft(board, ours, faction)], faction.ref ? (faction.ref.startsWith('world:') ? t.fromWorld : t.fromParty) : null].filter(Boolean).join(', ');
           return (
-            <section key={faction.id} className="realm-faction-card" data-faction-tone={faction.tone} aria-label={name}>
-              <header className="flex items-start gap-3">
-                <FactionBadge faction={faction} size="lg" />
-                <div className="min-w-0 flex-1 space-y-1">
-                  <h3 className="break-words font-serif text-lg font-semibold text-heading">{name}</h3>
-                  <p className="flex flex-wrap items-center gap-2 text-2xs text-fg-muted">
-                    {faction === ours ? <span>{t.ours}</span> : <RelationTag relation={relationInDraft(board, ours, faction)} dictionary={dictionary} />}
-                    {faction.ref && (
-                      <span className="inline-flex items-center gap-1">
-                        <Icon name={faction.ref.startsWith('world:') ? 'globe' : 'users'} />
-                        {faction.ref.startsWith('world:') ? t.fromWorld : t.fromParty}
-                      </span>
-                    )}
-                    {faction.hidden && (
-                      <Tag variant="warning">
-                        <Icon name="eye-off" />
-                        {t.hidden}
-                      </Tag>
-                    )}
-                  </p>
-                </div>
-                <Button size="sm" variant="ghost" icon={open ? 'chevron-up' : 'pencil'} aria-expanded={open} aria-label={formatMessage(open ? t.closeNamed : t.editNamed, { name })} onClick={() => setEditing(open ? null : faction.id)} />
-              </header>
-              {open && (
-                <FactionEditor
-                  dictionary={dictionary}
-                  campaignId={sources.campaignId}
-                  faction={faction}
-                  factions={factions}
-                  relations={board.relations}
-                  nameOf={nameOf}
-                  onFaction={(changed) => commit((current) => ({ ...current, factions: current.factions.map((item) => (item.id === changed.id ? changed : item)) }))}
-                  onRelations={(next) => commit((current) => ({ ...current, ...next }))}
-                  onRemove={faction === ours ? undefined : () => remove(faction.id)}
-                />
-              )}
-              {members.length === 0 ? <p className="text-xs text-fg-muted">{dictionary.encounters.wizard.nobody}</p> : <ul className="space-y-2">{members.map((item) => tile(item, movesOf(item)))}</ul>}
-            </section>
+            <ParticipantGroup
+              key={faction.id}
+              title={name}
+              sign={<FactionBadge faction={faction} />}
+              hint={
+                <>
+                  {faction === ours ? t.ours : known}
+                  {faction.hidden && (
+                    <Tag variant="warning">
+                      <Icon name="eye-off" />
+                      {t.hidden}
+                    </Tag>
+                  )}
+                </>
+              }
+              actions={
+                <>
+                  {onAdd && (
+                    <Button size="sm" icon="plus" onClick={() => onAdd(name, place(faction))} aria-label={formatMessage(dictionary.encounters.wizard.addTo, { name })}>
+                      {dictionary.encounters.add}
+                    </Button>
+                  )}
+                  <Button size="sm" className={onAdd ? 'realm-btn--icon' : undefined} icon="pencil" onClick={() => setEditing(faction.id)} aria-label={formatMessage(t.editNamed, { name })} title={onAdd ? formatMessage(t.editNamed, { name }) : undefined}>
+                    {onAdd ? undefined : t.edit}
+                  </Button>
+                </>
+              }
+              nobody={dictionary.encounters.wizard.nobody}
+            >
+              {members.map((item) => tile(item, movesOf(item)))}
+            </ParticipantGroup>
           );
         })}
+        <div className="realm-participant-groups__more">
+          <Button icon="plus" disabled={full} onClick={() => setPicking(true)}>
+            {t.add}
+          </Button>
+          {full && <p className="text-2xs text-fg-secondary">{formatMessage(t.full, { max: FACTIONS_MAX })}</p>}
+        </div>
       </div>
-      {!own && <p className="text-sm text-fg-secondary">{t.withoutHint}</p>}
+
+      {(own || pairs.length > 1) && pairs.length > 0 && (
+        <section className="space-y-2" aria-labelledby="participant-relations">
+          <h3 id="participant-relations" className="realm-fight-heading">
+            {t.whoToWhom}
+          </h3>
+          <ul className="realm-surface realm-list-rule">
+            {pairs.map(([a, b]) => {
+              const relation = relationInDraft(board, a, b);
+              const text = formatMessage(t.relationBetween, { a: nameOf(a), b: nameOf(b) });
+              return (
+                <li key={`${a.id}|${b.id}`} className="realm-participant-relation">
+                  <span className="min-w-0 flex-1">{text}</span>
+                  <ActionMenu
+                    label={`${text}: ${t.relations[relation]}`}
+                    trigger={{ icon: 'chevron-down', className: relation === 'hostile' ? 'realm-btn realm-btn--danger' : 'realm-btn', text: t.relations[relation] }}
+                    items={FACTION_RELATIONS.map((item) => ({ id: item, label: t.relations[item], selected: item === relation, onSelect: () => setRelation(a, b, item) }))}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {open && (
+        <FactionEditor
+          dictionary={dictionary}
+          campaignId={sources.campaignId}
+          faction={open}
+          onFaction={(changed) => commit((current) => ({ ...current, factions: current.factions.map((item) => (item.id === changed.id ? changed : item)) }))}
+          onRemove={open === ours ? undefined : () => remove(open.id)}
+          onClose={() => setEditing(null)}
+        />
+      )}
       {picking && <FactionPicker {...sources} dictionary={dictionary} factions={factions} participants={board.participants} onPick={take} onCreate={create} onClose={() => setPicking(false)} />}
-    </section>
+    </div>
   );
 }

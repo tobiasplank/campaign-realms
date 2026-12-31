@@ -4,36 +4,40 @@
  * codex articles and take the codex geography over once. Everything is
  * decrypted in the browser.
  */
+import { useBackStep } from '../base/useBackStep';
+import { useUnsaved } from '../base/useUnsaved';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { later } from '../base/Later';
 import Alert from '../base/Alert';
+import { LoadingNote } from '../base/Placeholder';
 import Button from '../base/Button';
+import OtherHits from '../base/OtherHits';
 import SearchField from '../base/SearchField';
 import SegmentedControl from '../base/SegmentedControl';
-import SelectField from '../base/SelectField';
-import Tabs, { tabPanelProps } from '../base/Tabs';
-import TextField from '../base/TextField';
 import IdentityGate from '../identity/IdentityGate';
-import WhereaboutsEditor from './WhereaboutsEditor';
 import type { MentionSource } from './WorldEntry';
+import WorldAside from './WorldAside';
 import WorldFolders, { useFolders, WorldResults } from './WorldFolders';
-import WorldPicker from './WorldPicker';
+import { useWide } from '../../lib/ui/useWide';
 import { useWorldGraph } from './useWorldGraph';
+import type { Editing } from './NodeForm';
 import type { Articles } from './WorldPicture';
-import { PersonLinkFields, usePersonLinks, type PersonLinkData } from './PersonLinks';
+import { usePersonLinks } from './PersonLinks';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../styles/campaign.css';
 import '../../i18n/parts/campaign';
 import '../../i18n/parts/codex';
 import '../../i18n/parts/identity';
 import '../../i18n/parts/journal';
 import '../../i18n/parts/quests';
 import '../../i18n/parts/shops';
+import '../../i18n/parts/base';
 import '../../i18n/parts/world';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import { useCampaignKeys } from '../campaign/workspace/useCampaignKeys';
-import { ContentRequestError } from '../../lib/campaignContent/client';
 import { formatMessage } from '../../lib/ui/format';
+import { otherHits } from '../../lib/ui/otherHits';
 import { scrollBehavior } from '../../lib/ui/motion';
 import { whenIdle } from '../../lib/ui/whenIdle';
 import { showToast } from '../../lib/ui/toast';
@@ -44,19 +48,18 @@ import { loadPartyJournal } from '../../lib/journal/store';
 import { mentionsOf } from '../../lib/mentions';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import type { WikiPayload } from '../../lib/wiki/entry';
-import { deleteWorldNode, descendantIds, importWorldNodes, planWikiImport, saveWorldNode, saveWorldSecret, searchWorld, worldTree, type WorldGraph, type WorldKind, type WorldNode, type WikiSource } from '../../lib/world';
-import { WORLD_LIMITS, WORLD_PERSON_TYPES, WORLD_TYPES, type WorldType } from '../../lib/world/node';
-import { NO_PERSON_LINKS, personLinksToSave, type PersonLinkValue } from '../../lib/world/secret';
+import { deleteWorldNode, descendantIds, importWorldNodes, planWikiImport, saveWorldNode, saveWorldSecret, searchWorld, worldTree, type WorldKind, type WikiSource } from '../../lib/world';
+import { NO_PERSON_LINKS } from '../../lib/world/secret';
+import { treeRoots } from '../../lib/world/treeLayout';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
 import '../../styles/world.css';
 
 // Loaded when they are shown (fix plan S8)
+const WhereaboutsEditor = later(() => import('./WhereaboutsEditor'), { spinner: true });
 const WorldEntry = later(() => import('./WorldEntry'), { spinner: true });
+const NodeForm = later(() => import('./NodeForm'), { spinner: true, failed: (props) => props.onCancel() });
 const WorldTree = later(() => import('./WorldTree'), { spinner: true, className: 'min-h-64' });
 const WorldFound = later(() => import('./WorldFound'), { ahead: true });
-const CalendarPanel = later(() => import('../calendar/CalendarPanel'), { spinner: true });
-
-const isPersonType = (type: WorldType): boolean => (WORLD_PERSON_TYPES as readonly string[]).includes(type);
 
 interface WorldAppProps {
   lang: Locale;
@@ -92,8 +95,6 @@ function firstView(): WorldView {
   return window.matchMedia('(min-width: 40rem)').matches ? 'tree' : 'folders';
 }
 
-type Editing = { mode: 'new'; parentId: string | null } | { mode: 'edit'; node: WorldNode };
-
 export default function WorldApp(props: WorldAppProps) {
   const dictionary = getTranslations(props.lang);
   return (
@@ -106,9 +107,10 @@ export default function WorldApp(props: WorldAppProps) {
 function World(props: WorldAppProps & { identity: Identity; dictionary: Dictionary }) {
   const { dictionary, identity } = props;
   const t = dictionary.world.page;
+  const wide = useWide();
   const { keys, failed } = useCampaignKeys(props.campaignId, identity);
   const [picked, setPicked] = useState<WorldView>(firstView);
-  const [filter, setKind] = useState<WorldKind>('any');
+  const [kind, setKind] = useState<WorldKind>('any');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -120,10 +122,12 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   const [last, setLast] = useState<string | null>(null);
   // Entries and forms stand beside the folders
   const view: WorldView = selected || editing ? 'folders' : picked;
-  const kind: WorldKind = view === 'tree' ? 'any' : filter;
   const [wiki, setWiki] = useState<(WikiSource & { payload: WikiPayload })[] | null>(null);
   const [importing, setImporting] = useState(false);
-  const [tab, setTab] = useState<'register' | 'calendar' | 'whereabouts'>(() => (props.isDm && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'whereabouts' ? 'whereabouts' : 'register'));
+  /** DM roles set where parties and characters are (plan 20261220_plan_session_and_sheet_polish.md, phase 6) */
+  const [placing, setPlacing] = useState(() => props.isDm && new URLSearchParams(window.location.search).get('view') === 'whereabouts');
+  /** Where the family tree puts its zoom: in the row of the filters */
+  const [tools, setTools] = useState<HTMLElement | null>(null);
   const world = useWorldGraph(props.campaignId, keys, identity, props.lang);
   const graph = world.graph;
   /** Someone else may delete or hide it meanwhile */
@@ -209,6 +213,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   const results = useMemo(() => (graph && query.trim() ? searchWorld(graph, query, kind) : []), [graph, query, kind]);
   const importPlan = useMemo(() => (props.isDm && graph && wiki ? planWikiImport(props.campaignId, wiki, graph) : []), [props.isDm, graph, wiki, props.campaignId]);
   const node = selected && graph ? graph.byId.get(selected) ?? null : null;
+  const loose = useMemo(() => treeRoots(tree).loose.map((item) => item.node), [tree]);
   const folders = useFolders(tree, graph, kind, selected ?? found);
 
   const choose = (id: string | null) => {
@@ -235,6 +240,17 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the entry goes; `back` is new with every render
   }, [openGone]);
 
+  // The back button leads from an entry, a form or the whereabouts to where they were opened, not out of the world
+  const inside = selected !== null || editing !== null || placing;
+  const unsaved = useUnsaved(editing, () => setEditing(null), dictionary.ui.close);
+  useBackStep(inside, () => {
+    // A form over an entry closes first
+    if (editing !== null) return unsaved.leave() || selected !== null || placing;
+    setPlacing(false);
+    back();
+    return false;
+  });
+
   // On its way before the first entry is chosen: the page scrolls to one that is there
   const anyEntry = !!graph && graph.nodes.length > 0;
   useEffect(() => (anyEntry ? whenIdle(WorldEntry.preload) : undefined), [anyEntry]);
@@ -257,10 +273,10 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
     }
     if (list.current && list.current.offsetParent === null) {
       entry.current?.scrollIntoView({ block: 'start' });
-      entry.current?.querySelector<HTMLElement>('.realm-world-back')?.focus({ preventScroll: true });
+      entry.current?.querySelector<HTMLElement>('.realm-split__back')?.focus({ preventScroll: true });
       return;
     }
-    const scroller = row?.closest('.realm-world-scroll');
+    const scroller = row?.closest('.realm-split__scroll');
     if (row && scroller) {
       const [at, box] = [row.getBoundingClientRect(), scroller.getBoundingClientRect()];
       if (at.top < box.top || at.bottom > box.bottom) scroller.scrollBy({ top: at.top - box.top - box.height / 2, behavior: scrollBehavior() });
@@ -317,159 +333,206 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
     { value: 'person', label: t.filterPersons },
   ];
 
-  return (
-    <div className="space-y-4">
-      <Tabs
-        tabs={[
-          { id: 'register', label: t.tabRegister, icon: 'globe' },
-          { id: 'calendar', label: dictionary.calendar.tab, icon: 'calendar' },
-          // DM roles set where parties and characters are (plan 20261220_plan_session_and_sheet_polish.md, phase 6)
-          ...(props.isDm ? [{ id: 'whereabouts' as const, label: dictionary.world.whereabouts.tab, icon: 'map-pin' as const }] : []),
-        ]}
-        value={tab}
-        onChange={setTab}
-        label={t.tabsLabel}
-        idPrefix="world"
-      />
-      <section {...tabPanelProps('world', 'calendar', tab === 'calendar')}>
-        {tab === 'calendar' && keys && <CalendarPanel campaignId={props.campaignId} keys={keys} identity={identity} isDm={props.isDm} lang={props.lang} labels={dictionary.calendar} />}
-      </section>
-      {props.isDm && (
-        <section {...tabPanelProps('world', 'whereabouts', tab === 'whereabouts')} className="realm-surface rounded-xl border border-line-subtle p-5">
-          {tab === 'whereabouts' && keys && (
-            <WhereaboutsEditor campaignId={props.campaignId} lang={props.lang} dictionary={dictionary} keys={keys} identity={identity} graph={graph} reloadGraph={world.reload} />
-          )}
-        </section>
-      )}
-      <section {...tabPanelProps('world', 'register', tab === 'register')} className="space-y-4">
-      {emptyWorld && (
-        <KeyEmpty
-          rows={['world']}
-          size="stage"
-          art="empty-world"
-          title={props.isDm ? t.emptyPage.title : t.emptyPage.playerTitle}
-          action={(first) =>
-            props.isDm && (
-              <>
-                <Button variant="primary" icon="plus" onClick={() => setEditing({ mode: 'new', parentId: null })} disabled={!keys}>
-                  {first ? t.emptyPage.action : t.newEntry}
+  const elsewhere = graph && otherHits(query, filters, kind, (wanted) => searchWorld(graph, query, wanted));
+  const others = elsewhere && (
+    <OtherHits
+      dictionary={dictionary}
+      query={query}
+      chosen={filters.find(({ value }) => value === kind)?.label ?? ''}
+      hits={elsewhere}
+      onShow={() => setKind(elsewhere.value)}
+      onReset={() => {
+        setQuery('');
+        setKind('any');
+      }}
+    />
+  );
+
+  const newEntry = (className: string, label = t.newEntry) =>
+    props.isDm && (
+      <div className={className}>
+        <Button variant="primary" className="w-full" onClick={() => setEditing({ mode: 'new', parentId: null })} disabled={!keys}>
+          {label}
+        </Button>
+      </div>
+    );
+  const search = (
+    <SearchField
+      label={dictionary.world.search}
+      value={found ? (graph?.byId.get(found)?.payload.title ?? '') : query}
+      onChange={(value) => {
+        setFound(null);
+        setQuery(value);
+      }}
+      placeholder={dictionary.world.searchShort}
+      clearLabel={dictionary.world.clearSearch}
+      hideLabel
+    />
+  );
+  const views: { value: WorldView; label: string }[] = [
+    { value: 'tree', label: t.viewTree },
+    { value: 'folders', label: t.viewFolders },
+  ];
+  const viewSwitch = (
+    <SegmentedControl
+      options={wide ? views : views.toReversed()}
+      value={view}
+      onChange={pickView}
+      label={t.viewLabel}
+    />
+  );
+  const filterRow = <SegmentedControl options={filters} value={kind} onChange={setKind} label={t.filterLabel} className="realm-segmented--filter" />;
+  const whereabouts = props.isDm && (
+    <Button variant="ghost" size="sm" icon="map-pin" onClick={() => setPlacing(true)} disabled={!keys}>
+      {dictionary.world.whereabouts.tab}
+    </Button>
+  );
+  const takeOver = importPlan.length > 0 ? { count: importPlan.length, busy: importing, run: () => void runImport() } : null;
+  const aside = <WorldAside loose={loose} articles={articles} dictionary={dictionary} selected={view === 'tree' ? (found ?? last) : selected} isDm={props.isDm} takeOver={takeOver} onSelect={view === 'tree' ? openFromTree : choose} />;
+
+  if (placing && keys)
+    return (
+      <div className="realm-world space-y-6" data-own-head>
+        <header className="realm-on-picture space-y-2">
+          <Button variant="ghost" size="sm" icon="arrow-left" className="-ml-2" onClick={() => setPlacing(false)}>
+            {t.back}
+          </Button>
+          <h1 className="realm-module-header__title">{dictionary.world.whereabouts.tab}</h1>
+          <p>{dictionary.world.whereabouts.intro}</p>
+        </header>
+        <WhereaboutsEditor campaignId={props.campaignId} lang={props.lang} dictionary={dictionary} keys={keys} identity={identity} graph={graph} reloadGraph={world.reload} />
+      </div>
+    );
+  if (emptyWorld)
+    return (
+      <KeyEmpty
+        rows={['world']}
+        size="stage"
+        art="empty-world"
+        title={props.isDm ? t.emptyPage.title : t.emptyPage.playerTitle}
+        action={(first) =>
+          props.isDm && (
+            <>
+              {newEntry('', first ? t.emptyPage.action : t.newEntry)}
+              {takeOver && (
+                <Button variant="ghost" busy={importing} onClick={takeOver.run} title={t.importHint}>
+                  {formatMessage(t.importCodex, { count: takeOver.count })}
                 </Button>
-                {importPlan.length > 0 && (
-                  <Button variant="secondary" icon="link" busy={importing} onClick={() => void runImport()} title={t.importHint}>
-                    {formatMessage(t.importCodex, { count: importPlan.length })}
-                  </Button>
-                )}
-              </>
-            )
-          }
-        >
-          {props.isDm ? t.emptyPage.text : t.emptyPage.playerText}
-        </KeyEmpty>
-      )}
-      {!emptyWorld && (
-      <>
-      <div className="flex flex-wrap items-center gap-2">
-        <SegmentedControl
-          options={[
-            { value: 'tree', label: t.viewTree, icon: 'network' },
-            { value: 'folders', label: t.viewFolders, icon: 'list-tree' },
-          ]}
-          value={view}
-          onChange={pickView}
-          label={t.viewLabel}
-        />
-        {view === 'tree' && graph && (
-          <div className="relative min-w-0 max-sm:order-last basis-full sm:max-w-md sm:flex-1">
-            <SearchField
-              label={dictionary.world.search}
-              value={found ? (graph.byId.get(found)?.payload.title ?? '') : query}
-              onChange={(value) => {
-                setFound(null);
-                setQuery(value);
-              }}
-              placeholder={dictionary.world.search}
-              clearLabel={dictionary.world.clearSearch}
-              hideLabel
-            />
-            {query.trim() && !found && <WorldFound {...entries} results={results} graph={graph} onSelect={setFound} empty={dictionary.world.empty} />}
+              )}
+            </>
+          )
+        }
+      >
+        {props.isDm ? t.emptyPage.text : t.emptyPage.playerText}
+      </KeyEmpty>
+    );
+  if (view === 'tree')
+    return (
+      <div className="realm-world space-y-4" data-view="tree">
+        <div className="realm-module-top">
+          <div className="realm-module-search">
+            {search}
+            {query.trim() && !found && graph && <WorldFound {...entries} results={results} graph={graph} onSelect={setFound} empty={t.nothingFound} others={others} />}
             <p role="status" className="sr-only">
-              {found ? formatMessage(t.tree.found, { name: graph.byId.get(found)?.payload.title ?? '' }) : ''}
+              {found ? formatMessage(t.tree.found, { name: graph?.byId.get(found)?.payload.title ?? '' }) : ''}
             </p>
           </div>
-        )}
-        {props.isDm && (
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            {importPlan.length > 0 && (
-              <Button variant="secondary" icon="link" busy={importing} onClick={() => void runImport()} title={t.importHint}>
-                {formatMessage(t.importCodex, { count: importPlan.length })}
-              </Button>
-            )}
-            <Button variant="primary" icon="plus" onClick={() => setEditing({ mode: 'new', parentId: null })} disabled={!keys}>
-              <span className="max-sm:sr-only">{t.newEntry}</span>
-            </Button>
+          {newEntry('max-lg:hidden')}
+        </div>
+        <div className="realm-world-bar">
+          {viewSwitch}
+          {filterRow}
+          <div className="realm-world-tools" ref={setTools}>
+            {whereabouts}
           </div>
+        </div>
+        {!graph ? (
+          <LoadingNote>{dictionary.world.loading}</LoadingNote>
+        ) : (
+          <WorldTree tree={tree} graph={graph} folders={folders} articles={articles} dictionary={dictionary} found={found} last={last} onOpen={openFromTree} tools={tools} aside={aside} beside={loose.length > 0 || takeOver !== null} />
         )}
+        {graph && tree.length === 0 && <p className="text-fg-secondary">{t.noneOfKind}</p>}
+        {newEntry('realm-module-new lg:hidden')}
       </div>
-      {view === 'tree' && !graph && <p className="text-xs text-fg-muted">{dictionary.world.loading}</p>}
-      {view === 'tree' && graph && <WorldTree tree={tree} graph={graph} folders={folders} articles={articles} dictionary={dictionary} found={found} last={last} onOpen={openFromTree} />}
-      {view === 'folders' && (
-      <div className="realm-world-split grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]" data-entry-open={node !== null || editing !== null}>
-        <section ref={list} className="realm-world-list scroll-mt-24 space-y-3 rounded-xl border border-line realm-surface p-4" aria-label={t.listLabel}>
-          <SegmentedControl options={filters} value={kind} onChange={setKind} label={t.filterLabel} />
-          <SearchField label={dictionary.world.search} value={query} onChange={setQuery} placeholder={dictionary.world.search} clearLabel={dictionary.world.clearSearch} hideLabel />
+    );
+  const entryOpen = node !== null || editing !== null;
+  return (
+      <div className="realm-world realm-split" data-view="folders" data-entry-open={entryOpen} data-own-head={entryOpen || undefined}>
+        <section ref={list} className="realm-split__list scroll-mt-24 space-y-4" aria-label={t.listLabel}>
+          {wide && viewSwitch}
+          {search}
+          {!wide && viewSwitch}
+          {(query.trim() || kind !== 'any') && filterRow}
           {!graph ? (
-            <p className="text-xs text-fg-muted">{dictionary.world.loading}</p>
+            <LoadingNote>{dictionary.world.loading}</LoadingNote>
           ) : (
-            <div className="realm-world-scroll">{query.trim() ? <WorldResults {...entries} results={results} graph={graph} /> : <WorldFolders {...entries} tree={tree} folders={folders} />}</div>
+            <div className="realm-split__scroll grid gap-8">
+              {query.trim() ? <WorldResults {...entries} results={results} graph={graph} /> : <WorldFolders {...entries} tree={tree} folders={folders} />}
+              {query.trim() ? (others ?? (results.length === 0 && <p className="text-fg-secondary">{t.nothingFound}</p>)) : tree.length === 0 && <p className="text-fg-secondary">{t.noneOfKind}</p>}
+              {!query.trim() && aside}
+              {props.isDm && (
+                <div className="flex flex-wrap gap-x-4">
+                  {whereabouts}
+                  {entryOpen && (
+                    <Button variant="ghost" icon="plus" onClick={() => setEditing({ mode: 'new', parentId: null })} disabled={!keys}>
+                      {t.newEntry}
+                    </Button>
+                  )}
+                </div>
+              )}
+              {newEntry('realm-module-new lg:hidden')}
+            </div>
           )}
-          {graph && graph.nodes.length > 0 && (query.trim() ? results.length === 0 : tree.length === 0) && <p className="text-xs text-fg-muted">{dictionary.world.empty}</p>}
         </section>
-        <section ref={entry} className="realm-world-entry scroll-mt-24 rounded-xl border border-line realm-surface p-5">
+        <section ref={entry} className="realm-split__entry scroll-mt-24">
           {!editing && node && (
-            <Button variant="ghost" size="sm" icon="arrow-left" className="realm-world-back" onClick={back}>
+            <Button variant="ghost" size="sm" icon="arrow-left" className="realm-split__back -ml-2 mb-2" onClick={back}>
               {t.back}
             </Button>
           )}
           {editing && keys && graph ? (
-            <NodeForm
-              key={editing.mode === 'edit' ? editing.node.id : `new-${editing.parentId ?? ''}`}
-              editing={editing}
-              graph={graph}
-              lang={props.lang}
-              wiki={props.isDm ? wiki : null}
-              links={links}
-              dictionary={dictionary}
-              onCancel={() => setEditing(null)}
-              onSave={async (input, previous, personLinks) => {
-                // The DM automat may have moved hidden links since the form opened: the same entry, only stored anew
-                const now = previous ? graph.byId.get(previous.id) : undefined;
-                const base = now && previous && now.visibility === previous.visibility && JSON.stringify(now.payload) === JSON.stringify(previous.payload) ? now : previous;
-                const id = await saveWorldNode({ campaignId: props.campaignId, ...input }, base, keys, identity);
-                if (links && personLinks) {
-                  try {
-                    await saveWorldSecret(props.campaignId, id, personLinks, links.secrets.get(id) ?? null, keys, identity);
-                    await links.reload();
-                  } catch (err) {
-                    console.error('[world] Saving person links failed:', err);
-                    showToast(dictionary.world.combat.saveFailed, 'danger');
+            <div {...unsaved.watch}>
+              <NodeForm
+                key={editing.mode === 'edit' ? editing.node.id : `new-${editing.parentId ?? ''}`}
+                editing={editing}
+                graph={graph}
+                lang={props.lang}
+                wiki={props.isDm ? wiki : null}
+                links={links}
+                dictionary={dictionary}
+                onCancel={unsaved.leave}
+                onSave={async (input, previous, personLinks) => {
+                  // The DM automat may have moved hidden links since the form opened: the same entry, only stored anew
+                  const now = previous ? graph.byId.get(previous.id) : undefined;
+                  const base = now && previous && now.visibility === previous.visibility && JSON.stringify(now.payload) === JSON.stringify(previous.payload) ? now : previous;
+                  const id = await saveWorldNode({ campaignId: props.campaignId, ...input }, base, keys, identity);
+                  if (links && personLinks) {
+                    try {
+                      await saveWorldSecret(props.campaignId, id, personLinks, links.secrets.get(id) ?? null, keys, identity);
+                      await links.reload();
+                    } catch (err) {
+                      console.error('[world] Saving person links failed:', err);
+                      showToast(dictionary.world.combat.saveFailed, 'danger');
+                    }
                   }
-                }
-                // Players must not find a hidden place on a map: only then it counts as hidden
-                const offMaps =
-                  previous?.visibility !== 'party' ||
-                  input.visibility === 'party' ||
-                  (await import('../../lib/maps/marksStore')
-                    .then(({ takeOffMaps }) => takeOffMaps(props.campaignId, id, keys, identity))
-                    .catch((err: unknown) => {
-                      console.error('[world] Taking a hidden place off the maps failed:', err instanceof Error ? err.name : 'unknown');
-                      return false;
-                    }));
-                await world.reload();
-                choose(id);
-                if (offMaps) showToast(t.saved, 'success');
-                else showToast(formatMessage(t.stillOnMaps, { name: input.title }), 'warning');
-              }}
-            />
+                  // Players must not find a hidden place on a map: only then it counts as hidden
+                  const offMaps =
+                    previous?.visibility !== 'party' ||
+                    input.visibility === 'party' ||
+                    (await import('../../lib/maps/marksStore')
+                      .then(({ takeOffMaps }) => takeOffMaps(props.campaignId, id, keys, identity))
+                      .catch((err: unknown) => {
+                        console.error('[world] Taking a hidden place off the maps failed:', err instanceof Error ? err.name : 'unknown');
+                        return false;
+                      }));
+                  await world.reload();
+                  choose(id);
+                  if (offMaps) showToast(t.saved, 'success');
+                  else showToast(formatMessage(t.stillOnMaps, { name: input.title }), 'warning');
+                }}
+              />
+              {unsaved.question}
+            </div>
           ) : node && graph ? (
             <WorldEntry
               key={node.id}
@@ -515,107 +578,13 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
               }}
             />
           ) : (
-            <p className="text-sm text-fg-muted">{t.nothingSelected}</p>
+            <div className="realm-on-picture space-y-4">
+              <h1 className="realm-module-header__title">{t.title}</h1>
+              <p>{t.nothingSelected}</p>
+              {newEntry('w-fit')}
+            </div>
           )}
         </section>
       </div>
-      )}
-      </>
-      )}
-      </section>
-    </div>
-  );
-}
-
-type NodeFormInput = { title: string; type: WorldType; parentId: string | null; summary: string; wikiId: string | null; visibility: 'party' | 'gm' };
-
-function NodeForm(props: {
-  editing: Editing;
-  graph: WorldGraph;
-  wiki: WikiSource[] | null;
-  links: PersonLinkData | null;
-  dictionary: Dictionary;
-  lang: Locale;
-  onCancel: () => void;
-  /** `personLinks`: what `personLinksToSave` says; null leaves the stored links alone */
-  onSave: (input: NodeFormInput, previous: WorldNode | null, personLinks: PersonLinkValue | null) => Promise<void>;
-}) {
-  const { dictionary, graph } = props;
-  const t = dictionary.world.page;
-  const labels = dictionary.world;
-  const previous = props.editing.mode === 'edit' ? props.editing.node : null;
-  const [title, setTitle] = useState(previous?.payload.title ?? '');
-  const [type, setType] = useState<WorldType>(previous?.payload.type ?? 'city');
-  const [parentId, setParentId] = useState<string | null>(previous ? previous.payload.parentId : props.editing.mode === 'new' ? props.editing.parentId : null);
-  const [summary, setSummary] = useState(previous?.payload.summary ?? '');
-  const [wikiId, setWikiId] = useState<string>(previous?.payload.wikiId ?? '');
-  const [visibility, setVisibility] = useState<'party' | 'gm'>(previous && previous.visibility !== 'party' ? 'gm' : 'party');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  // The links may load after the form opened: until someone picks, the form follows what is stored
-  const storedLinks = props.links ? ((previous && props.links.secrets.get(previous.id)?.payload) ?? null) : undefined;
-  const [editedLinks, setEditedLinks] = useState<PersonLinkValue | null>(null);
-
-  const wikiOptions = useMemo(() => {
-    const collator = new Intl.Collator(props.lang, { sensitivity: 'base', numeric: true });
-    const options = (props.wiki ?? [])
-      .filter((item) => item.id === wikiId || !graph.byWikiId.has(item.id) || graph.byWikiId.get(item.id)?.id === previous?.id)
-      .sort((a, b) => collator.compare(a.payload.title, b.payload.title))
-      .map((item) => ({ value: item.id, label: item.payload.title }));
-    // A linked article the reader can't open (or without the codex) keeps its value
-    if (wikiId && !options.some((option) => option.value === wikiId)) options.unshift({ value: wikiId, label: t.wikiHidden });
-    return [{ value: '', label: t.wikiNone }, ...options];
-  }, [props.wiki, props.lang, graph, wikiId, previous?.id, t.wikiHidden, t.wikiNone]);
-
-  const submit = async () => {
-    if (!title.trim()) return setError(labels.titleRequired);
-    if (previous && parentId && (parentId === previous.id || descendantIds(graph, previous.id).has(parentId))) return setError(t.parentLoop);
-    setBusy(true);
-    setError(null);
-    try {
-      await props.onSave({ title, type, parentId, summary, wikiId: wikiId || null, visibility }, previous, personLinksToSave(storedLinks, editedLinks, isPersonType(type)));
-    } catch (err) {
-      console.error('[world] Saving a node failed:', err);
-      setError(err instanceof ContentRequestError && err.status === 403 ? labels.forbidden : t.saveFailed);
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form
-      className="space-y-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit();
-      }}
-    >
-      <h2 className="font-serif text-xl font-bold text-heading">{previous ? t.editTitle : t.newTitle}</h2>
-      {error && <Alert tone="danger">{error}</Alert>}
-      <TextField label={labels.title} value={title} onChange={setTitle} maxLength={WORLD_LIMITS.title} required />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label={labels.type} value={type} options={WORLD_TYPES.map((value) => ({ value, label: dictionary.codex.types[value] }))} onChange={setType} />
-        <SelectField
-          label={labels.visibility}
-          value={visibility}
-          options={[
-            { value: 'party', label: labels.visibilityParty },
-            { value: 'gm', label: labels.visibilityGm },
-          ]}
-          onChange={setVisibility}
-        />
-      </div>
-      <WorldPicker label={labels.parent} graph={graph} value={parentId} onChange={setParentId} kind="any" labels={{ ...labels, none: t.topLevel }} types={dictionary.codex.types} />
-      <TextField label={t.summary} value={summary} onChange={setSummary} rows={4} maxLength={WORLD_LIMITS.summary} showCounter />
-      {(props.wiki || wikiId) && <SelectField label={t.wiki} value={wikiId} options={wikiOptions} onChange={setWikiId} hint={t.wikiHint} />}
-      {props.links && isPersonType(type) && <PersonLinkFields labels={dictionary.world.combat} data={props.links} value={editedLinks ?? storedLinks ?? NO_PERSON_LINKS} onChange={setEditedLinks} />}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" icon="save" busy={busy}>
-          {t.save}
-        </Button>
-        <Button type="button" variant="ghost" onClick={props.onCancel} disabled={busy}>
-          {labels.cancel}
-        </Button>
-      </div>
-    </form>
   );
 }

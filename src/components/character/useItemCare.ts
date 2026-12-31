@@ -16,7 +16,7 @@ import '../../i18n/parts/items';
 import type { RulesContent } from '../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../lib/rules/srd521/types';
 import { durabilityOf, wearPoints } from '../../lib/rules/srd521/durability';
-import { activeStages, repairRules, stageName, stageOf, worseStage, type ConditionStage } from '../../lib/items/conditions';
+import { activeStages, conditionLevel, repairRules, stageName, stageOf, worseStage, type ConditionStage } from '../../lib/items/conditions';
 import { cantripRepairSpells, lineDurability, repairOptions, spellBlocked, stageShift, type LineDurability, type RepairOption, type RepairSpell } from '../../lib/items/care';
 import { toolOutcome } from '../../lib/rules/srd521/repair';
 import { applyInventoryChanges, copperToCoins, type ItemChange } from '../../lib/campaign/inventory';
@@ -46,10 +46,14 @@ export interface ItemCare {
   byRequest: boolean;
   /** Uses left before the line loses its next stage, of how many per stage; null when it doesn't wear or wear is set by hand */
   durability: (ref: string, condition: string | undefined) => LineDurability | null;
+  /** Damaged (below the default stage), nicked (uses worn off in its stage) or repairable right now */
+  needsRepair: (ref: string, condition: string) => boolean;
   /** Repair cantrips the character knows (offered on item cards) */
   spells: readonly RepairSpell[];
   /** Carried rules item lines with their stage (Mending's item choice) */
   lines: readonly { ref: string; condition: string; quantity: number }[];
+  /** Where the entries of the lines stand, for their pictures */
+  content: RulesContent;
 }
 
 export const ItemCareContext = createContext<ItemCare | null>(null);
@@ -225,7 +229,7 @@ export function useItemCare({ sheet, content, ledger, state, update, taken, roll
       }
       const pieces: ItemChange[] = option.material ? [{ ref: option.material.ref, quantity: -option.material.count, ...(option.material.condition ? { condition: option.material.condition } : {}) }] : [];
       const label = formatMessage(t.repairCheck, { item: name });
-      const entry = roller?.d20('check', label, option.bonus ?? 0, option.ability);
+      const entry = roller?.d20('check', label, option.bonus ?? 0, option.ability, undefined, { booked: true });
       if (!entry || option.dc === undefined) return;
       mark();
       const outcome = toolOutcome(entry.total, option.dc);
@@ -266,5 +270,9 @@ export function useItemCare({ sheet, content, ledger, state, update, taken, roll
 
   if (!ledger || stages.length === 0) return null;
   const blocked = (condition: string, spell?: RepairSpell) => spellBlocked({ stages, rules, condition, spells: spell ? [spell] : ownSpells });
-  return { stages, weaponUsed, optionsFor, spellBlocked: blocked, spells: ownSpells, repair, byRequest: !automatic, durability, lines };
+  const needsRepair = (ref: string, condition: string) => {
+    const uses = durability(ref, condition);
+    return ['worn', 'unusable'].includes(conditionLevel(stages, condition)?.kind ?? '') || (uses !== null && uses.stageLeft < uses.stageTotal) || optionsFor(ref, condition).length > 0;
+  };
+  return { stages, weaponUsed, optionsFor, needsRepair, spellBlocked: blocked, spells: ownSpells, repair, byRequest: !automatic, durability, lines, content };
 }

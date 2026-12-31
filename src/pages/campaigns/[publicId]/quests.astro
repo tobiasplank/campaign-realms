@@ -5,7 +5,7 @@
  * available when the quests module is on.
  */
 import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
-import MaterialsHeader from '../../../components/campaign/workspace/MaterialsHeader.astro';
+import ModuleHeader from '../../../components/campaign/workspace/ModuleHeader.astro';
 import QuestsApp from '../../../components/quests/QuestsApp';
 import { memberPage } from '../../../lib/campaignContent/pages';
 import { campaignPath } from '../../../lib/campaign/invites';
@@ -32,7 +32,10 @@ const [loaded, rulesFiles] = await Promise.all([partRead(() => loadCampaignPlaye
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('quests.pageTitle')} current="quests" width="wide">
   <div class="space-y-6">
-    <MaterialsHeader tab="quests" publicId={publicId} modules={modules} isDm={isDm} />
+    <ModuleHeader area="quests" title={t('campaignWorkspace.menu.areas.quests')}>
+      {/* How many there are; the island fills it in */}
+      <p id="quests-summary" class="min-h-[1.5em] text-fg"></p>
+    </ModuleHeader>
     {!loaded && <Unread players title={t('unread.players')} />}
     <QuestsApp
       client:only="react"

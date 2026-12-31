@@ -21,6 +21,7 @@ export const texts = {
       failed: "That couldn't be saved. Please try again.",
     },
     form: {
+      title: "Who can wear it",
       toggle: "Only for certain wearers",
       toggleHint: "House rule: everyone can carry, trade and sell the item. Only those it fits can equip it.",
       species: "Species",

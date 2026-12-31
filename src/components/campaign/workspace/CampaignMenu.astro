@@ -1,0 +1,199 @@
+---
+/**
+ * The campaign menu on phones and narrow windows (plan
+ * documentation/20261230_plan_redesign_foundation.md): a bar at the bottom with
+ * the menu button, four areas and the chat, and the sheet the menu button
+ * opens. The sheet lists the categories, one open at a time, and below them
+ * the member's own menu as a second view.
+ *
+ * The bar holds every area; what a member opens often moves forward
+ * (src/lib/campaign/menuUse.ts) and the first four are shown.
+ */
+import Icon from '../../base/Icon.astro';
+import MenuCount from './MenuCount.astro';
+import AccountEntries from './AccountEntries.astro';
+import { AREA_EMBLEMS, type CampaignArea } from '../../../lib/campaign/modules';
+import { MENU_USE_KEY, MENU_VISIT_KEY } from '../../../lib/campaign/menuUseStore';
+import { CATEGORY_ICONS, barEntries, categoryName, entryName, type MenuCategory } from '../../../lib/campaign/navigation';
+import { toAssetProxyUrl } from '../../../lib/assets';
+import '../../../styles/campaign-head.css';
+
+interface Props {
+  categories: readonly MenuCategory[];
+  isDm: boolean;
+  /** Name of the campaign, head of the sheet */
+  title: string;
+  /** Campaign and account the browser counts opened areas for */
+  campaign?: string;
+  user?: App.Locals['user'];
+  current?: CampaignArea;
+  counts: Partial<Record<CampaignArea, number>>;
+  showsPictures: boolean;
+  canInvite: boolean;
+}
+
+const { categories, isDm, title, campaign, user, current, counts, showsPictures, canInvite } = Astro.props;
+const { t } = Astro.locals;
+const m = (key: string) => t(`campaignWorkspace.menu.${key}`);
+const name = user?.displayName || user?.username || t('dashboard.defaultDisplayName');
+const avatar = toAssetProxyUrl(user?.avatarUrl);
+---
+
+<nav class="realm-foot" data-campaign-foot aria-label={m('bar')}>
+  <button type="button" class="realm-foot__item" data-menu-open aria-haspopup="dialog" aria-controls="campaign-menu">
+    <Icon name="menu" size="1.5rem" />
+    <span>{m('open')}</span>
+    <MenuCount areas={categories.flatMap(({ entries }) => entries.map(({ area }) => area))} counts={counts} />
+  </button>
+  <div id="realm-foot-quick" class="contents" data-menu-key={campaign && `${campaign}:${isDm ? 'dm' : 'player'}`} data-menu-owner={user?.id}>
+    {barEntries(categories, isDm).map((entry) => {
+      const here = entry.area === current;
+      return (
+        <a href={entry.href} class="realm-foot__item" data-menu-area={entry.area} aria-current={here ? 'page' : undefined}>
+          <Icon name={AREA_EMBLEMS[entry.area]} size="1.5rem" />
+          <span data-word class:list={[{ 'realm-chosen': here }]} data-own-name={entry.area === 'character' ? entry.key : undefined}>{entryName(t, entry)}</span>
+          <MenuCount areas={[entry.area]} counts={counts} />
+        </a>
+      );
+    })}
+  </div>
+  <button id="dm-sidebar-fab" type="button" class="realm-foot__item" aria-expanded="false" aria-controls="dm-workspace-sidebar">
+    <Icon name="message-square" size="1.5rem" />
+    <span>{m('chat')}</span>
+  </button>
+</nav>
+
+{/* What this browser remembers about the order, applied before the first paint; menuUse.ts keeps it */}
+<script is:inline define:vars={{ useKey: MENU_USE_KEY, visitKey: MENU_VISIT_KEY }}>
+  {
+    const quick = document.getElementById('realm-foot-quick');
+    const { menuKey, menuOwner } = quick.dataset;
+    if (document.documentElement.dataset.menuOrder === 'fixed') {
+      try {
+        // Switched off, perhaps on another device: nothing counted here stays
+        localStorage.removeItem(useKey);
+        sessionStorage.removeItem(visitKey);
+      } catch {
+        // Storage unavailable: nothing was stored either
+      }
+    } else if (menuKey && menuOwner) {
+      try {
+        // A visit starts in a new tab or from the dashboard; its order stays until the next one
+        const stored = localStorage.getItem(useKey);
+        // An empty value: signed out in another tab, nothing is kept
+        if (stored === '') sessionStorage.removeItem(visitKey);
+        const visit = JSON.parse(sessionStorage.getItem(visitKey) ?? 'null');
+        const arrived = performance.getEntriesByType('navigation')[0]?.type === 'navigate' && document.referrer === `${location.origin}/dashboard`;
+        let order = visit?.owner === menuOwner && visit.key === menuKey && !arrived ? visit.order : null;
+        if (!Array.isArray(order) && stored !== '') {
+          const use = JSON.parse(stored ?? 'null');
+          const next = use?.owner === menuOwner ? use.campaigns?.[menuKey]?.next : null;
+          order = Array.isArray(next) ? next : [];
+          sessionStorage.setItem(visitKey, JSON.stringify({ owner: menuOwner, key: menuKey, order }));
+        }
+        order ??= [];
+        const items = [...quick.children];
+        const sorted = order.map((area) => items.find((item) => item.dataset.menuArea === area)).filter(Boolean);
+        // An area opened up since then follows the one it stands behind from the start
+        items.forEach((item, index) => {
+          if (!sorted.includes(item)) sorted.splice(index > 0 ? sorted.indexOf(items[index - 1]) + 1 : 0, 0, item);
+        });
+        if (order.length > 0) quick.append(...sorted);
+      } catch {
+        // Storage unavailable: the order the bar starts with
+      }
+    }
+  }
+</script>
+
+<dialog id="campaign-menu" class="realm-dialog realm-menu" aria-labelledby="campaign-menu-title" data-view="areas">
+  <div class="realm-dialog__panel">
+    <div class="realm-dialog__head realm-menu__head">
+      <button type="button" class="realm-btn realm-btn--icon" data-menu-back aria-label={m('back')} title={m('back')}>
+        <Icon name="arrow-left" size="1.5rem" />
+      </button>
+      <h2 id="campaign-menu-title" tabindex="-1">
+        <span data-view-of="areas">{title}</span>
+        <span data-view-of="account">{name}</span>
+      </h2>
+      <button type="button" class="realm-btn realm-btn--icon" data-menu-close aria-label={m('close')} title={m('close')}>
+        <Icon name="close" size="1.5rem" />
+      </button>
+    </div>
+    <div class="overflow-y-auto realm-menu__body" data-menu-body>
+      <nav aria-label={m('title')} data-view-of="areas">
+        <ul>
+          {categories.map((category) => {
+            const areas = category.entries.map(({ area }) => area);
+            const here = current !== undefined && areas.includes(current);
+            if (category.entries.length === 1) {
+              const [entry] = category.entries;
+              return (
+                <li>
+                  <a href={entry.href} class="realm-menu__row" data-menu-area={entry.area} aria-current={here ? 'page' : undefined}>
+                    <Icon name={CATEGORY_ICONS[category.id]} size="1.625rem" />
+                    <span data-word class:list={['realm-menu__name', { 'realm-chosen': here }]} data-own-name={entry.area === 'character' ? entry.key : undefined}>{entryName(t, entry)}</span>
+                    <MenuCount areas={areas} counts={counts} />
+                  </a>
+                </li>
+              );
+            }
+            return (
+              <li>
+                <button type="button" class="realm-menu__row" data-menu-fold data-menu-areas={areas.join(' ')} aria-expanded={here ? 'true' : 'false'} aria-controls={`realm-menu-list-${category.id}`} aria-current={here ? 'true' : undefined}>
+                  <Icon name={CATEGORY_ICONS[category.id]} size="1.625rem" />
+                  <span class="realm-menu__name">{categoryName(t, category)}</span>
+                  <MenuCount areas={areas} counts={counts} />
+                  <Icon name="chevron-down" size="1.25rem" class="realm-head__caret ml-auto" />
+                </button>
+                <ul id={`realm-menu-list-${category.id}`} class="realm-menu__areas" hidden={!here}>
+                  {category.entries.map((entry) => {
+                    const shown = entry.area === current;
+                    return (
+                      <li>
+                        <a href={entry.href} class="realm-menu__area" data-menu-area={entry.area} aria-current={shown ? 'page' : undefined}>
+                          <Icon name={AREA_EMBLEMS[entry.area]} size="1.25rem" />
+                          <span data-word class:list={[{ 'realm-chosen': shown }]} data-own-name={entry.area === 'character' ? entry.key : undefined}>{entryName(t, entry)}</span>
+                          <MenuCount areas={[entry.area]} counts={counts} />
+                        </a>
+                      </li>
+                    );
+                  })}
+                  {category.id === 'play' && showsPictures && (
+                    <li>
+                      <button type="button" class="realm-menu__area font-bold text-accent" data-show-picture>
+                        <Icon name="eye" size="1.25rem" />
+                        {m('showPicture')}
+                      </button>
+                    </li>
+                  )}
+                  {category.id === 'group' && canInvite && (
+                    <li>
+                      <button type="button" class="realm-menu__area font-bold text-accent" data-open-campaign-invites>
+                        <Icon name="user-plus" size="1.25rem" />
+                        {t('invites.manage.button')}
+                      </button>
+                    </li>
+                  )}
+                </ul>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+      {user && (
+        <button type="button" class="realm-menu__account" data-menu-account data-view-of="areas">
+          {avatar ? <img src={avatar} alt="" class="realm-menu__face" data-profile-avatar /> : <span class="realm-menu__face"><Icon name="user" /></span>}
+          {t('campaignWorkspace.account.title')}
+          {(Astro.locals.user?.unseenReleases.length ?? 0) > 0 && <span class="realm-menu-count" data-whats-new-dot>{t('campaignWorkspace.account.newsMark')}</span>}
+        </button>
+      )}
+      {user && <div data-view-of="account"><AccountEntries isAdmin={user.isAdmin} /></div>}
+    </div>
+  </div>
+</dialog>
+
+<script>
+  import { startPhoneMenu } from '../../../lib/ui/campaignMenu';
+  startPhoneMenu();
+</script>

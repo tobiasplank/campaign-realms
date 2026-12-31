@@ -1,26 +1,49 @@
 ---
 /**
  * Line at the top while a campaign page can't load for a while already
- * (src/lib/api/loadAgain.ts): what it shows may be out of date. It goes by
- * itself when everything has loaded again.
+ * (src/lib/api/loadAgain.ts): what it shows may be out of date. Without a
+ * connection it says so, from when the page is, and lets the reader try at
+ * once. It goes by itself when everything has loaded again.
  */
+import Button from '../../base/Button.astro';
 import Icon from '../../base/Icon.astro';
+import { messagesAttribute } from '../../../lib/ui/pageMessages';
 const { t } = Astro.locals;
 ---
 
-<div id="realm-stale" class="realm-outdated" role="status">
+<div id="realm-stale" class="realm-outdated" role="status" data-messages={messagesAttribute({ since: t('stale.since') })}>
   <div class="realm-outdated__bar" hidden>
     <span class="realm-outdated__icon"><Icon name="warning" /></span>
-    <p class="realm-outdated__text"><strong>{t('stale.title')}</strong>{' '}{t('stale.text')}</p>
+    <p class="realm-outdated__text" data-stale-old><strong>{t('stale.title')}</strong>{' '}{t('stale.text')}</p>
+    <p class="realm-outdated__text" style="flex-basis: 10rem" data-stale-offline hidden><strong>{t('stale.offline')}</strong><br /><span data-stale-since></span></p>
+    <Button variant="secondary" size="sm" class="aria-disabled:opacity-50" aria-label={t('stale.nowLabel')} data-stale-now hidden>{t('stale.now')}</Button>
   </div>
 </div>
 
 <script>
-  import { STALE_EVENT } from '../../../lib/api/loadAgain';
+  import { loadNow, NOW_EVERY_MS, STALE_EVENT } from '../../../lib/api/loadAgain';
+  import { pageMessages } from '../../../lib/ui/pageMessages';
+  import { dayTime } from '../../../lib/ui/dayDividers';
+  import { formatMessage } from '../../../lib/ui/format';
   import { isObject } from '../../../lib/validate';
 
   const bar = document.querySelector<HTMLElement>('#realm-stale > div');
+  const part = (name: string) => bar?.querySelector<HTMLElement>(`[data-stale-${name}]`);
+  const now = part('now');
+  const messages = pageMessages('realm-stale');
   window.addEventListener(STALE_EVENT, (event) => {
-    if (bar && event instanceof CustomEvent && isObject(event.detail)) bar.hidden = event.detail.stale !== true;
+    if (!bar || !(event instanceof CustomEvent) || !isObject(event.detail)) return;
+    const { stale, offline, since } = event.detail;
+    bar.hidden = stale !== true;
+    const cut = offline === true && typeof since === 'number';
+    for (const [name, shown] of [['old', !cut], ['offline', cut], ['now', cut]] as const) part(name)?.toggleAttribute('hidden', !shown);
+    const text = part('since');
+    if (cut && text) text.textContent = formatMessage(messages.since ?? '', { time: dayTime(new Date(since), document.documentElement.lang) });
+  });
+  now?.addEventListener('click', () => {
+    if (!loadNow()) return;
+    // Stays where the focus is
+    now.setAttribute('aria-disabled', 'true');
+    window.setTimeout(() => now.removeAttribute('aria-disabled'), NOW_EVERY_MS);
   });
 </script>

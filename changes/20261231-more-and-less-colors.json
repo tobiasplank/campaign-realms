@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "patch", "inventory": "patch" },
+  "summary": "What comes and what goes when goods, coins and experience are handed out has its green and red from the theme file, readable in every theme and easier to tell apart"
+}

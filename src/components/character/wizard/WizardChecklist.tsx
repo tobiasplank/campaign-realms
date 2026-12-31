@@ -1,26 +1,18 @@
 /**
- * The character wizard's checklist (plan 20261215_plan_session_one_feedback.md,
- * S5): every step's tasks with their state as icon and text, grouped by
- * step; a click opens the step and flashes the field. Wide screens show it
- * beside the card (`ChecklistPanel`), narrow ones a "Still open" button that
- * opens the same list in a drawer (`ChecklistButton`). The tasks come from
- * `wizardChecklist` (src/lib/characters/wizardChecklist.ts).
+ * What is still open while a character is built (plan
+ * 20261215_plan_session_one_feedback.md, S5): the open tasks as rows, each
+ * opens its step and flashes the field. It stands beside the steps on wide
+ * screens; narrow ones count them in the wizard's bar, the summary lists
+ * them with what is wrong. The tasks
+ * come from `wizardChecklist` (src/lib/characters/wizardChecklist.ts).
  */
-import { useState } from 'react';
-import Button from '../../base/Button';
-import DetailDrawer from '../../base/DetailDrawer';
-import Icon, { type IconName } from '../../base/Icon';
+import Icon from '../../base/Icon';
 import type { TranslationDictionary } from '../../../i18n/en';
-import '../../../i18n/parts/base';
 import '../../../i18n/parts/characterWizard';
+import '../../../styles/choice.css';
 import { focusTarget } from '../../../lib/ui/focusTarget';
-import { formatMessage } from '../../../lib/ui/format';
-import type { ChecklistState } from '../../../lib/characters/wizardChecklist';
 import type { RulesLabels } from '../labels';
 import type { WizardTask } from './buildSteps';
-
-const STATE_ICONS: Record<ChecklistState, IconName> = { done: 'check-circle', open: 'circle', warning: 'warning' };
-const STATE_COLORS: Record<ChecklistState, string> = { done: 'text-success', open: 'text-warning', warning: 'text-fg-muted' };
 
 interface ChecklistProps {
   items: readonly WizardTask[];
@@ -37,84 +29,60 @@ export function openTask(task: WizardTask, goTo: (step: string) => void): void {
   if (task.selector) focusTarget(task.selector);
 }
 
-function ChecklistList({ items, stepLabels, labels, dictionary, goTo, onOpen }: ChecklistProps & { onOpen?: () => void }) {
+/** What a task asks for, in a word or a sentence */
+export function taskText({ task }: WizardTask, labels: RulesLabels, dictionary: TranslationDictionary): string {
+  if (task.kind === 'slot') return labels.slotTitle(task.slot);
+  if (task.kind === 'issue') return labels.issue(task.issue);
+  return dictionary.characterWizard.checklist.tasks[task.kind];
+}
+
+/**
+ * What is left to do, in step order; the same words for the same step stand
+ * once, wherever they are listed or counted, with everything that is wrong
+ * with any of them
+ */
+export function leftTasks(items: readonly WizardTask[], labels: RulesLabels, dictionary: TranslationDictionary): WizardTask[] {
+  const left = new Map<string, WizardTask>();
+  for (const item of items) {
+    if (item.state === 'done') continue;
+    const key = `${item.step}|${item.state}|${taskText(item, labels, dictionary)}`;
+    const same = left.get(key);
+    if (!same) left.set(key, item);
+    else if (item.issues) left.set(key, { ...same, issues: [...(same.issues ?? []), ...item.issues] });
+  }
+  return [...left.values()];
+}
+
+export default function OpenTasks({ items, stepLabels, labels, dictionary, goTo }: ChecklistProps) {
   const t = dictionary.characterWizard.checklist;
-  const textOf = (item: WizardTask): string => {
-    switch (item.task.kind) {
-      case 'slot':
-        return labels.slotTitle(item.task.slot);
-      case 'issue':
-        return labels.issue(item.task.issue);
-      default:
-        return t.tasks[item.task.kind];
-    }
-  };
-  const steps = [...new Set(items.map((item) => item.step))];
-  return (
-    <div className="space-y-3">
-      {steps.map((step) => (
-        <section key={step} aria-label={stepLabels.get(step) ?? step}>
-          <h3 className="mb-1 text-2xs font-bold uppercase tracking-wider text-fg-muted">{stepLabels.get(step) ?? step}</h3>
-          <ul className="space-y-0.5">
-            {items
-              .filter((item) => item.step === step)
-              .map((item) => {
-                const text = textOf(item);
-                return (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      className="flex w-full items-start gap-2 rounded-md px-1.5 py-1 text-left text-xs text-fg-secondary hover:bg-surface-hover focus-visible:bg-surface-hover"
-                      onClick={() => {
-                        onOpen?.();
-                        openTask(item, goTo);
-                      }}
-                    >
-                      <Icon name={STATE_ICONS[item.state]} className={`mt-0.5 shrink-0 ${STATE_COLORS[item.state]}`} />
-                      <span className="min-w-0 flex-1">
-                        <span className={item.state === 'done' ? 'text-fg-muted' : 'text-fg'}>{text}</span>
-                        <span className="sr-only"> {t.states[item.state]}</span>
-                      </span>
-                      {item.state !== 'done' && <span className={`shrink-0 text-2xs ${STATE_COLORS[item.state]}`} aria-hidden="true">{t.states[item.state]}</span>}
-                    </button>
-                  </li>
-                );
-              })}
-          </ul>
-        </section>
+  const left = leftTasks(items, labels, dictionary);
+  const open = left.filter(({ state }) => state === 'open');
+  const hints = left.filter(({ state }) => state === 'warning');
+  const list = (rows: readonly WizardTask[]) => (
+    <ul className="realm-list-rule">
+      {rows.map((item) => (
+        <li key={item.id}>
+          <button type="button" className="realm-choice-fold" onClick={() => openTask(item, goTo)}>
+            <span className="min-w-0 flex-1 py-1.5 leading-tight hyphens-auto break-words">
+              {taskText(item, labels, dictionary)}
+              <span className="block text-2xs text-fg-secondary">{stepLabels.get(item.step) ?? item.step}</span>
+            </span>
+            <Icon name="chevron-right" className="shrink-0 text-fg-secondary" />
+          </button>
+        </li>
       ))}
-    </div>
+    </ul>
   );
-}
-
-/** Beside the card, in the wizard's side column */
-export function ChecklistPanel(props: ChecklistProps) {
-  const t = props.dictionary.characterWizard.checklist;
-  const open = props.items.filter((item) => item.state === 'open').length;
   return (
-    <div className="space-y-3">
-      <p className={`flex items-center gap-1.5 text-xs font-semibold ${open > 0 ? 'text-warning' : 'text-success'}`}>
-        <Icon name={open > 0 ? 'list-checks' : 'check-circle'} />
-        {open > 0 ? formatMessage(t.stillOpen, { count: open }) : t.allDone}
-      </p>
-      <ChecklistList {...props} />
-    </div>
-  );
-}
-
-/** Narrow screens: a button with the open count that opens the list in a drawer */
-export function ChecklistButton(props: ChecklistProps) {
-  const t = props.dictionary.characterWizard.checklist;
-  const [shown, setShown] = useState(false);
-  const open = props.items.filter((item) => item.state === 'open').length;
-  return (
-    <>
-      <Button variant={open > 0 ? 'secondary' : 'ghost'} size="sm" icon={open > 0 ? 'list-checks' : 'check-circle'} aria-expanded={shown} onClick={() => setShown(true)}>
-        {open > 0 ? formatMessage(t.stillOpen, { count: open }) : t.allDone}
-      </Button>
-      <DetailDrawer open={shown} title={t.title} onClose={() => setShown(false)} closeLabel={props.dictionary.ui.close}>
-        <ChecklistList {...props} onOpen={() => setShown(false)} />
-      </DetailDrawer>
-    </>
+    <section aria-label={t.title} className="space-y-1">
+      <h3 className="font-serif text-lg font-medium text-heading">{open.length > 0 ? t.title : t.allDone}</h3>
+      {open.length > 0 && list(open)}
+      {hints.length > 0 && (
+        <>
+          <h3 className="pt-3 font-serif text-lg font-medium text-heading">{dictionary.characterWizard.summaryStep.warningsTitle}</h3>
+          {list(hints)}
+        </>
+      )}
+    </section>
   );
 }

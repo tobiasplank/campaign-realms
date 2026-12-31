@@ -9,14 +9,18 @@ import { join, posix, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(import.meta.dirname, '../..');
-const AREAS = ['play', 'sheet', 'sheet-phone', 'spellbook.late', 'fight', 'fight.late', 'fight-field.late', 'lobby.late', 'bottom-search', 'chase.late', 'campaign', 'dashboard', 'session-clock.late', 'increase.late', 'writing', 'collab.late', 'releases', 'releases.late', 'factions', 'maps', 'maps.late', 'map-drawing.late', 'map-fog.late', 'banners', 'auth', 'legal', 'admin', 'world', 'world.late', 'world-tree.late', 'materials', 'table', 'table.late'] as const;
+const AREAS = ['play', 'sheet', 'sheet-phone', 'spellbook.late', 'inventory.late', 'fight', 'fight.late', 'fight-field.late', 'lobby.late', 'encounter-plan.late', 'bottom-search', 'chase.late', 'campaign', 'party', 'dashboard', 'start', 'parchment', 'session-clock.late', 'rest.late', 'increase.late', 'writing', 'collab.late', 'releases', 'releases.late', 'catalog', 'assistant', 'factions', 'maps', 'maps.late', 'map-drawing.late', 'map-fog.late', 'campaign-setup', 'welcome', 'auth', 'new-password', 'legal', 'admin', 'settings', 'settings-look', 'world', 'world.late', 'world-tree.late', 'campaign-head', 'wizard', 'conform', 'level-up', 'level-up.late', 'table', 'table.late', 'words', 'library', 'shops'] as const;
 
 /** Shown only by components that bring the styles, so that a page doesn't carry them for a part that loads later */
 const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | readonly (typeof AREAS)[number][]; by: readonly string[]; /** Parts that stand only inside those of `by` */ inside?: readonly string[] }>> = {
   'components/character/IncreaseQuestions.tsx': { area: 'increase.late', by: ['components/character/ProposalPanel.tsx', 'components/character/SheetFixes.tsx'] },
   'components/character/sheet/SpellCards.tsx': { area: 'spellbook.late', by: ['components/character/sheet/SpellbookTab.tsx'] },
   'components/character/sheet/SpellPreparePanel.tsx': { area: 'spellbook.late', by: ['components/character/sheet/SpellbookTab.tsx'] },
-  'components/releases/FullPicture.tsx': { area: 'releases', by: ['components/releases/NoteView.tsx', 'components/releases/WhatsNewDialog.tsx'] },
+  'components/releases/FullPicture.tsx': { area: 'releases', by: ['components/releases/WhatsNewDialog.tsx'], inside: ['components/releases/NoteView.tsx'] },
+  'components/feedback/reportParts.tsx': { area: 'releases', by: ['components/feedback/BugDialog.tsx', 'components/feedback/FeedbackDialog.tsx'] },
+  'components/releases/NotePicture.tsx': { area: 'releases', by: ['components/releases/NoteCard.tsx', 'components/releases/NoteViewer.tsx', 'components/releases/WhatsNewDialog.tsx'], inside: ['components/releases/NoteRow.tsx'] },
+  'components/releases/NoteRow.tsx': { area: 'releases', by: ['components/releases/WhatsNewDialog.tsx', 'pages/versions.astro'] },
+  'components/releases/NoteView.tsx': { area: 'releases', by: ['components/admin/AdminReleaseNotes.tsx', 'components/releases/NoteViewer.tsx', 'components/releases/WhatsNewDialog.tsx'] },
   'components/encounters/EndPicture.tsx': { area: 'fight.late', by: ['components/encounters/EncounterSummary.tsx', 'components/encounters/PursuitCaught.tsx'] },
   // The action panel stands inside the running fight, which loads the styles of its choice
   'components/base/BottomSearch.tsx': { area: 'bottom-search', by: [], inside: ['components/campaign/cockpit/AskRollDialog.tsx', 'components/encounters/ActionField.tsx'] },
@@ -29,42 +33,91 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
     by: [],
     inside: ['EncounterAttacks', 'FightReading', 'GrabPart', 'PursuitAttack', 'PursuitHurdle', 'PursuitTurn'].map((name) => `components/encounters/${name}.tsx`),
   },
-  'components/maps/MapView.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx', 'components/maps/fog/FogPage.tsx'] },
+  // The steps of planning stand inside the wizard, which brings their styles
+  'components/encounters/LootStep.tsx': { area: 'encounter-plan.late', by: ['components/encounters/EncounterWizard.tsx'] },
+  'components/encounters/SlidesEditor.tsx': { area: 'encounter-plan.late', by: ['components/encounters/EncounterWizard.tsx'] },
+  'components/encounters/ParticipantBoard.tsx': { area: 'encounter-plan.late', by: ['components/encounters/EncounterWizard.tsx'] },
+  'components/encounters/FactionBoard.tsx': { area: 'encounter-plan.late', by: [], inside: ['components/encounters/ParticipantBoard.tsx'] },
+  'components/encounters/ParticipantGroup.tsx': { area: 'encounter-plan.late', by: [], inside: ['components/encounters/FactionBoard.tsx', 'components/encounters/ParticipantBoard.tsx'] },
+  'components/encounters/ParticipantTile.tsx': { area: 'encounter-plan.late', by: [], inside: ['components/encounters/ParticipantBoard.tsx'] },
+  'components/maps/MapPage.tsx': {
+    area: 'maps.late',
+    by: ['components/maps/OpenMapPage.tsx', 'components/maps/draw/DrawPage.tsx', 'components/maps/fog/FogPage.tsx'],
+    inside: ['GridPanel', 'PlaceWindow', 'PlacesPanel', 'ThisMapPanel', 'figures/FigurePanel', 'figures/FigureWindow'].map((name) => `components/maps/${name}.tsx`),
+  },
+  'components/maps/MapView.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx', 'components/maps/fog/FogPage.tsx'], inside: ['components/maps/PlacesPanel.tsx'] },
   'components/maps/PlaceWindow.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/GridFrame.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/GridPanel.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/MeasureBar.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'], inside: ['components/maps/figures/FigureLayer.tsx'] },
   'components/maps/figures/FigureChosen.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/figures/FigurePanel.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'], inside: ['components/maps/figures/useFigures.ts', 'components/maps/figures/useLineup.ts'] },
+  'components/maps/figures/FiguresNote.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/figures/FigureWindow.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/figures/FightBar.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
+  'components/maps/fog/FogDialog.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx', 'components/maps/fog/FogPage.tsx'] },
   'components/maps/figures/FigureLayer.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx', 'components/maps/fog/FogPage.tsx'], inside: ['components/maps/figures/FightBar.tsx', 'components/maps/figures/FigurePanel.tsx', 'components/maps/figures/FigureWindow.tsx', 'components/maps/figures/useFigures.ts'] },
   'components/maps/figures/FigureFace.tsx': { area: 'maps.late', by: ['components/maps/figures/PutOnMapDialog.tsx'], inside: ['components/maps/figures/FightBar.tsx', 'components/maps/figures/FigureLayer.tsx', 'components/maps/figures/FigurePanel.tsx', 'components/maps/figures/FigureWindow.tsx'] },
   'components/presentation/ParchmentPicture.tsx': {
     area: 'table',
-    by: ['components/presentation/PictureForm.tsx', 'components/presentation/PictureCard.tsx', 'components/presentation/AlbumStack.tsx', 'components/presentation/PictureList.tsx', 'components/presentation/StageView.tsx', 'components/presentation/TodayDialog.tsx'],
+    by: ['components/presentation/PictureForm.tsx', 'components/presentation/PictureCard.tsx', 'components/presentation/AlbumStack.tsx', 'components/presentation/PictureList.tsx', 'components/presentation/ShownToday.tsx', 'components/presentation/StageView.tsx', 'components/presentation/TodayDialog.tsx'],
   },
   // Parts of the running pursuit, which loads its styles with itself
   'components/encounters/PursuitTrack.tsx': { area: 'chase.late', by: ['components/encounters/PursuitView.tsx'], inside: ['components/encounters/PursuitTurn.tsx'] },
   'components/encounters/PursuitTurn.tsx': { area: 'chase.late', by: ['components/encounters/PursuitView.tsx'] },
   'components/encounters/PursuitAttack.tsx': { area: 'chase.late', by: [], inside: ['components/encounters/PursuitTurn.tsx'] },
   'components/encounters/PursuitComplication.tsx': { area: 'chase.late', by: [], inside: ['components/encounters/PursuitClosing.tsx'] },
+  'components/encounters/PursuitCaught.tsx': { area: 'chase.late', by: ['components/encounters/PursuitView.tsx'] },
+  'components/encounters/PursuitClosing.tsx': { area: 'chase.late', by: ['components/encounters/PursuitView.tsx'] },
+  'components/encounters/PursuitDecided.tsx': { area: 'chase.late', by: ['components/encounters/PursuitView.tsx'] },
+  'components/encounters/PursuitIdea.tsx': { area: 'chase.late', by: ['components/encounters/PursuitView.tsx'] },
+  'components/encounters/PursuitPassing.tsx': { area: 'chase.late', by: ['components/encounters/PursuitView.tsx'] },
+  'components/encounters/PursuitHurdle.tsx': { area: 'chase.late', by: [], inside: ['components/encounters/PursuitTurn.tsx'] },
   'components/maps/MapZoom.tsx': { area: 'maps.late', by: [], inside: ['components/maps/MapView.tsx', 'components/maps/draw/DrawCanvas.tsx'] },
   'components/maps/draw/DrawCanvas.tsx': { area: ['maps.late', 'map-drawing.late'], by: ['components/maps/draw/DrawPage.tsx'] },
   'components/maps/draw/Swatches.tsx': { area: 'map-drawing.late', by: ['components/maps/draw/DrawingDialog.tsx'], inside: ['components/maps/draw/DrawPanel.tsx'] },
+  'components/maps/draw/FinishPage.tsx': { area: ['maps.late', 'map-drawing.late'], by: ['components/maps/draw/DrawPage.tsx'] },
+  'components/maps/draw/Switches.tsx': { area: 'map-drawing.late', by: [], inside: ['DrawPanel', 'ObjectFields', 'PlaceFields'].map((name) => `components/maps/draw/${name}.tsx`) },
   'components/maps/draw/ObjectFields.tsx': { area: 'map-drawing.late', by: [], inside: ['components/maps/draw/DrawPanel.tsx'] },
   'components/campaign/workspace/SessionProgress.tsx': { area: 'session-clock.late', by: ['components/campaign/workspace/SessionClock.tsx'] },
+  // The sheet of a commoner loads with its styles; every page names a mention, whose window may show one
+  'components/character/CharacterSheetView.tsx': {
+    area: 'sheet',
+    by: ['character/PremadeGallery', 'character/sheet/AbilitiesTab', 'character/wizard/CharacterWizard', 'character/wizard/SoFar', 'content/CommonerSheet', 'content/wizard/CommonerSheet'].map((name) => `components/${name}.tsx`),
+  },
+  // Parts of the spells tab, which loads its styles with itself
+  'components/character/sheet/SpellCasting.tsx': { area: 'spellbook.late', by: ['components/character/sheet/SpellbookTab.tsx'] },
+  'components/character/sheet/SpellFilterBar.tsx': { area: 'spellbook.late', by: ['components/character/sheet/SpellbookTab.tsx'], inside: ['components/character/sheet/SpellPreparePanel.tsx'] },
+  'components/character/sheet/ConsumablesDialog.tsx': { area: 'inventory.late', by: ['components/character/sheet/InventoryTab.tsx'] },
+  'components/character/sheet/ItemCards.tsx': { area: 'inventory.late', by: ['components/character/sheet/InventoryTab.tsx'], inside: ['components/character/sheet/ItemWindow.tsx', 'components/character/sheet/PaperDoll.tsx'] },
+  'components/character/sheet/ItemWindow.tsx': { area: 'inventory.late', by: ['components/character/sheet/InventoryTab.tsx'] },
+  'components/character/sheet/NeedsBars.tsx': { area: 'inventory.late', by: ['components/character/sheet/InventoryTab.tsx'], inside: ['components/character/sheet/ItemWindow.tsx'] },
+  'components/character/sheet/PackWindow.tsx': { area: 'inventory.late', by: [], inside: ['components/character/sheet/PacksPanel.tsx'] },
+  'components/character/sheet/PacksPanel.tsx': { area: 'inventory.late', by: ['components/character/sheet/InventoryTab.tsx'], inside: ['components/character/sheet/PackWindow.tsx'] },
+  'components/character/sheet/PaperDoll.tsx': { area: 'inventory.late', by: ['components/character/sheet/InventoryTab.tsx'], inside: ['components/character/sheet/PacksPanel.tsx', 'components/character/sheet/SlotDialog.tsx', 'components/character/sheet/ConsumablesDialog.tsx'] },
+  'components/character/sheet/SlotDialog.tsx': { area: 'inventory.late', by: [], inside: ['components/character/sheet/PaperDoll.tsx'] },
+  'components/character/sheet/WaitingRequests.tsx': { area: 'inventory.late', by: ['components/character/sheet/InventoryTab.tsx'] },
+  // The rest of the group stands in one window, which loads its styles with itself
+  'components/rests/RestPreparing.tsx': { area: 'rest.late', by: ['components/rests/RestWindow.tsx'] },
+  'components/rests/RestPassing.tsx': { area: 'rest.late', by: ['components/rests/RestWindow.tsx'] },
+  'components/rests/RestRecovery.tsx': { area: 'rest.late', by: ['components/rests/RestWindow.tsx'] },
+  'components/rests/RestRoster.tsx': { area: 'rest.late', by: ['components/rests/RestWindow.tsx'] },
+  'components/rests/TimeQuestion.tsx': { area: 'rest.late', by: ['components/rests/GameTime.tsx', 'components/rests/RestWindow.tsx'], inside: ['components/rests/RestPreparing.tsx'] },
+  'components/rests/DayBar.tsx': { area: 'rest.late', by: ['components/rests/GameTime.tsx'], inside: ['components/rests/RestPreparing.tsx'] },
+  'components/rests/RestList.tsx': { area: 'rest.late', by: [], inside: ['components/rests/RestPreparing.tsx', 'components/rests/RestRoster.tsx'] },
+  'components/rests/RestSetting.tsx': { area: 'rest.late', by: [], inside: ['components/rests/RestPreparing.tsx'] },
+  'components/rests/HitPointRise.tsx': { area: 'rest.late', by: [], inside: ['components/rests/RestPassing.tsx', 'components/rests/RestRecovery.tsx'] },
   'components/world/WorldBranch.tsx': { area: 'world-tree.late', by: ['components/world/WorldTree.tsx'] },
   // The character sheet shows documents that load later
   'components/codex/Veil.tsx': {
     area: 'writing',
-    by: ['components/codex/GalleryEditor.tsx', 'components/codex/WikiDocView.tsx', 'components/codex/WikiGallery.tsx'],
-    inside: ['components/mentions/mentions.tsx', 'components/quests/VeiledQuest.tsx'],
+    by: ['components/codex/WikiDocView.tsx', 'components/codex/WikiGallery.tsx'],
+    inside: ['components/mentions/mentions.tsx'],
   },
   'components/mentions/mentions.tsx': {
     area: 'writing',
     by: ['components/campaign/cockpit/CockpitNotes.tsx', 'components/documents/DocumentsApp.tsx', 'components/documents/PaperTray.tsx', 'components/journal/JournalApp.tsx', 'components/mentions/MentionField.tsx', 'components/mentions/MentionTextEditor.tsx', 'components/quests/QuestsApp.tsx', 'components/shops/ShopPaperReader.tsx'],
-    inside: ['components/documents/DocumentPaper.tsx', 'components/documents/DocumentPassages.tsx', 'components/quests/QuestDetails.tsx'],
+    inside: ['components/documents/DocumentPaper.tsx', 'components/documents/DocumentPassages.tsx', 'components/documents/HardWriting.tsx', 'components/journal/JournalComments.tsx', 'components/quests/QuestDetails.tsx', 'components/quests/QuestPage.tsx'],
   },
 };
 
@@ -101,7 +154,8 @@ function named(source: string): (candidate: string) => boolean {
 }
 
 describe('styles by area', () => {
-  const everywhere = classesOf('global');
+  // paint.css comes with global.css
+  const everywhere = new Set([...classesOf('global'), ...classesOf('paint')]);
   const sources = components.map((path) => ({ path, source: readFileSync(join(SRC, path), 'utf8') }));
   const byPath = new Map(sources.map(({ path, source }) => [path, source]));
 

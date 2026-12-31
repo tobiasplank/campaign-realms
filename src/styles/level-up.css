@@ -1,0 +1,475 @@
+/* ==========================================================================
+   Gaining a level (src/components/character/levelUp/; redesign, step 17): the
+   steps of the wizard, the coin with the level and the roll of the Hit Die.
+   What moves stands under `data-play` (usePlay.ts): without it everything
+   stands at its end, so keyframes only name where they begin.
+   ========================================================================== */
+@property --realm-count {
+  syntax: "<integer>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.realm-level-step > :is(section, .realm-level-count) ~ section {
+  margin-top: 2rem;
+}
+
+/* A portrait that is not there yet shows its symbol in the middle */
+.realm-level-face.realm-art {
+  display: flex;
+}
+
+/* Wider than the square a portrait is cut to: what has to go goes at the
+   bottom, whatever place the cut itself names, so no head loses its top */
+.realm-level-face.realm-level-face--beside.realm-art {
+  aspect-ratio: 5 / 4;
+}
+
+.realm-level-face--beside img {
+  object-position: 50% 14% !important;
+}
+
+.realm-level-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+}
+
+.realm-level-subhead {
+  color: var(--realm-ink);
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+/* --- Values before and after, and what is new -------------------------------- */
+.realm-level-values,
+.realm-level-gains {
+  padding-inline: 1rem;
+}
+
+.realm-level-values > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding-block: 0.375rem;
+}
+
+.realm-level-values dt {
+  flex: 1 1 35%;
+  min-width: 0;
+  color: var(--realm-ink);
+  font-size: var(--text-sm);
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+.realm-level-values dd {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  color: var(--realm-ink-soft);
+  font-size: var(--text-sm);
+  font-variant-numeric: lining-nums tabular-nums;
+  text-align: right;
+}
+
+.realm-level-values dd > svg {
+  flex-shrink: 0;
+}
+
+.realm-level-values b {
+  min-width: 2.25rem;
+  color: var(--realm-lamp);
+  font-family: var(--realm-font-numeric);
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+:is(.realm-level-values, .realm-level-done__values) > [data-long] {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+:is(.realm-level-values, .realm-level-done__values) > [data-long] > dt {
+  flex: 1 0 auto;
+}
+
+:is(.realm-level-values, .realm-level-done__values) > [data-long] > dd {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+:is(.realm-level-values, .realm-level-done__values) > [data-long] b {
+  font-size: 1.0625rem;
+}
+
+.realm-level-gains__row {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  width: 100%;
+  min-height: 3.125rem;
+  padding-block: 0.375rem;
+  color: var(--realm-ink);
+  text-align: left;
+}
+
+button.realm-level-gains__row {
+  cursor: pointer;
+}
+
+button.realm-level-gains__row:hover {
+  color: var(--realm-action-hover);
+}
+
+button.realm-level-gains__row:focus-visible {
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: 2px;
+}
+
+.realm-level-gains__row .realm-art,
+.realm-level-done__gains .realm-art {
+  flex-shrink: 0;
+  width: 3.25rem;
+  aspect-ratio: 1;
+  mask: var(--realm-picture-edge);
+}
+
+.realm-level-gains__word {
+  font-size: var(--text-sm);
+}
+
+.realm-level-gains__name {
+  display: block;
+  font-family: var(--font-serif);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+.realm-level-gains__kind {
+  display: block;
+  color: var(--realm-ink-soft);
+  font-size: var(--text-xs);
+}
+
+/* --- A number that counts up; read out is only its end ------------------------ */
+.realm-count {
+  --realm-count: var(--to);
+
+  counter-reset: realm-count var(--realm-count);
+  font-style: normal;
+}
+
+.realm-count::before {
+  content: counter(realm-count);
+}
+
+@keyframes realm-count {
+  from { --realm-count: var(--from); }
+}
+
+/* --- Glow and splashes of paint ----------------------------------------------- */
+.realm-splashes {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.realm-splashes > * {
+  position: absolute;
+  opacity: 0;
+}
+
+.realm-splashes__glow {
+  inset: calc(var(--splash-glow, 26rem) / -2);
+  width: var(--splash-glow, 26rem);
+  height: var(--splash-glow, 26rem);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--realm-lamp) 62%, transparent), color-mix(in srgb, var(--realm-lamp) 20%, transparent) 45%, transparent);
+}
+
+.realm-splashes > i {
+  width: 0.75rem;
+  height: 0.5625rem;
+  margin: -0.3rem;
+  background: var(--realm-lamp);
+  clip-path: polygon(8% 30%, 40% 0, 92% 18%, 100% 62%, 58% 100%, 14% 82%);
+}
+
+[data-play="on"] .realm-splashes__glow {
+  animation: realm-splash-glow 1500ms ease-out var(--splash-at) both;
+}
+
+[data-play="on"] .realm-splashes > i {
+  animation: realm-splash 1500ms cubic-bezier(0.1, 0.7, 0.4, 1) calc(var(--splash-at) + 40ms + var(--late)) both;
+}
+
+@keyframes realm-splash-glow {
+  0% { opacity: 0; transform: scale(0.4); }
+  35% { opacity: 0.9; transform: none; }
+  100% { opacity: 0; transform: scale(1.1); }
+}
+
+@keyframes realm-splash {
+  0% { opacity: 0; transform: translate(calc(var(--x) * var(--splash-far) * 0.2), calc(var(--y) * var(--splash-far) * 0.2)) scale(var(--size)); }
+  12% { opacity: 1; }
+  50% { opacity: 1; transform: translate(calc(var(--x) * var(--splash-far)), calc(var(--y) * var(--splash-far))) rotate(calc(var(--turn) * 0.7)) scale(var(--size)); }
+  100% { opacity: 0; transform: translate(calc(var(--x) * var(--splash-far) * 1.12), calc(var(--y) * var(--splash-far) + 70px)) rotate(var(--turn)) scale(calc(var(--size) * 0.6)); }
+}
+
+/* --- The Hit Die --------------------------------------------------------------- */
+.realm-level-result {
+  --splash-at: 1220ms;
+  --splash-far: 130px;
+  --splash-glow: 18rem;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.realm-level-die {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 6.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.realm-level-die > b,
+.realm-level-die__flight > i {
+  color: var(--realm-lamp);
+  font-family: var(--realm-font-numeric);
+  font-size: 5.5rem;
+  font-style: normal;
+  font-variant-numeric: lining-nums;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.realm-level-die__flight > i {
+  position: absolute;
+  color: var(--realm-button-ink);
+  font-size: 2.75rem;
+  opacity: 0;
+}
+
+/* Only while it rolls: then its paint bursts and the number stays */
+.realm-level-die__flight {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  display: grid;
+  place-items: center;
+  width: 7.5rem;
+  height: 7.5rem;
+  margin: -3.75rem;
+  opacity: 0;
+}
+
+.realm-level-die__body {
+  position: absolute;
+  inset: 0;
+  background: var(--realm-oil), color-mix(in srgb, var(--realm-button) 80%, #000);
+  background-blend-mode: soft-light;
+  clip-path: polygon(50% 3%, 94% 42%, 94% 58%, 50% 97%, 6% 58%, 6% 42%);
+}
+
+.realm-level-die__body::before,
+.realm-level-die__body::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.realm-level-die__body::before {
+  background: color-mix(in srgb, var(--realm-button), #fff 14%);
+  clip-path: polygon(50% 3%, 76% 57%, 50% 73%, 24% 57%);
+}
+
+.realm-level-die__body::after {
+  background: rgb(0 0 0 / 0.25);
+  clip-path: polygon(94% 42%, 94% 58%, 50% 97%, 50% 73%, 76% 57%);
+}
+
+/* Each die its own shape: a side to read, lighter, and those in the shade. Without a rule it has ten sides */
+.realm-level-die[data-sides="6"] .realm-level-die__body {
+  clip-path: polygon(8% 26%, 27% 8%, 92% 8%, 92% 73%, 73% 92%, 8% 92%);
+}
+
+.realm-level-die[data-sides="6"] .realm-level-die__body::before {
+  clip-path: polygon(8% 26%, 73% 26%, 73% 92%, 8% 92%);
+}
+
+.realm-level-die[data-sides="6"] .realm-level-die__body::after {
+  clip-path: polygon(73% 26%, 92% 8%, 92% 73%, 73% 92%);
+}
+
+/* The side to read of a cube lies left of the middle and lower */
+.realm-level-die[data-sides="6"] .realm-level-die__flight > i {
+  translate: -0.7rem 0.65rem;
+}
+
+.realm-level-die[data-sides="8"] .realm-level-die__body {
+  clip-path: polygon(50% 2%, 93% 27%, 93% 74%, 50% 98%, 7% 74%, 7% 27%);
+}
+
+.realm-level-die[data-sides="8"] .realm-level-die__body::before {
+  clip-path: polygon(50% 2%, 93% 74%, 7% 74%);
+}
+
+.realm-level-die[data-sides="8"] .realm-level-die__body::after {
+  clip-path: polygon(50% 2%, 93% 27%, 93% 74%, 50% 98%, 7% 74%, 93% 74%);
+}
+
+.realm-level-die[data-sides="12"] .realm-level-die__body {
+  clip-path: polygon(50% 2%, 78.2% 11.2%, 95.7% 35.2%, 95.7% 64.8%, 78.2% 88.8%, 50% 98%, 21.8% 88.8%, 4.3% 64.8%, 4.3% 35.2%, 21.8% 11.2%);
+}
+
+.realm-level-die[data-sides="12"] .realm-level-die__body::before {
+  clip-path: polygon(50% 18%, 80.4% 40.1%, 68.8% 75.9%, 31.2% 75.9%, 19.6% 40.1%);
+}
+
+.realm-level-die[data-sides="12"] .realm-level-die__body::after {
+  clip-path: polygon(80.4% 40.1%, 95.7% 35.2%, 95.7% 64.8%, 78.2% 88.8%, 50% 98%, 21.8% 88.8%, 31.2% 75.9%, 68.8% 75.9%);
+}
+
+[data-play="on"] .realm-level-die__flight {
+  animation: realm-die-tumble 1250ms linear;
+}
+
+[data-play="on"] .realm-level-die__flight > i {
+  animation: realm-die-side 156ms steps(1) calc(var(--at) * 156ms);
+}
+
+[data-play="on"] .realm-level-die > b {
+  animation: realm-pop 360ms cubic-bezier(0.2, 0.75, 0.25, 1) 1230ms backwards;
+}
+
+@keyframes realm-die-tumble {
+  0% { opacity: 1; transform: none; }
+  28% { transform: translate(-46px, -40px) rotate(260deg) scale(0.86); }
+  55% { transform: translate(34px, 6px) rotate(520deg) scale(1.02); }
+  72% { transform: translate(16px, -18px) rotate(640deg) scale(0.96); }
+  92% { opacity: 1; transform: rotate(720deg); }
+  100% { opacity: 0; transform: rotate(720deg) scale(1.25); }
+}
+
+@keyframes realm-die-side {
+  0%, 100% { opacity: 1; }
+}
+
+@keyframes realm-pop {
+  from { opacity: 0; transform: scale(1.8); }
+}
+
+@keyframes realm-rise-in {
+  from { opacity: 0; transform: translateY(14px); }
+}
+
+.realm-level-result__sum {
+  color: var(--realm-ink);
+  font-size: var(--text-sm);
+}
+
+.realm-level-result__sum > * {
+  display: inline-block;
+}
+
+[data-play="on"] .realm-level-result__sum > * {
+  animation: realm-rise-in 360ms cubic-bezier(0.2, 0.75, 0.25, 1) 1350ms backwards;
+}
+
+[data-play="on"] .realm-level-result__sum > :nth-child(2) {
+  animation-delay: 1750ms;
+}
+
+[data-play="on"] .realm-level-result__sum > :nth-child(3) {
+  animation-delay: 2050ms;
+}
+
+.realm-level-result__bar {
+  width: 100%;
+  max-width: 27.5rem;
+  margin-top: 1rem;
+  text-align: left;
+}
+
+/* The light red grows out of the red before the red follows (HitPointBar.tsx) */
+[data-play="on"] .realm-hp-bar__layer--gain {
+  animation: realm-level-gain 900ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes realm-level-gain {
+  from { width: calc(var(--hp) + 30px); }
+}
+
+.realm-count[data-counting] {
+  animation: realm-count 900ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.realm-level-result__max {
+  max-width: 24rem;
+  margin-top: 0.75rem;
+  color: var(--realm-ink-soft);
+  font-size: var(--text-sm);
+}
+
+/* --- The coin ------------------------------------------------------------------- */
+.realm-coin {
+  position: relative;
+  flex-shrink: 0;
+  width: var(--coin, 6.5rem);
+  height: var(--coin, 6.5rem);
+  perspective: 600px;
+}
+
+.realm-coin__side {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--realm-oil), linear-gradient(145deg, color-mix(in srgb, var(--realm-lamp), #fff 12%), var(--realm-lamp) 45%, color-mix(in srgb, var(--realm-lamp), #000 18%));
+  background-blend-mode: soft-light;
+  clip-path: polygon(97.2% 50.0%, 98.5% 52.3%, 99.4% 54.7%, 99.5% 57.1%, 98.7% 59.4%, 97.2% 61.5%, 95.3% 63.3%, 95.9% 65.9%, 96.1% 68.4%, 95.5% 70.8%, 94.1% 72.7%, 92.1% 74.3%, 89.7% 75.5%, 89.6% 78.2%, 89.0% 80.7%, 87.8% 82.7%, 85.9% 84.2%, 83.5% 85.2%, 80.9% 85.7%, 80.0% 88.2%, 78.8% 90.4%, 77.0% 92.1%, 74.8% 93.0%, 72.3% 93.2%, 69.6% 92.9%, 68.1% 95.1%, 66.2% 96.9%, 64.1% 98.0%, 61.7% 98.2%, 59.2% 97.7%, 56.7% 96.7%, 54.6% 98.4%, 52.4% 99.6%, 50.0% 100.0%, 47.6% 99.6%, 45.4% 98.4%, 43.3% 96.7%, 40.8% 97.7%, 38.3% 98.2%, 35.9% 98.0%, 33.8% 96.9%, 31.9% 95.1%, 30.4% 92.9%, 27.7% 93.2%, 25.2% 93.0%, 23.0% 92.1%, 21.2% 90.4%, 20.0% 88.2%, 19.1% 85.7%, 16.5% 85.2%, 14.1% 84.2%, 12.2% 82.7%, 11.0% 80.7%, 10.4% 78.2%, 10.3% 75.5%, 7.9% 74.3%, 5.9% 72.7%, 4.5% 70.8%, 3.9% 68.4%, 4.1% 65.9%, 4.7% 63.3%, 2.8% 61.5%, 1.3% 59.4%, 0.5% 57.1%, 0.6% 54.7%, 1.5% 52.3%, 2.8% 50.0%, 1.5% 47.7%, 0.6% 45.3%, 0.5% 42.9%, 1.3% 40.6%, 2.8% 38.5%, 4.7% 36.7%, 4.1% 34.1%, 3.9% 31.6%, 4.5% 29.2%, 5.9% 27.3%, 7.9% 25.7%, 10.3% 24.5%, 10.4% 21.8%, 11.0% 19.3%, 12.2% 17.3%, 14.1% 15.8%, 16.5% 14.8%, 19.1% 14.3%, 20.0% 11.8%, 21.2% 9.6%, 23.0% 7.9%, 25.2% 7.0%, 27.7% 6.8%, 30.4% 7.1%, 31.9% 4.9%, 33.8% 3.1%, 35.9% 2.0%, 38.3% 1.8%, 40.8% 2.3%, 43.3% 3.3%, 45.4% 1.6%, 47.6% 0.4%, 50.0% 0.0%, 52.4% 0.4%, 54.6% 1.6%, 56.7% 3.3%, 59.2% 2.3%, 61.7% 1.8%, 64.1% 2.0%, 66.2% 3.1%, 68.1% 4.9%, 69.6% 7.1%, 72.3% 6.8%, 74.8% 7.0%, 77.0% 7.9%, 78.8% 9.6%, 80.0% 11.8%, 80.9% 14.3%, 83.5% 14.8%, 85.9% 15.8%, 87.8% 17.3%, 89.0% 19.3%, 89.6% 21.8%, 89.7% 24.5%, 92.1% 25.7%, 94.1% 27.3%, 95.5% 29.2%, 96.1% 31.6%, 95.9% 34.1%, 95.3% 36.7%, 97.2% 38.5%, 98.7% 40.6%, 99.5% 42.9%, 99.4% 45.3%, 98.5% 47.7%);
+  backface-visibility: hidden;
+}
+
+.realm-coin__side > span {
+  color: var(--realm-ground);
+  font-family: var(--realm-font-numeric);
+  font-size: calc(var(--coin, 6.5rem) * 0.62);
+  font-variant-numeric: lining-nums;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.realm-coin__side[data-old] {
+  transform: rotateY(180deg);
+}
+
+[data-play="on"] .realm-coin__side {
+  animation: realm-coin-turn 620ms cubic-bezier(0.5, 0, 0.2, 1) var(--coin-turns) backwards;
+}
+
+[data-play="on"] .realm-coin__side[data-old] {
+  animation-name: realm-coin-old;
+}
+
+@keyframes realm-coin-turn {
+  from { transform: rotateY(-180deg); }
+}
+
+@keyframes realm-coin-old {
+  from { transform: rotateY(0); }
+}

@@ -24,10 +24,10 @@ describe('backPathFromReferrer', () => {
 
 describe('pageNameFromTitle', () => {
   it('takes the part before the first separator', () => {
-    expect(pageNameFromTitle('Dashboard | CampaignRealms')).toBe('Dashboard');
+    expect(pageNameFromTitle('Dashboard | Campaign Realms')).toBe('Dashboard');
     expect(pageNameFromTitle('Moonfall | Board')).toBe('Moonfall');
     expect(pageNameFromTitle('Sign in')).toBe('Sign in');
-    expect(pageNameFromTitle('  | CampaignRealms')).toBeNull();
+    expect(pageNameFromTitle('  | Campaign Realms')).toBeNull();
   });
 });
 

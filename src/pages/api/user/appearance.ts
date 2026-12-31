@@ -8,6 +8,7 @@ import { createSupabaseServerClient } from '../../../lib/supabase';
 import {
   APPEARANCE_COOKIE_MAX_AGE,
   APPEARANCE_FIELDS,
+  PAST_APPEARANCE_KEYS,
   normalizeAppearance,
   resolveAppearance,
   type AppearanceKey,
@@ -17,6 +18,8 @@ import { readJsonObject } from '../../../lib/http';
 import { readUserPreferences } from '../../../lib/preferences';
 
 const APPEARANCE_KEYS = Object.keys(APPEARANCE_FIELDS) as AppearanceKey[];
+/** Pages opened before a setting went away still send it; it is dropped */
+const ACCEPTED_KEYS = [...APPEARANCE_KEYS, ...PAST_APPEARANCE_KEYS];
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
@@ -38,7 +41,7 @@ export const POST: APIRoute = async (context) => {
   } = await supabase.auth.getUser();
 
   try {
-    const body = await readJsonObject(context.request, APPEARANCE_KEYS);
+    const body = await readJsonObject(context.request, ACCEPTED_KEYS);
     if (!body.ok) {
       return new Response(
         JSON.stringify({ success: false, error: context.locals.t('api.invalidRequest') }),

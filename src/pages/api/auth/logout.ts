@@ -6,8 +6,12 @@
  * and a ban do.
  */
 import type { APIRoute } from 'astro';
+import { noteEvent } from '../../../lib/auth/accountEvents';
 import { dropSessionCookies } from '../../../lib/supabase';
 import { errorCode } from '../../../lib/api/errors';
+import { leaveAttempt } from '../../../lib/auth/signInAttempt';
+import { forgetStay } from '../../../lib/auth/staySignedIn';
+import { forgetTrust } from '../../../lib/auth/trustedDevices';
 import { ACCOUNT_HEADER } from '../../../lib/auth/accountGuard';
 import { readTextFields } from '../../../lib/http';
 import { closeStreamsOf, closeStreamsWith } from '../../../lib/realtime/openStreams';
@@ -38,6 +42,10 @@ export const POST: APIRoute = async (context) => {
     }
     // Without an answer the library may keep the session; this browser is signed out all the same
     dropSessionCookies(context);
+    forgetStay(context);
+    await leaveAttempt(context);
+    if (everywhere && locals.user) await forgetTrust(locals.user.id);
+    if (everywhere && locals.user) await noteEvent(context, locals.user.id, 'signedOutEverywhere');
     // After it, so the ones that come back are asked for a sign-in that still counts ([SEC-15])
     if (locals.user) closeStreamsOf(locals.user.id);
     // Nobody can say whose sign-in it was: the other tabs of this browser hear nothing more

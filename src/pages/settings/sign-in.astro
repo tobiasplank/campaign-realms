@@ -1,0 +1,90 @@
+---
+/** How one signs in and where: password, code, providers and devices */
+import SettingsLayout from '../../layouts/SettingsLayout.astro';
+import CodeWays from '../../components/settings/CodeWays';
+import DeviceList from '../../components/settings/DeviceList';
+import Icon from '../../components/base/Icon.astro';
+import { getTranslations } from '../../i18n';
+import { errorCode } from '../../lib/api/errors';
+import { readDevices } from '../../lib/auth/accountDevices';
+import { sessionIdOf } from '../../lib/auth/confirmedSessions';
+import { countryWords, deviceWords } from '../../lib/auth/deviceWords';
+import { enabledSsoProviders, PROVIDER_ICONS } from '../../lib/auth/providers';
+import { getSystemSettings } from '../../lib/settings';
+import { createSupabaseServiceClient } from '../../lib/supabase';
+import '../../styles/settings.css';
+const { t, locale, user, supabase } = Astro.locals;
+if (!user) return Astro.redirect('/login?redirect=/settings/sign-in');
+
+const service = createSupabaseServiceClient();
+const [{ data: account }, { data: signedIn }, { mfa_enforced_globally: appOnly }, providers, stored] = await Promise.all([
+  supabase.auth.getUser(),
+  supabase.auth.getSession(),
+  getSystemSettings(),
+  enabledSsoProviders(),
+  service?.from('user_recovery_codes').select('is_used').eq('user_id', user.id),
+]);
+if (stored?.error) console.error('[settings] Counting the recovery codes failed:', errorCode(stored.error));
+const codes = stored?.data ? { left: stored.data.filter(({ is_used: used }) => !used).length, all: stored.data.length } : null;
+const factor = account.user?.factors?.find(({ status, factor_type: type }) => status === 'verified' && type === 'totp');
+const connected = new Set(account.user?.identities?.map(({ provider }) => provider));
+
+const texts = getTranslations(locale);
+const devices = (await readDevices(user.id, sessionIdOf(signedIn.session?.access_token)))?.map((device) => ({
+  id: device.id,
+  current: device.current,
+  name: deviceWords(device, texts.settings.devices),
+  country: countryWords(device.country, locale),
+  usedAt: device.usedAt,
+}));
+const now = new Date().toISOString();
+const { oauthGoogle: google, oauthDiscord: discord, oauthGithub: github } = texts.auth.login;
+const providerNames = { google, discord, github };
+---
+
+<SettingsLayout area="signIn">
+  <section class="realm-settings__part">
+    <h3>{t('settings.signIn.password')}</h3>
+    <ul class="realm-surface realm-settings-rows">
+      <li>
+        <span class="realm-settings-rows__words">{t('settings.signIn.passwordRow')}<span class="realm-settings-rows__detail">{t('settings.signIn.passwordHint')}</span></span>
+        <a href="/settings/password" class="realm-btn realm-btn--ghost realm-btn--sm -mr-2.5" aria-label={t('settings.password.title')}>{t('settings.signIn.change')}</a>
+      </li>
+    </ul>
+  </section>
+  <section class="realm-settings__part">
+    <h3>{t('settings.signIn.code')}</h3>
+    <CodeWays
+      client:load
+      lang={locale}
+      userId={user.id}
+      email={user.email ?? ''}
+      appSince={factor ? factor.created_at : null}
+      codes={codes}
+      mailOff={appOnly ? texts.auth.codeChoice.mailOff : undefined}
+      asking={Astro.url.searchParams.get('next') === 'mail'}
+      now={now}
+    />
+  </section>
+  <Fragment slot="side">
+    {providers.length > 0 && (
+      <section class="realm-settings__part">
+        <h3>{t('settings.signIn.providers')}</h3>
+        <ul class="realm-surface realm-list-rule realm-settings-rows">
+          {providers.map((provider) => (
+            <li>
+              <Icon name={PROVIDER_ICONS[provider]} size="1.25rem" />
+              <span class="realm-settings-rows__words">{providerNames[provider]}</span>
+              <span class="realm-settings-rows__end">{t(connected.has(provider) ? 'settings.signIn.connected' : 'settings.signIn.notConnected')}</span>
+            </li>
+          ))}
+        </ul>
+        <p class="mt-2 text-xs text-fg-secondary">{t('settings.signIn.providersHint')}</p>
+      </section>
+    )}
+    <section class="realm-settings__part">
+      <h3>{t('settings.devices.title')}</h3>
+      <DeviceList client:load lang={locale} userId={user.id} devices={devices ?? null} now={now} />
+    </section>
+  </Fragment>
+</SettingsLayout>

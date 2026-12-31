@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "character-sheet",
+  "title": {
+    "en": "Level up step by step",
+    "de": "Stufenaufstieg Schritt für Schritt"
+  },
+  "points": [
+    {
+      "en": "When you level up, you first see what the new level brings, with your values before and after.",
+      "de": "Beim Stufenaufstieg siehst du zuerst, was die neue Stufe bringt, mit deinen Werten vorher und nachher."
+    },
+    {
+      "en": "For new hit points you take the fixed value or roll.",
+      "de": "Für neue Trefferpunkte nimmst du den festen Wert oder würfelst."
+    },
+    {
+      "en": "At the end everything stands in an overview. The new level counts only once you finish there.",
+      "de": "Am Ende steht alles in einer Übersicht. Erst wenn du dort abschließt, gilt die neue Stufe."
+    }
+  ],
+  "details": {
+    "en": "There are at most five steps. What you don't need is left out.",
+    "de": "Es sind höchstens fünf Schritte. Was du nicht brauchst, kommt nicht vor."
+  },
+  "image": {
+    "en": "/releases/20261231-level-up-steps/level-steps-en.webp",
+    "de": "/releases/20261231-level-up-steps/level-steps-de.webp"
+  },
+  "alt": {
+    "en": "Two steps of a level up: the values before and after, and the roll for hit points",
+    "de": "Zwei Schritte beim Stufenaufstieg: die Werte vorher und nachher und der Wurf für die Trefferpunkte"
+  }
+}

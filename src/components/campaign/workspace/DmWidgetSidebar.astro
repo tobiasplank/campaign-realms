@@ -1,8 +1,9 @@
 ---
 /**
- * Workspace sidebar: session tools (timer, chat and rolls, cockpit widgets);
- * below 640px a panel that slides up from the hexagonal cockpit button beside
- * the navigation island and shows either the chat or the notes ([TYPE-3]).
+ * "At the table": chat, rolls and fight of the campaign with the member's
+ * notes, a column beside the page. On narrow windows (below 68.75rem) a sheet
+ * that the chat button of the bar opens (CampaignMenu.astro), showing either
+ * the chat or the notes ([TYPE-3]).
  */
 import { type Locale } from '../../../i18n';
 import { isCampaignDm } from '../../../lib/rbac';
@@ -44,10 +45,6 @@ const notesLabels = {
   locked: tr('notesLocked'),
   loading: tr('notesLoading'),
   empty: tr('notesEmpty'),
-  target: tr('notesTarget'),
-  sessionTarget: tr('notesSessionTarget'),
-  dayTarget: tr('notesDayTarget'),
-  openJournal: tr('notesOpenJournal'),
   migrated: tr('notesMigrated'),
   sessionTitle: tr('notesSessionTitle'),
   dayTitle: tr('notesDayTitle'),
@@ -58,7 +55,7 @@ const notesLabels = {
 
 <aside
   id="dm-workspace-sidebar"
-  class="realm-sidebar realm-navbar"
+  class="realm-sidebar"
   data-collapsed={String(collapsedByDefault)}
   data-view="chat"
   data-storage-key={collapsedByDefault ? undefined : 'realm_dm_sidebar_collapsed'}>
@@ -73,12 +70,9 @@ const notesLabels = {
     }
   </script>
   <!-- Header / collapse toggle -->
-  <div class="realm-sidebar__head px-4 py-3 border-b border-line-subtle flex items-center justify-between">
-    <div class="realm-sidebar__content flex items-center gap-2">
-      <Icon name="dices" class="text-accent" />
-      <h3 class="text-xs font-bold uppercase tracking-wider text-heading">{tr('title')}</h3>
-    </div>
-
+  <div class="realm-sidebar__head">
+    <h2 class="realm-sidebar__title">{tr('title')}</h2>
+    <div data-dice-chat></div>
     <button
       id="dm-sidebar-toggle"
       type="button"
@@ -87,14 +81,14 @@ const notesLabels = {
       aria-expanded="true"
       data-label-collapse={tr('collapse')}
       data-label-expand={tr('expand')}
-      class="realm-sidebar__toggle"
+      class="realm-btn realm-btn--icon"
     >
-      <Icon name="chevron-right" size="1.25rem" class="realm-sidebar__toggle-icon realm-sidebar__toggle-icon--panel" />
-      <Icon name="close" class="realm-sidebar__toggle-icon realm-sidebar__toggle-icon--phone" />
+      <Icon name="chevron-right" size="1.5rem" class="realm-sidebar__fold" />
+      <Icon name="close" size="1.5rem" class="realm-sidebar__close" />
     </button>
   </div>
 
-  <!-- Collapsed (desktop): the whole rail is the handle, chevron like the navigation's toggle, the cockpit's name running down it -->
+  <!-- Folded (wide windows): the whole rail is the handle -->
   <button
     id="dm-sidebar-rail"
     type="button"
@@ -104,14 +98,14 @@ const notesLabels = {
     aria-controls="dm-workspace-sidebar"
     aria-expanded="false"
   >
-    <span class="realm-sidebar__rail-toggle"><Icon name="chevron-left" size="1.25rem" /></span>
+    <Icon name="chevron-left" size="1.5rem" />
     <span class="realm-sidebar__rail-label">{tr('title')}</span>
   </button>
 
   <div class="realm-sidebar__content flex-1 flex flex-col overflow-y-auto">
     <!-- Planning folder of the running session (phase P, DM roles) -->
     {isDm && planningHref && campaignId && userId && (
-      <div data-cockpit-view="chat">
+      <div data-cockpit-view="chat" data-cockpit-today>
       <CockpitPlan
         client:only="react"
         userId={userId}
@@ -124,78 +118,63 @@ const notesLabels = {
 
     <!-- Whereabouts of parties and characters, set inline (quest boards and shops by place) -->
     {isDm && whereabouts && userId && campaignId && (
-      <div class="px-3 pt-3" data-cockpit-view="chat">
+      <div class="px-4 pt-2" data-cockpit-view="chat" data-cockpit-today>
         <CockpitWhereabouts client:only="react" userId={userId} campaignId={campaignId} lang={locale} />
       </div>
     )}
 
     <!-- Chat, dice stream and encounter events (phase P5a) -->
-    <div class="flex-1 flex flex-col min-h-[320px] p-3 border-b border-line-subtle" data-cockpit-chat data-cockpit-view="chat">
+    <div class="flex-1 flex flex-col min-h-[320px] px-4 py-2" data-cockpit-chat data-cockpit-view="chat">
       {campaignId && userId ? (
         <CockpitChat client:only="react" lang={locale} userId={userId} campaignId={campaignId} encounters={encounters} asks={isDm} />
       ) : (
-        <p class="text-2xs text-fg-muted">{tr('chatUnavailable')}</p>
+        <p class="text-fg-secondary">{tr('chatUnavailable')}</p>
       )}
     </div>
 
     <!-- Notes (journal module): encrypted for the member only -->
     {journal && campaignId && userId && (
-      <div class="p-3 flex-1 min-h-0 flex flex-col" data-cockpit-view="notes">
-        <div class="flex items-center mb-2">
-          <span class="text-xs font-bold uppercase tracking-wider text-fg-secondary flex items-center gap-1.5">
-            <Icon name="notebook" />
-            {isDm ? t('campaignWorkspace.sidebar.quickNotes') : t('campaignWorkspace.sidebar.quickNotesPlayer')}
-          </span>
+      <div class="px-4 pb-4 max-sm:flex-1 min-h-0 flex flex-col" data-cockpit-view="notes">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="realm-sidebar__part">{t('campaignWorkspace.sidebar.quickNotes')}</h3>
+          {journalHref && <a href={journalHref} class="realm-btn realm-btn--ghost realm-btn--sm">{tr('notesOpenJournal')}</a>}
         </div>
-        <CockpitNotes client:only="react" userId={userId} campaignId={campaignId} lang={locale} journalHref={journalHref} labels={notesLabels} />
+        <CockpitNotes client:only="react" userId={userId} campaignId={campaignId} lang={locale} labels={notesLabels} />
       </div>
     )}
   </div>
 
-  <!-- Phones: switch between chat and notes at the bottom of the panel -->
+  <!-- Narrow windows: switch between chat and notes at the bottom of the sheet -->
   {journal && campaignId && userId && (
     <div class="realm-cockpit-views realm-segmented" role="radiogroup" aria-label={tr('views')}>
       <button type="button" role="radio" class="realm-segmented__option" aria-checked="true" data-cockpit-switch="chat">
-        <Icon name="message-square" />
         {tr('viewChat')}
       </button>
       <button type="button" role="radio" class="realm-segmented__option" aria-checked="false" data-cockpit-switch="notes">
-        <Icon name="notebook" />
         {tr('viewNotes')}
       </button>
     </div>
   )}
 </aside>
 
-<button
-  id="dm-sidebar-fab"
-  type="button"
-  class="realm-cockpit-fab"
-  title={tr('expand')}
-  aria-label={tr('expand')}
-  aria-expanded="false"
-  aria-controls="dm-workspace-sidebar"
->
-  <Icon name="message-square" class="realm-cockpit-fab__icon" />
-</button>
-
 <script>
   import { OPEN_COCKPIT_EVENT } from '../../../lib/ui/cockpit';
+  import { WIDE_WORKSPACE } from '../../../lib/ui/media';
   import { scrollBehavior } from '../../../lib/ui/motion';
 
   const sidebar = document.getElementById('dm-workspace-sidebar');
   const toggleBtn = document.getElementById('dm-sidebar-toggle');
   const fab = document.getElementById('dm-sidebar-fab');
   const rail = document.getElementById('dm-sidebar-rail');
-  const phone = window.matchMedia('(max-width: 39.99rem)');
+  const wide = window.matchMedia(WIDE_WORKSPACE);
 
-  // 1. Collapse / expand (styled through data-collapsed, see .realm-sidebar in global.css)
+  // 1. Collapse / expand (styled through data-collapsed, see .realm-sidebar in campaign.css)
   // The dashboard keeps the member's choice; area pages always start collapsed
   // and don't remember it, so opening a review never opens the cockpit.
-  // On phones the sidebar is a floating panel the round cockpit button opens (data-mobile-open, never stored).
+  // On narrow windows it is a sheet the bar's chat button opens (data-mobile-open, never stored).
   if (sidebar && toggleBtn) {
     const storageKey = sidebar.dataset.storageKey;
-    const collapsed = () => (phone.matches ? sidebar.dataset.mobileOpen !== 'true' : sidebar.dataset.collapsed === 'true');
+    const collapsed = () => (!wide.matches ? sidebar.dataset.mobileOpen !== 'true' : sidebar.dataset.collapsed === 'true');
     const syncLabel = () => {
       const label = (collapsed() ? toggleBtn.dataset.labelExpand : toggleBtn.dataset.labelCollapse) ?? '';
       toggleBtn.title = label;
@@ -203,9 +182,6 @@ const notesLabels = {
       toggleBtn.setAttribute('aria-expanded', String(!collapsed()));
       if (fab) {
         const open = sidebar.dataset.mobileOpen === 'true';
-        const fabLabel = (open ? toggleBtn.dataset.labelCollapse : toggleBtn.dataset.labelExpand) ?? '';
-        fab.title = fabLabel;
-        fab.setAttribute('aria-label', fabLabel);
         fab.setAttribute('aria-expanded', String(open));
       }
     };
@@ -224,10 +200,16 @@ const notesLabels = {
     const setMobileOpen = (open: boolean) => {
       if (open) sidebar.dataset.mobileOpen = 'true';
       else delete sidebar.dataset.mobileOpen;
+      // The page behind the sheet can't be reached; dialogs and toasts opened from it lie outside
+      for (const part of document.querySelectorAll<HTMLElement>('[data-campaign-head], [data-workspace-main], [data-campaign-foot]')) part.inert = open;
       syncLabel();
+      if (open) toggleBtn.focus();
     };
     toggleBtn.addEventListener('click', () => {
-      if (phone.matches) setMobileOpen(sidebar.dataset.mobileOpen !== 'true');
+      if (!wide.matches) {
+        setMobileOpen(false);
+        fab?.focus();
+      }
       else {
         const collapsing = sidebar.dataset.collapsed !== 'true';
         setCollapsed(collapsing);
@@ -235,7 +217,7 @@ const notesLabels = {
         if (collapsing) rail?.focus();
       }
     });
-    fab?.addEventListener('click', () => setMobileOpen(sidebar.dataset.mobileOpen !== 'true'));
+    fab?.addEventListener('click', () => setMobileOpen(true));
     rail?.addEventListener('click', () => {
       setCollapsed(false);
       toggleBtn.focus();
@@ -258,18 +240,18 @@ const notesLabels = {
     document.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape' || sidebar.dataset.mobileOpen !== 'true' || dialogOpen()) return;
       setMobileOpen(false);
-      (fab ?? toggleBtn).focus();
+      fab?.focus();
     });
     document.addEventListener('pointerdown', (event) => {
       if (sidebar.dataset.mobileOpen !== 'true' || !(event.target instanceof Element)) return;
-      if (sidebar.contains(event.target) || event.target.closest('[role="dialog"], [data-toaster]') || fab?.contains(event.target)) return;
+      if (sidebar.contains(event.target) || event.target.closest('[role="dialog"], [data-toaster]')) return;
       setMobileOpen(false);
     });
-    phone.addEventListener('change', () => setMobileOpen(false));
+    wide.addEventListener('change', () => setMobileOpen(false));
     // "See all" on the dashboard's stream board: open the cockpit (the chat selects the filter itself)
     window.addEventListener(OPEN_COCKPIT_EVENT, () => {
       setView('chat');
-      if (phone.matches) setMobileOpen(true);
+      if (!wide.matches) setMobileOpen(true);
       else setCollapsed(false);
       sidebar.querySelector<HTMLElement>('[data-cockpit-chat]')?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
     });

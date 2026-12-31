@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/characterWizard';
 import '../../i18n/parts/characters';
+import '../../i18n/parts/sheetInfo';
 import { hasSpells } from '../../lib/rules/srd521/featureSpells';
 import { ABILITIES, SKILLS, type Ability, type Skill } from '../../lib/srd/schema';
 import type { RulesContent } from '../../lib/rules/srd521/content';
@@ -18,13 +19,13 @@ import { formatMessage } from '../../lib/ui/format';
 import type { RollKind } from '../../lib/play/rollLog';
 import type { Roller } from '../play/useRoller';
 import { featureName, type RulesLabels } from './labels';
+import Icon, { type IconName } from '../base/Icon';
 import SearchAlias from './sheet/SearchAlias';
 import InfoDot from './sheet/InfoDot';
 import { searchId, useSearchFilter } from './sheet/searchContext';
 import { trainingRows } from './sheet/trainingRows';
 import { formatMeasure } from '../../lib/ui/units';
 import '../../styles/play.css';
-import '../../styles/sheet.css';
 
 interface SheetProps {
   sheet: CharacterSheet;
@@ -74,25 +75,26 @@ export function Rollable({
 
 export function CombatStats({ sheet, labels, dictionary }: Omit<SheetProps, 'content' | 'roller'>) {
   const t = dictionary.characterWizard.preview;
-  const stats: [string, string][] = [
-    [t.hitPoints, String(sheet.hitPoints.max)],
-    [t.armorClass, String(sheet.armorClass.value)],
-    [t.proficiency, labels.modifier(sheet.proficiencyBonus)],
-    [t.initiative, labels.modifier(sheet.initiative)],
-    [t.speed, formatMeasure(sheet.speed, 'foot')],
-    [t.passivePerception, String(sheet.passivePerception)],
+  const stats: [IconName, string, string][] = [
+    ['heart', t.hitPoints, String(sheet.hitPoints.max)],
+    ['shield', t.armorClass, String(sheet.armorClass.value)],
+    ['star', t.proficiency, labels.modifier(sheet.proficiencyBonus)],
+    ['hourglass', t.initiative, labels.modifier(sheet.initiative)],
+    ['footprints', t.speed, formatMeasure(sheet.speed, 'foot')],
+    ['eye', t.passivePerception, String(sheet.passivePerception)],
   ];
   return (
-    <div className="@container">
-    <dl className="grid grid-cols-2 @md:grid-cols-3 gap-2">
-      {stats.map(([label, value]) => (
-        <div key={label} className="min-w-0 rounded-lg border border-line-subtle bg-surface-sunken/60 px-3 py-2">
-          <dt className="hyphens-auto break-words text-2xs text-fg-muted">{label}</dt>
-          <dd className="font-mono font-semibold text-fg">{value}</dd>
+    <dl className="grid grid-cols-3 gap-y-2">
+      {stats.map(([icon, label, value]) => (
+        <div key={label} className="realm-sheet-stat">
+          <dt className="contents">
+            <Icon name={icon} className="realm-sheet-stat__icon" />
+            <span className="realm-sheet-stat__label order-last">{label}</span>
+          </dt>
+          <dd className="realm-sheet-stat__value realm-num">{value}</dd>
         </div>
       ))}
     </dl>
-    </div>
   );
 }
 
@@ -107,29 +109,27 @@ export function AbilityGrid({
   labels: RulesLabels;
   roller?: Roller;
   dictionary?: TranslationDictionary;
-  /** Opens the details of an ability; adds a small "i" at the top right of each tile */
+  /** Opens the details of an ability; adds a small "i" at the top right of each value */
   onInfo?: (ability: Ability) => void;
 }) {
   const play = dictionary?.characters.play;
   const visible = useSearchFilter();
   return (
-    <div className="@container">
-    <div className="grid grid-cols-3 @lg:grid-cols-6 gap-x-2 gap-y-4">
+    <div className="realm-surface @container">
+    <div className="realm-ability-row grid grid-cols-3 @md:grid-cols-6">
       {ABILITIES.filter((ability) => visible(searchId.check(ability))).map((ability) => {
         const value = sheet.abilities[ability];
-        // Medallion: modifier large in the ring, the score in the ribbon below (phase F2)
         const content = (
           <>
-            <span className="realm-medal__abbr">{labels.abilityShort(ability)}</span>
-            <span className="realm-medal__ring">
-              <span className="realm-medal__mod realm-num">{labels.modifier(value.modifier)}</span>
+            <span className="text-2xs text-fg-secondary">
+              {labels.abilityShort(ability)} <span className="realm-num">{value.score}</span>
             </span>
-            <span className="realm-medal__banner realm-num">{value.score}</span>
+            <span className="realm-num text-3xl leading-tight font-semibold">{labels.modifier(value.modifier)}</span>
             <SearchAlias id={searchId.check(ability)} />
           </>
         );
         const info = onInfo && dictionary && (
-          <InfoDot label={formatMessage(dictionary.characters.info.details, { name: formatMessage(dictionary.characters.info.checkTitle, { ability: labels.ability(ability) }) })} onClick={() => onInfo(ability)} />
+          <InfoDot label={formatMessage(dictionary.sheetInfo.details, { name: formatMessage(dictionary.sheetInfo.checkTitle, { ability: labels.ability(ability) }) })} onClick={() => onInfo(ability)} />
         );
         const host = (tile: ReactNode) =>
           info ? (
@@ -150,14 +150,14 @@ export function AbilityGrid({
               label={formatMessage(play.checkLabel, { ability: labels.ability(ability) })}
               modifier={value.modifier}
               rollLabel={play.roll}
-              className="realm-medal"
+              className="realm-ability"
             >
               {content}
             </Rollable>,
           );
         }
         return host(
-          <div key={ability} className="realm-medal">
+          <div key={ability} className="realm-ability">
             {content}
           </div>,
         );
@@ -194,8 +194,6 @@ export function SpellcastingSection({
   const multi = casting.length + sheet.spellGroups.length > 1;
   const visible = useSearchFilter();
   const spells = (refs: readonly string[]) => refs.filter((ref) => visible(searchId.spell(ref)));
-  const plain = 'border-line-subtle text-fg-secondary';
-  const gold = 'border-line-gold text-gold';
 
   const block = ({
     key,
@@ -208,7 +206,7 @@ export function SpellcastingSection({
     title: string;
     /** Save DC and attack bonus; null when the ability is not chosen */
     stats: { saveDc: number; attackBonus: number; attackLabel: string; slots: boolean } | null;
-    lists: [string, string[], string, string?][];
+    lists: [string, string[], string?][];
     note?: string;
   }) => {
     const showStats = visible(searchId.castingStats(key));
@@ -216,29 +214,29 @@ export function SpellcastingSection({
     if (!showStats && shown.length === 0) return null;
     return (
       <div key={key} className={multi ? 'mb-4' : undefined}>
-        {multi && <h4 className="text-xs font-semibold text-fg mb-2">{title}</h4>}
+        {multi && <h4 className="mb-2 font-serif text-lg font-medium text-heading">{title}</h4>}
         {showStats && stats && (
-          <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs mb-3">
+          <dl className="mb-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
             {[
               [steps.saveDc, String(stats.saveDc)],
               [steps.attack, labels.modifier(stats.attackBonus)],
               ...(stats.slots ? [[steps.slots, slots || '-']] : []),
             ].map(([term, value]) => (
-              <div key={term} className="rounded-md border border-line-subtle bg-surface-sunken/60 px-2 py-1">
-                <dt className="text-2xs text-fg-muted">{term}</dt>
+              <div key={term} className="flex items-baseline gap-2">
+                <dt className="text-fg-secondary">{term}</dt>
                 <dd className="text-fg font-semibold">{value}</dd>
               </div>
             ))}
           </dl>
         )}
-        {showStats && note && <p className="mb-3 text-xs text-fg-muted">{note}</p>}
-        {shown.map(([title, refs, tone, hint]) => (
+        {showStats && note && <p className="mb-3 text-sm text-fg-secondary">{note}</p>}
+        {shown.map(([title, refs, hint]) => (
           <div key={title} className="mb-2">
-            <h4 className="text-2xs font-semibold text-fg-muted mb-1">{title}</h4>
-            {hint && <p className="text-2xs text-fg-faint mb-1">{hint}</p>}
-            <ul className="flex flex-wrap gap-2 text-xs">
+            <h4 className="text-sm font-semibold text-fg">{title}</h4>
+            {hint && <p className="text-xs text-fg-secondary">{hint}</p>}
+            <ul className="mt-1 grid grid-cols-2 gap-x-6 gap-y-1 text-sm text-fg-secondary hyphens-auto break-words">
               {refs.map((ref) => (
-                <li key={ref} className={`px-2 py-1 rounded-md border ${tone}`}>
+                <li key={ref}>
                   {labels.entry('spell', ref)}
                 </li>
               ))}
@@ -253,8 +251,8 @@ export function SpellcastingSection({
     <section>
       <h3 className={heading}>{t.spellcastingHeading}</h3>
       {casting.length > 1 && (
-        <p className="mb-3 text-xs">
-          <span className="text-fg-muted">{steps.slots}: </span>
+        <p className="mb-3 text-sm">
+          <span className="text-fg-secondary">{steps.slots}: </span>
           <span className="text-fg font-semibold">{slots || '-'}</span>
         </p>
       )}
@@ -273,11 +271,11 @@ export function SpellcastingSection({
           // Characters from before the spellbook prepare from the whole list until it is filled
           note: spellcasting.spellbook?.length === 0 ? t.spellbookEmpty : undefined,
           lists: [
-            [t.cantrips, spells([...spellcasting.knownCantrips, ...spellcasting.featureCantrips]), plain],
-            [t.preparedSpells, spells(spellcasting.preparedList), plain],
-            [t.alwaysPrepared, spells(spellcasting.alwaysPrepared), gold],
-            [t.featureSpells, spells(spellcasting.featureSpells), gold, t.featureSpellsHint],
-            [t.spellbook, spells((spellcasting.spellbook ?? []).filter((ref) => !spellcasting.preparedList.includes(ref))), plain, t.spellbookHint],
+            [t.cantrips, spells([...spellcasting.knownCantrips, ...spellcasting.featureCantrips])],
+            [t.preparedSpells, spells(spellcasting.preparedList)],
+            [t.alwaysPrepared, spells(spellcasting.alwaysPrepared)],
+            [t.featureSpells, spells(spellcasting.featureSpells), t.featureSpellsHint],
+            [t.spellbook, spells((spellcasting.spellbook ?? []).filter((ref) => !spellcasting.preparedList.includes(ref))), t.spellbookHint],
           ],
         });
       })}
@@ -293,8 +291,8 @@ export function SpellcastingSection({
               : null,
           note: group.ability === null ? t.groupAbilityMissing : undefined,
           lists: [
-            [t.cantrips, spells(group.cantrips), plain],
-            [t.alwaysPrepared, spells(group.spells), gold],
+            [t.cantrips, spells(group.cantrips)],
+            [t.alwaysPrepared, spells(group.spells)],
           ],
         });
       })}
@@ -304,12 +302,12 @@ export function SpellcastingSection({
 
 export default function CharacterSheetView({ sheet, content, labels, dictionary }: Omit<SheetProps, 'roller'>) {
   const t = dictionary.characters.view;
-  const heading = 'font-serif font-bold text-heading mb-2';
+  const heading = 'mb-3 font-serif text-2xl leading-tight font-medium text-heading';
   // Weapon masteries have their own place in this view
   const proficiencies = trainingRows(sheet, labels, dictionary).flatMap(([kind, label, values]): [string, string[]][] => (kind === 'masteries' ? [] : [[label, values]]));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <CombatStats sheet={sheet} labels={labels} dictionary={dictionary} />
       {sheet.classes.length > 1 && (
         <p className="text-xs text-fg-secondary">
@@ -326,7 +324,7 @@ export default function CharacterSheetView({ sheet, content, labels, dictionary 
       <section>
         <h3 className={heading}>{t.abilitiesHeading}</h3>
         <AbilityGrid sheet={sheet} labels={labels} dictionary={dictionary} />
-        <p className="mt-2 text-2xs text-fg-muted">
+        <p className="mt-2 text-xs text-fg-secondary">
           {t.savingThrow}:{' '}
           {ABILITIES.map((ability) => {
             const value = sheet.abilities[ability];
@@ -337,16 +335,16 @@ export default function CharacterSheetView({ sheet, content, labels, dictionary 
 
       <section>
         <h3 className={heading}>{t.skillsHeading}</h3>
-        <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2 text-xs">
+        <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2 text-sm">
           {SKILLS.map((skill) => {
             const value = sheet.skills[skill];
-            const tone = value.proficient ? 'text-fg font-semibold' : 'text-fg-muted';
+            const tone = value.proficient ? 'text-fg font-semibold' : 'text-fg-secondary';
             const inner = (
               <>
                 <span>
-                  {labels.skill(skill)} <span className="text-fg-faint font-normal">({labels.abilityShort(value.ability)})</span>
+                  {labels.skill(skill)} <span className="text-xs text-fg-secondary font-normal">({labels.abilityShort(value.ability)})</span>
                 </span>
-                <span className="font-mono">{labels.modifier(value.bonus)}</span>
+                <span className="realm-num">{labels.modifier(value.bonus)}</span>
               </>
             );
             return (
@@ -360,12 +358,12 @@ export default function CharacterSheetView({ sheet, content, labels, dictionary 
 
       <section>
         <h3 className={heading}>{t.proficienciesHeading}</h3>
-        <dl className="space-y-1 text-xs">
+        <dl className="space-y-1 text-sm">
           {proficiencies
             .filter(([, values]) => values.length > 0)
             .map(([label, values]) => (
               <div key={label} className="flex flex-wrap gap-x-2">
-                <dt className="text-fg-muted">{label}:</dt>
+                <dt className="text-fg-secondary">{label}:</dt>
                 <dd className="text-fg">{values.join(', ')}</dd>
               </div>
             ))}
@@ -374,14 +372,12 @@ export default function CharacterSheetView({ sheet, content, labels, dictionary 
 
       <section>
         <h3 className={heading}>{t.featuresHeading}</h3>
-        <ul className="flex flex-wrap gap-2 text-xs">
+        <ul className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm text-fg hyphens-auto break-words">
           {sheet.features.map((feature) => (
-            <li key={`${feature.source}:${feature.ref}:${feature.key}`} className="px-2 py-1 rounded-md border border-line-subtle bg-surface-sunken/60 text-fg-secondary">
-              {featureName(feature, content, labels)}
-            </li>
+            <li key={`${feature.source}:${feature.ref}:${feature.key}`}>{featureName(feature, content, labels)}</li>
           ))}
           {sheet.feats.map((ref) => (
-            <li key={ref} className="px-2 py-1 rounded-md border border-line-gold text-gold">
+            <li key={ref} className="font-semibold">
               {labels.entry('feat', ref)}
             </li>
           ))}
@@ -392,14 +388,14 @@ export default function CharacterSheetView({ sheet, content, labels, dictionary 
 
       <section>
         <h3 className={heading}>{t.equipmentHeading}</h3>
-        <ul className="space-y-0.5 text-xs text-fg-secondary">
+        <ul className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm text-fg hyphens-auto break-words">
           {sheet.equipment.items.map((item, index) => (
             <li key={`${item.item}:${index}`}>
               {item.quantity > 1 ? `${item.quantity} ` : ''}
               {labels.entry('item', item.item)}
             </li>
           ))}
-          {sheet.equipment.coins > 0 && <li className="text-gold">{formatMessage(t.coins, { gp: sheet.equipment.coins / 100 })}</li>}
+          {sheet.equipment.coins > 0 && <li className="font-semibold">{formatMessage(t.coins, { gp: sheet.equipment.coins / 100 })}</li>}
         </ul>
       </section>
       <SheetSrdNotice dictionary={dictionary} sheet={sheet} content={content} />

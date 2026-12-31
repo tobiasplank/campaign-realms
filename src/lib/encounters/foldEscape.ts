@@ -12,7 +12,7 @@ import type { Fold } from './fold';
 import { leaveRun } from './foldTrack';
 import { escapeCandidates } from './pursuitState';
 import type { ClosingState, SlipTry, TrackRunner } from './stateTypes';
-import { nextTurn } from './turns';
+import { opensRound } from './turns';
 
 export type ClosingEvent = RoundEndEvent | SightEvent | SlipEvent | SlippedEvent;
 
@@ -23,7 +23,7 @@ export function mayClose(fold: Fold, event: ClosingEvent): boolean {
   const { state } = fold;
   const closing = state.track?.closing ?? null;
   if (event.round !== state.round || state.turn === null) return false;
-  if (event.t === 'roundend') return !closing && (nextTurn(state)?.round ?? 0) > state.round && (event.die !== undefined || (event.hidden === true && !!state.track?.surroundings) || escapeCandidates(state).length > 0);
+  if (event.t === 'roundend') return !closing && opensRound(state, state.round + 1) && (event.die !== undefined || (event.hidden === true && !!state.track?.surroundings) || escapeCandidates(state).length > 0);
   if (!closing) return false;
   switch (event.t) {
     case 'sight': {

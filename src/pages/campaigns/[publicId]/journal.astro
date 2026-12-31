@@ -24,9 +24,12 @@ if (!modules.journal) return Astro.redirect(campaignPath(page.publicId));
 const loaded = await partRead(() => loadCampaignPlayers(page.supabase, campaign.id));
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('journal.pageTitle')} current="journal">
+<CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('journal.pageTitle')} current="journal" width="wide">
   <div class="space-y-6">
-    <ModuleHeader area="journal" title={t('journal.title')} intro={t('journal.intro')} />
+    <ModuleHeader area="journal" title={t('journal.title')}>
+      {/* What the open tab holds; the island fills it in */}
+      <p id="journal-summary" class="min-h-[1.5em] text-fg"></p>
+    </ModuleHeader>
     {!loaded && <Unread players title={t('unread.players')} />}
     <JournalApp
       client:only="react"

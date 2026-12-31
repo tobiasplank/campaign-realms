@@ -8,46 +8,82 @@
 import { useMemo, useState } from 'react';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
-import Icon from '../base/Icon';
 import IdentityGate from '../identity/IdentityGate';
 import type { Identity } from '../../lib/crypto/identity';
 import type { OpenPrivateEntry } from '../../lib/journal/store';
-import { daysLeft, deleteLeftJournal, leftJournalDocument, openLeftJournal, readableUntil, type LeftJournalSummary } from '../../lib/journal/left';
-import { downloadText, exportFileName, journalMarkdown } from '../../lib/journal/export';
-import { replaceMentions } from '../../lib/mentions';
+import type { LeftJournalSummary } from '../../lib/journal/left';
+import { daysLeft, readableUntil } from '../../lib/journal/leftDays';
+import { counted } from '../../lib/ui/counted';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/identity';
 import '../../i18n/parts/journal';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../styles/start.css';
 
 interface LeftJournalsProps {
   userId: string;
   lang: Locale;
   journals: LeftJournalSummary[];
+  /** The characters above already say that the keys are locked */
+  told?: boolean;
 }
 
-/** SRD mentions keep a readable slug; campaign references become a placeholder */
-function plainText(text: string, unknown: string): string {
-  return replaceMentions(text, (ref) => {
-    const srd = /^srd:[a-z]+:([a-z0-9-]+)$/.exec(ref);
-    return srd ? srd[1].replace(/-/g, ' ') : unknown;
-  });
+/** What reads, exports and deletes comes with the first press */
+const reading = () => import('../../lib/journal/left');
+
+interface OpenedJournal {
+  entries: OpenPrivateEntry[];
+  unreadable: number;
+  plain: (text: string) => string;
+}
+
+function JournalName({ journal, t, lang, dateFormat, now }: { journal: LeftJournalSummary; lang: Locale; t: TranslationDictionary['journal']['left']; dateFormat: Intl.DateTimeFormat; now: Date }) {
+  return (
+    <div className="min-w-0">
+      <p className="realm-picture-rows__name">{journal.title}</p>
+      <p className="text-2xs text-fg-secondary">
+        {[counted(t.entries, journal.entries, lang), formatMessage(t.until, { date: dateFormat.format(readableUntil(journal.leftAt)) }), counted(t.daysLeft, daysLeft(journal.leftAt, now), lang)].join(', ')}
+      </p>
+    </div>
+  );
+}
+
+/** While the keys are locked: what is there and until when, without its buttons */
+function JournalNames({ dictionary, lang, journals }: Pick<LeftJournalsProps, 'lang' | 'journals'> & { dictionary: TranslationDictionary }) {
+  const dateFormat = new Intl.DateTimeFormat(lang, { dateStyle: 'medium' });
+  const now = new Date();
+  return (
+    <ul className="realm-start-journals realm-surface realm-list-rule">
+      {journals.map((journal) => (
+        <li key={journal.campaignId}>
+          <JournalName journal={journal} t={dictionary.journal.left} lang={lang} dateFormat={dateFormat} now={now} />
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function Journals({ identity, dictionary, lang, journals: initial }: LeftJournalsProps & { identity: Identity; dictionary: TranslationDictionary }) {
   const t = dictionary.journal.left;
   const [journals, setJournals] = useState(initial);
-  const [open, setOpen] = useState<{ campaignId: string; entries: OpenPrivateEntry[]; unreadable: number } | null>(null);
+  const [open, setOpen] = useState<({ campaignId: string } & OpenedJournal) | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const dateFormat = useMemo(() => new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }), [lang]);
-  const placeholder = t.reference;
 
-  const load = async (campaignId: string) => {
+  const load = async (campaignId: string): Promise<OpenedJournal | null> => {
     setBusy(campaignId);
+    // A part whose loading broke off stays away until the page loads again
+    const part = await reading().catch(() => null);
+    if (!part) {
+      setBusy(null);
+      showToast(t.partFailed, 'danger');
+      return null;
+    }
+    const { openLeftJournal, plainText } = part;
     try {
-      return await openLeftJournal(campaignId, identity);
+      return { ...(await openLeftJournal(campaignId, identity)), plain: (text) => plainText(text, t.reference) };
     } catch {
       showToast(t.loadFailed, 'danger');
       return null;
@@ -65,6 +101,9 @@ function Journals({ identity, dictionary, lang, journals: initial }: LeftJournal
   const exportJournal = async (journal: LeftJournalSummary) => {
     const opened = open?.campaignId === journal.campaignId ? open : await load(journal.campaignId);
     if (!opened) return;
+    const parts = await Promise.all([reading(), import('../../lib/journal/export')]).catch(() => null);
+    if (!parts) return showToast(t.partFailed, 'danger');
+    const [{ leftJournalDocument }, { downloadText, exportFileName, journalMarkdown }] = parts;
     const now = new Date();
     const markdown = journalMarkdown(
       leftJournalDocument(
@@ -76,7 +115,7 @@ function Journals({ identity, dictionary, lang, journals: initial }: LeftJournal
           untitled: dictionary.journal.export.untitled,
           commentsHeading: dictionary.journal.comments.title,
         },
-        (text) => plainText(text, placeholder),
+        opened.plain,
       ),
       (iso) => dateFormat.format(new Date(iso)),
     );
@@ -86,7 +125,9 @@ function Journals({ identity, dictionary, lang, journals: initial }: LeftJournal
   const remove = async (campaignId: string) => {
     setBusy(campaignId);
     try {
-      await deleteLeftJournal(campaignId);
+      const part = await reading().catch(() => null);
+      if (!part) return showToast(t.partFailed, 'danger');
+      await part.deleteLeftJournal(campaignId);
       setJournals((list) => list.filter((journal) => journal.campaignId !== campaignId));
       if (open?.campaignId === campaignId) setOpen(null);
       showToast(t.deleted);
@@ -101,39 +142,35 @@ function Journals({ identity, dictionary, lang, journals: initial }: LeftJournal
 
   const now = new Date();
   return (
-    <ul className="space-y-3">
+    <div className="space-y-3">
+    <ul className="realm-start-journals realm-surface realm-list-rule">
       {journals.map((journal) => {
         const isOpen = open?.campaignId === journal.campaignId;
         return (
-          <li key={journal.campaignId} className="rounded-lg border border-line bg-surface p-4 space-y-3">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="font-serif text-heading truncate">{journal.title}</p>
-                <p className="text-xs text-fg-muted">
-                  {formatMessage(t.meta, { entries: journal.entries, date: dateFormat.format(readableUntil(journal.leftAt)), days: daysLeft(journal.leftAt, now) })}
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="secondary" icon={isOpen ? 'chevron-up' : 'book-open'} busy={busy === journal.campaignId && !isOpen} onClick={() => void toggle(journal.campaignId)}>
+          <li key={journal.campaignId} className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-x-3">
+              <JournalName journal={journal} t={t} lang={lang} dateFormat={dateFormat} now={now} />
+              <div className="flex flex-wrap gap-x-2">
+                <Button size="sm" icon={isOpen ? 'chevron-up' : 'book-open'} busy={busy === journal.campaignId && !isOpen} onClick={() => void toggle(journal.campaignId)}>
                   {isOpen ? t.close : t.read}
                 </Button>
-                <Button size="sm" variant="secondary" icon="download" disabled={busy !== null} onClick={() => void exportJournal(journal)}>
+                <Button size="sm" icon="download" disabled={busy !== null} onClick={() => void exportJournal(journal)}>
                   {t.export}
                 </Button>
-                <ConfirmButton variant="danger" icon="trash" confirmLabel={t.deleteConfirm} disabled={busy !== null} onConfirm={() => remove(journal.campaignId)}>
+                <ConfirmButton size="sm" variant="danger" icon="trash" confirmLabel={t.deleteConfirm} disabled={busy !== null} onConfirm={() => remove(journal.campaignId)}>
                   {t.delete}
                 </ConfirmButton>
               </div>
             </div>
             {isOpen && (
-              <div className="space-y-4 border-t border-line-subtle pt-3">
+              <div className="space-y-4 pb-2">
                 {open.unreadable > 0 && <p className="text-xs text-warning">{formatMessage(dictionary.journal.unreadable, { count: open.unreadable })}</p>}
                 {open.entries.length === 0 && <p className="text-sm text-fg-muted">{t.noEntries}</p>}
                 {[...open.entries].reverse().map((entry) => (
                   <article key={entry.id} className="space-y-1">
-                    <h4 className="font-serif text-heading">{entry.payload.title || dictionary.journal.export.untitled}</h4>
-                    <p className="text-2xs text-fg-faint">{dateFormat.format(new Date(entry.createdAt))}</p>
-                    {entry.payload.text && <p className="text-sm text-fg-secondary whitespace-pre-wrap">{plainText(entry.payload.text, placeholder)}</p>}
+                    <h3 className="font-serif text-xl text-heading">{entry.payload.title || dictionary.journal.export.untitled}</h3>
+                    <p className="text-2xs text-fg-secondary">{dateFormat.format(new Date(entry.createdAt))}</p>
+                    {entry.payload.text && <p className="text-sm text-fg-secondary whitespace-pre-wrap">{open.plain(entry.payload.text)}</p>}
                   </article>
                 ))}
               </div>
@@ -141,18 +178,16 @@ function Journals({ identity, dictionary, lang, journals: initial }: LeftJournal
           </li>
         );
       })}
-      <li className="flex items-start gap-2 text-xs text-fg-muted">
-        <Icon name="info" />
-        <span>{t.hint}</span>
-      </li>
     </ul>
+    <p className="text-2xs text-fg-secondary">{t.hint}</p>
+    </div>
   );
 }
 
 export default function LeftJournals(props: LeftJournalsProps) {
   const dictionary = getTranslations(props.lang);
   return (
-    <IdentityGate userId={props.userId} labels={dictionary.identity} compact>
+    <IdentityGate userId={props.userId} labels={dictionary.identity} compact quiet locked={props.told ? <JournalNames dictionary={dictionary} lang={props.lang} journals={props.journals} /> : undefined}>
       {(identity) => <Journals {...props} identity={identity} dictionary={dictionary} />}
     </IdentityGate>
   );

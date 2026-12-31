@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "minor", "design-system": "patch" },
+  "summary": "The party chest shows its coins as stacks and its items as rows, and what the leader approves flies to whoever asked for it."
+}

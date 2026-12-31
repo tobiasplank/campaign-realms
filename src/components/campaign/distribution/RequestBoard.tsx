@@ -1,12 +1,11 @@
 /**
  * Players' requests for items on the tab "Distribution" (plan
- * 20261221_plan_next_stage/06_text_items.md, phase 6): oldest first, above
- * the text items. A DM role declines one here or decides it in the dialog.
+ * 20261221_plan_next_stage/06_text_items.md, phase 6; redesign step 19):
+ * oldest first. A DM role decides one in the dialog it opens.
  */
 import { useEffect, useState } from 'react';
-import Button from '../../base/Button';
-import ConfirmButton from '../../base/ConfirmButton';
-import { formatPurse } from '../currency/labels';
+import Icon from '../../base/Icon';
+import PictureRow from '../../base/PictureRow';
 import ItemSymbol from '../../character/sheet/ItemSymbol';
 import { entryImage } from '../../../lib/srd/entryImage';
 import { KIND_ICONS } from '../../character/sheet/itemIcons';
@@ -16,7 +15,6 @@ import '../../../i18n/parts/itemRequests';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/players';
 import type { Identity } from '../../../lib/crypto/identity';
-import { copperToCoins } from '../../../lib/campaign/inventory';
 import { answerDraft, type ItemRequest } from '../../../lib/campaign/itemRequests';
 import { cardKind } from '../../../lib/items/cards';
 import { closedState, openItemToAll } from '../../../lib/items/exchangeItems';
@@ -101,33 +99,26 @@ export default function RequestBoard({ campaignId, identity, ledger, requests, r
 
   if (requests.length === 0) return null;
   return (
-    <section className="realm-frame realm-frame--standard space-y-4 rounded-xl border border-line-gold bg-surface p-4 sm:p-5" aria-labelledby="item-requests">
-      <h3 id="item-requests" className="font-serif text-lg font-bold text-heading">
-        {t.heading}
-      </h3>
-      <ul className="space-y-2">
+    <>
+      <ul className="realm-surface realm-list-rule realm-picture-rows">
         {requests.map((request) => {
           const entry = 'ref' in request.wish ? content.get('item', content.current(request.wish.ref)) : null;
-          const price = entry?.data.cost ? formatPurse(copperToCoins(entry.data.cost * request.wish.quantity, ledger.book), ledger.book, dictionary.currencies, lang) : null;
           return (
-            <li key={request.id} className="realm-text-item-row">
-              <ItemSymbol image={entryImage(entry)} icon={'ref' in request.wish ? KIND_ICONS[cardKind(request.wish.ref, entry?.data)] : 'heart-handshake'} className="realm-text-item-icon" />
-              <div className="min-w-0 grow space-y-0.5">
-                <p className="break-words text-sm font-semibold text-fg">{labelOf(request.wish)}</p>
-                <p className="text-2xs text-fg-secondary">{[formatMessage(t.row, { holder: nameOf(request.characterId), count: request.wish.quantity }), price].filter(Boolean).join(' · ')}</p>
-                {!('ref' in request.wish) && <p className="text-2xs text-accent">{t.free}</p>}
-                {request.from && <p className="break-words text-2xs text-accent">{formatMessage(t.replaces, { item: labelOf(request.from) })}</p>}
-                {request.message && <blockquote className="whitespace-pre-wrap break-words border-l-2 border-line-gold pl-3 text-2xs text-fg-muted">{request.message}</blockquote>}
-              </div>
-              <div className="realm-text-item-actions">
-                <ConfirmButton icon="close" tone="danger-hover" confirmLabel={t.declineSure} disabled={working !== null} busy={busy && working === request.id} onConfirm={() => answer(request, null, {}, '')}>
-                  {t.decline}
-                </ConfirmButton>
-                <Button variant="secondary" size="sm" icon="check" disabled={working !== null} onClick={() => setDeciding(request.id)}>
-                  {t.decide}
-                </Button>
-              </div>
-            </li>
+            <PictureRow
+              key={request.id}
+              picture={<ItemSymbol image={entryImage(entry)} icon={'ref' in request.wish ? KIND_ICONS[cardKind(request.wish.ref, entry?.data)] : 'heart-handshake'} className="realm-text-item-icon" />}
+              name={labelOf(request.wish)}
+              detail={
+                <>
+                  <span className="block">{formatMessage(t.row, { holder: nameOf(request.characterId), count: request.wish.quantity })}</span>
+                  {!('ref' in request.wish) && <span className="block">{t.free}</span>}
+                  {request.from && <span className="block">{formatMessage(t.replaces, { item: labelOf(request.from) })}</span>}
+                  {request.message && <span className="line-clamp-2 break-words">{formatMessage(dictionary.distributionHistory.reason, { text: request.message })}</span>}
+                </>
+              }
+              end={<Icon name="chevron-right" className="shrink-0 text-fg-secondary" />}
+              onOpen={() => setDeciding(request.id)}
+            />
           );
         })}
       </ul>
@@ -146,6 +137,6 @@ export default function RequestBoard({ campaignId, identity, ledger, requests, r
           lang={lang}
         />
       )}
-    </section>
+    </>
   );
 }

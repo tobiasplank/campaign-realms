@@ -1,0 +1,5 @@
+{
+  "parts": { "accounts": "minor", "encryption": "minor" },
+  "summary": "Ask at the sign-in whether to stay signed in: with it until the device was not used for 30 days, without it until the browser closes",
+  "note": "20261231-stay-signed-in"
+}

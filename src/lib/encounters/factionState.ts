@@ -36,6 +36,9 @@ export function opposes(state: Pick<EncounterState, 'relations' | 'factions'>, a
   return actor.side === 'neutral' || other.side === 'neutral' || (actor.side === 'enemies') !== (other.side === 'enemies');
 }
 
+/** Whether an attack may well be meant for `other`: an opponent, or someone players can't place yet (its heading says so) */
+export const mayBeFoe = (state: Pick<EncounterState, 'relations' | 'factions'>, actor: Combatant, other: Combatant): boolean => actor.pid !== other.pid && (isUnknown(other) || opposes(state, actor, other));
+
 /**
  * Shows a hidden faction to everyone (DM roles): the faction with its
  * relations to those the players know, its members, and their names and

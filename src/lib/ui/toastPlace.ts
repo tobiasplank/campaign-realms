@@ -13,6 +13,8 @@ export interface Box {
 /** Something the toasts should not cover, and how bad it is when nothing else is left */
 export interface Taken extends Box {
   weight: number;
+  /** Something just come up to be read (the card with a roll): above it is better than over it, however far up */
+  clear?: true;
 }
 
 export interface ToastPlace {
@@ -45,7 +47,8 @@ export const covered = (box: Box, taken: readonly Taken[]): number => taken.redu
  * at the bottom right, the same corner beside the dialog, the top (beside the
  * dialog's close button, so narrower there), then downwards from the top.
  * On a page (`dialog` null) it is the corner, then upwards from it, but only
- * in the lower part, so that messages stay near where they always are.
+ * in the lower part, so that messages stay near where they always are; further
+ * up only where they would cover something `clear` otherwise.
  * `dialog` is the dialog's own box, `area` is the part of the page one can see (without the phone's keyboard),
  * `heightAt` the height the toasts take at a width.
  */
@@ -84,9 +87,14 @@ export function toastPlace(area: Box, dialog: Box | null, taken: readonly Taken[
 
   let best: ToastPlace | null = null;
   let least = Infinity;
-  for (const { place, height } of candidates) {
-    const box = { left: place.left, top: place.top, right: place.left + place.width, bottom: place.top + height };
-    const now = covered(box, taken);
+  const boxOf = ({ left, top, width }: ToastPlace, height: number): Box => ({ left, top, right: left + width, bottom: top + height });
+  const higher = () => {
+    if (dialog || !best || covered(boxOf(best, fullHeight), taken.filter(({ clear }) => clear)) === 0) return [];
+    const from = Math.min(...candidates.map(({ place }) => place.top)) - STEP;
+    return Array.from({ length: Math.max(0, Math.floor((from - area.top - EDGE) / STEP) + 1) }, (_, step) => ({ place: { left: right - full, top: from - step * STEP, width: full }, height: fullHeight }));
+  };
+  for (const look of [() => candidates, higher]) for (const { place, height } of look()) {
+    const now = covered(boxOf(place, height), taken);
     if (now < least) {
       best = place;
       least = now;

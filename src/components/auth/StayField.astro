@@ -1,0 +1,33 @@
+---
+/**
+ * "Keep me signed in" where a sign-in begins (src/lib/auth/staySignedIn.ts).
+ * The links to the providers on the page (`data-provider`) take the answer along.
+ */
+import Checkbox from '../base/Checkbox.astro';
+const { t } = Astro.locals;
+
+interface Props {
+  class?: string;
+}
+---
+
+<div class:list={[Astro.props.class]}>
+  <Checkbox name="stay" value="yes" checked={Astro.url.searchParams.get('stay') === 'yes'} label={t('auth.login.stay')} description={t('auth.login.stayHint')} />
+</div>
+
+<script>
+  const stay = document.getElementById('stay') as HTMLInputElement | null;
+
+  const tellLinks = () => {
+    for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-provider]')) {
+      const url = new URL(link.href);
+      if (stay?.checked) url.searchParams.set('stay', 'yes');
+      else url.searchParams.delete('stay');
+      link.href = `${url.pathname}${url.search}`;
+    }
+  };
+
+  stay?.addEventListener('change', tellLinks);
+  // Browsers put a tick back when somebody returns to the page
+  window.addEventListener('pageshow', tellLinks);
+</script>

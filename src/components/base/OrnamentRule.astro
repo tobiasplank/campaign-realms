@@ -1,10 +1,8 @@
 ---
 /**
- * Base primitive: ornamental divider. Lines fade outwards, the middle shows
- * the active frame set's mark or, with `label`, a caption in the theme colour
- * (days, rounds; plan 20261221/02, 2.3). The frame set comes from
- * `data-frame` on <html>, so the markup never changes (global.css,
- * `.realm-rule`). React counterpart: OrnamentRule.tsx.
+ * Base primitive: painted line, with `label` a word in its middle (days,
+ * rounds; plan 20261221/02, 2.3). Drawn by .realm-rule in src/styles/paint.css.
+ * React counterpart: OrnamentRule.tsx.
  */
 import type { HTMLAttributes } from 'astro/types';
 
@@ -16,5 +14,5 @@ const { label, class: className, ...rest } = Astro.props;
 ---
 
 <div role="separator" class:list={['realm-rule', label && 'realm-rule--label', className]} aria-label={label} {...rest}>
-  {label ? <span class="realm-rule__label">{label}</span> : <span class="realm-rule__mark" aria-hidden="true"></span>}
+  {label && <span class="realm-rule__label">{label}</span>}
 </div>

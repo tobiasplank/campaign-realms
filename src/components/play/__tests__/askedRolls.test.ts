@@ -48,7 +48,7 @@ const healed: number[] = [];
 /** Request ids and skills the rolls named */
 const answered: unknown[] = [];
 const skills: unknown[] = [];
-const roller = { d20: (...[, label, , , skill, ask]: unknown[]) => void (rolled.push(String(label)), skills.push(skill), answered.push(ask)), formula: (_kind: string, label: string) => (rolled.push(label), { total: 7 }) } as unknown as Roller;
+const roller = { d20: (...[, label, , , skill, use]: unknown[]) => void (rolled.push(String(label)), skills.push(skill), answered.push((use as { ask?: string } | undefined)?.ask)), formula: (_kind: string, label: string) => (rolled.push(label), { total: 7 }) } as unknown as Roller;
 type Shown = Parameters<typeof RollAskDialog>[0];
 let dialog: Shown | null = null;
 const render = () =>

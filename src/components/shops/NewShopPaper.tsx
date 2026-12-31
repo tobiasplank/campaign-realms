@@ -25,8 +25,10 @@ import { saveDocument } from '../../lib/documents';
 import { DOCUMENT_KINDS, DOCUMENT_LIMITS, SEAL_COLORS, type DocumentKind, type SealColor } from '../../lib/documents/document';
 import { emptyDraft, fitDraft } from '../../lib/documents/draft';
 import { SHOP_LIMITS } from '../../lib/shops/shop';
+import { chooseByArrow } from '../../lib/ui/choice-group';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
+import '../../styles/shops.css';
 
 export { styles };
 
@@ -92,41 +94,44 @@ export default function NewShopPaper({ onCreated, onClose, campaignId, keys, ide
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 sm:grid-cols-[minmax(0,1fr)_13rem]">
         <div className="space-y-4">
           {error && <Alert tone="danger">{error}</Alert>}
-          <div className="space-y-2" role="group" aria-label={t.dialog.kind}>
-            <p className="text-xs font-medium text-fg-secondary">{t.dialog.kind}</p>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+          <div className="space-y-2">
+            <p className="realm-field-label">{t.dialog.kind}</p>
+            <div className="realm-shop-kinds-of-paper" role="radiogroup" aria-label={t.dialog.kind}>
               {DOCUMENT_KINDS.map((entry) => (
                 <button
                   key={entry}
                   type="button"
-                  aria-pressed={entry === kind}
+                  role="radio"
+                  aria-checked={entry === kind}
+                  tabIndex={entry === kind ? 0 : -1}
                   onClick={() => setKind(entry)}
-                  className={`grid justify-items-center gap-1 rounded-md border bg-canvas px-1 py-2 text-2xs ${entry === kind ? 'border-line-strong font-semibold text-accent' : 'border-line-subtle text-fg-secondary hover:bg-surface-hover'}`}
+                  onKeyDown={chooseByArrow}
                 >
-                  <span className="grid h-14 w-16 place-items-center" aria-hidden="true">
+                  <span aria-hidden="true">
                     <OutsidePaper look={{ kind: entry, cover: '' }} />
                   </span>
-                  {d.kinds[entry]}
+                  <span className={entry === kind ? 'realm-chosen' : undefined}>{d.kinds[entry]}</span>
                 </button>
               ))}
             </div>
           </div>
           <TextField label={t.dialog.name} value={title} onChange={setTitle} required maxLength={DOCUMENT_LIMITS.title} hint={t.dialog.nameHint} />
           <TextField label={d.editor.cover} value={cover} onChange={setCover} maxLength={DOCUMENT_LIMITS.cover} hint={d.editor.coverHint} />
-          <SegmentedControl<SealColor | 'none'> label={t.dialog.seal} value={seal} onChange={setSeal} options={(['none', ...SEAL_COLORS] as const).map((entry) => ({ value: entry, label: d.seals[entry] }))} />
+          <div className="space-y-1.5">
+            <p className="realm-field-label">{t.dialog.seal}</p>
+            <SegmentedControl<SealColor | 'none'> label={t.dialog.seal} value={seal} onChange={setSeal} options={(['none', ...SEAL_COLORS] as const).map((entry) => ({ value: entry, label: d.seals[entry] }))} />
+          </div>
           <TextField label={t.dialog.text} value={text} onChange={setText} rows={5} maxLength={DOCUMENT_LIMITS.page} />
           <p className="text-2xs text-fg-muted">{t.dialog.later}</p>
         </div>
         <aside className="space-y-4">
-          <div className="grid justify-items-center gap-2 rounded-md border border-line-subtle bg-surface-sunken p-4 text-center">
-            <p className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{t.dialog.preview}</p>
-            <span className="grid h-28 place-items-center" aria-hidden="true">
-              <span className="scale-150">
-                <OutsidePaper look={look} />
-              </span>
+          <div>
+            <p className="realm-field-label">{t.dialog.preview}</p>
+            <span className="realm-shop-shelf__paper" aria-hidden="true">
+              <OutsidePaper look={look} />
             </span>
-            <span className="text-sm text-fg">{paperName(look, dictionary)}</span>
-            <span className="text-2xs break-words text-fg-muted">{cover.trim() ? formatMessage(d.trade.outside, { text: cover.trim() }) : d.trade.outsideEmpty}</span>
+            <span className="block text-sm font-semibold text-fg">{paperName(look, dictionary)}</span>
+            <span className="block break-words text-2xs text-fg-secondary">{cover.trim() ? formatMessage(d.trade.outside, { text: cover.trim() }) : d.trade.outsideEmpty}</span>
           </div>
           <NumberField label={t.price} value={price} onChange={setPrice} min={0} max={SHOP_LIMITS.price / 100} step={0.01} />
         </aside>

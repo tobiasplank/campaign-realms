@@ -31,7 +31,7 @@ describe('encounter reports (S1b)', () => {
   it('gives the end screen what the fight gave it', () => {
     const summary = summarize(reportState(report));
     expect(summary.result).toBe('victory');
-    expect(summary.characters.map((item) => [item.combatant.name, item.outcome, item.xp])).toEqual([['Tamsin', 'standing', 100]]);
+    expect(summary.characters.map((item) => [item.combatant.name, item.outcome])).toEqual([['Tamsin', 'standing']]);
     expect(summary.defeated.map((item) => item.name)).toEqual(['Bandit']);
     const fled = summarize(reportState({ ...report, escaped: true, fighters: [report.fighters[0], { ...report.fighters[1], health: 'bloodied' }] }));
     expect(fled.fled.map((item) => item.name)).toEqual(['Bandit']);

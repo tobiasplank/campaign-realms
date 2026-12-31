@@ -1,0 +1,4 @@
+{
+  "parts": { "accounts": "patch" },
+  "summary": "Delete a new mail address nobody confirmed within 48 hours, and where and when a device was used as soon as its sign-in runs out"
+}

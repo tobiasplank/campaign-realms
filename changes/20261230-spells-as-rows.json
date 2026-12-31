@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "minor", "encounters": "patch", "character-wizard": "patch" },
+  "summary": "Find spells as rows with their slots, open one beside the list to choose how to cast it and roll at once, and prepare spells in a window of their own"
+}

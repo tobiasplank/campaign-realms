@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "patch" },
+  "summary": "Load the styles of the sheet, the fight and the overview only on the pages that show them, so every campaign page starts lighter"
+}

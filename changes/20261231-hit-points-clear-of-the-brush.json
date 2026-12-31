@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch" },
+  "summary": "Keep the first digit of the hit points clear of the frayed start of a wide bar in the fight"
+}

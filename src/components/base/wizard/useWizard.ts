@@ -63,14 +63,15 @@ function writeStepToUrl(key: string, mode: 'push' | 'replace') {
   else window.history.replaceState({ ...window.history.state, wizardStep: key }, '', url);
 }
 
-/** Whether a step shows as done: passed (all are on a footer step, `flowIndex` -1) and not marked open */
-export function stepDone(flow: readonly { key: string; open?: boolean }[], flowIndex: number, key: string): boolean {
-  const index = flow.findIndex((step) => step.key === key);
-  if (index === -1 || flow[index].open) return false;
-  return flowIndex === -1 || index < flowIndex;
+/** Whether a step shows as done: passed once (going back takes nothing away) or settled by what is there, not marked open and with nothing it refuses */
+export function stepDone(step: { open?: boolean; done?: boolean } | undefined, passed: boolean, refusal: string | null | undefined): boolean {
+  return step !== undefined && !step.open && !refusal && (passed || step.done === true);
 }
 
-export function useWizard<TData>(steps: WizardStep<TData>[], data: TData): WizardState<TData> {
+/** What keeps a step from being passed; null when nothing does */
+export const refusalOf = <TData>(step: Pick<WizardStep<TData>, 'blocked' | 'validate'>, data: TData): string | null => step.blocked || step.validate?.(data) || null;
+
+export function useWizard<TData>(steps: WizardStep<TData>[], data: TData, exists = false): WizardState<TData> {
   const topLevel = useMemo(() => steps.filter((step) => step.placement !== 'footer'), [steps]);
   const footer = useMemo(() => steps.filter((step) => step.placement === 'footer'), [steps]);
   const flow = useMemo(() => topLevel.flatMap((step) => [step, ...(step.children ?? [])]), [topLevel]);
@@ -143,7 +144,7 @@ export function useWizard<TData>(steps: WizardStep<TData>[], data: TData): Wizar
 
   // What was refused may be put right on the step itself: the message goes with its reason
   useEffect(() => {
-    if (error && !currentStep?.validate?.(data)) setError(null);
+    if (error && !(currentStep && refusalOf(currentStep, data))) setError(null);
   }, [error, currentStep, data]);
 
   const navigate = useCallback((key: string) => {
@@ -156,7 +157,7 @@ export function useWizard<TData>(steps: WizardStep<TData>[], data: TData): Wizar
   const validateBefore = useCallback(
     (endExclusive: number): boolean => {
       for (let i = 0; i < endExclusive; i++) {
-        const message = flow[i].validate?.(data) ?? null;
+        const message = refusalOf(flow[i], data);
         if (message) {
           if (flow[i].key !== currentKey) navigate(flow[i].key);
           refuse(message);
@@ -189,7 +190,7 @@ export function useWizard<TData>(steps: WizardStep<TData>[], data: TData): Wizar
 
   const next = useCallback((): boolean => {
     if (flowIndex === -1) return false;
-    const message = flow[flowIndex].validate?.(data) ?? null;
+    const message = refusalOf(flow[flowIndex], data);
     if (message) {
       refuse(message);
       return false;
@@ -211,9 +212,19 @@ export function useWizard<TData>(steps: WizardStep<TData>[], data: TData): Wizar
 
   const validateAll = useCallback(() => validateBefore(flow.length), [validateBefore, flow.length]);
 
+  // Steps someone has gone past, by key: the flow may change behind them
+  const [passed, setPassed] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    const before = (flowIndex === -1 ? flow : flow.slice(0, flowIndex)).map(({ key }) => key);
+    setPassed((known) => (before.every((key) => known.has(key)) ? known : new Set([...known, ...before])));
+  }, [flow, flowIndex]);
+
   const isComplete = useCallback(
-    (key: string) => stepDone(flow, flowIndex, key),
-    [flow, flowIndex]
+    (key: string) => {
+      const step = flow.find((candidate) => candidate.key === key);
+      return stepDone(step, exists || passed.has(key), step?.validate?.(data));
+    },
+    [flow, passed, exists, data]
   );
 
   const topKey = parentOf.get(currentKey) ?? currentKey;

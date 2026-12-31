@@ -17,24 +17,27 @@
  *   points; the DM approval follows in phase 8.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Icon from '../../base/Icon';
+import { later } from '../../base/Later';
 import Toggle from '../../base/Toggle';
+import { wizardSearch } from '../../base/wizard/WizardSearch';
 import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
-import CharacterSheetView, { AbilityGrid, CombatStats } from '../CharacterSheetView';
+import { saveFailure } from './saveFailure';
+import CharacterSheetView from '../CharacterSheetView';
 import { createRulesLabels, type RulesLabels } from '../labels';
-import { StepDetails } from './StepDetails';
 import type { CharacterDraft, PlayerOnly, StepProps } from './types';
 import { type Locale } from '../../../i18n';
 import '../../../i18n/parts/advancing';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/campaign';
+import '../../../i18n/parts/rollStream';
 import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/identity';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
+import { whenIdle } from '../../../lib/ui/whenIdle';
 import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CharacterRecord, WizardCampaign } from '../../../lib/characters/wire';
@@ -55,7 +58,8 @@ import Alert from '../../base/Alert';
 import { useAllowances } from '../useAllowances';
 import StepParty, { type WizardParties } from './StepParty';
 import { BuildIssues, stepLabelsOf, useBuildSteps } from './buildSteps';
-import { ChecklistButton, ChecklistPanel, openTask } from './WizardChecklist';
+import SoFar, { DraftPicture } from './SoFar';
+import OpenTasks, { leftTasks, openTask } from './WizardChecklist';
 import { anchorOf, firstOpen } from '../../../lib/characters/wizardChecklist';
 import { focusTarget } from '../../../lib/ui/focusTarget';
 import { RollStreamProvider } from '../../play/RollStream';
@@ -68,6 +72,9 @@ import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choi
 import { isComplete, validateCharacterBuild } from '../../../lib/rules/srd521/validate';
 import { createEmptyBuild } from '../../../lib/rules/srd521/index';
 import { isEmptyProfile, parseCharacterProfile, parseCharacterSheet, SECTION_VERSION, STORY_FIELDS, type StoryField } from '../../../lib/rules/srd521/parse';
+import '../../../styles/sheet.css';
+
+const StepDetails = later(() => import('./StepDetails'), { spinner: true });
 
 const AUTOSAVE_INTERVAL_MS = 2000;
 
@@ -121,7 +128,7 @@ export function toSections(draft: CharacterDraft, labels: RulesLabels, resolved:
   return { card, sheet, story };
 }
 
-type SaveState = { kind: 'idle' | 'pending' | 'saving' | 'saved' } | { kind: 'failed'; message: string };
+type SaveState = { kind: 'idle' | 'pending' | 'saving' | 'saved' } | { kind: 'failed'; message: string; status: number };
 
 export interface Stored extends StoredDraft {
   publicId: string;
@@ -173,6 +180,7 @@ export function Editor({
   cancelHref: string;
 }) {
   const t = dictionary.characterWizard;
+  useEffect(() => whenIdle(StepDetails.preload), []);
   const [data, setData] = useState<CharacterDraft>(initial);
   const { points: allowed, unknown: allowedUnknown } = useAllowances();
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content, data.references), [dictionary, lang, content, data.references]);
@@ -316,7 +324,7 @@ export function Editor({
       // A conflict means another tab wrote newer revisions; stop instead of overwriting.
       if (err instanceof CharacterApiError && err.status === 409) blocked.current = true;
       failure.current = new CharacterApiError(err instanceof CharacterApiError ? err.status : 500, message);
-      setSaveState({ kind: 'failed', message });
+      setSaveState({ kind: 'failed', message, status: failure.current.status });
     } finally {
       lastSaveAt.current = Date.now();
     }
@@ -330,13 +338,33 @@ export function Editor({
     return run;
   }, [persist]);
 
+  // What could not be saved yet was taken back: nothing is left to save
+  const waits = saveState.kind === 'failed' || saveState.kind === 'pending';
+  useEffect(() => {
+    if (dirty || !waits || blocked.current) return;
+    failure.current = null;
+    setSaveState({ kind: 'idle' });
+  }, [dirty, waits]);
+
   // Throttled autosave of drafts: at most one save every AUTOSAVE_INTERVAL_MS
   useEffect(() => {
     if (editing || forPlayer || !dirty || blocked.current) return;
     setSaveState((state) => (state.kind === 'saving' ? state : { kind: 'pending' }));
-    const wait = Math.max(AUTOSAVE_INTERVAL_MS - (Date.now() - lastSaveAt.current), 300);
-    const timer = window.setTimeout(() => void runSave(), wait);
-    return () => window.clearTimeout(timer);
+    let timer = 0;
+    let gone = false;
+    const waitFor = () => Math.max(AUTOSAVE_INTERVAL_MS - (Date.now() - lastSaveAt.current), 300);
+    const save = async () => {
+      // A save on its way does not hold this change: it gets one of its own afterwards
+      if (saving.current) {
+        await saving.current;
+        if (!gone) timer = window.setTimeout(() => void save(), waitFor());
+      } else void runSave();
+    };
+    timer = window.setTimeout(() => void save(), waitFor());
+    return () => {
+      gone = true;
+      window.clearTimeout(timer);
+    };
   }, [data, dirty, runSave, editing, forPlayer]);
 
   const stepProps: StepProps = { data, update, content, resolved, labels, t, dictionary, pictures, playerOnly: forPlayer?.playerOnly };
@@ -361,7 +389,8 @@ export function Editor({
   // Reopen the step named in the address once (after a share changed)
   const [requestedStep, setRequestedStep] = useState(() => {
     const key = new URLSearchParams(window.location.search).get(STEP_PARAM);
-    return key ? { key, nonce: 1 } : null;
+    // The alignment had a step of its own before it moved to the person
+    return key ? { key: key === 'alignment' ? 'details' : key, nonce: 1 } : null;
   });
   // A link to one open choice names it behind `#`: point at it once, then forget it, or every later step would keep it
   useEffect(() => {
@@ -373,52 +402,60 @@ export function Editor({
   // The checklist opens steps from outside the step content (S5)
   const jump = useCallback((key: string) => setRequestedStep((previous) => ({ key, nonce: (previous?.nonce ?? 1) + 1 })), []);
 
-  const steps: WizardStep<CharacterDraft>[] = [
+  const stepOpen = (key: string) => build.checklist.some((item) => item.step === key && item.state === 'open');
+  const stepSettled = (key: string) => !stepOpen(key) && build.checklist.some((item) => item.step === key);
+  // The mark follows what is chosen, not the way: a circle while a task is open, also one that lets the player go on, a check once all are settled
+  const marked = (step: WizardStep<CharacterDraft>): WizardStep<CharacterDraft> => ({ ...step, open: stepOpen(step.key), done: step.done || stepSettled(step.key), children: step.children?.map(marked) });
+  const steps = ([
     ...(parties && parties.data.parties.length > 0
-      ? [{ key: 'party', label: t.steps.party, render: () => <StepParty parties={parties} t={t.partyStep} dictionary={dictionary} /> }]
+      ? [{ key: 'party', label: t.steps.party, noSearch: true, render: () => <StepParty parties={parties} t={t.partyStep} dictionary={dictionary} /> }]
       : []),
     build.classStep,
     build.originStep,
     build.abilitiesStep,
-    build.alignmentStep,
     {
       key: 'details',
       label: t.steps.details,
+      group: t.groups.person,
+      noSearch: true,
       validate: (draft) => (draft.name.trim() ? null : t.validation.nameRequired),
       render: () => <StepDetails {...stepProps} />,
+      children: [
+        ...(sharing
+          ? [
+              {
+                key: 'sharing',
+                // Asks for nothing: it doesn't keep its group open
+                done: !stepOpen('details'),
+                label: t.steps.sharing,
+                noSearch: true,
+                render: () => (
+                  <div className="space-y-6">
+                    <WizardStepHeader title={t.sharingStep.title} description={t.sharingStep.text} />
+                    <CampaignSharing record={sharing.record} identity={identity} campaign={sharing.campaign} beforeChange={saveBeforeShare} dictionary={dictionary} />
+                  </div>
+                ),
+              },
+            ]
+          : []),
+      ],
     },
-    ...(sharing
-      ? [
-          {
-            key: 'sharing',
-            label: t.steps.sharing,
-            render: () => (
-              <div className="space-y-6">
-                <WizardStepHeader title={t.sharingStep.title} description={t.sharingStep.text} />
-                <CampaignSharing record={sharing.record} identity={identity} campaign={sharing.campaign} beforeChange={saveBeforeShare} dictionary={dictionary} />
-              </div>
-            ),
-          },
-        ]
-      : []),
     {
       key: 'summary',
       label: t.steps.summary,
-      hideAside: true,
+      noSearch: true,
       validate: () => (isComplete(issues) ? null : t.validation.incomplete),
       render: ({ goTo }) => renderSummary(goTo),
     },
-  ];
+  ] satisfies WizardStep<CharacterDraft>[]).map(marked);
 
   const stepLabels = stepLabelsOf(steps);
-  const checklistProps = { items: build.checklist, stepLabels, labels, dictionary, goTo: jump };
 
   function renderSummary(goTo: (key: string) => void) {
     return (
       <div className="space-y-6">
         <WizardStepHeader title={t.summaryStep.title} description={t.summaryStep.text} />
-        <BuildIssues issues={issues} labels={labels} t={t.summaryStep} issueTarget={build.issueTarget} stepLabels={stepLabels} goTo={goTo} />
-        <h3 className="font-serif text-xl font-bold text-heading">{data.name || dictionary.characters.card.unnamed}</h3>
+        <BuildIssues issues={issues} checklist={build.checklist} labels={labels} dictionary={dictionary} stepLabels={stepLabels} goTo={goTo} />
         <CharacterSheetView sheet={sheet} content={content} labels={labels} dictionary={dictionary} />
       </div>
     );
@@ -500,46 +537,41 @@ export function Editor({
     if (path && path !== storedPortrait.current) void deletePortrait(path);
   };
 
-  const statusText =
+  const failed =
     saveState.kind === 'failed'
-      ? formatMessage(t.autosave.failed, { error: saveState.message })
-      : (editing || forPlayer) && shownKind !== 'saving'
-        ? t.autosave[dirty ? 'editingChanged' : 'editing']
-        : t.autosave[shownKind === 'idle' && dirty ? 'pending' : shownKind];
+      ? saveFailure({
+          message: formatMessage(t.autosave.failed, { error: saveState.message }),
+          status: saveState.status,
+          conflict: blocked.current,
+          draft: !editing && !forPlayer,
+          save: () => void runSave(),
+          signIn: (onReturn) => {
+            window.open(`/login?redirect=${encodeURIComponent('/dashboard')}`, '_blank', 'noopener');
+            window.addEventListener('focus', onReturn, { once: true });
+          },
+          labels: t.autosave,
+        })
+      : null;
 
-  const preview = resolved.classEntry ? (
-    <div className="space-y-4">
-      <div>
-        <span className="block font-serif font-bold text-heading truncate">{data.name || dictionary.characters.card.unnamed}</span>
-        <span className="block text-2xs text-fg-muted">
-          {[labels.text(resolved.species?.name), labels.classes(resolved.classes.map((cls) => ({ ref: cls.entry.ref, level: cls.level }))), formatMessage(t.preview.level, { level: data.build.level })]
-            .filter(Boolean)
-            .join(' · ')}
-        </span>
-      </div>
-      <AbilityGrid sheet={sheet} labels={labels} />
-      <CombatStats sheet={sheet} labels={labels} dictionary={dictionary} />
-    </div>
-  ) : (
-    <p className="text-xs text-fg-muted">{t.preview.empty}</p>
-  );
-  // The checklist beside the card, the preview below it (S5)
-  const aside = (
-    <div className="space-y-6">
-      <ChecklistPanel {...checklistProps} />
-      <div className="border-t border-line-subtle pt-4">
-        <span className="mb-3 block text-2xs font-bold uppercase tracking-wider text-fg-muted">{dictionary.wizard.previewTitle}</span>
-        {preview}
-      </div>
-    </div>
+  const statusText =
+    (editing || forPlayer) && shownKind !== 'saving'
+        ? t.autosave[dirty ? 'editingChanged' : 'editing']
+        : t.autosave[shownKind !== 'idle' ? shownKind : dirty ? 'pending' : initialStored ? 'saved' : 'idle'];
+
+  const aside = (step: string) => (
+    <SoFar data={data} resolved={resolved} sheet={sheet} labels={labels} dictionary={dictionary} npc={Boolean(forPlayer?.npc)} facts={step === 'summary'}>
+      {step !== 'summary' && <OpenTasks items={build.checklist} stepLabels={stepLabels} labels={labels} dictionary={dictionary} goTo={jump} />}
+    </SoFar>
   );
 
   return (
     <RollStreamProvider campaignId={campaignId} identity={identity} characterName={data.name.trim()} labels={dictionary.rollStream}>
     <Wizard
       title={forPlayer?.npc?.title ?? (initialStored ? t.editTitle : t.createTitle)}
+      subject={initialStored && !forPlayer?.npc ? data.name.trim() || undefined : undefined}
       subtitle={forPlayer?.npc?.subtitle ?? (campaign ? formatMessage(t.campaignContext.subtitle, { campaign: campaign.title }) : t.subtitle)}
-      icon="user-plus"
+      status={statusText}
+      failure={failed}
       steps={steps}
       data={data}
       onUpdate={update}
@@ -548,7 +580,7 @@ export function Editor({
       submittingLabel={editing || forPlayer ? dictionary.wizard.saving : t.submitting}
       saveAnytime={editing}
       requestedStep={requestedStep}
-      search={t.search}
+      search={wizardSearch(t.search)}
       isSubmitting={submitting}
       onSubmit={() => void handleSubmit()}
       cancelHref={cancelHref}
@@ -557,20 +589,22 @@ export function Editor({
       submitOpen={editing && mayStore}
       notice={notice}
       aside={aside}
-      asideTitle={t.checklist.title}
+      asidePlain
+      headPicture={DraftPicture({ data, resolved, npc: Boolean(forPlayer?.npc) })}
+      openCount={leftTasks(build.checklist, labels, dictionary).filter(({ state }) => state === 'open').length}
       contentTop={
-        <>
-        {allowedUnknown && issues.some(({ severity }) => severity === 'error') && <Alert tone="warning" className="mb-4">{dictionary.characters.fixes.allowedUnknown}</Alert>}
-        <div className="mb-4 xl:hidden">
-          <ChecklistButton {...checklistProps} />
-        </div>
-        </>
+        allowedUnknown &&
+        issues.some(({ severity }) => severity === 'error') && (
+          <Alert tone="warning" className="mb-4">
+            {dictionary.characters.fixes.allowedUnknown}
+          </Alert>
+        )
       }
       onIncomplete={() => {
-        const first = firstOpen(build.checklist);
-        if (first) openTask(first, jump);
+        const open = firstOpen(build.checklist);
+        if (open) openTask(open, jump);
       }}
-      navFooterNote={
+      navFooterNote={(campaign?.dm || forPlayer?.hint) && (
         <>
         {campaign?.dm && (
           <Toggle
@@ -583,12 +617,8 @@ export function Editor({
           />
         )}
         {forPlayer?.hint && <p className="mb-1 text-2xs text-fg-muted">{forPlayer.hint}</p>}
-        <p className={`flex items-center gap-1.5 text-2xs ${saveState.kind === 'failed' ? 'text-danger' : 'text-fg-muted'}`} aria-live="polite">
-          <Icon name={shownKind === 'saving' ? 'loader' : shownKind === 'failed' ? 'alert-circle' : 'save'} className={shownKind === 'saving' ? 'animate-spin' : undefined} />
-          {statusText}
-        </p>
         </>
-      }
+      )}
     />
     </RollStreamProvider>
   );

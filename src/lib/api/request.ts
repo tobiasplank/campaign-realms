@@ -9,13 +9,14 @@
  */
 import { CLIENT_HEADER, OUTDATED_STATUS } from '../versions/client';
 import { ownVersion } from '../versions/current';
-import { ACCOUNT_CHANGED_HEADER, ACCOUNT_HEADER } from '../auth/accountGuard';
+import { ACCOUNT_CHANGED_HEADER, ACCOUNT_HEADER, ALWAYS_OPEN } from '../auth/accountGuard';
 import { SESSION_ENDED_HEADER } from '../auth/sessionEnd';
 import { announceAccountChange, hasAccountChanged } from '../crypto/accountChange';
 import { cryptoMemoryStore } from '../crypto/memoryStore';
-import { announceSessionEnd, hasSessionEnded, pageAccount } from '../crypto/sessionEnd';
+import { announceSessionEnd, announceSignInNeeded, hasSessionEnded, pageAccount } from '../crypto/sessionEnd';
 import { announceOutdated } from '../versions/outdated';
 import { takeEarly } from './early';
+import { serverAnswered } from './loadAgain';
 import { sharedWritten } from './shared';
 
 const reads = (method = 'GET') => ['GET', 'HEAD'].includes(method.toUpperCase());
@@ -36,11 +37,17 @@ export async function apiFetch(url: string, init: RequestInit = {}): Promise<Res
   let ok = false;
   try {
     // eslint-disable-next-line no-restricted-syntax -- the one place that calls fetch
-    const response = await fetch(url, { ...init, headers });
+    const response = await fetch(url, { ...init, headers }).catch((err: unknown) => {
+      // Given up by the page itself, it says nothing about the connection
+      if (!init.signal?.aborted) serverAnswered(false);
+      throw err;
+    });
+    serverAnswered(true);
     ok = response.ok;
     if (response.status === OUTDATED_STATUS) announceOutdated();
     if (response.headers.has(ACCOUNT_CHANGED_HEADER)) announceAccountChange();
     if (response.headers.has(SESSION_ENDED_HEADER)) announceSessionEnd();
+    else if (response.status === 401 && account && !reads(init.method) && !ALWAYS_OPEN.test(url)) announceSignInNeeded();
     return response;
   } finally {
     // Also when the answer never came: the write may have been stored

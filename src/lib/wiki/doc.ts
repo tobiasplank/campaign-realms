@@ -45,8 +45,8 @@ export function cleanVeilHint(value: unknown): string | undefined {
   return text || undefined;
 }
 
-/** Number of veil palettes (`.realm-veil--v1` to `--v6` in global.css) */
-export const VEIL_VARIANTS = 6;
+/** Number of forms of the stroke (`.realm-veil--v1` to `--v4` in writing.css) */
+export const VEIL_VARIANTS = 4;
 
 /** Palette of a veil, stable for its id, so neighbouring veils differ */
 export function veilVariant(id: string | null | undefined): number {
@@ -253,6 +253,15 @@ function walk(nodes: readonly WikiNode[] | undefined, visit: (node: WikiNode) =>
     visit(node);
     walk(node.content, visit);
   }
+}
+
+/** Whether a passage the reader can't open left its veil in the text */
+export function holdsVeils(doc: WikiDoc): boolean {
+  let found = false;
+  walk(doc.content, (node) => {
+    if (node.type === 'veil' || node.type === 'veilBlock') found = true;
+  });
+  return found;
 }
 
 /** Plain text of a node */

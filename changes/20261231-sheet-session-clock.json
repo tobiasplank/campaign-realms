@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch" },
+  "summary": "Show the session clock of the character sheet in its header, on phones beside the logo, instead of in a strip of its own."
+}

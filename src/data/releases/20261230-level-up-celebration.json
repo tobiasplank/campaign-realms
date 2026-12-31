@@ -24,12 +24,5 @@
     "en": "The animation comes by itself once per level and device when you open the character sheet. During a fight it waits until the fight is over. You also see it every time you press “Level up” on the character sheet. If you have switched off motion, the new level appears without the animation.",
     "de": "Von selbst kommt die Animation einmal pro Stufe und Gerät, wenn du den Charakterbogen öffnest. Während eines Kampfes wartet sie, bis er vorbei ist. Außerdem siehst du sie jedes Mal, wenn du auf dem Charakterbogen auf „Stufenaufstieg“ drückst. Hast du Bewegungen ausgeschaltet, erscheint die neue Stufe ohne Animation."
   },
-  "image": {
-    "en": "/releases/20261230-level-up-celebration/level-en.webp",
-    "de": "/releases/20261230-level-up-celebration/level-de.webp"
-  },
-  "alt": {
-    "en": "A window with a hero above misty mountains says “Level 5 reached!”, lists what is new and offers “Level up now” and “Later”",
-    "de": "Ein Fenster mit einem Helden über nebligen Bergen meldet „Stufe 5 erreicht!“, nennt das Neue und bietet „Jetzt aufsteigen“ und „Später“ an"
-  }
+  "art": "event-level-up"
 }

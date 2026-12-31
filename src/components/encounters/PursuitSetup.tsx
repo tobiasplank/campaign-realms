@@ -114,15 +114,14 @@ export default function PursuitSetup({ dictionary, lang, campaignId, keys, state
       open
       size="lg"
       title={t.title}
-      icon="footprints"
       closeLabel={dictionary.ui.close}
       onClose={onClose}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
+          <Button onClick={onClose}>
             {dictionary.ui.cancel}
           </Button>
-          <Button variant="primary" icon="footprints" busy={busy} disabled={locked || event === null || levels === null} onClick={() => event && onStart(event)}>
+          <Button variant="primary" busy={busy} disabled={locked || event === null || levels === null} onClick={() => event && onStart(event)}>
             {t.start}
           </Button>
         </>
@@ -138,7 +137,7 @@ export default function PursuitSetup({ dictionary, lang, campaignId, keys, state
             onChange={(value) => setSurroundings(value === 'none' ? null : value)}
           />
           <div className="space-y-1.5">
-            <span className="block text-sm font-medium text-fg">{t.distanceForAll}</span>
+            <span className="realm-field-label">{t.distanceForAll}</span>
             <SegmentedControl
               label={t.distanceForAll}
               value={preset}
@@ -148,24 +147,20 @@ export default function PursuitSetup({ dictionary, lang, campaignId, keys, state
           </div>
         </div>
         <section aria-labelledby="pursuit-sides">
-          <h3 id="pursuit-sides" className="mb-2 text-xs font-semibold text-fg-muted">
+          <h3 id="pursuit-sides" className="realm-fight-heading mb-2">
             {t.who}
           </h3>
-          <ul className="space-y-2">
+          <ul className="realm-surface realm-list-rule realm-picture-rows realm-count-rows">
             {rows.map((item) => (
-              <li key={item.pid} className="realm-start-row">
-                <CombatantAvatar combatant={item} portraits={portraits} size="sm" plain />
-                <span className="min-w-24 flex-1 break-words">
-                  <strong className="text-fg">{item.name}</strong>
-                  <span className="block text-2xs text-fg-muted">{item.health === 'defeated' ? dictionary.encounters.run.health.defeated : formatMessage(t.perTurn, { distance: feet(turnOf(item)) })}</span>
+              <li key={item.pid}>
+                <span className="realm-picture-rows__link">
+                  <CombatantAvatar combatant={item} portraits={portraits} size="sm" plain className="realm-fight-portrait" />
+                  <span className="min-w-0 flex-1">
+                    <span className="realm-picture-rows__name">{item.name}</span>
+                    <span className="realm-picture-rows__detail">{item.health === 'defeated' ? dictionary.encounters.run.health.defeated : formatMessage(t.perTurn, { distance: feet(turnOf(item)) })}</span>
+                  </span>
                 </span>
-                <SegmentedControl
-                  label={formatMessage(t.roleOf, { name: item.name })}
-                  value={roleOf(item)}
-                  options={PURSUIT_ROLES.map((value) => ({ value, label: t.roles[value] }))}
-                  onChange={(role) => setRoles((all) => new Map(all).set(item.pid, role))}
-                />
-                <span className="realm-start-row__distance">
+                <span className="ms-auto flex flex-wrap items-center justify-end gap-2">
                   {roleOf(item) === 'pursuer' && (
                     <NumberStepper
                       {...RULE_RANGES.near}
@@ -177,6 +172,14 @@ export default function PursuitSetup({ dictionary, lang, campaignId, keys, state
                       format={feet}
                     />
                   )}
+                  <SelectField
+                    hideLabel
+                    className="w-40"
+                    label={formatMessage(t.roleOf, { name: item.name })}
+                    value={roleOf(item)}
+                    options={PURSUIT_ROLES.map((value) => ({ value, label: t.roles[value] }))}
+                    onChange={(role) => setRoles((all) => new Map(all).set(item.pid, role))}
+                  />
                 </span>
               </li>
             ))}
@@ -197,7 +200,7 @@ export default function PursuitSetup({ dictionary, lang, campaignId, keys, state
             {formatMessage(count === 1 ? t.odds.one : t.odds.other, values)}
           </Alert>
         )}
-        <p className="text-2xs text-fg-muted">{t.houseRule}</p>
+        <p className="text-2xs text-fg-secondary">{t.houseRule}</p>
       </div>
     </Dialog>
   );

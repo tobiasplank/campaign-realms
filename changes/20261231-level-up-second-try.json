@@ -1,0 +1,4 @@
+{
+  "parts": { "character-wizard": "patch", "rules-engine": "patch" },
+  "summary": "A level up whose saving stopped halfway goes on with the next try, and the steps say earlier what a class or an earlier choice still needs"
+}

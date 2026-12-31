@@ -1,39 +1,46 @@
 ---
 /**
- * Dashboard: the user's campaigns and characters (ciphertext; the cards
- * decrypt in the browser) and private journals kept after leaving.
+ * The page after signing in (redesign, plan
+ * 20261230_plan_redesign_foundation.md, stage 3): where the member was last,
+ * what waits for them, their campaigns and characters (ciphertext; the cards
+ * decrypt in the browser) and private journals kept after leaving. Accounts
+ * without anything yet see how to begin, admin accounts what waits for them.
  */
-import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../lib/images/crop';
 import Layout from '../layouts/Layout.astro';
-import Card from '../components/base/Card.astro';
-import Heading from '../components/base/Heading.astro';
 import Action from '../components/base/Action.astro';
 import AppNavbar from '../components/base/AppNavbar.astro';
-import EmptyArt from '../components/base/EmptyArt';
-import EmptyState from '../components/base/EmptyState.astro';
-import IconBadge from '../components/base/IconBadge.astro';
-import SectionHeader from '../components/base/SectionHeader.astro';
+import Artwork from '../components/base/Artwork';
+import HeadPicture from '../components/base/HeadPicture';
+import Icon from '../components/base/Icon.astro';
+import Unread from '../components/base/Unread.astro';
 import CampaignCard, { type CampaignCardData } from '../components/campaign/CampaignCard.astro';
+import CharacterCards, { type CampaignLink } from '../components/character/CharacterCards';
+import NeedsYou from '../components/dashboard/NeedsYou';
+import LeftJournals from '../components/journal/LeftJournals';
 import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
-import { canBringCharacters, hasCampaignRight, isCampaignDm } from '../lib/rbac';
-import type { CampaignRole } from '../types/database.types';
-import { campaignRoleOf } from '../lib/campaign/roles';
-import { createSupabaseServerClient, createSupabaseServiceClient } from '../lib/supabase';
-import { toAssetProxyUrl } from '../lib/assets';
+import RollLogButton from '../components/play/RollLogButton';
+import { resolveLocale } from '../i18n';
 import { logApiError } from '../lib/api/errors';
 import { campaignBanner } from '../lib/art';
-import { resolveLocale } from '../i18n';
-import CharacterCards, { type CampaignLink } from '../components/character/CharacterCards';
-import Unread from '../components/base/Unread.astro';
-import { loadOwnCharacters } from '../lib/characters/server';
-import { partRead } from '../lib/characters/pages';
-import { CHARACTER_SECTIONS } from '../lib/crypto/characterSections';
-import { PREMADE_CHARACTERS_PATH } from '../lib/characters/paths';
-import RollLogButton from '../components/play/RollLogButton';
-import CrownAnswer from '../components/campaign/crowns/CrownAnswer';
+import { toAssetProxyUrl } from '../lib/assets';
+import { adminRequest } from '../lib/auth/admin';
+import { campaignApprovalMode, sheetRulesMark } from '../lib/campaign/approvalMode';
 import { loadOwnerCrownRequests } from '../lib/campaign/crownRequests';
-import LeftJournals from '../components/journal/LeftJournals';
+import { campaignPath } from '../lib/campaign/invites';
+import { lastVisited } from '../lib/campaign/openItems';
+import { loadOpenItems } from '../lib/campaign/players';
+import { campaignRoleOf } from '../lib/campaign/roles';
+import { partRead } from '../lib/characters/pages';
+import { NEW_CHARACTER_PATH, PREMADE_CHARACTERS_PATH } from '../lib/characters/paths';
+import { loadOwnCharacters } from '../lib/characters/server';
+import { CHARACTER_SECTIONS } from '../lib/crypto/characterSections';
+import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../lib/images/crop';
 import type { LeftJournalSummary } from '../lib/journal/left';
+import { canBringCharacters, hasCampaignRight, isCampaignDm } from '../lib/rbac';
+import { RELEASE_PROPOSALS } from '../lib/releases/catalog';
+import { createSupabaseServerClient, createSupabaseServiceClient } from '../lib/supabase';
+import type { CampaignRole } from '../types/database.types';
+import '../styles/start.css';
 const { t } = Astro.locals;
 
 const user = Astro.locals.user;
@@ -42,12 +49,12 @@ if (!user) {
 }
 
 const displayName = user.displayName || user.username || t('dashboard.defaultDisplayName');
+const locale = Astro.locals.locale || resolveLocale(Astro);
 
 const supabase = createSupabaseServerClient(Astro);
-const serviceClient = createSupabaseServiceClient();
-const db = serviceClient || supabase;
+const db = createSupabaseServiceClient() || supabase;
 
-// Campaigns the user belongs to; null when they could not be read, which only their card says
+// Campaigns the user belongs to; null when they could not be read, which only their part of the page says
 async function loadCampaigns(userId: string): Promise<CampaignCardData[] | null> {
   const { data: memberRows, error: memberError } = await db.from('campaign_members').select('campaign_id, role').eq('user_id', userId);
   const memberCampaignIds = (memberRows ?? []).map((m) => m.campaign_id);
@@ -73,158 +80,225 @@ async function loadCampaigns(userId: string): Promise<CampaignCardData[] | null>
       thumbnailUrl: toAssetProxyUrl(c.thumbnail_url),
       thumbnailCrop: parseImageCrops(c.thumbnail_crops, CAMPAIGN_IMAGE_USES).card ?? null,
       banner: campaignBanner(c.fallback_banner),
-      languages: c.languages,
       role,
       isGameMaster: isCampaignDm(role),
+      approvesAll: campaignApprovalMode(c.module_settings) === 'always',
+      rules: sheetRulesMark(c.character_rules, c.module_settings),
     };
   });
 }
-const loadedCampaigns = await loadCampaigns(user.id);
-const campaigns = loadedCampaigns ?? [];
 
-// Characters: only ciphertext and metadata here; the cards decrypt in the browser.
-const locale = Astro.locals.locale || resolveLocale(Astro);
-const characters = (await partRead(async () => (user.isAdmin ? [] : await loadOwnCharacters(supabase, user.id, { sections: CHARACTER_SECTIONS }))))?.value ?? null;
+/** When the member last opened each of their campaigns; only decorates the greeting */
+async function loadVisits(userId: string) {
+  const { data, error } = await supabase.from('campaign_member_visits').select('campaign_id, seen_at').eq('user_id', userId).order('seen_at', { ascending: false }).limit(20);
+  if (error) logApiError('dashboard', 'Loading the visits failed', error);
+  return data ?? [];
+}
+
+/** Private journals of campaigns the user left, readable for 30 days (phase J2) */
+async function loadLeftJournals(): Promise<LeftJournalSummary[] | null> {
+  const { data, error } = await supabase.rpc('left_private_journals');
+  if (error) logApiError('dashboard', 'Loading the former journals failed', error);
+  return error ? null : data.map((row) => ({ campaignId: row.campaign_id, title: row.title, leftAt: row.left_at, entries: row.entries }));
+}
+
+const none = Promise.resolve(null);
+const [loadedCampaigns, loadedCharacters, visits, leftJournals] = user.isAdmin
+  ? [[], { value: [] }, [], []]
+  : await Promise.all([
+      loadCampaigns(user.id),
+      partRead(() => loadOwnCharacters(supabase, user.id, { sections: CHARACTER_SECTIONS })),
+      loadVisits(user.id),
+      loadLeftJournals(),
+    ]);
+const campaigns = loadedCampaigns ?? [];
+// Only ciphertext and metadata here; the cards decrypt in the browser
+const characters = loadedCharacters?.value ?? null;
 const campaignLinks: CampaignLink[] | null = loadedCampaigns && loadedCampaigns.map((campaign) => ({
   id: campaign.id,
   title: campaign.name,
   publicId: campaign.publicId,
   canBringCharacters: canBringCharacters(campaign.role),
+  leads: campaign.isGameMaster,
+  approvesAll: campaign.approvesAll,
+  picture: campaign.thumbnailUrl ? { url: campaign.thumbnailUrl, crop: campaign.thumbnailCrop ?? null } : campaign.banner,
 }));
 
-// DMs who ask for the crown of a campaign the user owns
-const crownRequests = await loadOwnerCrownRequests(
-  supabase,
-  campaigns.filter((campaign) => hasCampaignRight(campaign.role, 'transfer_ownership')).map((campaign) => ({ id: campaign.id, title: campaign.name })),
-);
+// What waits: DMs who ask for the crown of a campaign the user owns, and what the server can count
+const [crownRequests, openItems] = await Promise.all([
+  loadOwnerCrownRequests(
+    supabase,
+    campaigns.filter((campaign) => hasCampaignRight(campaign.role, 'transfer_ownership')).map((campaign) => ({ id: campaign.id, title: campaign.name })),
+  ),
+  campaigns.length > 0 ? partRead(() => loadOpenItems(supabase, user.id, campaigns.map((campaign) => ({ id: campaign.id, isDm: campaign.isGameMaster, approvesAll: campaign.approvesAll, rules: campaign.rules })))) : none,
+]);
+const drafts = (characters ?? []).filter((character) => character.status === 'draft' && !character.reserveCampaignId).map(({ id, publicId, updatedAt }) => ({ id, publicId, updatedAt }));
+/** Something may wait that could not be read */
+const waitingUnread = crownRequests === null || (campaigns.length > 0 && !openItems);
+const waiting = waitingUnread || (crownRequests?.length ?? 0) + (openItems?.value.items.length ?? 0) + drafts.length > 0;
 
-// Private journals of campaigns the user left, readable for 30 days (phase J2)
-let leftJournals: LeftJournalSummary[] | null = [];
-if (!user.isAdmin) {
-  const { data, error } = await supabase.rpc('left_private_journals');
-  if (error) logApiError('dashboard', 'Loading the former journals failed', error);
-  leftJournals = error ? null : data.map((row) => ({ campaignId: row.campaign_id, title: row.title, leftAt: row.left_at, entries: row.entries }));
+/** The browser finds out whether these wait */
+const unjudged = openItems?.value.unjudged ?? [];
+
+const last = lastVisited(campaigns, visits);
+const goOn = last ?? campaigns.at(0) ?? null;
+/** Nothing yet, and nothing that merely could not be read */
+const first = !user.isAdmin && loadedCampaigns?.length === 0 && characters?.length === 0 && leftJournals?.length === 0;
+
+// Admin accounts: the numbers come only through the admin check, otherwise the rows just lead on
+const gate = user.isAdmin ? await adminRequest(Astro.locals) : null;
+async function loadAdminNumbers() {
+  if (!gate?.ok) return null;
+  const count = (table: 'feedback_reports' | 'bug_reports') => gate.db.from(table).select('id', { count: 'exact', head: true }).eq('status', 'new');
+  const [feedback, bugs, notes] = await Promise.all([count('feedback_reports'), count('bug_reports'), gate.db.from('release_notes').select('id').not('published', 'is', null)]);
+  const error = feedback.error ?? bugs.error ?? notes.error;
+  if (error) {
+    logApiError('dashboard', 'Counting for the admin failed', error);
+    return null;
+  }
+  const published = new Set((notes.data ?? []).map((note) => note.id));
+  return { reports: (feedback.count ?? 0) + (bugs.count ?? 0), proposals: [...RELEASE_PROPOSALS.keys()].filter((id) => !published.has(id)).length };
 }
+const numbers = await loadAdminNumbers();
+const counted = (key: 'newReports' | 'proposals', count: number) => t(`dashboard.admin.${key}.${count === 0 ? 'none' : count === 1 ? 'one' : 'many'}`, { count });
 ---
 
 <Layout title={`${t('dashboard.title')} | ${t('nav.brand')}`}>
-  <div class="min-h-screen flex flex-col">
-    <AppNavbar sticky>
+  <div class="realm-start">
+    <HeadPicture id="place-hearth" tall />
+    <AppNavbar>
+      {!user.isAdmin && (
+        <nav slot="middle" class="realm-start__nav" aria-label={t('dashboard.navLabel')}>
+          <a href="/dashboard" class="realm-chosen font-bold" aria-current="page">{t('dashboard.title')}</a>
+          <a href="/catalog">{t('catalog.navLink')}</a>
+        </nav>
+      )}
       <ProfileDropdown user={user} />
     </AppNavbar>
 
-    <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      <!-- Administrator Mode Notice Banner -->
+    <main class="realm-start__main" data-waiting={waiting ? '' : undefined}>
+      <header class="realm-start__head realm-on-picture">
+        <h1 class="realm-start__title">{t(user.isAdmin ? 'dashboard.admin.hello' : first ? 'dashboard.firstWelcome' : 'dashboard.welcomeUser', { username: displayName })}</h1>
+        {user.isAdmin ? <p class="mt-2 text-sm">{t('dashboard.admin.text')}</p> : first ? <p class="mt-2 text-sm">{t('dashboard.firstText')}</p> : last && <p class="mt-2 text-sm">{t('dashboard.lastIn', { campaign: last.name })}</p>}
+        {!user.isAdmin && (goOn ? (
+          <Action href={campaignPath(goOn.publicId)} label={t('dashboard.continue')} class="realm-start__play" />
+        ) : (
+          loadedCampaigns && <Action href="/campaigns/join" label={t('dashboard.joinWithCode')} class="realm-start__play" />
+        ))}
+      </header>
+
       {user.isAdmin && (
-        <Card variant="bordered" shape="rounded" padding="md" class="!border-warning-line !bg-warning-surface">
-          <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div class="flex items-center gap-3">
-              <IconBadge icon="shield-check" tone="warning" />
-              <div>
-                <h3 class="text-sm font-semibold text-warning">{t('dashboard.adminBannerTitle')}</h3>
-                <p class="text-xs text-fg-secondary mt-0.5 max-w-3xl">{t('dashboard.adminBannerText')}</p>
-              </div>
-            </div>
-            <Action href="/admin" variant="gold" size="sm" icon="arrow-right" label={t('dashboard.adminBannerBtn')} class="shrink-0" />
+        <section class="realm-start-beginnings space-y-3">
+          <ul class="realm-start-admin realm-surface realm-list-rule">
+            {([
+              ['reports', 'message-square', numbers && counted('newReports', numbers.reports), t('dashboard.admin.reports')],
+              ['users', 'user-check', t('dashboard.admin.accountsText'), t('dashboard.admin.accounts')],
+              ['releases', 'sparkles', numbers && counted('proposals', numbers.proposals), t('dashboard.admin.news')],
+            ] as const).map(([tab, icon, detail, name]) => (
+              <li>
+                <a href={`/admin?tab=${tab}`}>
+                  <Icon name={icon} />
+                  <span class="min-w-0 flex-1">
+                    <strong class="block text-sm">{name}</strong>
+                    {detail && <span class="block text-2xs text-fg-secondary">{detail}</span>}
+                  </span>
+                  <Icon name="chevron-right" />
+                </a>
+              </li>
+            ))}
+          </ul>
+          <div class="flex flex-col items-center gap-1">
+            <Action href="/admin" label={t('dashboard.admin.open')} class="realm-start__play" />
+            <form action="/api/auth/logout" method="POST">
+              <button type="submit" class="realm-btn realm-btn--danger">{t('dashboard.logoutButton')}</button>
+            </form>
           </div>
-        </Card>
+        </section>
       )}
 
-      <!-- Welcome Hero Banner -->
-      <Card variant="hero" shape="rounded" padding="lg" frame="hero">
-        <div class="relative z-10 max-w-2xl space-y-2.5">
-          <Heading tagName="h1" tagSize="h2" variant="default" class="tracking-wide">
-            {t('dashboard.welcomeUser', { username: displayName })}
-          </Heading>
-          <p class="text-sm text-fg-muted leading-relaxed font-sans">{t('dashboard.subtitle')}</p>
+      {(waiting || unjudged.length > 0) && (
+        <div class="realm-start__needs space-y-4" data-unsure={waiting ? undefined : ''}>
+          {waitingUnread && <Unread title={t('unread.waiting')} />}
+          <NeedsYou client:load lang={locale} userId={user.id} items={openItems?.value.items ?? []} unjudged={unjudged} crowns={crownRequests ?? []} drafts={drafts} campaigns={campaigns.map(({ id, publicId, name }) => ({ id, publicId, title: name }))} />
         </div>
-      </Card>
+      )}
 
-      <!-- Campaigns -->
-      <section class="space-y-6">
-        <SectionHeader title={t('dashboard.campaignsHeading')} subtitle={t('dashboard.campaignsSubtitle')} count={loadedCampaigns?.length}>
-          {!user.isAdmin && (
-            <Fragment slot="actions">
-              <Action href="/catalog" variant="secondary" size="sm" icon="layers" label={t('catalog.navLink')} />
-              <Action href="/campaigns/join" variant="secondary" size="sm" icon="log-in" label={t('dashboard.joinCampaign')} />
-              <Action href="/campaigns/new" variant="primary" size="sm" icon="plus" label={t('dashboard.createCampaign')} />
-            </Fragment>
-          )}
-        </SectionHeader>
+      {first && (
+        <section class="realm-start-beginnings" aria-labelledby="start-yourself">
+          <h2 id="start-yourself" class="realm-start__heading mb-3">{t('dashboard.startYourself')}</h2>
+          <ul class="realm-surface realm-list-rule realm-picture-rows">
+            {([
+              ['/campaigns/new', 'empty-campaigns', 'createCampaign', 'startCampaign'],
+              [NEW_CHARACTER_PATH, 'empty-characters', 'createCharacter', 'startCharacter'],
+            ] as const).map(([href, art, name, text]) => (
+              <li>
+                <a href={href} class="realm-picture-rows__link">
+                  <span class="realm-picture-rows__picture realm-picture-rows__picture--large overflow-hidden">
+                    <Artwork id={art} sizes="8rem" className="realm-start-beginnings__art" />
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span class="realm-picture-rows__name">{t(`dashboard.${name}`)}</span>
+                    <span class="realm-picture-rows__detail">{t(`dashboard.${text}`)}</span>
+                  </span>
+                  <Icon name="chevron-right" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
-        <Card variant="default" shape="rounded" padding="xl" frame="standard">
-          {user.isAdmin ? (
-            <EmptyState
-              variant="compact"
-              icon="emblem-castle"
-              title={t('dashboard.adminBannerTitle')}
-              description={t('dashboard.adminCampaignsNotice')}
-              primaryAction={{ label: t('dashboard.adminBannerBtn'), href: '/admin', variant: 'secondary', shape: 'rounded', icon: 'arrow-right' }}
-            />
-          ) : !loadedCampaigns ? (
-            <Unread title={t('unread.campaigns')} />
-          ) : campaigns.length === 0 ? (
-            <EmptyArt size="stage" art="empty-campaigns" title={t('dashboard.emptyCampaignsTitle')} titleAs="h3">
-              {t('dashboard.emptyCampaignsText')}
-              <Fragment slot="action">
-                <Action href="/campaigns/new" variant="primary" shape="octagon" icon="plus" label={t('dashboard.emptyCreateBtn')} />
-                <Action href="/campaigns/join" variant="secondary" shape="octagon" icon="log-in" label={t('dashboard.emptyJoinBtn')} />
-              </Fragment>
-            </EmptyArt>
-          ) : (
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {campaigns.map((campaign) => <CampaignCard campaign={campaign} />)}
+      {!user.isAdmin && !first && (
+        <>
+          <section class="realm-start__section realm-start__campaigns" aria-labelledby="start-campaigns">
+            <h2 id="start-campaigns" class="realm-start__heading">{t('dashboard.campaigns')}</h2>
+            <div class="realm-start__ways">
+              <Action href="/campaigns/new" variant="secondary" icon="plus" label={t('dashboard.createCampaign')} />
+              {goOn && <Action href="/campaigns/join" variant="secondary" icon="mail" label={t('dashboard.joinWithCode')} />}
             </div>
-          )}
-        </Card>
-      </section>
+            {!loadedCampaigns ? (
+              <Unread title={t('unread.campaigns')} />
+            ) : campaigns.length === 0 ? (
+              <p class="text-sm text-fg-secondary">{t('dashboard.noCampaigns')}</p>
+            ) : (
+              <ul class="realm-start-campaigns realm-surface realm-list-rule">
+                {campaigns.map((campaign) => <CampaignCard campaign={campaign} playedBy={(characters ?? []).filter((character) => character.campaignId === campaign.id).map((character) => character.id)} />)}
+              </ul>
+            )}
+          </section>
 
-      <!-- Characters -->
-      <section class="space-y-6">
-        <SectionHeader title={t('dashboard.charactersHeading')} subtitle={t('dashboard.charactersSubtitle')} count={characters?.length}>
-          {!user.isAdmin && (
-            <Fragment slot="actions">
-              <Action href={PREMADE_CHARACTERS_PATH} variant="secondary" size="sm" icon="user-check" label={t('dashboard.usePremade')} />
-              <Action href="/characters/new" variant="primary" size="sm" icon="plus" label={t('dashboard.createCharacter')} />
-            </Fragment>
-          )}
-        </SectionHeader>
-
-        <Card variant="default" shape="rounded" padding="xl" frame="standard" data-drawing="2">
-          {user.isAdmin ? (
-            <EmptyState
-              variant="compact"
-              icon="emblem-shield"
-              title={t('dashboard.adminBannerTitle')}
-              description={t('dashboard.adminCharactersNotice')}
-            />
-          ) : !characters ? (
-            <Unread title={t('unread.characters')} />
-          ) : characters.length === 0 ? (
-            <EmptyArt size="stage" art="empty-characters" title={t('dashboard.emptyCharactersTitle')} titleAs="h3">
-              {t('dashboard.emptyCharactersText')}
-              <Fragment slot="action">
-                <Action href="/characters/new" variant="primary" shape="octagon" icon="plus" label={t('dashboard.emptyCreateCharacterBtn')} />
-                <Action href={PREMADE_CHARACTERS_PATH} variant="secondary" shape="octagon" icon="user-check" label={t('dashboard.emptyUsePremadeBtn')} />
-              </Fragment>
-            </EmptyArt>
-          ) : (
-            <CharacterCards client:only="react" lang={locale} userId={user.id} records={characters} campaigns={campaignLinks} />
-          )}
-        </Card>
-      </section>
+          <section class="realm-start__section" aria-labelledby="start-characters">
+            <h2 id="start-characters" class="realm-start__heading">{t('dashboard.characters')}</h2>
+            <div class="realm-start__ways">
+              <Action href={NEW_CHARACTER_PATH} variant="secondary" icon="plus" label={t('dashboard.createCharacter')} />
+              <Action href={PREMADE_CHARACTERS_PATH} variant="secondary" icon="user-check" label={t('dashboard.usePremade')} />
+            </div>
+            {!characters ? (
+              <Unread title={t('unread.characters')} />
+            ) : characters.length === 0 ? (
+              <p class="text-sm text-fg-secondary">{t('dashboard.noCharacters')}</p>
+            ) : (
+              <CharacterCards client:only="react" lang={locale} userId={user.id} records={characters} campaigns={campaignLinks} />
+            )}
+          </section>
+        </>
+      )}
 
       {!leftJournals && <Unread title={t('unread.journals')} />}
       {leftJournals && leftJournals.length > 0 && (
-        <section class="space-y-6">
-          <SectionHeader title={t('journal.left.heading')} subtitle={t('journal.left.subtitle')} count={leftJournals.length} />
-          <Card variant="default" shape="rounded" padding="lg" frame="standard" data-drawing="3">
-            <LeftJournals client:only="react" userId={user.id} lang={locale} journals={leftJournals} />
-          </Card>
+        <section class="realm-start-beginnings" aria-labelledby="start-journals">
+          <h2 id="start-journals" class="realm-start__heading mb-3">{t('journal.left.heading')}</h2>
+          <LeftJournals client:only="react" userId={user.id} lang={locale} journals={leftJournals} told={(characters?.length ?? 0) > 0} />
         </section>
       )}
     </main>
-    {crownRequests.length > 0 && <CrownAnswer client:only="react" lang={locale} requests={crownRequests} />}
     {!user.isAdmin && <RollLogButton client:only="react" userId={user.id} lang={locale} />}
   </div>
 </Layout>
+
+<script>
+  import { watchSignOut } from '../lib/auth/signOutForms';
+  import { namePlayedCampaigns } from '../lib/ui/playedCampaigns';
+  watchSignOut();
+  namePlayedCampaigns();
+</script>

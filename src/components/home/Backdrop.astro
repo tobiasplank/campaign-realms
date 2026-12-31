@@ -1,0 +1,24 @@
+---
+/**
+ * A painting behind a part of the start page (redesign, stage 1) that fades
+ * into the ground: one picture, or one for each mode. Decorative.
+ */
+import type { ArtId } from '../../lib/art';
+import ModePaintings from '../navigation/ModePaintings.astro';
+
+interface Props {
+  dark: ArtId;
+  /** The painting of the light mode; the same one when left out */
+  light?: ArtId;
+  /** Which shading lies over it (home.css) */
+  shade: 'hero' | 'fight' | 'join';
+  /** The first picture of the page */
+  first?: boolean;
+}
+
+const { dark, light, shade, first } = Astro.props;
+---
+
+<div class="realm-home-backdrop" data-shade={shade} aria-hidden="true">
+  <ModePaintings dark={dark} light={light} first={first} sizes="(max-width: 48rem) 230vw, 100vw" />
+</div>

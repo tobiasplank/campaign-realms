@@ -1,0 +1,4 @@
+{
+  "parts": { "character-wizard": "patch" },
+  "summary": "Adjusting a character to the campaign's rules says so when no value changes, instead of showing two equal cards"
+}

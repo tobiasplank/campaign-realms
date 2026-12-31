@@ -13,7 +13,7 @@ describe('stat blocks an NPC can copy', () => {
 
   it('copies the block and names its creature apart from the sheet', async () => {
     const data = { armorClass: 13 } as MonsterData;
-    const candidate: Candidate = { key: 'srd:wolf', source: 'srd', label: 'Wolf', names: ['Wolf'], challengeRating: 0.25, load: async () => ({ name: { en: 'Wolf' }, data, origin: { ref: 'srd:wolf' } }) };
+    const candidate: Candidate = { key: 'srd:wolf', source: 'srd', label: 'Wolf', names: ['Wolf'], challengeRating: 0.25, picture: { creatureType: 'beast' }, load: async () => ({ name: { en: 'Wolf' }, data, origin: { ref: 'srd:wolf' } }) };
     expect(await copiedStatBlock(candidate, 'id')).toEqual({ sheet: { version: 1, kind: 'statblock', name: { en: 'Wolf' }, statBlock: data, source: 'srd', assigned: 'id' }, base: { assigned: 'id', ref: 'srd:wolf' } });
     expect(await copiedStatBlock({ ...candidate, load: async () => null }, 'id')).toBeNull();
   });

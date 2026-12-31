@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch" },
+  "summary": "The end of a fight names only the experience points a character was really given, and none where levels come from milestones"
+}

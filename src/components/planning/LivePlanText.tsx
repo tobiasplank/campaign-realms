@@ -4,7 +4,8 @@
  * the text, and the shared Yjs document behind the editor.
  */
 import { useEffect, useMemo } from 'react';
-import Icon from '../base/Icon';
+import Alert from '../base/Alert';
+import { LoadingNote } from '../base/Placeholder';
 import PlanTextEditor, { type PlanTextEditorProps } from './PlanTextEditor';
 import type { LiveSession } from '../../lib/planning/liveSave';
 import { usePlanLive } from './usePlanLive';
@@ -65,30 +66,35 @@ export default function LivePlanText({ campaignId, entryId, revision, keys, user
   // One avatar per person, even with several open forms
   const people = [...new Set(live.peers.map((peer) => peer.userId))];
 
+  const nameOf = (id: string) => editors.find((editor) => editor.id === id)?.name || liveLabels.someone;
+
   if (live.start === 'pending') {
     return (
-      <div className="flex min-h-64 items-center justify-center gap-2 rounded-lg border border-line bg-surface-sunken text-sm text-fg-muted" role="status">
-        <Icon name="loader" className="animate-spin" />
-        {liveLabels.connecting}
-      </div>
+      <LoadingNote>{liveLabels.connecting}</LoadingNote>
     );
   }
 
   return (
     <div className="space-y-2">
       {people.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-2xs text-fg-muted">{liveLabels.editingNow}</span>
+        <div className="flex items-center gap-3">
           <div className="flex -space-x-1.5">
             {people.map((id) => {
               const editor = editors.find((item) => item.id === id) ?? null;
-              return <Avatar key={id} editor={editor} slot={collabColorIndex(id)} label={formatMessage(liveLabels.editing, { name: editor?.name || liveLabels.someone })} />;
+              return <Avatar key={id} editor={editor} slot={collabColorIndex(id)} label={formatMessage(liveLabels.editing, { name: nameOf(id) })} />;
             })}
           </div>
-          <span className="text-2xs text-fg-muted">{liveLabels.sharedText}</span>
+          <span>
+            <b className="font-semibold">{formatMessage(people.length === 1 ? liveLabels.writingWith : liveLabels.writingWithMany, { names: new Intl.ListFormat(document.documentElement.lang).format(people.map(nameOf)) })}</b>
+            <span className="block text-2xs text-fg-secondary">{liveLabels.sharedText}</span>
+          </span>
         </div>
       )}
-      {live.status === 'offline' && <p className="text-2xs text-fg-muted">{liveLabels.offline}</p>}
+      {live.status === 'offline' && (
+        <Alert tone="warning" title={liveLabels.offlineTitle}>
+          {liveLabels.offline}
+        </Alert>
+      )}
       <PlanTextEditor {...editorProps} live={{ doc: live.doc, awareness: live.awareness, start: live.start, user }} />
     </div>
   );

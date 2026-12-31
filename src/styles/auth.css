@@ -1,104 +1,373 @@
 /* Sign-in pages: only on the pages that use these classes (src/styles/__tests__/areas.test.ts,
    plan 20261223_audit_2a_fixplan.md, S6). Loaded after global.css. */
 
-/* Sign-in pages (AuthLayout): scene beside the form, a strip above it on small screens */
+/* The painting runs out into the ground; the form stands upon the ground (AuthLayout) */
 .realm-auth {
+  --auth-form: 26.25rem;
+  --auth-edge: 1.25rem;
+  /* How far down the painting reaches on phones; svh, or it jumps with the browser's bar */
+  --auth-scene: clamp(9.5rem, 21svh, 11rem);
+  position: relative;
+  isolation: isolate;
   min-height: 100dvh;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+}
+
+.realm-auth[data-tall] {
+  --auth-scene: clamp(9.5rem, 33svh, 18rem);
 }
 
 .realm-auth__scene {
-  position: relative;
-  margin: 0;
-  height: 11rem;
-}
-
-.realm-auth__scene .realm-art {
   position: absolute;
-  inset: 0;
-}
-
-.realm-auth__scene::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, transparent 55%, var(--color-canvas));
+  z-index: -1;
+  inset: 0 0 auto;
+  height: var(--auth-scene);
+  overflow: hidden;
   pointer-events: none;
 }
 
-.realm-auth__caption {
+/* It ends before the veil does, or a hair of it shows below on screens with broken pixels */
+.realm-auth__scene .realm-art {
+  position: absolute;
+  inset: 0 0 2px;
+}
+
+/* The veil of the ground: a pixel past the edges, or a hair of the painting shows there. It closes
+   ever more slowly, or the eye sees a line where the painting is gone */
+.realm-auth__scene::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  background:
+    linear-gradient(180deg,
+      transparent 50%,
+      color-mix(in srgb, var(--realm-ground) 22%, transparent) 64%,
+      color-mix(in srgb, var(--realm-ground) 62%, transparent) 78%,
+      color-mix(in srgb, var(--realm-ground) 88%, transparent) 87%,
+      color-mix(in srgb, var(--realm-ground) 97%, transparent) 93%,
+      var(--realm-ground) 97%);
+}
+
+.realm-auth__head {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 4.125rem;
+  padding: 0 var(--auth-edge);
+  text-shadow: 0 0 14px var(--realm-ground), 0 0 5px var(--realm-ground);
+}
+
+.realm-auth__back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  margin-left: -0.75rem;
+  font-size: 1.4375rem;
+  color: var(--realm-ink);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--realm-ground) 78%, transparent) 40%, transparent);
+}
+
+.realm-auth__back:focus-visible {
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: -3px;
+}
+
+.realm-auth__quote {
   display: none;
 }
 
 .realm-auth__side {
   display: flex;
   flex-direction: column;
+  width: min(100%, var(--auth-form) + 2 * var(--auth-edge));
+  min-height: calc(100dvh - 4.125rem);
+  margin-inline: auto;
+  padding: calc(var(--auth-scene) - 3.875rem) var(--auth-edge) 1.25rem;
+}
+
+/* On phones and tablets: the way back on the left where there is one, always the seal on the right */
+@media (width < 64rem) {
+  .realm-auth__head > :last-child {
+    margin-left: auto;
+  }
+
+  .realm-auth__head .realm-font-brand {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.realm-auth__form {
+  flex: 1;
+}
+
+.realm-auth__form h1 {
+  font-size: clamp(2rem, 1.35rem + 3.2vw, 2.25rem);
+  line-height: 1.08;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  text-shadow: 0 0 18px var(--realm-ground), 0 0 7px color-mix(in srgb, var(--realm-ground) 70%, transparent);
+}
+
+/* The words below a title, and those that explain at the end */
+.realm-auth__lead {
+  margin-top: 0.625rem;
+  line-height: 1.4;
+}
+
+.realm-auth__note {
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  color: var(--realm-ink-soft);
+}
+
+.realm-auth__note a,
+.realm-auth__link {
+  font-weight: 700;
+  color: var(--realm-action);
+  text-decoration: none;
+}
+
+.realm-auth__note a:hover,
+.realm-auth__link:hover {
+  color: var(--realm-action-hover);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+/* In the row of a label: small to see, large enough to hit */
+.realm-auth__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.75rem;
+  font-size: var(--text-xs);
+}
+
+/* The one painted button and the ways beside it */
+.realm-auth__ways {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 1.625rem;
+}
+
+.realm-auth__ways > .realm-btn--primary {
+  width: calc(100% - 1.5rem);
+  margin-bottom: 0.75rem;
+}
+
+.realm-auth__ways > form {
+  margin: 0;
+}
+
+.realm-auth__ways .realm-btn {
+  white-space: normal;
+}
+
+/* Every field of these pages has to be filled in, so none says so */
+.realm-auth .realm-field-label > :is([title], [aria-hidden]) {
+  display: none;
+}
+
+.realm-auth__foot {
+  margin-top: 2.5rem;
+}
+
+/* One surface for a choice, a fine line between its options (OptionCard) */
+.realm-auth__choice .realm-option-card {
+  border-image-source: none;
+  gap: 0.125rem;
+  padding: 0.875rem 1rem 0.875rem 3.25rem;
+}
+
+.realm-auth__choice .realm-option-card > :first-child {
+  justify-content: flex-start;
+  align-items: baseline;
+}
+
+.realm-auth__choice .realm-option-card > :first-child > :first-child > span {
+  font-size: 1.3125rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.realm-auth__choice .realm-option-card__badge {
+  font-weight: 700;
+  color: var(--realm-action);
+}
+
+/* Other providers, two in a row upon one surface */
+.realm-auth__providers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  padding: 0.125rem 0.5rem;
+  list-style: none;
+}
+
+.realm-auth__providers > li {
+  position: relative;
+}
+
+.realm-auth__providers > li:only-child {
+  grid-column: 1 / -1;
+}
+
+.realm-auth__providers > :nth-child(even)::before,
+.realm-auth__providers > :nth-child(n + 3)::after {
+  content: "";
+  position: absolute;
+  background: var(--realm-ink);
+  opacity: 0.22;
+  pointer-events: none;
+}
+
+.realm-auth__providers > :nth-child(even)::before {
+  inset: 0.75rem auto 0.75rem -0.5px;
+  width: 1px;
+}
+
+.realm-auth__providers > :nth-child(n + 3)::after {
+  inset: -1px 0.75rem auto;
+  height: 2px;
+  mask: var(--realm-line-thin);
+}
+
+.realm-auth__providers a {
+  display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1.5rem 1rem 3rem;
+  gap: 0.625rem;
+  min-height: 3.25rem;
+  font-weight: 700;
+  color: var(--realm-ink);
+  text-decoration: none;
+}
+
+.realm-auth__providers a:hover {
+  color: var(--realm-action-hover);
+}
+
+.realm-auth__providers a:focus-visible {
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: -3px;
 }
 
 @media (min-width: 64rem) {
-  .realm-auth:has(> .realm-auth__scene) {
-    grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+  .realm-auth {
+    --auth-edge: clamp(2.5rem, 6.6vw, 12rem);
   }
 
+  /* It stays while a long form scrolls */
   .realm-auth__scene {
-    position: sticky;
-    top: 0;
-    height: 100dvh;
+    position: fixed;
+    inset: 0;
+    right: calc(var(--auth-edge) + var(--auth-form) - 10rem);
+    height: auto;
   }
 
-  /* The scene runs out into the page: a soft fade over the last quarter,
-     its line made uneven by a brush-like mask */
   .realm-auth__scene .realm-art {
-    --realm-brush-side: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 400' preserveAspectRatio='none'%3E%3Cfilter id='f' x='-50%25' y='-10%25' width='200%25' height='120%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.02' numOctaves='4' seed='7' result='n'/%3E%3CfeDisplacementMap in='SourceGraphic' in2='n' scale='30' xChannelSelector='R' yChannelSelector='G' result='d'/%3E%3CfeGaussianBlur in='d' stdDeviation='10 6'/%3E%3C/filter%3E%3Crect x='-60' y='-40' width='240' height='480' fill='white' filter='url%28%23f%29'/%3E%3C/svg%3E");
-    -webkit-mask-image: var(--realm-brush-side), linear-gradient(90deg, black 76%, transparent);
-    mask-image: var(--realm-brush-side), linear-gradient(90deg, black 76%, transparent);
-    -webkit-mask-size: 100% 100%;
-    mask-size: 100% 100%;
-    -webkit-mask-repeat: no-repeat;
-    mask-repeat: no-repeat;
-    -webkit-mask-composite: source-in;
-    mask-composite: intersect;
+    inset: 0;
   }
 
   .realm-auth__scene::after {
+    background:
+      radial-gradient(ellipse 26rem 8rem at 9rem 2rem, color-mix(in srgb, var(--realm-ground) 62%, transparent) 40%, transparent),
+      radial-gradient(ellipse 38rem 12rem at 14rem 100%, color-mix(in srgb, var(--realm-ground) 88%, transparent) 40%, transparent),
+      linear-gradient(90deg, transparent, color-mix(in srgb, var(--realm-ground) 6%, transparent) calc(100% - 36rem), color-mix(in srgb, var(--realm-ground) 70%, transparent) calc(100% - 19rem), var(--realm-ground) calc(100% - 9rem));
+  }
+
+  .realm-auth__head {
+    position: absolute;
+    top: 1.375rem;
+    left: 0;
+    padding-left: 3rem;
+    height: auto;
+  }
+
+  .realm-auth__back {
     display: none;
   }
 
-  .realm-auth__caption {
+  .realm-auth__quote {
+    position: fixed;
+    left: 3.25rem;
+    bottom: 2.5rem;
     display: block;
-    position: absolute;
-    z-index: 1;
-    left: 2.5rem;
-    bottom: 2.25rem;
-    width: max-content;
-    font-family: var(--font-narrative);
+    max-width: min(29.5rem, 100vw - var(--auth-edge) - var(--auth-form) - 7rem);
+    font-family: var(--font-serif);
+    font-size: 1.3125rem;
     font-style: italic;
-    font-size: 1.2rem;
-    line-height: 1.45;
-    color: #f1ead2;
-    text-shadow:
-      0 1px 2px rgb(0 0 0 / 0.9),
-      0 2px 8px rgb(0 0 0 / 0.85),
-      0 0 24px rgb(0 0 0 / 0.75),
-      0 0 48px rgb(0 0 0 / 0.5);
-    max-width: min(34rem, calc(100% - 6.5rem));
+    line-height: 1.35;
+    text-shadow: 0 0 14px var(--realm-ground), 0 0 6px var(--realm-ground);
   }
 
-  /* A soft dark veil behind the quote keeps it readable on bright scenes */
-  .realm-auth__caption::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset: -2.5rem -4rem -2.5rem -3rem;
-    background: radial-gradient(closest-side, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.5) 55%, transparent);
-    pointer-events: none;
+  :root[data-mode="light"] .realm-auth__quote[data-quote-mode="dark"],
+  :root:not([data-mode="light"]) .realm-auth__quote[data-quote-mode="light"] {
+    display: none;
   }
 
   .realm-auth__side {
-    padding: 3rem 2rem;
+    width: var(--auth-form);
+    min-height: 100dvh;
+    margin: 0 var(--auth-edge) 0 auto;
+    padding: 3rem 0 1.25rem;
   }
+
+  .realm-auth__form {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .realm-auth__form h1 {
+    font-size: 2.875rem;
+  }
+}
+
+/* ==========================================================================
+   Steps of the registration (src/components/auth/SignUpSteps.astro)
+   ========================================================================== */
+.realm-sign-up-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem clamp(0.625rem, 3vw, 1.1875rem);
+  margin: 0 0 0.875rem;
+  padding: 0;
+  list-style: none;
+  font-size: clamp(var(--text-2xs), 4.2vw, var(--text-xs));
+  color: var(--realm-ink-soft);
+  text-shadow: 0 0 10px var(--realm-ground), 0 0 4px var(--realm-ground);
+}
+
+.realm-sign-up-steps__step {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  padding-bottom: 0.5625rem;
+}
+
+.realm-sign-up-steps__step--done {
+  font-weight: 700;
+  color: var(--realm-action);
+}
+
+.realm-sign-up-steps__step[aria-current] {
+  font-weight: 700;
+  color: var(--realm-ink);
+}
+
+.realm-sign-up-steps__step[aria-current]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 7px;
+  background: var(--realm-lamp);
+  mask: var(--realm-line-gold);
 }

@@ -86,7 +86,18 @@ export interface ChecklistItem {
   task: ChecklistTask;
   state: ChecklistState;
   selector: string | null;
+  /** Everything that is wrong with what is chosen; a choice that is only missing says so by its task */
+  issues?: readonly Issue[];
 }
+
+/** What the engine reports about one task */
+interface Claim {
+  open: readonly Issue[];
+  warning: boolean;
+}
+
+/** Nothing is wrong yet, the choice only waits to be made */
+const onlyMissing = (issue: Issue) => issue.severity === 'incomplete' && issue.code !== 'content.former';
 
 const STEP_ORDER: readonly ChecklistStep[] = ['class', 'subclass', 'class-options', 'spells', 'origin', 'species', 'languages', 'abilities', 'details'];
 
@@ -100,26 +111,30 @@ export function wizardChecklist(resolved: ResolvedBuild, issues: readonly Issue[
   const open = issues.filter((issue) => issue.severity !== 'warning');
   const warnings = issues.filter((issue) => issue.severity === 'warning');
   const covered = new Set<Issue>();
-  const claim = (match: (issue: Issue) => boolean): { open: boolean; warning: boolean } => {
+  const claim = (match: (issue: Issue) => boolean): Claim => {
     const hits = issues.filter(match);
     hits.forEach((issue) => covered.add(issue));
-    return { open: hits.some((issue) => open.includes(issue)), warning: hits.some((issue) => warnings.includes(issue)) };
+    return { open: hits.filter((issue) => open.includes(issue)), warning: hits.some((issue) => warnings.includes(issue)) };
   };
-  const stateOf = (done: boolean, claimed: { open: boolean; warning: boolean }): ChecklistState => (!done || claimed.open ? 'open' : claimed.warning ? 'warning' : 'done');
+  const stateOf = (done: boolean, claimed: Claim): Pick<ChecklistItem, 'state' | 'issues'> => {
+    const wrong = done ? claimed.open : claimed.open.filter((issue) => !onlyMissing(issue));
+    if (wrong.length > 0) return { state: 'open', issues: wrong };
+    return { state: !done ? 'open' : claimed.warning ? 'warning' : 'done' };
+  };
   const items: ChecklistItem[] = [];
 
-  items.push({ id: 'class', step: 'class', task: { kind: 'class' }, state: stateOf(!!build.class, claim((issue) => issue.path === 'class' || isClassLevel(issue))), selector: null });
+  items.push({ id: 'class', step: 'class', task: { kind: 'class' }, ...stateOf(!!build.class, claim((issue) => issue.path === 'class' || isClassLevel(issue))), selector: null });
   for (const slot of resolved.slots) {
     if (slot.options === null) continue;
     // Places that may stay free come as a warning (`freePlacesAsHints`)
     const claimed = claim((issue) => slotOf(resolved.slots, issue.path ?? '') === slot);
-    items.push({ id: `slot:${slot.id}`, step: slotStep(slot), task: { kind: 'slot', slot }, state: stateOf(!isSlotOpen(slot, resolved.picks) || claimed.warning, claimed), selector: `#${slotAnchorId(slot.id)}` });
+    items.push({ id: `slot:${slot.id}`, step: slotStep(slot), task: { kind: 'slot', slot }, ...stateOf(!isSlotOpen(slot, resolved.picks) || claimed.warning, claimed), selector: `#${slotAnchorId(slot.id)}` });
   }
-  items.push({ id: 'background', step: 'origin', task: { kind: 'background' }, state: stateOf(!!build.background, claim((issue) => issue.path === 'background')), selector: null });
-  items.push({ id: 'species', step: 'species', task: { kind: 'species' }, state: stateOf(!!build.species, claim((issue) => issue.path === 'species')), selector: null });
-  items.push({ id: 'method', step: 'abilities', task: { kind: 'method' }, state: stateOf(build.abilities !== null, claim((issue) => isAbilities(issue) && !isIncreases(issue))), selector: `#${ABILITY_METHOD_ANCHOR}` });
+  items.push({ id: 'background', step: 'origin', task: { kind: 'background' }, ...stateOf(!!build.background, claim((issue) => issue.path === 'background')), selector: null });
+  items.push({ id: 'species', step: 'species', task: { kind: 'species' }, ...stateOf(!!build.species, claim((issue) => issue.path === 'species')), selector: null });
+  items.push({ id: 'method', step: 'abilities', task: { kind: 'method' }, ...stateOf(build.abilities !== null, claim((issue) => isAbilities(issue) && !isIncreases(issue))), selector: `#${ABILITY_METHOD_ANCHOR}` });
   // A species with increases of its own and final scores leave nothing to choose here
-  if (startingIncreases(resolved) === 'background') items.push({ id: 'increases', step: 'abilities', task: { kind: 'increases' }, state: stateOf(!!build.background, claim(isIncreases)), selector: `#${BACKGROUND_INCREASES_ANCHOR}` });
+  if (startingIncreases(resolved) === 'background') items.push({ id: 'increases', step: 'abilities', task: { kind: 'increases' }, ...stateOf(!!build.background, claim(isIncreases)), selector: `#${BACKGROUND_INCREASES_ANCHOR}` });
   items.push({ id: 'name', step: 'details', task: { kind: 'name' }, state: name.trim() ? 'done' : 'open', selector: null });
 
   // What the engine reports beyond the tasks, once per message code and place

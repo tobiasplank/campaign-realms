@@ -1,7 +1,7 @@
 /**
- * FloatingActionButton: hexagonal icon button for floating actions (e.g. the
- * roll log at the bottom right). Positioning is up to the caller; the shape
- * and colors come from the token-based .realm-fab classes in global.css.
+ * FloatingActionButton: round icon button for floating actions (e.g. the
+ * roll log at the bottom right). Positioning is up to the caller; shape
+ * and colors come from .realm-fab in global.css.
  */
 import type { ButtonHTMLAttributes, Ref } from 'react';
 import Icon, { type IconName } from './Icon';

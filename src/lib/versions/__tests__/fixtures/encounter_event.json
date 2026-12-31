@@ -306,6 +306,7 @@
   },
   {"name": "dmg", "value": {"v": 1, "event": {"t": "dmg", "attack": 20, "target": "a1", "damage": {"formula": "1d8+3", "dice": [6], "mod": 3}}}},
   {"name": "reroll", "value": {"v": 1, "event": {"t": "reroll", "attack": 20, "target": "a1", "pid": "b1", "die": 17, "keep": "new"}}},
+  {"name": "reroll left open", "value": {"v": 1, "event": {"t": "reroll", "attack": 20, "target": "a1", "pid": "b1", "die": 17, "keep": "open"}}},
   {"name": "cond", "value": {"v": 1, "event": {"t": "cond", "pid": "b1", "condition": "prone", "on": true}}},
   {"name": "conc", "value": {"v": 1, "event": {"t": "conc", "pid": "b1", "on": false}}},
   {"name": "concsave", "value": {"v": 1, "event": {"t": "concsave", "pid": "b1", "dc": 10, "mode": "normal", "dice": [11], "mod": 2}}},

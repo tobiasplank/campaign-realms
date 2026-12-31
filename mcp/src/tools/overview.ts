@@ -44,10 +44,12 @@ export function rosterLines(members: readonly { name: string; role: string }[], 
   return [`Members:\n${people.join('\n') || '- none'}`, `Characters (mention them as @[character:<id>]):\n${heroes.join('\n') || '- none'}`].join('\n\n');
 }
 
+const clockText = (time: number): string => `${String(Math.floor(time / 60)).padStart(2, '0')}:${String(time % 60).padStart(2, '0')}`;
+
 export function calendarText(calendar: CalendarPayload, formats: Parameters<typeof formatGameDate>[2]): string {
-  const months = calendar.months.map((month, index) => `${index + 1}. ${month.name} (${month.days} days)`).join(', ');
+  const months = calendar.months.map((month, index) => `${index + 1}. ${month.name} (${month.days} days${month.outsideWeek ? ', outside the week' : ''})`).join(', ');
   const weekdays = calendar.weekdays.length ? calendar.weekdays.join(', ') : 'none';
-  return `Current in-game date: ${formatGameDate(calendar, calendar.current, formats)}\nMonths: ${months}\nWeekdays: ${weekdays}`;
+  return `Current in-game date: ${formatGameDate(calendar, calendar.current, formats)}${calendar.time === undefined ? '' : `, ${clockText(calendar.time)}`}\nMonths: ${months}\nWeekdays: ${weekdays}`;
 }
 
 const STEP_MAX = 36_500;

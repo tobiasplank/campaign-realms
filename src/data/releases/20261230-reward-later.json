@@ -16,8 +16,8 @@
       "de": "Mit „Belohnung verteilen“ gibst du Erfahrung und Beute, wann du möchtest, auch noch Tage später."
     },
     {
-      "en": "If you hand it out yourself or not at all, choose “Skip”. You can still hand it out afterwards.",
-      "de": "Verteilst du selbst oder gar nicht, wählst du „Überspringen“. Nachholen kannst du es trotzdem."
+      "en": "If you hand it out yourself or not at all, choose “Skip reward”. You can still hand it out afterwards.",
+      "de": "Verteilst du selbst oder gar nicht, wählst du „Belohnung überspringen“. Nachholen kannst du es trotzdem."
     },
     {
       "en": "If you cancel while handing out, the app now asks first, so nothing you entered gets lost by accident.",
@@ -29,7 +29,7 @@
     "de": "/releases/20261230-reward-later/reward-later-de.webp"
   },
   "alt": {
-    "en": "A past fight with the tags “Victory” and “Reward open” and the buttons “Hand out reward”, “Skip” and “View”",
-    "de": "Ein vergangener Kampf mit den Hinweisen „Sieg“ und „Belohnung offen“ und den Knöpfen „Belohnung verteilen“, „Überspringen“ und „Ansehen“"
+    "en": "A past fight with “Victory” and “Reward open”, and its menu with “Hand out reward” and “Skip reward”",
+    "de": "Ein vergangener Kampf mit „Sieg“ und „Belohnung offen“, daneben das Menü mit „Belohnung verteilen“ und „Belohnung überspringen“"
   }
 }

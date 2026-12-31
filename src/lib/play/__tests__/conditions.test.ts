@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { activeConditions, combinedMode, rollAdjustment, speedWithConditions } from '../conditions';
+import { activeConditions, combinedMode, countingConditions, rollAdjustment, speedWithConditions } from '../conditions';
 import { emptyPlayState, isDead, longRest, parsePlayState, setCondition, setExhaustion, setPlayNotes, setTurnNote, TURN_NOTE_MAX, type PlayLimits } from '../state';
 
 const limits: PlayLimits = { maxHp: 10, conModifier: 0, slots: [], pact: null, hitDice: [{ die: 8, count: 1 }], uses: [], freeCasts: [] };
 const names = (list: ReturnType<typeof activeConditions>) => list.map((entry) => `${entry.condition}:${entry.from ?? '-'}`);
 
 describe('active conditions', () => {
+  it('names the conditions that change own rolls, once and by what brought them', () => {
+    expect(countingConditions(activeConditions(['poisoned', 'charmed'], 0, false), 0)).toEqual([{ effect: 'disadvantage', conditions: ['poisoned'] }]);
+    expect(countingConditions(activeConditions([], 2, true), 2)).toEqual([
+      { effect: 'disadvantage', conditions: ['unconscious'] },
+      { effect: 'autoFail', conditions: ['unconscious'] },
+      { effect: 'penalty', conditions: ['exhaustion'] },
+    ]);
+    expect(countingConditions([], 0)).toEqual([]);
+  });
+
   it('adds the conditions a condition includes and Unconscious at 0 hit points', () => {
     expect(names(activeConditions(['stunned'], 0, false))).toEqual(['stunned:-', 'incapacitated:stunned']);
     expect(names(activeConditions([], 0, true))).toEqual(['unconscious:zero-hp', 'incapacitated:unconscious', 'prone:unconscious']);

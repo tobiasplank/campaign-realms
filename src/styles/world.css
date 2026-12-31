@@ -1,118 +1,411 @@
-/* The world register (plan 20261224_plan_world_tree.md, phase 2): the list of
-   folders with their lines. The entry beside it: world.late.css */
+/* The world register (plan 20261224_plan_world_tree.md, phase 2; redesign:
+   20261230_plan_redesign_foundation.md): its frame, and the folders with
+   their lines. The entry beside them: world.late.css */
+
+.realm-world-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.75rem;
+}
+
+.realm-world-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.5rem;
+}
+
+@media (min-width: 40rem) {
+  .realm-world-tools {
+    margin-left: auto;
+  }
+}
+
+/* Wide enough: the folders stand beside the entry, which writes the title */
+@media (min-width: 64rem) {
+  body:has(.realm-world[data-view="folders"]) .realm-module-header {
+    display: none;
+  }
+
+  .realm-world[data-view="folders"] {
+    margin-top: 5rem;
+  }
+}
+
+/* Where everybody is, and beside it what can be set for the chosen one */
+.realm-where-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.realm-where-opened {
+  scroll-margin-bottom: 6rem;
+}
+
+@media (min-width: 64rem) {
+  .realm-where-page {
+    grid-template-columns: minmax(0, 48rem) minmax(0, 27rem);
+    gap: 1.5rem 3.5rem;
+  }
+
+  .realm-where-opened {
+    position: sticky;
+    top: calc(var(--realm-head-over) + 1rem);
+    align-self: start;
+  }
+
+  .realm-where-save {
+    grid-column: 1;
+  }
+}
+
+.realm-world-aside {
+  display: grid;
+  align-content: start;
+  gap: 2rem;
+}
+
+/* --- Folders --------------------------------------------------------------- */
 .realm-folders,
 .realm-folders ul {
-  --line: color-mix(in oklab, var(--realm-border-control) 70%, var(--realm-bg-card));
+  /* Middle of a circle, the step to the next level, and half a circle */
+  --middle: 0.8rem;
+  --step: 1.05rem;
+  --half: 0.8rem;
+  --line: 1.5px solid color-mix(in srgb, var(--realm-ink) 42%, transparent);
+
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
 .realm-folders ul {
-  margin-left: 0.8rem;
-  padding-left: 1.05rem;
+  margin-left: var(--middle);
+  padding-left: var(--step);
 }
 
-.realm-folders ul > li {
+.realm-folders li {
   position: relative;
 }
 
-/* The branch to an entry, and the trunk past it to the next one */
-.realm-folders ul > li::before,
-.realm-folders ul > li:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  left: -1.05rem;
-  border-left: 1.5px solid var(--line);
+.realm-folder-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 3.1rem;
 }
 
-.realm-folders ul > li::before {
-  top: -0.35rem;
-  width: 0.95rem;
-  height: 1.95rem;
-  border-bottom: 1.5px solid var(--line);
+/* The lines meet in the middle of the rows, however high a row is: from the
+   circle of an open folder to its foot, past every entry but the last, and in
+   a bend to each entry (to its circle, or to its dot) */
+.realm-folders li:has(> ul) > .realm-folder-row::after,
+.realm-folders ul > li::before,
+.realm-folders ul > li > .realm-folder-row::before {
+  content: "";
+  position: absolute;
+  border-left: var(--line);
+  pointer-events: none;
+}
+
+.realm-folders li:has(> ul) > .realm-folder-row::after {
+  top: calc(50% + var(--half));
+  bottom: 0;
+  left: var(--middle);
+}
+
+.realm-folders ul > li:not(:last-child)::before {
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--step));
+}
+
+.realm-folders ul > li:last-child::before {
+  display: none;
+}
+
+/* Beside a line that goes on only a stroke to the entry: two lines on each other would shine through */
+.realm-folders ul > li > .realm-folder-row::before {
+  top: calc(50% - 1.5px);
+  left: calc(-1 * var(--step) + 1.5px);
+  width: calc(var(--step) - 1.5px);
+  border-left: 0;
+  border-bottom: var(--line);
+}
+
+.realm-folders ul > li:last-child > .realm-folder-row::before {
+  top: 0;
+  bottom: 50%;
+  left: calc(-1 * var(--step));
+  width: var(--step);
+  border-left: var(--line);
   border-bottom-left-radius: 0.45rem;
 }
 
-.realm-folders ul > li:not(:last-child)::after {
-  top: 1rem;
-  bottom: 0;
-}
-
-.realm-folder-row {
-  min-height: 3.1rem;
+.realm-folders ul > li > .realm-folder-row:has(> .realm-folder-dot)::before {
+  width: calc(var(--step) + var(--middle));
 }
 
 .realm-folder-fold,
 .realm-folder-dot {
-  width: 1.6rem;
-  height: 1.6rem;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(2 * var(--half));
+  height: calc(2 * var(--half));
 }
 
 .realm-folder-fold {
-  border: 1px solid var(--realm-border-control);
-  background: var(--realm-bg-canvas);
-  font-size: 0.8125rem;
+  position: relative;
+  border: 1.5px solid color-mix(in srgb, var(--realm-ink) 70%, transparent);
+  border-radius: 50%;
+  color: var(--realm-ink);
+  font-size: var(--text-2xs);
+  cursor: pointer;
+}
+
+/* The finger gets more than the circle */
+.realm-folder-fold::after {
+  content: "";
+  position: absolute;
+  inset: -0.6rem;
 }
 
 .realm-folder-fold:hover {
-  border-color: var(--realm-border-accent-strong);
+  border-color: var(--realm-action);
+  color: var(--realm-action);
 }
 
 .realm-folder-dot::after {
-  content: '';
+  content: "";
   width: 0.4rem;
   height: 0.4rem;
   border-radius: 50%;
-  background: var(--realm-border-control);
+  background: color-mix(in srgb, var(--realm-ink) 80%, transparent);
 }
 
-.realm-folder-name[aria-current] {
-  background: var(--realm-bg-card-hover);
+.realm-folder-name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  min-height: 2.75rem;
+  color: var(--realm-ink);
+  text-align: start;
+  line-height: 1.3;
+  cursor: pointer;
 }
 
-.realm-folder-name[aria-current] .realm-folder-title {
+.realm-folder-name > span:last-child {
+  overflow-wrap: anywhere;
+}
+
+.realm-folder-title {
+  position: relative;
+  font-weight: 700;
+}
+
+.realm-folder-name:hover .realm-folder-title {
+  color: var(--realm-action);
+}
+
+.realm-folder-title.realm-chosen {
+  display: inline-block;
+  padding-bottom: 0.25rem;
   color: var(--realm-text-gold);
-  font-weight: 600;
 }
 
+.realm-folder-type {
+  font-size: var(--text-2xs);
+  color: var(--realm-ink-soft);
+}
+
+/* --- Pictures --------------------------------------------------------------- */
 .realm-world-pic {
   flex: none;
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: var(--realm-bg-card-hover);
-  color: var(--realm-text-gold);
-  width: 2.25rem;
+  width: 2.6rem;
   height: 2.25rem;
-  border-radius: 0.6rem;
+  mask: var(--realm-picture-edge);
 }
 
-.realm-world-pic--large {
-  width: 3.25rem;
-  height: 3.25rem;
+.realm-world-pic[data-sign] {
+  background: color-mix(in srgb, var(--realm-ink) 16%, var(--realm-ground));
+  color: var(--realm-ink-soft);
   font-size: 1.25rem;
 }
 
-/* Narrow: the list or the entry, never one under the other */
-.realm-world-back {
-  margin: -0.6rem 0 0.6rem -0.6rem;
+.realm-world-pic[data-sign="group"] {
+  background: var(--realm-action);
+  color: var(--realm-ground);
 }
 
-@media (max-width: 63.99rem) {
-  .realm-world-split[data-entry-open='true'] > .realm-world-list,
-  .realm-world-split[data-entry-open='false'] > .realm-world-entry {
-    display: none;
+.realm-picture-rows .realm-world-pic,
+.realm-world-pic--large {
+  width: 3.5rem;
+  height: 3rem;
+}
+
+/* Beside portraits in one list */
+.realm-picture-rows .realm-world-pic.realm-picture-rows__picture {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+/* The calendar: the date and the steps from it beside its month */
+.realm-calendar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.realm-calendar__now {
+  font-family: var(--font-serif);
+  font-size: 1.6875rem;
+  line-height: 1.2;
+  color: var(--realm-ink);
+}
+
+.realm-month {
+  padding: 0.5rem 0.75rem 1rem;
+}
+
+.realm-month table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: center;
+}
+
+.realm-month th {
+  padding: 0.25rem 0 0.5rem;
+  font-size: var(--text-2xs);
+  font-weight: 400;
+  color: var(--realm-ink-soft);
+}
+
+.realm-month td {
+  padding: 0;
+}
+
+.realm-month td > * {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 2.75rem;
+  font-family: var(--font-serif);
+  font-size: 1.3125rem;
+}
+
+.realm-month td > button {
+  scroll-margin-block: 6rem 12rem;
+  cursor: pointer;
+}
+
+.realm-month td > button:hover {
+  color: var(--realm-action);
+}
+
+.realm-month td > button[aria-pressed="true"] {
+  position: relative;
+  isolation: isolate;
+  color: inherit;
+}
+
+/* The same stroke that marks a chosen row of a list */
+.realm-month td > button[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0.125rem;
+  z-index: -1;
+  background: color-mix(in srgb, var(--realm-lamp) 30%, transparent);
+  mask: var(--realm-stroke);
+}
+
+.realm-month td > :focus-visible {
+  outline: 2.5px solid var(--realm-border-accent-strong);
+  outline-offset: -2px;
+}
+
+.realm-month [aria-current="date"] {
+  font-weight: 700;
+}
+
+.realm-month [aria-current="date"] > .realm-chosen {
+  padding: 0 0.5rem 0.375rem;
+}
+
+.realm-calendar-rows > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.625rem 0.5rem 0.625rem 0.875rem;
+}
+
+.realm-calendar-rows__name {
+  flex: 1 1 7rem;
+  min-width: 0;
+}
+
+/* Phones: below the name, beside the arrows; where that is narrow its words take two lines */
+.realm-calendar-rows__week {
+  flex: 1 1 7rem;
+  min-width: 0;
+}
+
+@media (min-width: 40rem) {
+  .realm-calendar-rows__week {
+    flex: 0 1 auto;
   }
 }
 
 @media (min-width: 64rem) {
-  .realm-world-back {
-    display: none;
+  .realm-calendar {
+    max-width: 44rem;
   }
 
-  .realm-world-scroll {
-    max-height: 70dvh;
-    overflow-y: auto;
+  .realm-calendar__now {
+    font-size: 2.375rem;
+  }
+
+  .realm-month {
+    padding: 1rem 1.5rem 1.5rem;
+  }
+
+  .realm-month td > * {
+    min-height: 3.75rem;
+    font-size: 1.5rem;
+  }
+
+  .realm-calendar[data-steps] {
+    grid-template-columns: 20rem minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    gap: 1.25rem 4rem;
+    max-width: none;
+  }
+
+  .realm-calendar[data-steps] > * {
+    grid-column: 1;
+  }
+
+  .realm-calendar[data-steps] > .realm-calendar__month {
+    grid-column: 2;
+    grid-row: 1 / -1;
+  }
+
+  .realm-calendar__set {
+    position: static;
+    padding: 0;
+    background: none;
+  }
+
+  .realm-calendar__set::after {
+    content: none;
   }
 }

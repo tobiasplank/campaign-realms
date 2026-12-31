@@ -66,6 +66,8 @@ export default function ProposalView({ campaignId, characterId, status, revision
   const opened = state.kind === 'open' ? state.opened : null;
   const steps = useMemo(() => (opened ? proposalSteps(build, opened.proposal.items) : []), [opened, build]);
   const creatureName = useCreatureNames(steps.some(({ item }) => item.change.kind === 'companion'), lang);
+  // Answers to a former proposal say nothing about this one
+  const answeredBefore = opened?.staleAnswers?.answers.some(({ id }) => opened.proposal.items.some((item) => item.id === id)) ?? false;
   const answers = new Map((opened?.answers?.answers ?? []).map((answer) => [answer.id, answer]));
 
   // Only a draft someone began and left can still be sent as it is
@@ -103,37 +105,37 @@ export default function ProposalView({ campaignId, characterId, status, revision
     <div className="space-y-4">
       {state.kind === 'loading' && <Icon name="loader" className="animate-spin text-accent" />}
       {state.kind === 'unreadable' && <Alert tone="warning">{t.unreadable}</Alert>}
-      {opened?.staleAnswers && <Alert tone="info">{t.stale}</Alert>}
-      {opened?.proposal.message && <p className="rounded-lg bg-surface-sunken p-3 text-sm text-fg whitespace-pre-line">{opened.proposal.message}</p>}
-      <ol className="space-y-2">
+      {answeredBefore && <Alert>{t.stale}</Alert>}
+      {opened?.proposal.message && <p className="font-serif text-lg leading-snug text-fg italic whitespace-pre-line">{opened.proposal.message}</p>}
+      <ol className="realm-surface realm-list-rule px-4">
         {steps.map((step) => {
           const { item } = step;
           const answer = answers.get(item.id);
           return (
-            <li key={item.id} className="space-y-1 rounded-lg border border-line-subtle bg-surface px-3 py-2">
-              <p className="text-xs text-fg-muted">{item.label || changeTitle(step, content, labels, dictionary)}</p>
+            <li key={item.id} className="space-y-1 py-3">
+              <p className="text-2xs text-fg-secondary">{item.label || changeTitle(step, content, labels, dictionary)}</p>
               <p className="text-sm text-fg">{describeChange(item.change, stepBuilds(step, content), { dictionary, labels, creatureName, lang })}</p>
               {item.change.kind === 'story' && <p className="text-xs text-fg-secondary whitespace-pre-line">{item.change.text}</p>}
-              {item.comment && <p className="text-xs text-fg-secondary whitespace-pre-line">{item.comment}</p>}
+              {item.comment && <p className="font-serif text-base text-fg-secondary italic whitespace-pre-line">{item.comment}</p>}
               {answer && (
-                <p className={`flex items-center gap-1.5 text-xs ${answer.accepted ? 'text-success' : 'text-warning'}`}>
+                <p className={`flex items-center gap-1.5 text-sm font-semibold ${answer.accepted ? 'text-gold' : 'text-fg-secondary'}`}>
                   <Icon name={answer.accepted ? 'check' : 'close'} />
                   {answer.accepted ? t.accepted : t.declined}
                 </p>
               )}
-              {answer?.comment && <p className="text-xs text-fg-secondary whitespace-pre-line">{answer.comment}</p>}
+              {answer?.comment && <p className="font-serif text-base text-fg-secondary italic whitespace-pre-line">{answer.comment}</p>}
             </li>
           );
         })}
       </ol>
       {state.kind !== 'loading' && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-3">
         {opened && status === 'draft' && opened.proposal.items.length > 0 && (
-          <Button variant="primary" size="sm" icon="send" busy={busy} onClick={() => void send()}>
+          <Button variant="primary" busy={busy} onClick={() => void send()}>
             {t.send}
           </Button>
         )}
-        <ConfirmButton variant="secondary" icon={status === 'answered' ? 'check' : 'undo'} confirmLabel={status === 'answered' ? t.closeConfirm : t.withdrawConfirm} busy={busy} onConfirm={close}>
+        <ConfirmButton size="md" variant="secondary" tone={status === 'answered' ? undefined : 'danger-hover'} confirmLabel={status === 'answered' ? t.closeConfirm : t.withdrawConfirm} busy={busy} onConfirm={close}>
           {status === 'answered' ? t.close : t.withdraw}
         </ConfirmButton>
         </div>

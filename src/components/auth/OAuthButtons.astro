@@ -1,40 +1,45 @@
 ---
 /**
- * Sign-in with external providers: one button per provider enabled in
- * Supabase Auth (src/lib/auth/providers.ts); nothing when none is enabled.
+ * Sign-in with external providers that are enabled in Supabase Auth
+ * (src/lib/auth/providers.ts); nothing when none is. Below a form the first
+ * two and a way to the others, on their own page (`all`, /login?with=providers)
+ * every one.
  */
+import '../../styles/auth.css';
 import Divider from '../base/Divider.astro';
-import Link from '../base/Link.astro';
 import Icon from '../base/Icon.astro';
+import Link from '../base/Link.astro';
 import { enabledSsoProviders, PROVIDER_ICONS } from '../../lib/auth/providers';
 const { t } = Astro.locals;
 
 interface Props {
   redirect?: string;
+  all?: boolean;
 }
 
-const { redirect = '/dashboard' } = Astro.props;
-const providers = await enabledSsoProviders();
-const labels = { google: t('auth.login.oauthGoogle'), github: t('auth.login.oauthGithub') };
+const { redirect = '/dashboard', all = false } = Astro.props;
+const enabled = await enabledSsoProviders();
+const providers = all ? enabled : enabled.slice(0, 2);
+const labels = { google: t('auth.login.oauthGoogle'), discord: t('auth.login.oauthDiscord'), github: t('auth.login.oauthGithub') };
 ---
 
 {providers.length > 0 && (
-  <div class="mt-6 w-full">
-    <Divider label={t('auth.login.oauthOr')} variant="default" class="my-5" />
-
-    <div class={`grid gap-3 ${providers.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+  <>
+    {!all && <Divider label={t('auth.login.oauthOr')} class="my-4" />}
+    <ul class="realm-auth__providers realm-surface" aria-label={t('auth.login.oauthTitle')}>
       {providers.map((provider) => (
-        <Link
-          href={`/api/auth/signin-sso?provider=${provider}&next=${encodeURIComponent(redirect)}`}
-          variant="secondary"
-          size="md"
-          shape="octagon"
-          class="w-full text-xs"
-        >
-          <Icon name={PROVIDER_ICONS[provider]} />
-          <span>{labels[provider]}</span>
-        </Link>
+        <li>
+          <a data-provider href={`/api/auth/signin-sso?provider=${provider}&next=${encodeURIComponent(redirect)}`}>
+            <Icon name={PROVIDER_ICONS[provider]} />
+            <span>{labels[provider]}</span>
+          </a>
+        </li>
       ))}
-    </div>
-  </div>
+    </ul>
+    {enabled.length > providers.length && (
+      <p class="mt-3 text-center">
+        <Link href={`/login?with=providers&redirect=${encodeURIComponent(redirect)}`} data-provider variant="ghost">{t('auth.login.oauthMore')}<Icon name="chevron-right" /></Link>
+      </p>
+    )}
+  </>
 )}

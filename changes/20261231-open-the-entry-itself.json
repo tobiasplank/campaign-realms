@@ -1,0 +1,4 @@
+{
+  "parts": { "content": "patch" },
+  "summary": "Open an entry of your own content right where a campaign uses it, and keep the message that collections were not saved in view"
+}

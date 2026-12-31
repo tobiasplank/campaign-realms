@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch" },
+  "summary": "Keep the session clock and the ways to a new fight clear of the titles and texts beside them"
+}

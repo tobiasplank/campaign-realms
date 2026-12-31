@@ -24,7 +24,7 @@ const STROKES: Record<PaperLook['kind'], readonly number[]> = {
   picture: [],
 };
 
-export default function OutsidePaper({ look: { kind, seal, sealed } }: { look: PaperLook }) {
+export default function OutsidePaper({ look: { kind, seal, sealed }, title }: { look: PaperLook; title?: string }) {
   const wax = (
     <span className="realm-qp__seal">
       <WaxSeal color={seal} />
@@ -45,7 +45,8 @@ export default function OutsidePaper({ look: { kind, seal, sealed } }: { look: P
     <span className={`realm-qp realm-qp--${kind} realm-qp--outside ${kind === 'note' ? 'realm-qp--torn-0' : ''}`}>
       <span className="realm-qp__sheet block">
         {(kind === 'wanted' || kind === 'picture') && <span className="realm-qp__cloth" />}
-        {STROKES[kind].map((width, index) => (
+        {title && <span className="realm-qp__title realm-qp__title--tiny">{title}</span>}
+        {STROKES[kind].slice(title ? 1 : 0).map((width, index) => (
           <i key={index} className="realm-qp__stroke" style={{ width: `${width}%` }} />
         ))}
         {seal && kind !== 'picture' && wax}

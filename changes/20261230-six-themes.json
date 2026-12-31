@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "design-system": "minor",
+    "accounts": "patch"
+  },
+  "summary": "Choose from six themes, each dark and light, with buttons, links and the seal in the theme's own tone, and let dialogs fade out above their buttons and paintings behind words",
+  "note": "20261231-new-look"
+}

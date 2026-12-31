@@ -4,13 +4,13 @@
  * Texts are stored in the user's language; other languages of a note are
  * kept when it is edited.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
+import ChoiceRows from '../base/ChoiceRows';
 import ConfirmButton from '../base/ConfirmButton';
+import EmptyArt from '../base/EmptyArt';
 import RulesText from '../base/RulesText';
-import SegmentedControl from '../base/SegmentedControl';
-import Tag from '../base/Tag';
 import TextField from '../base/TextField';
 import type { ContentWorkspace } from './workspace';
 import { formatMessage } from '../../lib/ui/format';
@@ -22,6 +22,8 @@ import type { NotePayload } from '../../lib/campaignContent/payload';
 import { forgetContent } from '../../lib/campaignContent/resolve';
 import { saveWithRetry, type OpenNote } from '../../lib/campaignContent/library';
 import '../../i18n/parts/library';
+import '../../styles/campaign.css';
+import '../../styles/library.css';
 
 type NoteVisibility = 'gm' | 'party';
 
@@ -36,7 +38,7 @@ interface Draft {
 const MAX_TITLE = 200;
 const MAX_BODY = 100_000;
 
-export default function NotesTab({ workspace }: { workspace: ContentWorkspace }) {
+export default function NotesTab({ workspace, wanted }: { workspace: ContentWorkspace; /** The note a link asks for */ wanted: string | null }) {
   const { dictionary, locale, library } = workspace;
   const t = dictionary.contentManager.notes;
   const shared = dictionary.contentManager;
@@ -46,6 +48,12 @@ export default function NotesTab({ workspace }: { workspace: ContentWorkspace })
   const [titleError, setTitleError] = useState(false);
   const dates = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }), [locale]);
   const notes = useMemo(() => [...library.notes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [library.notes]);
+  // Once: the page starts at the note, afterwards it stays where the reader is
+  const asked = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    asked.current?.scrollIntoView({ block: 'start' });
+    asked.current?.focus({ preventScroll: true });
+  }, []);
   const text = (value: NotePayload['name']) => localize(value, locale, ['en']);
 
   const edit = (note: OpenNote | null) => {
@@ -114,82 +122,88 @@ export default function NotesTab({ workspace }: { workspace: ContentWorkspace })
     }
   };
 
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-2xl text-sm text-fg-secondary">{t.intro}</p>
-        {!draft && (
-          <Button variant="primary" size="sm" icon="plus" onClick={() => edit(null)}>
-            {t.add}
-          </Button>
-        )}
-      </div>
-      {error && <Alert tone="danger">{error}</Alert>}
+  const add = (className?: string) => (
+    <div className={className}>
+      <Button variant="primary" icon="plus" className="max-sm:w-full sm:max-lg:w-80" onClick={() => edit(null)}>
+        {t.add}
+      </Button>
+    </div>
+  );
 
-      {draft && (
-        <form
-          className="space-y-4 rounded-xl border border-line-accent realm-surface p-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
+  if (draft) {
+    return (
+      <form
+        className="max-w-3xl space-y-5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <h2 className="font-serif text-2xl font-medium">{draft.note ? t.editHeading : t.add}</h2>
+        {error && <Alert tone="danger">{error}</Alert>}
+        <TextField
+          label={t.title}
+          value={draft.title}
+          maxLength={MAX_TITLE}
+          required
+          error={titleError ? t.titleRequired : null}
+          onChange={(title) => {
+            setTitleError(false);
+            setDraft({ ...draft, title });
           }}
-        >
-          <TextField
-            label={t.title}
-            value={draft.title}
-            maxLength={MAX_TITLE}
-            required
-            error={titleError ? t.titleRequired : null}
-            onChange={(title) => {
-              setTitleError(false);
-              setDraft({ ...draft, title });
-            }}
-          />
-          <TextField label={t.body} value={draft.body} rows={8} maxLength={MAX_BODY} hint={t.bodyHint} onChange={(body) => setDraft({ ...draft, body })} />
-          <div className="space-y-1.5">
-            <span className="block text-xs font-medium text-fg-secondary">{t.visibility}</span>
-            <SegmentedControl<NoteVisibility>
-              label={t.visibility}
-              value={draft.visibility}
-              onChange={(visibility) => setDraft({ ...draft, visibility })}
-              options={(['gm', 'party'] as const).map((value) => ({ value, label: shared.visibility[value] }))}
-            />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="primary" size="sm" icon="save" busy={busy === 'save'} disabled={busy !== null}>
-              {t.save}
-            </Button>
-            <Button type="button" variant="ghost" size="sm" disabled={busy !== null} onClick={() => setDraft(null)}>
-              {t.cancel}
-            </Button>
-          </div>
-        </form>
-      )}
+        />
+        <TextField label={t.body} value={draft.body} rows={8} maxLength={MAX_BODY} hint={t.bodyHint} onChange={(body) => setDraft({ ...draft, body })} />
+        <ChoiceRows<NoteVisibility>
+          label={t.visibility}
+          value={draft.visibility}
+          onChange={(visibility) => setDraft({ ...draft, visibility })}
+          options={(['gm', 'party'] as const).map((value) => ({ value, label: shared.visibility[value], detail: t.visibilityHints[value] }))}
+        />
+        <div className="flex flex-col items-center gap-1 sm:flex-row sm:gap-4">
+          <Button type="submit" variant="primary" className="max-sm:w-full max-sm:max-w-80" busy={busy === 'save'} disabled={busy !== null}>
+            {t.save}
+          </Button>
+          <Button disabled={busy !== null} onClick={() => setDraft(null)}>
+            {t.cancel}
+          </Button>
+        </div>
+      </form>
+    );
+  }
 
-      {notes.length === 0 && !draft ? (
-        <p className="rounded-xl border border-line-subtle realm-surface px-4 py-6 text-center text-sm text-fg-muted">{t.empty}</p>
-      ) : (
-        <ul className="space-y-3">
-          {notes.map((note) => (
-            <li key={note.id} className="space-y-2 rounded-xl border border-line realm-surface p-4">
-              <div className="flex flex-wrap items-center gap-3">
-                <h3 className="min-w-0 flex-1 font-serif text-base font-semibold text-heading">{text(note.payload.name)}</h3>
-                <Tag variant={note.visibility === 'party' ? 'primary' : 'gold'}>{shared.visibility[note.visibility]}</Tag>
-              </div>
-              {text(note.payload.body) && <RulesText text={text(note.payload.body)} />}
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <span className="flex-1 text-2xs text-fg-faint">{formatMessage(t.updated, { date: dates.format(new Date(note.updatedAt)) })}</span>
-                <Button variant="ghost" size="sm" icon="pencil" disabled={busy !== null} onClick={() => edit(note)}>
-                  {t.edit}
-                </Button>
-                <ConfirmButton variant="danger" icon="trash" confirmLabel={t.deleteConfirm} busy={busy === note.id} disabled={busy !== null} onConfirm={() => remove(note)}>
-                  {t.delete}
-                </ConfirmButton>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+  if (notes.length === 0) {
+    return (
+      <EmptyArt size="stage" art="empty-journal" title={t.empty} action={add()}>
+        {t.intro}
+      </EmptyArt>
+    );
+  }
+
+  return (
+    <div className="realm-library-notes max-w-3xl space-y-5">
+      <p className="text-sm text-fg-secondary">{t.intro}</p>
+      {add('max-lg:hidden')}
+      {error && <Alert tone="danger">{error}</Alert>}
+      <ul className="space-y-4">
+        {notes.map((note) => (
+          <li key={note.id} className="realm-surface space-y-2 px-4 py-3">
+            <div>
+              <h2 className="scroll-mt-28 font-serif text-xl font-medium" {...(note.id === wanted ? { ref: asked, tabIndex: -1 } : {})}>{text(note.payload.name)}</h2>
+              <p className="text-2xs text-fg-secondary">{formatMessage(t.line, { readers: shared.visibility[note.visibility], date: dates.format(new Date(note.updatedAt)) })}</p>
+            </div>
+            {text(note.payload.body) && <RulesText text={text(note.payload.body)} />}
+            <div className="flex flex-wrap items-center gap-x-4">
+              <Button size="sm" icon="pencil" disabled={busy !== null} onClick={() => edit(note)}>
+                {t.edit}
+              </Button>
+              <ConfirmButton variant="danger" icon="trash" confirmLabel={t.deleteConfirm} busy={busy === note.id} disabled={busy !== null} onConfirm={() => remove(note)}>
+                {t.delete}
+              </ConfirmButton>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {add('realm-module-new lg:hidden')}
     </div>
   );
 }

@@ -1,0 +1,4 @@
+{
+  "parts": { "character-wizard": "patch" },
+  "summary": "The two brush strokes behind the portrait after a level-up take their colors from the character's first class and background"
+}

@@ -156,19 +156,19 @@ export default function CampaignInviteModal({ campaignId, lang = 'en', title, co
   const usesOptions = INVITE_MAX_USES.map((value) => ({ value, label: value === null ? t.uses.unlimited : t.uses[`u${value}`] }));
 
   return (
-    <Dialog open={isOpen} frame title={t.title} description={t.subtitle} onClose={() => setIsOpen(false)} closeLabel={t.close}>
+    <Dialog open={isOpen} title={t.title} description={t.subtitle} onClose={() => setIsOpen(false)} closeLabel={t.close}>
         <div className="space-y-5">
           {error && <Alert tone="danger">{error}</Alert>}
 
           <figure className="flex flex-col gap-1.5">
-            <figcaption className="text-xs font-semibold uppercase tracking-wider text-fg-secondary">{t.previewLabel}</figcaption>
-            <div className="flex items-stretch overflow-hidden rounded-xl border border-line bg-surface">
-              <div className="relative aspect-[16/9] w-36 shrink-0 self-center overflow-hidden bg-surface-sunken sm:w-44">
+            <figcaption className="realm-field-label">{t.previewLabel}</figcaption>
+            <div className="realm-surface flex items-center gap-4 p-3">
+              <div className="realm-painted-picture relative aspect-[16/9] w-32 shrink-0 overflow-hidden sm:w-44">
                 <InviteCover {...cover} alt="" sizes="11rem" />
               </div>
-              <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 px-4 py-2">
-                <p className="text-2xs font-semibold uppercase tracking-wider text-accent">{i18n.invites.join.invitedTitle}</p>
-                <p className="line-clamp-2 break-words font-serif font-bold text-heading">{title}</p>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-fg-secondary">{i18n.invites.join.invitedTitle}</p>
+                <p className="line-clamp-2 break-words font-serif text-xl font-semibold leading-tight text-heading">{title}</p>
               </div>
             </div>
           </figure>
@@ -180,7 +180,9 @@ export default function CampaignInviteModal({ campaignId, lang = 'en', title, co
               { label: t.usesLabel, control: <SegmentedControl label={t.usesLabel} options={usesOptions} value={maxUses} onChange={setMaxUses} /> },
             ].map(({ label, control }) => (
               <div key={label} className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold uppercase tracking-wider text-fg-secondary">{label}</span>
+                <span className="realm-field-label" aria-hidden="true">
+                  {label}
+                </span>
                 {control}
               </div>
             ))}
@@ -190,8 +192,8 @@ export default function CampaignInviteModal({ campaignId, lang = 'en', title, co
             {creating ? t.creating : t.create}
           </Button>
 
-          <div className="pt-4 border-t border-line-subtle space-y-2.5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-secondary">{t.activeHeading}</h3>
+          <div className="space-y-2 pt-2">
+            <h3 className="font-serif text-xl font-semibold">{t.activeHeading}</h3>
 
             {loading ? (
               <div className="flex justify-center py-4 text-fg-muted">
@@ -200,18 +202,18 @@ export default function CampaignInviteModal({ campaignId, lang = 'en', title, co
             ) : invites.length === 0 ? (
               <EmptyArt art="empty-invite">{t.empty}</EmptyArt>
             ) : (
-              <ul className="space-y-2">
+              <ul className="realm-surface realm-list-rule">
                 {invites.map((invite) => (
-                  <li key={invite.id} className="p-3 rounded-xl bg-surface-sunken border border-line-subtle flex flex-col sm:flex-row sm:items-center gap-3">
+                  <li key={invite.id} className="flex flex-col gap-x-3 gap-y-1 px-4 py-3 sm:flex-row sm:items-center">
                     <div className="flex-1 min-w-0 space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold tracking-widest text-accent select-all">{formatInviteCode(invite.code)}</span>
-                        <span className="inline-flex items-center gap-1 text-2xs font-semibold text-fg-secondary">
+                        <span className="font-mono font-bold tracking-widest select-all">{formatInviteCode(invite.code)}</span>
+                        <span className="inline-flex items-center gap-1 text-xs text-fg-secondary">
                           <Icon name={CAMPAIGN_ROLE_ICONS[invite.role]} />
                           {i18n.roles[invite.role]}
                         </span>
                       </div>
-                      <p className="text-2xs text-fg-muted flex flex-wrap gap-x-3">
+                      <p className="flex flex-wrap gap-x-3 text-xs text-fg-secondary">
                         <span className="inline-flex items-center gap-1">
                           <Icon name="clock" />
                           {formatMessage(t.expiresAt, { date: dateFormat.format(new Date(invite.expires_at)) })}
@@ -223,8 +225,8 @@ export default function CampaignInviteModal({ campaignId, lang = 'en', title, co
                         </span>
                       </p>
                     </div>
-                    <div className="flex flex-wrap gap-2 shrink-0">
-                      <Button size="sm" icon="copy" onClick={() => copyLink(invite)}>
+                    <div className="flex shrink-0 flex-wrap gap-x-2">
+                      <Button variant="ghost" size="sm" icon="copy" className="-ml-2.5 sm:ml-0" onClick={() => copyLink(invite)}>
                         {t.copyLink}
                       </Button>
                       <ConfirmButton size="sm" variant="danger" icon="trash" confirmLabel={t.revokeConfirm} busy={revokingId === invite.id} onConfirm={() => revokeInvite(invite)}>

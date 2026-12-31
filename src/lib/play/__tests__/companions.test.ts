@@ -4,6 +4,7 @@ import {
   damageCompanion,
   emptyCompanionPlay,
   healCompanion,
+  hitEffect,
   parseCompanionPlay,
   setCompanionCondition,
   setCompanionNotes,
@@ -127,6 +128,14 @@ describe('attacks from stat block texts', () => {
       range: [30, 120],
     });
     expect(creatureAttack('Ranged Spell Attack: +5 to hit, range 120 ft., one target. Hit: 10 (3d6) fire damage.')).toEqual({ toHit: 5, damage: '3d6', ranged: true, range: [120, 120] });
+  });
+
+  it('names what a hit does besides its damage', () => {
+    expect(hitEffect('*Melee Attack Roll:* +13, reach 5 ft. *Hit:* 23 (4d6 + 9) Slashing damage. If the target is Huge, it has the Grappled condition.')).toBe('If the target is Huge, it has the Grappled condition.');
+    expect(hitEffect('*Nahkampfangriffswurf:* +3, Reichweite 1,5 m. *Treffer:* 4 (1W6+1) Stichschaden. Das Ziel ist liegend.')).toBe('Das Ziel ist liegend.');
+    expect(hitEffect('*Melee Attack Roll:* +3, reach 5 ft. *Hit:* The target has the Prone condition.')).toBe('The target has the Prone condition.');
+    expect(hitEffect('*Melee Attack Roll:* +5, reach 5 ft. *Hit:* 7 (1d8 + 3) Bludgeoning damage.')).toBeNull();
+    expect(hitEffect('The roc makes two Beak attacks.')).toBeNull();
   });
 
   it('reads German stat blocks', () => {

@@ -1,6 +1,6 @@
 /** The camera of a map (plan 09): what stays put and what never leaves the screen */
 import { describe, expect, it } from 'vitest';
-import { besidePoint, between, covered, fitScale, fitView, follow, panBy, pinch, resized, reveal, SCALE_MAX, startView, toMap, toScreen, zoomAt } from '../camera';
+import { between, covered, fitScale, fitView, follow, panBy, pinch, resized, reveal, SCALE_MAX, startView, toMap, toScreen, zoomAt } from '../camera';
 
 const size = { width: 4000, height: 2000 };
 const screen = { width: 1000, height: 800 };
@@ -97,15 +97,6 @@ describe('camera', () => {
     expect(toScreen(back, { x: 0, y: 2000 }).y).toBeCloseTo(600);
   });
 
-  it('keeps the window beside a point on the screen', () => {
-    const box = { width: 300, height: 200 };
-    expect(besidePoint(screen, { x: 500, y: 400 }, box, 40, 10)).toEqual({ left: false, shift: 0 });
-    expect(besidePoint(screen, { x: 900, y: 400 }, box, 40, 10).left).toBe(true);
-    expect(besidePoint(screen, { x: 500, y: 780 }, box, 40, 10).shift).toBe(-90);
-    expect(besidePoint(screen, { x: 500, y: 20 }, box, 40, 10).shift).toBe(90);
-    expect(besidePoint(screen, { x: 500, y: 2000 }, box, 40, 10).shift).toBe(-100);
-  });
-
   describe('over something laid out in pixels of the page', () => {
     const tree = { width: 3000, height: 1200, scaleMax: 1.5, fitMax: 1, opensAt: { x: 1500, y: 0 } };
 
@@ -116,9 +107,15 @@ describe('camera', () => {
 
     it('starts at a point at the top, large enough to read', () => {
       const start = startView(tree, { ...screen, rim: 40 });
-      expect(start.scale).toBe(0.75);
+      expect(start.scale).toBe(0.9);
       close(toScreen(start, { x: 1500, y: 0 }), { x: 500, y: 40 });
       expect(startView({ ...tree, width: 900, height: 700, opensAt: { x: 450, y: 0 } }, screen).scale).toBe(1);
+    });
+
+    it('starts as large as the width allows, however far it reaches down', () => {
+      const tall = { width: 800, height: 5000, scaleMax: 1.5, fitMax: 1.25, opensAt: { x: 400, y: 0 } };
+      expect(startView(tall, screen).scale).toBe(1.25);
+      expect(startView({ ...tall, width: 960 }, screen).scale).toBeCloseTo(screen.width / 960);
     });
 
     it('comes nearer to a card shown too small to read', () => {

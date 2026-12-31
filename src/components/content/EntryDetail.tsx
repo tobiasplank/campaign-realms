@@ -6,11 +6,13 @@
  * and no address may name it; campaign entries are already decrypted. SRD
  * entries carry the CC-BY notice, adapted ones say so (phase I1).
  */
+import { withoutMarks } from '../../lib/campaignContent/shownText';
 import { useEffect, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import RulesText from '../base/RulesText';
 import Icon from '../base/Icon';
+import FactRows from './FactRows';
 import StatBlock from './StatBlock';
 import SrdNotice from './SrdNotice';
 import { spellEffectFacts, weaponFacts } from './valueFacts';
@@ -83,7 +85,9 @@ async function fetchSrdDetail(srdKey: string): Promise<DetailContent | null> {
 
 export default function EntryDetail({ entry, payload, gmPayload, locale, dictionary, library }: EntryDetailProps) {
   const t = dictionary.contentManager;
-  const [content, setContent] = useState<DetailContent | null>(payload ? { name: payload.name, description: payload.description, data: payload.data } : null);
+  const [loaded, setLoaded] = useState<DetailContent | null>(null);
+  // Always from the payload at hand: restoring a version or a change of another DM swaps it while the entry stays open
+  const content: DetailContent | null = payload ? { name: payload.name, description: payload.description, data: payload.data } : loaded;
   const [failed, setFailed] = useState<'load' | 'missing' | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -92,9 +96,9 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
     let active = true;
     setFailed(null);
     fetchSrdDetail(entry.srdKey)
-      .then((loaded) => {
+      .then((detail) => {
         if (!active) return;
-        if (loaded) setContent(loaded);
+        if (detail) setLoaded(detail);
         else setFailed('missing');
       })
       .catch((err) => {
@@ -146,7 +150,7 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
   if (monster) {
     return (
       <div className="space-y-3">
-        <StatBlock name={content.name} data={monster} locale={locale} dictionary={dictionary} />
+        <StatBlock hideName name={content.name} data={monster} locale={locale} dictionary={dictionary} />
         {payload?.source && <SourceLine source={payload.source} dictionary={dictionary} />}
         {notice}
       </div>
@@ -161,24 +165,32 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
   const magic = item?.magic;
   const spell = entry.kind === 'spell' ? parseContentData('spell', content.data) : null;
   const fields = dictionary.contentFields;
+  // Campaign and SRD languages: kind, script and dialects (plan M7)
+  const language = entry.kind === 'language' ? parseContentData('language', content.data) : null;
+  const languageTexts = dictionary.contentWizard.language;
   const values: [string, string][] = [
     ...(item?.weapon ? weaponFacts(item.weapon, dictionary, locale) : []),
     ...(spell
       ? ([
-          [fields.castingTime, text(spell.castingTime)],
+          [fields.castingTime, withoutMarks(text(spell.castingTime))],
           [fields.range, text(spell.range)],
           [fields.duration, text(spell.duration)],
           // The text of a campaign spell is read here, whichever revision it is
           ...spellEffectFacts({ ref: entry.contentId ? campaignRef(entry.contentId, 1) : entry.key, description: content.description, data: spell, textFacts: content.textFacts }, dictionary),
         ] satisfies [string, string][])
       : []),
+    ...(item?.wearers ? ([[dictionary.wearers.fact, wearersLine(item.wearers, dictionary, locale)]] satisfies [string, string][]) : []),
+    ...(language
+      ? ([
+          [languageTexts.rarity, languageTexts.rarities[language.rarity]],
+          ...(language.script ? ([[languageTexts.scriptName, text(language.script)]] satisfies [string, string][]) : []),
+          ...(language.dialects ? ([[languageTexts.dialects, new Intl.ListFormat(locale, { type: 'conjunction' }).format(language.dialects.map(text))]] satisfies [string, string][]) : []),
+        ] satisfies [string, string][])
+      : []),
   ];
-  // Campaign and SRD languages: kind, script and dialects (plan M7)
-  const language = entry.kind === 'language' ? parseContentData('language', content.data) : null;
-  const languageTexts = dictionary.contentWizard.language;
   const vocabulary = dictionary.vocabulary;
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {magic && (
         <p className="text-xs italic text-fg-secondary">
           {[
@@ -190,42 +202,7 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
             .join(', ')}
         </p>
       )}
-      {values.length > 0 && (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
-          {values.map(([term, value]) => (
-            <div key={term} className="contents">
-              <dt className="text-fg-muted">{term}</dt>
-              <dd className="font-semibold text-fg">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {item?.wearers && (
-        <p className="text-xs text-fg-secondary">
-          <span className="font-semibold">{dictionary.wearers.fact}: </span>
-          {wearersLine(item.wearers, dictionary, locale)}
-        </p>
-      )}
-      {language && (
-        <dl className="space-y-1 text-xs">
-          <div className="flex flex-wrap gap-x-2">
-            <dt className="font-semibold text-fg-secondary">{languageTexts.rarity}</dt>
-            <dd className="text-fg">{languageTexts.rarities[language.rarity]}</dd>
-          </div>
-          {language.script && (
-            <div className="flex flex-wrap gap-x-2">
-              <dt className="font-semibold text-fg-secondary">{languageTexts.scriptName}</dt>
-              <dd className="text-fg">{text(language.script)}</dd>
-            </div>
-          )}
-          {language.dialects && (
-            <div className="flex flex-wrap gap-x-2">
-              <dt className="font-semibold text-fg-secondary">{languageTexts.dialects}</dt>
-              <dd className="text-fg">{new Intl.ListFormat(locale, { type: 'conjunction' }).format(language.dialects.map(text))}</dd>
-            </div>
-          )}
-        </dl>
-      )}
+      <FactRows rows={values} />
       {description ? <RulesText text={description} /> : named.length === 0 && !language && <p className="text-xs text-fg-muted">{t.noDescription}</p>}
       {named.map((item, index) => (
         <RulesText key={index} text={`**${text(item.name)}.** ${text(item.description)}`.trim()} />
@@ -240,8 +217,8 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
 function SourceLine({ source, dictionary }: { source: EntrySource; dictionary: TranslationDictionary }) {
   const t = dictionary.contentWizard.source;
   return (
-    <p className="text-xs text-fg-muted">
-      <span className="font-semibold text-fg-secondary">{t.label}: </span>
+    <p className="text-2xs text-fg-secondary">
+      <span className="font-semibold">{t.label}: </span>
       {source.text ? formatMessage(t.shown, { kind: t.kinds[source.kind], text: source.text }) : t.kinds[source.kind]}
     </p>
   );
@@ -271,7 +248,7 @@ function CommonerDetail({
   const block = (label: string, value: string) =>
     value ? (
       <div className="space-y-1">
-        <p className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{label}</p>
+        <p className="text-xs font-semibold text-fg">{label}</p>
         <RulesText text={value} />
       </div>
     ) : null;
@@ -285,12 +262,12 @@ function CommonerDetail({
         </div>
       )}
       {gm && gmSource && (
-        <div className="space-y-3 rounded-xl border border-line-gold realm-surface p-4">
-          <p className="text-xs font-semibold text-gold">{dictionary.contentWizard.steps.gm}</p>
+        <div className="space-y-3 pt-2">
+          <h3 className="font-serif text-xl font-medium">{dictionary.contentWizard.steps.gm}</h3>
           {block(t.motives, text(gm.motives))}
           {block(t.secrets, text(gm.secrets))}
           {block(t.gmNotes, text(gmSource.description))}
-          {gm.statBlock && <StatBlock name={payload.name} data={gm.statBlock} locale={locale} dictionary={dictionary} />}
+          {gm.statBlock && <StatBlock hideName name={payload.name} data={gm.statBlock} locale={locale} dictionary={dictionary} />}
           {commonerBuild && library && <CommonerSheet build={commonerBuild} library={library} lang={locale} dictionary={dictionary} />}
         </div>
       )}

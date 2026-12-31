@@ -1,16 +1,16 @@
 ---
 /**
- * BrandLogo: brand emblem with optional wordmark.
+ * BrandLogo: the seal (BrandSeal) with optional wordmark.
  * Renders a link when `href` is set, otherwise a plain element.
  */
-import Icon from './Icon.astro';
+import BrandSeal from './BrandSeal.astro';
 const { t } = Astro.locals;
 
 interface Props {
   href?: string;
   size?: 'sm' | 'md' | 'xl';
   showName?: boolean;
-  /** Show the wordmark only from the small breakpoint up (navbars on phones) */
+  /** Show the wordmark only from the small breakpoint up (navbars on phones); screen readers always read it as the link's name */
   compactName?: boolean;
   pulse?: boolean;
   class?: string;
@@ -25,30 +25,14 @@ const {
   class: className,
 } = Astro.props;
 
-const emblemSize = {
-  sm: 'w-9 h-9 rounded-lg',
-  md: 'w-10 h-10 rounded-lg',
-  xl: 'w-16 h-16 rounded-2xl shadow-xl ring-2 ring-line-accent',
-}[size];
-// Game Icons emblems render at 32px or more ([ICON-3])
-const iconSize = { sm: 32, md: 32, xl: 45 }[size];
-
-const nameSize = { sm: 'text-xl', md: 'text-2xl', xl: 'text-3xl' }[size];
+const sealSize = { sm: 44, md: 50, xl: 88 }[size];
 const Tag = href ? 'a' : 'div';
 ---
 
-<Tag href={href} class:list={['inline-flex items-center gap-2 group', className]}>
-  <span
-    class:list={[
-      'realm-brand-badge flex items-center justify-center transition-transform group-hover:scale-105',
-      emblemSize,
-      { 'animate-pulse': pulse },
-    ]}
-  >
-    <Icon name="brand" size={iconSize} />
-  </span>
+<Tag href={href} class:list={['inline-flex items-center gap-2.75 group', className]}>
+  <BrandSeal size={sealSize} class={['transition-transform group-hover:scale-105', pulse && 'animate-pulse'].filter(Boolean).join(' ')} />
   {showName && (
-    <span class:list={['realm-font-brand font-bold tracking-wider realm-text-brand', nameSize, { 'hidden sm:inline': compactName }]}>
+    <span class:list={['realm-font-brand text-fg', { 'text-3xl!': size === 'xl' }, { 'max-sm:sr-only': compactName }]}>
       {t('nav.brand')}
     </span>
   )}

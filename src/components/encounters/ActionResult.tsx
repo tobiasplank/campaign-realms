@@ -16,7 +16,6 @@ import type { Say } from '../../lib/ui/address';
 import { formatMessage } from '../../lib/ui/format';
 import { resultText } from './resultText';
 import '../../styles/fight.css';
-import '../../styles/campaign.css';
 
 interface ActionResultProps {
   record: AttackRecord;
@@ -57,14 +56,14 @@ export default function ActionResult({ record, dictionary, say, onDamage, busy =
       <span className="text-xs text-fg-secondary">{title}</span>
       <span className="flex flex-wrap items-center gap-2">
         {record.dice.map((die, index) => (
-          <span key={index} className="realm-die font-mono" data-dropped={record.dice!.length > 1 && index !== keptIndex ? 'true' : undefined} data-crit={die === 20 && index === keptIndex ? 'true' : undefined}>
+          <span key={index} className="realm-fight-die" data-dropped={record.dice!.length > 1 && index !== keptIndex ? 'true' : undefined} data-crit={die === 20 && index === keptIndex ? 'true' : undefined}>
             {die}
             {record.dice!.length > 1 && index !== keptIndex && <span className="sr-only"> {t.card.dropped}</span>}
           </span>
         ))}
         {record.mode !== 'normal' && <span className="text-2xs text-fg-muted">{record.mode === 'advantage' ? play.advantage : play.disadvantage}</span>}
-        <span className="font-mono text-sm text-fg-secondary">{mod >= 0 ? `+ ${mod}` : `- ${Math.abs(mod)}`}</span>
-        <span className="font-mono text-2xl font-bold text-fg">= {record.total}</span>
+        <span className="realm-fight-number text-xl">{mod >= 0 ? `+ ${mod}` : `- ${Math.abs(mod)}`}</span>
+        <span className="realm-fight-number text-3xl">= {record.total}</span>
         <span className="realm-action-verdict" data-tone={tone}>
           <Icon name={tone === 'pending' ? 'hourglass' : tone === 'miss' ? 'shield' : 'swords'} />
           {verdict}
@@ -74,7 +73,7 @@ export default function ActionResult({ record, dictionary, say, onDamage, busy =
       </span>
       {record.rerolls?.map((entry) => (
         <span key={entry.pid} className="text-2xs text-fg-muted">
-          {say(t.reroll.done, { name: entry.pid }, { old: entry.old, die: entry.die, kept: entry.keep === 'new' ? entry.die : entry.old })}
+          {entry.keep === 'open' ? say(t.reroll.open, { name: entry.pid }, { old: entry.old, die: entry.die }) : say(t.reroll.done, { name: entry.pid }, { old: entry.old, die: entry.die, kept: entry.keep === 'new' ? entry.die : entry.old })}
         </span>
       ))}
       {record.later && landed && onDamage && (

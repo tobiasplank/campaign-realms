@@ -3,7 +3,7 @@ import type { texts as english } from '../en/wearers';
 
 export const texts: typeof english = {
   wearers: {
-    fact: "Passt nur (Hausregel)",
+    fact: "Passt nur (Homebrew)",
     only: "Passt nur: {who}",
     who: {
       named: "bestimmte Charaktere",
@@ -22,8 +22,9 @@ export const texts: typeof english = {
       failed: "Das konnte nicht gespeichert werden. Versuch es bitte noch einmal.",
     },
     form: {
+      title: "Wer es tragen kann",
       toggle: "Nur für bestimmte Träger",
-      toggleHint: "Hausregel: Alle können den Gegenstand einstecken, tauschen und verkaufen. Ausrüsten kann ihn nur, wer passt.",
+      toggleHint: "Homebrew-Regel: Alle können den Gegenstand einstecken, tauschen und verkaufen. Ausrüsten kann ihn nur, wer passt.",
       species: "Spezies",
       classes: "Klasse",
       backgrounds: "Hintergrund",

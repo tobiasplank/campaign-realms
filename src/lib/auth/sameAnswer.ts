@@ -27,7 +27,7 @@ export async function answerAfter<T extends { error: unknown }>(work: Promise<T>
   return result;
 }
 
-/** Answers of the sign-in service that depend on the address: it has an account, or a mail went there a moment ago */
+/** Answers of the sign-in service that depend on the address: it has an account, or its mail could not go out (just now) */
 export function dependsOnAddress(error: { code?: string; message?: string }): boolean {
-  return ['user_already_exists', 'email_exists', 'over_email_send_rate_limit'].includes(error.code ?? '') || /already (been )?registered/i.test(error.message ?? '');
+  return ['user_already_exists', 'email_exists', 'over_email_send_rate_limit'].includes(error.code ?? '') || /already (been )?registered|error sending/i.test(error.message ?? '');
 }

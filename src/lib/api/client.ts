@@ -40,8 +40,9 @@ export async function fetchWire<T>(url: string, init: RequestInit | undefined, p
 async function request<T>(url: string, init: RequestInit | undefined, isRead: boolean, parser: Parser<T>, toError: ErrorFactory, options: WireOptions): Promise<T> {
   /** Nobody else would ask again: the page makes up for it by itself */
   let again = false;
+  const began = Date.now();
   const failed = () => {
-    if (isRead && !init?.signal?.aborted) again = readFailed();
+    if (isRead && !init?.signal?.aborted) again = readFailed(began);
   };
   const raised = (err: unknown) => {
     if (again) markMadeUpFor(err);

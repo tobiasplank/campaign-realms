@@ -16,12 +16,14 @@ import Button from '../base/Button';
 import SegmentedControl from '../base/SegmentedControl';
 import ActionResult from './ActionResult';
 import type { Fight } from './fightActions';
+import CombatantAvatar from './CombatantAvatar';
 import SceneHead from './SceneHead';
+import '../../styles/fight.css';
 
 const keyOf = ({ by, runner, seq }: Passing) => `${by}:${runner}:${seq}`;
 
 function PassingCard({ fight, passing, onClose }: { fight: Fight; passing: Passing; onClose: () => void }) {
-  const { dictionary, state, busy, send, say, pcAttacks } = fight;
+  const { dictionary, state, busy, send, say, pcAttacks, portraits } = fight;
   const t = dictionary.chase.passing;
   const [name, setName] = useState<string | null>(null);
   const by = state.combatants.find((item) => item.pid === passing.by);
@@ -37,16 +39,16 @@ function PassingCard({ fight, passing, onClose }: { fight: Fight; passing: Passi
   };
   const id = `passing-${passing.seq}-${passing.by}`;
   return (
-    <section className="rounded-xl border border-line-gold bg-surface space-y-4 p-4" aria-labelledby={id} role="status">
-      <SceneHead id={id} icon="swords" title={say(t.title, { runner: passing.runner, by: passing.by })} note={say(options.length > 0 ? t.note : t.unarmed, { by: passing.by })} />
+    <section className="realm-surface space-y-4 p-4" aria-labelledby={id} role="status">
+      <SceneHead id={id} picture={<CombatantAvatar combatant={by} portraits={portraits} size="md" plain className="realm-fight-portrait" />} title={say(t.title, { runner: passing.runner, by: passing.by })} note={say(options.length > 0 ? t.note : t.unarmed, { by: passing.by })} />
       {options.length > 1 && <SegmentedControl label={t.weapon} value={chosen.name} options={options.map((option) => ({ value: option.name, label: option.name }))} onChange={setName} />}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="realm-chase-actions">
         {chosen && (
           <Button variant="primary" icon="swords" busy={busy === 'passing'} disabled={busy !== null} onClick={() => attack(chosen)}>
             {t.attack}
           </Button>
         )}
-        <Button variant="secondary" disabled={busy !== null} onClick={onClose}>
+        <Button disabled={busy !== null} onClick={onClose}>
           {t.letPass}
         </Button>
       </div>
@@ -72,7 +74,7 @@ export default function PursuitPassing({ fight, passings, strikes }: PursuitPass
           <PassingCard key={keyOf(passing)} fight={fight} passing={passing} onClose={() => setClosed((all) => new Set(all).add(keyOf(passing)))} />
         ))}
       {strikes.length > 0 && (
-        <ul className="grid gap-2 sm:grid-cols-2" aria-live="polite">
+        <ul className="realm-surface realm-list-rule" aria-live="polite">
           {strikes.map((record) => (
             <ActionResult key={`${record.seq}:${record.target}`} record={record} dictionary={dictionary} say={say} busy={busy !== null} onDamage={rollDamage} />
           ))}

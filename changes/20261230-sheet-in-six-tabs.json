@@ -1,0 +1,5 @@
+{
+  "parts": { "character-sheet": "minor", "players": "patch" },
+  "summary": "Read the features and the person of a character in one tab of the sheet, with the shorter facts first and the story below",
+  "note": "20261231-new-character-sheet"
+}

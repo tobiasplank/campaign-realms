@@ -5,7 +5,7 @@
  * and choose who sees them. Only available when the module is on.
  */
 import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
-import MaterialsHeader from '../../../components/campaign/workspace/MaterialsHeader.astro';
+import ModuleHeader from '../../../components/campaign/workspace/ModuleHeader.astro';
 import MapsApp from '../../../components/maps/MapsApp';
 import { memberPage } from '../../../lib/campaignContent/pages';
 import { campaignPath } from '../../../lib/campaign/invites';
@@ -13,6 +13,7 @@ import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import { isCampaignDm } from '../../../lib/rbac';
 import { loadCampaignPlayers } from '../../../lib/characters/server';
 import Unread from '../../../components/base/Unread.astro';
+import '../../../styles/maps.css';
 import { partRead } from '../../../lib/characters/pages';
 const { t } = Astro.locals;
 
@@ -28,7 +29,10 @@ const loaded = await partRead(async () => (isDm ? (await loadCampaignPlayers(pag
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('maps.page.pageTitle')} current="maps" width="wide">
   <div class="space-y-6">
-    <MaterialsHeader tab="maps" publicId={publicId} modules={modules} isDm={isDm} />
+    <ModuleHeader area="maps" title={t('campaignWorkspace.menu.areas.maps')}>
+      <p class="min-h-6 text-fg" data-head-line />
+      <div slot="actions" class="realm-maps-head" data-head-actions />
+    </ModuleHeader>
     {!loaded && <Unread players title={t('unread.players')} />}
     <MapsApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} publicId={publicId} isDm={isDm} records={loaded?.value ?? []} codex={modules.codex} quests={modules.quests} shops={modules.shops} />
   </div>

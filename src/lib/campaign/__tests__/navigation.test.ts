@@ -1,42 +1,54 @@
 import { describe, expect, it } from 'vitest';
-import { AREA_EMBLEMS, type RibbonArea } from '../modules';
-import { DEFAULT_CAMPAIGN_MODULES } from '../modules';
-import { barAreas, isMaterialTab, materialLinks, menuArea, MENU_GROUPS, menuGroups, type AreaLinks } from '../navigation';
+import { AREA_EMBLEMS, DEFAULT_CAMPAIGN_MODULES } from '../modules';
+import { barEntries, menuCategories, playersArea } from '../navigation';
 
-/** Tabs stand behind the entry they share */
-const ALL = (Object.keys(AREA_EMBLEMS) as RibbonArea[]).filter((area) => !isMaterialTab(area));
-const everything: AreaLinks = Object.fromEntries(ALL.map((area) => [area, `/${area}`]));
-const sorted = (areas: readonly RibbonArea[]) => [...areas].sort();
+const dm = { publicId: 'ab12', modules: DEFAULT_CAMPAIGN_MODULES, isDm: true, canManage: true, characters: ['ylva'] };
+const player = { ...dm, isDm: false, canManage: false, characters: ['edda'] };
+const areas = (menu: ReturnType<typeof menuCategories>) => menu.flatMap(({ entries }) => entries.map(({ area }) => area));
+const DM_ONLY = ['content', 'distribution', 'pictures', 'planning', 'settings'];
 
 describe('campaign menu', () => {
-  it('holds every area exactly once', () => {
-    expect(sorted(MENU_GROUPS.flatMap(({ areas }) => areas))).toEqual(sorted(ALL));
+  it('holds every area once, at most six in a category', () => {
+    const all = areas(menuCategories(dm));
+    expect([...all].sort()).toEqual(Object.keys(AREA_EMBLEMS).sort());
+    for (const { entries } of [...menuCategories(dm), ...menuCategories(player)]) expect(entries.length).toBeLessThanOrEqual(6);
   });
 
-  it('shows every area exactly once in the bar and starts with the overview', () => {
-    for (const isDm of [true, false]) {
-      const bar = barAreas(everything, isDm);
-      expect(sorted(bar)).toEqual(sorted(ALL));
+  it('keeps what only DM roles do from players', () => {
+    const own = areas(menuCategories(player));
+    expect([...own, ...DM_ONLY].sort()).toEqual(Object.keys(AREA_EMBLEMS).sort());
+    expect(menuCategories(player).map(({ id }) => id)).toEqual(['overview', 'character', 'play', 'adventure', 'world', 'group']);
+  });
+
+  it('shows leaders of a party where they hand out', () => {
+    const led = (ledParties: string[]) => menuCategories({ ...player, ledParties }).flatMap(({ entries }) => entries).find(({ area }) => area === 'distribution')?.href;
+    expect([led([]), led(['p1']), led(['p1', 'p2'])]).toEqual([undefined, '/campaigns/ab12/players/distribute?party=p1', '/campaigns/ab12/players']);
+  });
+
+  it('leaves out modules that are off, and categories without an entry', () => {
+    const modules = { ...DEFAULT_CAMPAIGN_MODULES, encounters: false, presentation: false, battlemaps: false, codex: false };
+    const menu = menuCategories({ ...player, modules, characters: [] });
+    expect(menu.map(({ id }) => id)).toEqual(['overview', 'adventure', 'world', 'group']);
+    expect(menu.find(({ id }) => id === 'world')?.entries.map(({ href }) => href)).toEqual(['/campaigns/ab12/world', '/campaigns/ab12/world?view=calendar']);
+  });
+
+  it('keeps the settings to who may change them and names every own character', () => {
+    expect(areas(menuCategories({ ...dm, canManage: false }))).not.toContain('settings');
+    const own = menuCategories({ ...player, characters: ['edda', 'siv'] }).find(({ id }) => id === 'character');
+    expect(own?.entries.map(({ key, href }) => [key, href])).toEqual([['character-edda', '/characters/edda'], ['character-siv', '/characters/siv']]);
+  });
+
+  it('shows every area once in the bar and starts with the overview', () => {
+    for (const reader of [dm, player]) {
+      const menu = menuCategories(reader);
+      const bar = barEntries(menu, reader.isDm).map(({ area }) => area);
+      expect([...bar].sort()).toEqual([...areas(menu)].sort());
       expect(bar[0]).toBe('overview');
     }
+    expect(barEntries(menuCategories(player), false).slice(0, 4).map(({ area }) => area)).toEqual(['overview', 'character', 'encounters', 'documents']);
   });
 
-  it('leaves out what a member may not open, and groups without an entry', () => {
-    const { planning: _planning, content: _content, settings: _settings, ...links } = everything;
-    expect(menuGroups(links).map(({ id }) => id)).toEqual(['campaign', 'adventure', 'world']);
-    expect(menuGroups(links).flatMap(({ areas }) => areas)).not.toContain('planning');
-    expect(barAreas(links, false)).toHaveLength(ALL.length - 3);
-  });
-
-  it('gathers quests, documents and maps behind one entry, without the modules that are off', () => {
-    const off = { ...DEFAULT_CAMPAIGN_MODULES, quests: false, battlemaps: false };
-    expect(materialLinks('ab12', DEFAULT_CAMPAIGN_MODULES, true)).toEqual({ table: '/campaigns/ab12/table', pictures: '/campaigns/ab12/pictures', quests: '/campaigns/ab12/quests', documents: '/campaigns/ab12/documents', maps: '/campaigns/ab12/maps' });
-    expect(Object.keys(materialLinks('ab12', off, true))).toEqual(['table', 'pictures', 'documents']);
-    expect(materialLinks('ab12', { ...off, handouts: false, presentation: false }, true)).toEqual({});
-    expect([menuArea('maps'), menuArea('world'), menuArea(undefined)]).toEqual(['materials', 'world', undefined]);
-  });
-
-  it('keeps the pictures of scenes to DM roles', () => {
-    expect(Object.keys(materialLinks('ab12', DEFAULT_CAMPAIGN_MODULES, false))).toEqual(['table', 'quests', 'documents', 'maps']);
+  it('knows the area of a tab of the player management, old names included', () => {
+    expect([null, 'members', 'fingerprints', 'npcs', 'distribution', 'parties'].map(playersArea)).toEqual(['characters', 'members', 'members', 'npcs', 'distribution', 'characters']);
   });
 });

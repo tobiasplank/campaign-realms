@@ -29,6 +29,7 @@ import { compareLabels } from '../../../lib/ui/collate';
 import { showToast } from '../../../lib/ui/toast';
 import type { ItemCare } from '../useItemCare';
 import type { RulesLabels } from '../labels';
+import ItemPicture from '../../campaign/distribution/ItemPicture';
 import { offerRepair, useRepairLink, type RepairChoice } from '../useRepairOffers';
 import { useRollStream, useStreamCharacterName } from '../../play/RollStream';
 import '../../../styles/play.css';
@@ -93,29 +94,28 @@ export function RepairItemList({ care, spell, labels, dictionary, onChoose }: It
 
   if (rows.length === 0) return <p className="text-sm text-fg-muted">{t.noItems}</p>;
   return (
-    <ul className="space-y-1.5">
-      {rows.map((row) => (
-        <li key={row.key}>
-          <button
-            type="button"
-            disabled={!row.option || row.option.tried || busy !== null}
-            aria-describedby={row.reason ? `${row.key}-why` : undefined}
-            className="realm-tile flex w-full flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-lg border border-line px-3 py-2 text-left text-sm hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-line"
-            onClick={() => void choose(row)}
-          >
-            <span className="font-semibold text-fg">{row.quantity > 1 ? formatMessage(t.quantity, { item: row.name, quantity: row.quantity }) : row.name}</span>
-            <span className="text-2xs text-fg-muted">
-              {row.stage}
-              {row.durability && ` · ${formatMessage(dictionary.characters.equipment.durabilityText, { left: row.durability.left, total: row.durability.total })}`}
-            </span>
-            {row.reason && (
-              <span id={`${row.key}-why`} className="w-full text-2xs text-fg-muted">
-                {row.reason}
+    <ul className="realm-surface realm-list-rule realm-picture-rows">
+      {rows.map((row) => {
+        const closed = !row.option || row.option.tried;
+        const detail = [row.stage, row.durability && formatMessage(dictionary.characters.equipment.durabilityText, { left: row.durability.left, total: row.durability.total })].filter(Boolean).join(' · ');
+        return (
+          <li key={row.key}>
+            <button type="button" disabled={closed || busy !== null} aria-describedby={row.reason ? `${row.key}-why` : undefined} className="realm-picture-rows__link" onClick={() => void choose(row)}>
+              <ItemPicture itemRef={row.ref} content={care.content} />
+              <span className="min-w-0 flex-1">
+                <span className="realm-picture-rows__name">{row.quantity > 1 ? formatMessage(t.quantity, { item: row.name, quantity: row.quantity }) : row.name}</span>
+                <span className="realm-picture-rows__detail">{detail}</span>
+                {row.reason && (
+                  <span id={`${row.key}-why`} className="realm-picture-rows__detail">
+                    {row.reason}
+                  </span>
+                )}
               </span>
-            )}
-          </button>
-        </li>
-      ))}
+              {!closed && <Icon name="chevron-right" className="shrink-0 text-fg-secondary" />}
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -202,29 +202,31 @@ export default function RepairSpellDialog({ open, onClose, care, spell, labels, 
     }
   };
 
-  const tile =
-    'realm-tile flex w-full items-center gap-2 rounded-lg border border-line px-3 py-2 text-left text-sm text-fg hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-50';
   return (
     <Dialog open={open} title={formatMessage(t.title, { spell: spellName })} onClose={close} closeLabel={dictionary.ui.close}>
       {!chosen ? (
         <fieldset className="space-y-2">
           <legend className="text-sm font-semibold text-fg">{t.characterStep}</legend>
-          <button type="button" className={tile} onClick={() => setChosen(true)}>
-            <Icon name="user" className="text-accent" />
-            <span className="flex-1 font-semibold">{character}</span>
-            <Icon name="chevron-right" className="text-fg-muted" />
-          </button>
+          <ul className="realm-surface realm-list-rule realm-picture-rows">
+            <li>
+              <button type="button" className="realm-picture-rows__link" onClick={() => setChosen(true)}>
+                <span className="realm-picture-rows__name flex-1">{character}</span>
+                <Icon name="chevron-right" className="shrink-0 text-fg-secondary" />
+              </button>
+            </li>
+            {link &&
+              Array.isArray(others) &&
+              others.map((other) => (
+                <li key={other.id}>
+                  <button type="button" className="realm-picture-rows__link" disabled={sending !== null} onClick={() => void offer(other)}>
+                    <span className="realm-picture-rows__name flex-1">{other.name}</span>
+                    <Icon name={sending === other.id ? 'loader' : 'send'} className={`shrink-0 text-fg-secondary ${sending === other.id ? 'animate-spin' : ''}`} />
+                  </button>
+                </li>
+              ))}
+          </ul>
           {link && others === 'loading' && <p className="text-2xs text-fg-muted">{t.othersLoading}</p>}
           {link && others === 'failed' && <p className="text-2xs text-warning">{t.othersFailed}</p>}
-          {link &&
-            Array.isArray(others) &&
-            others.map((other) => (
-              <button key={other.id} type="button" className={tile} disabled={sending !== null} onClick={() => void offer(other)}>
-                <Icon name={sending === other.id ? 'loader' : 'users'} className={sending === other.id ? 'animate-spin text-accent' : 'text-fg-muted'} />
-                <span className="flex-1 font-semibold">{other.name}</span>
-                <Icon name="send" className="text-fg-muted" />
-              </button>
-            ))}
           <p className="text-2xs text-fg-muted">{t.othersHint}</p>
         </fieldset>
       ) : (

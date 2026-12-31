@@ -30,7 +30,7 @@ export default function Toggle({
 }: ToggleProps) {
   const id = useId();
   const wrapperClasses = [
-    'toggle-wrapper flex items-start justify-between gap-4 select-none',
+    'toggle-wrapper flex items-center justify-between gap-4 select-none',
     disabled && 'toggle-wrapper--disabled',
     className,
   ]

@@ -105,6 +105,8 @@ export function fightActions(fight: FightState) {
     return send(`conc:${item.pid}`, [{ scope: 'all', event: { t: 'concsave', pid: item.pid, dc, mode: 'normal', dice: roll.rolls, mod } }]);
   };
 
+  const deathSave = (item: Combatant) => void send(`death:${item.pid}`, [{ scope: 'all', event: { t: 'deathsave', pid: item.pid, die: rollD20(0).natural } }]);
+
   /** Damage or healing for every chosen combatant in one go; combatants without tracked values are left out */
   const changeGroupHp = (picked: ReadonlySet<string>, group: 'damage' | 'heal' | 'set', value: number) => {
     const events = state.combatants
@@ -200,7 +202,7 @@ export function fightActions(fight: FightState) {
     await send(`look:${item.pid}`, [{ scope: 'all', event: { t: 'look', pid: item.pid, image } }]);
   };
 
-  return { unveil, advance, rollMissing, rollOwn, rollOwnMissing, sendWish, setLobby, setValue, changeHp, changePcHp, changeGroupHp, followHp, resolve, saveEvent, owedSaves, owedMonsterSaves, saveMod, concentrationSave, move, end, pause, rollDamage, togglePicture };
+  return { unveil, advance, rollMissing, rollOwn, rollOwnMissing, sendWish, setLobby, setValue, changeHp, changePcHp, changeGroupHp, followHp, resolve, saveEvent, owedSaves, owedMonsterSaves, saveMod, concentrationSave, deathSave, move, end, pause, rollDamage, togglePicture };
 }
 
 /** The running fight with everything members do in it, as the parts of its page take it */

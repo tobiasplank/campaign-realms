@@ -6,6 +6,8 @@
 import { Fragment, type ReactNode } from 'react';
 import { docHeadings, safeHref, type WikiDoc, type WikiMark, type WikiNode } from '../../lib/wiki/doc';
 import DocTable from '../base/DocTable';
+import Icon from '../base/Icon';
+import { formatMessage } from '../../lib/ui/format';
 import Veil from './Veil';
 import '../../styles/writing.css';
 
@@ -18,6 +20,16 @@ export interface WikiDocViewProps {
   secretTitle?: (audience: string) => string;
   /** Accessible name of a veil */
   veilLabel: string;
+  /** What the DM wrote on a veil, as a line below the text: "Hidden: “{hint}”" */
+  veilNote: string;
+}
+
+/** What stands below a piece of text about its passages: who reads them, and what a veil says */
+function notesOf(node: WikiNode, props: Pick<WikiDocViewProps, 'secretTitle' | 'veilNote'>, found = new Map<string, 'eye' | 'eye-off'>()): Map<string, 'eye' | 'eye-off'> {
+  if (node.type === 'veil' && node.attrs?.hint) found.set(formatMessage(props.veilNote, { hint: node.attrs.hint }), 'eye-off');
+  for (const mark of node.marks ?? []) if (mark.type === 'secret' && mark.attrs?.audience && props.secretTitle) found.set(props.secretTitle(mark.attrs.audience), 'eye');
+  for (const child of node.content ?? []) notesOf(child, props, found);
+  return found;
 }
 
 function applyMark(mark: WikiMark, children: ReactNode, props: WikiDocViewProps, key: number): ReactNode {
@@ -70,7 +82,7 @@ function applyMark(mark: WikiMark, children: ReactNode, props: WikiDocViewProps,
 
 function renderInline(node: WikiNode, index: number, props: WikiDocViewProps): ReactNode {
   if (node.type === 'hardBreak') return <br key={index} />;
-  if (node.type === 'veil') return <Veil key={index} size={node.attrs?.size ?? 1} block={false} seed={node.attrs?.id} hint={node.attrs?.hint} label={props.veilLabel} />;
+  if (node.type === 'veil') return <Veil key={index} size={node.attrs?.size ?? 1} block={false} seed={node.attrs?.id} hint={node.attrs?.hint} noted label={props.veilLabel} />;
   let element: ReactNode = node.text ?? '';
   // Links outermost, so bold text inside a link stays one link
   const weight = (type: string) => (type === 'secret' ? 2 : type === 'link' || type === 'wikiLink' ? 1 : 0);
@@ -125,5 +137,23 @@ export default function WikiDocView(props: WikiDocViewProps) {
     }
   };
 
-  return <div className="realm-wiki-text realm-wiki-text--story">{props.doc.content.map(renderBlock)}</div>;
+  const notes = props.doc.content.map((node) => notesOf(node, props));
+  const same = (index: number) => index + 1 < notes.length && [...notes[index].keys()].join() === [...notes[index + 1].keys()].join();
+  return (
+    <div className="realm-wiki-text realm-wiki-text--story">
+      {props.doc.content.map((node, index) => (
+        <Fragment key={index}>
+          {renderBlock(node, index)}
+          {/* Pieces that go together share one line, below the last */}
+          {!same(index) &&
+            [...notes[index]].map(([text, icon]) => (
+              <p key={text} className="realm-wiki-note">
+                <Icon name={icon} />
+                {text}
+              </p>
+            ))}
+        </Fragment>
+      ))}
+    </div>
+  );
 }

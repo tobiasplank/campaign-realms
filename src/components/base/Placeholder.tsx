@@ -6,6 +6,7 @@
  * height it had on the last visit until its content is there.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import Icon from './Icon';
 import { readKeptHeight, storeKeptHeight } from '../../lib/ui/keptHeights';
 
 /** One grey bar; the classes give its size */
@@ -29,20 +30,13 @@ export function PlaceholderRows({ count, className = 'h-9' }: { count: number; c
   );
 }
 
-/** Character cards in the grid of the dashboard panels */
-export function PlaceholderCards({ count }: { count: number }) {
+/** Says in words what the bars stand for ("Quests werden geladen"); shown after a moment ([UI-6]) */
+export function LoadingNote({ children }: { children: ReactNode }) {
   return (
-    <div className="realm-character-grid" aria-hidden="true">
-      {Array.from({ length: count }, (_, index) => (
-        <div key={index} className="realm-character-card">
-          <PlaceholderBar className="size-12 shrink-0" />
-          <div className="min-w-0 flex-1 space-y-2">
-            <PlaceholderBar className="h-3 w-1/2" />
-            <PlaceholderBar className="h-2.5 w-3/4" />
-          </div>
-        </div>
-      ))}
-    </div>
+    <p className="realm-loading-note" role="status">
+      <Icon name="hourglass" />
+      {children}
+    </p>
   );
 }
 
@@ -54,11 +48,13 @@ interface KeptAreaProps {
   placeholder: ReactNode;
   /** Without a height from the last visit: keep a place in the placeholder's own size (default), or none */
   expected?: boolean;
+  /** Where the area stands on its page, while it loads and afterwards */
+  className?: string;
   /** null or false: nothing to show, which the next visit remembers too */
   children: ReactNode;
 }
 
-export function KeptArea({ area, ready, placeholder, expected = true, children }: KeptAreaProps) {
+export function KeptArea({ area, ready, placeholder, expected = true, className, children }: KeptAreaProps) {
   const box = useRef<HTMLDivElement>(null);
   const [kept] = useState(() => readKeptHeight(area));
   const shown = children !== null && children !== undefined && children !== false;
@@ -86,11 +82,11 @@ export function KeptArea({ area, ready, placeholder, expected = true, children }
     };
   }, [area, ready, shown]);
 
-  if (ready) return shown ? <div ref={box}>{children}</div> : null;
+  if (ready) return shown ? <div ref={box} className={className}>{children}</div> : null;
   if (kept === 0) return null;
   // Hidden rather than left out: the server doesn't know the height, the page's script does
   return (
-    <div data-kept-area={area} style={kept !== null ? { height: kept } : expected ? undefined : { display: 'none' }}>
+    <div data-kept-area={area} className={className} style={kept !== null ? { height: kept } : expected ? undefined : { display: 'none' }}>
       {placeholder}
     </div>
   );

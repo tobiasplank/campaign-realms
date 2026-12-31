@@ -5,27 +5,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="supported-color-schemes" content="dark">
-<title>Willkommen bei CampaignRealms</title>
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Willkommen bei Campaign Realms</title>
+<style>
+:root{color-scheme:light dark;supported-color-schemes:light dark}
+@media (prefers-color-scheme:dark){
+.t-ground{color:#15110d!important}
+.g-ground{background-color:#15110d!important}
+.t-card{color:#24201b!important}
+.g-card{background-color:#24201b!important}
+.t-code{color:#322d28!important}
+.g-code{background-color:#322d28!important}
+.t-ink{color:#f2eadb!important}
+.g-ink{background-color:#f2eadb!important}
+.t-soft{color:#cdc2b7!important}
+.g-soft{background-color:#cdc2b7!important}
+.t-gold{color:#e2b55c!important}
+.g-gold{background-color:#e2b55c!important}
+.t-action{color:#eacba0!important}
+.g-action{background-color:#eacba0!important}
+}
+[data-ogsc] .t-ground{color:#15110d!important}
+[data-ogsc] .g-ground{background-color:#15110d!important}
+[data-ogsc] .t-card{color:#24201b!important}
+[data-ogsc] .g-card{background-color:#24201b!important}
+[data-ogsc] .t-code{color:#322d28!important}
+[data-ogsc] .g-code{background-color:#322d28!important}
+[data-ogsc] .t-ink{color:#f2eadb!important}
+[data-ogsc] .g-ink{background-color:#f2eadb!important}
+[data-ogsc] .t-soft{color:#cdc2b7!important}
+[data-ogsc] .g-soft{background-color:#cdc2b7!important}
+[data-ogsc] .t-gold{color:#e2b55c!important}
+[data-ogsc] .g-gold{background-color:#e2b55c!important}
+[data-ogsc] .t-action{color:#eacba0!important}
+[data-ogsc] .g-action{background-color:#eacba0!important}
+</style>
 </head>
-<body bgcolor="#090d10" style="margin:0;padding:0;background-color:#090d10;">
+<body class="g-ground" bgcolor="#f6eddd" style="margin:0;padding:0;background-color:#f6eddd;">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Schön, dass du mit am Tisch sitzt! Bitte bestätige deine E-Mail-Adresse, um dein Konto zu aktivieren.</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#090d10" style="background-color:#090d10;"><tr><td align="center" style="padding:32px 12px;">
+<table class="g-ground" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f6eddd" style="background-color:#f6eddd;"><tr><td align="center" style="padding:28px 12px 40px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
-<tr><td align="center" style="padding:0 0 22px;font-family:Cinzel, 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;font-size:24px;font-weight:700;letter-spacing:2px;color:#e2c275;">CampaignRealms</td></tr>
-<tr><td bgcolor="#0f1722" style="background-color:#0f1722;border:1px solid #29343f;border-top:3px solid #c5a059;border-radius:14px;padding:32px 28px;">
-<h1 style="margin:0 0 14px;font-family:'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;font-size:24px;font-weight:700;line-height:1.3;color:#f8fafc;">Willkommen bei CampaignRealms</h1>
-<table role="presentation" width="72" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;"><tr><td height="2" bgcolor="#c5a059" style="height:2px;line-height:2px;font-size:0;background-color:#c5a059;">&nbsp;</td></tr></table>
-<p style="margin:0 0 16px;font-family:Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;line-height:1.6;color:#d2ddd5;">Schön, dass du mit am Tisch sitzt! Bitte bestätige deine E-Mail-Adresse, um dein Konto zu aktivieren.</p>
-<p style="margin:0 0 16px;font-family:Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;line-height:1.6;color:#d2ddd5;">Der Link ist 24 Stunden gültig.</p>
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;"><tr><td bgcolor="#2d6a4f" style="background-color:#2d6a4f;border:1px solid #40916c;border-radius:10px;">
-<a href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=signup" style="display:inline-block;padding:13px 26px;font-family:Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;font-weight:600;line-height:1.3;color:#f8fafc;text-decoration:none;">E-Mail-Adresse bestätigen</a>
+<tr><td align="center" style="padding:0 0 20px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td style="padding:0 10px 0 0;"><img src="https://campaign-realms.eu/mail-seal.png" width="40" height="40" alt="" style="display:block;border:0;"></td>
+<td class="t-ink" style="font-family:'EB Garamond', Garamond, Georgia, 'Times New Roman', serif;font-size:21px;font-weight:700;color:#272019;">Campaign Realms</td>
+</tr></table></td></tr>
+<tr><td class="g-card" bgcolor="#e7decd" style="background-color:#e7decd;border-radius:12px;padding:26px 22px;">
+<h1 class="t-ink" style="margin:0 0 12px;font-family:'EB Garamond', Garamond, Georgia, 'Times New Roman', serif;font-size:24px;font-weight:700;line-height:1.25;color:#272019;">Willkommen bei Campaign Realms</h1>
+<table role="presentation" width="72" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px;"><tr><td class="g-gold" height="2" bgcolor="#7c500e" style="height:2px;line-height:2px;font-size:0;background-color:#7c500e;">&nbsp;</td></tr></table>
+<p class="t-ink" style="margin:0 0 16px;font-family:'Alegreya Sans', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;line-height:1.55;color:#272019;">Schön, dass du mit am Tisch sitzt! Bitte bestätige deine E-Mail-Adresse, um dein Konto zu aktivieren.</p>
+<p class="t-ink" style="margin:0 0 16px;font-family:'Alegreya Sans', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;line-height:1.55;color:#272019;">Der Link ist 24 Stunden gültig.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 20px;"><tr><td bgcolor="#7c401c" style="background-color:#7c401c;border-radius:9px;">
+<a href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=signup" style="display:inline-block;padding:14px 24px;font-family:'Alegreya Sans', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;font-weight:700;line-height:1.3;color:#fbf4e2;text-decoration:none;">E-Mail-Adresse bestätigen</a>
 </td></tr></table>
-<p style="margin:0 0 6px;font-family:Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;line-height:1.5;color:#a8b9ad;">Falls der Button nicht funktioniert, öffne diesen Link:</p>
-<p style="margin:0;font-family:Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;line-height:1.5;word-break:break-all;"><a href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=signup" style="color:#74c69d;">{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=signup</a></p>
+<p class="t-soft" style="margin:0 0 4px;font-family:'Alegreya Sans', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;line-height:1.5;color:#4f463c;">Falls der Button nicht funktioniert, öffne diesen Link:</p>
+<p style="margin:0;font-family:'Alegreya Sans', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;line-height:1.5;word-break:break-all;"><a class="t-action" href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=signup" style="color:#774915;">{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=signup</a></p>
 </td></tr>
-<tr><td align="center" style="padding:20px 24px 0;font-family:Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;line-height:1.6;color:#a8b9ad;">Wenn du dich nicht registriert hast, kannst du diese E-Mail ignorieren.</td></tr>
+<tr><td class="t-soft" align="center" style="padding:20px 24px 0;font-family:'Alegreya Sans', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;line-height:1.5;color:#4f463c;">Wenn du dich nicht registriert hast, kannst du diese E-Mail ignorieren.</td></tr>
 </table>
 </td></tr></table>
 </body>
@@ -36,27 +72,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="supported-color-schemes" content="dark">
-<title>Welcome to CampaignRealms</title>
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Welcome to Campaign Realms</title>
+<style>
+:root{color-scheme:light dark;supported-color-schemes:light dark}
+@media (prefers-color-scheme:dark){
+.t-ground{color:#15110d!important}
+.g-ground{background-color:#15110d!important}
+.t-card{color:#24201b!important}
+.g-card{background-color:#24201b!important}
+.t-code{color:#322d28!important}
+.g-code{background-color:#322d28!important}
+.t-ink{color:#f2eadb!important}
+.g-ink{background-color:#f2eadb!important}
+.t-soft{color:#cdc2b7!important}
+.g-soft{background-color:#cdc2b7!important}
+.t-gold{color:#e2b55c!important}
+.g-gold{background-color:#e2b55c!important}
+.t-action{color:#eacba0!important}
+.g-action{background-color:#eacba0!important}
+}
+[data-ogsc] .t-ground{color:#15110d!important}
+[data-ogsc] .g-ground{background-color:#15110d!important}
+[data-ogsc] .t-card{color:#24201b!important}
+[data-ogsc] .g-card{background-color:#24201b!important}
+[data-ogsc] .t-code{color:#322d28!important}
+[data-ogsc] .g-code{background-color:#322d28!important}
+[data-ogsc] .t-ink{color:#f2eadb!important}
+[data-ogsc] .g-ink{background-color:#f2eadb!important}
+[data-ogsc] .t-soft{color:#cdc2b7!important}
+[data-ogsc] .g-soft{background-color:#cdc2b7!important}
+[data-ogsc] .t-gold{color:#e2b55c!important}
+[data-ogsc] .g-gold{background-color:#e2b55c!important}
+[data-ogsc] .t-action{color:#eacba0!important}
+[data-ogsc] .g-action{background-color:#eacba0!important}
+</style>
 </head>
-<body bgcolor="#090d10" style="margin:0;padding:0;background-color:#090d10;">
+<body class="g-ground" bgcolor="#f6eddd" style="margin:0;padding:0;background-color:#f6eddd;">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Good to have you at the table! Please confirm your email address to activate your account.</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#090d10" style="background-color:#090d10;"><tr><td align="center" style="padding:32px 12px;">
+<table class="g-ground" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f6eddd" style="background-color:#f6eddd;"><tr><td align="center" style="padding:28px 12px 40px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
-<tr><td align="center" style="padding:0 0 22px;font-family:Cinzel, 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;font-size:24px;font-weight:700;letter-spacing:2px;color:#e2c275;">CampaignRealms</td></tr>
-<tr><td bgcolor="#0f1722" style="background-color:#0f1722;border:1px solid #29343f;border-top:3px solid #c5a059;border-radius:14px;padding:32px 28px;">
-<h1 style="margin:0 0 14px;font-family:'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;font-size:24px;font-weight:700;line-height:1.3;color:#f8fafc;">Welcome to CampaignRealms</h1>
-<table role="presentation" width="72" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;"><tr><td height="2" bgcolor="#c5a059" style="height:2px;line-height:2px;font-size:0;background-color:#c5a059;">&nbsp;</td></tr></table>
-<p style="margin:0 0 16px;font-family:Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;line-height:1.6;color:#d2ddd5;">Good to have you at the table! Please confirm your email address to activate your account.</p>
-<p style="margin:0 0 16px;font-family:Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;line-height:1.6;color:#d2ddd5;">The link is valid for 24 hours.</p>
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;"><tr><td bgcolor="#2d6a4f" style="background-color:#2d6a4f;border:1px solid #40916c;border-radius:10px;">
-<a href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=signup" style="display:inline-block;padding:13px 26px;font-family:Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;font-weight:600;line-height:1.3;color:#f8fafc;text-decoration:none;">Confirm email address</a>
+<tr><td align="center" style="padding:0 0 20px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td style="padding:0 10px 0 0;"><img src="https://campaign-realms.eu/mail-seal.png" width="40" height="40" alt="" style="display:block;border:0;"></td>
+<td class="t-ink" style="font-family:'EB Garamond', Garamond, Georgia, 'Times New Roman', serif;font-size:21px;font-weight:700;color:#272019;">Campaign Realms</td>
+</tr></table></td></tr>
+<tr><td class="g-card" bgcolor="#e7decd" style="background-color:#e7decd;border-radius:12px;padding:26px 22px;">
+<h1 class="t-ink" style="margin:0 0 12px;font-family:'EB Garamond', Garamond, Georgia, 'Times New Roman', serif;font-size:24px;font-weight:700;line-height:1.25;color:#272019;">Welcome to Campaign Realms</h1>
+<table role="presentation" width="72" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px;"><tr><td class="g-gold" height="2" bgcolor="#7c500e" style="height:2px;line-height:2px;font-size:0;background-color:#7c500e;">&nbsp;</td></tr></table>
+<p class="t-ink" style="margin:0 0 16px;font-family:'Alegreya Sans', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;line-height:1.55;color:#272019;">Good to have you at the table! Please confirm your email address to activate your account.</p>
+<p class="t-ink" style="margin:0 0 16px;font-family:'Alegreya Sans', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;line-height:1.55;color:#272019;">The link is valid for 24 hours.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 20px;"><tr><td bgcolor="#7c401c" style="background-color:#7c401c;border-radius:9px;">
+<a href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=signup" style="display:inline-block;padding:14px 24px;font-family:'Alegreya Sans', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;font-weight:700;line-height:1.3;color:#fbf4e2;text-decoration:none;">Confirm email address</a>
 </td></tr></table>
-<p style="margin:0 0 6px;font-family:Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;line-height:1.5;color:#a8b9ad;">If the button does not work, open this link:</p>
-<p style="margin:0;font-family:Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;line-height:1.5;word-break:break-all;"><a href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=signup" style="color:#74c69d;">{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=signup</a></p>
+<p class="t-soft" style="margin:0 0 4px;font-family:'Alegreya Sans', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;line-height:1.5;color:#4f463c;">If the button does not work, open this link:</p>
+<p style="margin:0;font-family:'Alegreya Sans', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;line-height:1.5;word-break:break-all;"><a class="t-action" href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=signup" style="color:#774915;">{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=signup</a></p>
 </td></tr>
-<tr><td align="center" style="padding:20px 24px 0;font-family:Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;line-height:1.6;color:#a8b9ad;">If you did not sign up, you can ignore this email.</td></tr>
+<tr><td class="t-soft" align="center" style="padding:20px 24px 0;font-family:'Alegreya Sans', -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;line-height:1.5;color:#4f463c;">If you did not sign up, you can ignore this email.</td></tr>
 </table>
 </td></tr></table>
 </body>

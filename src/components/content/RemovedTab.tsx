@@ -4,8 +4,11 @@
 import { useMemo, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
-import Tag from '../base/Tag';
+import EmptyArt from '../base/EmptyArt';
+import PictureRow from '../base/PictureRow';
+import LibraryPicture from './LibraryPicture';
 import type { ContentWorkspace } from './workspace';
+import { formatMessage } from '../../lib/ui/format';
 import { localize } from '../../lib/srd/content';
 import { restoreSrdEntries, srdKey, type SrdIndexEntry } from '../../lib/campaignContent/resolve';
 import '../../i18n/parts/library';
@@ -41,39 +44,40 @@ export default function RemovedTab({ workspace, removed }: RemovedTabProps) {
   };
 
   if (removed.length === 0) {
-    return <p className="rounded-xl border border-line-subtle realm-surface px-4 py-6 text-center text-sm text-fg-muted">{t.removedEmpty}</p>;
+    return (
+      <EmptyArt size="stage" title={t.removedNone}>
+        {t.removedEmpty}
+      </EmptyArt>
+    );
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-2xl text-sm text-fg-secondary">{t.removedIntro}</p>
-        <Button
-          variant="secondary"
-          size="sm"
-          icon="rotate-ccw"
-          busy={busy === 'all'}
-          disabled={busy !== null}
-          onClick={() => void restore('all', removed.map((entry) => srdKey(entry.kind, entry.slug)))}
-        >
-          {t.restoreAll}
-        </Button>
-      </div>
+    <div className="max-w-3xl space-y-5">
+      <p className="text-sm text-fg-secondary">{t.removedIntro}</p>
       {error && <Alert tone="danger">{t.actionFailed}</Alert>}
-      <ul className="divide-y divide-line-subtle overflow-hidden rounded-xl border border-line realm-surface">
+      <ul className="realm-surface realm-list-rule realm-picture-rows">
         {sorted.map((entry) => {
           const key = srdKey(entry.kind, entry.slug);
           return (
-            <li key={key} className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <span className="min-w-0 flex-1 font-medium text-fg">{name(entry)}</span>
-              <Tag>{t.kindTags[entry.kind]}</Tag>
-              <Button variant="ghost" size="sm" icon="rotate-ccw" busy={busy === key} disabled={busy !== null} onClick={() => void restore(key, [key])}>
-                {t.restore}
-              </Button>
-            </li>
+            <PictureRow
+              key={key}
+              picture={<LibraryPicture entry={{ kind: entry.kind, srdKey: key, facts: entry.facts }} />}
+              name={name(entry)}
+              detail={t.kindTags[entry.kind]}
+              end={
+                <Button size="sm" busy={busy === key} disabled={busy !== null} aria-label={formatMessage(t.restoreLabel, { name: name(entry) })} onClick={() => void restore(key, [key])}>
+                  {t.restore}
+                </Button>
+              }
+            />
           );
         })}
       </ul>
+      {removed.length > 1 && (
+        <Button icon="rotate-ccw" busy={busy === 'all'} disabled={busy !== null} onClick={() => void restore('all', removed.map((entry) => srdKey(entry.kind, entry.slug)))}>
+          {t.restoreAll}
+        </Button>
+      )}
     </div>
   );
 }

@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "patch", "inventory": "patch", "encounters": "patch", "shops": "patch", "content": "patch", "dashboard": "patch" },
+  "summary": "Call rules of our own Homebrew in German too, everywhere they are marked"
+}

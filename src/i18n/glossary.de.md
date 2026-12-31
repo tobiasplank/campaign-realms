@@ -1,7 +1,7 @@
 # Deutsches Glossar
 
 Die deutsche Oberfläche spricht so, wie am Spieltisch gesprochen wird: Rollen
-und Spielbegriffe, die Spielende ohnehin auf Englisch sagen, bleiben englisch;
+und Spielbegriffe, die Spieler ohnehin auf Englisch sagen, bleiben englisch;
 Regelbegriffe folgen der deutschen SRD-Übersetzung. Der Test
 `src/i18n/__tests__/glossary.test.ts` hält alte Begriffe aus `de.ts` fern.
 
@@ -12,7 +12,7 @@ Regelbegriffe folgen der deutschen SRD-Übersetzung. Der Test
 | Owner | der Owner, die Owner | Eigentümer, Besitzer | trägt die goldene Krone; ist sonst ein DM: „Nur der Owner kann die Kampagne löschen.“ |
 | Co-Owner | der Co-Owner, die Co-Owner | Miteigentümer, Mitbesitzende | trägt die silberne Krone; keine eigene Rolle, keine eigenen Rechte: „Lena ist jetzt Co-Owner.“ |
 | DM | der DM, die DMs; Genitiv des DMs | Spielleitung, Spielleiter, SL | „Dein DM gibt die Abschrift frei.“ „Wartet auf den DM.“ |
-| DM-Rolle | die DM-Rolle(n) | SL-Rolle, Spielleitungsrolle | alle DMs, der Owner eingeschlossen: „Nur DM-Rollen sehen die Notizen.“ |
+| DM-Rolle | die DM-Rolle | SL-Rolle, Spielleitungsrolle | nur, wo die Rolle selbst gemeint ist: „Gibst du deine DM-Rolle ab …“. Für die Leute immer „DMs“: „Nur DMs sehen die Notizen.“ |
 | Spieler | der Spieler, die Spieler | | bleibt |
 | Gast | der Gast, die Gäste | | bleibt |
 
@@ -23,7 +23,14 @@ Zusammensetzungen mit Bindestrich: DM-Schlüssel, DM-Notizen, DM-Teil, DM-Freiga
 | Begriff | Genus, Plural | Statt | Beispiel |
 | --- | --- | --- | --- |
 | Encounter | das Encounter, die Encounters | Begegnung | „Neues Encounter“, „Ein Encounter fasst höchstens 60 Kampfteilnehmende.“, „Zu den Encounters“ |
+| Homebrew | das Homebrew, ohne Plural; mehrere: Homebrew-Regeln | Hausregel | „Verfolgung (Homebrew)“, „Homebrew-Regel: Ausrüsten kann ihn nur, wer passt.“ |
 | Session | die Session, die Sessions | Sitzung, Spielsitzung | „Session starten“, „Session-Cockpit“, „Session-Bericht“ |
+| Inhalte | die Inhalte | Kampagneninhalte, Inhaltsbereich | der Bereich der Kampagne: „Trage die Werte unter „Inhalte“ ein.“; was jemand selbst angelegt hat: eigene Inhalte |
+| Wiki | das Wiki | Kodex, Codex | „Bild aus dem Wiki“ |
+| Welt | die Welt | Weltregister, Registereintrag | der Bereich der Kampagne: „unter „Welt““ |
+| Gruppe | die Gruppe, die Gruppen | Abenteurergruppe, Abenteuergruppe | „Charaktere ohne Gruppe“ |
+| Truhe | die Truhe, die Truhen | Gruppenlager, Lager | „Truhe: {name}“, „In die Truhe gelegt“ |
+| Rückmeldung | die Rückmeldung | Feedback | „Rückmeldung geben“ |
 | HP, XP | | | in Spielbegriffen erlaubt; im Regeltext bleiben Trefferpunkte (TP) und Erfahrungspunkte (EP) |
 
 Zusammensetzungen: Encounter-Optionen, Encounter-Werkzeuge, Session-Ordner,
