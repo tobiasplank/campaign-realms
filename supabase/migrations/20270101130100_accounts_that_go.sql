@@ -2,8 +2,10 @@
 --
 -- 1. A section keeps its content when the account that signed it goes.
 -- 2. An inventory entry keeps its check when the account that made it goes.
--- 3. A character takes its quests along: accepted alone they are open again,
---    accepted for a party they stay with the party.
+-- 3. A character takes along that it accepted a quest alone. The quest itself
+--    stays under way (its status is encrypted) until a DM role offers it again.
+--    Accepted for a party it stays with the party when the character is
+--    deleted; an acceptance goes with the account that made it.
 -- 4. The account leaves the campaigns of others first, by the rules that hold
 --    for everyone who leaves: their NPCs go to the owner of the campaign, and
 --    nobody controls an NPC without an account. Deleting alone would take
