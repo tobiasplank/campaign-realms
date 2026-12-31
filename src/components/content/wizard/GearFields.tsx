@@ -8,6 +8,7 @@ import Button from '../../base/Button';
 import Checkbox from '../../base/Checkbox';
 import ComboboxField, { type ComboboxOption } from '../../base/ComboboxField';
 import NumberField from '../../base/NumberField';
+import { EditRows, FieldPart } from './FormParts';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/content';
@@ -89,11 +90,10 @@ export function ToolProficiencyFields({ tools, onChange, choices, dictionary }: 
   const setChoice = (index: number, patch: Partial<ToolsForm['choices'][number]>) =>
     onChange({ ...tools, choices: tools.choices.map((choice, at) => (at === index ? { ...choice, ...patch } : choice)) });
   return (
-    <fieldset className="space-y-4">
-      <legend className="text-sm font-medium text-fg">{t.tools}</legend>
+    <FieldPart title={t.tools} hint={t.toolChoicesHint}>
       <Combo label={t.toolsFixed} options={choices.tools} value={tools.fixed} onChange={(fixed) => onChange({ ...tools, fixed })} max={MAX_FIXED_TOOLS} choices={choices} dictionary={dictionary} />
       {tools.choices.map((choice, index) => (
-        <div key={index} className="space-y-3 rounded-xl border border-line-subtle p-3">
+        <div key={index} className="realm-surface space-y-3 p-4">
           <div className="grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)] sm:items-start">
             <NumberField label={t.choiceCount} value={choice.count} min={1} max={10} onChange={(count) => count !== null && setChoice(index, { count })} />
             <Combo
@@ -112,12 +112,11 @@ export function ToolProficiencyFields({ tools, onChange, choices, dictionary }: 
         </div>
       ))}
       {tools.choices.length < MAX_TOOL_CHOICES && (
-        <Button variant="secondary" size="sm" onClick={() => onChange({ ...tools, choices: [...tools.choices, { count: 1, groups: [] }] })}>
+        <Button variant="ghost" icon="plus" onClick={() => onChange({ ...tools, choices: [...tools.choices, { count: 1, groups: [] }] })}>
           {t.addToolChoice}
         </Button>
       )}
-      <p className="text-2xs text-fg-faint">{t.toolChoicesHint}</p>
-    </fieldset>
+    </FieldPart>
   );
 }
 
@@ -142,23 +141,31 @@ export function StartingEquipmentFields({
   const addLine = (index: number, entry: EquipmentEntry) => setOption(index, { items: [...equipment[index].items, entry] });
 
   return (
-    <fieldset className="space-y-4">
-      <legend className="text-sm font-medium text-fg">{t.equipment}</legend>
-      <p className="text-2xs text-fg-faint">{t.equipmentHint}</p>
+    <FieldPart title={t.equipment} hint={t.equipmentHint}>
       {equipment.map((option, index) => {
         const letter = optionKey(index).toUpperCase();
         return (
-          <div key={index} className="space-y-3 rounded-xl border border-line-subtle p-3">
+          <div key={index} className="realm-surface space-y-4 p-4">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-semibold text-heading">{formatMessage(t.option, { letter })}</p>
+              <p className="font-serif text-lg font-medium text-heading">{formatMessage(t.option, { letter })}</p>
               {equipment.length > 1 && (
                 <Button variant="ghost" size="sm" onClick={() => onChange(equipment.filter((_, at) => at !== index))}>
                   {formatMessage(t.removeOption, { letter })}
                 </Button>
               )}
             </div>
-            {option.items.map((entry, line) => (
-              <div key={line} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem] sm:items-start">
+            <EditRows
+              label={formatMessage(t.option, { letter })}
+              rows={option.items.map((entry) => ({
+                name: 'item' in entry ? (entry.item ? (choices.labelOf(entry.item) ?? entry.item) : t.nothingChosen) : entry.groups.map((group) => dictionary.rules.itemGroups[group]).join(', ') || t.nothingChosen,
+                detail: [entry.quantity > 1 ? `${t.quantity}: ${entry.quantity}` : null, 'item' in entry ? null : t.anyOfGroups].filter((part) => part !== null).join(', ') || undefined,
+              }))}
+              dictionary={dictionary}
+              onRemove={(line) => removeLine(index, line)}
+              editor={(line) => {
+                const entry = option.items[line];
+                return (
+                  <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem] sm:items-start">
                 {'item' in entry ? (
                   <Combo
                     label={t.item}
@@ -189,20 +196,17 @@ export function StartingEquipmentFields({
                     )}
                   </div>
                 )}
-                <div className="space-y-1">
-                  <NumberField label={t.quantity} value={entry.quantity} min={1} max={100} onChange={(quantity) => quantity !== null && setLine(index, line, { ...entry, quantity })} />
-                  <Button variant="ghost" size="sm" onClick={() => removeLine(index, line)}>
-                    {t.removeLine}
-                  </Button>
-                </div>
-              </div>
-            ))}
+                <NumberField label={t.quantity} value={entry.quantity} min={1} max={100} onChange={(quantity) => quantity !== null && setLine(index, line, { ...entry, quantity })} />
+                  </div>
+                );
+              }}
+            />
             {option.items.length < MAX_EQUIPMENT_LINES && (
               <div className="flex flex-wrap gap-2">
-                <Button variant="secondary" size="sm" onClick={() => addLine(index, { item: '', quantity: 1 })}>
+                <Button variant="ghost" size="sm" icon="plus" onClick={() => addLine(index, { item: '', quantity: 1 })}>
                   {t.addItem}
                 </Button>
-                <Button variant="secondary" size="sm" onClick={() => addLine(index, { groups: [], quantity: 1 })}>
+                <Button variant="ghost" size="sm" icon="plus" onClick={() => addLine(index, { groups: [], quantity: 1 })}>
                   {t.addGroup}
                 </Button>
               </div>
@@ -219,11 +223,11 @@ export function StartingEquipmentFields({
         );
       })}
       {equipment.length < MAX_EQUIPMENT_OPTIONS && (
-        <Button variant="secondary" size="sm" onClick={() => onChange([...equipment, { key: optionKey(equipment.length), items: [], coins: 0 }])}>
+        <Button variant="ghost" icon="plus" onClick={() => onChange([...equipment, { key: optionKey(equipment.length), items: [], coins: 0 }])}>
           {t.addOption}
         </Button>
       )}
-    </fieldset>
+    </FieldPart>
   );
 }
 

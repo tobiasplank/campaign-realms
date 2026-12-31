@@ -1,7 +1,8 @@
 /**
  * DM content area of a campaign (plan section 7.5, phase 10.3): the
  * effective content (SRD plus own content and variants) with filters,
- * notes, and removing and restoring SRD entries.
+ * notes, and removing and restoring SRD entries. Look: plan
+ * 20261230_plan_redesign_foundation.md, stage 10.
  *
  * Everything is decrypted in the browser after the identity is unlocked;
  * the server only stores ciphertext and the ruleset manifest's envelope.
@@ -10,16 +11,16 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { withSrdNames } from '../base/withRules';
 import { later } from '../base/Later';
 import Alert from '../base/Alert';
-import Icon from '../base/Icon';
 import Button from '../base/Button';
-import SegmentedControl from '../base/SegmentedControl';
+import { PlaceholderRows } from '../base/Placeholder';
+import Tabs, { tabPanelProps } from '../base/Tabs';
 import IdentityGate from '../identity/IdentityGate';
-import HomebrewPacks from './HomebrewPacks';
 import LibraryTab from './LibraryTab';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/identity';
 import '../../i18n/parts/library';
 import { formatMessage } from '../../lib/ui/format';
+import '../../styles/library.css';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
 import { LibraryError, loadCampaignLibrary, updateRulesetManifest, type CampaignLibrary } from '../../lib/campaignContent/library';
@@ -31,6 +32,7 @@ import { onCampaignKeysChanged } from '../../lib/realtime/events';
 
 // Loaded when they are shown (fix plan S8)
 const NotesTab = later(() => import('./NotesTab'), { spinner: true });
+const NewContent = later(() => import('./NewContent'));
 const RemovedTab = later(() => import('./RemovedTab'), { spinner: true });
 
 interface ContentManagerProps {
@@ -52,6 +54,7 @@ function Manager({ lang, campaignId, publicId, srd, identity }: Omit<ContentMana
   const t = dictionary.contentManager;
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [tab, setTab] = useState<Tab>('library');
+  const [creating, setCreating] = useState(false);
 
   const load = useCallback(async (quiet = false) => {
     if (!quiet) setState({ kind: 'loading' });
@@ -86,20 +89,24 @@ function Manager({ lang, campaignId, publicId, srd, identity }: Omit<ContentMana
 
   if (state.kind === 'loading') {
     return (
-      <p className="flex items-center justify-center gap-2 py-16 text-sm text-fg-muted">
-        <Icon name="loader" className="animate-spin text-accent" />
-        {t.loading}
-      </p>
+      <div role="status">
+        <span className="sr-only">{t.loading}</span>
+        <PlaceholderRows count={8} className="h-14" />
+      </div>
     );
   }
   if (state.kind === 'failed') {
     return (
-      <div className="space-y-3">
-        <Alert tone="danger">{state.reason === 'ruleset' ? t.rulesetUnreadable : t.loadFailed}</Alert>
-        <Button variant="secondary" size="sm" icon="rotate-ccw" onClick={() => void load()}>
-          {t.retry}
-        </Button>
-      </div>
+      <Alert
+        tone="danger"
+        action={
+          <Button size="sm" onClick={() => void load()}>
+            {t.retry}
+          </Button>
+        }
+      >
+        {state.reason === 'ruleset' ? t.rulesetUnreadable : t.loadFailed}
+      </Alert>
     );
   }
   if (!library || !resolved) return null;
@@ -111,27 +118,37 @@ function Manager({ lang, campaignId, publicId, srd, identity }: Omit<ContentMana
   };
   const workspace: ContentWorkspace = { ...state.workspace, library, setLibrary, changeManifest };
 
+  const tabs = (
+    <Tabs<Tab>
+      idPrefix="content"
+      label={t.tabsLabel}
+      value={tab}
+      onChange={setTab}
+      tabs={[
+        { id: 'library', label: t.tabs.library },
+        { id: 'notes', label: t.tabs.notes },
+        { id: 'removed', label: t.tabs.removed },
+      ]}
+    />
+  );
+
   return (
     <div className="space-y-5">
       {library.unreadable.length > 0 && <Alert tone="warning">{formatMessage(t.unreadable, { count: library.unreadable.length })}</Alert>}
       {library.rollbacks.length > 0 && <Alert tone="warning">{formatMessage(t.rollback, { count: library.rollbacks.length })}</Alert>}
       {resolved.missingOverrides.length > 0 && <Alert tone="info">{formatMessage(t.missingOverrides, { count: resolved.missingOverrides.length })}</Alert>}
 
-      <SegmentedControl<Tab>
-        label={t.tabsLabel}
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: 'library', label: formatMessage(t.tabs.library, { count: resolved.entries.length }) },
-          { value: 'notes', label: formatMessage(t.tabs.notes, { count: library.notes.length }) },
-          { value: 'removed', label: formatMessage(t.tabs.removed, { count: resolved.removed.length }) },
-        ]}
-      />
-
-      {tab === 'library' && <HomebrewPacks workspace={workspace} onAdded={() => void load(true)} />}
-      {tab === 'library' && <LibraryTab workspace={workspace} entries={resolved.entries} />}
-      {tab === 'notes' && <NotesTab workspace={workspace} />}
-      {tab === 'removed' && <RemovedTab workspace={workspace} removed={resolved.removed} />}
+      {tab === 'library' ? (
+        <LibraryTab workspace={workspace} entries={resolved.entries} tabs={tabs} onCreate={() => setCreating(true)} />
+      ) : (
+        <div className="realm-library-page">
+          {tabs}
+          <div {...tabPanelProps('content', tab, true)} className="realm-library-page__panel">
+            {tab === 'notes' ? <NotesTab workspace={workspace} /> : <RemovedTab workspace={workspace} removed={resolved.removed} />}
+          </div>
+        </div>
+      )}
+      {creating && <NewContent workspace={workspace} onAdded={() => void load(true)} onClose={() => setCreating(false)} />}
     </div>
   );
 }

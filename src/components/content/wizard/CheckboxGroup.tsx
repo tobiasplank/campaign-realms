@@ -1,10 +1,9 @@
 /**
- * Checkboxes for a subset of a fixed list (content wizard: character options
- * and their mechanics).
+ * Checkboxes for a subset of a fixed list on one surface (content wizard:
+ * character options and their mechanics).
  */
 import Checkbox from '../../base/Checkbox';
 
-/** Checkboxes for a subset of a fixed list */
 export default function CheckboxGroup<T extends string>({
   legend,
   hint,
@@ -22,19 +21,20 @@ export default function CheckboxGroup<T extends string>({
 }) {
   const order = options.map((option) => option.value);
   return (
-    <fieldset className="space-y-2">
-      <legend className="text-sm font-medium text-fg">{legend}</legend>
-      {hint && <p className="text-2xs text-fg-faint">{hint}</p>}
-      <div className={`grid gap-2 grid-cols-2 ${columns === 3 ? 'sm:grid-cols-3' : ''}`}>
+    <fieldset>
+      <legend className="realm-field-label mb-1.5">{legend}</legend>
+      <div className={`realm-surface grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-x-4 gap-y-3 p-3 hyphens-auto ${columns === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
         {options.map((option) => (
           <Checkbox
             key={option.value}
+            className="min-w-0 break-words"
             checked={values.includes(option.value)}
             label={option.label}
             onChange={(on) => onChange(order.filter((value) => (value === option.value ? on : values.includes(value))))}
           />
         ))}
       </div>
+      {hint && <p className="mt-1.5 text-2xs text-fg-muted">{hint}</p>}
     </fieldset>
   );
 }

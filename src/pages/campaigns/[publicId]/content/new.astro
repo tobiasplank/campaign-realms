@@ -11,6 +11,7 @@
  * DM roles only.
  */
 import CampaignAreaLayout from '../../../../layouts/CampaignAreaLayout.astro';
+import ModuleHeader from '../../../../components/campaign/workspace/ModuleHeader.astro';
 import ContentWizard from '../../../../components/content/wizard/ContentWizard';
 import { contentAreaPath, contentPage } from '../../../../lib/campaignContent/pages';
 import { templateKindOf, WIZARD_KINDS, type WizardKind } from '../../../../lib/campaignContent/drafts';
@@ -53,6 +54,8 @@ const srdKinds = [...needed];
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t(`contentWizard.titles.new.${kind}`)}`} current="content" width="wide">
+  {/* The painting behind the step's title; its own title gives way to it */}
+  <ModuleHeader area="content" title={t(`contentWizard.titles.new.${kind}`)} />
   <ContentWizard
     client:only="react"
     lang={locale}

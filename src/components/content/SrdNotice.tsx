@@ -35,7 +35,7 @@ interface SrdNoticeProps {
 export default function SrdNotice({ dictionary, modified, variant, taken, credit, edition, className = '' }: SrdNoticeProps) {
   const t = dictionary.srdEntry;
   return (
-    <p className={`text-2xs text-fg-faint ${className}`}>
+    <p className={`text-2xs text-fg-muted ${className}`}>
       {edition === '5.1' ? (taken ? t.taken51 : t.notice51) : taken ? t.taken : t.notice}
       {modified && ` ${t.modified}`}
       {variant && ` ${t.variant}`}

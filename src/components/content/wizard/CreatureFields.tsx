@@ -3,8 +3,8 @@
  * shared by the creature wizard and the stat block of commoners: type, vitals,
  * abilities and details, traits and actions.
  */
+import { Fragment } from 'react';
 import Button from '../../base/Button';
-import Checkbox from '../../base/Checkbox';
 import ComboboxField, { type ComboboxOption } from '../../base/ComboboxField';
 import NumberField from '../../base/NumberField';
 import SelectField from '../../base/SelectField';
@@ -14,6 +14,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/content';
 import '../../../i18n/parts/vocabulary';
+import '../../../styles/library.css';
 import { formatMessage } from '../../../lib/ui/format';
 import {
   ABILITIES,
@@ -43,6 +44,7 @@ import {
   type CreatureForm,
   type GeneratedDetail,
 } from '../../../lib/campaignContent/drafts';
+import { BoxRow, EditRows, FieldPart, FoldRows, RowSurface, type FoldRow } from './FormParts';
 import type { StatBlockChoices } from './statBlockRefs';
 import { compareLabels } from '../../../lib/ui/collate';
 
@@ -132,8 +134,8 @@ export function CreatureVitalsFields({ form, onChange, lang, dictionary }: Creat
   const printedSpeed = form.speedTextEdited ? form.speedText : speedLine(formSpeed(form), lang);
   const setSpeed = (patch: Partial<CreatureForm['speed']>) => onChange({ speed: { ...form.speed, ...patch } });
   return (
-    <div className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2">
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-4">
         <NumberField label={t.armorClass} value={form.armorClass} min={1} max={40} onChange={(value) => value !== null && onChange({ armorClass: value })} />
         <NumberField label={t.initiative} value={form.initiative} min={-10} max={30} onChange={(value) => value !== null && onChange({ initiative: value })} />
         <TextField label={t.hitPointsFormula} value={form.hitPointsFormula} onChange={(hitPointsFormula) => onChange({ hitPointsFormula })} hint={t.hitPointsFormulaHint} maxLength={40} />
@@ -147,15 +149,18 @@ export function CreatureVitalsFields({ form, onChange, lang, dictionary }: Creat
         </div>
       </div>
 
-      <fieldset className="space-y-3">
-        <legend className="text-sm font-semibold text-heading">{t.speed}</legend>
-        <div className="grid gap-4 grid-cols-2 sm:grid-cols-5">
+      <FieldPart title={t.speed}>
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
           <NumberField label={t.walk} value={form.speed.walk} min={0} max={1000} onChange={(value) => value !== null && setSpeed({ walk: value })} />
           {SPEED_MODES.map((mode) => (
             <NumberField key={mode} label={t.modes[mode]} value={form.speed[mode]} min={0} max={1000} optional onChange={(value) => setSpeed({ [mode]: value })} />
           ))}
         </div>
-        {form.speed.fly !== null && <Checkbox checked={form.speed.hover} onChange={(hover) => setSpeed({ hover })} label={t.hover} />}
+        {form.speed.fly !== null && (
+          <RowSurface>
+            <BoxRow checked={form.speed.hover} onChange={(hover) => setSpeed({ hover })} label={t.hover} />
+          </RowSurface>
+        )}
         <TextField
           label={t.speedText}
           value={printedSpeed}
@@ -168,7 +173,7 @@ export function CreatureVitalsFields({ form, onChange, lang, dictionary }: Creat
             {t.resetSpeedText}
           </Button>
         )}
-      </fieldset>
+      </FieldPart>
     </div>
   );
 }
@@ -182,39 +187,44 @@ export function CreatureAbilityFields(props: CreatureFieldsProps) {
     onChange({ abilities: { ...form.abilities, [ability]: { ...form.abilities[ability], ...patch } } });
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 grid-cols-2 sm:grid-cols-3">
-        {ABILITIES.map((ability) => {
-          const score = form.abilities[ability].score;
-          return (
-            <fieldset key={ability} className="space-y-2 rounded-xl border border-line-subtle realm-surface p-3">
-              <legend className="px-1 text-xs font-semibold text-heading">
-                {rules.abilities[ability]} <span className="text-fg-muted">({signed(abilityModifier(score))})</span>
-              </legend>
-              <NumberField label={t.score} value={score} min={1} max={30} onChange={(value) => value !== null && setAbility(ability, { score: value })} />
-              <NumberField label={t.save} value={form.abilities[ability].save} min={-10} max={30} onChange={(value) => value !== null && setAbility(ability, { save: value })} />
-            </fieldset>
-          );
-        })}
-      </div>
-      <p className="text-2xs text-fg-muted">{t.saveHint}</p>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        {(['skills', 'senses'] as const).map((detail) => (
-          <TextField
-            key={detail}
-            label={t.details[detail]}
-            value={form.details[detail]}
-            onChange={(value) => onChange({ details: { ...form.details, [detail]: value } })}
-            hint={t.detailHints[detail]}
-            maxLength={400}
-          />
-        ))}
-        <NumberField label={t.passivePerception} value={form.passivePerception} min={0} max={50} onChange={(value) => value !== null && onChange({ passivePerception: value })} />
+      <div className="space-y-1.5">
+        <div className="realm-surface realm-ability-table">
+          {[ABILITIES.slice(0, 3), ABILITIES.slice(3)].map((half, block) => (
+            <div key={block} className="realm-ability-table__half">
+              {half.map((ability) => (
+                <p key={ability} className="realm-ability-table__head" aria-hidden="true" title={rules.abilities[ability]}>
+                  {rules.abilityShort[ability]} <span className="font-normal text-fg-muted">{signed(abilityModifier(form.abilities[ability].score))}</span>
+                </p>
+              ))}
+              {(['score', 'save'] as const).map((field) => (
+                <Fragment key={field}>
+                  <p className="realm-ability-table__row" data-row={field} aria-hidden="true">
+                    {t[field]}
+                  </p>
+                  {half.map((ability) => (
+                    <NumberField
+                      key={ability}
+                      className={`realm-ability-table__${field}`}
+                      label={formatMessage(t.abilityField, { ability: rules.abilities[ability], field: t[field] })}
+                      hideLabel
+                      value={form.abilities[ability][field]}
+                      min={field === 'score' ? 1 : -10}
+                      max={30}
+                      onChange={(value) => value !== null && setAbility(ability, { [field]: value })}
+                    />
+                  ))}
+                </Fragment>
+              ))}
+            </div>
+          ))}
+        </div>
+        <p className="text-2xs text-fg-muted">{t.saveHint}</p>
       </div>
 
       <CreatureDetailLines {...props} />
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <FieldPart title={t.challenge}>
+      <div className="grid grid-cols-2 gap-4">
         <SelectField
           label={t.challengeRating}
           value={String(form.challengeRating)}
@@ -228,6 +238,7 @@ export function CreatureAbilityFields(props: CreatureFieldsProps) {
         <NumberField label={t.xp} value={form.xp} min={0} max={1000000} onChange={(value) => value !== null && onChange({ xp: value })} />
         <NumberField label={t.xpLair} value={form.xpLair} min={0} max={1000000} optional onChange={(xpLair) => onChange({ xpLair })} />
       </div>
+      </FieldPart>
     </div>
   );
 }
@@ -290,44 +301,46 @@ function CreatureDetailLines(props: CreatureFieldsProps) {
       )}
     </div>
   );
-  const group = (title: string, children: React.ReactNode) => (
-    <section className="space-y-4 rounded-xl border border-line-subtle realm-surface p-4" aria-label={title}>
-      <h3 className="text-sm font-semibold text-heading">{title}</h3>
-      {children}
-    </section>
+  const group = (key: keyof CreatureForm['details'], content: React.ReactNode): FoldRow => ({ key, title: t.details[key], detail: form.details[key] || undefined, content });
+  const typed = (detail: 'skills' | 'senses') => (
+    <TextField label={t.details[detail]} value={form.details[detail]} onChange={(value) => props.onChange({ details: { ...form.details, [detail]: value } })} hint={t.detailHints[detail]} maxLength={400} />
   );
 
-  return (
-    <div className="space-y-4">
-      <p className="text-2xs text-fg-muted">{t.defensesHint}</p>
-      {(['resistances', 'vulnerabilities'] as const).map((key) => (
-        <div key={key}>
-          {group(
-            t.details[key],
-            <>
-              {combobox(t.damageTypes, damageOptions, form.defenses[key], (value) => setDefense(key, value as DamageType[]))}
-              {printed(key)}
-            </>,
-          )}
-        </div>
-      ))}
-      {group(
-        t.details.immunities,
+  const rows = [
+      group('skills', typed('skills')),
+      group(
+        'senses',
+        <>
+          {typed('senses')}
+          <NumberField label={t.passivePerception} value={form.passivePerception} min={0} max={50} onChange={(value) => value !== null && props.onChange({ passivePerception: value })} />
+        </>,
+      ),
+      ...(['resistances', 'vulnerabilities'] as const).map((key) =>
+        group(
+          key,
+          <>
+            {combobox(t.damageTypes, damageOptions, form.defenses[key], (value) => setDefense(key, value as DamageType[]))}
+            {printed(key)}
+          </>,
+        ),
+      ),
+      group(
+        'immunities',
         <>
           {combobox(t.damageTypes, damageOptions, form.defenses.immunities, (value) => setDefense('immunities', value as DamageType[]))}
           {combobox(t.conditionImmunities, conditionOptions, form.defenses.conditionImmunities, (value) => setDefense('conditionImmunities', value as Condition[]))}
           {printed('immunities')}
         </>,
-      )}
-      {group(
-        t.details.languages,
+      ),
+      group(
+        'languages',
         <>
           {combobox(t.details.languages, refs.languages, form.languages, (languages) => sync({ languages }))}
           {printed('languages')}
         </>,
-      )}
-      {group(
-        t.details.gear,
+      ),
+      group(
+        'gear',
         <>
           {combobox(
             t.details.gear,
@@ -338,8 +351,12 @@ function CreatureDetailLines(props: CreatureFieldsProps) {
           )}
           {printed('gear')}
         </>,
-      )}
-    </div>
+      ),
+  ];
+  return (
+    <FieldPart title={t.more} hint={t.defensesHint}>
+      <FoldRows rows={rows} />
+    </FieldPart>
   );
 }
 
@@ -360,49 +377,31 @@ export function CreatureSectionFields({ form, onChange, dictionary }: CreatureFi
           setEntries(entries);
         };
         return (
-          <section key={key} className="space-y-3" aria-labelledby={`section-${key}`}>
-            <h3 id={`section-${key}`} className="font-serif text-lg font-semibold text-heading">
-              {dictionary.statBlock.sections[key]}
-            </h3>
+          <FieldPart key={key} title={dictionary.statBlock.sections[key]}>
             {(key === 'legendaryActions' || section.intro) && (
               <TextField label={t.sectionIntro} value={section.intro} onChange={(intro) => setSection(key, { intro })} hint={t.sectionIntroHint} rows={2} maxLength={2000} />
             )}
-            {section.entries.length === 0 && <p className="text-xs text-fg-muted">{t.noEntries}</p>}
-            <ol className="space-y-3">
-              {section.entries.map((entry, index) => (
-                <li key={index} className="space-y-3 rounded-xl border border-line-subtle realm-surface p-3">
-                  <TextField
-                    label={t.entryName}
-                    value={entry.name}
-                    onChange={(name) => setEntries(section.entries.map((other, at) => (at === index ? { ...other, name } : other)))}
-                    maxLength={200}
-                  />
-                  <TextField
-                    label={t.entryText}
-                    value={entry.text}
-                    onChange={(text) => setEntries(section.entries.map((other, at) => (at === index ? { ...other, text } : other)))}
-                    hint={index === 0 ? t.entryTextHint : undefined}
-                    rows={4}
-                    maxLength={8000}
-                  />
-                  <div className="flex flex-wrap gap-2">
-                    <Button type="button" size="sm" variant="ghost" icon="arrow-up" disabled={index === 0} onClick={() => move(index, -1)}>
-                      {t.moveUp}
-                    </Button>
-                    <Button type="button" size="sm" variant="ghost" icon="arrow-down" disabled={index === section.entries.length - 1} onClick={() => move(index, 1)}>
-                      {t.moveDown}
-                    </Button>
-                    <Button type="button" size="sm" variant="ghost" icon="trash" onClick={() => setEntries(section.entries.filter((_, at) => at !== index))}>
-                      {t.removeEntry}
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <Button type="button" size="sm" variant="secondary" icon="plus" onClick={() => setEntries([...section.entries, { name: '', text: '' }])}>
-              {t.addEntry}
-            </Button>
-          </section>
+            <EditRows
+              label={dictionary.statBlock.sections[key]}
+              rows={section.entries.map((entry) => ({ name: entry.name, detail: entry.text.trim() ? undefined : dictionary.contentWizard.rows.noText }))}
+              dictionary={dictionary}
+              empty={t.noEntries}
+              onAdd={() => setEntries([...section.entries, { name: '', text: '' }])}
+              addLabel={t.addEntry}
+              onMove={move}
+              onRemove={(index) => setEntries(section.entries.filter((_, at) => at !== index))}
+              editor={(index) => {
+                const entry = section.entries[index];
+                const set = (patch: Partial<typeof entry>) => setEntries(section.entries.map((other, at) => (at === index ? { ...other, ...patch } : other)));
+                return (
+                  <>
+                    <TextField label={t.entryName} value={entry.name} onChange={(name) => set({ name })} maxLength={200} />
+                    <TextField label={t.entryText} value={entry.text} onChange={(text) => set({ text })} hint={t.entryTextHint} rows={4} maxLength={8000} />
+                  </>
+                );
+              }}
+            />
+          </FieldPart>
         );
       })}
     </div>

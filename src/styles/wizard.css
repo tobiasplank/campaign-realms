@@ -458,10 +458,10 @@ body:has([data-head-picture]) .realm-wizard[data-narrow] .realm-wizard__body {
   pointer-events: none;
 }
 
-/* Beside the title stand the search and the preview: on wide screens the whole painting steps back */
-@media (min-width: 800px) {
-  body:has(.realm-wizard) [data-head-picture] img {
-    opacity: 0.45;
+/* Beside the title stand fields, the search and the preview: from tablets on the whole painting steps back, by day and by night */
+@media (min-width: 40rem) {
+  body:has(.realm-wizard) {
+    --realm-head-strength: 0.45;
   }
 }
 
