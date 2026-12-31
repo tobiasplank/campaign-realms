@@ -705,7 +705,6 @@ export const texts = {
       back: "Back to the menu",
       chat: "Chat",
       count: "{count} open",
-      showPicture: "Show a picture",
       ownCharacter: "Your character",
       ownCharacters: "Your characters",
       categories: {

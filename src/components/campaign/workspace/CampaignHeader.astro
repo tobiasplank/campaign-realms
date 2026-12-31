@@ -36,14 +36,13 @@ interface Props {
   /** The assistant is switched on in this campaign */
   assistant: boolean;
   /** DMs may lay a picture on the table */
-  showsPictures: boolean;
   /** May invite members */
   canInvite: boolean;
   /** A session runs: on narrow screens the clock takes the wordmark's place at once */
   sessionRuns: boolean;
 }
 
-const { categories, isDm, role, current, counts, user, locale, campaignId, assistant, showsPictures, canInvite, sessionRuns } = Astro.props;
+const { categories, isDm, role, current, counts, user, locale, campaignId, assistant, canInvite, sessionRuns } = Astro.props;
 const { t } = Astro.locals;
 const m = (key: string) => t(`campaignWorkspace.menu.${key}`);
 const name = user?.displayName || user?.username || t('dashboard.defaultDisplayName');
@@ -94,12 +93,6 @@ const avatar = toAssetProxyUrl(user?.avatarUrl);
                 );
               })}
             </ul>
-            {category.id === 'play' && showsPictures && (
-              <button type="button" class="realm-btn realm-btn--ghost realm-head__action" data-show-picture>
-                <Icon name="eye" />
-                {m('showPicture')}
-              </button>
-            )}
             {category.id === 'group' && canInvite && (
               <button type="button" class="realm-btn realm-btn--ghost realm-head__action" data-open-campaign-invites>
                 <Icon name="user-plus" />
