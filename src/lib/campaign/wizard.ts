@@ -2,7 +2,7 @@
  * Campaign wizard logic without UI: validation and saving.
  */
 import { apiFetch } from '../api/request';
-import type { CampaignImageUse, ImageCrops } from '../images/crop';
+import type { CampaignCrops } from '../images/campaignCrops';
 import type { CampaignModules } from '../../types/database.types';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { MessageRetention } from './messages';
@@ -58,7 +58,7 @@ export interface CampaignPayload {
   languages: string[];
   thumbnail_url: string | null;
   /** Crops of the image per use (phase F8) */
-  thumbnail_crops: ImageCrops<CampaignImageUse>;
+  thumbnail_crops: CampaignCrops;
   modules: CampaignModules;
   message_retention: MessageRetention;
   log_retention: MessageRetention;

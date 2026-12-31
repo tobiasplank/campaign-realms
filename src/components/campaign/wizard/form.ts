@@ -4,7 +4,7 @@
  * draft a new campaign keeps in the browser and what is sent when saving.
  */
 import { BANNER_PRESETS, type BannerPreset } from '../../../lib/art';
-import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../../../lib/images/crop';
+import { parseCampaignCrops } from '../../../lib/images/campaignCrops';
 import { DEFAULT_CAMPAIGN_MODULES, parseModulesInput } from '../../../lib/campaign/modules';
 import type { CampaignPayload } from '../../../lib/campaign/wizard';
 import { DEFAULT_LOG_RETENTION, DEFAULT_MESSAGE_RETENTION, parseMessageRetention } from '../../../lib/campaign/messages';
@@ -53,7 +53,7 @@ export function parseDraft(raw: string | null, defaults: CampaignFormData): Camp
       ...(typeof title === 'string' ? { title } : {}),
       ...(typeof description === 'string' ? { description } : {}),
       ...(Array.isArray(languages) && languages.every((value): value is string => typeof value === 'string') ? { languages } : {}),
-      ...(thumbnailUrl !== null && isObject(thumbnail) ? { thumbnail: { url: thumbnailUrl, crops: parseImageCrops(thumbnail.crops, CAMPAIGN_IMAGE_USES) } } : {}),
+      ...(thumbnailUrl !== null && isObject(thumbnail) ? { thumbnail: { url: thumbnailUrl, crops: parseCampaignCrops(thumbnail.crops) } } : {}),
       modules: parseModulesInput(draft.modules, defaults.modules) ?? defaults.modules,
       retention: parseMessageRetention(draft.retention) ?? defaults.retention,
       logRetention: parseMessageRetention(draft.logRetention) ?? defaults.logRetention,
@@ -88,7 +88,7 @@ export function toPayload(data: CampaignFormData): CampaignPayload {
     description: data.description.trim() || null,
     languages: data.languages,
     thumbnail_url: data.thumbnail.url || null,
-    thumbnail_crops: data.thumbnail.url ? parseImageCrops(data.thumbnail.crops, CAMPAIGN_IMAGE_USES) : {},
+    thumbnail_crops: data.thumbnail.url ? parseCampaignCrops(data.thumbnail.crops) : {},
     modules: data.modules,
     message_retention: data.retention,
     log_retention: data.logRetention,

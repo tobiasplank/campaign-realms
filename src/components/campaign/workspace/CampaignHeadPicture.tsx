@@ -6,11 +6,11 @@
 import HeadPicture from '../../base/HeadPicture';
 import type { BannerPreset } from '../../../lib/art';
 
-export default function CampaignHeadPicture({ cover, banner }: { cover: string | null; banner: BannerPreset | null }) {
+export default function CampaignHeadPicture({ cover, banner, at }: { cover: string | null; banner: BannerPreset | null; /** The middle of the chosen part, in percent */ at?: { x: number; y: number } }) {
   if (cover) {
     return (
       <div className="realm-head-picture" data-head-picture aria-hidden="true">
-        <img src={cover} alt="" />
+        <img src={cover} alt="" style={at && { objectPosition: `${at.x}% ${at.y}%` }} />
       </div>
     );
   }
