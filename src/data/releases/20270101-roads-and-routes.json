@@ -12,8 +12,8 @@
       "en": "Under “Roads” you can now plan a route on a map. You see how far it is and how many days you travel."
     },
     {
-      "de": "Als DM zeichnest du dort Straßen, Pfade, Flüsse und Seewege ein. Die aus einer selbst gezeichneten Karte sind schon da.",
-      "en": "As a DM you draw roads, paths, rivers and sea routes there. Those of a map you drew yourself are already there."
+      "de": "Als DM zeichnest du dort Straßen, Pfade, Flüsse und Seewege ein. Bei selbst gezeichneten Karten übernimmt die App sie für dich.",
+      "en": "As a DM you draw roads, paths, rivers and sea routes there. On maps you drew yourself the app takes them over for you."
     },
     {
       "de": "Ihr reist zu Fuß, mit Pferd oder Wagen, mit dem Schiff oder dem Luftschiff. Reisemittel und Gelände bestimmen, wie lange es dauert.",
@@ -25,8 +25,8 @@
     }
   ],
   "details": {
-    "de": "Damit die App Zeiten berechnen kann, braucht die Karte einen Maßstab. Du legst ihn als DM unter „Karte“ bei „Raster und Maßstab“ fest.\n\nZeichnest du eine Karte selbst, wählst du beim Zeichnen einer Straße oder eines Flusses vorher mit „Für Reisen nutzen“, ob man darauf reisen kann. Bei Stadtplänen ist das zunächst ausgeschaltet.\n\nEinen Weg kannst du nur für DMs sichtbar machen. Spieler sehen ihn dann auch beim Planen nicht. Ist er auf dem Bild gemalt, bleibt er dort zu sehen.\n\nEigene Reisemittel legst du beim Planen einer Route unter „Unterwegs“ an. Du gibst an, ob es an Land, auf dem Wasser oder durch die Luft geht, wie schnell es ist und wie viele Stunden am Tag es unterwegs ist. Sie gelten für alle Karten der Kampagne und sind als Homebrew gekennzeichnet. Eine geplante Route siehst nur du, sie wird nicht gespeichert.",
-    "en": "The app needs a scale on the map to work out times. As a DM you set it under “Map” in “Grid and scale”.\n\nIf you draw a map yourself, you choose with “Use for travelling” before you draw a road or a river whether people can travel on it. For town maps this is switched off at first.\n\nYou can make a road visible only for DMs. Players then don't see it while planning either. If it is painted in the picture, it stays visible there.\n\nYou add your own means of travel while planning a route under “Travelling”. You say whether it goes over land, on water or through the air, how fast it is and how many hours a day it travels. They count for all maps of the campaign and are marked as homebrew. Only you see a route you plan, it is not saved."
+    "de": "Damit die App Zeiten berechnen kann, braucht die Karte einen Maßstab. Du legst ihn als DM unter „Karte“ bei „Raster und Maßstab“ fest.\n\nZeichnest du eine Karte selbst, stellst du schon beim Anlegen mit „Für Reisen nutzen“ ein, ob ihre Straßen, Pfade und Flüsse zu Reisewegen werden. Das gilt, sobald du die Karte fertigstellst. Bei kleinen Karten in Metern, zum Beispiel Stadtplänen, ist es zunächst ausgeschaltet.\n\nEinen Weg kannst du nur für DMs sichtbar machen. Spieler sehen ihn dann auch beim Planen nicht. Ist er auf dem Bild gemalt, bleibt er dort zu sehen.\n\nEigene Reisemittel legst du beim Planen einer Route unter „Unterwegs“ an. Du gibst an, ob es an Land, auf dem Wasser oder durch die Luft geht, wie schnell es ist und wie viele Stunden am Tag es unterwegs ist. Sie gelten für alle Karten der Kampagne und sind als Homebrew gekennzeichnet. Eine geplante Route siehst nur du, sie wird nicht gespeichert.",
+    "en": "The app needs a scale on the map to work out times. As a DM you set it under “Map” in “Grid and scale”.\n\nIf you draw a map yourself, you choose with “Use for travelling” when you create it whether its roads, paths and rivers become travel routes. It takes effect when you finish the map. For small maps in feet, for example town maps, it is switched off at first.\n\nYou can make a road visible only for DMs. Players then don't see it while planning either. If it is painted in the picture, it stays visible there.\n\nYou add your own means of travel while planning a route under “Travelling”. You say whether it goes over land, on water or through the air, how fast it is and how many hours a day it travels. They count for all maps of the campaign and are marked as homebrew. Only you see a route you plan, it is not saved."
   },
   "image": {
     "en": "/releases/20270101-roads-and-routes/route-en.webp",
