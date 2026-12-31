@@ -16,7 +16,7 @@ import styles from '../../../styles/level-up.late.css?url';
 import Button from '../../base/Button';
 import PortraitImage from '../PortraitImage';
 import { gainPicture } from './GainList';
-import { countOf, type Gain, type ValueChange } from './gains';
+import { countOf, isLong, type Gain, type ValueChange } from './gains';
 import LevelCoin from './LevelCoin';
 import { usePlay } from './usePlay';
 
@@ -78,7 +78,7 @@ export default function LevelUpDone({ name, portrait, art, line, from, to, value
             {values.slice(0, VALUES_MAX).map((value, index) => {
               const count = countOf(value);
               return (
-                <div key={value.label} style={at(index)}>
+                <div key={value.label} style={at(index)} data-long={isLong(value) || undefined}>
                   <dt>{value.label}</dt>
                   <dd>
                     <span className="sr-only">{formatMessage(t.from, { before: value.before, after: value.after })}</span>

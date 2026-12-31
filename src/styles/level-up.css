@@ -81,6 +81,24 @@
   line-height: 1.2;
 }
 
+:is(.realm-level-values, .realm-level-done__values) > [data-long] {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+:is(.realm-level-values, .realm-level-done__values) > [data-long] > dt {
+  flex: 1 0 auto;
+}
+
+:is(.realm-level-values, .realm-level-done__values) > [data-long] > dd {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+:is(.realm-level-values, .realm-level-done__values) > [data-long] b {
+  font-size: 1.0625rem;
+}
+
 .realm-level-gains__row {
   display: flex;
   align-items: center;

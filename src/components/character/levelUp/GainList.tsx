@@ -16,14 +16,14 @@ import { EntryNotice } from '../../content/SrdNotice';
 import { featureDescription, featureName, type RulesLabels } from '../labels';
 import { SCHOOL_ICONS } from '../schoolIcons';
 import { optionPictures, thingPicture } from '../wizard/optionPictures';
-import type { Gain, ValueChange } from './gains';
+import { isLong, type Gain, type ValueChange } from './gains';
 import '../../../styles/level-up.css';
 
 export function ValueRows({ rows, t }: { rows: readonly ValueChange[]; t: TranslationDictionary['levelUp'] }) {
   return (
     <dl className="realm-surface realm-list-rule realm-level-values">
       {rows.map(({ label, before, after }) => (
-        <div key={label}>
+        <div key={label} data-long={isLong({ before, after }) || undefined}>
           <dt>{label}</dt>
           <dd>
             <span className="sr-only">{formatMessage(t.from, { before, after })}</span>

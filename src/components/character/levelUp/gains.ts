@@ -31,6 +31,9 @@ export interface ValueChange {
   after: string;
 }
 
+/** Values such as the spell slots of a high level: they stand below their name */
+export const isLong = ({ before, after }: Pick<ValueChange, 'before' | 'after'>): boolean => Math.max(before.length, after.length) > 6;
+
 /** The numbers of a change that can be counted from one to the other, with the sign before them */
 export function countOf({ before, after }: ValueChange): { sign: string; from: number; to: number } | null {
   const [a, b] = [before, after].map((text) => /^(\+?)(\d{1,4})$/.exec(text));

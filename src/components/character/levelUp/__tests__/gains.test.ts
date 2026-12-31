@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { getTranslations, LOCALES } from '../../../../i18n';
 import { fighterBuild, ref, srd } from '../../../../lib/rules/srd521/__tests__/fixtures';
 import { createRulesLabels } from '../../labels';
-import { countOf, newGains, valueChanges, type GainTexts } from '../gains';
+import { countOf, isLong, newGains, valueChanges, type GainTexts } from '../gains';
 import { fitPlan, levelsOf, type LevelUpData } from '../plan';
 
 const textsOf = (locale: 'en' | 'de'): GainTexts => {
@@ -71,6 +71,13 @@ describe('countOf', () => {
     expect(countOf({ label: '', before: '4 / 2', after: '4 / 3' })).toBeNull();
     expect(countOf({ label: '', before: 'none', after: '2' })).toBeNull();
     expect(countOf({ label: '', before: '-1', after: '+1' })).toBeNull();
+  });
+});
+
+describe('isLong', () => {
+  it('sets only long texts below their name', () => {
+    expect(isLong({ before: '+2', after: '+3' })).toBe(false);
+    expect(isLong({ before: '4 / 3', after: '4 / 3 / 3 / 2' })).toBe(true);
   });
 });
 
