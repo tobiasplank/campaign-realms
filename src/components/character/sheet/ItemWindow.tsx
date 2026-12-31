@@ -26,6 +26,7 @@ import { cardKind, cardRarity } from '../../../lib/items/cards';
 import { ATTUNEMENT_MAX } from '../../../lib/play/state';
 import type { ContentEntry } from '../../../lib/rules/srd521/types';
 import { entryImage } from '../../../lib/srd/entryImage';
+import type { QuestSignMark } from '../../../lib/quests/questItems';
 import { formatMessage } from '../../../lib/ui/format';
 import ItemSymbol from './ItemSymbol';
 import { KIND_ICONS } from './itemIcons';
@@ -48,13 +49,13 @@ export interface ItemWindowProps {
   /** Attuned items; null where it needs none or nothing is tracked */
   attunement: { attuned: readonly string[]; onAttune: (ref: string, attuned: boolean) => void } | null;
   held: number;
-  /** Titles of the quests it belongs to */
-  quests: readonly string[];
+  /** The quests that protect it */
+  quests: readonly QuestSignMark[];
   /**
-   * Takes pieces away; `ask` first where it can't be taken back; null for readers. `warning`: what to ask where a
-   * quest needs the item (`warns` once that is known), `onAgree` after a yes
+   * Takes pieces away; `ask` first where it can't be taken back; null for readers. `warning`: what to ask when
+   * so many leave too few for a quest (`warns`: known to ask)
    */
-  onRemove: { ask: boolean; warns: boolean; warning: () => Promise<string | null>; onAgree: () => void; run: (count: number) => void } | null;
+  onRemove: { ask: boolean; warns: (count: number) => boolean; warning: (count: number) => Promise<string | null>; run: (count: number) => void } | null;
   /** Where the pieces lie that are not worn, and where they can go; null for containers and where nothing is packed */
   place: { text: string; choices: ActionMenuItem[] } | null;
   /** The condition by name and its repair; null without item conditions */
@@ -82,16 +83,17 @@ export default function ItemWindow({ item, itemRef, name, text, facts, level, wo
   const attuned = attunement?.attuned.includes(itemRef) ?? false;
   const full = !attuned && (attunement?.attuned.length ?? 0) >= ATTUNEMENT_MAX;
   const some = kept < held && kept > 0;
+  const gone = some ? held - kept : held;
   const removeLabel = some ? formatMessage(e.throwSome, { count: held - kept }) : e.textItems.throwAway;
   const [warning, setWarning] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const remove = () => {
     onClose();
-    onRemove?.run(some ? held - kept : held);
+    onRemove?.run(gone);
   };
   const askOrRemove = async () => {
     setChecking(true);
-    const question = (await onRemove?.warning()) ?? null;
+    const question = (await onRemove?.warning(gone)) ?? null;
     setChecking(false);
     if (question) setWarning(question);
     else remove();
@@ -134,7 +136,10 @@ export default function ItemWindow({ item, itemRef, name, text, facts, level, wo
         e.sorts.quantity,
         kept < held ? formatMessage(e.countBefore, { count: held }) : null,
         held > 1 ? (
-          <NumberStepper label={formatMessage(e.countOf, { item: name })} value={kept} min={0} max={held} onChange={setKeep} decreaseLabel={e.countLess} increaseLabel={e.countMore} />
+          <NumberStepper label={formatMessage(e.countOf, { item: name })} value={kept} min={0} max={held} onChange={(next) => {
+              setKeep(next);
+              setWarning(null);
+            }} decreaseLabel={e.countLess} increaseLabel={e.countMore} />
         ) : (
           <span className="realm-num px-3 text-lg">{held}</span>
         ),
@@ -178,7 +183,7 @@ export default function ItemWindow({ item, itemRef, name, text, facts, level, wo
         {quests.length > 0 && (
           <ul className="space-y-1 text-xs">
             {quests.map((quest) => (
-              <li key={quest}>
+              <li key={quest.questId}>
                 <QuestSign quest={quest} dictionary={dictionary} />
               </li>
             ))}
@@ -229,15 +234,12 @@ export default function ItemWindow({ item, itemRef, name, text, facts, level, wo
                   tone: onRemove.ask ? 'danger' : 'warning',
                   text: warning,
                   label: dictionary.questMarks.dropAnyway,
-                  run: async () => {
-                    onRemove.onAgree();
-                    remove();
-                  },
+                  run: async () => remove(),
                 }}
                 onClose={() => setWarning(null)}
                 cancel={dictionary.ui.cancel}
               />
-            ) : onRemove.ask && !onRemove.warns ? (
+            ) : onRemove.ask && !onRemove.warns(gone) ? (
               <ConfirmButton variant="ghost" tone="danger-hover" confirmLabel={e.throwConfirm} onConfirm={() => void askOrRemove()}>
                 {removeLabel}
               </ConfirmButton>

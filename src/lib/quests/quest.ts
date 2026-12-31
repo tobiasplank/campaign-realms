@@ -23,7 +23,7 @@ import { isAudienceKey } from '../wiki/doc';
 import { parseVeilHints, type VeilHints } from '../textFragments/fragment';
 import { STANDARD_CURRENCY, coinKey } from '../campaign/currency';
 import { isObject, UUID } from '../validate';
-import { parseQuestItems, parseQuestNeeds, parseSecretQuestItems, type QuestItem, type QuestItemSecrets } from './questItems';
+import { parseQuestItems, parseQuestNeeds, type QuestItem, type QuestItemSecrets } from './questItems';
 import { readAiMark, type AiMarked } from '../campaignContent/aiMark';
 
 export const QUEST_VERSION = 1;
@@ -432,7 +432,7 @@ export function parseQuestSecret(value: unknown): QuestSecretPayload | null {
   const ignored = value.ignoredDeadline === undefined ? undefined : parseDate(value.ignoredDeadline);
   if (value.ignoredDeadline !== undefined && !ignored) return null;
   const links = value.links === undefined ? {} : parseHiddenLinks(value.links);
-  const items = value.items === undefined ? [] : parseSecretQuestItems(value.items);
+  const items = value.items === undefined ? [] : parseQuestItems(value.items);
   const needs = value.needs === undefined ? {} : parseQuestNeeds(value.needs);
   if (!links || !items || !needs) return null;
   return { v: QUEST_VERSION, questId: value.questId.toLowerCase(), notes, objectives, ...(paid && paid.length > 0 ? { paid } : {}), ...(ignored ? { ignoredDeadline: ignored } : {}), ...(Object.keys(links).length > 0 ? { links } : {}), ...(items.length > 0 ? { items } : {}), ...(Object.keys(needs).length > 0 ? { needs } : {}) };

@@ -7,10 +7,9 @@
  * - `QuestPayload.items` holds what the readers of the quest may know. A line
  *   without `need` keeps its number to the DM roles.
  * - `QuestSecretPayload.items` holds the lines players don't see, and `needs`
- *   the numbers they don't see. A line is hidden because a DM role wants it so
- *   (`hidden`), because its objective is hidden, or because players don't know
- *   the item yet; without `hidden` it opens by itself once nothing else
- *   hides it.
+ *   the numbers they don't see. A line is hidden while its objective is, or
+ *   while players don't know the item, and opens by itself afterwards; a
+ *   hidden objective that is deleted doesn't reveal it.
  * - `splitQuestItems` takes both apart, `mergeQuestItems` puts them together
  *   for DM roles. The quest itself always wins: a line named there is known,
  *   whatever the secret row still says after an interrupted save.
@@ -36,18 +35,13 @@ export interface QuestItem {
   need?: number;
   /** The objective it belongs to; done objectives are always ticked off by hand */
   objective?: string;
-  /** The app asks before it is sold or thrown away, and does it all the same after a yes; only for readers of this line */
+  /** Protected: inventories show the quest, and the app asks before a sale or a throw leaves too few; only for readers of this line */
   keep?: true;
 }
 
-/** A line only DM roles read; its number may stand in `needs` when players are not to learn it later either */
-export interface SecretQuestItem extends QuestItem {
-  /** A DM role hides it; missing: it opens once its objective and the item are known */
-  hidden?: true;
-}
-
 export interface QuestItemSecrets {
-  items?: SecretQuestItem[];
+  /** Lines only DM roles read; a number that players are not to learn later either stands in `needs` */
+  items?: QuestItem[];
   needs?: Record<string, number>;
 }
 
@@ -60,23 +54,22 @@ export interface QuestItemEntry {
   need: number | null;
   objective: string | null;
   keep: boolean;
-  hidden: boolean;
   secretNeed: boolean;
 }
 
-/** How a new line starts: an ordinary item of the rules gives no warning, or every dagger of the group would */
-export const newQuestItem = (id: string, ref: string): QuestItemEntry => ({ id, ref, use: 'bring', need: 1, objective: null, keep: parseContentRef(ref)?.source === 'campaign', hidden: false, secretNeed: false });
+/** How a new line starts: a DM role protects it by choice, or every bread of the group would carry a sign */
+export const newQuestItem = (id: string, ref: string): QuestItemEntry => ({ id, ref, use: 'bring', need: 1, objective: null, keep: false, secretNeed: false });
 
 const ITEM_KEYS = ['id', 'ref', 'use', 'need', 'objective', 'keep'];
 
-function parseItem(value: unknown, secret: boolean): SecretQuestItem | null {
-  if (!isObject(value) || !hasOnly(value, secret ? [...ITEM_KEYS, 'hidden'] : ITEM_KEYS)) return null;
-  const { id, ref, use, need, objective, keep, hidden } = value;
+function parseItem(value: unknown): QuestItem | null {
+  if (!isObject(value) || !hasOnly(value, ITEM_KEYS)) return null;
+  const { id, ref, use, need, objective, keep } = value;
   const parsed = parseContentRef(ref);
   if (!isUuid(id) || !parsed || (parsed.source === 'srd' && parsed.kind !== 'item') || !isOneOf(QUEST_ITEM_USES, use)) return null;
   if (need !== undefined && !isInt(need, 1, QUEST_ITEM_LIMITS.need)) return null;
   if (objective !== undefined && !isUuid(objective)) return null;
-  if ((keep !== undefined && keep !== true) || (hidden !== undefined && hidden !== true)) return null;
+  if (keep !== undefined && keep !== true) return null;
   return {
     id: id.toLowerCase(),
     ref: String(ref),
@@ -84,18 +77,14 @@ function parseItem(value: unknown, secret: boolean): SecretQuestItem | null {
     ...(need !== undefined ? { need } : {}),
     ...(objective !== undefined ? { objective: objective.toLowerCase() } : {}),
     ...(keep ? { keep } : {}),
-    ...(hidden ? { hidden } : {}),
   };
 }
 
-function parseList(value: unknown, secret: boolean): SecretQuestItem[] | null {
+export function parseQuestItems(value: unknown): QuestItem[] | null {
   if (!Array.isArray(value) || value.length > QUEST_ITEM_LIMITS.items) return null;
-  const items = value.flatMap((entry) => parseItem(entry, secret) ?? []);
+  const items = value.flatMap((entry) => parseItem(entry) ?? []);
   return items.length === value.length && new Set(items.map(({ id }) => id)).size === items.length ? items : null;
 }
-
-export const parseQuestItems = (value: unknown): QuestItem[] | null => parseList(value, false);
-export const parseSecretQuestItems = (value: unknown): SecretQuestItem[] | null => parseList(value, true);
 
 export function parseQuestNeeds(value: unknown): Record<string, number> | null {
   if (!isObject(value)) return null;
@@ -114,15 +103,14 @@ const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : 1);
 /** All lines a reader has, in the order they were added; without a secret row those the quest names */
 export function mergeQuestItems(open: readonly QuestItem[] | undefined, secret: QuestItemSecrets | null | undefined): QuestItemEntry[] {
   const named = new Set((open ?? []).map(({ id }) => id));
-  const lines: SecretQuestItem[] = [...(open ?? []), ...(secret?.items ?? []).filter(({ id }) => !named.has(id))];
-  return lines.sort(byId).map(({ id, ref, use, need, objective, keep, hidden }) => ({
+  const lines: QuestItem[] = [...(open ?? []), ...(secret?.items ?? []).filter(({ id }) => !named.has(id))];
+  return lines.sort(byId).map(({ id, ref, use, need, objective, keep }) => ({
     id,
     ref,
     use,
     need: need ?? secret?.needs?.[id] ?? null,
     objective: objective ?? null,
     keep: keep === true,
-    hidden: hidden === true,
     secretNeed: need === undefined,
   }));
 }
@@ -136,19 +124,21 @@ export interface QuestObjectiveIds {
 }
 
 /** Why players don't see a line; null when they do */
-export type HiddenBecause = 'choice' | 'objective' | 'item';
+export type HiddenBecause = 'objective' | 'gone' | 'item';
 
 /**
  * `stored`: the lines the quest names on the server. An item nobody can find
- * stays as it was and is hidden in a new line: unknown is not the same as open.
+ * and a line whose objective was deleted stay as they were, and hidden in a
+ * new line: unknown is not the same as open.
  */
-export function hiddenBecause(entry: QuestItemEntry, objectives: Pick<QuestObjectiveIds, 'hidden'>, stored: readonly QuestItem[] | undefined, visibilityOf: VisibilityOf): HiddenBecause | null {
-  if (entry.hidden) return 'choice';
+export function hiddenBecause(entry: QuestItemEntry, objectives: QuestObjectiveIds, stored: readonly QuestItem[] | undefined, visibilityOf: VisibilityOf): HiddenBecause | null {
   if (entry.objective && objectives.hidden.has(entry.objective)) return 'objective';
+  const named = (stored ?? []).some((line) => line.id === entry.id && contentKey(line.ref) === contentKey(entry.ref));
+  if (entry.objective && !objectives.open.has(entry.objective) && !named) return 'gone';
   const parsed = parseContentRef(entry.ref);
   if (parsed?.source !== 'campaign') return null;
   const visibility = visibilityOf(parsed.contentId);
-  const known = visibility === undefined ? (stored ?? []).some((line) => line.id === entry.id && contentKey(line.ref) === contentKey(entry.ref)) : visibility === 'party';
+  const known = visibility === undefined ? named : visibility === 'party';
   return known ? null : 'item';
 }
 
@@ -160,14 +150,15 @@ export interface SplitQuestItems {
 
 export function splitQuestItems(entries: readonly QuestItemEntry[], objectives: QuestObjectiveIds, stored: readonly QuestItem[] | undefined, visibilityOf: VisibilityOf): SplitQuestItems {
   const open: QuestItem[] = [];
-  const items: SecretQuestItem[] = [];
+  const items: QuestItem[] = [];
   const needs: Record<string, number> = {};
   for (const entry of [...entries].sort(byId)) {
-    const { id, ref, use, need, objective, keep, hidden, secretNeed } = entry;
-    const linked = objective && (objectives.open.has(objective) || objectives.hidden.has(objective));
+    const { id, ref, use, need, objective, keep, secretNeed } = entry;
+    const why = hiddenBecause(entry, objectives, stored, visibilityOf);
+    const linked = objective && (why === 'gone' || objectives.open.has(objective) || objectives.hidden.has(objective));
     const line: QuestItem = { id, ref, use, ...(need !== null && !secretNeed ? { need } : {}), ...(linked ? { objective } : {}), ...(keep ? { keep: true as const } : {}) };
     if (need !== null && secretNeed) needs[id] = need;
-    if (hiddenBecause(entry, objectives, stored, visibilityOf)) items.push(hidden ? { ...line, hidden: true } : line);
+    if (why) items.push(line);
     else open.push(line);
   }
   return { open: open.length > 0 ? open : undefined, hidden: { ...(items.length > 0 ? { items } : {}), ...(Object.keys(needs).length > 0 ? { needs } : {}) } };
@@ -207,15 +198,16 @@ export interface QuestItemCount {
   complete: boolean;
 }
 
-const piecesIn = (items: readonly HeldItem[], ref: string): number => {
+/** Pieces of the item, whatever the revision and the condition */
+export const piecesOf = (items: readonly (HeldItem | ItemChange)[], ref: string): number => {
   const key = contentKey(ref);
   return items.reduce((sum, item) => sum + ('ref' in item && contentKey(item.ref) === key ? item.quantity : 0), 0);
 };
 
-/** Every revision and every condition of the item counts; text items never do, whatever their name */
+/** Text items never count, whatever their name */
 export function countQuestItem(item: { ref: string; need?: number | null }, holders: readonly QuestItemHolder[]): QuestItemCount {
   const held = holders.flatMap(({ holder, items }) => {
-    const count = piecesIn(items, item.ref);
+    const count = piecesOf(items, item.ref);
     return count > 0 ? [{ holder, count }] : [];
   });
   const total = held.reduce((sum, { count }) => sum + count, 0);
@@ -269,29 +261,32 @@ export function handOver(lines: readonly HandOverLine[], holders: readonly Quest
 export const suggestsHandOver = (use: QuestItemUse, status: string): boolean => use === 'bring' && status === 'completed';
 
 // ---------------------------------------------------------------------------
-// The mark on an item
+// Protected items
 // ---------------------------------------------------------------------------
 
 export interface QuestMark {
   questId: string;
   title: string;
   use: QuestItemUse;
-  keep: boolean;
+  /** Null: the reader doesn't learn how many */
+  need: number | null;
 }
 
 /**
- * The quests an item belongs to, by `contentKey`, as readers of these quests
- * know them. Takes only what the quests themselves name, never a secret row,
- * so players and DM roles get the same warning, and nobody is asked about a
- * quest they can't read. A mark only warns: a sale is never refused for it.
+ * The protected lines by item (`contentKey`), as readers of these quests know
+ * them: every piece of the item counts, wherever it comes from. Takes only
+ * what the quests themselves name, never a secret row, so players and DM roles
+ * get the same sign, and nobody is asked about a quest they can't read. A
+ * sale is never refused for it.
  */
 export function questMarks(quests: readonly { id: string; payload: { title: string; status: string; items?: readonly QuestItem[] } }[]): Map<string, QuestMark[]> {
   const marks = new Map<string, QuestMark[]>();
   for (const { id, payload } of quests) {
     if (payload.status !== 'offered' && payload.status !== 'active') continue;
-    for (const item of payload.items ?? []) {
-      const key = contentKey(item.ref);
-      marks.set(key, [...(marks.get(key) ?? []), { questId: id, title: payload.title, use: item.use, keep: item.keep === true }]);
+    for (const { ref, use, need, keep } of payload.items ?? []) {
+      if (!keep) continue;
+      const key = contentKey(ref);
+      marks.set(key, [...(marks.get(key) ?? []), { questId: id, title: payload.title, use, need: need ?? null }]);
     }
   }
   return marks;
@@ -299,5 +294,29 @@ export function questMarks(quests: readonly { id: string; payload: { title: stri
 
 export const marksOf = (marks: ReadonlyMap<string, QuestMark[]>, item: HeldItem | ItemChange): readonly QuestMark[] => ('ref' in item ? (marks.get(contentKey(item.ref)) ?? []) : []);
 
-/** The quest to name before the item is sold or thrown away; null when nothing asks */
-export const warningOf = (marks: ReadonlyMap<string, QuestMark[]>, item: HeldItem | ItemChange): QuestMark | null => marksOf(marks, item).find(({ keep }) => keep) ?? null;
+/** What the sign on an item says: each quest once, and that it needs the item where any of its lines does */
+export interface QuestSignMark {
+  questId: string;
+  title: string;
+  needed: boolean;
+}
+
+export function signsOf(marks: readonly QuestMark[]): QuestSignMark[] {
+  const signs = new Map<string, QuestSignMark>();
+  for (const { questId, title, use } of marks) signs.set(questId, { questId, title, needed: use === 'bring' || signs.get(questId)?.needed === true });
+  return [...signs.values()].sort((a, b) => Number(b.needed) - Number(a.needed));
+}
+
+/**
+ * The quest to name when only `left` pieces stay; null while they are enough
+ * for all quests together. A number the reader doesn't learn always asks:
+ * silence would tell it.
+ */
+export function shortOf(marks: readonly QuestMark[], left: number): QuestMark | null {
+  let needed = 0;
+  for (const mark of marks) {
+    needed += mark.need ?? 0;
+    if (needed > left) return mark;
+  }
+  return marks.find(({ need }) => need === null) ?? null;
+}

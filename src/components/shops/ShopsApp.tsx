@@ -188,7 +188,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
   const [titles, setTitles] = useState<ReadonlyMap<string, string>>(new Map());
   const hasDocuments = props.documentsHref !== null;
   const hasQuests = props.questsHref !== null;
-  const loadMarks = useMemo(() => (hasQuests && keys ? async () => (await import('../../lib/quests/questMarks')).loadQuestMarks(props.campaignId, keys, identity) : null), [hasQuests, keys, identity, props.campaignId]);
+  const loadProtection = useMemo(() => (hasQuests && keys ? async () => (await import('../../lib/quests/questMarks')).loadQuestProtection(props.campaignId, keys, identity) : null), [hasQuests, keys, identity, props.campaignId]);
   useEffect(() => {
     if (!isDm || !hasDocuments || !keys || !shops?.some(({ secret }) => secret && (secret.payload.papers || secret.payload.plundered || secret.payload.journal.some((event) => event.papers)))) return;
     let active = true;
@@ -498,7 +498,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
             onChanged={reload}
           />
         ) : (
-          <PlayerShops {...view} userId={props.userId} ownRecords={props.ownRecords} sources={props.sources} hasDocuments={hasDocuments} loadMarks={loadMarks} cartOpen={hasCart} onCart={setCartOpen} />
+          <PlayerShops {...view} userId={props.userId} ownRecords={props.ownRecords} sources={props.sources} hasDocuments={hasDocuments} loadProtection={loadProtection} cartOpen={hasCart} onCart={setCartOpen} />
         )}
         {more && current && moreOf(current)}
         {reading?.paper && (

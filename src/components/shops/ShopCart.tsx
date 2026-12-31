@@ -3,6 +3,7 @@
  * counter, haggling, what it costs and what the purse holds afterwards.
  * "Pay" sends the request, which a DM browser books.
  */
+import { Fragment } from 'react';
 import { CoinStacks } from '../campaign/currency/CoinPurse';
 import { formatPurse } from '../campaign/currency/labels';
 import { paperName } from '../character/trades/paperName';
@@ -30,6 +31,7 @@ import '../../styles/shops.css';
 import styles from '../../styles/shares.late.css?url';
 import ItemPicture from './ItemPicture';
 import { priceLabel, stageLabel, type ShopContext } from './context';
+import type { Protection } from './useProtection';
 import { heldKey, shiftOf, type CustomerState } from './useCustomer';
 
 export { styles };
@@ -37,6 +39,7 @@ export { styles };
 interface ShopCartProps {
   shop: OpenShop;
   customer: CustomerState;
+  protection: Protection;
   context: ShopContext;
   dictionary: TranslationDictionary;
   lang: string;
@@ -81,6 +84,8 @@ interface Line {
   name: string;
   detail: string;
   end: React.ReactNode;
+  /** Under the line, before it changes */
+  question?: React.ReactNode;
 }
 
 interface Haggled {
@@ -91,7 +96,7 @@ interface Haggled {
   now: number;
 }
 
-export default function ShopCart({ shop, customer, context, dictionary, lang, merchant, onSent }: ShopCartProps) {
+export default function ShopCart({ shop, customer, protection, context, dictionary, lang, merchant, onSent }: ShopCartProps) {
   const t = dictionary.shops;
   const { payload } = shop;
   const { cart, priced, who, held, payment, holdings } = customer;
@@ -143,7 +148,8 @@ export default function ShopCart({ shop, customer, context, dictionary, lang, me
         picture: <ItemPicture look={context.lookOf(line.ref)} />,
         name: formatMessage(t.cartSell, { item: name }),
         detail: formatMessage(t.youGet, { amount: line.price === 0 ? t.nothing : price(line.price) }),
-        end: stepper(name, line.quantity, held(line.ref, line.condition) - mended, (quantity) => customer.sell({ ref: line.ref, ...(line.condition ? { condition: line.condition } : {}), quantity })),
+        end: stepper(name, line.quantity, held(line.ref, line.condition) - mended, (quantity) => protection.sell({ ref: line.ref, ...(line.condition ? { condition: line.condition } : {}), quantity }, 'cart')),
+        question: protection.question(line, 'cart'),
       };
     }),
     ...priced.repaired.map((line): Line => {
@@ -206,7 +212,10 @@ export default function ShopCart({ shop, customer, context, dictionary, lang, me
     <div className="space-y-5" {...OCCUPIED}>
       <ul className="realm-surface realm-list-rule realm-picture-rows hyphens-auto">
         {lines.map((line) => (
-          <PictureRow key={line.key} picture={line.picture} name={line.name} detail={line.detail} end={line.end} />
+          <Fragment key={line.key}>
+            <PictureRow picture={line.picture} name={line.name} detail={line.detail} end={line.end} />
+            {line.question && <li>{line.question}</li>}
+          </Fragment>
         ))}
       </ul>
 

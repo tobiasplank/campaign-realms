@@ -86,7 +86,7 @@ export default function HeldItems({ items, texts, book, countText, withdraw, dic
     .map((entry) => {
       const known = 'ref' in entry ? content.get('item', entry.ref) : null;
       const kind = 'ref' in entry ? cardKind(entry.ref, known?.data) : 'text';
-      return { key: itemKey(entry), quest: quests.titles(entry)[0] ?? null, name: 'ref' in entry ? labels.entry('item', entry.ref) : entry.name, quantity: entry.quantity, kind, image: entryImage(known), rarity: cardRarity(known?.data), line: [conditionOf(entry), amountOf(entry)].filter(Boolean).join(' · ') };
+      return { key: itemKey(entry), quest: quests.signs(entry)[0] ?? null, name: 'ref' in entry ? labels.entry('item', entry.ref) : entry.name, quantity: entry.quantity, kind, image: entryImage(known), rarity: cardRarity(known?.data), line: [conditionOf(entry), amountOf(entry)].filter(Boolean).join(' · ') };
     })
     .sort((a, b) => compareLabels(a.name, b.name, lang));
   const needle = query.trim().toLocaleLowerCase(lang);
@@ -151,10 +151,10 @@ export default function HeldItems({ items, texts, book, countText, withdraw, dic
       >
         {item && (
           <div className="space-y-4">
-            {quests.titles(item).length > 0 && (
+            {quests.signs(item).length > 0 && (
               <ul className="space-y-1 text-xs">
-                {quests.titles(item).map((quest) => (
-                  <li key={quest}>
+                {quests.signs(item).map((quest) => (
+                  <li key={quest.questId}>
                     <QuestSign quest={quest} dictionary={dictionary} />
                   </li>
                 ))}

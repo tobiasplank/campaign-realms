@@ -1,34 +1,27 @@
 /**
- * The quests items belong to, for the inventory tab and the party's chest
+ * The quests that protect items, for the inventory tab and the party's chest
  * (plan 20261221_plan_next_stage/07, phase 3b). Everything about reading
  * quests loads on its own once one of them is open. Marks are only a hint: while they
  * can't be loaded, items look and behave as without quests.
  */
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
-import type { HeldItem } from '../../lib/campaign/inventory';
 import type { QuestMark } from '../../lib/quests/questItems';
+import type { Leaving, QuestProtection } from '../../lib/quests/questMarks';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { SheetQuestsContext, type SheetQuests } from './SheetQuests';
 
-interface Marks {
-  /** Titles of the quests, each once */
-  titles: (item: HeldItem) => readonly string[];
-  warning: (item: HeldItem) => QuestMark | null;
-}
-
-const NONE: Marks = { titles: () => [], warning: () => null };
+const NONE: QuestProtection = { signs: () => [], short: () => null, asks: async () => null };
 const TABLES = ['campaign_content', 'campaign_keys'] as const;
 
-async function load({ campaignId, identity }: SheetQuests): Promise<Marks> {
+async function load({ campaignId, identity }: SheetQuests): Promise<QuestProtection> {
   const [quests, keys] = await Promise.all([import('../../lib/quests/questMarks'), ensureCampaignKeys(campaignId, identity)]);
-  const marks = await quests.loadQuestMarks(campaignId, keys, identity);
-  return { titles: (item) => [...new Set(quests.marksOf(marks, item).map(({ title }) => title))], warning: (item) => quests.warningOf(marks, item) };
+  return quests.loadQuestProtection(campaignId, keys, identity);
 }
 
-export interface QuestMarks extends Marks {
-  /** The quest to ask about before the item is thrown away, once the marks are there */
-  settled: (item: HeldItem) => Promise<QuestMark | null>;
+export interface QuestMarks extends Pick<QuestProtection, 'signs' | 'short'> {
+  /** The quest to ask about before pieces are thrown away, once the marks are there; without a character of the reader's own only what stays in this inventory counts */
+  asks: (leaving: Leaving, characterId: string | null) => Promise<QuestMark | null>;
 }
 
 /** `active`: there are items of a campaign to mark */
@@ -58,6 +51,9 @@ export function useQuestMarks(active: boolean): QuestMarks {
     };
   }, [reload]);
   useRealtime(source?.campaignId ?? null, TABLES, reload, { enabled: source !== null, throttleMs: 5000, catchUp: true });
-  const settled = useCallback(async (item: HeldItem) => (await newest.current).warning(item), []);
-  return { ...marks, settled };
+  const asks = useCallback(async (leaving: Leaving, characterId: string | null) => {
+    const protection = await newest.current;
+    return characterId === null ? protection.short(leaving) : protection.asks(leaving, characterId);
+  }, []);
+  return { signs: marks.signs, short: marks.short, asks };
 }

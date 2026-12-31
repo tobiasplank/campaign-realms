@@ -11,7 +11,7 @@ import type { DetailsProps } from './questFacts';
 import QuestItemDialog from './QuestItemDialog';
 import QuestItemPicture from './QuestItemPicture';
 import { withItem } from './QuestItemsField';
-import { itemLine } from './questItemLine';
+import { goalIds, itemLine } from './questItemLine';
 import { holderName, ownCount, unreadLine } from './questHolders';
 import type { HoldingsState } from './useQuestHoldings';
 import '../../i18n/parts/quests';
@@ -30,13 +30,13 @@ export default function QuestItems({ holdings: { holdings, failed }, ...props }:
   const ending = questEnding(quest.payload.status);
   const hiddenGoals = quest.secret?.payload.objectives ?? [];
   const goals = [...quest.payload.objectives.map(({ id, text }) => ({ id, text, hidden: false })), ...hiddenGoals.map(({ id, text }) => ({ id, text, hidden: true }))];
-  const hidden = { hidden: new Set(hiddenGoals.map(({ id }) => id)) };
+  const ids = goalIds(goals);
   const save = (next: QuestItemEntry[]) => {
     setOpen(null);
     props.onPatch({ items: next });
   };
   const detail = (entry: QuestItemEntry) => {
-    const line = isDm ? itemLine(entry, hidden, quest.stored.items, context, t) : t.uses[entry.use];
+    const line = isDm ? itemLine(entry, ids, quest.stored.items, context, t) : t.uses[entry.use];
     if (!holdings) return line;
     const { held, complete } = countQuestItem(entry, holdings.holders);
     if (!isDm) return ownCount(held, t);

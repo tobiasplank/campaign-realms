@@ -5,7 +5,7 @@ import PictureRow from '../base/PictureRow';
 import type { QuestContext } from './QuestsApp';
 import QuestItemDialog, { type GoalOption } from './QuestItemDialog';
 import QuestItemPicture from './QuestItemPicture';
-import { itemLine } from './questItemLine';
+import { goalIds, itemLine } from './questItemLine';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/quests';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
@@ -26,7 +26,7 @@ export const withItem = (items: readonly QuestItemEntry[], entry: QuestItemEntry
 export default function QuestItemsField({ value, onChange, context, dictionary, options, goals, stored }: QuestItemsFieldProps) {
   const t = dictionary.quests.items;
   const [open, setOpen] = useState<QuestItemEntry | null>(null);
-  const hiddenGoals = new Set(goals.filter(({ hidden }) => hidden).map(({ id }) => id));
+  const ids = goalIds(goals);
   return (
     <>
       {value.length > 0 && (
@@ -36,7 +36,7 @@ export default function QuestItemsField({ value, onChange, context, dictionary, 
               key={entry.id}
               picture={<QuestItemPicture itemRef={entry.ref} context={context} />}
               name={`${(entry.need ?? 1) > 1 ? `${entry.need} × ` : ''}${context.itemLabel(entry.ref)}`}
-              detail={itemLine(entry, { hidden: hiddenGoals }, stored, context, t)}
+              detail={itemLine(entry, ids, stored, context, t)}
               onOpen={() => setOpen(entry)}
             />
           ))}

@@ -1,5 +1,5 @@
 {
   "parts": { "inventory": "minor", "quests": "patch", "character-sheet": "patch", "players": "patch" },
-  "summary": "The inventory names the quest an item belongs to and asks before such an item is thrown away",
+  "summary": "The inventory names the quest an item belongs to and asks before too few of it would be left",
   "note": "20261231-quest-items"
 }

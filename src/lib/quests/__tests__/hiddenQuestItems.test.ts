@@ -60,6 +60,8 @@ vi.mock('../../api/request', () => ({ apiFetch: async () => ({ ok: true }) }));
 vi.mock('../../wiki/store', async (original) => ({ ...(await original<typeof import('../../wiki/store')>()), fetchWikiRecipients: async () => ({ characters: [], memberships: [], publicKeys: [] }) }));
 
 vi.mock('../../textFragments', () => ({ loadFragments: async () => new Map(), saveFragments: async () => undefined, deleteFragments: async () => undefined }));
+const holdings = vi.hoisted(() => ({ asked: 0, answer: null as unknown }));
+vi.mock('../questHoldings', () => ({ loadQuestHoldings: async () => (holdings.asked++, holdings.answer) }));
 
 import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
@@ -67,15 +69,16 @@ import type { WikiRecipients } from '../../wiki/store';
 import { loadQuests, reconcileQuestLinks, reconcileQuests, saveQuest, type OpenQuest } from '..';
 import { emptyReward, type QuestObjective, type QuestPayload } from '../quest';
 import { newQuestItem, type QuestItemEntry } from '../questItems';
-import { loadQuestMarks, marksOf, warningOf } from '../questMarks';
+import { loadQuestProtection } from '../questMarks';
 
 const id = (n: number) => `01900000-0000-7000-8000-${String(n).padStart(12, '0')}`;
-const [CROWN, TEETH, QUEST, GOAL] = [1, 2, 5, 7].map(id);
+const [CROWN, TEETH, QUEST, GOAL, OTHER] = [1, 2, 5, 7, 8].map(id);
 const keys = { keys: { dm: { key: new Uint8Array(32).fill(1), version: 1 } } } as unknown as CampaignKeys;
 const me = {} as Identity;
 const nobody = { characters: [], memberships: [], publicKeys: [] } as unknown as WikiRecipients;
 const goal: QuestObjective = { id: GOAL, text: 'Bring them', state: 'open' };
-const crown = (change: Partial<QuestItemEntry> = {}): QuestItemEntry => ({ ...newQuestItem(id(10), `campaign:${CROWN}@1`), ...change });
+const other: QuestObjective = { id: OTHER, text: 'Count them', state: 'open' };
+const crown = (change: Partial<QuestItemEntry> = {}): QuestItemEntry => ({ ...newQuestItem(id(10), `campaign:${CROWN}@1`), objective: GOAL, ...change });
 const teeth = (change: Partial<QuestItemEntry> = {}): QuestItemEntry => ({ ...newQuestItem(id(11), `campaign:${TEETH}@1`), need: 4711, ...change });
 
 const put = (rowId: string, kind: string, visibility: string, payload: object = {}) => server.rows.push({ id: rowId, kind, visibility, revision: 1, payload: { ...payload } });
@@ -89,6 +92,10 @@ const load = async (): Promise<OpenQuest> => (await loadQuests('c', keys, me))[0
 const save = (items: QuestItemEntry[] | undefined, previous: OpenQuest | null, { payload = previous?.payload ?? quest(), hidden = previous?.secret?.payload.objectives ?? [], notes = previous?.secret?.payload.notes ?? '' }: { payload?: QuestPayload; hidden?: QuestObjective[]; notes?: string } = {}) =>
   saveQuest({ campaignId: 'c', id: QUEST, payload, visibility: 'party', notes, hiddenObjectives: hidden, ...(items ? { items } : {}), previous, logStatus: false }, nobody, keys, me);
 const reconcile = () => reconcileQuestLinks('c', keys, me);
+/** The crown is hidden while its objective is */
+const SHOWN = { payload: quest([goal]), hidden: [] };
+const HIDDEN = { payload: quest(), hidden: [goal] };
+const isShown = (open: OpenQuest) => open.payload.objectives.some(({ id: objective }) => objective === GOAL);
 /** The other browser runs completely right before the first stores a row of this kind */
 const between = (kind: string, other: () => Promise<unknown>) => {
   server.gate = async (stored) => {
@@ -99,6 +106,7 @@ const between = (kind: string, other: () => Promise<unknown>) => {
 };
 
 beforeEach(() => {
+  Object.assign(holdings, { asked: 0, answer: null });
   Object.assign(server, { rows: [], writes: [], fail: null, gate: null });
   put(CROWN, 'item', 'party');
   put(TEETH, 'item', 'party');
@@ -106,17 +114,17 @@ beforeEach(() => {
 
 describe('saving the items of a quest', () => {
   it('leaves no trace of a line or number that becomes hidden, and brings both back', async () => {
-    await save([crown(), teeth()], null);
+    await save([crown(), teeth()], null, SHOWN);
     expect(playersReceive()).toContain(CROWN);
     expect(playersReceive()).toContain('4711');
-    const hidden = [crown({ hidden: true }), teeth({ secretNeed: true })];
+    const hidden = [crown(), teeth({ secretNeed: true })];
     server.writes.length = 0;
-    await save(hidden, await load());
+    await save(hidden, await load(), HIDDEN);
     // The secret row has them before the quest lets go
     expect(server.writes.slice(0, 2)).toEqual(['quest_secret', 'quest']);
     for (const trace of [CROWN, id(10), '4711']) expect(playersReceive()).not.toContain(trace);
     expect((await load()).items).toEqual(hidden);
-    await save([crown(), teeth()], await load());
+    await save([crown(), teeth()], await load(), SHOWN);
     expect((await load()).items).toEqual([crown(), teeth()]);
     expect(row(QUEST).payload.items).toHaveLength(2);
     const left = server.rows.find((item) => item.kind === 'quest_secret')!.payload;
@@ -125,8 +133,8 @@ describe('saving the items of a quest', () => {
   });
 
   it('keeps the lines when a save says nothing about them', async () => {
-    const items = [crown({ hidden: true }), teeth({ secretNeed: true })];
-    await save(items, null, { notes: 'Pays late' });
+    const items = [crown(), teeth({ secretNeed: true })];
+    await save(items, null, { ...HIDDEN, notes: 'Pays late' });
     const before = await load();
     await save(undefined, before, { payload: { ...before.payload, title: 'The old mill' } });
     expect((await load()).items).toEqual(items);
@@ -137,14 +145,24 @@ describe('saving the items of a quest', () => {
   });
 
   it('opens a line with its objective', async () => {
-    await save([crown({ objective: GOAL })], null, { hidden: [goal] });
+    await save([crown()], null, HIDDEN);
     expect(playersReceive()).not.toContain(CROWN);
-    await save(undefined, await load(), { payload: quest([goal]), hidden: [] });
+    await save(undefined, await load(), SHOWN);
     expect(row(QUEST).payload.items).toMatchObject([{ objective: GOAL, ref: `campaign:${CROWN}@1` }]);
   });
 
+  it('reveals nothing when a hidden objective is deleted', async () => {
+    await save([crown()], null, HIDDEN);
+    await save(undefined, await load(), { hidden: [] });
+    await reconcile();
+    expect(playersReceive()).not.toContain(CROWN);
+    expect((await load()).items).toEqual([crown()]);
+    await save([crown({ objective: null })], await load());
+    expect(playersReceive()).toContain(CROWN);
+  });
+
   it('forgets a line that was taken out, also in the secret row', async () => {
-    await save([crown({ hidden: true }), teeth({ secretNeed: true })], null);
+    await save([crown(), teeth({ secretNeed: true })], null, HIDDEN);
     await save([], await load());
     expect(JSON.stringify(server.rows.filter((item) => item.kind.startsWith('quest')))).not.toMatch(new RegExp(`${CROWN}|${TEETH}|4711`));
     expect((await load()).items).toEqual([]);
@@ -154,7 +172,7 @@ describe('saving the items of a quest', () => {
 describe('an item players know or no longer know', () => {
   it('takes its line along, and rests afterwards', async () => {
     row(CROWN).visibility = 'gm';
-    await save([crown()], null);
+    await save([crown()], null, SHOWN);
     expect(playersReceive()).not.toContain(CROWN);
     expect((await reconcile()).stored).toBe(0);
     for (const [visibility, seen] of [['party', true], ['gm', false], ['party', true]] as const) {
@@ -168,30 +186,31 @@ describe('an item players know or no longer know', () => {
 });
 
 describe('a save that breaks off', () => {
-  const hidden = [crown({ hidden: true }), teeth({ secretNeed: true })];
+  const shown = { items: [crown(), teeth()], ...SHOWN };
+  const hidden = { items: [crown(), teeth({ secretNeed: true })], ...HIDDEN };
   const breakAt = (step: number, status: number) => {
     let written = 0;
     server.fail = () => (++written > step ? new RequestError(status) : null);
   };
 
   for (const status of [500, 409]) {
-    for (const [from, to, name] of [[[crown(), teeth()], hidden, 'hiding'], [hidden, [crown(), teeth()], 'opening']] as const) {
+    for (const [from, to, name] of [[shown, hidden, 'hiding'], [hidden, shown, 'opening']] as const) {
       for (const step of [0, 1, 2]) {
         it(`loses nothing while ${name}, at step ${step} with ${status}, and the next try leaves nothing behind`, async () => {
-          await save([...from], null, { notes: 'Pays late' });
+          await save(from.items, null, { ...from, notes: 'Pays late' });
           breakAt(step, status);
-          await save([...to], await load()).catch(() => undefined);
+          await save(to.items, await load(), to).catch(() => undefined);
           server.fail = null;
           const between = await load();
           expect(between.items.map(({ ref, need }) => [ref, need])).toEqual([[crown().ref, 1], [teeth().ref, 4711]]);
           expect(between.secret?.payload.notes).toBe('Pays late');
           // DM roles see it as players do, so nobody believes something hidden that is not
-          expect(playersReceive().includes(CROWN)).toBe(!between.items[0].hidden);
+          expect(playersReceive().includes(CROWN)).toBe(isShown(between));
           expect(playersReceive().includes('4711')).toBe(!between.items[1].secretNeed);
           await reconcile();
-          expect(playersReceive().includes(CROWN)).toBe(!(await load()).items[0].hidden);
-          await save([...to], await load());
-          expect((await load()).items).toEqual(to);
+          expect(playersReceive().includes(CROWN)).toBe(isShown(await load()));
+          await save(to.items, await load(), to);
+          expect((await load()).items).toEqual(to.items);
           expect(playersReceive().includes(CROWN)).toBe(name === 'opening');
           expect((await reconcile()).stored).toBe(0);
         });
@@ -203,11 +222,11 @@ describe('a save that breaks off', () => {
 describe('two DM roles at once', () => {
   for (const kind of ['quest_secret', 'quest']) {
     it(`hide exactly when the one who hides was told so, when the other saves before the ${kind}`, async () => {
-      await save([crown(), teeth()], null, { notes: 'Pays late' });
+      await save([crown(), teeth()], null, { ...SHOWN, notes: 'Pays late' });
       const mine = await load();
       const theirs = await load();
       let told = false;
-      between(kind, () => save([crown({ hidden: true }), teeth({ secretNeed: true })], theirs).then(() => (told = true), () => undefined));
+      between(kind, () => save([crown(), teeth({ secretNeed: true })], theirs, HIDDEN).then(() => (told = true), () => undefined));
       await save(undefined, mine, { payload: { ...mine.payload, title: 'The old mill' }, notes: 'Pays never' }).catch(() => undefined);
       await reconcile();
       const after = await load();
@@ -220,14 +239,15 @@ describe('two DM roles at once', () => {
   it('end with one of both when one hides and the other opens', async () => {
     for (const kind of ['quest_secret', 'quest']) {
       server.rows = server.rows.filter((item) => item.kind === 'item');
-      await save([crown(), teeth({ hidden: true })], null);
+      const lines = [crown(), teeth({ objective: OTHER })];
+      await save(lines, null, { payload: quest([goal]), hidden: [other] });
       const [mine, theirs] = [await load(), await load()];
-      between(kind, () => save([crown(), teeth()], theirs));
-      await save([crown({ hidden: true }), teeth({ hidden: true })], mine).catch(() => undefined);
+      between(kind, () => save(lines, theirs, { payload: quest([goal, other]), hidden: [] }));
+      await save(lines, mine, { payload: quest(), hidden: [goal, other] }).catch(() => undefined);
       await reconcile();
       const after = await load();
       expect(after.items).toHaveLength(2);
-      for (const [at, trace] of [[0, CROWN], [1, TEETH]] as const) expect(playersReceive().includes(trace)).toBe(!after.items[at].hidden);
+      for (const [at, trace] of [[GOAL, CROWN], [OTHER, TEETH]] as const) expect(playersReceive().includes(trace)).toBe(after.payload.objectives.some((objective) => objective.id === at));
       expect((await reconcile()).stored).toBe(0);
     }
   });
@@ -235,26 +255,49 @@ describe('two DM roles at once', () => {
 
 describe('the marks of items in shops and inventories', () => {
   const held = (item: string) => ({ ref: `campaign:${item}@3`, quantity: 1 });
+  const selling = (item: string, has: number, count: number) => ({ ref: held(item).ref, items: [{ ...held(item), quantity: has }], count });
   /** What a player's server answers: never a row for DM roles */
   const asPlayer = () => void (server.rows = server.rows.filter((item) => item.visibility !== 'gm'));
 
-  it('name the quest and ask, for an item players may know of', async () => {
-    await save([crown({ keep: true }), teeth({ keep: false })], null);
+  it('name the quest and ask, for a protected item players may know of', async () => {
+    await save([crown({ keep: true, objective: null }), teeth()], null);
     asPlayer();
-    const marks = await loadQuestMarks('c', keys, me);
-    expect(marksOf(marks, held(CROWN)).map(({ questId, title }) => [questId, title])).toEqual([[QUEST, 'The mill']]);
-    expect(warningOf(marks, held(CROWN))?.title).toBe('The mill');
-    expect(marksOf(marks, held(TEETH))).toHaveLength(1);
-    expect(warningOf(marks, held(TEETH))).toBeNull();
+    const protection = await loadQuestProtection('c', keys, me);
+    expect(protection.signs(held(CROWN))).toEqual([{ questId: QUEST, title: 'The mill', needed: true }]);
+    expect(protection.short(selling(CROWN, 1, 1))?.title).toBe('The mill');
+    expect(protection.short(selling(CROWN, 5, 4))).toBeNull();
+    expect(protection.signs(held(TEETH))).toEqual([]);
+    expect(protection.short(selling(TEETH, 1, 1))).toBeNull();
   });
 
   it('say nothing about an item that is hidden, to DMs as to players', async () => {
-    await save([crown({ hidden: true, keep: true })], null);
+    await save([crown({ keep: true })], null, HIDDEN);
     for (const reader of [() => undefined, asPlayer]) {
       reader();
-      const marks = await loadQuestMarks('c', keys, me);
-      expect(marksOf(marks, held(CROWN))).toEqual([]);
-      expect(warningOf(marks, held(CROWN))).toBeNull();
+      const protection = await loadQuestProtection('c', keys, me);
+      expect(protection.signs(held(CROWN))).toEqual([]);
+      expect(protection.short(selling(CROWN, 1, 1))).toBeNull();
     }
+  });
+
+  it('count the chest and other characters of the member only where they matter', async () => {
+    await save([crown({ keep: true, objective: null, need: 3 })], null);
+    const protection = await loadQuestProtection('c', keys, me);
+    holdings.answer = { holders: [{ holder: 'party:p', items: [held(CROWN), held(CROWN)] }, { holder: 'anna', items: [{ ...held(CROWN), quantity: 9 }] }], unread: [] };
+    expect(await protection.asks(selling(CROWN, 10, 5), 'anna')).toBeNull();
+    expect(holdings.asked).toBe(0);
+    expect(await protection.asks(selling(CROWN, 10, 9), 'anna')).toBeNull();
+    expect(await protection.asks(selling(CROWN, 10, 10), 'anna')).toMatchObject({ title: 'The mill' });
+    expect(holdings.asked).toBe(1);
+    // Somebody else's character: only what stays there counts
+    expect(await protection.asks(selling(CROWN, 10, 9), 'bram')).toMatchObject({ title: 'The mill' });
+  });
+
+  it('always ask without loading anything while the number is for DMs only', async () => {
+    await save([crown({ keep: true, objective: null, secretNeed: true })], null);
+    asPlayer();
+    const protection = await loadQuestProtection('c', keys, me);
+    expect(await protection.asks(selling(CROWN, 500, 1), 'anna')).toMatchObject({ need: null });
+    expect(holdings.asked).toBe(0);
   });
 });

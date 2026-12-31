@@ -22,6 +22,7 @@ import '../../../i18n/parts/items';
 import '../../../i18n/parts/vocabulary';
 import { CARD_KINDS, CARD_SORTS, DEFAULT_CARD_QUERY, filterCards, type CardFacts, type CardQuery } from '../../../lib/items/cards';
 import type { WornItem } from '../../../lib/play/equipment';
+import type { QuestSignMark } from '../../../lib/quests/questItems';
 import { formatMessage } from '../../../lib/ui/format';
 import { DRAG_TYPE } from '../../play/itemDrag';
 import '../../../styles/sheet.css';
@@ -46,8 +47,8 @@ export interface ItemCard extends CardFacts {
   level?: ReturnType<typeof conditionLevel>;
   /** Requires Attunement: whether the character is attuned to it (null: no Attunement needed or not tracked) */
   attuned?: boolean | null;
-  /** Title of the quest it belongs to; null where it belongs to none the reader knows */
-  quest: string | null;
+  /** The quest that protects it; null without one the reader knows */
+  quest: QuestSignMark | null;
   /** Matching search alias of the sheet search (SearchAlias) */
   alias?: React.ReactNode;
 }

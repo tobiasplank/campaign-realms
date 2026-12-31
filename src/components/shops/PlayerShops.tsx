@@ -13,17 +13,19 @@ import '../../i18n/parts/items';
 import '../../i18n/parts/shops';
 import type { Identity } from '../../lib/crypto/identity';
 import { playersUnread } from '../../lib/campaign/playersUnread';
+import type { QuestProtection } from '../../lib/quests/questMarks';
 import type { CharacterRecord } from '../../lib/characters/wire';
 import type { ContentSource } from '../../lib/rules/srd521/content';
 import type { OpenShop } from '../../lib/shops';
 import type { WorldGraph } from '../../lib/world';
 import { formatMessage } from '../../lib/ui/format';
 import ShopCart, { Trader, styles } from './ShopCart';
-import ShopGoods, { type QuestMarks } from './ShopGoods';
+import ShopGoods from './ShopGoods';
 import ShopHead from './ShopHead';
 import ShopList from './ShopList';
 import { merchantName, priceLabel, type ShopContext, type ShopRoom } from './context';
 import { useCustomer, type WaitingOrder } from './useCustomer';
+import { useProtection } from './useProtection';
 import '../../styles/campaign.css';
 import '../../styles/shops.css';
 
@@ -56,8 +58,8 @@ export interface ShopViewProps {
 }
 
 interface PlayerShopsProps extends ShopViewProps {
-  /** See ShopGoods */
-  loadMarks: (() => Promise<QuestMarks>) | null;
+  /** What quests need; null where the campaign has none */
+  loadProtection: (() => Promise<QuestProtection>) | null;
   userId: string;
   ownRecords: CharacterRecord[];
   sources: ContentSource[];
@@ -81,6 +83,7 @@ export default function PlayerShops(props: PlayerShopsProps) {
   const { shops, shop, room, graph, context, dictionary, lang, ownRecords } = props;
   const t = dictionary.shops;
   const customer = useCustomer({ shop, t, dictionary, userId: props.userId, campaignId: props.campaignId, identity: props.identity, context, ownRecords, sources: props.sources, hasDocuments: props.hasDocuments });
+  const protection = useProtection({ customer, load: props.loadProtection, shopId: shop?.id ?? '', nameOf: context.itemLabel, dictionary });
   const nameOf = (id: string) => context.characters.find((entry) => entry.id === id)?.name ?? t.unknown;
   const several = ownRecords.length > 1;
 
@@ -126,7 +129,7 @@ export default function PlayerShops(props: PlayerShopsProps) {
       <div className="space-y-6">
         <ShopHead title={t.cart} line={formatMessage(t.cartFor, { shop: payload.name, name: nameOf(customer.characterId) })} back={{ label: payload.name, onBack: () => props.onCart(false) }} />
         {customer.here && note(customer.here)}
-        <ShopCart shop={shop} customer={customer} context={context} dictionary={dictionary} lang={lang} merchant={merchant} onSent={() => props.onCart(false)} />
+        <ShopCart shop={shop} customer={customer} protection={protection} context={context} dictionary={dictionary} lang={lang} merchant={merchant} onSent={() => props.onCart(false)} />
       </div>
     );
   }
@@ -143,7 +146,7 @@ export default function PlayerShops(props: PlayerShopsProps) {
     </>
   );
   const search = hasWareSearch(shop) && <WareSearch ware={props.ware} onWare={props.onWare} dictionary={dictionary} className={isBeside ? 'w-64' : undefined} />;
-  const goods = <ShopGoods key={shop.id} shop={shop} customer={customer} context={context} dictionary={dictionary} lang={lang} query={props.ware} merchant={merchant} search={isBeside ? undefined : search} onRead={props.onRead} loadMarks={props.loadMarks} reading={props.reading} />;
+  const goods = <ShopGoods key={shop.id} shop={shop} customer={customer} context={context} dictionary={dictionary} lang={lang} query={props.ware} merchant={merchant} search={isBeside ? undefined : search} onRead={props.onRead} protection={protection} reading={props.reading} />;
   return (
     <div className="space-y-6">
       <ShopHead title={props.title} line={props.line} back={room === 'three' ? undefined : { label: t.title, onBack: () => props.onOpen(null) }}>
@@ -163,7 +166,7 @@ export default function PlayerShops(props: PlayerShopsProps) {
                 <h2 className="realm-section-title !mb-0">{t.cart}</h2>
                 <Trader customer={customer} context={context} dictionary={dictionary} lang={lang} />
                 {customer.here && note(customer.here)}
-                <ShopCart shop={shop} customer={customer} context={context} dictionary={dictionary} lang={lang} merchant={merchant} />
+                <ShopCart shop={shop} customer={customer} protection={protection} context={context} dictionary={dictionary} lang={lang} merchant={merchant} />
               </>
             )}
           </aside>

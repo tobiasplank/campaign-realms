@@ -3,9 +3,8 @@
  * takes, repairs and papers, a tab each. Everything goes into the cart beside
  * it (ShopCart.tsx).
  */
-import { Fragment, useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useState } from 'react';
 import Button from '../base/Button';
-import { useConfirmation } from '../base/ConfirmBar';
 import ChoiceRows from '../base/ChoiceRows';
 import { later } from '../base/Later';
 import PictureRow from '../base/PictureRow';
@@ -20,19 +19,15 @@ import { defaultStage } from '../../lib/items/conditions';
 import type { OpenShop } from '../../lib/shops';
 import { buyPrice, paperPrice, repairDcFor, repairPrice, repairTargets, sellPrice } from '../../lib/shops/order';
 import { shopServices } from '../../lib/shops/shop';
-import { contentKey } from '../../lib/srd/content';
 import { formatMessage } from '../../lib/ui/format';
 import ItemPicture from './ItemPicture';
 import { matches, priceLabel, stageLabel, type ShopContext } from './context';
+import type { Protection } from './useProtection';
 import { heldKey, type CustomerState } from './useCustomer';
 import '../../styles/shops.css';
 
 // Few shops sell papers
 const ShopShelf = later(() => import('./ShopShelf'), { spinner: true });
-
-export type QuestMarks = Awaited<ReturnType<typeof import('../../lib/quests/questMarks').loadQuestMarks>>;
-
-const NO_MARKS: QuestMarks = new Map();
 
 interface ShopGoodsProps {
   shop: OpenShop;
@@ -47,15 +42,15 @@ interface ShopGoodsProps {
   /** Between the tabs and the goods, where the head has no room for it */
   search?: React.ReactNode;
   onRead: (paperId: string) => void;
-  /** Which items belong to a quest, by item; null where the campaign has no quests */
-  loadMarks: (() => Promise<QuestMarks>) | null;
+  /** Sells, and asks where a quest needs the item */
+  protection: Protection;
   /** The paper that is being fetched to read */
   reading: string | null;
 }
 
 type GoodsTab = 'buy' | 'sell' | 'repair' | 'papers';
 
-export default function ShopGoods({ shop, customer, context, dictionary, lang, query, merchant, search, onRead, loadMarks, reading }: ShopGoodsProps) {
+export default function ShopGoods({ shop, customer, context, dictionary, lang, query, merchant, search, onRead, protection, reading }: ShopGoodsProps) {
   const t = dictionary.shops;
   const { payload } = shop;
   const { trading, cart, who, handedOver } = customer;
@@ -74,24 +69,8 @@ export default function ShopGoods({ shop, customer, context, dictionary, lang, q
     ...(customer.papers.length > 0 ? [{ id: 'papers' as const, label: t.tabs.papers }] : []),
   ];
   const tab = tabs.some((entry) => entry.id === chosenTab) ? chosenTab : 'buy';
-  // What belongs to a quest is asked about once before its first piece goes into the cart
-  const [marks, setMarks] = useState<QuestMarks | null>(loadMarks ? null : NO_MARKS);
-  const agreed = useRef(new Set<string>());
-  const confirmation = useConfirmation(dictionary.shops.form.cancel);
-  useEffect(() => {
-    if (tab !== 'sell' || !loadMarks) return;
-    let active = true;
-    loadMarks().then(
-      (loaded) => active && setMarks(loaded),
-      (err: unknown) => {
-        console.error('[shops] Loading the items of quests failed:', err);
-        if (active) setMarks(NO_MARKS);
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [tab, loadMarks]);
+  const { reload } = protection;
+  useEffect(() => (tab === 'sell' ? reload() : undefined), [tab, reload]);
   const fallback = defaultStage(context.stages);
   const stageText = (id: string | undefined) => stageLabel(context, dictionary, id) ?? stageLabel(context, dictionary, fallback?.id) ?? '';
   const inCart = (count: number) => (count > 0 ? formatMessage(t.inCart, { count }) : null);
@@ -160,7 +139,7 @@ export default function ShopGoods({ shop, customer, context, dictionary, lang, q
     return (
       <div className="space-y-3">
         {payload.services && <p className="text-sm text-fg-secondary">{formatMessage(t.buys, { merchant, list: new Intl.ListFormat(lang, { type: 'conjunction' }).format(buys.map((category) => t.services[category])) })}</p>}
-        {!customer.holdings || !marks ? null : sellable.length === 0 ? (
+        {!customer.holdings || !protection.ready ? null : sellable.length === 0 ? (
           <p className="text-sm text-fg-secondary">{t.sellEmpty}</p>
         ) : shown.length === 0 ? (
           <p className="text-sm text-fg-secondary">{t.noGoods}</p>
@@ -170,24 +149,9 @@ export default function ShopGoods({ shop, customer, context, dictionary, lang, q
               const key = heldKey(item.ref, item.condition);
               const count = cart.sell[key]?.quantity ?? 0;
               const name = nameOf(item.ref);
-              const belongs = marks.get(contentKey(item.ref)) ?? [];
-              const warning = belongs.find(({ keep }) => keep);
-              const sell = () => customer.sell({ ref: item.ref, ...(item.condition ? { condition: item.condition } : {}), quantity: count + 1 });
-              const asked = `${customer.characterId} ${key}`;
-              const offer = () => {
-                if (!warning || count > 0 || agreed.current.has(asked)) return sell();
-                confirmation.ask({
-                  key: asked,
-                  tone: 'warning',
-                  text: formatMessage(dictionary.questMarks.sellAsk, { item: name, quest: warning.title }),
-                  label: dictionary.questMarks.sellAnyway,
-                  run: async () => {
-                    agreed.current.add(asked);
-                    sell();
-                  },
-                });
-              };
-              const question = confirmation.bar(asked);
+              const line = { ref: item.ref, ...(item.condition ? { condition: item.condition } : {}), quantity: count + 1 };
+              const [quest] = protection.signs(item);
+              const question = protection.question(line, 'goods');
               return (
                 <Fragment key={key}>
                   <PictureRow
@@ -196,12 +160,12 @@ export default function ShopGoods({ shop, customer, context, dictionary, lang, q
                     detail={
                       <>
                         {facts(owned(stageLabel(context, dictionary, item.condition), item.quantity), inCart(count))}
-                        {belongs.length > 0 && <span className="block">{formatMessage(dictionary.questMarks.belongs, { quest: belongs[0].title })}</span>}
+                        {quest && <span className="block">{formatMessage(quest.needed ? dictionary.questMarks.needed : dictionary.questMarks.belongs, { quest: quest.title })}</span>}
                       </>
                     }
                     end={end(
                       item.unit === 0 ? t.nothing : price(item.unit),
-                      add(name, handedOver(item.ref, item.condition) >= item.quantity, offer),
+                      add(name, protection.checking(line) || handedOver(item.ref, item.condition) >= item.quantity, () => protection.sell(line, 'goods')),
                     )}
                   />
                   {question && <li>{question}</li>}

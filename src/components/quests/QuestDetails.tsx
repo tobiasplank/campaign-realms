@@ -22,7 +22,7 @@ import DeadlineOffer from './DeadlineOffer';
 import QuestAcceptance from './QuestAcceptance';
 import { CharacterFace, cycle, useQuestFacts, type DetailsProps } from './questFacts';
 import { ownCount } from './questHolders';
-import { itemLine } from './questItemLine';
+import { goalIds, itemLine } from './questItemLine';
 import { useQuestHoldings } from './useQuestHoldings';
 import { STATUS_ICONS } from './statusIcons';
 import { useQuestImage } from './QuestPaper';
@@ -83,7 +83,7 @@ export default function QuestDetails(props: DetailsProps) {
   const { nameOfParty, nameOfCharacter, hidden, left, stageLabel, involvedName, audience, unnamed, released, kind, due, paid, veilScope, origin, rewardLines } = useQuestFacts(props);
 
   const e = t.ending;
-  const hiddenGoals = new Set(hidden.map(({ id }) => id));
+  const goals = goalIds([...payload.objectives.map(({ id }) => ({ id, hidden: false })), ...hidden.map(({ id }) => ({ id, hidden: true }))]);
   const picture = payload.image ? <Picture image={payload.image} /> : null;
   // Every answer changes the quest, so the open question goes with the stored state it asked about
   useEffect(() => setAsk(null), [payload.status, payload.endNote]);
@@ -347,7 +347,7 @@ export default function QuestDetails(props: DetailsProps) {
                       <span>{context.itemLabel(entry.ref)}</span>
                       <span className="shrink-0">{amount}</span>
                     </span>
-                    <span className="block text-2xs text-fg-muted">{isDm ? itemLine(entry, { hidden: hiddenGoals }, quest.stored.items, context, t.items) : count ? ownCount(count.held, t.items) : t.items.uses[entry.use]}</span>
+                    <span className="block text-2xs text-fg-muted">{isDm ? itemLine(entry, goals, quest.stored.items, context, t.items) : count ? ownCount(count.held, t.items) : t.items.uses[entry.use]}</span>
                   </li>
                 );
               })}

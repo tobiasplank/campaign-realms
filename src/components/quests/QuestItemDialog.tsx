@@ -1,7 +1,6 @@
 /**
  * One item of a quest (plan 20261221_plan_next_stage/07, phase 3b): what it is
- * for, how many, what players see of it, and whether the app asks before it is
- * sold. Opened from the editor and from the page of the quest.
+ * for, how many, what players see of it, and whether it is protected. Opened from the editor and from the page of the quest.
  */
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -18,12 +17,12 @@ import type { QuestContext } from './QuestsApp';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/quests';
-import { QUEST_ITEM_LIMITS, QUEST_ITEM_USES, hiddenBecause, newQuestItem, type QuestItem, type QuestItemEntry } from '../../lib/quests/questItems';
+import { QUEST_ITEM_LIMITS, QUEST_ITEM_USES, hiddenBecause, type QuestItem, type QuestItemEntry } from '../../lib/quests/questItems';
 import { parseContentRef } from '../../lib/srd/content';
+import { goalIds } from './questItemLine';
 import '../../styles/campaign.css';
 
-const SHOWS = ['all', 'item', 'none'] as const;
-type Shows = (typeof SHOWS)[number];
+const SHOWS = ['all', 'item'] as const;
 
 export interface GoalOption {
   id: string;
@@ -52,10 +51,9 @@ export default function QuestItemDialog({ entry, isNew, context, dictionary, opt
   const f = t.form;
   const [draft, setDraft] = useState(entry);
   const update = (change: Partial<QuestItemEntry>) => setDraft((current) => ({ ...current, ...change }));
-  const shows: Shows = draft.hidden ? 'none' : draft.secretNeed ? 'item' : 'all';
   const items = useMemo(() => (!entry.ref || options.some(({ value }) => value === entry.ref) ? options : [...options, { value: entry.ref, label: context.itemLabel(entry.ref) }]), [options, entry.ref, context]);
-  const closed = draft.ref ? hiddenBecause(draft, { hidden: new Set(goals.filter(({ hidden }) => hidden).map(({ id }) => id)) }, stored, context.itemVisibility) : null;
-  const pick = (ref: string) => update(ref && ref !== draft.ref ? { ref, keep: newQuestItem(draft.id, ref).keep } : { ref });
+  const closed = draft.ref ? hiddenBecause(draft, goalIds(goals), stored, context.itemVisibility) : null;
+  const lost = draft.objective !== null && !goals.some(({ id }) => id === draft.objective);
   const ordinary = parseContentRef(draft.ref)?.source === 'srd';
   return createPortal(
     <Dialog
@@ -88,7 +86,7 @@ export default function QuestItemDialog({ entry, isNew, context, dictionary, opt
           placeholder={dictionary.quests.form.pickItem}
           options={items}
           value={draft.ref ? [draft.ref] : []}
-          onChange={(refs) => pick(refs[0] ?? '')}
+          onChange={(refs) => update({ ref: refs[0] ?? '' })}
           clearLabel={dictionary.ui.clearSearch}
           noMatches={dictionary.ui.noMatches}
           hint={ordinary ? f.ordinary : undefined}
@@ -99,23 +97,25 @@ export default function QuestItemDialog({ entry, isNew, context, dictionary, opt
           </p>
           <SegmentedControl className="realm-segmented--fill" label={f.use} value={draft.use} onChange={(use) => update({ use })} options={QUEST_ITEM_USES.map((value) => ({ value, label: t.uses[value] }))} />
         </div>
-        <div className="space-y-2">
-          <p className="realm-field-label" aria-hidden="true">
-            {f.need}
-          </p>
-          <NumberStepper typeable value={draft.need ?? 1} min={1} max={QUEST_ITEM_LIMITS.need} onChange={(need) => update({ need })} label={f.need} decreaseLabel={f.fewer} increaseLabel={f.more} />
+        <div className="grid gap-6 sm:grid-cols-[auto_minmax(0,1fr)]">
+          <div className="space-y-2">
+            <p className="realm-field-label" aria-hidden="true">
+              {f.need}
+            </p>
+            <NumberStepper typeable value={draft.need ?? 1} min={1} max={QUEST_ITEM_LIMITS.need} onChange={(need) => update({ need })} label={f.need} decreaseLabel={f.fewer} increaseLabel={f.more} />
+          </div>
+          {(goals.length > 0 || lost) && (
+            <SelectField label={f.objective} value={draft.objective ?? ''} onChange={(id) => update({ objective: id || null })} options={[{ value: '', label: f.noObjective }, ...(lost && draft.objective ? [{ value: draft.objective, label: f.goneObjective }] : []), ...goals.map(({ id, text }) => ({ value: id, label: text }))]} />
+          )}
         </div>
-        {goals.length > 0 && (
-          <SelectField label={f.objective} value={draft.objective ?? ''} onChange={(id) => update({ objective: id || null })} options={[{ value: '', label: f.noObjective }, ...goals.map(({ id, text }) => ({ value: id, label: text }))]} />
-        )}
         <ChoiceRows
           label={f.shown}
-          value={shows}
-          onChange={(value) => update({ hidden: value === 'none', secretNeed: value === 'item' || (value === 'none' && draft.secretNeed) })}
+          value={draft.secretNeed ? 'item' : 'all'}
+          onChange={(value) => update({ secretNeed: value === 'item' })}
           options={SHOWS.map((value) => ({ value, label: f.shows[value], detail: f.showHints[value] }))}
         />
-        {(closed === 'objective' || closed === 'item') && <p className="text-fg-secondary">{closed === 'objective' ? f.untilObjective : f.untilKnown}</p>}
-        {draft.hidden ? <p className="text-fg-secondary">{f.noWarning}</p> : <Toggle label={f.warn} description={f.warnHint} checked={draft.keep} onChange={(keep) => update({ keep })} />}
+        {closed && <p className="text-fg-secondary">{{ objective: f.untilObjective, gone: f.untilChosen, item: f.untilKnown }[closed]}</p>}
+        <Toggle label={f.protect} description={draft.secretNeed ? f.protectAlways : f.protectHint} checked={draft.keep} onChange={(keep) => update({ keep })} />
       </div>
     </Dialog>,
     document.body,
