@@ -261,6 +261,7 @@ export const texts: typeof english = {
     damaged: "Diese Version ist beschädigt oder ihre Signatur lässt sich nicht prüfen.",
     noChanges: "Gleicher Inhalt wie die aktuelle Version.",
     emptyValue: "(leer)",
+    onlyFormatting: "Nur die Formatierung ist anders.",
     restoreHint: "Speichert diesen Inhalt als neue Version. Der Verlauf bleibt unverändert.",
     restored: "Version {revision} wurde als Version {current} wiederhergestellt.",
     restoreFailed: "Die Version konnte nicht wiederhergestellt werden.",

@@ -1,0 +1,4 @@
+{
+  "parts": { "content": "patch" },
+  "summary": "Say when two versions of an entry differ only in their formatting"
+}

@@ -271,7 +271,7 @@ export default function CatalogDetail({ group, name, facts, beside, dictionary, 
                             </div>
                             {row.texts.map((text, position) => (
                               <div key={compared[position].key} role="cell" className="whitespace-pre-line text-sm text-fg">
-                                <ChangedText text={text} against={row.texts[position === 0 ? 1 : 0]} empty={dictionary.contentHistory.emptyValue} />
+                                <ChangedText text={text} against={row.texts[position === 0 ? 1 : 0]} empty={dictionary.contentHistory.emptyValue} alike={position === 0 ? undefined : dictionary.contentHistory.onlyFormatting} />
                               </div>
                             ))}
                           </div>

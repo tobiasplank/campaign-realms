@@ -1,6 +1,6 @@
 /** Texts of two versions side by side (redesign, stage 10) */
 import { describe, expect, it } from 'vitest';
-import { changedPart, withoutMarks } from '../shownText';
+import { changedPart, onlyFormattingDiffers, withoutMarks } from '../shownText';
 
 describe('withoutMarks', () => {
   it('drops the marks and keeps the words', () => {
@@ -34,5 +34,18 @@ describe('changedPart', () => {
       const { before, changed, after } = changedPart(text, against);
       expect(before + changed + after).toBe(text);
     }
+  });
+});
+
+describe('onlyFormattingDiffers', () => {
+  it('finds texts that read alike but are written differently', () => {
+    expect(onlyFormattingDiffers('It **burns** brightly.', 'It burns brightly.')).toBe(true);
+    expect(onlyFormattingDiffers('## Effects\nIt burns.', 'Effects\n\nIt burns.')).toBe(true);
+  });
+
+  it('stays quiet when nothing or a word differs', () => {
+    expect(onlyFormattingDiffers('It **burns**.', 'It **burns**.')).toBe(false);
+    expect(onlyFormattingDiffers('It **burns**.', 'It glows.')).toBe(false);
+    expect(onlyFormattingDiffers('', '')).toBe(false);
   });
 });
