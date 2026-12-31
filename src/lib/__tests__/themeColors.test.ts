@@ -21,10 +21,14 @@ function* colors(count: number): Generator<string> {
 const mix = (over: string, under: string, share: number): string =>
   `#${[1, 3, 5].map((i) => Math.round(parseInt(over.slice(i, i + 2), 16) * share + parseInt(under.slice(i, i + 2), 16) * (1 - share)).toString(16).padStart(2, '0')).join('')}`;
 
-function expectReadable(name: string, color: ThemeColors, mode: ThemeMode) {
-  // Every ground text stands on: page, wells, panels, surfaces (also under the pointer), fields and the hints upon them
+/** Every ground text stands on: page, wells, panels, surfaces (also under the pointer) and fields */
+function surfacesOf(color: ThemeColors, mode: ThemeMode): string[] {
   const tint = mode === 'dark' ? '#fff8e8' : '#302412';
-  const surfaces = [color.ground, color.well, mode === 'dark' ? mix(tint, color.ground, 0.05) : mix('#fffaf0', color.ground, 0.45), ...[0.085, 0.11, 0.13].map((share) => mix(tint, color.ground, share))];
+  return [color.ground, color.well, mode === 'dark' ? mix(tint, color.ground, 0.05) : mix('#fffaf0', color.ground, 0.45), ...[0.085, 0.11, 0.13].map((share) => mix(tint, color.ground, share))];
+}
+
+function expectReadable(name: string, color: ThemeColors, mode: ThemeMode) {
+  const surfaces = surfacesOf(color, mode);
   const statuses = ['danger', 'warning', 'success', 'info'] as const;
   const hints = statuses.flatMap((status) => surfaces.map((surface) => mix(color[status], surface, HINT_SHARE)));
   for (const text of ['ink', 'ink-soft', 'ink-dim', 'action', 'action-hover', 'lamp'] as const) for (const under of [...surfaces, ...hints]) expect(contrast(color[text], under), `${name} ${text} on ${under}`).toBeGreaterThanOrEqual(4.5);
@@ -37,6 +41,17 @@ function expectReadable(name: string, color: ThemeColors, mode: ThemeMode) {
 }
 
 describe('themeColors', () => {
+  it('keeps what comes and what goes readable and apart in every theme', () => {
+    const css = readFileSync('src/styles/global.css', 'utf8');
+    const values = (name: string) => [...css.matchAll(new RegExp(`--realm-${name}: (#[0-9a-f]{6});`, 'g'))].map((match) => match[1]);
+    const [more, less] = [values('more'), values('less')];
+    expect([more.length, less.length]).toEqual([2, 2]);
+    MODES.forEach((mode, at) => {
+      for (const [id, seed] of Object.entries(THEME_SEEDS)) for (const under of surfacesOf(seedColors(seed, mode), mode)) for (const text of [more[at], less[at]]) expect(contrast(text, under), `${id} ${mode} ${text} on ${under}`).toBeGreaterThanOrEqual(4.5);
+      expect(distance(more[at], less[at]), mode).toBeGreaterThan(0.2);
+    });
+  });
+
   it('keeps the built-in themes readable', () => {
     for (const [id, seed] of Object.entries(THEME_SEEDS)) for (const mode of MODES) expectReadable(`${id} ${mode}`, seedColors(seed, mode), mode);
   });
