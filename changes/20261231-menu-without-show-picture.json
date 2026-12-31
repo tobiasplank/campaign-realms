@@ -1,0 +1,4 @@
+{
+  "parts": { "dashboard": "patch", "presentation": "patch", "design-system": "patch" },
+  "summary": "The menu no longer offers to show a picture, because the presentation has the same button"
+}

@@ -11,7 +11,8 @@ import { contentError, contentRequest, contentWriteError } from '../../../../lib
 import { QUEST_ENDINGS } from '../../../../lib/quests/quest';
 import { UUID, objectWith } from '../../../../lib/validate';
 
-const STATUSES = ['offered', 'accepted', ...QUEST_ENDINGS] as const;
+// `void` and `expired` still come from pages opened before they were taken out
+const STATUSES = ['offered', 'accepted', ...QUEST_ENDINGS, 'void', 'expired'] as const;
 
 export const POST: APIRoute = async (context) => {
   const request = await contentRequest(context);

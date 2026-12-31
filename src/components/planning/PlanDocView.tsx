@@ -94,7 +94,7 @@ function renderBlock(node: PlanNode, index: number, props: PlanDocViewProps): Re
       if (!id || !text) return <Tag key={index}>{inline()}</Tag>;
       const isDone = props.done.includes(id);
       return (
-        <div key={index} id={sectionAnchor(props.entryId, id)} className="realm-plan-section scroll-mt-24">
+        <div key={index} id={sectionAnchor(props.entryId, id)} className="realm-plan-section">
           <Tag className={isDone ? 'text-fg-muted line-through' : undefined}>{inline()}</Tag>
           {props.onToggle && <Checkbox checked={isDone} onChange={(checked) => props.onToggle!(id, checked)} label={`${props.labels.done}: ${text}`} hideLabel />}
         </div>

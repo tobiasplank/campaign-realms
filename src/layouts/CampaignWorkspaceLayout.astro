@@ -135,7 +135,7 @@ if (campaign.id) {
 }
 // The menu: what this member may open, without the modules that are off
 const categories = publicId ? menuCategories({ publicId, modules, isDm, canManage: settingsHref !== undefined, ledParties, characters: ownCharacters.map((own) => own.publicId) }) : [];
-const menu = { categories, isDm, current, counts: { characters: playersAttention }, showsPictures: isDm && modules.presentation, canInvite };
+const menu = { categories, isDm, current, counts: { characters: playersAttention }, canInvite };
 ---
 
 <BaseDocument

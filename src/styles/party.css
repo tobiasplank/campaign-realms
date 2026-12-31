@@ -52,7 +52,6 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.25rem 0.875rem;
-  scroll-margin-top: 6rem;
 }
 
 .realm-party__emblem {

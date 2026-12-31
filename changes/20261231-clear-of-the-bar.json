@@ -1,0 +1,20 @@
+{
+  "parts": {
+    "design-system": "patch",
+    "dashboard": "patch",
+    "journal": "patch",
+    "codex": "patch",
+    "quests": "patch",
+    "planning": "patch",
+    "documents": "patch",
+    "presentation": "patch",
+    "shops": "patch",
+    "encounters": "patch",
+    "players": "patch",
+    "world": "patch",
+    "content": "patch",
+    "character-sheet": "patch",
+    "character-wizard": "patch"
+  },
+  "summary": "Keep buttons and text clear of the browser's bar, the phone's menu, the header and other bars, and keep loading areas of the overview from covering each other"
+}

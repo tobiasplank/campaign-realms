@@ -105,6 +105,7 @@
   },
   {
     "name": "expired, with a sentence on what happened",
+    "reads": {"status": "failed", "endNote": "The village had to help itself."},
     "value": {
       "v": 1,
       "title": "The silent mill",
@@ -124,6 +125,7 @@
   },
   {
     "name": "no longer valid",
+    "reads": {"status": "abandoned"},
     "value": {
       "v": 1,
       "title": "The silent mill",

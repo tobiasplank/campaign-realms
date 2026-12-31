@@ -1,0 +1,15 @@
+{
+  "parts": {
+    "quests": "minor",
+    "assistant": "patch",
+    "design-system": "minor",
+    "documents": "patch",
+    "codex": "patch",
+    "journal": "patch",
+    "shops": "patch",
+    "dashboard": "none",
+    "character-sheet": "none"
+  },
+  "summary": "Stamp ended quests over their paper, keep sealed quests a surprise on the board, end quests in three ways, and save long forms from the top",
+  "reason": "The styles of the form head stand in the file of the campaign pages, and the sheet takes the check for a stuck bar from its new place"
+}

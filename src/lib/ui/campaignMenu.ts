@@ -4,7 +4,7 @@
  * what both show of the page (current area, waiting items). The markup comes
  * from the server and works as plain links without this script.
  */
-import { MENU_COUNT_EVENT, SHOW_PICTURE_EVENT } from './campaignEvents';
+import { MENU_COUNT_EVENT } from './campaignEvents';
 import { isObject } from '../validate';
 import { WIDE_WORKSPACE } from './media';
 import { openModal } from './modal';
@@ -47,9 +47,6 @@ function followPage(): void {
       if (short) short.textContent = sum > 99 ? '99+' : String(sum);
       item.hidden = sum === 0;
     }
-  });
-  document.addEventListener('click', (event) => {
-    if (event.target instanceof Element && event.target.closest('[data-show-picture]')) window.dispatchEvent(new CustomEvent(SHOW_PICTURE_EVENT));
   });
 }
 
@@ -194,7 +191,7 @@ export function startPhoneMenu(): void {
   sheet.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
     // Beside the sheet, or something that opens a dialog of its own
-    if (event.target === sheet || event.target.closest('[data-show-picture], [data-open-campaign-invites], [data-open-feedback], [data-open-whats-new]')) sheet.close();
+    if (event.target === sheet || event.target.closest('[data-open-campaign-invites], [data-open-feedback], [data-open-whats-new]')) sheet.close();
   });
   window.matchMedia(WIDE_WORKSPACE).addEventListener('change', () => sheet.close());
   window.addEventListener('pageshow', (event) => {

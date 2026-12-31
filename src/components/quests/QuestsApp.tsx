@@ -670,7 +670,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         place: boardPlaceLabel(graph, board, shops ?? [], dictionary.world.unknown),
         show,
         here: worldId !== null && here.has(worldId),
-        papers: [...quests.map(entry), ...veils.map((veil) => ({ id: veil.id, content: veiledPaperContent(veil, t), label: t.veiledQuest, onOpen: () => select(veil.questId) }))],
+        papers: [...quests.map(entry), ...veils.map((veil) => ({ id: veil.id, content: veiledPaperContent(veil.payload.paper, t), label: t.veiledQuest, onOpen: () => select(veil.questId) }))],
         categories: Object.fromEntries(quests.map((quest) => [quest.id, categoryOf(quest)])),
       };
     };
@@ -682,7 +682,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
       .map(makeBoard)
       .sort((x, y) => Number(y.here) - Number(x.here) || Number(x.show === 'hidden') - Number(y.show === 'hidden'));
     const offered = boards.reduce((sum, board) => sum + board.papers.length, 0);
-    const looseVeils = veilBoard === null ? book.veiled.map((veil) => ({ id: veil.id, content: veiledPaperContent(veil, t), label: t.veiledQuest, onOpen: () => select(veil.questId) })) : [];
+    const looseVeils = veilBoard === null ? book.veiled.map((veil) => ({ id: veil.id, content: veiledPaperContent(veil.payload.paper, t), label: t.veiledQuest, onOpen: () => select(veil.questId) })) : [];
     return {
       bag: [...bag.map(entry), ...looseVeils],
       boards,
@@ -878,7 +878,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
               calendar={calendar.payload}
               dictionary={dictionary}
               busy={busy}
-              onExpire={(note) => void end(quest, 'expired', note)}
+              onFail={(note) => void end(quest, 'failed', note)}
               onExtend={(deadline) => void extend(quest, deadline)}
               onIgnore={() => void ignoreDeadline(quest)}
             />

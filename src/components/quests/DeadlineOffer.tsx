@@ -1,7 +1,7 @@
 /**
  * A passed deadline (plan 20261221_plan_next_stage/02, 6.3): DM roles are
  * asked what it means, on the opened quest and above the quest pages. The
- * quest never expires by itself: let it expire (with one sentence), give it
+ * quest never ends by itself: mark it as failed (with one sentence), give it
  * more time, or ignore this deadline.
  */
 import { useState } from 'react';
@@ -14,6 +14,7 @@ import Icon from '../base/Icon';
 import { usePaper } from '../paper/context';
 import PaperButton, { PaperAsk } from '../paper/PaperButton';
 import { absoluteDay, addDays, clampDate, type CalendarPayload, type GameDate } from '../../lib/calendar';
+import { STATUS_ICONS } from './statusIcons';
 import { QUEST_LIMITS } from '../../lib/quests/quest';
 import { formatMessage } from '../../lib/ui/format';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -43,23 +44,23 @@ interface DeadlineOfferProps {
   calendar: CalendarPayload;
   dictionary: TranslationDictionary;
   busy: boolean;
-  onExpire: (note: string) => void;
+  onFail: (note: string) => void;
   onExtend: (deadline: GameDate) => void;
   onIgnore: () => void;
   /** The quest's title, where several stand in a row: what the question means then stands once below them */
   title?: string;
 }
 
-export default function DeadlineOffer({ text, calendar, dictionary, busy, onExpire, onExtend, onIgnore, title }: DeadlineOfferProps) {
+export default function DeadlineOffer({ text, calendar, dictionary, busy, onFail, onExtend, onIgnore, title }: DeadlineOfferProps) {
   const t = dictionary.quests;
   const d = t.deadlinePassed;
   // On the opened quest it takes the paper's own buttons
   const onPaper = usePaper() !== null;
-  const [ask, setAsk] = useState<'expire' | 'extend' | null>(null);
+  const [ask, setAsk] = useState<'fail' | 'extend' | null>(null);
   const [note, setNote] = useState('');
   const [date, setDate] = useState<GameDate>(() => addDays(calendar, calendar.current, 7));
   const chosen = clampDate(calendar, date);
-  const expireFields = <TextField label={t.ending.note} value={note} onChange={setNote} maxLength={QUEST_LIMITS.endNote} hint={t.ending.noteHint} />;
+  const failFields = <TextField label={t.ending.note} value={note} onChange={setNote} maxLength={QUEST_LIMITS.endNote} hint={t.ending.noteHint} />;
   const extendFields = <GameDateFields calendar={calendar} value={date} onChange={setDate} dictionary={dictionary} />;
   const tooEarly = absoluteDay(calendar, chosen) < absoluteDay(calendar, calendar.current);
   if (!onPaper && !ask) {
@@ -78,7 +79,7 @@ export default function DeadlineOffer({ text, calendar, dictionary, busy, onExpi
             label={formatMessage(d.more, { question: text })}
             disabled={busy}
             items={[
-              { id: 'expire', label: t.ending.actions.expired, icon: 'hourglass', onSelect: () => setAsk('expire') },
+              { id: 'fail', label: t.ending.actions.failed, icon: STATUS_ICONS.failed, onSelect: () => setAsk('fail') },
               { id: 'ignore', label: d.ignore, icon: 'close', onSelect: onIgnore },
             ]}
           />
@@ -92,12 +93,12 @@ export default function DeadlineOffer({ text, calendar, dictionary, busy, onExpi
       <div className="realm-surface max-w-3xl space-y-3 p-4" role="group" aria-label={text}>
         <p className="flex items-start gap-2 font-semibold text-fg">
           <Icon name="hourglass" className="mt-0.5" />
-          <span>{ask === 'expire' ? t.ending.questions.expired : d.newDeadline}</span>
+          <span>{ask === 'fail' ? t.ending.questions.failed : d.newDeadline}</span>
         </p>
-        {ask === 'expire' ? expireFields : extendFields}
+        {ask === 'fail' ? failFields : extendFields}
         <div className="flex flex-wrap gap-x-6 gap-y-1">
-          <Button type="button" variant="ghost" busy={busy} disabled={ask === 'extend' && tooEarly} onClick={() => (ask === 'expire' ? onExpire(note) : onExtend(chosen))}>
-            {ask === 'expire' ? t.ending.actions.expired : d.save}
+          <Button type="button" variant="ghost" busy={busy} disabled={ask === 'extend' && tooEarly} onClick={() => (ask === 'fail' ? onFail(note) : onExtend(chosen))}>
+            {ask === 'fail' ? t.ending.actions.failed : d.save}
           </Button>
           <Button type="button" variant="ghost" onClick={() => setAsk(null)} disabled={busy}>
             {t.form.cancel}
@@ -106,10 +107,10 @@ export default function DeadlineOffer({ text, calendar, dictionary, busy, onExpi
       </div>
     );
   }
-  if (ask === 'expire') {
+  if (ask === 'fail') {
     return (
-      <PaperAsk question={t.ending.questions.expired} confirm={t.ending.actions.expired} cancel={t.form.cancel} icon="hourglass" busy={busy} onConfirm={() => onExpire(note)} onCancel={() => setAsk(null)}>
-        {expireFields}
+      <PaperAsk question={t.ending.questions.failed} confirm={t.ending.actions.failed} cancel={t.form.cancel} icon={STATUS_ICONS.failed} busy={busy} onConfirm={() => onFail(note)} onCancel={() => setAsk(null)}>
+        {failFields}
       </PaperAsk>
     );
   }
@@ -137,8 +138,8 @@ export default function DeadlineOffer({ text, calendar, dictionary, busy, onExpi
       </p>
       <p className="text-xs text-fg-secondary">{d.hint}</p>
       <div className="realm-paper__row">
-        <PaperButton look="main" icon="hourglass" onClick={() => setAsk('expire')} disabled={busy}>
-          {t.ending.actions.expired}
+        <PaperButton look="main" icon={STATUS_ICONS.failed} onClick={() => setAsk('fail')} disabled={busy}>
+          {t.ending.actions.failed}
         </PaperButton>
         <PaperButton icon="calendar" onClick={() => setAsk('extend')} disabled={busy}>
           {d.extend}

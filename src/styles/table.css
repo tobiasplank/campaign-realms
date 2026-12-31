@@ -176,7 +176,7 @@ button.realm-table-thumb[aria-pressed='true']::after {
   position: sticky;
   z-index: 30;
   /* From the end of what scrolls, which is above the phone's bar */
-  --realm-bar-rest: 0.5rem;
+  --realm-bar-rest: calc(0.5rem + var(--realm-live-inset, 0px));
   bottom: var(--realm-bar-rest);
   display: flex;
   flex-wrap: wrap;
@@ -316,7 +316,7 @@ button.realm-table-thumb[aria-pressed='true']::after {
 @media (max-width: 39.99rem) {
   /* The way on stays in reach below queue and pictures, on dense ground down to the phone's bar */
   .realm-table-next {
-    --realm-bar-rest: 0.5rem;
+    --realm-bar-rest: calc(0.5rem + var(--realm-live-inset, 0px));
     position: fixed;
     z-index: 20;
     right: 0;

@@ -9,6 +9,4 @@ export const STATUS_ICONS: Record<QuestStatus, IconName> = {
   completed: 'check',
   failed: 'ban',
   abandoned: 'close',
-  void: 'link-off',
-  expired: 'hourglass',
 };

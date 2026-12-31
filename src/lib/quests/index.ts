@@ -30,12 +30,12 @@ import { loadFragments, saveFragments, deleteFragments, type FragmentDraft, type
 import {
   DEFAULT_QUEST_SETTINGS,
   isReleased,
-  keepsVeil,
+  questVeil,
+  showsVeil,
   questCategoryOf,
   questEnding,
   questKindOf,
   questLogStatus,
-  questPaperOf,
   type PaidPart,
   type QuestObjective,
   type QuestPayload,
@@ -292,9 +292,7 @@ export async function saveQuest(input: SaveQuestInput, recipients: QuestRecipien
 
   // The veil for members outside the audience, only once released
   const veil: QuestVeilPayload | null =
-    released && share === 'selected' && payload.veil && keepsVeil(payload.status)
-      ? { v: 1, questId: id, category: payload.category ?? 'main', kind: questKindOf(payload), hint: payload.veil.hint, ...(questPaperOf(payload) === 'charter' ? { paper: 'charter' as const } : {}) }
-      : null;
+    released && share === 'selected' && payload.veil && showsVeil(payload.status, previous && { status: previous.payload.status, veil: Boolean(previous.payload.veil), row: previous.veilRow !== null }) ? questVeil(id, payload, payload.veil) : null;
   if (veil) {
     if (!previous?.veilRow || JSON.stringify(previous.veilRow.payload) !== JSON.stringify(veil)) {
       const handle = previous?.veilRow?.handle;

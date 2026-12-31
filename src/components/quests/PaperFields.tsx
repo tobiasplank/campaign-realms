@@ -1,6 +1,7 @@
 /**
  * Quest editor (DM roles): the paper, its picture and the board it hangs on,
- * with a live preview on a piece of board (plan
+ * with a live preview on a piece of board that follows the status of the
+ * quest, and with a veil what the others get to see (plan
  * 20261219_plan_ui_feedback_round, F3.2). Pictures are compressed in the
  * browser and encrypted like portraits; a picture taken from an NPC is
  * copied under a new key, so every reader of the quest can open it.
@@ -9,11 +10,10 @@ import { useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ChoiceRows from '../base/ChoiceRows';
-import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import Toggle from '../base/Toggle';
-import QuestPaperView, { type PaperContent, type PaperState } from './QuestPaper';
-import { paperLabels } from './QuestBoards';
+import QuestPaperView, { type PaperContent } from './QuestPaper';
+import { paperLabels, veiledPaperContent } from './QuestBoards';
 import { copyPortrait, uploadPortrait } from '../../lib/characters/client';
 import type { PortraitFile } from '../../lib/characters/portrait';
 import { compressImageToWebP } from '../../lib/images/compressor';
@@ -35,7 +35,6 @@ export interface PaperValue {
 }
 
 const PICTURE_PRESET = { maxWidth: 1024, maxHeight: 768, quality: 0.8 };
-const PREVIEW_STATES = ['open', 'sealed', 'completed'] as const satisfies readonly PaperState[];
 
 interface PaperFieldsProps {
   dictionary: TranslationDictionary;
@@ -48,7 +47,9 @@ interface PaperFieldsProps {
   /** Opens the dialog for a new board; the editor picks it once stored */
   onNewBoard?: () => void;
   /** Text of the paper as it stands in the form */
-  preview: Omit<PaperContent, 'paper' | 'state' | 'image'>;
+  preview: Omit<PaperContent, 'paper' | 'image'>;
+  /** Members outside the audience see a sealed paper */
+  veiled: boolean;
 }
 
 export default function PaperFields(props: PaperFieldsProps) {
@@ -56,7 +57,6 @@ export default function PaperFields(props: PaperFieldsProps) {
   const b = dictionary.quests.boards;
   const e = b.editor;
   const labels = paperLabels(dictionary.quests);
-  const [state, setState] = useState<(typeof PREVIEW_STATES)[number]>('open');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [npcs, setNpcs] = useState<{ id: string; name: string; portrait: PortraitFile }[] | null>(null);
@@ -124,10 +124,24 @@ export default function PaperFields(props: PaperFieldsProps) {
     <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
       <div className="min-w-0 space-y-3">
         <h2 className="realm-section-title">{e.preview}</h2>
-        <SegmentedControl label={e.previewState} value={state} onChange={setState} options={PREVIEW_STATES.map((entry) => ({ value: entry, label: e.previewStates[entry] }))} />
         <div className="realm-board realm-board--single">
-          <QuestPaperView id="preview" content={{ ...props.preview, paper: value.paper, state, image: value.image }} labels={labels} />
+          <QuestPaperView id="preview" content={{ ...props.preview, paper: value.paper, image: value.image }} labels={labels} />
         </div>
+        {props.veiled && (
+          <>
+            <h3 className="realm-field-label pt-3">{e.previewOthers}</h3>
+            <div className="realm-board realm-board--single realm-board--low">
+              {/* A button, so the keys and a tap reach the title too */}
+              <QuestPaperView
+                id="preview-veil"
+                content={{ ...veiledPaperContent(value.paper === 'charter' ? value.paper : undefined, dictionary.quests), inside: props.preview.title }}
+                labels={labels}
+                label={`${b.states.sealed}, ${props.preview.title}`}
+                onOpen={() => {}}
+              />
+            </div>
+          </>
+        )}
       </div>
 
       <div className="min-w-0 space-y-6">

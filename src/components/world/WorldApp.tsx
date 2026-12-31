@@ -458,7 +458,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   const entryOpen = node !== null || editing !== null;
   return (
       <div className="realm-world realm-split" data-view="folders" data-entry-open={entryOpen} data-own-head={entryOpen || undefined}>
-        <section ref={list} className="realm-split__list scroll-mt-24 space-y-4" aria-label={t.listLabel}>
+        <section ref={list} className="realm-split__list space-y-4" aria-label={t.listLabel}>
           {wide && viewSwitch}
           {search}
           {!wide && viewSwitch}
@@ -484,7 +484,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
             </div>
           )}
         </section>
-        <section ref={entry} className="realm-split__entry scroll-mt-24">
+        <section ref={entry} className="realm-split__entry">
           {!editing && node && (
             <Button variant="ghost" size="sm" icon="arrow-left" className="realm-split__back -ml-2 mb-2" onClick={back}>
               {t.back}

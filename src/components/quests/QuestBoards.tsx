@@ -9,8 +9,8 @@ import QuestPaperView, { paperTag, type PaperContent, type PaperLabels } from '.
 import { formatPurse } from '../campaign/currency/labels';
 import { formatGameDay, type CalendarPayload } from '../../lib/calendar';
 import type { CurrencyBook } from '../../lib/campaign/currency';
-import { MAIN_CATEGORY, categoryOfOne, questEnding, questKindOf, questPaperOf } from '../../lib/quests/quest';
-import type { OpenQuest, VeiledQuest } from '../../lib/quests';
+import { MAIN_CATEGORY, categoryOfOne, questEnding, questKindOf, questPaperOf, type QuestReward, type QuestVeilPayload } from '../../lib/quests/quest';
+import type { OpenQuest } from '../../lib/quests';
 import type { WorldGraph } from '../../lib/world';
 import { formatMessage } from '../../lib/ui/format';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -28,7 +28,7 @@ export interface PaperEntry {
   onOpen?: () => void;
 }
 
-export const paperLabels = ({ boards: b, statuses }: Dictionary['quests']): PaperLabels => ({ wanted: b.wanted, wantedSub: b.wantedSub, endings: statuses, sealedText: b.sealedText });
+export const paperLabels = ({ boards: b, statuses }: Dictionary['quests']): PaperLabels => ({ wanted: b.wanted, wantedSub: b.wantedSub, endings: statuses });
 
 export interface PaperScope {
   dictionary: Dictionary;
@@ -48,8 +48,7 @@ export interface PaperScope {
 }
 
 /** Short reward line: coins, else experience */
-function rewardShort(quest: OpenQuest, scope: PaperScope): string {
-  const reward = quest.payload.reward;
+export function rewardShort(reward: QuestReward, scope: Pick<PaperScope, 'book' | 'dictionary' | 'lang'>): string {
   if (Object.keys(reward.coins).length > 0) return formatPurse(reward.coins, scope.book, scope.dictionary.currencies, scope.lang);
   if (reward.xp > 0) return formatMessage(scope.dictionary.quests.boards.xp, { xp: reward.xp.toLocaleString(scope.lang) });
   return '';
@@ -88,7 +87,7 @@ export function questPaperContent(quest: OpenQuest, scope: PaperScope): PaperCon
     title: payload.title,
     body: payload.summary,
     footLeft: deadline ?? (single ? b.forSingle : b.forParty),
-    footRight: rewardShort(quest, scope),
+    footRight: rewardShort(payload.reward, scope),
     progress: payload.objectives.length > 0 ? { done: payload.objectives.filter((objective) => objective.state === 'done').length, total: payload.objectives.length } : null,
     image: payload.image ?? null,
     badge: status === 'draft' && scope.isDm ? { label: b.draft } : status === 'offered' && scope.isNew(quest.id) ? { label: b.isNew } : null,
@@ -97,9 +96,9 @@ export function questPaperContent(quest: OpenQuest, scope: PaperScope): PaperCon
   };
 }
 
-/** Someone else's quest: a sealed roll for charters, a sealed letter for everything else */
-export function veiledPaperContent(entry: VeiledQuest, { boards: b }: Dictionary['quests']): PaperContent {
-  return { paper: entry.payload.paper ?? 'letter', state: 'sealed', kicker: '', title: b.states.sealed, badge: { label: b.states.sealed }, body: entry.payload.hint || b.sealedText };
+/** Someone else's quest: a sealed roll for charters, a sealed letter for everything else and nothing on it; the hint is read when it is opened */
+export function veiledPaperContent(paper: QuestVeilPayload['paper'], { boards: b }: Dictionary['quests']): PaperContent {
+  return { paper: paper ?? 'letter', state: 'sealed', kicker: '', title: '', badge: { label: b.states.sealed }, body: '' };
 }
 
 function Papers({ papers, labels, lying }: { papers: PaperEntry[]; labels: PaperLabels; lying?: boolean }) {
@@ -148,10 +147,10 @@ export function PaperList({ papers, b, endings }: { papers: PaperEntry[]; b: Boa
         <PictureRow
           key={id}
           picture={<QuestSign icon={content.state === 'sealed' ? 'mail' : content.state === 'open' ? 'scroll-text' : STATUS_ICONS[content.state]} />}
-          name={content.state === 'sealed' ? b.states.sealed : content.title}
+          name={content.title || b.states.sealed}
           detail={
             content.state === 'sealed'
-              ? content.body
+              ? undefined
               : [content.state === 'open' ? null : endings[content.state], paperTag(content), content.footRight, content.body].filter(Boolean).join(', ')
           }
           onOpen={onOpen}

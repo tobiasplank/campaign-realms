@@ -139,7 +139,7 @@ export default function StepAbilities({
     <div className="space-y-8">
       <WizardStepHeader title={t.title} description={t.text} />
 
-      <section id={ABILITY_METHOD_ANCHOR} data-open-choice={open.method ? 'true' : undefined} className="scroll-mt-24">
+      <section id={ABILITY_METHOD_ANCHOR} data-open-choice={open.method ? 'true' : undefined}>
         <ChoiceList label={t.method} role="radio" columns={methods.length > 1 ? 'wide' : undefined}>
           {methods.map((value) => (
             <ChoiceRow key={value} role="radio" title={t.methods[value]} text={t.methodHints[value]} checked={abilities !== null && method === value} onSelect={() => chooseMethod(value)} />
@@ -238,7 +238,7 @@ export default function StepAbilities({
         </section>
       )}
 
-      <section id={BACKGROUND_INCREASES_ANCHOR} data-open-choice={open.increases ? 'true' : undefined} aria-label={t.bonusTitle} className="space-y-3 scroll-mt-24">
+      <section id={BACKGROUND_INCREASES_ANCHOR} data-open-choice={open.increases ? 'true' : undefined} aria-label={t.bonusTitle} className="space-y-3">
         <ChoiceHead title={t.bonusTitle} />
         {increases !== 'background' || allowed.length === 0 ? (
           <p className="text-sm text-fg-secondary">{increases === 'final' ? t.finalNote : increases === 'background' ? t.noBackground : t.speciesNote}</p>

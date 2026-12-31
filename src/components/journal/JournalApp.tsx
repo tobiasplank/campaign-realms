@@ -800,7 +800,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
       )}
       {readable > 0 && <Alert tone="warning" className="mb-6">{formatMessage(t.unreadable, { count: readable })}</Alert>}
       <div className="realm-split" data-entry-open={entryOpen} data-own-head={entryOpen || undefined}>
-        <section ref={list} className="realm-split__list scroll-mt-24 space-y-4" aria-label={t.listLabel}>
+        <section ref={list} className="realm-split__list space-y-4" aria-label={t.listLabel}>
           {tabs}
           {tab === 'private' && (
             <p className="realm-surface flex items-center gap-3 p-4">
@@ -875,7 +875,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
             </div>
           )}
         </section>
-        <section ref={entryArea} className="realm-split__entry scroll-mt-24">
+        <section ref={entryArea} className="realm-split__entry">
           {entryOpen && (
             <Button variant="ghost" size="sm" icon="arrow-left" className="realm-split__back -ml-2 mb-2" onClick={() => setOpened(null)}>
               {t.back}

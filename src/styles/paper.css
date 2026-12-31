@@ -118,6 +118,10 @@
   --color-warning: #8a5a00;
   --color-warning-surface: rgba(138, 90, 0, 0.1);
   --color-warning-line: rgba(138, 90, 0, 0.5);
+  /* Menus that open upon it are paper too: they inherit its ink */
+  --realm-bg-raised: #f3e7c8;
+  --realm-raised-edge: rgb(74 53 25 / 0.75);
+  --realm-danger: #7d141b;
   --realm-border-control: rgba(74, 53, 25, 0.75);
   --realm-dropdown-bg: transparent;
   position: relative;
@@ -160,7 +164,7 @@
 .realm-paper__head :is(h2, .realm-paper__kicker) { padding-inline: 2.6rem; }
 [data-paper='letter'] .realm-paper__head, [data-paper='note'] .realm-paper__head { text-align: left; }
 [data-paper='letter'] .realm-paper__head h2, [data-paper='note'] .realm-paper__head h2 { padding-left: 0; }
-.realm-paper__head h2 { margin: 0.1em 0 0.45em; font: 400 1.65rem/1.15 'IM Fell English SC', Georgia, serif; color: #3a220c; overflow-wrap: anywhere; hyphens: auto; }
+.realm-paper__head h2 { margin: 0.1em 0 0.45em; font: 400 1.65rem/1.15 'IM Fell English SC', Georgia, serif; color: #3a220c; overflow-wrap: anywhere; hyphens: auto; hyphenate-limit-chars: 10 4 4; }
 [data-paper='charter'] .realm-paper__head h2 { font-family: 'Pirata One', serif; font-size: 2.3rem; color: #4a1a10; }
 [data-paper='wanted'] .realm-paper__head h2 { font-size: 1.5rem; margin: 0.2em 0 0.3em; padding-inline: 0; }
 [data-paper='letter'] .realm-paper__head h2 { font-family: 'Homemade Apple', cursive; font-size: 1.25rem; line-height: 1.6; }
@@ -200,7 +204,7 @@
 .realm-paper__acts > div:has(> .realm-paper__round) { display: contents; }
 .realm-paper__acts .realm-paper__round { margin-left: auto; }
 [data-paper='wanted'] .realm-paper__acts .realm-paper__round { margin-left: 0; }
-.realm-paper__acts .realm-action-menu { position: static; order: 9; flex: 1 0 100%; padding: 0.35rem; border-radius: 0.2rem; border-color: rgba(74, 53, 25, 0.55); background: rgba(255, 250, 235, 0.4); box-shadow: none; }
+.realm-paper__acts .realm-action-menu { position: static; order: 9; flex: 1 0 100%; padding: 0.35rem; }
 .realm-paper__acts .realm-action-menu__item { min-height: 2.75rem; border-radius: 0.2rem; font-family: var(--font-serif); color: #3a220c; }
 .realm-paper__acts .realm-action-menu__item:is(:hover, :focus-visible) { background: rgba(255, 250, 235, 0.85); color: #2b1d0e; }
 .realm-paper__acts .realm-action-menu__item:focus-visible { outline: 2px solid #6e2a10; outline-offset: -2px; }
@@ -296,23 +300,14 @@
 .realm-mark__note { max-width: 19em; font: italic 400 1.05em/1.4 'IM Fell English', Georgia, serif; color: #2b1d0e; }
 .realm-mark--completed .realm-mark__stamp { color: #1d5a2b; transform: rotate(-7deg); }
 .realm-mark--failed .realm-mark__stamp { color: #8e1b22; transform: rotate(-5deg); }
-.realm-mark--void .realm-mark__stamp { color: #454545; transform: rotate(9deg) translateX(0.4em); }
 .realm-mark--abandoned .realm-mark__stamp { border: 0; mask: none; font: 600 2.2em/1 'Caveat', cursive; letter-spacing: 0; color: #3a2415; transform: rotate(-4deg); }
-.realm-mark--expired .realm-mark__stamp { border-width: 1px 0; border-style: solid; border-radius: 0; mask: none; font-size: 1.45em; font-style: italic; color: #6b4a14; }
 .realm-mark-cross { position: absolute; z-index: 1; inset: 0 2%; width: 96%; height: 100%; pointer-events: none; }
 .realm-mark-cross path { fill: #3a2415; opacity: 0.6; }
 .realm-mark-tear { position: absolute; z-index: 3; top: -0.3%; right: -0.4%; width: 9.5%; height: 40%; pointer-events: none; }
 .realm-mark-tear__edge { fill: #fbf2d8; }
 .realm-mark-tear__gap { fill: #160d06; }
-.realm-mark-old { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 42%, rgba(176, 118, 20, 0.42) 82%, rgba(120, 72, 8, 0.72) 108%); }
-[data-end='expired'] .realm-mark-old { opacity: 1; }
-[data-end='expired'] .realm-ink { opacity: 0.78; }
-[data-end='void'] .realm-ink { opacity: 0.82; }
 [data-end] .realm-paper__kicker { color: #4a2c08; }
-[data-end='expired'] .realm-paper__kicker { color: #331c03; }
-[data-end='expired'] .realm-paper__sheet h3 { color: #4a1a08; }
 /* Faded ink stays readable: the quieter text shades take full ink */
-[data-end]:is([data-end='expired'], [data-end='void']) .realm-paper__sheet { --color-fg-muted: #3d2a12; --color-fg-faint: #3d2a12; --color-fg-secondary: #35230d; }
 
 @media (max-width: 640px) {
   .realm-paper__scroll { padding: 1.4rem 1.15rem; }

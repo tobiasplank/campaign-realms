@@ -473,7 +473,7 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
           <div>{addEntry}</div>
         </div>
       )}
-      <div ref={root} className="realm-plan scroll-mt-24" data-level={level} data-own-head={(!wide && level !== 'folders') || undefined}>
+      <div ref={root} className="realm-plan" data-level={level} data-own-head={(!wide && level !== 'folders') || undefined}>
         <section data-part="folders" className="space-y-8" aria-label={t.foldersLabel}>
           {!wide && search}
           {unreadable}
