@@ -1175,15 +1175,13 @@
 }
 
 /* A quiet ground across the page, so that rows run out below the buttons instead of showing between them */
-@media (max-width: 39.99rem) {
-  .realm-turn-bar::before {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    inset: -1.5rem -0.75rem calc(-0.75rem - var(--realm-live-inset, 0px)) calc(-0.75rem - var(--realm-turn-lead, 0%));
-    background: linear-gradient(transparent, var(--realm-ground) 1.25rem);
-    pointer-events: none;
-  }
+.realm-turn-bar::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -1.5rem -0.75rem calc(-0.75rem - var(--realm-live-inset, 0px)) calc(-0.75rem - var(--realm-turn-lead, 0%));
+  background: linear-gradient(transparent, var(--realm-ground) 1.25rem);
+  pointer-events: none;
 }
 
 /* What takes the action and what ends the turn stay in view below a long list of targets */

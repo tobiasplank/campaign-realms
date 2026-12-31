@@ -104,6 +104,8 @@ export interface ToastHost {
 
 /** Between the page's last line and a message */
 const ROOM_GAP = 24;
+/** What scrolls on a page of the campaign */
+const PAGE = '[data-workspace-main] > .overflow-y-auto';
 /** Changes of the page are looked at together after this pause */
 const BARS_AFTER = 200;
 /** After this pause a message is read out: the toaster may just be moving into or out of a dialog */
@@ -198,11 +200,21 @@ export function followDialogs(root: HTMLElement, list: HTMLElement, onMove: () =
     }, BARS_AFTER);
   });
   let watching = false;
-  /** Only while a message stands. One that stays also gets room at the page's end, so that the last lines scroll free of it (campaign-head.css) */
+  /** Whether the page is longer than its window without the room a message has there */
+  function scrollsAnyway(): boolean {
+    const page = document.querySelector(PAGE);
+    if (!page) return false;
+    const given = Number.parseFloat(getComputedStyle(page).getPropertyValue('--realm-toast-end')) || 0;
+    return page.scrollHeight - page.clientHeight - given > 1;
+  }
+
+  /** Only while a message stands. One that stays also gets room at the page's end, so that the last lines scroll free of it (campaign-head.css);
+      wide windows give it only on pages that scroll anyway: on a short one it would bring the scroll bar, and the page would jump aside */
   function watchBars() {
     const stays = root.parentElement === home && list.querySelector('[data-lasting]:not([data-leaving], [data-waiting])');
-    if (stays) document.body.style.setProperty('--realm-toast-room', `${list.offsetHeight + ROOM_GAP}px`);
-    else document.body.style.removeProperty('--realm-toast-room');
+    const room = stays ? `${list.offsetHeight + ROOM_GAP}px` : '';
+    document.body.style.setProperty('--realm-toast-room', room);
+    document.body.style.setProperty('--realm-toast-room-long', room && scrollsAnyway() ? room : '');
     if (watching === list.childElementCount > 0) return;
     watching = !watching;
     if (watching) barChanges.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: BAR_CHANGES });
