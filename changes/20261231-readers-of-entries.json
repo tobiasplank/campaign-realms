@@ -1,0 +1,4 @@
+{
+  "parts": { "world": "patch" },
+  "summary": "Who may read an entry of the world stays as a Dungeon Master decided, and follows the wiki article of the entry otherwise"
+}

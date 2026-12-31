@@ -31,6 +31,7 @@ import { ownWrite } from './ownWrites';
 import { openTies, subjectKey, tiesInRows, type OpenTies } from './tieRows';
 import { hasTies, tiesBefore, tiesOf, type Membership, type WorldTies } from './ties';
 import { WORLD_GROUP_TYPES, WORLD_PERSON_TYPES, WORLD_PLACE_TYPES, WORLD_TYPES, type WorldNodePayload, type WorldType } from './node';
+import { OPENED_ROW } from './opened';
 import { UUID } from '../validate';
 import { EMPTY_WHEREABOUTS, type WhereaboutsPayload } from './whereabouts';
 
@@ -83,6 +84,8 @@ export interface WorldNode {
   stored?: NodeLinks;
   /** The row with the hidden links */
   links?: OpenWorldLinks;
+  /** A DM opened it on its own: it follows the readers of its article no longer (opened.ts) */
+  opened?: boolean;
   /** Where an organization or person belongs, as far as the reader may know; places have none (ties.ts) */
   ties?: WorldTies;
   tieRows?: OpenTies;
@@ -223,20 +226,23 @@ function gathered(rows: readonly LinksRow[]): OpenWorldLinks {
 }
 
 /** Hidden links by entry; `records` newest first. `whole`: no row was closed to these keys */
-async function openWorldLinks(records: readonly ContentRecord[], keys: CampaignKeys, identity: Identity): Promise<{ byNode: Map<string, OpenWorldLinks>; whole: boolean }> {
+async function openWorldLinks(records: readonly ContentRecord[], keys: CampaignKeys, identity: Identity): Promise<{ byNode: Map<string, OpenWorldLinks>; opened: ReadonlySet<string>; whole: boolean }> {
   const rows = new Map<string, LinksRow[]>();
+  const openedIds = new Set<string>();
   let whole = true;
   for (const record of records) {
     const opened = await openCampaignContent(WORLD_CONTENT, record, keys, identity).catch(() => null);
     if (!opened || (!opened.ok && opened.reason === 'no-key')) whole = false;
-    if (!opened?.ok || opened.value.kind !== 'world_secret' || !isWorldLinks(opened.value.payload)) continue;
+    if (!opened?.ok || opened.value.kind !== 'world_secret') continue;
     const { payload } = opened.value;
+    for (const id of OPENED_ROW.read(payload) ?? []) openedIds.add(id);
+    if (!isWorldLinks(payload)) continue;
     const row: LinksRow = { ...linksOf(payload), handle: opened.handle, rekey: record.rekeyRequired };
     const known = rows.get(payload.worldId);
     if (known) known.push(row);
     else rows.set(payload.worldId, [row]);
   }
-  return { byNode: new Map([...rows].map(([worldId, list]) => [worldId, gathered(list)])), whole };
+  return { byNode: new Map([...rows].map(([worldId, list]) => [worldId, gathered(list)])), opened: openedIds, whole };
 }
 
 export interface OpenWorldNodes {
@@ -251,7 +257,7 @@ export interface OpenWorldNodes {
 export async function openWorldNodes(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<OpenWorldNodes> {
   const isDm = Boolean(keys.keys.dm);
   const records = await fetchCampaignContent(campaignId, isDm ? ['world', 'world_secret', 'world_ties'] : ['world', 'world_ties']);
-  const { byNode, whole } = await openWorldLinks(records.filter((record) => record.kind === 'world_secret'), keys, identity);
+  const { byNode, opened: openedIds, whole } = await openWorldLinks(records.filter((record) => record.kind === 'world_secret'), keys, identity);
   const { bySubject } = await openTies(records, keys, identity);
   const nodes: WorldNode[] = [];
   await Promise.all(
@@ -268,6 +274,7 @@ export async function openWorldNodes(campaignId: string, keys: CampaignKeys, ide
         updatedAt: record.updatedAt,
         stored: linksOf(payload),
         ...(links ? { links } : {}),
+        ...(openedIds.has(record.id) ? { opened: true } : {}),
         handle: opened.handle,
         record,
       });
@@ -327,8 +334,13 @@ export interface SaveWorldOptions {
   visibilityOf?: VisibilityOf;
   /** For writers who may not change rows of hidden links (the assistant): such a save fails with `HiddenLinksError` before anything is written */
   rowLocked?: boolean;
-  /** For writers no DM asked for: an entry nobody decided on yet closes with its article instead (`followsArticle`) */
-  silent?: boolean;
+  /**
+   * Whether the caller decides who reads the entry. `decided`: a DM chose the
+   * readers in the form of the entry, so one that is open stays open whatever
+   * happens to its article (opened.ts). `silent`: about something else, an
+   * entry that follows its article closes with it instead (`followsArticle`).
+   */
+  readers?: 'decided' | 'silent';
   /**
    * Which ranks of an organization only DM roles know of (`hiddenRanks`).
    * Without it those that were apart so far, and all of one that is opened:

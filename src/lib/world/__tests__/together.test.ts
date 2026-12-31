@@ -8,11 +8,14 @@ import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
 import { emptyWikiDoc } from '../../wiki/doc';
 import type { WikiLinks } from '../../wiki/entry';
-import { deleteWorldNode, loadWorldNodes, saveWorldNode, type WorldNode } from '..';
+import { deleteWorldNode, loadWorldNodes, saveWorldNode, type SaveWorldOptions, type WorldNode } from '..';
+import { changeCampaignRow } from '../campaignRow';
 import { hintKey, NO_NOTES, notesPayload, parseWorldNotes, type WorldNotes } from '../notes';
+import { OPENED_MAX, OPENED_ROW, parseWorldOpened } from '../opened';
 import { letGo } from '../pairs';
 import { reconcileWorldLinks } from '../reconcileLinks';
 import { reconcileWorldTies } from '../reconcileTies';
+import { closeWithArticle } from '../saving';
 import { settledStates } from '../settled';
 import { bringTogether, changeNotes, entryIdOf } from '../together';
 import { NO_TIES, type WorldTies } from '../ties';
@@ -321,6 +324,112 @@ describe('while another DM goes on', () => {
     await saveWorldNode({ campaignId: 'c', ...node.payload, visibility: 'party' }, node, keys, me);
     for (const step of [() => reconcileWorldLinks('c', keys, me), () => reconcileWorldTies('c', keys, me), run, () => reconcileWorldLinks('c', keys, me)]) await step();
     expect((await nodes()).get('Harbour guard')?.visibility).toBe('party');
+  });
+
+  const automat = async () => {
+    for (const use of ['world-links', 'world-ties']) settledStates(use).set('c', null);
+    await reconcileWorldLinks('c', keys, me);
+    await reconcileWorldTies('c', keys, me);
+  };
+  const guard = async () => (await nodes()).get('Harbour guard')!;
+  const save = async (visibility: 'party' | 'gm', options: SaveWorldOptions = { readers: 'decided' }, change: object = {}) => {
+    const node = await guard();
+    return saveWorldNode({ campaignId: 'c', ...node.payload, visibility, ...change }, node, keys, me, options);
+  };
+  const openedNow = () => ofKind('world_secret').flatMap((row) => parseWorldOpened(row.payload)?.opened ?? []);
+  const start = async (visibility = 'party') => {
+    server.rows = [];
+    article(LAND, 'region', 'The coast');
+    article(GUARD, 'military', 'Harbour guard', { locatedIn: LAND }, visibility);
+    await run();
+  };
+
+  it('an entry follows its article also after it was changed, whoever reads the article then', async () => {
+    for (const visibility of ['gm', 'selected', null])
+      for (const steps of [[automat, run], [run, automat]]) {
+        await start();
+        await save('party', undefined, { summary: 'Keeps the quays quiet.' });
+        await save('party', { readers: 'silent' }, { summary: 'Watches the quays.' });
+        if (visibility) set(GUARD, { visibility });
+        else drop(GUARD);
+        for (const step of steps) await step();
+        expect((await guard()).visibility).toBe('gm');
+        expect(ofKind('world_ties').filter((row) => row.visibility !== 'gm')).toEqual([]);
+      }
+  });
+
+  it('one a DM opened stays open whatever happens to its article', async () => {
+    for (const first of ['gm', 'selected'])
+      for (const then of ['gm', 'selected', 'party', null])
+        for (const steps of [[automat, run], [run, automat]]) {
+          await start(first);
+          expect((await guard()).visibility).toBe('gm');
+          await save('party');
+          for (const step of steps) await step();
+          set(GUARD, { visibility: 'party' });
+          for (const step of steps) await step();
+          if (then) set(GUARD, { visibility: then });
+          else drop(GUARD);
+          for (const step of steps) await step();
+          expect((await guard()).visibility).toBe('party');
+          expect((await run())?.changed).toBe(false);
+        }
+  });
+
+  it('and follows it again once it was for DM roles', async () => {
+    await start('selected');
+    await save('party');
+    expect(openedNow()).toHaveLength(1);
+    await save('gm');
+    expect(openedNow()).toEqual([]);
+    // The article is opened in its form and the entry goes with it; what was left over counts no more
+    await changeCampaignRow(OPENED_ROW, 'c', () => ofKind('world').map((row) => row.id), keys, me);
+    set(GUARD, { visibility: 'party' });
+    await save('party', { readers: 'silent' });
+    expect(openedNow()).toHaveLength(1);
+    expect(openedNow()).not.toContain((await guard()).id);
+    set(GUARD, { visibility: 'selected' });
+    await automat();
+    expect((await guard()).visibility).toBe('gm');
+  });
+
+  it('is noted before it opens, and not when somebody else was faster', async () => {
+    await start('selected');
+    server.writes = [];
+    await save('party');
+    expect(server.writes.slice(0, 2)).toEqual(['world_secret', 'world']);
+    await start('selected');
+    const old = await guard();
+    set(old.id, {});
+    await expect(saveWorldNode({ campaignId: 'c', ...old.payload, visibility: 'party' }, old, keys, me, { readers: 'decided' })).rejects.toThrow();
+    expect(openedNow()).toEqual([]);
+  });
+
+  it('a run that read the entry before a DM decided can not close it', async () => {
+    await start();
+    set(GUARD, { visibility: 'selected' });
+    const old = await guard();
+    await save('party');
+    await expect(closeWithArticle('c', old, keys, me)).rejects.toMatchObject({ status: 409 });
+    expect((await guard()).visibility).toBe('party');
+  });
+
+  it('is opened only by who can note it', async () => {
+    await start('selected');
+    await expect(save('party', { rowLocked: true })).rejects.toThrow('hidden-links');
+    expect((await guard()).visibility).toBe('gm');
+    set(GUARD, { visibility: 'party' });
+    await save('party', { rowLocked: true });
+    expect((await guard()).visibility).toBe('party');
+  });
+
+  it('members never receive who opened what, and the note is read strictly', async () => {
+    await start('selected');
+    await save('party');
+    expect(ofKind('world_secret').every((row) => row.visibility === 'gm')).toBe(true);
+    expect(parseWorldOpened({ v: 1, opened: [CITY] })).toEqual({ v: 1, opened: [CITY] });
+    for (const wrong of [null, { v: 2, opened: [] }, { v: 1 }, { v: 1, opened: [CITY, CITY] }, { v: 1, opened: ['x'] }, { v: 1, opened: [1] }, { v: 1, opened: [], more: 1 }, { v: 1, opened: Array.from({ length: OPENED_MAX + 1 }, (_, n) => id(n)) }]) expect(parseWorldOpened(wrong)).toBeNull();
+    expect(OPENED_ROW.payload(Array.from({ length: OPENED_MAX + 1 }, (_, n) => id(n)))).toMatchObject({ opened: { length: OPENED_MAX } });
   });
 
   it('also after a change of the DM key', async () => {
