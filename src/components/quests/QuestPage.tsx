@@ -126,7 +126,7 @@ export default function QuestPage(props: QuestPageProps) {
           <h1 className="realm-module-header__title">{p.endTitle}</h1>
           <p>{payload.title}</p>
         </header>
-        <div className="max-w-2xl space-y-6">
+        <div className="grid max-w-2xl grid-cols-1 gap-6">
           <ChoiceRows label={p.endTitle} hideLabel value={endingAs} onChange={setEndingAs} options={QUEST_ENDINGS.map((value) => ({ value, label: p.endings[value], detail: e.hints[value] }))} />
           <div {...unsaved.watch}>
             <TextField label={e.note} value={note ?? ''} onChange={setNote} rows={2} maxLength={QUEST_LIMITS.endNote} hint={e.noteHint} />

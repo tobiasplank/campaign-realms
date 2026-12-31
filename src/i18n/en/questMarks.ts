@@ -3,5 +3,6 @@ export const texts = {
   questMarks: {
     belongs: "Belongs to the quest “{quest}”",
     sellAsk: "“{item}” belongs to the quest “{quest}”. Do you really want to sell it?",
+    sellAnyway: "Add it anyway",
   },
 };

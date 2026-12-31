@@ -111,7 +111,7 @@ export const texts: typeof english = {
         goesFrom: "Verlässt das Inventar: {who}",
         staysThere: "Bleibt, wo es ist",
         pieces: "{count} × {item}",
-        holder: "{name} {count}",
+        holder: "{name}\u00a0{count}",
         reason: "Abgegeben für „{quest}“",
         reasonPlain: "Abgegeben",
         uncounted: "Wer was hat, lässt sich gerade nicht laden. Beendest du die Quest jetzt, bleiben alle Gegenstände, wo sie sind.",

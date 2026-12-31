@@ -109,7 +109,7 @@ export const texts = {
         goesFrom: "Leaves the inventory: {who}",
         staysThere: "Stays where it is",
         pieces: "{count} × {item}",
-        holder: "{name} {count}",
+        holder: "{name}\u00a0{count}",
         reason: "Handed over for “{quest}”",
         reasonPlain: "Handed over",
         uncounted: "Who has what can't be loaded right now. If you end the quest now, all items stay where they are.",

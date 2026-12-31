@@ -1,0 +1,32 @@
+{
+  "version": "0.88.0-alpha",
+  "audience": "all",
+  "highlight": true,
+  "area": "quests",
+  "title": {
+    "de": "Gegenstände, die zu einer Quest gehören",
+    "en": "Items that belong to a quest"
+  },
+  "points": [
+    {
+      "de": "In einer Quest steht unter „Gegenstände“, was ihr mitbringen sollt und wie viel davon bei dir und in eurer Gruppentruhe ist.",
+      "en": "A quest lists under “Items” what you are to bring, and how much of it is with you and in your party chest."
+    },
+    {
+      "de": "Verkaufst du im Laden etwas, das zu einer Quest gehört, fragt die App vorher einmal nach. Verkaufen kannst du es trotzdem.",
+      "en": "When you sell something in a shop that belongs to a quest, the app asks once before. You can still sell it."
+    },
+    {
+      "de": "Als DM fügst du beim Bearbeiten im Schritt „Ziele“ Gegenstände hinzu und legst fest, was Spieler davon sehen.",
+      "en": "As DM you add items in the step “Objectives” of the quest form and decide what players see of them."
+    },
+    {
+      "de": "Beendest du als DM die Quest, wählst du je Gegenstand „Abgeben“ oder „Bleibt“. Abgegebenes verlässt das Inventar.",
+      "en": "When you end a quest as DM, you choose “Hand over” or “Stays” per item. What is handed over leaves the inventory."
+    }
+  ],
+  "details": {
+    "de": "Als DM siehst du auf der Seite der Quest, wer die Gegenstände gerade hat, auch bei NPCs. Sind genug davon da, fragt die App, ob das Ziel erledigt ist. Von allein hakt sie nichts ab und nimmt niemandem etwas weg.\n\nUnter „Was Spieler sehen“ gibt es drei Möglichkeiten: den Gegenstand mit der Anzahl, nur den Gegenstand oder nichts. Bei „Nichts“ gibt es auch im Laden keine Rückfrage, denn sie würde verraten, dass der Gegenstand wichtig ist. Die Rückfrage schaltest du mit „Vor Verkauf warnen“ ein oder aus.\n\nSpieler sehen nur, was sie selbst tragen und was in der Truhe ihrer Gruppe liegt.",
+    "en": "As DM you see on the page of the quest who has the items right now, NPCs included. When there are enough, the app asks whether the objective is done. It never ticks anything off or takes anything away by itself.\n\nUnder “What players see” there are three choices: the item with its number, only the item, or nothing. With “Nothing” the shop doesn’t ask either, because that would reveal that the item matters. “Warn before selling” switches the question on or off.\n\nPlayers only see what they carry themselves and what lies in the chest of their party."
+  }
+}

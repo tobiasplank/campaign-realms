@@ -20,6 +20,7 @@ import '../../i18n/parts/base';
 import '../../i18n/parts/quests';
 import { QUEST_ITEM_LIMITS, QUEST_ITEM_USES, hiddenBecause, newQuestItem, type QuestItem, type QuestItemEntry } from '../../lib/quests/questItems';
 import { parseContentRef } from '../../lib/srd/content';
+import '../../styles/campaign.css';
 
 const SHOWS = ['all', 'item', 'none'] as const;
 type Shows = (typeof SHOWS)[number];
@@ -96,7 +97,7 @@ export default function QuestItemDialog({ entry, isNew, context, dictionary, opt
           <p className="realm-field-label" aria-hidden="true">
             {f.use}
           </p>
-          <SegmentedControl label={f.use} value={draft.use} onChange={(use) => update({ use })} options={QUEST_ITEM_USES.map((value) => ({ value, label: t.uses[value] }))} />
+          <SegmentedControl className="realm-segmented--fill" label={f.use} value={draft.use} onChange={(use) => update({ use })} options={QUEST_ITEM_USES.map((value) => ({ value, label: t.uses[value] }))} />
         </div>
         <div className="space-y-2">
           <p className="realm-field-label" aria-hidden="true">

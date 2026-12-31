@@ -1,5 +1,6 @@
 {
-  "parts": { "quests": "major" },
-  "summary": "A quest can name the items it is about, and keeps those from players that they are not to know of",
-  "minClient": true
+  "parts": { "quests": "major", "shops": "minor", "inventory": "minor", "design-system": "patch" },
+  "summary": "A quest names the items it is about, counts them, takes them at its end and has the shop ask before they are sold",
+  "minClient": true,
+  "note": "20261231-quest-items"
 }

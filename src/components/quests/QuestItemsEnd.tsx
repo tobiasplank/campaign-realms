@@ -9,6 +9,7 @@ import type { QuestHoldings } from '../../lib/quests/questHoldings';
 import { handOver, suggestsHandOver, type QuestItemEntry } from '../../lib/quests/questItems';
 import type { QuestEnding } from '../../lib/quests/quest';
 import { formatMessage } from '../../lib/ui/format';
+import '../../styles/campaign.css';
 
 export type ItemChoices = Readonly<Record<string, boolean>>;
 

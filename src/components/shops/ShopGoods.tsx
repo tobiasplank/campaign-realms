@@ -180,7 +180,7 @@ export default function ShopGoods({ shop, customer, context, dictionary, lang, q
                   key: asked,
                   tone: 'warning',
                   text: formatMessage(dictionary.questMarks.sellAsk, { item: name, quest: warning.title }),
-                  label: t.addToCart,
+                  label: dictionary.questMarks.sellAnyway,
                   run: async () => {
                     agreed.current.add(asked);
                     sell();
