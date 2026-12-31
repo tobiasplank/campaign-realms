@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "patch" },
+  "summary": "Let what scrolls in a window fade out softly below its title"
+}

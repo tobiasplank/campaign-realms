@@ -43,6 +43,7 @@ export default function BugDialog({ detail, lang, onClose }: { detail: BugDetail
 
   return (
     <Dialog
+      scene={<DeskScene />}
       open
       size="sm"
       title={t.bugTitle}
@@ -60,7 +61,6 @@ export default function BugDialog({ detail, lang, onClose }: { detail: BugDetail
         </ReportWays>
       }
     >
-      <DeskScene />
       <div className="space-y-4">
         <TextField label={t.bugComment} value={comment} onChange={setComment} rows={3} maxLength={REPORT_LIMITS.comment} hint={t.bugCommentHint} />
         {report ? (
