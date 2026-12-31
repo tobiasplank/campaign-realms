@@ -87,7 +87,7 @@ export interface InventoryLedgerView {
   /** Active parties of the character, for putting things into their storage */
   parties: { id: string; name: string }[];
   /** Puts coins and items (positive counts) into a party storage */
-  deposit: (partyId: string, coins: Purse, items: ItemChange[], reason: string) => Promise<boolean>;
+  deposit: (partyId: string, coins: Purse, items: ItemChange[], reason: string) => Promise<boolean | null>;
   /** Other complete characters and the NPCs the member knows, to give to or trade with */
   partners: TradePartner[];
   /** Picture and class or role of everyone whose card opens, by character id */

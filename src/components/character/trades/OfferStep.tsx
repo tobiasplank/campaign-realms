@@ -46,8 +46,9 @@ export default function OfferStep({ target, give, ledger, goods, dictionary, lan
     setBusy(true);
     try {
       if (target.kind === 'party') {
-        if (!(await ledger.deposit(target.id, offer.coins, offer.items, reason.trim()))) {
-          showToast(dictionary.partyStorage.depositedBefore, 'warning');
+        const arrived = await ledger.deposit(target.id, offer.coins, offer.items, reason.trim());
+        if (!arrived) {
+          showToast(arrived === null ? dictionary.partyStorage.depositUnclear : dictionary.partyStorage.depositedBefore, 'warning');
           return;
         }
         showToast(dictionary.partyStorage.deposited);

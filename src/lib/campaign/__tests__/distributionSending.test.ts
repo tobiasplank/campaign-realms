@@ -12,7 +12,10 @@ import type { InventoryAuthorRole, InventoryEntryWrite, InventoryResponse, Store
 const id = (value: number) => `00000000-0000-7000-8000-${String(value).padStart(12, '0')}`;
 const [CAMPAIGN, CHARACTER, CHEST, ME] = [1, 2, 3, 4].map(id);
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 function counter() {
   let count = 100;
@@ -145,6 +148,7 @@ describe('a deposit whose answer got lost', () => {
 
   /** Deposits as the sheet does; `offline`: how often nobody can look */
   async function sheet(offline: number) {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { keys, identity, recipients, entries, read } = await world('owner');
     const newId = counter();
     const held: { current: Sending<Plan> | null } = { current: null };
@@ -164,9 +168,14 @@ describe('a deposit whose answer got lost', () => {
     expect(entries).toHaveLength(2);
   });
 
+  it('says so when it was refused', async () => {
+    const held: { current: Sending<Plan> | null } = { current: null };
+    await expect(sendPlan(held, PLAN, () => Promise.reject(new InventoryError(409, 'no')), async () => false)).rejects.toThrow('no');
+  });
+
   it('is not sent again by the next click, but is by the one after', async () => {
     const { deposit, entries } = await sheet(1);
-    await expect(deposit(PLAN)).rejects.toThrow('Failed');
+    expect(await deposit(PLAN)).toBeNull();
     expect(await deposit(PLAN)).toBe(true);
     expect(entries).toHaveLength(2);
     // Meant that way: the first is done
@@ -177,8 +186,8 @@ describe('a deposit whose answer got lost', () => {
   it('holds back everything while nobody can look, and a changed one once it turns up', async () => {
     const { deposit, entries } = await sheet(2);
     const more = { coins: {}, items: [{ ...ROPE, quantity: 3 }] };
-    await expect(deposit(PLAN)).rejects.toThrow('Failed');
-    await expect(deposit(more)).rejects.toThrow('offline');
+    expect(await deposit(PLAN)).toBeNull();
+    expect(await deposit(more)).toBeNull();
     expect(await deposit(more)).toBe(false);
     expect(entries).toHaveLength(2);
     expect(await deposit(more)).toBe(true);
