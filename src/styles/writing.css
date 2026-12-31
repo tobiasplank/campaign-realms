@@ -159,6 +159,7 @@ aside > .realm-codex-portrait { width: 13rem; }
 /* Tools above a text, and the text itself on a surface */
 .realm-text-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem; max-width: 30rem; }
 @media (width < 30rem) { .realm-text-tools { gap: 0; } }
+@media (width < 22.5rem) { .realm-text-tools .realm-text-tool--block { font-size: var(--text-2xs); gap: 0; } }
 .realm-text-tool { display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; min-width: 2.75rem; min-height: 2.75rem; color: var(--realm-ink-soft); font-size: 1.125rem; cursor: pointer; }
 .realm-text-tool:hover, .realm-text-tool[aria-pressed="true"] { color: var(--realm-action); }
 .realm-text-tool[aria-pressed="true"] { box-shadow: inset 0 -3px 0 -1px var(--realm-lamp); }

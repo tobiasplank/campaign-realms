@@ -42,7 +42,9 @@ export default function CalendarEditor({ initial, labels: t, busy, onCancel, onS
   const [weekdays, setWeekdays] = useState(() => initial.weekdays.map((name, key) => ({ name, key })));
   const [yearLabel, setYearLabel] = useState(initial.yearLabel);
   const [firstWeekday, setFirstWeekday] = useState(initial.firstWeekday);
-  const [current, setCurrent] = useState(initial.current);
+  // The date stays in its month when that one moves or others come before it
+  const [current, setCurrent] = useState(() => ({ year: initial.current.year, day: initial.current.day, monthKey: initial.current.month }));
+  const currentMonth = Math.max(0, months.findIndex((month) => month.key === current.monthKey));
   const [error, setError] = useState<string | null>(null);
 
   const monthName = (index: number) => months[index].name.trim() || formatMessage(t.monthFallback, { number: index + 1 });
@@ -63,7 +65,7 @@ export default function CalendarEditor({ initial, labels: t, busy, onCancel, onS
       setPart(unnamed);
       return setError(t.namesRequired);
     }
-    const date = clampDate(draft, current);
+    const date = clampDate(draft, { year: current.year, month: currentMonth, day: current.day });
     const payload = parseCalendar({ ...draft, current: date });
     if (!payload || !isValidDate(payload, date)) return setError(t.invalid);
     setError(null);
@@ -111,7 +113,12 @@ export default function CalendarEditor({ initial, labels: t, busy, onCancel, onS
                 months.length,
                 1,
                 (delta) => setMonths((list) => moved(list, index, delta)),
-                () => setMonths((list) => list.filter((item) => item.key !== month.key)),
+                () => {
+                  const next = months.filter((item) => item.key !== month.key);
+                  setMonths(next);
+                  // The month of the date is gone: the one that takes its place
+                  if (month.key === current.monthKey) setCurrent((date) => ({ ...date, monthKey: next[Math.min(index, next.length - 1)].key }));
+                },
               ),
             )}
           </ol>
@@ -172,7 +179,7 @@ export default function CalendarEditor({ initial, labels: t, busy, onCancel, onS
       <div {...tabPanelProps('calendar', 'date', part === 'date')}>
         <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1.25fr)] gap-3">
           <NumberField label={t.day} value={current.day} min={1} max={CALENDAR_LIMITS.daysPerMonth} onChange={(day) => day !== null && setCurrent((date) => ({ ...date, day }))} />
-          <SelectField label={t.month} value={String(Math.min(current.month, months.length - 1))} options={months.map((_, index) => ({ value: String(index), label: monthName(index) }))} onChange={(value) => setCurrent((date) => ({ ...date, month: Number(value) }))} />
+          <SelectField label={t.month} value={String(currentMonth)} options={months.map((_, index) => ({ value: String(index), label: monthName(index) }))} onChange={(value) => setCurrent((date) => ({ ...date, monthKey: months[Number(value)].key }))} />
           <NumberField label={t.year} value={current.year} min={-CALENDAR_LIMITS.year} max={CALENDAR_LIMITS.year} onChange={(year) => year !== null && setCurrent((date) => ({ ...date, year }))} />
         </div>
       </div>

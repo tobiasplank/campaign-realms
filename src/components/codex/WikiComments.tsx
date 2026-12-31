@@ -4,7 +4,7 @@
  * parties. DM roles read all comments and may delete any; authors edit and
  * delete their own.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import ActionMenu from '../base/ActionMenu';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
@@ -38,6 +38,8 @@ interface WikiCommentsProps {
   /** Names of all parties the reader knows */
   partyNames: ReadonlyMap<string, string>;
   onChanged: () => Promise<void>;
+  /** The entry while a comment on it is begun and not sent, else null */
+  onDraft: (entryId: string | null) => void;
 }
 
 function errorText(err: unknown, t: CodexLabels['comments']): string {
@@ -53,6 +55,7 @@ function CommentForm({
   submitLabel,
   onSubmit,
   onCancel,
+  onDraft,
 }: {
   t: CodexLabels['comments'];
   initial: string;
@@ -61,10 +64,17 @@ function CommentForm({
   submitLabel: string;
   onSubmit: (text: string, audience: WikiCommentAudience) => Promise<boolean>;
   onCancel?: () => void;
+  onDraft: (begun: boolean) => void;
 }) {
   const [text, setText] = useState(initial);
   const [audience, setAudience] = useState<WikiCommentAudience>(initialAudience);
   const [busy, setBusy] = useState(false);
+  const begun = text.trim() !== initial.trim();
+  useEffect(() => {
+    if (!begun) return;
+    onDraft(true);
+    return () => onDraft(false);
+  }, [begun, onDraft]);
   const options: { value: WikiCommentAudience; label: string }[] = [
     { value: 'all', label: t.everyone },
     { value: 'dm', label: t.dmOnly },
@@ -99,10 +109,18 @@ function CommentForm({
   );
 }
 
-export default function WikiComments({ t: labels, lang, campaignId, entryId, keys, identity, isDm, comments, parties, partyNames, onChanged }: WikiCommentsProps) {
+export default function WikiComments({ t: labels, lang, campaignId, entryId, keys, identity, isDm, comments, parties, partyNames, onChanged, onDraft }: WikiCommentsProps) {
   const t = labels.comments;
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [freshBegun, setFreshBegun] = useState(false);
+  const [editBegun, setEditBegun] = useState(false);
+  const begun = freshBegun || editBegun;
+  useEffect(() => {
+    if (!begun) return;
+    onDraft(entryId);
+    return () => onDraft(null);
+  }, [begun, entryId, onDraft]);
   const confirmation = useConfirmation(t.cancel);
 
   /** Who reads a comment not everyone does: "for the Night Watch" */
@@ -152,7 +170,7 @@ export default function WikiComments({ t: labels, lang, campaignId, entryId, key
               return (
                 <li key={comment.id}>
                   <div className="min-w-0 flex-1">
-                    <CommentForm t={t} initial={comment.payload.text} initialAudience={comment.payload.audience} parties={parties} submitLabel={t.save} onSubmit={(text, audience) => save(text, audience, comment)} onCancel={() => setEditing(null)} />
+                    <CommentForm t={t} initial={comment.payload.text} initialAudience={comment.payload.audience} parties={parties} submitLabel={t.save} onSubmit={(text, audience) => save(text, audience, comment)} onCancel={() => setEditing(null)} onDraft={setEditBegun} />
                   </div>
                 </li>
               );
@@ -178,12 +196,13 @@ export default function WikiComments({ t: labels, lang, campaignId, entryId, key
         </ul>
       )}
       {error && <Alert tone="danger">{error}</Alert>}
-      {editing === null && (
+      {/* Stays, so a comment begun before another one is edited is not lost */}
+      <div hidden={editing !== null}>
         <div className="space-y-2">
-          <CommentForm t={t} initial="" initialAudience="all" parties={parties} submitLabel={t.send} onSubmit={(text, audience) => save(text, audience, null)} />
+          <CommentForm t={t} initial="" initialAudience="all" parties={parties} submitLabel={t.send} onSubmit={(text, audience) => save(text, audience, null)} onDraft={setFreshBegun} />
           {!isDm && <p className="text-2xs text-fg-secondary">{t.dmHint}</p>}
         </div>
-      )}
+      </div>
     </section>
   );
 }

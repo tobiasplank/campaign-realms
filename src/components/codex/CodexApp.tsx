@@ -16,6 +16,7 @@ import { LoadingNote } from '../base/Placeholder';
 import SearchField from '../base/SearchField';
 import { useBackStep } from '../base/useBackStep';
 import { useSplit } from '../base/useSplit';
+import { useUnsaved } from '../base/useUnsaved';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
 import IdentityGate from '../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../i18n';
@@ -28,7 +29,7 @@ import { characterNames } from '../../lib/campaign/characterCards';
 import { loadParties } from '../../lib/campaign/parties';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import { localize } from '../../lib/srd/content';
-import { audienceLabel } from '../../lib/wiki/audience';
+import { audienceLabel, DM_ONLY } from '../../lib/wiki/audience';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { isObject } from '../../lib/validate';
@@ -189,7 +190,7 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
     return {
       options: audiences,
       labelOf,
-      title: props.isDm ? (audience: string) => formatMessage(t.secrets.visibleTo, { names: labelOf(audience) }) : () => t.secrets.shared,
+      title: props.isDm ? (audience: string) => (audience === DM_ONLY ? t.audience.dmOnly : formatMessage(t.secrets.visibleTo, { names: labelOf(audience) })) : () => t.secrets.shared,
       veilLabel: t.secrets.veilLabel,
     };
   }, [audiences, props.isDm, t]);
@@ -214,7 +215,41 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
+  /** The entry a comment is begun on; leaving it asks first */
+  const [commentOn, setCommentOn] = useState<{ id: string } | null>(null);
+  const onDraft = useCallback((id: string | null) => setCommentOn(id === null ? null : { id }), []);
+  const asked = useRef<(() => void) | null>(null);
+  const askComment = useRef<((go: () => void) => boolean) | null>(null);
+  const comment = useUnsaved(
+    commentOn,
+    () => {
+      setCommentOn(null);
+      askComment.current = null;
+      guard.current = null;
+      asked.current?.();
+    },
+    dictionary.ui.close,
+  );
+  const { leave: leaveComment, watch: { onInput: commentTyped } } = comment;
+  useEffect(() => {
+    if (!commentOn) return;
+    commentTyped();
+    const ask = (go: () => void) => {
+      asked.current = go;
+      return leaveComment();
+    };
+    askComment.current = ask;
+    guard.current = () => ask(() => window.history.back());
+    return () => {
+      askComment.current = null;
+      guard.current = null;
+    };
+    // The functions of the hook only reach its refs and states
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a new pair with every render would do the same
+  }, [commentOn]);
+
   const navigate = useCallback((next: CodexRoute, replace = false) => {
+    if (askComment.current?.(() => navigate(next, replace))) return;
     const target: CodexRoute = next.page === 'entry' && !next.view ? { ...next, view: lastView.current } : next;
     const url = `${window.location.pathname}${routeQuery(target)}`;
     const before = stepsSinceList();
@@ -234,6 +269,7 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
     else navigate(route.page === 'edit' && route.code ? { page: 'entry', code: route.code } : { page: 'home', view: lastView.current }, true);
   };
   const toList = () => {
+    if (askComment.current?.(toList)) return;
     const steps = stepsSinceList();
     if (steps) window.history.go(-steps);
     else navigate({ page: 'home', view }, true);
@@ -399,7 +435,7 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
     );
 
   // Wide: something always stands beside the list; only what the reader opened counts as read
-  const current = route.page === 'entry' ? graph.byCode.get(route.code) : (found[0] ?? graph.items[0]);
+  const current = route.page === 'entry' ? graph.byCode.get(route.code) : ((commentOn && graph.byId.get(commentOn.id)) ?? found[0] ?? graph.items[0]);
   const shown = current && items.find((item) => item.id === current.id);
   const search = <SearchField label={t.search} value={query} onChange={setQuery} placeholder={t.searchPlaceholder} clearLabel={t.encyclopedia.clear} hideLabel />;
   return (
@@ -482,6 +518,7 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
                     parties={audiences.parties.filter((party) => commentParties.includes(party.id))}
                     partyNames={partyNames}
                     onChanged={reload}
+                    onDraft={onDraft}
                   />
                 )
               }
@@ -490,6 +527,7 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
         </section>
       </div>
       {filterView}
+      {comment.question}
     </>
   );
 }

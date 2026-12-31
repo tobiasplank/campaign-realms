@@ -247,11 +247,12 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
               hint={visibility === 'selected' ? undefined : e.visibilityHint}
             />
             {visibility === 'selected' && <AudiencePicker value={audience} onChange={setAudience} options={secretView.options} t={t.audience} />}
-            {linksHidden && <Alert tone="warning">{e.hiddenLinks}</Alert>}
           </div>
           <WriteRights t={t} value={editors} onChange={setEditors} secretView={secretView} closeLabel={dictionary.ui.close} />
         </div>
 
+        {/* Links are made in the first two steps, and each can save */}
+        {linksHidden && <Alert tone="warning">{e.hiddenLinks}</Alert>}
         <Button type="button" variant="primary" className="max-sm:w-full" busy={busy} onClick={forward}>
           {!current && next ? e.next[next] : changed?.replaceable ? t.changed.replace : e.save}
         </Button>
