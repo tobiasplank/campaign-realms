@@ -73,9 +73,9 @@ export const texts = {
   },
   stale: {
     title: "The latest state couldn't be loaded right now.",
-    text: "The page keeps trying by itself. What you typed stays.",
+    text: "The page keeps trying by itself. Your text stays here as long as the page is open.",
     offline: "No connection",
-    since: "You see the state from {time}. We keep trying by ourselves. What you typed stays.",
+    since: "You see the state from {time}. We keep trying by ourselves. Your text stays here as long as the page is open.",
     now: "Now",
     nowLabel: "Try now",
   },

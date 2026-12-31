@@ -75,9 +75,9 @@ export const texts: typeof english = {
   },
   stale: {
     title: "Der neueste Stand konnte gerade nicht geladen werden.",
-    text: "Die Seite versucht es von selbst weiter. Deine Eingaben bleiben stehen.",
+    text: "Die Seite versucht es von selbst weiter. Dein Text bleibt hier, solange die Seite offen ist.",
     offline: "Keine Verbindung",
-    since: "Du siehst den Stand von {time}. Wir versuchen es von selbst weiter. Deine Eingaben bleiben stehen.",
+    since: "Du siehst den Stand von {time}. Wir versuchen es von selbst weiter. Dein Text bleibt hier, solange die Seite offen ist.",
     now: "Jetzt",
     nowLabel: "Jetzt versuchen",
   },
