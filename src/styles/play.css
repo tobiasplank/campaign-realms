@@ -684,9 +684,12 @@ button.realm-pip:hover::before {
   z-index: 45;
   right: 1rem;
   /* Above the strip of what runs right now (campaign-head.css) */
-  bottom: calc(1rem + var(--realm-bottom-inset) + var(--realm-live-inset, 0px));
+  --realm-roll-card-bottom: calc(1rem + var(--realm-bottom-inset) + var(--realm-live-inset, 0px));
+  bottom: var(--realm-roll-card-bottom);
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  /* Never past the top of the window: the rolls scroll, the close button stays */
+  max-height: calc(100dvh - var(--realm-roll-card-bottom) - var(--realm-top-inset, 0px) - 0.5rem);
   gap: 0.625rem;
   width: min(23rem, calc(100vw - 2rem));
   padding: 1.125rem 1.25rem 0.875rem;
@@ -703,6 +706,16 @@ button.realm-pip:hover::before {
   z-index: -1;
   background: var(--realm-bg-raised);
   clip-path: var(--realm-cut-panel);
+}
+
+/* As wide as the card, so nothing cuts the focus outlines at its sides */
+.realm-roll-card__body {
+  display: grid;
+  gap: 0.625rem;
+  margin: 0 -1.25rem -0.875rem;
+  padding: 0.25rem 1.25rem 0.875rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* Names of features and damage types can be longer than the card is wide */
@@ -749,7 +762,7 @@ button.realm-pip:hover::before {
   .realm-roll-card {
     right: 0.5rem;
     left: 0.5rem;
-    bottom: calc(0.5rem + var(--realm-bottom-inset) + var(--realm-live-inset, 0px));
+    --realm-roll-card-bottom: calc(0.5rem + var(--realm-bottom-inset) + var(--realm-live-inset, 0px));
     width: auto;
   }
 }

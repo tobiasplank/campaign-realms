@@ -87,66 +87,68 @@ export default function RollCard({ dictionary }: { dictionary: TranslationDictio
             <h2 className="min-w-0 pt-1.5 font-serif text-xl leading-tight font-medium text-heading [overflow-wrap:anywhere]">{label}</h2>
             <Button icon="close" aria-label={dictionary.ui.close} onClick={close} />
           </header>
-          {shown.map(({ entry, note, group }, index) => (
-            <div key={index} className="flex items-center gap-5">
-              <p className="realm-roll-card__total realm-num" data-natural={entry.natural} data-part={shown.length > 1 || undefined} key={entry.id}>
-                {entry.total}
-              </p>
-              <div className="min-w-0 text-sm text-fg-secondary">
-                {group?.part && <p className="font-semibold text-fg">{group.part}</p>}
-                {entry.dice.length > 0 && (
-                  <p>
-                    {localDice(entry.formula.replace(/\s*[+-]\s*\d+(?=$|\s)/, ''), labels)}: <strong className="realm-num text-fg">{entry.dice.join(entry.formula.startsWith('1d20') ? ' | ' : ' + ')}</strong>
-                    {entry.mode !== 'normal' && ` (${labels[entry.mode]})`}
-                  </p>
-                )}
-                {entry.modifier !== 0 && entry.dice.length > 0 && (
-                  <p>
-                    {t.bonus}: <strong className="realm-num text-fg">{entry.modifier > 0 ? `+${entry.modifier}` : `\u2212${Math.abs(entry.modifier)}`}</strong>
-                  </p>
-                )}
-                {naturalOf(entry) && <p className={entry.natural === 'critical' ? 'font-semibold text-gold' : 'font-semibold text-danger'}>{naturalOf(entry)}</p>}
-                {note && <p className="text-xs">{note}</p>}
+          <div className="realm-roll-card__body">
+            {shown.map(({ entry, note, group }, index) => (
+              <div key={index} className="flex items-center gap-5">
+                <p className="realm-roll-card__total realm-num" data-natural={entry.natural} data-part={shown.length > 1 || undefined} key={entry.id}>
+                  {entry.total}
+                </p>
+                <div className="min-w-0 text-sm text-fg-secondary">
+                  {group?.part && <p className="font-semibold text-fg">{group.part}</p>}
+                  {entry.dice.length > 0 && (
+                    <p>
+                      {localDice(entry.formula.replace(/\s*[+-]\s*\d+(?=$|\s)/, ''), labels)}: <strong className="realm-num text-fg">{entry.dice.join(entry.formula.startsWith('1d20') ? ' | ' : ' + ')}</strong>
+                      {entry.mode !== 'normal' && ` (${labels[entry.mode]})`}
+                    </p>
+                  )}
+                  {entry.modifier !== 0 && entry.dice.length > 0 && (
+                    <p>
+                      {t.bonus}: <strong className="realm-num text-fg">{entry.modifier > 0 ? `+${entry.modifier}` : `\u2212${Math.abs(entry.modifier)}`}</strong>
+                    </p>
+                  )}
+                  {naturalOf(entry) && <p className={entry.natural === 'critical' ? 'font-semibold text-gold' : 'font-semibold text-danger'}>{naturalOf(entry)}</p>}
+                  {note && <p className="text-xs">{note}</p>}
+                </div>
               </div>
-            </div>
-          ))}
-          {shown.some(({ shared }) => shared) && (
-            <p className="flex items-center gap-2 text-xs text-fg-secondary">
-              <Icon name="users" className="shrink-0" />
-              {t.shared}
-            </p>
-          )}
-          <div className="flex flex-wrap items-center gap-x-2">
-            {shown.map(({ entry, action, group, again }) => (
-              <Fragment key={entry.id}>
-                {action && (
-                  <Button
-                    icon="sparkles"
-                    onClick={() => {
-                      // The others of its group stay, the new result takes its place
-                      if (shown.length === 1) close();
-                      action.run();
-                    }}
-                  >
-                    {group?.part ? `${group.part}: ${action.label}` : action.label}
-                  </Button>
-                )}
-                {again && (
-                  <Button icon="rotate-ccw" onClick={again}>
-                    {t.again}
-                  </Button>
-                )}
-              </Fragment>
             ))}
-            <Button
-              icon="history"
-              onClick={() => {
-                close();
-                openRollList();
-              }}
-            >
-              {labels.heading}
-            </Button>
+            {shown.some(({ shared }) => shared) && (
+              <p className="flex items-center gap-2 text-xs text-fg-secondary">
+                <Icon name="users" className="shrink-0" />
+                {t.shared}
+              </p>
+            )}
+            <div className="flex flex-wrap items-center gap-x-2">
+              {shown.map(({ entry, action, group, again }) => (
+                <Fragment key={entry.id}>
+                  {action && (
+                    <Button
+                      icon="sparkles"
+                      onClick={() => {
+                        // The others of its group stay, the new result takes its place
+                        if (shown.length === 1) close();
+                        action.run();
+                      }}
+                    >
+                      {group?.part ? `${group.part}: ${action.label}` : action.label}
+                    </Button>
+                  )}
+                  {again && (
+                    <Button icon="rotate-ccw" onClick={again}>
+                      {t.again}
+                    </Button>
+                  )}
+                </Fragment>
+              ))}
+              <Button
+                icon="history"
+                onClick={() => {
+                  close();
+                  openRollList();
+                }}
+              >
+                {labels.heading}
+              </Button>
+            </div>
           </div>
         </section>
       )}
