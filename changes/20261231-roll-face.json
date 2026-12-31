@@ -1,0 +1,4 @@
+{
+  "parts": { "dashboard": "patch" },
+  "summary": "A roll of a character who is no longer in the campaign shows the member's profile picture instead of another character"
+}

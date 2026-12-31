@@ -48,10 +48,14 @@ export function onOverviewPeople(listener: () => void): () => void {
 /** Profile pictures of those who have one */
 export const avatarsOf = (members: readonly { id: string; avatarUrl: string | null }[]): ReadonlyMap<string, string> => new Map(members.flatMap(({ id, avatarUrl }) => (avatarUrl ? [[id, avatarUrl] as const] : [])));
 
-/** The picture beside a line of the table: the named character, else any of the same member */
+/**
+ * The character beside a line of the table: the named one and no other, so a
+ * roll of a character who has left never shows somebody else; a line without
+ * a character's name takes any of the same member.
+ */
 export function faceOf(faces: readonly OverviewFace[], ownerId: string, characterName?: string): OverviewFace | null {
   const own = faces.filter((face) => face.ownerId === ownerId);
-  return own.find((face) => face.name === characterName) ?? own[0] ?? null;
+  return (characterName ? own.find((face) => face.name === characterName) : own[0]) ?? null;
 }
 
 /** Characters whose cards could be opened, as faces */
