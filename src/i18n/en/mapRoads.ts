@@ -128,6 +128,7 @@ export const texts = {
       noScale: "This map has no scale yet, so no times can be worked out.",
       setScale: "Grid and scale",
       noScalePlayer: "As soon as your DM sets one, you can plan routes here.",
+      detour: "Straight ahead it is about {length}. Do you want to go cross-country? Then draw a way of your own.",
       own: "Draw a way of your own",
       ownAgain: "Draw your own way anew",
       ownHint: "Only you see this way. It is not saved.",

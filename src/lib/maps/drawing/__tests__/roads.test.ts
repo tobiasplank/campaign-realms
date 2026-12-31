@@ -5,7 +5,7 @@ import { hideLine, NO_ROADS, parseRoads, showLine, splitRoads, type MapRoads, ty
 import type { CellPoint } from '../outline';
 import type { DrawingPart, LinePart } from '../parts';
 import { hiddenFirst, isForTravel, questionKey, withDrawnRoads, type DrawnRoads, type RoadAnswer, type RoadQuestion } from '../roads';
-import { parseTraces, sourcesOf, type RoadTrace } from '../traces';
+import { parseTraces, shownIdsOf, sourcesOf, type RoadTrace } from '../traces';
 import { idOf, room } from './examples';
 
 const pixels = 10;
@@ -21,15 +21,18 @@ function drawing(cell: 'mi' | 'ft' = 'mi') {
   const state = { roads: NO_ROADS as MapRoads, traces: [] as RoadTrace[], travel: undefined as boolean | undefined };
   const settings = () => ({ travel: state.travel, cell: { value: 1, unit: cell }, finished: { pixels, digest: '', roads: state.traces } }) as const;
   /** What a DM is asked before "Done" */
-  const asked = (parts: DrawingPart[]): RoadQuestion[] => withDrawnRoads({ settings: settings(), parts, sources, roads: state.roads, pixels, size, answers: new Map(), newId }).questions;
+  const asked = (parts: DrawingPart[]): RoadQuestion[] => withDrawnRoads({ settings: settings(), parts, sources, shownIds: new Map(), roads: state.roads, pixels, size, answers: new Map(), newId }).questions;
+  /** Read before "Done", as they need the browser's hashing; without them the roads that are shown get new ids */
+  let shownIds: ReadonlyMap<string, string> = new Map();
   return {
     state,
     asked,
-    first: (parts: DrawingPart[]) => hiddenFirst(settings(), parts, sources, state.roads),
+    readTraces: async () => void (shownIds = await shownIdsOf(state.traces)),
+    first: (parts: DrawingPart[]) => hiddenFirst(settings(), parts, sources, shownIds, state.roads),
     /** `seen`: the questions the DM saw, all of them unless it says otherwise */
     done(parts: DrawingPart[], answer: RoadAnswer = 'keep', seen = asked(parts)): DrawnRoads {
       const answers = new Map(seen.map((question) => [questionKey(question), answer]));
-      const result = withDrawnRoads({ settings: settings(), parts, sources, roads: state.roads, pixels, size, answers, newId });
+      const result = withDrawnRoads({ settings: settings(), parts, sources, shownIds, roads: state.roads, pixels, size, answers, newId });
       Object.assign(state, { roads: result.roads, traces: result.traces });
       expect(parseTraces(result.traces)).toEqual(result.traces);
       const { open, secret } = splitRoads(result.roads);
@@ -233,6 +236,36 @@ describe('roads of a drawing', () => {
     expect(map.state.roads.lines).toMatchObject([{ points: [{ x: 100, y: 100 }, { x: 300, y: 100 }] }]);
   });
 
+  it('are hidden again although nobody noted that the drawing showed them', async () => {
+    const secret = { ...straight, secret: true as const };
+    const hidden = async () => {
+      const map = drawing();
+      map.done([secret]);
+      await map.readTraces();
+      return { map, old: map.state.traces, id: map.secret()[0].id };
+    };
+    const { map, old, id } = await hidden();
+    map.done([straight]);
+    const [{ id: shown }] = map.open();
+    expect(shown).not.toBe(id);
+    // The note is from before
+    map.state.traces = old;
+    expect(map.first([secret])).toEqual([shown]);
+    expect(map.done([secret])).toMatchObject({ taken: 0, hiddenAgain: [] });
+    expect(map.open()).toEqual([]);
+    // Shown once more under another id
+    await map.readTraces();
+    map.done([straight]);
+    expect([id, shown]).not.toContain(map.open()[0].id);
+
+    // By hand it gets an id nobody derives, and stays
+    const { map: other } = await hidden();
+    other.state.roads = showLine(other.state.roads, other.state.roads.lines[0].id, other.newId);
+    expect(other.first([secret])).toEqual([]);
+    other.done([secret]);
+    expect(other.open()).toHaveLength(1);
+  });
+
   it('replace only what the DM was asked about', () => {
     const map = drawing();
     const other = line(2, [[50, 50], [60, 50]]);
@@ -303,4 +336,12 @@ it('refuses damaged traces', () => {
 it('gives every line the same source each time, and another one in every drawing', async () => {
   expect(await sourcesOf(idOf(900), [straight, room(9)])).toEqual(new Map([[straight.id, sources.get(straight.id)]]));
   expect((await sourcesOf(idOf(901), [straight])).get(straight.id)).not.toBe(sources.get(straight.id));
+});
+
+it('derives the id of a shown road from what only the drawing holds', async () => {
+  const [part, hid] = [idOf(1), idOf(2)];
+  const [id] = [...(await shownIdsOf([{ part, mark: 'a', hid }, { part: idOf(3), mark: 'a' }])).values()];
+  // Another line with the same road before gives another id, so the old id alone says nothing
+  expect((await shownIdsOf([{ part: idOf(4), mark: 'a', hid }])).get(idOf(4))).not.toBe(id);
+  expect((await shownIdsOf([{ part, mark: 'b', hid }])).get(part)).toBe(id);
 });

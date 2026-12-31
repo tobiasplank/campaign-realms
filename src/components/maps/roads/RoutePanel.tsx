@@ -13,7 +13,7 @@ import { mapIcon } from '../../../lib/icons/maps';
 import { PACES, TERRAINS, VESSEL_SPEED } from '../../../lib/rules/srd521/travel';
 import { dayOf, MEANS, modeOf, namesAlong, planJourney, terrainsOf, vesselOf, type Means } from '../../../lib/maps/network/plan';
 import { isWaterway } from '../../../lib/maps/network/roads';
-import { ownWay, type MapScale, type Route } from '../../../lib/maps/network/route';
+import { milesAlong, ownWay, type MapScale, type Route } from '../../../lib/maps/network/route';
 import { layOut } from '../../../lib/maps/travel/schedule';
 import { compareLabels } from '../../../lib/ui/collate';
 import { formatMessage } from '../../../lib/ui/format';
@@ -36,6 +36,8 @@ interface RoutePanelProps {
 const VIA_MAX = 5;
 const [NONE, MAP, SPOT] = ['', 'map', 'spot'];
 const MOST_NIGHTS_NAMED = 1;
+/** A way this much longer than the straight line is worth a word */
+const DETOUR = 1.4;
 
 export default function RoutePanel({ lang, roads: tool, scale, onScale, onClose }: RoutePanelProps) {
   const all = getTranslations(lang).mapRoads;
@@ -114,6 +116,13 @@ export default function RoutePanel({ lang, roads: tool, scale, onScale, onClose 
   const means: Means[] = MEANS.filter((one) => water || vesselOf(one) === undefined || one === 'airship');
   const meansHint = trip.means === 'mount' ? t.mountHint : trip.means === 'airship' ? formatMessage(t.airHint, { length: perHour ?? '' }) : perHour ? formatMessage(t.vesselHint, { length: perHour }) : undefined;
   const now = routes[chosen];
+  // Straight between spots the reader sees, so it tells of no hidden road
+  const straight = scale && complete && !same && !vessel && trip.own.length < 2 ? milesAlong(scale, spots) : null;
+  const detour = straight !== null && straight > 0 && now && !now.own && now.route.miles >= straight * DETOUR;
+  const drawOwn = () => {
+    change({ own: [] });
+    setMode({ kind: 'plan', picking: 'own' });
+  };
   return (
     <MapPanel title={t.title} closeLabel={all.close} onClose={onClose} id="route">
       <Button variant="ghost" size="sm" icon="arrow-left" className="self-start justify-self-start" onClick={() => setMode({ kind: 'list', picked: null })}>
@@ -168,6 +177,14 @@ export default function RoutePanel({ lang, roads: tool, scale, onScale, onClose 
               <p className="sr-only" role="status">
                 {detailOf(now.route)}
               </p>
+              {detour && (
+                <div className="mt-3">
+                  <p className="text-sm text-fg-secondary">{formatMessage(t.detour, { length: milesText(straight, lang) })}</p>
+                  <Button variant="ghost" size="sm" icon="pencil" onClick={drawOwn}>
+                    {t.own}
+                  </Button>
+                </div>
+              )}
             </div>
           )}
           {!complete && routes.length === 0 && <p className="text-fg-secondary">{t.start}</p>}
@@ -216,10 +233,7 @@ export default function RoutePanel({ lang, roads: tool, scale, onScale, onClose 
               variant="ghost"
               icon="pencil"
               aria-describedby={noteId}
-              onClick={() => {
-                change({ own: [] });
-                setMode({ kind: 'plan', picking: 'own' });
-              }}
+              onClick={drawOwn}
             >
               {trip.own.length > 1 ? t.ownAgain : t.own}
             </Button>

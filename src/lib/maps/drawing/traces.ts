@@ -24,6 +24,12 @@ export async function sourcesOf(drawingId: string, parts: readonly DrawingPart[]
   return new Map(await Promise.all(lines.map(async ({ id }) => [id, await idFrom(`road of drawing ${drawingId.toLowerCase()} ${id.toLowerCase()}`)] as const)));
 }
 
+/** The id each hidden road gets when the drawing shows it, by line: so a later "Done" that never heard of it still knows that no DM showed the road by hand. Nobody without the drawing can work it out, also not from the id the road had before. */
+export async function shownIdsOf(traces: readonly RoadTrace[]): Promise<ReadonlyMap<string, string>> {
+  const hidden = traces.flatMap(({ part, hid }) => (hid === undefined ? [] : [{ part, hid }]));
+  return new Map(await Promise.all(hidden.map(async ({ part, hid }) => [part, await idFrom(`road ${hid} shown by line ${part}`)] as const)));
+}
+
 /** An id that follows from a text; the text can't be told from it */
 export async function idFrom(text: string): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));

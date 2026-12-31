@@ -47,6 +47,14 @@ describe('planning a route', () => {
     expect(html).toContain('16 hr, 2 days with 1 camp');
   });
 
+  it('names the straight line only when the road goes a long way round', () => {
+    expect(route(chosen)).not.toContain('Straight ahead');
+    const round: RoadLine = { ...coast, points: [{ x: 0, y: 0 }, { x: 240, y: 300 }, { x: 480, y: 0 }] };
+    const html = route({ ...chosen, roads: { ...NO_ROADS, lines: [round] } });
+    expect(html).toContain('Straight ahead it is about 48 mi.');
+    expect(route({ ...chosen, trip: { ...chosen.trip, own: [places[0], places[1]] }, roads: { ...NO_ROADS, lines: [round] } })).not.toContain('Straight ahead');
+  });
+
   it('gives no times without a scale and says who can set one', () => {
     expect(route(chosen, null)).toContain('As soon as your DM sets one');
   });

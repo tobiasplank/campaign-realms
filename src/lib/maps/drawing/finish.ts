@@ -27,7 +27,7 @@ import { followMap, marksWith, overwritten, placesOf, spotsOf, withFollowed, typ
 import { openPictureCutter } from './picture';
 import type { DrawingSettings } from './settings';
 import { hiddenFirst, isForTravel, withDrawnRoads, type DrawnRoads, type RoadAnswer } from './roads';
-import { idFrom, sourcesOf } from './traces';
+import { idFrom, shownIdsOf, sourcesOf } from './traces';
 import { pictureParts, placesHeldBack } from './visible';
 
 /** Pixels of a cell in the finished picture; a small map is no sharper than its materials */
@@ -159,12 +159,13 @@ export async function roadQuestions(drawingId: string, settings: DrawingSettings
   const pixels = pixelsFor(settings);
   const size = { width: settings.width * pixels, height: settings.height * pixels };
   const roads = roadsIn(marks.roads, settings.finished ? pixels / settings.finished.pixels : 1, size);
-  return withDrawnRoads({ settings, parts, sources: await sourcesOf(drawingId, parts), roads, pixels, size, answers: new Map(), newId: () => crypto.randomUUID() }).questions;
+  return withDrawnRoads({ settings, parts, sources: await sourcesOf(drawingId, parts), shownIds: await shownIdsOf(settings.finished?.roads ?? []), roads, pixels, size, answers: new Map(), newId: () => crypto.randomUUID() }).questions;
 }
 
 export async function finishDrawing({ campaignId, drawing, settings, parts, agreed, roadAnswers = new Map() }: FinishInput, keys: CampaignKeys, identity: Identity, options: MapUploadOptions = {}): Promise<FinishResult> {
   const pixels = pixelsFor(settings);
   const sources = await sourcesOf(drawing.id, parts);
+  const shownIds = await shownIdsOf(settings.finished?.roads ?? []);
   const scene = pictureScene(settings, parts);
   const finished = { pixels, digest: await digestOf(scene, settings, pixels) };
   const source: MapSource = (key) =>
@@ -195,7 +196,7 @@ export async function finishDrawing({ campaignId, drawing, settings, parts, agre
   const place = async (open: OpenMap, marks: MapMarks): Promise<Pick<FinishResult, 'finished' | 'followed' | 'marked' | 'roads'> & { changed: boolean }> => {
     const { followed, all, held } = drawnWith(marks);
     const size = open.map.payload.picture;
-    const { roads, traces, questions: _questions, ...told } = withDrawnRoads({ settings, parts, sources, roads: marks.roads, pixels, size, answers: roadAnswers, newId: () => crypto.randomUUID() });
+    const { roads, traces, questions: _questions, ...told } = withDrawnRoads({ settings, parts, sources, shownIds, roads: marks.roads, pixels, size, answers: roadAnswers, newId: () => crypto.randomUUID() });
     const next = { ...marksWith(marks, all, pixels, size, held, () => crypto.randomUUID()), roads };
     const before = marksOf(open);
     const changed = !sameMarks(next, before);
@@ -251,7 +252,7 @@ export async function finishDrawing({ campaignId, drawing, settings, parts, agre
   /** Hidden places can't be read: the map keeps its places as they are, but for those players must not get */
   const keep = async (open: OpenMap, marks: MapMarks): ReturnType<typeof place> => {
     const held = placesHeldBack(parts);
-    const closed = new Set(hiddenFirst(settings, parts, sources, marks.roads));
+    const closed = new Set(hiddenFirst(settings, parts, sources, shownIds, marks.roads));
     const next = { ...marks, places: marks.places.filter(({ nodeId }) => !held.has(nodeId)), roads: { ...marks.roads, lines: marks.roads.lines.filter((line) => !closed.has(line.id)) } };
     const changed = !sameMarks(next, marksOf(open));
     try {
@@ -268,7 +269,7 @@ export async function finishDrawing({ campaignId, drawing, settings, parts, agre
     if (replaced.some(isNews)) throw new FinishOverwritesError(replaced);
   }
   // A road into a room that is hidden now goes from players before the picture does, and keeps its name for DM roles
-  const closed = locked ? [] : hiddenFirst(settings, parts, sources, marksOf(before).roads);
+  const closed = locked ? [] : hiddenFirst(settings, parts, sources, shownIds, marksOf(before).roads);
   if (closed.length > 0) {
     const marks = marksOf(before);
     await saveMarks(campaignId, before, { ...marks, roads: closed.reduce(hideLine, marks.roads) }, knownFrom(await requestContentOutline(campaignId)), keys, identity);

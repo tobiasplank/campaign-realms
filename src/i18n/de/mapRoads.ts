@@ -130,6 +130,7 @@ export const texts: typeof english = {
       noScale: "Diese Karte hat noch keinen Maßstab, deshalb lassen sich keine Zeiten berechnen.",
       setScale: "Raster und Maßstab",
       noScalePlayer: "Sobald dein DM ihn festlegt, kannst du hier Routen planen.",
+      detour: "Geradeaus sind es etwa {length}. Wollt ihr querfeldein? Dann zeichne einen eigenen Weg ein.",
       own: "Eigenen Weg einzeichnen",
       ownAgain: "Eigenen Weg neu zeichnen",
       ownHint: "Nur du siehst diesen Weg. Er wird nicht gespeichert.",

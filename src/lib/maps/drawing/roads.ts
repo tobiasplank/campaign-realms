@@ -165,6 +165,8 @@ export interface DrawnRoadsInput {
   settings: Pick<DrawingSettings, 'travel' | 'cell' | 'finished'>;
   parts: readonly DrawingPart[];
   sources: ReadonlyMap<string, string>;
+  /** From `shownIdsOf` the traces in the settings */
+  shownIds: ReadonlyMap<string, string>;
   /** Those of the map as it is now, in its pixels */
   roads: MapRoads;
   pixels: number;
@@ -184,7 +186,7 @@ function hiddenLines(parts: readonly DrawingPart[]): (part: string) => boolean {
 }
 
 /** The roads of the map with those of the drawing */
-export function withDrawnRoads({ settings, parts, sources, roads: before, pixels, size, answers, newId }: DrawnRoadsInput): DrawnRoads {
+export function withDrawnRoads({ settings, parts, sources, shownIds, roads: before, pixels, size, answers, newId }: DrawnRoadsInput): DrawnRoads {
   const on = isForTravel(settings);
   const traces = new Map((settings.finished?.roads ?? []).map((trace) => [trace.part, trace]));
   const isHidden = hiddenLines(parts);
@@ -252,14 +254,15 @@ export function withDrawnRoads({ settings, parts, sources, roads: before, pixels
     // The later act counts, and where nobody knows which one that was, the road is hidden
     let hid = trace?.hid;
     if (hides) {
-      if (!roads.hidden.has(line.id) && (hid === undefined || (changed && !waits))) {
-        if (hid !== undefined) hiddenAgain.push({ name: line.name ?? null, kind: line.kind });
+      const byDrawing = hid === undefined || line.id === shownIds.get(part.id);
+      if (!roads.hidden.has(line.id) && (byDrawing || (changed && !waits))) {
+        if (!byDrawing) hiddenAgain.push({ name: line.name ?? null, kind: line.kind });
         roads = hideLine(roads, line.id);
       }
       if (roads.hidden.has(line.id)) hid = line.id;
     } else if (on && hid !== undefined) {
       // Only what the drawing itself has hidden: one a DM showed and hid on the map since then has another id
-      if (hid === line.id) roads = showLine(roads, line.id, newId);
+      if (hid === line.id) roads = showLine(roads, line.id, () => shownIds.get(part.id) ?? newId());
       hid = undefined;
     }
     const known = on && !waits ? mark : trace?.mark;
@@ -288,9 +291,12 @@ export function withDrawnRoads({ settings, parts, sources, roads: before, pixels
 }
 
 /** What has to be hidden before the new picture is shown, or taken from players where the DM part can't be read */
-export function hiddenFirst(settings: Pick<DrawingSettings, 'finished'>, parts: readonly DrawingPart[], sources: ReadonlyMap<string, string>, roads: MapRoads): string[] {
+export function hiddenFirst(settings: Pick<DrawingSettings, 'finished'>, parts: readonly DrawingPart[], sources: ReadonlyMap<string, string>, shownIds: ReadonlyMap<string, string>, roads: MapRoads): string[] {
   const isHidden = hiddenLines(parts);
   const hid = new Set((settings.finished?.roads ?? []).flatMap((trace) => (trace.hid === undefined ? [] : [trace.part])));
-  const closed = new Set(roadsOf(parts).flatMap(({ part }) => (isHidden(part.id) && !hid.has(part.id) ? [sources.get(part.id)] : [])));
-  return roads.lines.flatMap(({ id, source }) => (source !== undefined && closed.has(source) && !roads.hidden.has(id) ? [id] : []));
+  return roadsOf(parts).flatMap(({ part }) => {
+    const line = roads.lines.find(({ source }) => source !== undefined && source === sources.get(part.id));
+    // One a DM showed on the map by hand stays
+    return line && isHidden(part.id) && !roads.hidden.has(line.id) && (!hid.has(part.id) || line.id === shownIds.get(part.id)) ? [line.id] : [];
+  });
 }
