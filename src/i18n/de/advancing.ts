@@ -14,6 +14,7 @@ export const texts: typeof english = {
     adjustedJoin: "Ab dem Beitritt zu {campaign}",
     adjustedChange: "Nach den Regeln von {campaign}",
     classes: "Klassen",
+    sameValues: "Deine Werte bleiben gleich.",
     onlyMethod: "An {name} ändern sich keine Werte, nur die Methode für die Attribute: „{to}“ statt „{from}“.",
     onlyNames: "An {name} ändern sich keine Werte. Eigene Inhalte behalten nur ihren Namen.",
     fits: "{name} passt schon zu den Regeln von „{campaign}“.",
