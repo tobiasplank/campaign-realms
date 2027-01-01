@@ -4228,6 +4228,9 @@ begin
   delete from public.character_sections where character_id = v_npc;
 
   -- What they wrote as a DM counts after they left the role, and the campaign
+  update public.campaigns set campaign_key_version = 1, dm_key_version = 1, campaign_key_check = decode(repeat('00', 32), 'hex'), dm_key_check = decode(repeat('00', 32), 'hex'),
+         dm_public_key_x25519 = rpad('x', 43, 'x') || '=', dm_public_key_mlkem = rpad('y', 1579, 'y') || '='
+   where id = v_camp;
   foreach v_text in array array['quest', 'wiki', 'journal', 'wiki_comment', 'journal_comment', 'document'] loop
     insert into public.campaign_content (campaign_id, creator_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
     values (v_camp, v_player, v_player, v_text, case v_text when 'document' then 'selected' else 'party' end, 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode('00', 'hex'))
@@ -4235,9 +4238,13 @@ begin
     perform pg_temp.expect('their own ' || v_text, pg_temp.losses(v_player), case when v_text in ('quest', 'wiki') then 'content they wrote for the campaign' end);
     if v_text = 'document' then
       insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, wrapped_key) values (v_text_id, v_camp, 1, 'user', v_player, decode(repeat('00', 1181), 'hex'));
+      insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, campaign_key_version, wrapped_key) values (v_text_id, v_camp, 1, 'campaign_gm', v_camp, 1, decode(repeat('00', 1181), 'hex'));
       perform pg_temp.expect('a document only they have', pg_temp.losses(v_player), null);
       insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, wrapped_key) values (v_text_id, v_camp, 1, 'user', v_host, decode(repeat('00', 1181), 'hex'));
       perform pg_temp.expect('a document somebody else has', pg_temp.losses(v_player), 'content they wrote for the campaign');
+      -- Kept among the DM roles, by somebody who was one
+      delete from public.campaign_content_key_grants where content_id = v_text_id and recipient_kind = 'user';
+      perform pg_temp.expect('a document for the DM roles', pg_temp.losses(v_player), 'content they wrote for the campaign');
     elsif v_text = 'quest' then
       delete from public.campaign_members where campaign_id = v_camp and user_id = v_player;
       perform pg_temp.expect('also after leaving', pg_temp.losses(v_player), 'content they wrote for the campaign');
