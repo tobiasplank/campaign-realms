@@ -63,9 +63,9 @@ export class UnconfirmedHandoverError extends Error {}
  * checked against the former owner's signature, sealed with a new key
  * (key version + 1) and signed; the campaign grants the character had are
  * renewed for the new keys. False when the server had no room for a
- * checkpoint of the state taken over. Without `campaign` its campaign ended
- * meanwhile: then it becomes a character outside of one, as when its owner
- * takes it out.
+ * checkpoint of the state taken over. Without `campaign` the character left
+ * its campaign meanwhile, or that ended: then it is taken over outside of
+ * one, as when its owner takes it out.
  */
 export async function finishHandover(record: CharacterRecord, identity: Identity, campaign: CampaignKeys | null): Promise<boolean> {
   if (!record.handoverFrom || record.campaignId !== (campaign?.campaignId ?? null)) throw new CharacterApiError(409, 'no handover');

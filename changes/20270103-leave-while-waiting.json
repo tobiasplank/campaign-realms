@@ -1,0 +1,4 @@
+{
+  "parts": { "players": "patch", "character-sheet": "patch", "accounts": "patch" },
+  "summary": "Leave, delete or clear out a campaign while a character handed over there still waits for its new owner"
+}

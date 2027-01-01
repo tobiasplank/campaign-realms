@@ -2,9 +2,9 @@
  * Re-encrypts a character that left its campaign without a new key version
  * (released by a DM, owner left the campaign, campaign deleted), or that a
  * DM role just handed to this user (`finishHandover`, the character stays in
- * its campaign). The owner's client does it as soon as it opens the
- * character; the page reloads afterwards so every view works with the new
- * keys.
+ * its campaign unless it left that meanwhile). The owner's client does it as
+ * soon as it opens the character; the page reloads afterwards so every view
+ * works with the new keys.
  */
 import { useEffect, useState } from 'react';
 import Alert from '../base/Alert';

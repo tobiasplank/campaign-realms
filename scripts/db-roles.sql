@@ -4742,6 +4742,9 @@ begin
   perform pg_temp.expect('it doesn''t drop out of its campaign', pg_temp.try_as('pia', v_sql), '23514 rekey_required');
   perform pg_temp.expect('nor into the reserve', pg_temp.try_as('pia', format('select public.set_character_reserve(%L, null)', v_old)), '23514 rekey_required');
   perform pg_temp.expect('the way in the campaign is open', pg_temp.try_as('pia', format('select public.finish_character_handover(%L, ''[]'', ''[]'')', v_old)), '23514 sections_incomplete');
+  perform pg_temp.expect('it leaves like any other', pg_temp.try_as('pia', format('select public.leave_campaign(%L)', v_camp)), 'ok');
+  perform pg_temp.expect('and still waits outside', (select concat_ws(' ', campaign_id is null, rekey_required, handover_from is null) from public.characters where id = v_old), 't t t');
+  perform pg_temp.expect('with what a DM confirmed', (select state || (campaign_id = v_camp) from public.former_member_origins where character_id = v_old), 'confirmedtrue');
   delete from public.campaigns where id = v_camp;
   perform pg_temp.expect('the check of it outlives the campaign', (select state || (campaign_id is null) || (signature is null) from public.former_member_origins where character_id = v_old), 'unconfirmedtruetrue');
   perform pg_temp.expect('taken over outside of it', pg_temp.try_as('pia', v_sql), 'ok');
@@ -4770,5 +4773,53 @@ begin
   raise notice 'Deleting an account keeps what others need.';
 end;
 $closing$;
+
+-- A character its new owner has not opened yet leaves its campaign like any other (20270103120000)
+do $wait$
+declare
+  v_camp uuid;
+  v_char uuid;
+  v_sql text;
+  v_way text;
+  v_host uuid := gen_random_uuid();
+  v_taker uuid := gen_random_uuid();
+begin
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at) values
+    (v_host, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-wait-host@example.test', '{"username": "roleswaithost"}', now()),
+    (v_taker, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-wait-taker@example.test', '{"username": "roleswaittaker"}', now());
+  insert into t_users (name, id) values ('waithost', v_host), ('waittaker', v_taker);
+  foreach v_way in array array['released', 'left', 'removed', 'campaign deleted'] loop
+    insert into public.campaigns (owner_id, title) values (v_host, 'Waiting') returning id into v_camp;
+    insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, v_taker, 'player');
+    insert into public.characters (owner_id, campaign_id) values (v_taker, v_camp) returning id into v_char;
+    insert into public.character_sections (character_id, owner_id, section, key_version, revision, iv, ciphertext, owner_signature)
+    values (v_char, v_taker, 'sheet', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode(repeat('00', 3374), 'hex'));
+    set local session_replication_role = replica;
+    update public.character_sections set signed_by = v_host, updated_at = now() - interval '1 minute' where character_id = v_char;
+    set local session_replication_role = origin;
+    update public.characters set rekey_required = true, handover_from = v_host where id = v_char;
+    v_sql := format('select public.rekey_character(%L, %L, %L)', v_char,
+      jsonb_build_array(jsonb_build_object('section', 'sheet', 'revision', 2, 'iv', encode(decode(repeat('00', 12), 'hex'), 'base64'), 'ciphertext', encode(decode(repeat('00', 1024), 'hex'), 'base64'), 'signature', encode(decode(repeat('00', 3374), 'hex'), 'base64'))),
+      jsonb_build_array(jsonb_build_object('section', 'sheet', 'wrappedKey', encode(decode(repeat('00', 1181), 'hex'), 'base64'))));
+    perform pg_temp.expect('in its campaign it is taken over there', pg_temp.try_as('waittaker', v_sql), '23514 rekey_required');
+    if v_way = 'released' then
+      perform pg_temp.expect(v_way, pg_temp.try_as('waithost', format('select public.release_character(%L)', v_char)), 'ok');
+    elsif v_way = 'left' then
+      perform pg_temp.expect(v_way, pg_temp.try_as('waittaker', format('select public.leave_campaign(%L)', v_camp)), 'ok');
+    elsif v_way = 'removed' then
+      perform pg_temp.expect(v_way, pg_temp.try_as('waithost', format('delete from public.campaign_members where campaign_id = %L and user_id = %L', v_camp, v_taker)), 'ok');
+    else
+      delete from public.campaigns where id = v_camp;
+    end if;
+    perform pg_temp.expect(v_way || ': it waits outside', (select concat_ws(' ', campaign_id is null, rekey_required, handover_from = v_host) from public.characters where id = v_char), 't t t');
+    perform pg_temp.expect(v_way || ': somebody else', pg_temp.try_as('waithost', v_sql), '42501');
+    perform pg_temp.expect(v_way || ': taken over', pg_temp.try_as('waittaker', v_sql), 'ok');
+    perform pg_temp.expect(v_way || ': it is theirs', (select concat_ws(' ', rekey_required, handover_from is null, key_version) from public.characters where id = v_char), 'f t 2');
+    delete from public.campaigns where id = v_camp;
+    delete from public.characters where id = v_char;
+  end loop;
+  raise notice 'Waiting characters leave their campaign.';
+end;
+$wait$;
 
 rollback;
