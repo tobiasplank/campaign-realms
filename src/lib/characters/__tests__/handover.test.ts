@@ -156,7 +156,11 @@ describe('character handover', () => {
       const bodies = stubApi();
       const keys = await campaignKeys();
       const record = await orphaned([{ section: 'sheet', recipientKind: 'campaign_gm' }]);
-      await expect(finishHandover(record, player, keys)).rejects.toThrow(UnconfirmedHandoverError);
+      await expect(finishHandover(record, player, { ...keys, dmKeypair: null })).rejects.toMatchObject({ toConfirm: [] });
+      // A new owner who is a DM can do it without another one
+      const asDm = await finishHandover(record, player, keys).catch((err: unknown) => err);
+      expect(asDm).toBeInstanceOf(UnconfirmedHandoverError);
+      expect(asDm).toMatchObject({ toConfirm: [{ id: CHARACTER, campaignId: CAMPAIGN, former: { state: 'unconfirmed', seen: record.sections.sheet!.origin!.messageHash } }] });
       expect(bodies.size).toBe(0);
 
       const stored = record.sections.sheet!;

@@ -8,6 +8,7 @@
  */
 import { useEffect, useState } from 'react';
 import Alert from '../base/Alert';
+import FormerNote from '../campaign/former/FormerNote';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CharacterRecord } from '../../lib/characters/wire';
@@ -33,7 +34,7 @@ export default function RekeyNotice({
   handoverLabels: TranslationDictionary['characters']['handover'];
 }) {
   const [failed, setFailed] = useState(false);
-  const [waits, setWaits] = useState(false);
+  const [waits, setWaits] = useState<UnconfirmedHandoverError['toConfirm'] | null>(null);
 
   useEffect(() => {
     if (!record.rekeyRequired || running.has(record.id)) return;
@@ -43,13 +44,22 @@ export default function RekeyNotice({
       if (!(await finishHandover(record, identity, keys))) queueToast(handoverLabels.notKept, 'warning', 15_000);
     };
     running.run(record.id, () => (record.handoverFrom ? takeOver() : rekeyCharacter(record, identity))).catch((err) => {
-      if (err instanceof UnconfirmedHandoverError) return setWaits(true);
+      if (err instanceof UnconfirmedHandoverError) return setWaits(err.toConfirm);
       console.error('[characters] Re-encryption failed:', err);
       setFailed(true);
     });
   }, [record, identity, handoverLabels]);
 
   if (!record.rekeyRequired) return null;
+  // A DM who got the character confirms it here, nobody else has to
+  if (waits && waits.length > 0) {
+    return (
+      <div className="space-y-2">
+        <Alert tone="warning">{handoverLabels.unconfirmedDm}</Alert>
+        <FormerNote rows={waits} isDm onVouched={() => window.location.reload()} />
+      </div>
+    );
+  }
   if (waits) return <Alert tone="warning">{handoverLabels.unconfirmed}</Alert>;
   if (record.handoverFrom) {
     return failed ? (

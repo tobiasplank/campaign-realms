@@ -15,7 +15,7 @@
 import { generateRawAesKey } from '../crypto/aes';
 import { sealSection, CHARACTER_SECTIONS, type CharacterSectionName } from '../crypto/characterSections';
 import { checkRevision, localStorageRevisionStore } from '../crypto/revisionGuard';
-import { mayUse } from '../crypto/formerMembers';
+import { mayUse, type FormerMark } from '../crypto/formerMembers';
 import { wrapKeyForOwner } from '../crypto/keyWrap';
 import type { Identity } from '../crypto/identity';
 import type { HybridPublicKeys } from '../crypto/types';
@@ -56,7 +56,14 @@ export async function handOverCharacter(
 }
 
 /** Who gave the character away has no account any more, and no DM confirmed its sheet yet */
-export class UnconfirmedHandoverError extends Error {}
+export class UnconfirmedHandoverError extends Error {
+  constructor(
+    /** What a DM has to confirm; empty unless the new owner is one and can do it themselves */
+    readonly toConfirm: readonly { id: string; campaignId: string; former: FormerMark }[],
+  ) {
+    super('unconfirmed');
+  }
+}
 
 /**
  * The new owner re-encrypts a handed-over character: every section is
@@ -78,12 +85,14 @@ export async function finishHandover(record: CharacterRecord, identity: Identity
   const sections = [];
   const grants: { section: CharacterSectionName; recipientKind: string; campaignKeyVersion?: number; wrappedKey: string }[] = [];
   let hasFormer = false;
+  const waiting: { id: string; campaignId: string; former: FormerMark }[] = [];
   for (const section of present) {
     const opened = await openOwnSection(record.id, section, record.sections[section], identity, false, signer);
     if (!opened.ok) throw new CharacterApiError(422, 'damaged');
     // The new signature would stand for it. What a DM role can read, a DM role confirms first;
     // the rest only its new owner reads
-    if (!mayUse(opened) && shares.some((share) => share.section === section)) throw new UnconfirmedHandoverError();
+    if (campaign && opened.former && !mayUse(opened) && shares.some((share) => share.section === section)) waiting.push({ id: record.id, campaignId: campaign.campaignId, former: opened.former });
+    if (waiting.length > 0) continue;
     const key = generateRawAesKey();
     const revision = opened.handle.revision + 1;
     const card = section === 'card' ? parseCharacterCard(opened.value) : null;
@@ -102,6 +111,7 @@ export async function finishHandover(record: CharacterRecord, identity: Identity
       grants.push({ section, recipientKind: share.recipientKind, ...(await wrapForCampaign(key, record.id, section, nextVersion, share.recipientKind, campaign)) });
     }
   }
+  if (waiting.length > 0) throw new UnconfirmedHandoverError(campaign?.dmKeypair ? waiting : []);
   if (!campaign) {
     const ownerGrants = grants.map(({ section, wrappedKey }) => ({ section, wrappedKey }));
     await request(`/api/characters/${record.id}/rekey`, { method: 'POST', body: JSON.stringify({ sections, ownerGrants }) });

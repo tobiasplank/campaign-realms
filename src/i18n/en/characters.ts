@@ -325,6 +325,7 @@ export const texts = {
       notKept: "The character is yours now, but without a checkpoint: your text storage is full. Delete older checkpoints or other content, then create a checkpoint yourself.",
       finishFailed: "The character could not be re-encrypted with your keys. Reload the page to try again.",
       unconfirmed: "Whoever handed you this character no longer has an account. Ask a Dungeon Master of the campaign to open the character sheet and confirm it. After that it is all yours.",
+      unconfirmedDm: "Whoever handed you this character no longer has an account. As a Dungeon Master you can confirm it yourself. After that it is all yours.",
       someone: "A Dungeon Master",
       wizardToggle: "Park in reserve for a later player",
       wizardHint: "Doesn't count toward your character limit. Hand it over to a player under \"Characters\" or on the campaign's overview once it is complete.",
