@@ -2279,9 +2279,11 @@ end;
 $$;
 revoke all on function private.forget_due_accounts() from public, anon, authenticated;
 
-select cron.schedule('close-due-accounts', '*/5 * * * *', 'select private.close_due_accounts()');
-select cron.schedule('end-ownerless-campaigns', '11 * * * *', 'select private.end_ownerless_campaigns()');
-select cron.schedule('drop-unused-media', '21 * * * *', 'select private.drop_unused_media()');
-select cron.schedule('forget-due-accounts', '31 * * * *', 'select private.forget_due_accounts()');
+-- Without a limit of time, whatever the role has: running into one is no error the
+-- functions can catch, and one slow account would undo the whole run every time
+select cron.schedule('close-due-accounts', '*/5 * * * *', 'set statement_timeout = 0; select private.close_due_accounts()');
+select cron.schedule('end-ownerless-campaigns', '11 * * * *', 'set statement_timeout = 0; select private.end_ownerless_campaigns()');
+select cron.schedule('drop-unused-media', '21 * * * *', 'set statement_timeout = 0; select private.drop_unused_media()');
+select cron.schedule('forget-due-accounts', '31 * * * *', 'set statement_timeout = 0; select private.forget_due_accounts()');
 
 commit;
