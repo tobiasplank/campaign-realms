@@ -6,6 +6,8 @@
  * revision conflict (someone else saved first) is retried on fresh data.
  * Paused fights are booked first, in the order they were paused. A fight this
  * browser lacks a key of is left to others or to the moment the key arrives.
+ * Changes to an NPC nobody confirmed (a former member wrote it) wait until a
+ * DM does, as long as the fight runs.
  * Loads on its own once a fight has NPCs (`lateBooker`,
  * `src/components/encounters/useNpcBooking.ts`).
  */
@@ -21,6 +23,7 @@ import { playLimits } from '../play/state';
 import type { ContentSource, RulesContent } from '../rules/srd521/content';
 import { deriveCharacterSheet } from '../rules/srd521/derive';
 import { readsWhole, type LoadedEncounter } from './client';
+import { reloadFight } from './liveFight';
 import { npcRulesContent } from './npcCombat';
 import { bookNpcBuild, bookNpcStatBlock, npcChanges } from './npcSync';
 import { stateOf } from './openedFights';
@@ -28,6 +31,8 @@ import { loadPausedEncounters, openFights } from './pastFights';
 import type { EncounterState } from './state';
 
 const ATTEMPTS = 3;
+/** Nobody tells the page that a DM confirmed an NPC, so a running fight asks again */
+const CONFIRMED_MS = 30_000;
 
 /** A fight as the page showed it at one moment */
 export interface NpcWork {
@@ -45,37 +50,42 @@ export function npcBooker(): NpcBooker {
   const scheduled = new Map<string, number>();
   let queue: Promise<void> = Promise.resolve();
   let content: Promise<RulesContent> | null = null;
+  /** Fights with changes to an NPC a former member wrote and no DM confirmed yet */
+  const waiting = new Set<string>();
+  let asking: ReturnType<typeof setTimeout> | null = null;
 
   return ({ campaignId, identity, keys, loaded, sources }) => {
     const open = openFights(loaded);
 
     const rules = () => (content ??= npcRulesContent(campaignId, keys, identity, sources));
 
-    /** Books one NPC; true when done, false after a revision conflict */
-    const bookOne = async (encounterId: string, npcId: string, state: EncounterState): Promise<boolean> => {
+    /** Books one NPC; 'waits' until a DM confirms it, 'conflict' when someone else saved first */
+    const bookOne = async (encounterId: string, npcId: string, state: EncounterState): Promise<'done' | 'waits' | 'conflict'> => {
       const list = await fetchNpcs(campaignId);
       const record = list.records.find((item) => item.id === npcId);
-      if (!record) return true;
+      if (!record) return 'done';
       try {
         if (record.settings.combat === 'statblock') {
           const [sheet, play] = await Promise.all([
             openNpcSectionWith(record, 'sheet', parseNpcStatBlockSheet, list, keys, identity),
             openNpcSectionWith(record, 'state', parseNpcStatBlockPlay, list, keys, identity),
           ]);
-          if (!sheet.ok || !play.ok || !mayUse(sheet) || !mayUse(play)) return true;
+          if (!sheet.ok || !play.ok) return 'done';
+          if (!mayUse(sheet) || !mayUse(play)) return 'waits';
           const result = bookNpcStatBlock(play.value, creatureMaxHp(sheet.value.statBlock), encounterId, state, npcId, open);
           if (result.booked > 0) await saveNpcSection(campaignId, npcId, 'state', result.state, play.handle, keys, identity);
         } else if (record.settings.combat === 'build') {
           const [sheet, play] = await Promise.all([openNpcSection(record, 'sheet', list, keys, identity), openNpcSection(record, 'state', list, keys, identity)]);
-          if (!sheet.ok || !play.ok || !mayUse(sheet) || !mayUse(play)) return true;
+          if (!sheet.ok || !play.ok) return 'done';
+          if (!mayUse(sheet) || !mayUse(play)) return 'waits';
           const rulesContent = await rules();
           const limits = playLimits(deriveCharacterSheet(sheet.value.build, rulesContent), rulesContent, null);
           const result = bookNpcBuild(play.value, limits, encounterId, state, npcId, open);
           if (result.booked > 0) await saveNpcSection(campaignId, npcId, 'state', result.state, play.handle, keys, identity);
         }
-        return true;
+        return 'done';
       } catch (err) {
-        if (err instanceof CharacterApiError && err.status === 409) return false;
+        if (err instanceof CharacterApiError && err.status === 409) return 'conflict';
         throw err;
       }
     };
@@ -83,14 +93,19 @@ export function npcBooker(): NpcBooker {
     const bookFight = async (encounterId: string, fight: LoadedEncounter) => {
       if (!readsWhole(fight)) return;
       const derived = stateOf(fight);
+      waiting.delete(encounterId);
       for (const [npcId, seq] of npcChanges(derived)) {
         const key = `${encounterId}:${npcId}`;
         if (seq <= (scheduled.get(key) ?? 0)) continue;
         scheduled.set(key, seq);
         try {
-          let done = false;
-          for (let attempt = 0; attempt < ATTEMPTS && !done; attempt++) done = await bookOne(encounterId, npcId, derived);
-          if (!done) throw new Error('revision conflict');
+          let answer = await bookOne(encounterId, npcId, derived);
+          for (let attempt = 1; attempt < ATTEMPTS && answer === 'conflict'; attempt++) answer = await bookOne(encounterId, npcId, derived);
+          if (answer === 'conflict') throw new Error('revision conflict');
+          if (answer === 'waits') {
+            waiting.add(encounterId);
+            scheduled.delete(key);
+          }
         } catch (err) {
           console.error('[encounters] Booking NPC changes failed:', err);
           // Tried again with the next change
@@ -102,7 +117,15 @@ export function npcBooker(): NpcBooker {
     queue = queue.then(async () => {
       try {
         for (const fight of await loadPausedEncounters(campaignId, loaded.paused, identity)) await bookFight(fight.id, fight.loaded);
-        if (loaded.encounter) await bookFight(loaded.encounter.id, loaded);
+        const { encounter, ended } = loaded;
+        if (encounter) await bookFight(encounter.id, loaded);
+        // Confirmed shortly before the end: the last chance for what waited
+        else if (ended && waiting.has(ended.id)) await bookFight(ended.id, loaded);
+        if (encounter && waiting.has(encounter.id))
+          asking ??= setTimeout(() => {
+            asking = null;
+            reloadFight(campaignId, identity.userId);
+          }, CONFIRMED_MS);
       } catch (err) {
         console.error('[encounters] Loading paused fights failed:', err);
       }

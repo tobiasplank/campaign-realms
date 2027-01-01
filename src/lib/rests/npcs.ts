@@ -60,26 +60,36 @@ export function restCreature(play: NpcStatBlockPlay, data: MonsterData, minutes:
   return kind === null ? null : kind === 'long' ? restStatBlock(play) : shortRestStatBlock(play, data);
 }
 
-/** Books the rest on these NPCs; returns how many it failed for */
-export async function restNpcs(campaignId: string, npcIds: readonly string[], rest: StartedRest, keys: CampaignKeys, identity: Identity): Promise<number> {
+/** NPCs a rest was not booked on */
+export interface RestedNpcs {
+  failed: string[];
+  /** A former member wrote them, and no DM confirmed it yet */
+  unconfirmed: string[];
+}
+
+/** Books the rest on these NPCs; returns those it left out */
+export async function restNpcs(campaignId: string, npcIds: readonly string[], rest: StartedRest, keys: CampaignKeys, identity: Identity): Promise<RestedNpcs> {
   let rules: Promise<RulesContent> | null = null;
   const content = () => (rules ??= loadWizardSources().then((sources) => npcRulesContent(campaignId, keys, identity, sources)));
 
   let rulesOfSupplies: Promise<SupplyRules> | null = null;
   const supplies = () => (rulesOfSupplies ??= loadSupplies(campaignId));
 
-  const restOne = async (npcId: string): Promise<void> => {
+  /** false: it waits for a DM's confirmation */
+  const restOne = async (npcId: string): Promise<boolean> => {
     const list = await fetchNpcs(campaignId);
     const record = list.records.find(({ id }) => id === npcId);
-    if (!record) return;
+    if (!record) return true;
     if (record.settings.combat === 'statblock') {
       const [sheet, play] = await Promise.all([openNpcSectionWith(record, 'sheet', parseNpcStatBlockSheet, list, keys, identity), openNpcSectionWith(record, 'state', parseNpcStatBlockPlay, list, keys, identity)]);
-      if (!sheet.ok || !play.ok || !mayUse(sheet) || !mayUse(play)) throw new Error('sheet not readable');
+      if (!sheet.ok || !play.ok) throw new Error('sheet not readable');
+      if (!mayUse(sheet) || !mayUse(play)) return false;
       const rested = restCreature(play.value, sheet.value.statBlock, rest.minutes);
       if (rested) await saveNpcSection(campaignId, npcId, 'state', rested, play.handle, keys, identity);
     } else if (record.settings.combat === 'build') {
       const [sheet, play, known] = await Promise.all([openNpcSection(record, 'sheet', list, keys, identity), openNpcSection(record, 'state', list, keys, identity), content()]);
-      if (!sheet.ok || !play.ok || !mayUse(sheet) || !mayUse(play)) throw new Error('sheet not readable');
+      if (!sheet.ok || !play.ok) throw new Error('sheet not readable');
+      if (!mayUse(sheet) || !mayUse(play)) return false;
       const { build } = sheet.value;
       const derived = deriveCharacterSheet(build, known);
       // Nobody is asked anything on behalf of an NPC
@@ -87,22 +97,23 @@ export async function restNpcs(campaignId: string, npcIds: readonly string[], re
       const taken = bookRest(play.value, playLimits(derived, known, null), rest, facts, npcId);
       if (taken) await saveNpcSection(campaignId, npcId, 'state', endRestDice(taken.state), play.handle, keys, identity);
     }
+    return true;
   };
 
-  let failed = 0;
+  const left: RestedNpcs = { failed: [], unconfirmed: [] };
   for (const npcId of npcIds) {
     for (let attempt = 1; ; attempt++) {
       try {
-        await restOne(npcId);
+        if (!(await restOne(npcId))) left.unconfirmed.push(npcId);
         break;
       } catch (err) {
         // Someone else stored the sheet in between: once more on what stands there now
         if (err instanceof CharacterApiError && err.status === 409 && attempt < ATTEMPTS) continue;
         console.error('[rests] Resting an NPC failed:', err);
-        failed++;
+        left.failed.push(npcId);
         break;
       }
     }
   }
-  return failed;
+  return left;
 }

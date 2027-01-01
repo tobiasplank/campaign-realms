@@ -23,6 +23,8 @@ vi.mock('../../../lib/npcs/saving', () => ({
     world.saves++;
   },
 }));
+const reloadFight = vi.hoisted(() => vi.fn());
+vi.mock('../../../lib/encounters/liveFight', () => ({ reloadFight }));
 vi.mock('../../../lib/play/companions', async (original) => ({ ...(await original<object>()), creatureMaxHp: () => 20 }));
 
 const { lateBooker, mayChangeNpcs } = await import('../useNpcBooking');
@@ -108,6 +110,37 @@ describe('booking changes to NPCs', () => {
     expect(world.saves).toBe(0);
     world.former = { state: 'confirmed', by: 'Ole' };
     await npcBooker()(work(fight([...join, hit(5)])));
+    expect(damage()).toBe(5);
+  });
+
+  it('books earlier hits once a DM confirmed the NPC, without another change in the fight', async () => {
+    vi.useFakeTimers();
+    try {
+      reloadFight.mockClear();
+      world.former = { state: 'unconfirmed', by: 'Ole' };
+      const book = (await real()).npcBooker();
+      await book(work(fight([...join, hit(5)])));
+      await book(work(fight([...join, hit(5)])));
+      vi.advanceTimersByTime(30_000);
+      expect([reloadFight.mock.calls.length, damage()]).toEqual([1, 0]);
+      world.former = { state: 'vouched', by: 'Mira' };
+      await book(work(fight([...join, hit(5)])));
+      await book(work(fight([...join, hit(5)])));
+      expect([damage(), world.saves]).toEqual([5, 1]);
+      vi.advanceTimersByTime(60_000);
+      expect(reloadFight).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('books them also when the fight ends right after', async () => {
+    world.former = { state: 'unconfirmed', by: 'Ole' };
+    const book = (await real()).npcBooker();
+    const events = [...join, hit(5)];
+    await book(work(fight(events)));
+    world.former = undefined;
+    await book(work({ ...fight(events), encounter: null, ended: { id: ENCOUNTER } } as unknown as LoadedEncounter));
     expect(damage()).toBe(5);
   });
 });

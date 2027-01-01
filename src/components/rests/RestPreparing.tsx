@@ -82,12 +82,16 @@ export default function RestPreparing({ lang, campaignId, keys, identity, isDm, 
     return npcs.filter(({ id }) => along.has(id));
   }, [npcs, parties.parties, parties.memberships, plan.party, characters]);
   const along = companions.filter(({ id }) => !staying.has(id));
+  const namesOf = (list: readonly RestNpc[]) => new Intl.ListFormat(lang, { type: 'conjunction' }).format(list.map(({ name }) => name ?? t.unnamed));
   const restCompanions = async () => {
     if (along.length === 0) return;
     const { last } = await fetchRests(campaignId);
     const at = last?.id === rest.id && last.startedAt ? Date.parse(last.startedAt) : null;
-    const failed = at === null ? along.length : await restNpcs(campaignId, along.map(({ id }) => id), { id: rest.id, at, minutes: plan.minutes }, keys, identity);
-    if (failed > 0) throw new Error(`${failed} not stored`);
+    if (at === null) throw new Error('the rest did not begin');
+    const { failed, unconfirmed } = await restNpcs(campaignId, along.map(({ id }) => id), { id: rest.id, at, minutes: plan.minutes }, keys, identity);
+    // Stays until it is closed: it says what to do
+    if (unconfirmed.length > 0) showToast(formatMessage(t.npcs.unconfirmed, { names: namesOf(along.filter(({ id }) => unconfirmed.includes(id))) }), 'warning', 0);
+    if (failed.length > 0) throw new Error(`${failed.length} not stored`);
   };
 
   const step = async (work: () => Promise<void>) => {
@@ -172,7 +176,7 @@ export default function RestPreparing({ lang, campaignId, keys, identity, isDm, 
               <RestList characters={characters} people={people} minutes={plan.minutes} lang={lang} dictionary={dictionary} />
               {isDm ? (
                 <>
-                  {along.length > 0 && <p className="text-sm text-fg-secondary">{formatMessage(t.npcs.along, { names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(along.map(({ name }) => name ?? t.unnamed)) })}</p>}
+                  {along.length > 0 && <p className="text-sm text-fg-secondary">{formatMessage(t.npcs.along, { names: namesOf(along) })}</p>}
                   {adding && (
                     <div className="realm-surface space-y-3 px-4 py-3">
                       {groups.length > 1 && (

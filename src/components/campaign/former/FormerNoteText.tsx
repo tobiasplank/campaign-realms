@@ -57,13 +57,15 @@ export default function FormerNoteText({ rows, withheld, isDm, ledger, className
     }
   };
 
+  const hint = rows.some(({ npcValues, former }) => npcValues && former.state === 'unconfirmed') ? t.npcHint : t.unconfirmedHint;
+
   return (
     // Below a large initial of a short text, never beside it
     <div className={`clear-both space-y-2 ${className ?? ''}`}>
       <Alert tone="warning">
         <strong className="block">{ledger ? formatCount(t.ledgerOpen, rows.length, pageLocale()) : t.unconfirmed}</strong>
         {ledger}
-        {asking ? t.vouchQuestion : !ledger && t.unconfirmedHint}
+        {asking ? t.vouchQuestion : !ledger && hint}
         {isDm && withheld && <span className="block">{t.withheld}</span>}
       </Alert>
       {isDm &&

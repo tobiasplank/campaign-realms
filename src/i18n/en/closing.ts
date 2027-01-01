@@ -53,6 +53,8 @@ export const texts = {
       vouched: "Former member, confirmed later by a DM",
       unconfirmed: "Origin can no longer be checked",
       unconfirmedHint: "A former member wrote this, and no DM confirmed it in time. You can read it, but nothing is calculated or booked from it until a DM confirms it.",
+      npcHint: "A former member wrote this, and no DM confirmed it in time. On this sheet you can use everything as usual. In fights and shared rests the values only count once a DM confirms them.",
+      npcFight: "{names}: The values are from a former member and not confirmed yet. That is why they are missing in the fight, and damage does not reach the sheet. Open the sheet and confirm them. If the values are still missing in the fight afterwards, take the NPC out and add it again.",
       withheld: "It now names something hidden. Until it is confirmed, players can't see the entry.",
       vouch: "Confirm entry",
       vouchQuestion: "Do you confirm that this is right as it stands? Everyone sees your name next to it.",
@@ -83,7 +85,7 @@ export const texts = {
     alarm: {
       heading: "Deleting an account needs your attention",
       text: "A deleted account is behind its deadlines. You find the details in the admin console.",
-      footer: "You receive this email because you are a platform admin of CampaignRealms.",
+      footer: "You receive this email because you are a platform admin of Campaign Realms.",
       notClosed: "An account should have been deleted hours ago and is still there.",
       unchecked: "After seven days, some contributions of a former member have still not been checked. On day 30 they would be lost.",
       checkStopped: "The check of former members' contributions has not finished for two days.",
@@ -93,7 +95,7 @@ export const texts = {
     },
     backup: {
       heading: "The nightly backup is missing",
-      text: "Since {since} the server has not reported a new, complete backup of CampaignRealms.",
+      text: "Since {since} the server has not reported a new, complete backup of Campaign Realms.",
       goes: "Old backups are deleted after 27 days, including the last one. If nothing changes, the server has none left from {gone} on.",
       over: "Old backups are deleted after 27 days, including the last one. The server has probably had none since {gone}.",
       todo: "Please start the backup by hand soon and see whether an error comes up. The steps are in your server guide under “When the backup stays away”.",

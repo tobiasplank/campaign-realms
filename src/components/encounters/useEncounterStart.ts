@@ -34,6 +34,7 @@ import { whenIdle } from '../../lib/ui/whenIdle';
 import type { usePartyData } from '../campaign/workspace/usePartyData';
 import type { useWorldGraph } from '../world/useWorldGraph';
 import { fightHref, type OpenEncountersProps } from './encounterPages';
+import type { NpcFightStats } from './npcGear';
 import type { useCharacterSheets } from './useCharacterSheets';
 import type { useParticipants } from './useParticipants';
 
@@ -68,12 +69,12 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
   useEffect(() => whenIdle(() => void Promise.all([launching(), arranging()]).catch(() => undefined)), []);
 
   /** NPC values are read fresh from their sheets on every start, so wounds carry over */
-  const npcStatsFor = async (participants: readonly PreparedParticipant[]): Promise<Map<string, CombatStats>> => {
-    if (!keys || !participants.some((item) => item.source === 'npc')) return new Map();
-    const { loadNpcCombatStats } = await npcCode();
-    return loadNpcCombatStats({ campaignId: props.campaignId, keys, identity, sources: props.sources, locale: props.lang, npcIds: participants.flatMap((item) => (item.source === 'npc' ? [item.ref] : [])), unarmedName: dictionary.characters.play.unarmedStrike }).catch((err: unknown) => {
+  const npcStatsFor = async (participants: readonly PreparedParticipant[]): Promise<NpcFightStats> => {
+    if (!keys || !participants.some((item) => item.source === 'npc')) return { stats: new Map() };
+    const { loadFightStats } = await npcCode();
+    return loadFightStats(dictionary, names, { campaignId: props.campaignId, keys, identity, sources: props.sources, locale: props.lang, npcIds: participants.flatMap((item) => (item.source === 'npc' ? [item.ref] : [])), unarmedName: dictionary.characters.play.unarmedStrike }).catch((err: unknown) => {
       console.error('[encounters] Loading NPC values failed:', err);
-      return new Map<string, CombatStats>();
+      return { stats: new Map() };
     });
   };
 
@@ -166,7 +167,7 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
     if (!keys) return;
     setBusy(true);
     try {
-      const [{ buildLaunch, rewardPlan }, { launchEvents }, npcStats, images, complete, difficulty] = await Promise.all([
+      const [{ buildLaunch, rewardPlan }, { launchEvents }, npcs, images, complete, difficulty] = await Promise.all([
         launching(),
         arranging(),
         npcStatsFor(payload.participants),
@@ -178,13 +179,14 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
         }),
         fillGearOf(payload.participants),
       ]);
-      const built = await buildLaunch(payload.participants, launchContext(surprised, npcStats, images, complete));
+      const built = await buildLaunch(payload.participants, launchContext(surprised, npcs.stats, images, complete));
       // Hidden opponents join without name and picture (G7); with the kind shown players see their creature type
       const kinds = payload.hideOpponents && payload.hideKind ? await loadCreatureTypes(payload.participants, creatureType) : null;
       // All events are ready and checked before the encounter exists, so a failure leaves no empty one behind
       const events = launchEvents({ payload, built, kinds, sideNames: t.sides, graph, difficulty, reward: rewardPlan(payload, built.groups, props.lootMode) });
       await launchEncounter(props.campaignId, keys, events);
       queueToast(t.started);
+      if (npcs.unconfirmed) queueToast(npcs.unconfirmed, 'warning', 0);
       onStarted();
       // The list sorts and filters by when a prepared encounter was last played
       const stored = preparedId ? prepared?.find((item) => item.id === preparedId) : undefined;
@@ -218,8 +220,8 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
     sending.current = true;
     setAdding(true);
     try {
-      const [{ buildLaunch }, { joiningEvents }, npcStats, images, complete] = await Promise.all([launching(), arranging(), npcStatsFor([participant]), imagesFor([participant]), completeSheets(), fillGearOf([participant])]);
-      const launch = await buildLaunch([participant], launchContext(new Set(), npcStats, images, complete), present);
+      const [{ buildLaunch }, { joiningEvents }, npcs, images, complete] = await Promise.all([launching(), arranging(), npcStatsFor([participant]), imagesFor([participant]), completeSheets(), fillGearOf([participant])]);
+      const launch = await buildLaunch([participant], launchContext(new Set(), npcs.stats, images, complete), present);
       if (launch.combatants.length === 0) {
         showToast(t.alreadyIn);
         return;
@@ -235,6 +237,7 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
       const events = joiningEvents(launch, participant.side, state);
       await appendEvents(props.campaignId, encounter.id, keys, events, state);
       showToast(arrival ? formatMessage(t.run.arrivalAdded, { name: label || option.name, round: arrival.round }) : formatMessage(t.joined, { name: label || option.name }));
+      if (npcs.unconfirmed) showToast(npcs.unconfirmed, 'warning', 0);
       if (props.view === 'list' && fromLink) window.location.assign(fightHref(props.campaignBase));
     } catch (err) {
       console.error('[encounters] Adding failed:', err);

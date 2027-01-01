@@ -15,6 +15,8 @@ export interface FormerRowMark {
   former?: FormerMark;
   /** Something in it became hidden, so players no longer read it */
   withheld?: true;
+  /** Values of an NPC: its own page goes on, a fight and a shared rest wait */
+  npcValues?: boolean;
 }
 
 const FormerNoteText = later(() => import('./FormerNoteText'));

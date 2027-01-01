@@ -4135,6 +4135,11 @@ declare
   v_quest uuid := gen_random_uuid();
   v_ours uuid := gen_random_uuid();
   v_party uuid := gen_random_uuid();
+  v_asked uuid := gen_random_uuid();
+  v_joint uuid := gen_random_uuid();
+  v_left uuid := gen_random_uuid();
+  v_wiki uuid := gen_random_uuid();
+  v_chest uuid;
   v_before text;
   v_text text;
 begin
@@ -4180,9 +4185,11 @@ begin
   -- Quests accepted alone and for a party, by the owner of the campaign
   insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
   select q.id, v_camp, v_host, q.kind, 'party', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode('00', 'hex')
-    from (values (v_quest, 'quest'), (v_ours, 'quest'), (v_party, 'party')) q (id, kind);
+    from (values (v_quest, 'quest'), (v_ours, 'quest'), (v_asked, 'quest'), (v_joint, 'quest'), (v_party, 'party')) q (id, kind);
   insert into public.campaign_quest_acceptances (quest_id, campaign_id, character_id, party_id, accepted_by) values
-    (v_quest, v_camp, v_own, null, v_host), (v_ours, v_camp, v_own, v_party, v_host);
+    (v_quest, v_camp, v_own, null, v_host), (v_ours, v_camp, v_own, v_party, v_host),
+    -- Accepted by them: for the character of somebody else, and for the party
+    (v_asked, v_camp, v_given, null, v_goes), (v_joint, v_camp, v_own, v_party, v_goes);
 
   update public.campaign_inventory_entries set check_state = null, checked_by = null where id = v_entry;
   perform pg_temp.expect('a check stays while its account does', (select concat_ws(' ', e.check_state, e.checked_by) from public.campaign_inventory_entries e where e.id = v_entry), 'confirmed ' || v_goes);
@@ -4208,7 +4215,8 @@ begin
   perform pg_temp.expect('and then for the DM key', pg_temp.try_as('goeshost', format('select 1 from public.inventory_dm_stale(%L) where entry_id = %L', v_camp, v_entry)), 'ok');
   perform pg_temp.expect('and is done', pg_temp.try_as('goeshost', format('select 1 from public.npc_inventory_to_take(%L)', v_camp)), 'nothing');
   perform pg_temp.expect('without a signer', (select count(s.signed_by)::text from public.character_sections s where s.character_id in (v_npc, v_played)), '0');
-  perform pg_temp.expect('the quest of the character is open again, the one of the party is not', (select string_agg(a.quest_id::text, ',') from public.campaign_quest_acceptances a where a.campaign_id = v_camp), v_ours::text);
+  perform pg_temp.expect('the quest of the character is open again, the one of the party is not', (select string_agg(a.quest_id::text, ',') from public.campaign_quest_acceptances a where a.quest_id in (v_quest, v_ours)), v_ours::text);
+  perform pg_temp.expect('what they accepted for others stays, by nobody', (select count(*) || ' ' || count(a.accepted_by) from public.campaign_quest_acceptances a where a.quest_id in (v_asked, v_joint)), '2 0');
   perform pg_temp.expect('a character just handed to them goes', (select count(*)::text from public.characters where id = v_taken), '0');
   perform pg_temp.expect('one they gave stays', (select concat_ws(' ', c.owner_id, coalesce(c.handover_from::text, 'nobody')) from public.characters c where c.id = v_given), v_host || ' nobody');
   perform pg_temp.expect('the entry stays confirmed, by nobody', (select concat_ws(' ', e.status, e.check_state, coalesce(e.checked_by, e.decided_by)::text) from public.campaign_inventory_entries e where e.id = v_entry), 'applied confirmed');
@@ -4225,6 +4233,27 @@ begin
   perform pg_temp.expect('and its key', pg_temp.try_as('goeshost', format('select 1 from public.character_key_grants where character_id = %L', v_npc)), 'ok');
   perform pg_temp.expect('and stores it anew', pg_temp.try_as('goeshost', format('update public.character_sections set revision = 2 where character_id = %L', v_npc)), 'ok');
   perform pg_temp.expect('as its signer', (select s.signed_by::text from public.character_sections s where s.character_id = v_npc), v_host::text);
+
+  -- Somebody who left the campaign first and deletes the account later: what they wrote for the others stays, without a name
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at)
+  values (v_left, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-goesleft@example.test', jsonb_build_object('username', 'rolesgoesleft'), now());
+  insert into t_users (name, id) values ('goesleft', v_left);
+  insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, v_left, 'player');
+  insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+  values (v_wiki, v_camp, v_left, 'wiki', 'party', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode(repeat('00', 3374), 'hex'));
+  insert into public.campaign_inventory_entries (campaign_id, author_id, author_role, party_id, status, dm_key_version, dm_wrapped_key, iv, ciphertext, signature)
+  values (v_camp, v_left, 'player', v_party, 'applied', 1, decode(repeat('00', 1181), 'hex'), decode(repeat('00', 12), 'hex'), decode(repeat('00', 256), 'hex'), decode(repeat('00', 3375), 'hex'))
+  returning id into v_chest;
+  perform pg_temp.expect('they leave', pg_temp.try_as('goesleft', format('select public.leave_campaign(%L)', v_camp)), 'ok');
+  perform pg_temp.expect('and are no member any more', (select count(*)::text from public.campaign_members m where m.campaign_id = v_camp and m.user_id = v_left), '0');
+  perform pg_temp.close_account(v_left, interval '32 days');
+  perform pg_temp.expect('their signature waits for the check', (select string_agg(f.target, ' ' order by f.target) from public.former_rows_to_check(100) f where f.author_id = v_left), 'content entry');
+  perform private.forget_account(v_left);
+  perform pg_temp.expect('this account is gone too', (select count(*)::text from auth.users where id = v_left), '0');
+  perform pg_temp.expect('their text stays, by nobody', (select concat_ws(' ', c.author_id is null, c.revision, octet_length(c.ciphertext), octet_length(c.signature)) from public.campaign_content c where c.id = v_wiki), 't 1 1024 0');
+  perform pg_temp.expect('and what they put into the chest', (select concat_ws(' ', e.author_id is null, e.status, e.party_id = v_party) from public.campaign_inventory_entries e where e.id = v_chest), 't applied t');
+  perform pg_temp.expect('the others read both', pg_temp.try_as('goeshost', format('select 1 from public.campaign_content c join public.campaign_inventory_entries e on e.id = %L where c.id = %L', v_chest, v_wiki)), 'ok');
+  delete from t_users where name = 'goesleft';
   delete from public.campaigns where id = v_camp;
 end;
 $goes$;

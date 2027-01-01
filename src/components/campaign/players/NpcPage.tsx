@@ -201,7 +201,7 @@ function Inner(props: InnerProps) {
             }
           : null,
         template: base && blockSheet?.ok && base.assigned === blockSheet.value.assigned ? { base, changed: await changeOf(base, context.library) } : null,
-        former: [card, story, sheet, playState, blockSheet, blockState].map((part): FormerRowMark => ({ id: record.id, campaignId, former: part?.ok ? part.former : undefined })).concat(note?.handle ?? []),
+        former: [card, story, sheet, playState, blockSheet, blockState].map((part, index): FormerRowMark => ({ id: record.id, campaignId, former: part?.ok ? part.former : undefined, npcValues: index > 1 })).concat(note?.handle ?? []),
         library: context.library,
         // NPCs are DM content: every campaign option counts as unlocked, as for commoners
         content: createRulesContent(commonerContentSources(props.sources, context.library.ruleset.manifest, context.library.entries, context.revisions)),

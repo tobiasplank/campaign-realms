@@ -79,11 +79,12 @@ function once<T>(load: () => Promise<T>): () => Promise<T> {
   return () => (running ??= load());
 }
 
-async function statBlockStats(record: NpcRecord, list: NpcListResponse, keys: CampaignKeys, identity: Identity, locale: string, gear: Promise<CarriedWeapons | null>): Promise<CombatStats | null> {
+async function statBlockStats(record: NpcRecord, list: NpcListResponse, keys: CampaignKeys, identity: Identity, locale: string, gear: Promise<CarriedWeapons | null>, onUnconfirmed: () => void): Promise<CombatStats | null> {
   const [sheet, play] = await Promise.all([
     openNpcSectionWith(record, 'sheet', parseNpcStatBlockSheet, list, keys, identity),
     openNpcSectionWith(record, 'state', parseNpcStatBlockPlay, list, keys, identity).catch(() => null),
   ]);
+  if ((sheet.ok && !mayUse(sheet)) || (play?.ok && !mayUse(play))) onUnconfirmed();
   if (!sheet.ok || !mayUse(sheet)) return null;
   const data = sheet.value.statBlock;
   const values = combatStatsOf(recordOf(data));
@@ -109,28 +110,34 @@ export interface NpcCombatInput {
   npcIds: readonly string[];
   /** Name of the Unarmed Strike attack */
   unarmedName: string;
+  /** An NPC of the fight a former member wrote and no DM confirmed: without values, and nothing is booked on it */
+  onUnconfirmed?: (npcId: string) => void;
 }
 
 /** Combat values by NPC id */
 export async function loadNpcCombatStats(input: NpcCombatInput): Promise<Map<string, CombatStats>> {
   const { campaignId, keys, identity, locale } = input;
   const list = await fetchNpcs(campaignId);
+  const unconfirmed = (npcId: string) => {
+    if (input.npcIds.includes(npcId)) input.onUnconfirmed?.(npcId);
+  };
   const result = new Map<string, CombatStats>();
   const content = once(() => npcRulesContent(campaignId, keys, identity, input.sources));
   const armed = list.records.filter((record) => record.settings.combat === 'statblock' && input.npcIds.includes(record.id)).map(({ id }) => id);
   const gear = armed.length > 0 ? carriedWeapons(campaignId, keys, identity, armed, content) : Promise.resolve(null);
   // Every NPC that waits for it says so itself
   gear.catch(() => undefined);
-  const builds: { record: NpcRecord; build: CharacterBuild }[] = [];
+  const builds: { record: NpcRecord; build: CharacterBuild; play: Awaited<ReturnType<typeof openNpcSection<'state'>>> | null }[] = [];
   await Promise.all(
     list.records.map(async (record) => {
       try {
         if (record.settings.combat === 'statblock') {
-          const stats = await statBlockStats(record, list, keys, identity, locale, gear);
+          const stats = await statBlockStats(record, list, keys, identity, locale, gear, () => unconfirmed(record.id));
           if (stats) result.set(record.id, stats);
         } else if (record.settings.combat === 'build') {
-          const sheet = await openNpcSection(record, 'sheet', list, keys, identity);
-          if (sheet.ok && mayUse(sheet)) builds.push({ record, build: sheet.value.build });
+          const [sheet, play] = await Promise.all([openNpcSection(record, 'sheet', list, keys, identity), openNpcSection(record, 'state', list, keys, identity).catch(() => null)]);
+          if ((sheet.ok && !mayUse(sheet)) || (play?.ok && !mayUse(play))) unconfirmed(record.id);
+          if (sheet.ok && mayUse(sheet)) builds.push({ record, build: sheet.value.build, play });
         }
       } catch (err) {
         console.warn('[encounters] Reading an NPC sheet failed:', err);
@@ -141,11 +148,10 @@ export async function loadNpcCombatStats(input: NpcCombatInput): Promise<Map<str
 
   const rules = await content();
   await Promise.all(
-    builds.map(async ({ record, build }) => {
+    builds.map(async ({ record, build, play }) => {
       try {
         const sheet = deriveCharacterSheet(build, rules);
         const stats = sheetCombatStats(sheet, rules, locale, input.unarmedName);
-        const play = await openNpcSection(record, 'state', list, keys, identity).catch(() => null);
         // Exhaustion before the encounter weighs on a pursuit
         const exhaustion = play?.ok ? play.value.exhaustion : undefined;
         const withChase = exhaustion && stats.chase ? { ...stats, chase: { ...stats.chase, exhaustion } } : stats;
