@@ -1,7 +1,7 @@
 /** Who carries on the campaigns of a deleted account (plan 20261225_plan_account_deletion.md). */
 import { describe, expect, it } from 'vitest';
 import type { OwnCampaign } from '../client';
-import { candidatesOf, heirKeyId, heirsShown, missingKeys, outcomeOf } from '../heirs';
+import { candidatesOf, heirKeyId, heirsShown, missingKeys, outcomeOf, secretsLost } from '../heirs';
 
 const DM = { id: 'dm', name: 'Dana', role: 'dm', mayOwn: true, readsSecrets: true, publicKeys: null } as const;
 const NEW_DM = { id: 'new', name: 'Nele', role: 'dm', mayOwn: true, readsSecrets: false, publicKeys: null } as const;
@@ -48,5 +48,20 @@ describe('the heirs of a campaign', () => {
     expect(heirsShown(at, { c: 'dm' }, keys)).toEqual({ c: { id: 'dm', key: null } });
     expect(heirsShown(at, { c: 'player' }, keys)).toEqual({ c: { id: 'player', key: null } });
     expect(heirsShown(at, { c: null }, keys)).toEqual({ c: null });
+  });
+
+  it('warns of lost notes only where nobody could open them', () => {
+    const key = { version: 1, wrapped: 'w', recipient: 'r' };
+    expect(secretsLost(campaign([PLAYER]), {}, NO_KEYS)).toBe(true);
+    expect(secretsLost(campaign([PLAYER]), { c: 'player' }, NO_KEYS)).toBe(true);
+    expect(secretsLost(campaign([PLAYER]), { c: 'player' }, new Map([[heirKeyId('c', 'player'), key]]))).toBe(false);
+    // Another DM holds the key and hands it on, whoever takes over
+    expect(secretsLost(campaign([PLAYER, DM]), { c: 'player' }, NO_KEYS)).toBe(false);
+    expect(secretsLost(campaign([PLAYER, DM]), { c: null }, NO_KEYS)).toBe(false);
+    expect(secretsLost(campaign([PLAYER, { ...DM, mayOwn: false }]), { c: null }, NO_KEYS)).toBe(true);
+    expect(secretsLost(campaign([PLAYER, NEW_DM]), { c: null }, NO_KEYS)).toBe(true);
+    // No secret notes yet, or nobody else to read them
+    expect(secretsLost({ ...campaign([PLAYER]), dmKeyVersion: 0 }, {}, NO_KEYS)).toBe(false);
+    expect(secretsLost(campaign([]), {}, NO_KEYS)).toBe(false);
   });
 });

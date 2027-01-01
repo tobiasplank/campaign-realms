@@ -302,28 +302,30 @@
   gap: 0;
 }
 
-/* --- Deleting the account: what it means and the proof on the left, the campaigns beside them --- */
-.realm-closing {
+/* --- Deleting the account: a campaign, who takes it over and what follows from that --- */
+.realm-closing__campaign {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1.25rem 2rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem 0.75rem;
 }
 
-@media (min-width: 50rem) {
-  .realm-closing:has(> .realm-closing__campaigns) {
-    grid-template: "what campaigns" auto "proof campaigns" 1fr / minmax(0, 1fr) minmax(0, 1fr);
+.realm-closing__heir,
+.realm-closing__outcome {
+  grid-column: 1 / -1;
+}
+
+.realm-closing__outcome:empty {
+  display: none;
+}
+
+@media (min-width: 40rem) {
+  .realm-closing__campaign {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 14rem);
   }
 
-  .realm-closing:has(> .realm-closing__campaigns) > .realm-closing__what {
-    grid-area: what;
-  }
-
-  .realm-closing__campaigns {
-    grid-area: campaigns;
-  }
-
-  .realm-closing:has(> .realm-closing__campaigns) > .realm-closing__proof {
-    grid-area: proof;
+  .realm-closing__heir {
+    grid-column: 3;
   }
 }
 

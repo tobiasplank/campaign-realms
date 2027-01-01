@@ -49,3 +49,15 @@ export const missingKeys = (campaigns: readonly OwnCampaign[], heirs: Heirs, key
     const outcome = outcomeOf(campaign, heirs);
     return outcome.kind === 'heir' && outcome.missing && !keys.has(heirKeyId(campaign.id, outcome.heir.id)) ? [{ campaign, heir: outcome.heir }] : [];
   });
+
+/**
+ * Nobody could open the secret notes once the account is gone: nobody takes
+ * over, or the heir lacks the key and none goes along, and no other DM holds
+ * it, whose browser would hand it on.
+ */
+export function secretsLost(campaign: OwnCampaign, heirs: Heirs, keys: HeirKeys): boolean {
+  const outcome = outcomeOf(campaign, heirs);
+  if (campaign.dmKeyVersion === 0 || outcome.kind === 'alone') return false;
+  if (outcome.kind === 'heir' && (!outcome.missing || keys.has(heirKeyId(campaign.id, outcome.heir.id)))) return false;
+  return !campaign.others.some((member) => member.role === 'dm' && member.mayOwn && member.readsSecrets);
+}
