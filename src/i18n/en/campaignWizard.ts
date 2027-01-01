@@ -259,6 +259,7 @@ export const texts = {
         homebrewOn: "your own content allowed",
         homebrewOff: "none of your own content",
         rest: "Spells only after a rest",
+        uncounted: { ammunition: "ammunition is not used up", food: "provisions are not used up" },
         units: { language: "Units by language", metric: "Metric units", imperial: "Imperial units" },
       },
       methodsLabel: "Ability scores",
@@ -304,6 +305,10 @@ export const texts = {
       itemRequestsHint: "Players ask for an item in their inventory. A Dungeon Master decides, nothing counts before that.",
       spellsAfterRestLabel: "Change spells only after a rest",
       spellsAfterRestHint: "Players change prepared spells only right after a rest. You can always adjust them.",
+      supplies: {
+        ammunition: { label: "Use up ammunition", hint: "Every shot takes a piece from the inventory. Turned off, there is always enough." },
+        food: { label: "Use up provisions", hint: "Characters need food and water every day or risk Exhaustion. Turned off, nobody goes hungry or thirsty." },
+      },
       unitsLabel: "Units of measure",
       units: { language: "By language", metric: "Metric", imperial: "Imperial" },
       unitHints: { language: "Metric in German, imperial in English", metric: "m, kg, l", imperial: "ft., lb., gal." },

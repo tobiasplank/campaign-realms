@@ -53,7 +53,7 @@ export async function readOwnSheet(supabase: ServerClient, userId: string, publi
 export async function readOwnCharacter(supabase: ServerClient, userId: string, publicId: string) {
   const record = await ownRecord(supabase, userId, publicId);
   if (!record) return null;
-  const campaign = record.campaignId ? await read(supabase.from('campaigns').select('id, public_id, title, character_rules').eq('id', record.campaignId).maybeSingle()) : null;
+  const campaign = record.campaignId ? await read(supabase.from('campaigns').select('id, public_id, title, character_rules, module_settings').eq('id', record.campaignId).maybeSingle()) : null;
   return { record, campaign };
 }
 
@@ -73,7 +73,7 @@ export async function readCheckpoints(supabase: ServerClient, userId: string, pu
 
 /** The campaign a character is aligned with before it joins; members only (RLS) */
 export const readJoinedCampaign = (supabase: ServerClient, campaignPublicId: string) =>
-  read(supabase.from('campaigns').select('id, public_id, title, character_rules').eq('public_id', campaignPublicId).maybeSingle());
+  read(supabase.from('campaigns').select('id, public_id, title, character_rules, module_settings').eq('public_id', campaignPublicId).maybeSingle());
 
 /** A character as members of its campaign see it, with the campaign, its members and the reader's role */
 export async function readCampaignSheet(supabase: ServerClient, userId: string, campaignPublicId: string, characterPublicId: string) {

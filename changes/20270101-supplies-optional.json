@@ -1,0 +1,5 @@
+{
+  "parts": { "dashboard": "minor", "character-sheet": "minor", "players": "patch", "character-wizard": "patch" },
+  "summary": "Let a campaign turn off using up ammunition and provisions",
+  "note": "20270101-supplies-optional"
+}

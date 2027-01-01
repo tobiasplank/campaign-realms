@@ -17,6 +17,7 @@ import { toCampaign } from '../../../lib/campaign/campaign';
 import { campaignApprovalMode } from '../../../lib/campaign/approvalMode';
 import { campaignUnitSystem } from '../../../lib/campaign/units';
 import { spellsOnlyAfterRest } from '../../../lib/campaign/spellRule';
+import { supplyRules } from '../../../lib/campaign/supplyRules';
 import { parseEncounterSettings } from '../../../lib/encounters/settings';
 import { campaignPursuitRules } from '../../../lib/encounters/pursuitRules';
 import { parseJournalSettings } from '../../../lib/journal/entry';
@@ -144,6 +145,7 @@ const crowns: CrownsData = {
       rules: campaign.character_rules,
       units: campaignUnitSystem(row.module_settings) ?? 'language',
       spellsAfterRest: spellsOnlyAfterRest(row.module_settings),
+      supplies: supplyRules(row.module_settings),
       approval: campaignApprovalMode(row.module_settings),
       encounters: { reactionSeconds: encounterSettings.reactionSeconds, history: encounterSettings.history, pursuit: campaignPursuitRules(row.module_settings) },
       journal: parseJournalSettings(row.module_settings),

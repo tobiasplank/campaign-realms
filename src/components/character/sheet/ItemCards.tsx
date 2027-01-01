@@ -14,6 +14,7 @@ import type { SrdImage } from '../../../lib/srd/overrides';
 import ActionMenu from '../../base/ActionMenu';
 import Button from '../../base/Button';
 import SearchField from '../../base/SearchField';
+import QuestSign from '../../quests/QuestSign';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
@@ -21,6 +22,7 @@ import '../../../i18n/parts/items';
 import '../../../i18n/parts/vocabulary';
 import { CARD_KINDS, CARD_SORTS, DEFAULT_CARD_QUERY, filterCards, type CardFacts, type CardQuery } from '../../../lib/items/cards';
 import type { WornItem } from '../../../lib/play/equipment';
+import type { QuestSignMark } from '../../../lib/quests/questItems';
 import { formatMessage } from '../../../lib/ui/format';
 import { DRAG_TYPE } from '../../play/itemDrag';
 import '../../../styles/sheet.css';
@@ -45,6 +47,8 @@ export interface ItemCard extends CardFacts {
   level?: ReturnType<typeof conditionLevel>;
   /** Requires Attunement: whether the character is attuned to it (null: no Attunement needed or not tracked) */
   attuned?: boolean | null;
+  /** The quest that protects it; null without one the reader knows */
+  quest: QuestSignMark | null;
   /** Matching search alias of the sheet search (SearchAlias) */
   alias?: React.ReactNode;
 }
@@ -177,6 +181,11 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
                       {kinds}
                     </span>
                     <span className="block text-2xs leading-snug text-fg-muted">{[count, ...card.places, card.amount].filter(Boolean).join(', ')}</span>
+                    {card.quest && (
+                      <span className="block text-2xs">
+                        <QuestSign quest={card.quest} dictionary={dictionary} />
+                      </span>
+                    )}
                     {card.attuned === false && <span className="block text-2xs leading-snug text-warning">{t.attunement.notAttuned}</span>}
                   </span>
                 </button>

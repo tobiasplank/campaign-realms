@@ -79,6 +79,7 @@ import type { MapPiece } from '../presentation/mapPiece';
 import type { StagePayload, StageQueuePayload } from '../presentation/stage';
 import type { QuestBoardPayload } from '../quests/board';
 import type { BoardPlacePayload } from '../quests/boardPlace';
+import type { QuestItem } from '../quests/questItems';
 import type { QuestObjective, QuestPayload, QuestReward, QuestSecretPayload, QuestSettingsPayload, QuestVeilPayload } from '../quests/quest';
 import type { CharacterCardSection, CharacterSheetSection, CharacterStorySection, PortraitRef } from '../rules/srd521/parse';
 import type { RestBase } from '../rules/srd521/parse';
@@ -166,8 +167,8 @@ interface OptionalFields {
   map_view_state: OptionalKeys<MapViewPayload> | Inside<'grid', MapGridSettings> | Inside<'files[]', ViewFile> | Inside<'places[]', MapPlace>;
   text_item_notes: OptionalKeys<TextItemNotes> | Inside<'prepared[]', PreparedText> | Inside<'left[]', LeftText>;
   item_conditions: OptionalKeys<ConditionSettings> | Inside<'stages[]', ConditionStage> | Inside<'repair', RepairRules>;
-  quest: OptionalKeys<QuestPayload> | Inside<'objectives[]', QuestObjective> | RewardFields<'reward'>;
-  quest_secret: OptionalKeys<QuestSecretPayload | BoardPlacePayload>;
+  quest: OptionalKeys<QuestPayload> | Inside<'objectives[]', QuestObjective> | RewardFields<'reward'> | Inside<'items[]', QuestItem>;
+  quest_secret: OptionalKeys<QuestSecretPayload | BoardPlacePayload> | Inside<'items[]', QuestItem>;
   quest_veil: OptionalKeys<QuestVeilPayload>;
   quest_settings: OptionalKeys<QuestSettingsPayload>;
   quest_board: OptionalKeys<QuestBoardPayload>;
@@ -319,8 +320,8 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   map_figure_move: { part: 'maps', file: 'src/lib/maps/figures/copy.ts', writes: 1, reads: [1], changed: { entry: '20261227-map-figures' }, optional: {} },
 
   // Quests
-  quest: { ...v1('quests', 'src/lib/quests/quest.ts', '0.30.0-alpha'), changed: { entry: '20261222-quest-papers' }, optional: { ai: true, category: true, kind: true, audience: true, veil: true, image: true, veils: true, share: true, advance: true, paper: true, board: true, place: true, endNote: true, 'objectives[].reward': true, 'reward.share': true, 'reward.items[].condition': true } },
-  quest_secret: { ...v1('quests', 'src/lib/quests/quest.ts', '0.17.0-alpha'), changed: { entry: '20261225-hidden-quest-links' }, optional: { paid: true, ignoredDeadline: true, links: true, worldId: true } },
+  quest: { ...v1('quests', 'src/lib/quests/quest.ts', '0.30.0-alpha'), changed: { entry: '20261231-quest-items' }, optional: { items: true, 'items[].need': true, 'items[].objective': true, 'items[].keep': true, ai: true, category: true, kind: true, audience: true, veil: true, image: true, veils: true, share: true, advance: true, paper: true, board: true, place: true, endNote: true, 'objectives[].reward': true, 'reward.share': true, 'reward.items[].condition': true } },
+  quest_secret: { ...v1('quests', 'src/lib/quests/quest.ts', '0.17.0-alpha'), changed: { entry: '20261231-quest-items' }, optional: { items: true, needs: true, 'items[].need': true, 'items[].objective': true, 'items[].keep': true, paid: true, paying: true, ignoredDeadline: true, links: true, worldId: true } },
   quest_veil: { ...v1('quests', 'src/lib/quests/quest.ts', '0.14.0-alpha'), changed: { entry: '20261222-quest-papers' }, optional: { paper: true } },
   quest_settings: { ...v1('quests', 'src/lib/quests/quest.ts', '0.14.0-alpha'), optional: {} },
   quest_board: { ...v1('quests', 'src/lib/quests/board.ts', '0.30.0-alpha'), changed: { entry: '20261224-boards-without-shops' }, optional: { audience: true, shopId: true } },
@@ -382,7 +383,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
 
   // Shops and inventory
   shop: { ...v1('shops', 'src/lib/shops/shop.ts', '0.30.0-alpha'), changed: { entry: '20261226-shop-papers' }, optional: { papers: true, ai: true, type: true, audience: true, show: true, services: true, smith: true, 'stock[].name': true, 'stock[].category': true, 'stock[].condition': true, 'stock[].price': true, 'adjustments[].note': true } },
-  shop_secret: { ...v1('shops', 'src/lib/shops/shop.ts', '0.27.0-alpha'), changed: { entry: '20261226-shop-papers' }, optional: { papers: true, plundered: true, 'journal[].papers': true, baseStock: true, adjustmentNotes: true, boards: true, links: true, 'journal[].reason': true, 'journal[].repaired': true, 'journal[].returnId': true, 'journal[].returned': true, 'journal[].sold[].condition': true, 'journal[].sold[].stockId': true, 'journal[].repaired[].roll': true, 'journal[].repaired[].from': true, 'journal[].repaired[].to': true } },
+  shop_secret: { ...v1('shops', 'src/lib/shops/shop.ts', '0.27.0-alpha'), changed: { entry: '20261231-plunder-once' }, optional: { papers: true, plundered: true, plundering: true, 'journal[].papers': true, baseStock: true, adjustmentNotes: true, boards: true, links: true, 'journal[].reason': true, 'journal[].repaired': true, 'journal[].returnId': true, 'journal[].returned': true, 'journal[].sold[].condition': true, 'journal[].sold[].stockId': true, 'journal[].repaired[].roll': true, 'journal[].repaired[].from': true, 'journal[].repaired[].to': true } },
   shop_paper: { part: 'shops', file: 'src/lib/shops/shelfCopy.ts', writes: 1, reads: [1], changed: { entry: '20261226-shop-papers' }, optional: { picture: true } },
   // Version 1 counted coins as one copper value
   inventory_change: { part: 'inventory', file: 'src/lib/campaign/inventory.ts', writes: 2, reads: [1, 2], changed: { entry: '20261230-ammunition' }, optional: { from: true, request: true, kind: true, characterId: true, transfer: true, offers: true, shop: true, gift: true, partyId: true, 'items[].condition': true, 'items[].text': true, 'items[].image': true, 'items[].mark': true, 'shop.order.repair': true, 'shop.order.papers': true } },

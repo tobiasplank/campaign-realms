@@ -23,7 +23,7 @@ import { entryImage } from '../../../lib/srd/entryImage';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/characters';
 import type { HeldItem } from '../../../lib/campaign/inventory';
-import { bothHands, canRefuel, equip, fitsSlot, isConsumable, setFuel, setGrip, unequip, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
+import { bothHands, canRefuel, equip, fitsSlot, setFuel, setGrip, unequip, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
 import { ATTUNEMENT_MAX } from '../../../lib/play/state';
 import { itemUse } from '../../../lib/items/use';
 import type { ItemData } from '../../../lib/srd/schema';
@@ -71,6 +71,8 @@ interface PaperDollProps {
   onDragEnd: () => void;
   /** Opens the consumables (click on the portrait) or uses one dropped there */
   onPortrait: (dropped: WornItem | null) => void;
+  /** What the portrait takes */
+  canUse: (ref: string) => boolean;
   /** Fuel (Oil) dropped on the lamp or lantern in a slot */
   onRefuel: (slot: EquipmentSlot, fuel: WornItem) => void;
   /** Items the character is attuned to: their slots show a dot */
@@ -88,7 +90,7 @@ interface PaperDollProps {
   lock?: (line: WornItem) => string | null;
 }
 
-export default function PaperDoll({ equipped, onChange, items, itemOf, labelOf, levelOf, portrait, dictionary, dragging, onDragEnd, onPortrait, onRefuel, attunedRefs, onDetails, choosing, onChoose, onDragStart, blocked, lock }: PaperDollProps) {
+export default function PaperDoll({ equipped, onChange, items, itemOf, labelOf, levelOf, portrait, dictionary, dragging, onDragEnd, onPortrait, canUse, onRefuel, attunedRefs, onDetails, choosing, onChoose, onDragStart, blocked, lock }: PaperDollProps) {
   const t = dictionary.characters.equipment;
   const [over, setOver] = useState<EquipmentSlot | 'portrait' | null>(null);
   const heldOf = (worn: WornItem) => items.find((item) => 'ref' in item && item.ref === worn.ref && (item.condition ?? null) === (worn.condition ?? null))?.quantity ?? 0;
@@ -196,13 +198,13 @@ export default function PaperDoll({ equipped, onChange, items, itemOf, labelOf, 
       </button>
     );
   };
-  const consumableFits = !!dragging && isConsumable(itemOf(dragging.ref));
+  const consumableFits = !!dragging && canUse(dragging.ref);
 
   return (
     <section aria-label={t.heading} className="realm-doll-room">
       <div className="realm-doll">
         {BODY.map(bodySlot)}
-        <button type="button" className="realm-doll__portrait" aria-label={t.useConsumable} title={t.useConsumable} aria-haspopup="dialog" onClick={() => onPortrait(null)} {...target('portrait', consumableFits, (line) => isConsumable(itemOf(line.ref)) && onPortrait(line))}>
+        <button type="button" className="realm-doll__portrait" aria-label={t.useConsumable} title={t.useConsumable} aria-haspopup="dialog" onClick={() => onPortrait(null)} {...target('portrait', consumableFits, (line) => canUse(line.ref) && onPortrait(line))}>
           {portrait}
         </button>
       </div>

@@ -434,5 +434,17 @@ export function plunderShop(shop: ShopPayload, secret: ShopSecretPayload): ShopP
   return { shop: { ...shop, stock }, secret: secret.cash === null ? secret : { ...secret, cash: 0 }, items, coins, papers: shelfPapers(shop, secret).map((paper) => paper.id) };
 }
 
+/** Coins of a shop's cash in copper; other currencies never lie in it */
+const CASH_COINS: Readonly<Record<string, number>> = { gp: 100, sp: 10, cp: 1 };
+
+/** Whether the shop still holds the goods and coins that were offered for handing out */
+export function stillInShop(shop: ShopPayload, secret: ShopSecretPayload, { items, coins }: Pick<ShopPlunder, 'items' | 'coins'>): boolean {
+  const left = new Map<string, number>();
+  for (const line of shop.stock) left.set(baseStockKey(line), (left.get(baseStockKey(line)) ?? 0) + (line.quantity ?? Infinity));
+  for (const item of items) left.set(baseStockKey(item), (left.get(baseStockKey(item)) ?? 0) - item.quantity);
+  const cash = Object.entries(coins).reduce((sum, [coin, count]) => sum + (CASH_COINS[coin] ?? 0) * count, 0);
+  return (secret.cash === null || cash <= secret.cash) && [...left.values()].every((count) => count >= 0);
+}
+
 /** Every stage old repairs may name, also of a mode of the item conditions no longer in force */
 export const recordedStages = (settings: ConditionSettings | null | undefined): readonly ConditionStage[] => [...activeStages(settings), ...(settings?.quality ?? []), ...(settings?.stages ?? []), ...STANDARD_STAGES];

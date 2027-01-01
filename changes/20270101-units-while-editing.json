@@ -1,0 +1,4 @@
+{
+  "parts": { "character-wizard": "patch", "character-sheet": "patch" },
+  "summary": "Use the campaign's units of measure while a character is made, edited, leveled up or compared with a checkpoint"
+}

@@ -1,0 +1,36 @@
+{
+  "version": "0.88.0-alpha",
+  "audience": "dm",
+  "highlight": false,
+  "area": "dashboard",
+  "title": {
+    "de": "Munition und Proviant müssen nicht mehr zählen",
+    "en": "Ammunition and provisions no longer have to count"
+  },
+  "points": [
+    {
+      "de": "Als DM kannst du für deine Kampagne abschalten, dass Munition verbraucht wird. Pfeile und Bolzen reichen dann immer.",
+      "en": "As DM you can turn off using up ammunition for your campaign. Arrows and bolts then never run out."
+    },
+    {
+      "de": "Ein zweiter Schalter gilt für Proviant. Ist er aus, muss niemand essen und trinken, und niemand wird vor Hunger erschöpft.",
+      "en": "A second switch is for provisions. When it is off, nobody has to eat or drink, and nobody gets exhausted from hunger."
+    },
+    {
+      "de": "Beide Schalter findest du unter „Kampagne einstellen“ bei den Spielregeln, im Abschnitt „Am Tisch“.",
+      "en": "You find both switches in “Campaign settings” under “Rules”, in the section “At the table”."
+    }
+  ],
+  "details": {
+    "de": "Beide Schalter sind zuerst an. In deiner Kampagne ändert sich also nichts, bis du einen ausschaltest.\n\nOhne Munitionsverbrauch zieht ein Schuss auf dem Charakterbogen nichts mehr ab, und der Bogen zeigt nicht mehr, wie viele Pfeile übrig sind.\n\nOhne Proviantverbrauch verschwinden „Essen heute“ und „Wasser heute“ aus dem Inventar, und eine Lange Rast fragt nicht mehr danach. Heiltränke und Essen, das auch heilt, lassen sich weiter benutzen.\n\nPfeile, Rationen und Trinkschläuche bleiben im Inventar und wiegen so viel wie vorher. Du kannst jederzeit umschalten, auch während einer Session. Was schon verbraucht ist, kommt dadurch nicht zurück.",
+    "en": "Both switches are on at first, so nothing changes in your campaign until you turn one off.\n\nWithout using up ammunition, a shot on the character sheet takes nothing away any more, and the sheet no longer shows how many arrows are left.\n\nWithout using up provisions, “Food today” and “Water today” disappear from the inventory, and a Long Rest no longer asks about them. Healing potions, and food that also heals, can still be used.\n\nArrows, rations and waterskins stay in the inventory and weigh as much as before. You can switch at any time, even during a session. What is already used up does not come back."
+  },
+  "image": {
+    "en": "/releases/20270101-supplies-optional/rules-en.webp",
+    "de": "/releases/20270101-supplies-optional/rules-de.webp"
+  },
+  "alt": {
+    "de": "Der Abschnitt „Am Tisch“ der Spielregeln, „Munition verbrauchen“ und „Proviant verbrauchen“ sind ausgeschaltet",
+    "en": "The section “At the table” of the rules, with “Use up ammunition” and “Use up provisions” turned off"
+  }
+}

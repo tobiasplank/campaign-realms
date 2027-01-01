@@ -39,6 +39,7 @@ const [rulesFiles, { data: settings }] = await Promise.all([
     npcPublicId={npcId}
     isDm={isCampaignDm(page.role)}
     spellsAfterRest={spellsOnlyAfterRest(settings?.module_settings)}
+    quests={page.workspace.modules.quests}
     rulesFiles={rulesFiles}
   >
     <NpcPageFallback slot="fallback" lang={locale} campaignPublicId={publicId} />

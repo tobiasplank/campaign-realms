@@ -1,0 +1,5 @@
+{
+  "parts": { "shops": "major", "inventory": "patch" },
+  "summary": "Handing out the goods of a plundered shop asks first when somebody else already does or did it",
+  "minClient": true
+}

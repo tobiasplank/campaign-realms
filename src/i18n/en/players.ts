@@ -338,6 +338,21 @@ export const texts = {
     npcsGone: "Someone has taken something from the NPCs meanwhile, and none of it is left: {what}. Take it out of the distribution and save again.",
     done: "Distribution saved.",
     bookingQuestFailed: "The distribution is saved, but the reward parts could not be marked as handed out. Mark them in the quest.",
+    again: {
+      quest: {
+        paid: { title: "This reward was already handed out", text: "If you hand it out anyway, everyone gets it once more." },
+        started: { title: "Somebody is already handing out this reward", text: "Maybe another DM, maybe you on your last try. Check first whether it has arrived already, or it is given twice." },
+      },
+      shop: {
+        paid: { title: "Not everything is in the shop any more", text: "Since you opened this page, something was bought or already handed out. If you hand it out anyway, it exists twice." },
+        started: { title: "Somebody is already plundering this shop", text: "Maybe another DM, maybe you on your last try. Check first whether the goods have arrived already, or they are given twice." },
+      },
+      anyway: "Hand out anyway",
+      stay: "Don't hand out",
+    },
+    questItemsLate: "The quest had already ended when you saved. So its items were not taken away again.",
+    questItems: { someMissing: "Handed over: {given}. Missing: {missing}.", allMissing: "Nothing handed over. Missing: {missing}.", pieces: "{count} × {item}" },
+    questItemsKept: "The quest has ended, but its items are still in the inventories. Take them away under “Distribute”.",
     bookingShopFailed: "The distribution is saved, but the shop could not be emptied. Set its stock and cash to 0 by hand, or the goods will be handed out again the next time you plunder it.",
     papers: {
       heading: "Papers from the shop",
@@ -359,6 +374,8 @@ export const texts = {
     xpMissing: "Only the Experience Points are still missing. Confirm once more to add them.",
     xpUnclear: "It is unclear whether the Experience Points are saved. Confirm once more, they count only once.",
     xpStored: "The Experience Points were already saved. What you changed about them afterwards was not applied.",
+    unclear: "It is unclear whether the distribution was saved. Try again, nothing will be handed out twice.",
+    goodsStored: "Coins and items were already saved. What you changed about them afterwards was not applied.",
     failed: "The distribution could not be saved. Check that your keys are unlocked and try again.",
     ownerKeysMissing: "A player has no keys yet, so nothing can be sent to their character.",
     loading: "Loading current holdings...",

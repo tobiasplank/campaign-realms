@@ -159,6 +159,8 @@ export const PARTS = {
       'src/lib/campaign/sessionTimer.ts',
       'src/lib/campaign/sessionsClient.ts',
       'src/lib/campaign/spellRule.ts',
+      'src/lib/campaign/supplyRules.ts',
+      'src/lib/campaign/supplyRulesPage.ts',
       'src/lib/campaign/units.ts',
       'src/lib/campaign/wizard.ts',
       'src/pages/api/campaigns/create.ts',

@@ -19,6 +19,8 @@ import ItemSymbol from '../../character/sheet/ItemSymbol';
 import { itemFacts } from '../../character/sheet/itemFacts';
 import { KIND_ICONS } from '../../character/sheet/itemIcons';
 import RarityName from '../../character/sheet/RarityName';
+import QuestSign from '../../quests/QuestSign';
+import { useQuestMarks } from '../../quests/useQuestMarks';
 import TextItemPicture from '../../character/sheet/TextItemPicture';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
@@ -64,6 +66,7 @@ export default function HeldItems({ items, texts, book, countText, withdraw, dic
   const { content, labels, conditionOf } = texts;
   // Also without items: what the page asks for must not say whether someone holds any ([SEC-1])
   useSrdPictures('item');
+  const quests = useQuestMarks(true);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const [query, setQuery] = useState('');
@@ -83,7 +86,7 @@ export default function HeldItems({ items, texts, book, countText, withdraw, dic
     .map((entry) => {
       const known = 'ref' in entry ? content.get('item', entry.ref) : null;
       const kind = 'ref' in entry ? cardKind(entry.ref, known?.data) : 'text';
-      return { key: itemKey(entry), name: 'ref' in entry ? labels.entry('item', entry.ref) : entry.name, quantity: entry.quantity, kind, image: entryImage(known), rarity: cardRarity(known?.data), line: [conditionOf(entry), amountOf(entry)].filter(Boolean).join(' · ') };
+      return { key: itemKey(entry), quest: quests.signs(entry)[0] ?? null, name: 'ref' in entry ? labels.entry('item', entry.ref) : entry.name, quantity: entry.quantity, kind, image: entryImage(known), rarity: cardRarity(known?.data), line: [conditionOf(entry), amountOf(entry)].filter(Boolean).join(' · ') };
     })
     .sort((a, b) => compareLabels(a.name, b.name, lang));
   const needle = query.trim().toLocaleLowerCase(lang);
@@ -115,6 +118,7 @@ export default function HeldItems({ items, texts, book, countText, withdraw, dic
                   </>
                 )}
                 {card.line && <span className="block">{card.line}</span>}
+                {card.quest && <QuestSign quest={card.quest} dictionary={dictionary} />}
               </>
             }
             onOpen={() => setOpenKey(card.key)}
@@ -147,6 +151,15 @@ export default function HeldItems({ items, texts, book, countText, withdraw, dic
       >
         {item && (
           <div className="space-y-4">
+            {quests.signs(item).length > 0 && (
+              <ul className="space-y-1 text-xs">
+                {quests.signs(item).map((quest) => (
+                  <li key={quest.questId}>
+                    <QuestSign quest={quest} dictionary={dictionary} />
+                  </li>
+                ))}
+              </ul>
+            )}
             {facts.length > 0 && (
               <dl className="realm-item-facts">
                 {facts.map(([label, value]) => (

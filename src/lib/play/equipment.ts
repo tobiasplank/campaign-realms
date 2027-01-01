@@ -78,6 +78,10 @@ export const healingOf = (item: ItemLike): string | null => consumeOf(item)?.hea
 export const dosesOf = (item: ItemLike): string | null => consumeOf(item)?.doses ?? null;
 /** Conditions a use ends (Restorative Ointment: Poisoned) */
 export const curesOf = (item: ItemLike) => consumeOf(item)?.cures ?? [];
+/** Only stills hunger or thirst: food that also heals or cures does more */
+export const isProvision = (item: ItemLike): boolean => isConsumable(item) && !!itemUse(item).nourish && !healingOf(item) && !dosesOf(item) && curesOf(item).length === 0;
+/** Whether the item can be used up on the sheet; provisions only where the campaign keeps track of them (supplyRules.ts) */
+export const canUseUp = (item: ItemLike, { food }: { food: boolean }): boolean => isConsumable(item) && (food || !isProvision(item));
 
 /** Whether `fuel` can refill the light source worn in `slot` */
 export function canRefuel(equipped: Equipped, slot: EquipmentSlot, fuel: ItemLike, itemOf: (ref: string) => ItemLike): boolean {

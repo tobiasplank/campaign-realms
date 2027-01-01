@@ -55,6 +55,7 @@ import { storeHandoff } from '../../lib/ui/handoff';
 import { useAskedRolls } from './useAskedRolls';
 import { useOwnRoller } from './useOwnRoller';
 import type { Roller, RollConditions } from './useRoller';
+import { useSupplies } from '../character/useSupplies';
 import { useOwnerPlayRequests, type PlayRequestLink } from './usePlayRequests';
 import type { RollAsk } from '../../lib/play/requests';
 
@@ -369,6 +370,7 @@ export function PlayableSheet({
   };
   const build = opened.sheet?.build ?? null;
   // Under the campaign's rule the open choices stand in the play state, so they wait on every device and also after a rest a DM role started
+  const supplies = useSupplies();
   const waits = spellsAfterRest ? play.state.restWindow : undefined;
   const shown = spellsAfterRest ? (waits && restOpen ? waits.rest : null) : restOpen;
   const asked = spellsAfterRest ? (waits && !restOpen ? waits.rest : null) : restAsk;
@@ -433,7 +435,7 @@ export function PlayableSheet({
             : null;
         }}
         correctsDeath={session.correctsDeath}
-        dayNeeds={{ ...dailyNeeds(sheet.size), conSave: sheet.abilities.con.save }}
+        dayNeeds={supplies.food ? { ...dailyNeeds(sheet.size), conSave: sheet.abilities.con.save } : undefined}
       />
     ),
     status: (
