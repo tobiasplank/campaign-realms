@@ -87,6 +87,14 @@
   overflow-wrap: anywhere;
 }
 
+.realm-select-list__entry > .realm-select-list__icon {
+  display: flex;
+  flex-shrink: 0;
+  width: 1.25rem;
+  margin-right: 0.75rem;
+  color: var(--realm-ink-soft);
+}
+
 .realm-select-list__entry > .realm-chosen {
   font-weight: 700;
 }

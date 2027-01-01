@@ -12,12 +12,14 @@ import '../../../i18n/parts/characters';
 import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/swaps';
 import type { ChoiceSlot } from '../../../lib/rules/srd521/types';
+import { compareLabels } from '../../../lib/ui/collate';
 import { formatMessage } from '../../../lib/ui/format';
 import { useElementWide } from '../../../lib/ui/useElementWide';
 import Button from '../../base/Button';
 import DetailDrawer from '../../base/DetailDrawer';
 import Icon, { type IconName } from '../../base/Icon';
 import { SPELL_SCHOOLS } from '../../../lib/srd/schema';
+import { SCHOOL_ICONS } from '../schoolIcons';
 import { spellLevelLabel } from '../SpellPicture';
 import SearchField from '../../base/SearchField';
 import { filterOptions, isSpellSlot, NO_FILTER, type SwapFilter, type SwapOption } from './options';
@@ -138,7 +140,9 @@ export function SwapFilters({ slot, options, filter, onChange, dictionary }: { s
   const search = isSpellSlot(slot) ? dictionary.characterWizard.spellPicker.search : t.search;
   // Cantrips have no levels to choose from, other choices no schools either
   const levels = [...new Set(options.map(({ level }) => level))].sort((a, b) => a - b);
-  const schools = SPELL_SCHOOLS.filter((school) => options.some((option) => option.school === school));
+  const schools = SPELL_SCHOOLS.filter((school) => options.some((option) => option.school === school))
+    .map((school) => ({ value: school as string, label: dictionary.rules.spellSchools[school], icon: SCHOOL_ICONS[school] }))
+    .sort((a, b) => compareLabels(a.label, b.label));
   return (
     <div className="space-y-2">
       <SearchField label={search} hideLabel placeholder={search} value={filter.query} onChange={(query) => onChange({ ...filter, query })} clearLabel={dictionary.ui.clearSearch} />
@@ -160,7 +164,7 @@ export function SwapFilters({ slot, options, filter, onChange, dictionary }: { s
               hideLabel
               value={filter.school}
               className={filter.school === 'all' ? undefined : 'realm-swap-set'}
-              options={[{ value: 'all', label: t.allSchools }, ...schools.map((school) => ({ value: school as string, label: dictionary.rules.spellSchools[school] }))]}
+              options={[{ value: 'all', label: t.allSchools }, ...schools]}
               onChange={(school) => onChange({ ...filter, school })}
             />
           )}
