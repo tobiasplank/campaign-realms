@@ -14,14 +14,13 @@ import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/swaps';
 import type { LevelUpPlan, LevelUpSwapSlot } from '../../../lib/rules/srd521/advancement';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
-import { deriveCharacterSheet } from '../../../lib/rules/srd521/derive';
 import { blockingSource, takenOptions } from '../../../lib/rules/srd521/sources';
-import { spellSlotsOf } from '../../../lib/rules/srd521/swapping';
+import { readyAnyway } from '../../../lib/rules/srd521/swapping';
 import type { ChoiceSlot } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { RulesLabels } from '../labels';
-import { inOrder, isSpellSlot, standsByLevel, SwapDetails, useSwapOptions, type SwapOption } from '../swap/options';
+import { inOrder, isSpellSlot, spellFrameOf, standsByLevel, SwapDetails, useSwapOptions, type SwapOption } from '../swap/options';
 import { LevelRows, SlotNotes, SwapCount, SwapFrame, SwapList, SwapRow, type SwapLevels, type SwapQuestion } from '../swap/SwapParts';
 import { ChoiceHead } from '../wizard/choice';
 import { classOption } from '../wizard/ChoiceSlots';
@@ -56,9 +55,9 @@ export default function SwapStep({ levels, plan, onChange, content, labels, dict
   const onlySpells = steps.every(({ slots }) => slots.every(({ slot }) => isSpellSlot(slot)));
 
   /** Spells stand by level with the slots of the new level; its new picks count too */
-  const slotsAt = useMemo(() => new Map(levels.map(({ index, resolvedAfter }) => [index, spellSlotsOf(deriveCharacterSheet(resolvedAfter.build, content).spellcastingClasses)])), [levels, content]);
+  const frames = useMemo(() => new Map(levels.map(({ index, resolvedAfter }) => [index, spellFrameOf(resolvedAfter, content)])), [levels, content]);
   const levelsOf = ({ index, resolvedAfter }: LevelInfo, slot: ChoiceSlot): SwapLevels | undefined => {
-    const slots = standsByLevel(slot) && slotsAt.get(index);
+    const slots = standsByLevel(slot) && frames.get(index)?.slots;
     return slots ? { slots, highest: slots.highest[slot.id], chosen: optionsOf(slot, resolvedAfter.picks.get(slot.id) ?? []).map(({ level }) => level) } : undefined;
   };
 
@@ -72,7 +71,9 @@ export default function SwapStep({ levels, plan, onChange, content, labels, dict
     const { slot } = openSlot;
     const { resolvedAfter } = open.info;
     const add = swapAt(asked.level, slot.id)?.add;
-    const options = (slot.options ?? []).filter((value) => value !== asked.remove);
+    const always = isSpellSlot(slot) ? frames.get(open.info.index)?.always : undefined;
+    // What is always prepared has no place to take
+    const options = (slot.options ?? []).filter((value) => value !== asked.remove && (value === add || !always?.has(value)));
     const current = resolvedAfter.picks.get(slot.id) ?? [];
     const reasonOf = (value: string): string | null => {
       if (value === add) return null;
@@ -130,6 +131,7 @@ export default function SwapStep({ levels, plan, onChange, content, labels, dict
                   marked={swapped || (openSlot && asked?.level === info.index && asked.slot === slot.id && asked.remove === before.value)}
                   action={swapped ? { label: formatMessage(s.changeOf, names), onSelect: ask } : free ? { label: formatMessage(s.swapOf, { name: option.name }), icon: 'swap', onSelect: ask } : undefined}
                   undo={swapped ? { text: s.undo, label: formatMessage(s.undoOf, names), onUndo: () => onChange(withSwap(plan, all, info.index, slot.id, null)) } : undefined}
+                  note={readyAnyway(slot, option.value, frames.get(info.index)?.always ?? new Set()) && choices.alwaysAnyway}
                   info={infoOf(slot, option)}
                 />
               );
@@ -167,6 +169,7 @@ export default function SwapStep({ levels, plan, onChange, content, labels, dict
           </>
         )}
       </SwapFrame>
+      {[...frames.values()].some(({ always }) => always.size > 0) && steps.some(({ slots }) => slots.some(({ slot }) => standsByLevel(slot))) && <p className="mt-6 text-xs text-fg-secondary">{s.always}</p>}
       {detail && <SwapDetails {...detail} context={context} onClose={() => setDetail(null)} />}
     </>
   );

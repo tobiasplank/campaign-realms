@@ -84,8 +84,7 @@ export function LevelRows<T extends SwapOption>({ options, levels, gaps, row, di
     return [
       <li key={`level-${level}`} className="realm-swap-level">
         <h4>{spellLevelLabel(level, dictionary)}</h4>
-        {/* Only always prepared spells of a level the class may not choose from: numbers would ask for more */}
-        {(level <= highest || picked > 0) && <span>{[count > 0 && (count === 1 ? t.slots.one : formatMessage(t.slots.some, { count })), picked > 0 ? formatMessage(t.chosen.some, { count: picked }) : t.chosen.none].filter(Boolean).join(', ')}</span>}
+        <span>{[count > 0 && (count === 1 ? t.slots.one : formatMessage(t.slots.some, { count })), picked > 0 ? formatMessage(t.chosen.some, { count: picked }) : t.chosen.none].filter(Boolean).join(', ')}</span>
       </li>,
       ...spells.map((option) => row({ ...option, line: option.fact })),
     ];
@@ -112,12 +111,14 @@ interface SwapRowProps {
   /** What the press does, for screen readers; without it the row only shows */
   action?: { label: string; onSelect: () => void; icon?: IconName };
   undo?: { label: string; text: string; onUndo: () => void };
+  /** What to know about it, without a lock */
+  note?: string | false;
   /** Why it can't be chosen: a lock at the end */
   locked?: string;
   info?: { label: string; onOpen: () => void };
 }
 
-export function SwapRow({ option, line = option.line, marked, action, undo, locked, info }: SwapRowProps) {
+export function SwapRow({ option, line = option.line, marked, action, undo, note, locked, info }: SwapRowProps) {
   const inner = (
     <>
       {option.picture && (
@@ -129,7 +130,7 @@ export function SwapRow({ option, line = option.line, marked, action, undo, lock
         <span className="realm-choice-row__name">{marked ? <span className="realm-chosen realm-swap-name">{option.name}</span> : option.name}</span>
         {option.origin && <span className="realm-choice-row__origin">{option.origin}</span>}
         {line && <span className="realm-choice-row__text">{line}</span>}
-        {locked && <span className="realm-choice-row__hint">{locked}</span>}
+        {(locked || note) && <span className="realm-choice-row__hint">{locked ?? note}</span>}
       </span>
     </>
   );

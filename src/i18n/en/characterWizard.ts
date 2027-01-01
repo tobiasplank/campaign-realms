@@ -165,6 +165,8 @@ export const texts = {
       takenFrom: "From {kind}: {name}",
       takenInSlot: "Already chosen: {slot}",
       takenAlwaysPrepared: "Always prepared",
+      alwaysComes: "You get always prepared spells by themselves, they don't count here.",
+      alwaysAnyway: "Always prepared anyway, better pick another one.",
       takenConflict: "Duplicate. Pick something else. {reason}",
       kept: "Chosen at an earlier level.",
       needsApproval: "Your DM approves this choice personally.",

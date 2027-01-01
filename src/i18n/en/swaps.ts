@@ -34,7 +34,7 @@ export const texts = {
     pact: { one: "You have 1 Pact Magic slot. With it you cast your spells at level {level}.", some: "You have {count} Pact Magic slots. With them you cast your spells at level {level}." },
     joint: { only: "You have these spell slots only once, for all your classes together.", belowPact: "You have the spell slots below only once, for all your classes together." },
     newHere: "New at this level",
-    always: "Always prepared, doesn't count",
+    always: "You find always prepared spells on the sheet, they don't count here.",
     toSheet: "Back to the choices of the sheet",
     reset: "Take everything back",
   },

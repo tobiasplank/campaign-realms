@@ -36,7 +36,7 @@ export const texts: typeof english = {
     pact: { one: "Du hast 1 Paktplatz. Damit wirkst du deine Zauber auf Grad {level}.", some: "Du hast {count} Paktplätze. Damit wirkst du deine Zauber auf Grad {level}." },
     joint: { only: "Diese Zauberplätze hast du nur einmal, für alle deine Klassen zusammen.", belowPact: "Die Zauberplätze unten hast du nur einmal, für alle deine Klassen zusammen." },
     newHere: "Neu auf dieser Stufe",
-    always: "Immer vorbereitet, zählt nicht mit",
+    always: "Immer vorbereitete Zauber findest du im Bogen, sie zählen hier nicht mit.",
     toSheet: "Zurück zu den Wahlen des Bogens",
     reset: "Alles zurücknehmen",
   },

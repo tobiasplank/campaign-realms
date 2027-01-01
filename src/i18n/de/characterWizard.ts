@@ -167,6 +167,8 @@ export const texts: typeof english = {
       takenFrom: "Durch {kind}: {name}",
       takenInSlot: "Bereits gewählt: {slot}",
       takenAlwaysPrepared: "Immer vorbereitet",
+      alwaysComes: "Immer vorbereitete Zauber bekommst du von selbst, sie zählen hier nicht mit.",
+      alwaysAnyway: "Ohnehin immer vorbereitet, wähle lieber einen anderen.",
       takenConflict: "Doppelt. Wähle etwas anderes. {reason}",
       kept: "Auf einer früheren Stufe gewählt.",
       needsApproval: "Dein DM gibt diese Wahl persönlich frei.",

@@ -3,7 +3,7 @@ import { resolveBuild } from '../choices';
 import { deriveCharacterSheet } from '../derive';
 import { restSwapSlots, speciesCantripId, withRestChoices } from '../restChoices';
 import { takenOptions } from '../sources';
-import { allowsPicks, byLevel, heldBeside, replacePick, spellSlotsOf, swapCount, swapPlaces, takeBack } from '../swapping';
+import { allowsPicks, alwaysReady, byLevel, heldBeside, replacePick, spellSlotsOf, swapCount, swapPlaces, takeBack } from '../swapping';
 import { makeBuild, ref, srd } from './fixtures';
 
 const start = ['a', 'b', 'c'];
@@ -142,6 +142,23 @@ describe('spells by level', () => {
     expect(slots(makeBuild({ level: 5, class: ref('class', 'wizard') })).shared.slice(0, 3)).toEqual([4, 3, 2]);
     expect(slots(makeBuild({ level: 5, class: ref('class', 'warlock') }))).toEqual({ shared: [], pact: { count: 2, level: 3 }, joint: false, highest: { 'class.spells': 3 } });
     expect(slots(makeBuild({ level: 5, class: ref('class', 'fighter') }))).toEqual({ shared: [], pact: null, joint: false, highest: {} });
+  });
+
+  it('knows what is ready without choosing it: through the subclass and through a feat', () => {
+    const spell = (slug: string) => ref('spell', slug);
+    const ready = alwaysReady(
+      deriveCharacterSheet(
+        makeBuild({
+          level: 3,
+          class: ref('class', 'cleric'),
+          species: ref('species', 'human'),
+          choices: { 'class.subclass': [ref('subclass', 'life-domain')], 'class.spells': [spell('guiding-bolt')], 'species.trait.versatile.feat': [ref('feat', 'magic-initiate')], 'species.trait.versatile.feat.magic-initiate.variant': ['wizard'], 'species.trait.versatile.feat.magic-initiate.spell': [spell('shield')] },
+        }),
+        srd,
+      ),
+    );
+    expect([...ready]).toEqual(expect.arrayContaining([spell('bless'), spell('aid'), spell('shield')]));
+    expect(ready.has(spell('guiding-bolt'))).toBe(false);
   });
 
   it('says when several classes share the slots', () => {
