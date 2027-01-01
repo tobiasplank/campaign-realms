@@ -6,49 +6,49 @@
  * revision conflict (someone else saved first) is retried on fresh data.
  * Paused fights are booked first, in the order they were paused. A fight this
  * browser lacks a key of is left to others or to the moment the key arrives.
- * Shows nothing and loads on its own, once the page is quiet.
+ * Loads on its own once a fight has NPCs (`lateBooker`,
+ * `src/components/encounters/useNpcBooking.ts`).
  */
-import { useEffect, useRef } from 'react';
-import type { CampaignKeys } from '../../lib/campaign/keys';
-import { CharacterApiError } from '../../lib/characters/client';
-import type { Identity } from '../../lib/crypto/identity';
-import { readsWhole, type LoadedEncounter } from '../../lib/encounters/client';
-import { loadPausedEncounters, openFights } from '../../lib/encounters/pastFights';
-import { npcRulesContent } from '../../lib/encounters/npcCombat';
-import { bookNpcBuild, bookNpcStatBlock, npcChanges } from '../../lib/encounters/npcSync';
-import { stateOf } from '../../lib/encounters/openedFights';
-import type { EncounterState } from '../../lib/encounters/state';
-import { fetchNpcs, openNpcSection, openNpcSectionWith } from '../../lib/npcs/client';
-import { saveNpcSection } from '../../lib/npcs/saving';
-import { parseNpcStatBlockPlay, parseNpcStatBlockSheet } from '../../lib/npcs/statBlock';
-import { creatureMaxHp } from '../../lib/play/companions';
-import { playLimits } from '../../lib/play/state';
-import type { ContentSource, RulesContent } from '../../lib/rules/srd521/content';
-import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
+import type { CampaignKeys } from '../campaign/keys';
+import { CharacterApiError } from '../characters/client';
+import type { Identity } from '../crypto/identity';
+import { fetchNpcs, openNpcSection, openNpcSectionWith } from '../npcs/client';
+import { saveNpcSection } from '../npcs/saving';
+import { parseNpcStatBlockPlay, parseNpcStatBlockSheet } from '../npcs/statBlock';
+import { creatureMaxHp } from '../play/companions';
+import { playLimits } from '../play/state';
+import type { ContentSource, RulesContent } from '../rules/srd521/content';
+import { deriveCharacterSheet } from '../rules/srd521/derive';
+import { readsWhole, type LoadedEncounter } from './client';
+import { npcRulesContent } from './npcCombat';
+import { bookNpcBuild, bookNpcStatBlock, npcChanges } from './npcSync';
+import { stateOf } from './openedFights';
+import { loadPausedEncounters, openFights } from './pastFights';
+import type { EncounterState } from './state';
 
 const ATTEMPTS = 3;
 
-interface NpcBookingProps {
+/** A fight as the page showed it at one moment */
+export interface NpcWork {
   campaignId: string;
   identity: Identity;
-  /** Null until loaded; nothing is booked without them */
-  keys: CampaignKeys | null;
-  loaded: LoadedEncounter | null;
+  keys: CampaignKeys;
+  loaded: LoadedEncounter;
   sources: readonly ContentSource[];
 }
 
-/** For DM roles only */
-export default function NpcBooking({ campaignId, identity, keys, loaded, sources }: NpcBookingProps) {
-  /** Latest change per fight and NPC already booked or queued */
-  const scheduled = useRef(new Map<string, number>());
-  const queue = useRef<Promise<void>>(Promise.resolve());
-  const content = useRef<Promise<RulesContent> | null>(null);
+export type NpcBooker = (work: NpcWork) => Promise<void>;
 
-  useEffect(() => {
-    if (!keys || !loaded || (!loaded.encounter && loaded.paused.length === 0)) return;
+export function npcBooker(): NpcBooker {
+  /** Latest change per fight and NPC already booked or queued */
+  const scheduled = new Map<string, number>();
+  let queue: Promise<void> = Promise.resolve();
+  let content: Promise<RulesContent> | null = null;
+
+  return ({ campaignId, identity, keys, loaded, sources }) => {
     const open = openFights(loaded);
 
-    const rules = () => (content.current ??= npcRulesContent(campaignId, keys, identity, sources));
+    const rules = () => (content ??= npcRulesContent(campaignId, keys, identity, sources));
 
     /** Books one NPC; true when done, false after a revision conflict */
     const bookOne = async (encounterId: string, npcId: string, state: EncounterState): Promise<boolean> => {
@@ -84,8 +84,8 @@ export default function NpcBooking({ campaignId, identity, keys, loaded, sources
       const derived = stateOf(fight);
       for (const [npcId, seq] of npcChanges(derived)) {
         const key = `${encounterId}:${npcId}`;
-        if (seq <= (scheduled.current.get(key) ?? 0)) continue;
-        scheduled.current.set(key, seq);
+        if (seq <= (scheduled.get(key) ?? 0)) continue;
+        scheduled.set(key, seq);
         try {
           let done = false;
           for (let attempt = 0; attempt < ATTEMPTS && !done; attempt++) done = await bookOne(encounterId, npcId, derived);
@@ -93,12 +93,12 @@ export default function NpcBooking({ campaignId, identity, keys, loaded, sources
         } catch (err) {
           console.error('[encounters] Booking NPC changes failed:', err);
           // Tried again with the next change
-          scheduled.current.delete(key);
+          scheduled.delete(key);
         }
       }
     };
 
-    queue.current = queue.current.then(async () => {
+    queue = queue.then(async () => {
       try {
         for (const fight of await loadPausedEncounters(campaignId, loaded.paused, identity)) await bookFight(fight.id, fight.loaded);
         if (loaded.encounter) await bookFight(loaded.encounter.id, loaded);
@@ -106,6 +106,6 @@ export default function NpcBooking({ campaignId, identity, keys, loaded, sources
         console.error('[encounters] Loading paused fights failed:', err);
       }
     });
-  }, [campaignId, identity, keys, loaded, sources]);
-  return null;
+    return queue;
+  };
 }

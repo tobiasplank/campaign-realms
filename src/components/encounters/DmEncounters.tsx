@@ -7,7 +7,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { whenIdle } from '../../lib/ui/whenIdle';
-import { later, reportFailure } from '../base/Later';
+import { later } from '../base/Later';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
 import ModuleNew from '../base/ModuleNew';
@@ -54,6 +54,7 @@ import { pastTitle, useFightManager } from './useFightManager';
 import { useReportWriter } from './useFightReports';
 import { useFightSettings } from './useFightSettings';
 import { useLootContext } from './useLootContext';
+import { useNpcBooking } from './useNpcBooking';
 import { useParticipants } from './useParticipants';
 import { usePastLoot } from './usePastLoot';
 import { usePausedFights } from './usePausedFights';
@@ -65,8 +66,6 @@ import '../../styles/fight.css';
 const EncounterWizard = later(() => import('./EncounterWizard'), { spinner: true });
 const StartDialog = later(() => import('./StartDialog'));
 const AddToFight = later(() => import('./AddToFight'), { spinner: true });
-/** Nothing waits for it: what happened meanwhile is booked once it is there. Without it the NPCs keep their old hit points, so a failure is told */
-const NpcBooking = later(() => import('./NpcBooking'), { start: 'idle', failed: () => reportFailure(new Error('NpcBooking'), false) });
 // The seams with the maps (plan 20261227_plan_map_figures.md, 4.1); both ask by themselves whether there is something to do
 const PutOnMap = later(() => import('../maps/figures/PutOnMap'), { start: 'idle' });
 const TakeFoesOff = later(() => import('../maps/figures/TakeFoesOff'), { start: 'idle' });
@@ -129,6 +128,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   const { notes, reload: reloadNotes } = useEncounterNotes(props.campaignId, keys, identity);
   // Items and stages for the loot step and for the loot of a won fight
   const loot = useLootContext(props.campaignId, keys, editing !== null || Boolean(running.loaded?.encounter), identity, props.sources, dictionary, props.lang);
+  useNpcBooking({ campaignId: props.campaignId, identity, keys, loaded: running.loaded, sources: props.sources });
   const [ownPlay, reportPlay, blockedPlay] = useOwnPlay();
   // The list needs only levels; the start form and the wizard come before a start
   const { sheets, load: loadSheets, watch } = useCharacterSheets({ ...props, ownPlay }, identity, keys, props.view === 'fight' || editing !== null || starting !== null);
@@ -549,7 +549,6 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   return (
     <>
       {watch}
-      <NpcBooking campaignId={props.campaignId} identity={identity} keys={keys} loaded={running.loaded} sources={props.sources} />
       <OwnCharacterLinks props={allProps} sheets={sheets} loaded={running.loaded} paused={paused} onPlay={reportPlay} />
       {above.note && <LoadFailed dictionary={dictionary} known locked={running.failed && !!running.loaded?.encounter} retry={retryLoad} />}
       {renderView()}

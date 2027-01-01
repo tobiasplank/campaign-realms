@@ -2,5 +2,5 @@
   "parts": {
     "encounters": "patch"
   },
-  "summary": "The fight page opens with less to load: changes to NPCs are booked by a part that follows once the page is quiet"
+  "summary": "The fight page opens with less to load: the code that books changes to NPCs follows when a fight has NPCs"
 }
