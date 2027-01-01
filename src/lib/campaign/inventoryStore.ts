@@ -895,9 +895,11 @@ export async function shareNpcEntries(
   campaignId: string,
   characterId: string,
   keys: CampaignKeys,
-  readerKeys: HybridPublicKeys,
+  reader: { userId: string; publicKeys: HybridPublicKeys },
 ): Promise<number> {
-  const { missing } = await get(`${url(campaignId)}?npcMissing=${characterId}`, missingWrapsWire);
+  const listed = await get(`${url(campaignId)}?npcMissing=${characterId}`, missingWrapsWire);
+  // The NPC may have gone to someone else by now: a wrap for this reader would be of no use to them
+  const missing = listed.missing.filter((row) => row.userId === reader.userId);
   if (missing.length === 0) return 0;
   const response = await fetchInventory(campaignId, [characterId]);
   const rows: { entryId: string; wrappedKey: string }[] = [];
@@ -906,13 +908,13 @@ export async function shareNpcEntries(
     if (!entry) continue;
     try {
       const key = await entryKey(campaignId, entry, { kind: 'dm', keys });
-      rows.push({ entryId, wrappedKey: await wrapInventoryKeyFor(key, contextOf(campaignId, entry), 'owner', entry.readerKeyVersion, readerKeys) });
+      rows.push({ entryId, wrappedKey: await wrapInventoryKeyFor(key, contextOf(campaignId, entry), 'owner', entry.readerKeyVersion, reader.publicKeys) });
     } catch (err) {
       console.warn('[inventory] Sharing an NPC entry failed:', entryId, err);
     }
   }
   if (rows.length === 0) return 0;
-  const body: InventoryWrite = { shareNpc: { characterId, rows } };
+  const body: InventoryWrite = { shareNpc: { characterId, userId: reader.userId, rows } };
   const result = await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({ shared: int }));
   return result.shared;
 }

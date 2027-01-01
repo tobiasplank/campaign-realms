@@ -4051,7 +4051,9 @@ begin
   foreach v_name in array array['goodsdm', 'goodsplays', 'stranger'] loop
     perform pg_temp.expect(v_name || ' learns nothing', pg_temp.try_as(v_name, format('select 1 from public.npc_inventory_to_take(%L)', v_camp)), 'nothing');
   end loop;
-  perform pg_temp.expect('the owner takes one', pg_temp.try_as('goodshost', format('select public.share_npc_inventory(%L, %L)', v_npc, jsonb_build_array(jsonb_build_object('entryId', v_entry, 'wrappedKey', encode(decode(repeat('00', 1181), 'hex'), 'base64'))))), 'ok');
+  perform pg_temp.expect('a wrap for someone else is not taken', pg_temp.try_as('goodshost', format('select 1 where public.share_npc_inventory(%L, %L) > 0', v_npc, jsonb_build_array(jsonb_build_object('entryId', v_entry, 'userId', v_dm, 'wrappedKey', encode(decode(repeat('00', 1181), 'hex'), 'base64'))))), 'nothing');
+  perform pg_temp.expect('it stays as it was', (select recipient_id::text from public.campaign_inventory_parties where entry_id = v_entry), v_dm::text);
+  perform pg_temp.expect('the owner takes one', pg_temp.try_as('goodshost', format('select public.share_npc_inventory(%L, %L)', v_npc, jsonb_build_array(jsonb_build_object('entryId', v_entry, 'userId', v_host, 'wrappedKey', encode(decode(repeat('00', 1181), 'hex'), 'base64'))))), 'ok');
   perform pg_temp.expect('it is theirs', (select recipient_id::text from public.campaign_inventory_parties where entry_id = v_entry), v_host::text);
   perform pg_temp.expect('and not asked for again', pg_temp.try_as('goodshost', format('select 1 from public.npc_inventory_to_take(%L) where entry_id = %L', v_camp, v_entry)), 'nothing');
   delete from public.campaigns where id = v_camp;

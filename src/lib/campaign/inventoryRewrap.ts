@@ -30,14 +30,20 @@ export function olderDmKeypair(keys: CampaignKeys, version: number): Promise<DmK
 }
 
 /**
- * DM roles: an NPC whose DM or player left belongs to this member now, and what it carries was wrapped for whoever had it before.
+ * DM roles: an NPC whose DM or player left belongs to this member now, and
+ * what it carries was wrapped for whoever had it before. Entries whose DM key
+ * this member has no copy of wait without a request for each NPC.
  */
 async function takeNpcEntries(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<void> {
   // A part at a time; stops when nothing is left or a round makes no progress
   for (let round = 0; round < 20; round++) {
     const { missing } = await getInventory(`${inventoryUrl(campaignId)}?npcTake=1`, npcTakeWire);
     let shared = 0;
-    for (const characterId of new Set(missing.map((row) => row.characterId))) shared += await shareNpcEntries(campaignId, characterId, keys, identity.publicKeys);
+    const opens = new Set<string>();
+    for (const { characterId, dmKeyVersion } of missing) {
+      if (dmKeyVersion === keys.keys.dm?.version || (await olderDmKeypair(keys, dmKeyVersion))) opens.add(characterId);
+    }
+    for (const characterId of opens) shared += await shareNpcEntries(campaignId, characterId, keys, identity);
     if (shared === 0 || missing.length < 500) return;
   }
 }
