@@ -35,13 +35,19 @@ const round = (value: number) => Math.round(value * 100) / 100;
 /** Where the way stands today: behind the last step that is done */
 export const HERE: Point = [92.75, 20.4];
 
+/** The done steps reach from edge to edge of this row, whatever their number */
+const DONE_ROW = [7.75, 82] as const;
+
 /** The whole way: along the done steps to the right, back along the running ones, out along the plans */
 export function roadPlan(done: number, now: number, planned: number) {
-  const donePoints = rowPoints(done, 16.5, 9, 80);
+  const [from, to] = DONE_ROW;
+  const donePoints = rowPoints(done, 16.5, from, to);
   const nowPoints = rowPoints(now, 51, 89, 11);
   const plannedPoints = rowPoints(planned, 81, 11, 89);
   return {
     donePoints,
+    /** As wide as the text of a done step may be, so that none touches its neighbor */
+    doneWidth: round(Math.min(9.75, (to - from) / Math.max(1, done - 1) - 0.4)),
     nowPoints,
     plannedPoints,
     walked: smoothPath([[2.5, 19], ...donePoints, HERE]),
