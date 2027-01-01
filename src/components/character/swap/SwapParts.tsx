@@ -318,7 +318,6 @@ export function SwapFrame({ children, question, onClose, onInfo, dictionary }: S
   const choice = question && <SwapChoice key={id} question={question} onInfo={(value) => onInfo(question.slot, value)} dictionary={dictionary} />;
   return (
     <div ref={ref} tabIndex={-1} className="realm-swap" data-beside={beside || undefined}>
-      {/* eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions -- only notes where the pressed row stands; the rows are real buttons */}
       <div
         className="realm-swap__list"
         onClickCapture={(event) => {
