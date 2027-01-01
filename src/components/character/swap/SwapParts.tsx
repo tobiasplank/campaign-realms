@@ -78,15 +78,14 @@ export interface SwapLevels {
 export function LevelRows<T extends SwapOption>({ options, levels, gaps, row, dictionary }: { options: readonly T[]; levels: SwapLevels; gaps: boolean; row: (option: T) => ReactNode; dictionary: TranslationDictionary }) {
   const t = dictionary.swaps;
   const { slots, chosen, highest = Infinity } = levels;
-  return byLevel(options, gaps ? slots.shared : []).flatMap(({ level, options: spells }) => {
+  return byLevel(options, gaps ? slots.shared : [], highest).flatMap(({ level, options: spells }) => {
     const count = slots.shared[level - 1] ?? 0;
     const picked = chosen.filter((of) => of === level).length;
-    // Slots of this level, but no spell of it may be prepared: no gap to fill. Next to always prepared ones the slots say enough
-    const none = level <= highest ? t.chosen.none : spells.length === 0 && t.chosen.lower;
     return [
       <li key={`level-${level}`} className="realm-swap-level">
         <h4>{spellLevelLabel(level, dictionary)}</h4>
-        <span>{[count > 0 && (count === 1 ? t.slots.one : formatMessage(t.slots.some, { count })), picked > 0 ? formatMessage(t.chosen.some, { count: picked }) : none].filter(Boolean).join(', ')}</span>
+        {/* Only always prepared spells of a level the class may not choose from: numbers would ask for more */}
+        {(level <= highest || picked > 0) && <span>{[count > 0 && (count === 1 ? t.slots.one : formatMessage(t.slots.some, { count })), picked > 0 ? formatMessage(t.chosen.some, { count: picked }) : t.chosen.none].filter(Boolean).join(', ')}</span>}
       </li>,
       ...spells.map((option) => row({ ...option, line: option.fact })),
     ];
