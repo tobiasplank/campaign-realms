@@ -1,6 +1,9 @@
 {
   "parts": {
-    "maps": "patch"
+    "maps": "major"
   },
-  "summary": "Store with a shared drawing when each field of a part was changed, so that nobody's last change is lost when several draw with a bad connection"
+  "summary": "Store with a shared drawing when each field of a part was changed, so that nobody's last change is lost when several draw with a bad connection",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "An older release can not read a drawing that notes when its fields were changed"
 }
