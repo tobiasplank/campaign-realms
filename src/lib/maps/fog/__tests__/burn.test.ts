@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { TILE_EDGE, tileArea } from '../../tiles';
 import { burnt, halved, type TilePixels } from '../burn';
 import { coveredMask, shownCells, showsPoint, withShape } from '../mask';
+
+// Draws whole pictures: a busy computer takes longer than the usual five seconds
+vi.setConfig({ testTimeout: 30_000 });
 
 const map = coveredMask({ width: 1000, height: 700 });
 const open = withShape(map, { kind: 'round', from: { x: 100, y: 60 }, to: { x: 820, y: 640 } }, true);

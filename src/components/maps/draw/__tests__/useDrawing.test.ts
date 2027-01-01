@@ -7,6 +7,7 @@ import { partsOf, setPart } from '../../../../lib/maps/drawing/merge';
 import { setSettings } from '../../../../lib/maps/drawing/settings';
 import { barrel } from '../../../../lib/maps/drawing/__tests__/examples';
 import { server } from '../../../../lib/maps/drawing/__tests__/pieceServer';
+import { turn } from '../../../../lib/crypto/__tests__/packingInStep';
 import type { MapAccess } from '../../OpenMapPage';
 
 const current = vi.hoisted(() => ({ page: null as { hooks: Record<string, (...args: never[]) => unknown> } | null, heard: new Map<string, () => void>() }));
@@ -15,6 +16,7 @@ vi.mock('react', async (original) => {
   const names = ['useMemo', 'useCallback', 'useRef', 'useState', 'useEffect'];
   return { ...real, ...Object.fromEntries(names.map((name) => [name, (...args: never[]) => current.page!.hooks[name](...args)])) };
 });
+vi.mock('../../../../lib/crypto/packing', () => import('../../../../lib/crypto/__tests__/packingInStep'));
 vi.mock('../../../../lib/realtime/useRealtime', () => ({ useRealtime: (_: string, [table]: string[], onChange: () => void) => void current.heard.set(table, onChange) }));
 const shared = vi.hoisted(() => ({ stopped: [] as boolean[] }));
 vi.mock('../useTogether', () => ({
@@ -59,7 +61,8 @@ describe('an open drawing', () => {
     expect(problem()).toBeNull();
     dm = false;
     current.heard.get('campaign_members')?.();
-    await vi.waitFor(() => expect(problem()).toBe('stopped'));
+    await turn();
+    expect(problem()).toBe('stopped');
     // Neither is anything shared with the others then
     expect(shared.stopped.at(-1)).toBe(true);
     saver.close();
@@ -79,10 +82,9 @@ describe('an open drawing', () => {
     page.render(() => void useDrawing(access, 'drawing', { saver, settings, listen }, { onLost: () => undefined, onBusy: () => undefined }));
     const heard = (number: number) => saver.hear([setPart(new Map(), barrel(number), 'b'.repeat(16))], null, 'gone');
     const stored = async (count: number) => {
-      // Packing uses real streams
       for (let round = 0; round < 500 && saver.state().unsaved; round += 1) {
         vi.advanceTimersByTime(1);
-        await new Promise((resolve) => setImmediate(resolve));
+        await turn();
       }
       expect([partsOf((await openDrawing(store)).current().drawing).length, saver.state().unsaved]).toEqual([count, false]);
     };
