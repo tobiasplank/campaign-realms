@@ -70,12 +70,15 @@ export interface SpellSlots {
   pact: { count: number; level: number } | null;
   /** Several classes cast with the shared ones: they stand at each class, but are there only once */
   joint: boolean;
+  /** Highest level each class may prepare, by its spell slot (`class.spells`): with several classes the slots can go higher */
+  highest: Readonly<Record<string, number>>;
 }
 
 export const spellSlotsOf = (classes: readonly SpellcastingInfo[]): SpellSlots => ({
   shared: classes.find(({ kind }) => kind === 'prepared')?.spellSlots ?? [],
   pact: classes.find(({ pactSlots }) => pactSlots)?.pactSlots ?? null,
   joint: classes.length > 1 && classes.some(({ spellSlots }) => spellSlots.some((count) => count > 0)),
+  highest: Object.fromEntries(classes.map(({ prefix, maxSpellLevel }) => [`${prefix}.spells`, maxSpellLevel])),
 });
 
 /** Spells by level. `slots`: levels with slots stand there without a spell too, so a gap shows */

@@ -59,7 +59,7 @@ export default function SwapStep({ levels, plan, onChange, content, labels, dict
   const slotsAt = useMemo(() => new Map(levels.map(({ index, resolvedAfter }) => [index, spellSlotsOf(deriveCharacterSheet(resolvedAfter.build, content).spellcastingClasses)])), [levels, content]);
   const levelsOf = ({ index, resolvedAfter }: LevelInfo, slot: ChoiceSlot): SwapLevels | undefined => {
     const slots = standsByLevel(slot) && slotsAt.get(index);
-    return slots ? { slots, chosen: optionsOf(slot, resolvedAfter.picks.get(slot.id) ?? []).map(({ level }) => level) } : undefined;
+    return slots ? { slots, highest: slots.highest[slot.id], chosen: optionsOf(slot, resolvedAfter.picks.get(slot.id) ?? []).map(({ level }) => level) } : undefined;
   };
 
   const swapAt = (level: number, slot: string) => plan.swaps?.find((swap) => swap.level === level && swap.slot === slot);

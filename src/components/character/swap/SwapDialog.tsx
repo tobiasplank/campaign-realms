@@ -75,7 +75,7 @@ export default function SwapDialog({ title, sections, ask = null, bring = null, 
   const t = dictionary.swaps;
   const optionsOf = useSwapOptions(context);
   const spellSlots = useSpellSlots(context.resolved, context.content);
-  const levelsOf = ({ slot, picks }: SwapSection): SwapLevels | undefined => (standsByLevel(slot) ? { slots: spellSlots, chosen: optionsOf(slot, picks).map(({ level }) => level) } : undefined);
+  const levelsOf = ({ slot, picks }: SwapSection): SwapLevels | undefined => (standsByLevel(slot) ? { slots: spellSlots, highest: spellSlots.highest[slot.id], chosen: optionsOf(slot, picks).map(({ level }) => level) } : undefined);
   const [asked, setAsked] = useState<SwapAsk | null>(null);
   // Only once the window stands: on phones the choice is a drawer and would open behind it
   useEffect(() => setAsked(ask), [ask]);

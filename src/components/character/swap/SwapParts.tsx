@@ -70,19 +70,23 @@ export const SwapList = ({ label, children }: { label: string; children: ReactNo
 export interface SwapLevels {
   slots: SpellSlots;
   chosen: readonly number[];
+  /** Highest level the class of this list may prepare */
+  highest?: number;
 }
 
 /** Spells in a `SwapList`, by level: "Level 2", beside it "3 spell slots, 2 chosen" */
 export function LevelRows<T extends SwapOption>({ options, levels, gaps, row, dictionary }: { options: readonly T[]; levels: SwapLevels; gaps: boolean; row: (option: T) => ReactNode; dictionary: TranslationDictionary }) {
   const t = dictionary.swaps;
-  const { slots, chosen } = levels;
+  const { slots, chosen, highest = Infinity } = levels;
   return byLevel(options, gaps ? slots.shared : []).flatMap(({ level, options: spells }) => {
     const count = slots.shared[level - 1] ?? 0;
     const picked = chosen.filter((of) => of === level).length;
+    // Slots of this level, but no spell of it may be prepared: no gap to fill
+    const none = level > highest && spells.length === 0 ? t.chosen.lower : t.chosen.none;
     return [
       <li key={`level-${level}`} className="realm-swap-level">
         <h4>{spellLevelLabel(level, dictionary)}</h4>
-        <span>{[count > 0 && (count === 1 ? t.slots.one : formatMessage(t.slots.some, { count })), picked > 0 ? formatMessage(t.chosen.some, { count: picked }) : t.chosen.none].filter(Boolean).join(', ')}</span>
+        <span>{[count > 0 && (count === 1 ? t.slots.one : formatMessage(t.slots.some, { count })), picked > 0 ? formatMessage(t.chosen.some, { count: picked }) : none].filter(Boolean).join(', ')}</span>
       </li>,
       ...spells.map((option) => row({ ...option, line: option.fact })),
     ];

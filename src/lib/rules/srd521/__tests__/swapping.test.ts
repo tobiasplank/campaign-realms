@@ -137,8 +137,8 @@ describe('spells by level', () => {
     const slots = (build: ReturnType<typeof makeBuild>) => spellSlotsOf(deriveCharacterSheet(build, srd).spellcastingClasses);
     expect(slots(makeBuild({ level: 5, class: ref('class', 'wizard') }))).toMatchObject({ pact: null });
     expect(slots(makeBuild({ level: 5, class: ref('class', 'wizard') })).shared.slice(0, 3)).toEqual([4, 3, 2]);
-    expect(slots(makeBuild({ level: 5, class: ref('class', 'warlock') }))).toEqual({ shared: [], pact: { count: 2, level: 3 }, joint: false });
-    expect(slots(makeBuild({ level: 5, class: ref('class', 'fighter') }))).toEqual({ shared: [], pact: null, joint: false });
+    expect(slots(makeBuild({ level: 5, class: ref('class', 'warlock') }))).toEqual({ shared: [], pact: { count: 2, level: 3 }, joint: false, highest: { 'class.spells': 3 } });
+    expect(slots(makeBuild({ level: 5, class: ref('class', 'fighter') }))).toEqual({ shared: [], pact: null, joint: false, highest: {} });
   });
 
   it('says when several classes share the slots', () => {
@@ -148,5 +148,11 @@ describe('spells by level', () => {
     expect(joint('cleric', 'warlock')).toBe(true);
     expect(joint('cleric', 'fighter')).toBe(false);
     expect(joint('warlock', 'fighter')).toBe(false);
+  });
+
+  it('knows that shared slots can go higher than the spells of each class', () => {
+    const slots = spellSlotsOf(deriveCharacterSheet(makeBuild({ level: 7, class: ref('class', 'cleric'), multiclass: [{ class: ref('class', 'wizard'), level: 2 }] }), srd).spellcastingClasses);
+    expect(slots.shared.filter((count) => count > 0)).toEqual([4, 3, 3, 1]);
+    expect(slots.highest).toEqual({ 'class.spells': 3, 'mc.wizard.spells': 1 });
   });
 });
