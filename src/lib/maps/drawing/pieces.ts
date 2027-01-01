@@ -17,6 +17,7 @@ import { packText, unpackText } from '../../crypto/packing';
 import { GCM_TAG_BYTES } from '../../crypto/padding';
 import { objectWith } from '../../validate';
 import { parseEntries, type Drawing, type DrawingEntry } from './merge';
+import { parseStamps, stampsById, writtenStamps, type FieldStamps, type WrittenStamps } from './pending';
 import { parseSettings, type StampedSettings } from './settings';
 
 /** As in the table campaign_map_pieces */
@@ -47,7 +48,8 @@ export class DrawingFullError extends Error {
   }
 }
 
-const packed = (texts: readonly string[], settings: string): Promise<Uint8Array> => packText(`{"v":1,${settings && `"settings":${settings},`}"entries":[${texts.join(',')}]}`);
+const packed = (texts: readonly string[], stamps: readonly string[], settings: string): Promise<Uint8Array> =>
+  packText(`{"v":1,${settings && `"settings":${settings},`}"entries":[${texts.join(',')}]${stamps.length > 0 ? `,"stamps":[${stamps.join(',')}]` : ''}}`);
 
 /** What stands in a piece once it is opened and unpacked */
 export interface PiecePayload {
@@ -55,23 +57,32 @@ export interface PiecePayload {
   /** Only in piece 0 */
   settings?: StampedSettings;
   entries: DrawingEntry[];
+  /** When fields of the parts were changed (pending.ts); not for parts that are as they were made */
+  stamps?: WrittenStamps[];
+}
+
+/** The same, read */
+export interface ReadPiece {
+  settings: StampedSettings | null;
+  entries: DrawingEntry[];
+  stamps: ReadonlyMap<string, FieldStamps>;
 }
 
 export function parsePiece(value: unknown): PiecePayload | null {
-  const raw = objectWith(value, ['v', 'settings', 'entries']);
+  const raw = objectWith(value, ['v', 'settings', 'entries', 'stamps']);
   const entries = raw?.v === 1 ? parseEntries(raw.entries) : null;
   if (!raw || !entries) return null;
-  if (raw.settings === undefined) return { v: 1, entries };
-  const settings = parseSettings(raw.settings);
-  return settings && { v: 1, settings, entries };
+  const [settings, stamps] = [raw.settings === undefined ? undefined : parseSettings(raw.settings), raw.stamps === undefined ? undefined : parseStamps(raw.stamps, entries)];
+  return settings === null || stamps === null ? null : { v: 1, ...(settings && { settings }), entries, ...(stamps && { stamps }) };
 }
 
 /** What a piece holds, or null when it isn't one */
-export async function unpackPiece(content: Uint8Array): Promise<PiecePayload | null> {
+export async function unpackPiece(content: Uint8Array): Promise<ReadPiece | null> {
   if (content.length > PIECE_BYTES_MAX) return null;
   try {
     const text = await unpackText(content, UNPACKED_MAX);
-    return text === null ? null : parsePiece(JSON.parse(text));
+    const piece = text === null ? null : parsePiece(JSON.parse(text));
+    return piece && { settings: piece.settings ?? null, entries: piece.entries, stamps: stampsById(piece.stamps) };
   } catch {
     // Broken JSON
     return null;
@@ -81,13 +92,20 @@ export async function unpackPiece(content: Uint8Array): Promise<PiecePayload | n
 /**
  * The pieces to store after these parts changed. `pieces` is the state once
  * they are stored; a save that fails keeps the old one. `settings` always go
- * along with piece 0; `changed` names them by `null`.
+ * along with piece 0; `changed` names them by `null`. `stampsOf`: when the
+ * fields of a part were changed, stored beside it.
  */
-export async function packChanges(drawing: Drawing, before: Pieces, changed: Iterable<string | null>, settings: StampedSettings | null = null): Promise<{ pieces: Pieces; contents: Map<number, Uint8Array> }> {
+export async function packChanges(drawing: Drawing, before: Pieces, changed: Iterable<string | null>, settings: StampedSettings | null = null, stampsOf?: (entry: DrawingEntry) => FieldStamps): Promise<{ pieces: Pieces; contents: Map<number, Uint8Array> }> {
   const slotOf = new Map(before.slotOf);
   const sizes = new Map(before.sizes);
   const texts = new Map([...drawing].map(([id, entry]) => [id, JSON.stringify(entry)]));
-  const lengthOf = (id: string) => texts.get(id)?.length ?? 0;
+  const stamps = new Map(
+    [...drawing].flatMap(([id, entry]) => {
+      const written = stampsOf && writtenStamps(entry, stampsOf(entry));
+      return written ? [[id, JSON.stringify(written)] as const] : [];
+    }),
+  );
+  const lengthOf = (id: string) => (texts.get(id)?.length ?? 0) + (stamps.get(id)?.length ?? 0);
   const filled = new Array<number>(PIECES_MAX).fill(0);
   const used = new Set(slotOf.values());
   for (const [id, slot] of slotOf) filled[slot] += lengthOf(id);
@@ -125,7 +143,7 @@ export async function packChanges(drawing: Drawing, before: Pieces, changed: Ite
   for (const slot of waiting) {
     waiting.delete(slot);
     const ids = [...slotOf].flatMap(([id, one]) => (one === slot && drawing.has(id) ? [id] : []));
-    const content = await packed(ids.map((id) => texts.get(id) ?? ''), slot === SETTINGS_SLOT ? settingsText : '');
+    const content = await packed(ids.map((id) => texts.get(id) ?? ''), ids.flatMap((id) => stamps.get(id) ?? []), slot === SETTINGS_SLOT ? settingsText : '');
     if (content.length <= PIECE_BYTES_MAX) {
       contents.set(slot, content);
       sizes.set(slot, content.length);
