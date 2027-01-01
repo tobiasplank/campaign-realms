@@ -1,0 +1,6 @@
+{
+  "parts": {
+    "encounters": "patch"
+  },
+  "summary": "The fight page opens with less to load: changes to NPCs are booked by a part that follows once the page is quiet"
+}

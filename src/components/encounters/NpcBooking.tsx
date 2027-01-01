@@ -6,6 +6,7 @@
  * revision conflict (someone else saved first) is retried on fresh data.
  * Paused fights are booked first, in the order they were paused. A fight this
  * browser lacks a key of is left to others or to the moment the key arrives.
+ * Shows nothing and loads on its own, once the page is quiet.
  */
 import { useEffect, useRef } from 'react';
 import type { CampaignKeys } from '../../lib/campaign/keys';
@@ -27,25 +28,24 @@ import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
 
 const ATTEMPTS = 3;
 
-export interface NpcBookingInput {
+interface NpcBookingProps {
   campaignId: string;
   identity: Identity;
   /** Null until loaded; nothing is booked without them */
   keys: CampaignKeys | null;
   loaded: LoadedEncounter | null;
   sources: readonly ContentSource[];
-  /** DM roles only */
-  enabled: boolean;
 }
 
-export function useNpcBooking({ campaignId, identity, keys, loaded, sources, enabled }: NpcBookingInput) {
+/** For DM roles only */
+export default function NpcBooking({ campaignId, identity, keys, loaded, sources }: NpcBookingProps) {
   /** Latest change per fight and NPC already booked or queued */
   const scheduled = useRef(new Map<string, number>());
   const queue = useRef<Promise<void>>(Promise.resolve());
   const content = useRef<Promise<RulesContent> | null>(null);
 
   useEffect(() => {
-    if (!enabled || !keys || !loaded || (!loaded.encounter && loaded.paused.length === 0)) return;
+    if (!keys || !loaded || (!loaded.encounter && loaded.paused.length === 0)) return;
     const open = openFights(loaded);
 
     const rules = () => (content.current ??= npcRulesContent(campaignId, keys, identity, sources));
@@ -106,5 +106,6 @@ export function useNpcBooking({ campaignId, identity, keys, loaded, sources, ena
         console.error('[encounters] Loading paused fights failed:', err);
       }
     });
-  }, [campaignId, identity, keys, loaded, sources, enabled]);
+  }, [campaignId, identity, keys, loaded, sources]);
+  return null;
 }
