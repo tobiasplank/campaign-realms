@@ -38,7 +38,7 @@ import CopySpell, { type SpellbookEdit } from './CopySpell';
 import { searchId, useSearchFilter, useSearchModule } from './searchContext';
 import { resolveBuild } from '../../../lib/rules/srd521/choices';
 import { picksAtRest, restBaseOf, restOverride, restSwapSlots, withRestChoices } from '../../../lib/rules/srd521/restChoices';
-import { castChoices, castOptions, castWayOf, castWith, castingStats, distinctStats, itemSpellGrants, optionFor, preparedCounts, spellbookEntries, statsFor, type CastChoice, type SheetCast, type CastOption, type CastingStats, type SpellbookEntry } from '../../../lib/play/spellbook';
+import { castChoices, castingStats, castOptions, castWayOf, castWith, distinctStats, isUnprepared, itemSpellGrants, optionFor, preparedCounts, spellbookEntries, statsFor, type CastChoice, type CastingStats, type CastOption, type SheetCast, type SpellbookEntry } from '../../../lib/play/spellbook';
 import { useSrdPictures } from '../../../lib/srd/useSrdPicture';
 import { SpellRow } from './SpellCards';
 import SpellCasting from './SpellCasting';
@@ -367,7 +367,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
   /** What stands in the opened spell between its values and its text */
   const castingOf = (entry: SpellbookEntry) => {
     const prepared = entry.bookOnly ? undefined : slotOf(entry);
-    const slot = entry.bookOnly ? slotFor(entry.ref) : undefined;
+    const slot = isUnprepared(entry) ? slotFor(entry.ref) : undefined;
     return (
       <SpellCasting
         key={entry.ref}

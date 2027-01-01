@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "encounters": "patch" },
+  "summary": "A spell that only stands in the spellbook is cast through an item for its charges, not with spell slots, and can be prepared from its card"
+}
