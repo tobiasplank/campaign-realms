@@ -1910,6 +1910,80 @@ begin
 end
 $test$;
 
+-- Browsers open an NPC by whoever signed it, whatever their role is today
+-- (src/lib/npcs/client.ts): so nobody stores a section once the role is gone
+do $signer$
+declare
+  v_camp uuid;
+  v_npc uuid;
+  v_step text;
+  v_save text := $q$update public.character_sections set revision = revision + 1, ciphertext = decode(repeat('01', 1024), 'hex') where character_id = %L and section = %L$q$;
+  v_reseal text := $q$select public.reseal_npc_section(%L, 'card', 1, 3, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01', '[]')$q$;
+  v_signer text := $q$select concat_ws(' ', s.revision, (select u.name from t_users u where u.id = s.signed_by)) from public.character_sections s where s.character_id = %L and s.section = %L$q$;
+  v_got text;
+begin
+  -- Two saves within a second are refused
+  create function pg_temp.long_ago(p_npc uuid) returns void language plpgsql as $f$
+  begin
+    set local session_replication_role = replica;
+    update public.character_sections set updated_at = now() - interval '1 minute' where character_id = p_npc;
+    set local session_replication_role = origin;
+  end;
+  $f$;
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+  values (pg_temp.uid('dm'), 'NPC signer test', 1, decode(repeat('00', 32), 'hex'), 1, decode(repeat('00', 32), 'hex'), repeat('A', 43) || '=', repeat('A', 1579) || '=')
+  returning id into v_camp;
+  insert into public.campaign_members (campaign_id, user_id, role) values
+    (v_camp, pg_temp.uid('dm'), 'dm'), (v_camp, pg_temp.uid('player2'), 'dm'), (v_camp, pg_temp.uid('player'), 'player') on conflict do nothing;
+  insert into public.characters (owner_id, campaign_id, kind) values (pg_temp.uid('dm'), v_camp, 'npc') returning id into v_npc;
+  insert into public.campaign_npcs (character_id, campaign_id, controller_id, controller_can_play, combat) values (v_npc, v_camp, pg_temp.uid('player'), true, 'build');
+  foreach v_step in array array['card', 'state'] loop
+    insert into public.character_sections (character_id, owner_id, section, key_version, revision, iv, ciphertext, owner_signature)
+    values (v_npc, pg_temp.uid('dm'), v_step, 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01');
+    insert into public.character_key_grants (character_id, owner_id, section, key_version, recipient_kind, recipient_id, wrapped_key)
+    values (v_npc, pg_temp.uid('dm'), v_step, 1, 'controller', pg_temp.uid('player'), decode(repeat('11', 1181), 'hex'));
+    insert into public.character_key_grants (character_id, owner_id, section, key_version, recipient_kind, recipient_id, campaign_key_version, wrapped_key)
+    values (v_npc, pg_temp.uid('dm'), v_step, 1, 'campaign_gm', v_camp, 1, decode(repeat('11', 1181), 'hex'));
+  end loop;
+
+  -- While they may
+  perform pg_temp.long_ago(v_npc);
+  perform pg_temp.expect('a DM stores the card', pg_temp.try_as('player2', format(v_save, v_npc, 'card')), 'ok');
+  perform pg_temp.expect('the member who plays it its state', pg_temp.try_as('player', format(v_save, v_npc, 'state')), 'ok');
+  perform pg_temp.expect('but not the card', pg_temp.try_as('player', format(v_save, v_npc, 'card')), 'nothing');
+  execute format(v_signer, v_npc, 'card') into v_got;
+  perform pg_temp.expect('signed by the DM', v_got, '2 player2');
+  execute format(v_signer, v_npc, 'state') into v_got;
+  perform pg_temp.expect('signed by the member', v_got, '2 player');
+  perform pg_temp.long_ago(v_npc);
+  perform pg_temp.expect('nobody signs for another', pg_temp.try_as('player2', format($q$update public.character_sections set revision = 3, signed_by = %L where character_id = %L and section = 'state'$q$, pg_temp.uid('dm'), v_npc)), 'ok');
+  execute format(v_signer, v_npc, 'state') into v_got;
+  perform pg_temp.expect('it names who stored it', v_got, '3 player2');
+
+  -- The member may only look now, and later has nothing to do with it
+  perform pg_temp.long_ago(v_npc);
+  perform pg_temp.expect('a DM takes the play permission back', pg_temp.try_as('dm', format('select public.set_npc_controller(%L, %L, false)', v_npc, pg_temp.uid('player'))), 'ok');
+  perform pg_temp.expect('the member stores the state', pg_temp.try_as('player', format(v_save, v_npc, 'state')), 'nothing');
+  perform pg_temp.expect('and may not, whatever keys they kept', pg_temp.try_as('player', format('select 1 where private.can_write_npc_section(%L, ''state'')', v_npc)), 'nothing');
+
+  -- The DM is a player now, then gone; what they stored stays theirs
+  foreach v_step in array array['a player now', 'gone'] loop
+    if v_step = 'gone' then
+      delete from public.campaign_members where campaign_id = v_camp and user_id = pg_temp.uid('player2');
+    else
+      update public.campaign_members set role = 'player' where campaign_id = v_camp and user_id = pg_temp.uid('player2');
+    end if;
+    perform pg_temp.expect(v_step || ': stores the card', pg_temp.try_as('player2', format(v_save, v_npc, 'card')), 'nothing');
+    perform pg_temp.expect(v_step || ': seals it anew', pg_temp.try_as('player2', format(v_reseal, v_npc)), '42501');
+    execute format(v_signer, v_npc, 'card') into v_got;
+    perform pg_temp.expect(v_step || ': the card is as it was', v_got, '2 player2');
+  end loop;
+  perform pg_temp.expect('another DM goes on with it', pg_temp.try_as('dm', format(v_save, v_npc, 'card')), 'ok');
+  delete from public.campaigns where id = v_camp;
+  raise notice 'Sections of an NPC are stored only by those who may, under their own name.';
+end;
+$signer$;
+
 -- The id of a fight stays free for its report (20261225030000)
 do $test$
 declare
