@@ -39,5 +39,7 @@ describe('notices above a campaign page', () => {
   it('gives the header full ground while a bar stands right below it, so nothing shows between the two', () => {
     const css = read('styles/campaign-head.css');
     expect(css).toMatch(/:has\(:is\(\.realm-form-top, \.realm-sheet-bar\)\[data-stuck\]\)[^{]*\.realm-head::before \{\s*bottom: 0;\s*background: var\(--realm-ground\);/);
+    // The bar of a member's own sheet, outside the campaign's frame
+    expect(read('styles/sheet.css')).toMatch(/body:has\(\.realm-sheet-bar\[data-stuck\]\) \.realm-navbar \{\s*background-color: var\(--realm-ground\);/);
   });
 });
