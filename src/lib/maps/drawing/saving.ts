@@ -150,8 +150,6 @@ export async function openDrawing(store: PieceStore, { onOthers, onState, now = 
   const stored = (id: string | null) => {
     dirty.delete(id);
     heard.delete(id);
-    const state = id === null ? undefined : open.drawing.get(id);
-    if (state) pending.stored(state);
   };
   /** Takes over parts from somewhere else, with what was changed here and they don't know */
   const arrive = (entries: Iterable<DrawingEntry>, stamps?: ReadonlyMap<string, FieldStamps>): { changed: string[]; carried: string[] } => {
@@ -182,7 +180,7 @@ export async function openDrawing(store: PieceStore, { onOthers, onState, now = 
     const slots = new Set(loaded.map(({ slot }) => slot));
     const [changed, carried] = [new Set<string>(), new Set<string>()];
     const settingsBefore = open.settings;
-    for (const { slot, revision, size, entries, settings } of loaded) {
+    for (const { slot, revision, size, entries, stamps, settings } of loaded) {
       revisions.set(slot, revision);
       sizes.set(slot, size);
       if (settings) {
@@ -190,7 +188,7 @@ export async function openDrawing(store: PieceStore, { onOthers, onState, now = 
         if (joinSettings(settings, joined) === settings) stored(null);
         open = { ...open, settings: joined };
       }
-      const arrived = arrive(entries);
+      const arrived = arrive(entries, stamps);
       for (const id of arrived.changed) changed.add(id);
       for (const id of arrived.carried) carried.add(id);
       for (const entry of entries) {
@@ -232,16 +230,12 @@ export async function openDrawing(store: PieceStore, { onOthers, onState, now = 
   const saveOnce = async (): Promise<void> => {
     const now = open;
     const ids = [...dirty];
-    const { pieces: after, contents } = await packChanges(now.drawing, pieces, ids, now.settings);
+    const { pieces: after, contents } = await packChanges(now.drawing, pieces, ids, now.settings, pending.stampsOf);
     if (contents.size > 0) await store.save([...contents].map(([slot, content]) => ({ slot, revision: (revisions.get(slot) ?? 0) + 1, content })));
     for (const slot of contents.keys()) revisions.set(slot, (revisions.get(slot) ?? 0) + 1);
     pieces = after;
     for (const id of ids) {
       if (id === null ? open.settings === now.settings : open.drawing.get(id) === now.drawing.get(id)) stored(id);
-      else {
-        const state = id === null ? undefined : now.drawing.get(id);
-        if (state) pending.stored(state);
-      }
     }
     // A piece is stored with everything in it, also what was only heard
     for (const id of [...heard.keys()]) {

@@ -15,7 +15,7 @@ export function server() {
         if (known.get(slot) === revision) continue;
         const payload = await unpackPiece(content);
         if (!payload) throw new DrawingDamagedError();
-        loaded.push({ slot, revision, size: content.length, entries: payload.entries, settings: payload.settings ?? null });
+        loaded.push({ slot, revision, size: content.length, ...payload });
       }
       return loaded;
     },
