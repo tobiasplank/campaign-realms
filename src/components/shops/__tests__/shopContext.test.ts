@@ -9,20 +9,24 @@ import { en } from '../../../i18n/en';
 
 const ID = '01900000-0000-7000-8000-0000000000d1';
 const ARROWS = 'srd:item:arrows';
-const world = vi.hoisted(() => ({ entries: [] as object[], overrides: {} as Record<string, string> }));
+const world = vi.hoisted(() => ({ entries: [] as object[], overrides: {} as Record<string, string>, rows: [] as object[], offline: false }));
 
 vi.mock('../../../lib/characters/campaignContext', () => ({
-  loadCampaignContext: async () => ({ library: { entries: world.entries, ruleset: { manifest: { overrides: world.overrides, excluded: [], characterOptions: {} } } }, revisions: new Map() }),
+  loadCampaignContext: async () => {
+    if (world.offline) throw new TypeError('offline');
+    return { library: { entries: world.entries, ruleset: { manifest: { overrides: world.overrides, excluded: [], characterOptions: {} } } }, revisions: new Map() };
+  },
 }));
+vi.mock('../../../lib/campaignContent/client', async (original) => ({ ...(await original<object>()), fetchCampaignContent: async () => world.rows }));
 vi.mock('../../../lib/campaign/parties', async (original) => ({ ...(await original<object>()), loadParties: async () => [], fetchMemberships: async () => [] }));
 vi.mock('../../../lib/campaign/characterCards', () => ({ characterNames: async () => new Map() }));
 vi.mock('../../../lib/campaign/currencyStore', () => ({ loadCurrencyBook: async () => null }));
 vi.mock('../../../lib/items/conditionStore', () => ({ loadConditionSettings: async () => ({ settings: null }) }));
 
-const { openContext } = await import('../useShopContext');
+const { openContext, itemsMark } = await import('../useShopContext');
 const sources = loadSrdSources();
 const dataOf = (slug: string) => sources.find((source) => source.kind === 'item' && source.slug === slug)!.data as Record<string, unknown>;
-const open = () => openContext({ campaignId: 'campaign', keys: null, identity: {} as Identity, records: [], sources, lang: 'en', dictionary: en }, {} as CampaignKeys);
+const open = (whole = false) => openContext({ campaignId: 'campaign', keys: null, identity: {} as Identity, records: [], sources, lang: 'en', dictionary: en }, {} as CampaignKeys, whole);
 const variant = (slug: string, changes: object, visibility = 'party') => {
   world.entries = [{ id: ID, kind: 'item', visibility, payload: { name: { en: 'Our own' }, description: {}, data: { ...dataOf(slug), ...changes } } }];
   world.overrides = { [`srd:item:${slug}`]: ID };
@@ -31,6 +35,8 @@ const variant = (slug: string, changes: object, visibility = 'party') => {
 beforeEach(() => {
   world.entries = [];
   world.overrides = {};
+  world.rows = [];
+  world.offline = false;
 });
 
 describe('prices of variants', () => {
@@ -61,5 +67,24 @@ describe('prices of variants', () => {
     expect((await open()).infoOf(ARROWS)?.cost).toBe(5);
     variant('arrows', { cost: 20 });
     expect((await open()).infoOf(ARROWS)?.cost).toBe(20);
+  });
+});
+
+describe('a shop that stays open', () => {
+  it('sees from the rows alone that an item or the rules of the campaign changed', async () => {
+    const row = (id: string, revision: number, visibility = 'party') => ({ id, visibility, envelope: { revision } });
+    world.rows = [row('item', 1), row('ruleset', 4)];
+    const before = await itemsMark('campaign');
+    expect(await itemsMark('campaign')).toBe(before);
+    for (const rows of [[row('item', 2), row('ruleset', 4)], [row('item', 1), row('ruleset', 5)], [row('item', 1, 'gm'), row('ruleset', 4)], [row('ruleset', 4)]]) {
+      world.rows = rows;
+      expect(await itemsMark('campaign')).not.toBe(before);
+    }
+  });
+
+  it('opens without what can’t be loaded at first, and keeps what it has when it loads again', async () => {
+    world.offline = true;
+    expect((await open()).infoOf('srd:item:longsword')?.cost).toBe(1500);
+    await expect(open(true)).rejects.toThrow('offline');
   });
 });

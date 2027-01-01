@@ -1,6 +1,7 @@
 {
   "parts": {
-    "shops": "patch"
+    "shops": "major"
   },
-  "summary": "Shops buy and sell a campaign's variant of an SRD item at the price of the variant"
+  "minClient": true,
+  "summary": "Shops buy and sell a campaign's variant of an SRD item at the price of the variant, show new prices while they are open and tell customers that an order was declined"
 }

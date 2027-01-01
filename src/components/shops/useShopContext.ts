@@ -1,5 +1,5 @@
-/** Names, items, stages and coins the shops show: loaded once, and again with new keys (phase H; redesign) */
-import { useEffect, useState } from 'react';
+/** Names, items, stages and coins the shops show: loaded once, and again with new keys or when the items of the campaign changed (phase H; redesign) */
+import { useEffect, useRef, useState } from 'react';
 import { createEntryNames } from '../character/entryNames';
 import { KIND_ICONS } from '../character/sheet/itemIcons';
 import { wearersLine } from '../character/wearer';
@@ -11,6 +11,7 @@ import { characterNames } from '../../lib/campaign/characterCards';
 import { defaultCurrencyBook } from '../../lib/campaign/currency';
 import { loadCurrencyBook } from '../../lib/campaign/currencyStore';
 import { fetchMemberships, loadParties, type PartyMembership } from '../../lib/campaign/parties';
+import { fetchCampaignContent } from '../../lib/campaignContent/client';
 import { characterContentSources } from '../../lib/campaignContent/characterContent';
 import { loadCampaignContext } from '../../lib/characters/campaignContext';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
@@ -18,6 +19,7 @@ import { defaultConditionOf } from '../../lib/items/carried';
 import { cardKind } from '../../lib/items/cards';
 import { loadConditionSettings } from '../../lib/items/conditionStore';
 import { activeStages } from '../../lib/items/conditions';
+import { useRealtime } from '../../lib/realtime/useRealtime';
 import { createRulesContent, type ContentSource } from '../../lib/rules/srd521/content';
 import { itemInfoOf, type ItemInfo } from '../../lib/shops/order';
 import type { ShopCategory } from '../../lib/shops/shop';
@@ -38,18 +40,28 @@ interface ShopContextInput {
 /** An item the reader can't open shows the sign of its kind */
 const CATEGORY_ICONS: Record<ShopCategory, ItemLook['icon']> = { weapon: KIND_ICONS.weapon, armor: KIND_ICONS.armor, tool: KIND_ICONS.tool, magic: KIND_ICONS.focus, gear: KIND_ICONS.gear };
 
-/** Only for `useShopContext` and its tests */
-export async function openContext({ campaignId, identity, records, sources, lang, dictionary }: ShopContextInput, keys: CampaignKeys): Promise<ShopContext> {
+/**
+ * Only for `useShopContext` and its tests. What can't be loaded is left out,
+ * so the shops open anyway; with `whole` it fails instead, because the page
+ * has all of it already.
+ */
+export async function openContext({ campaignId, identity, records, sources, lang, dictionary }: ShopContextInput, keys: CampaignKeys, whole = false): Promise<ShopContext> {
+  const without =
+    <T>(fallback: T) =>
+    (err: unknown): T => {
+      if (whole) throw err;
+      return fallback;
+    };
   const byName = (a: NamedOption, b: NamedOption) => a.name.localeCompare(b.name, lang);
   const [parties, names, campaign, conditions, currencies, memberships] = await Promise.all([
-    loadParties(campaignId, keys, identity, (text) => localize(text, lang, ['en'])).catch(() => []),
-    characterNames(campaignId, records, identity).catch(() => null),
-    loadCampaignContext(campaignId, keys, identity).catch(() => null),
+    loadParties(campaignId, keys, identity, (text) => localize(text, lang, ['en'])).catch(without([])),
+    characterNames(campaignId, records, identity).catch(without(null)),
+    loadCampaignContext(campaignId, keys, identity).catch(without(null)),
     loadConditionSettings(campaignId, keys, identity)
       .then((loaded) => loaded.settings)
-      .catch(() => null),
-    loadCurrencyBook(campaignId, keys, identity).catch(() => null),
-    fetchMemberships(campaignId).catch(() => [] as PartyMembership[]),
+      .catch(without(null)),
+    loadCurrencyBook(campaignId, keys, identity).catch(without(null)),
+    fetchMemberships(campaignId).catch(without<PartyMembership[]>([])),
   ]);
   const content = createRulesContent(campaign ? characterContentSources(sources, campaign.library.ruleset.manifest, campaign.library.entries, campaign.revisions, { characterId: null, partyIds: [] }) : sources);
   const { entry: nameOf } = createEntryNames(dictionary, lang, content);
@@ -101,6 +113,14 @@ export async function openContext({ campaignId, identity, records, sources, lang
   };
 }
 
+const LIVE_TABLES = ['campaign_content'] as const;
+
+/** Changes with every item and with what the campaign does with them; tells it without opening anything */
+export async function itemsMark(campaignId: string): Promise<string> {
+  const rows = await fetchCampaignContent(campaignId, ['item', 'ruleset']);
+  return rows.map(({ id, visibility, envelope }) => `${id}:${visibility}:${envelope.revision}`).join();
+}
+
 export function useShopContext(input: ShopContextInput): { context: ShopContext | null; failed: boolean } {
   const { campaignId, keys, identity, records, sources, lang, dictionary } = input;
   const [context, setContext] = useState<ShopContext | null>(null);
@@ -119,5 +139,28 @@ export function useShopContext(input: ShopContextInput): { context: ShopContext 
       active = false;
     };
   }, [campaignId, keys, identity, records, sources, lang, dictionary]);
+
+  // A shop that stays open shows today's prices. Every sale changes content, too, so the items are looked at first
+  const mark = useRef<string | null>(null);
+  const newest = useRef<ShopContext | null>(null);
+  newest.current = context;
+  useRealtime(
+    campaignId,
+    LIVE_TABLES,
+    () => {
+      const before = newest.current;
+      if (!before) return;
+      void (async () => {
+        const now = await itemsMark(campaignId);
+        if (now === mark.current) return;
+        const opened = await openContext({ campaignId, keys, identity, records, sources, lang, dictionary }, before.keys, true);
+        // Opened anew meanwhile, with other keys
+        if (newest.current !== before) return;
+        mark.current = now;
+        setContext(opened);
+      })().catch((err: unknown) => console.error('[shops] Loading the changed items failed:', err instanceof Error ? err.name : 'unknown'));
+    },
+    { enabled: context !== null, throttleMs: 2000 },
+  );
   return { context, failed };
 }
