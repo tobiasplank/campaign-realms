@@ -52,6 +52,8 @@ export default function AdminClosing({ lang }: { lang: Locale }) {
     }
   };
 
+  const { backup } = list ?? {};
+  const day = (at: string) => new Date(at).toLocaleDateString(lang, { dateStyle: 'long' });
   const date = (at: string | number) => new Date(at).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' });
 
   if (failed) return <Alert tone="danger">{closing.errors.loadFailed}</Alert>;
@@ -61,6 +63,15 @@ export default function AdminClosing({ lang }: { lang: Locale }) {
       <h3 id="admin-closing-heading" className="font-serif text-lg font-bold text-heading">
         {t.title}
       </h3>
+      {backup && (
+        <Alert tone="danger" title={closing.backup.heading}>
+          {[closing.backup.text, backup.over ? closing.backup.over : closing.backup.goes, closing.backup.todo].map((text) => (
+            <span key={text} className="block">
+              {formatMessage(text, { since: day(backup.since), gone: day(backup.gone) })}
+            </span>
+          ))}
+        </Alert>
+      )}
       {list.alarms.map((alarm) => (
         <Alert key={alarm} tone="danger">
           {closing.alarm[alarm]}

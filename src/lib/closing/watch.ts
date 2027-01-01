@@ -8,13 +8,12 @@
  */
 import { logApiError } from '../api/errors';
 import { looseObject, arr, nullable, num, str, type Parser } from '../api/wire';
-import { mailLocale } from '../mail/crownRequest';
-import { mailLook } from '../mail/colors';
 import { closingAlarmMail } from '../mail/closing';
-import { sendMail } from '../mail/send';
 import type { ServiceClient } from '../storage/media';
 import { createSupabaseServiceClient } from '../supabase';
 import type { ClosingAlarm } from './alarms';
+import { raiseBackupAlarm } from './backup';
+import { mailAdmins } from './mailAdmins';
 import { checkFormerRows } from './origins';
 import { deletionListFile, mergeDeletionList, readDeletionList, writeDeletionList } from './list';
 
@@ -124,16 +123,9 @@ export async function raiseAlarm(service: ServiceClient, now: number): Promise<v
   const told = new Map(alarms.flatMap((alarm) => notes.data.flatMap((note) => (note.job === alarmJob(alarm) ? [[alarm, note.finished_at] as const] : []))));
   if (!alarmDue(alarms, closing?.accounts ?? [], told, now)) return;
   console.error('[closing] Deleted accounts need a look:', alarms.join(', '));
-  const { data: admins, error } = await service.from('profiles').select('id').eq('is_admin', true).eq('is_banned', false);
-  if (error) return logApiError('closing', 'Reading the admins failed', error);
-  const sent = await Promise.all(
-    admins.map(async ({ id }) => {
-      const { data } = await service.auth.admin.getUserById(id);
-      const to = data.user?.email;
-      return to ? sendMail(closingAlarmMail({ to, locale: mailLocale(data.user?.user_metadata ?? {}), look: mailLook(data.user?.user_metadata), alarms, key: `${new Date(now).toISOString().slice(0, 10)}-${alarms.join('-')}-${id}` })) : false;
-    }),
-  );
-  if (sent.some(Boolean)) await Promise.all(alarms.map((alarm) => finished(service, alarmJob(alarm))));
+  const day = new Date(now).toISOString().slice(0, 10);
+  const sent = await mailAdmins(service, ({ id, ...admin }) => closingAlarmMail({ ...admin, alarms, key: `${day}-${alarms.join('-')}-${id}` }));
+  if (sent) await Promise.all(alarms.map((alarm) => finished(service, alarmJob(alarm))));
 }
 
 let started = false;
@@ -154,7 +146,9 @@ export function watchClosing(): void {
   };
   const alarm = () => {
     const service = createSupabaseServiceClient();
-    if (service) raiseAlarm(service, Date.now()).catch((err: unknown) => logApiError('closing', 'The alarm about deleted accounts failed', err));
+    if (!service) return;
+    raiseAlarm(service, Date.now()).catch((err: unknown) => logApiError('closing', 'The alarm about deleted accounts failed', err));
+    raiseBackupAlarm(service, Date.now()).catch((err: unknown) => logApiError('closing', 'The alarm about backups failed', err));
   };
   setInterval(() => void check(), HOUR_MS).unref();
   setInterval(alarm, HOUR_MS).unref();

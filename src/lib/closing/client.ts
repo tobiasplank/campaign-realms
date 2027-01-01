@@ -7,6 +7,7 @@ import { arr, bool, looseObject, nullable, num, obj, oneOf, str, type Parser } f
 import { ServerMessageError } from '../ui/serverMessage';
 import { isObject } from '../validate';
 import { CLOSING_ALARMS, type ClosingAlarm } from './alarms';
+import type { MissingBackup } from './backup';
 
 /** The last traces go this many days after the deletion (the database keeps the deadline) */
 export const FORGET_DAYS = 30;
@@ -84,6 +85,8 @@ export interface ClosingList {
   accounts: { id: string; name: string | null; since: string; deletedAt: string | null; unchecked: number; unconfirmed: number }[];
   checkedAt: string | null;
   alarms: ClosingAlarm[];
+  /** When the nightly backup stays away */
+  backup: MissingBackup | null;
 }
 
 export const fetchClosingAccounts = (): Promise<ClosingList> =>
@@ -94,6 +97,7 @@ export const fetchClosingAccounts = (): Promise<ClosingList> =>
       accounts: arr(obj({ id: str, name: nullable(str), since: str, deletedAt: nullable(str), unchecked: num, unconfirmed: num })),
       checkedAt: nullable(str),
       alarms: arr(oneOf(CLOSING_ALARMS)),
+      backup: nullable(obj({ since: str, gone: str, over: bool })),
     }),
     failure,
   );

@@ -93,6 +93,13 @@ export const texts: typeof english = {
       notListed: "Ein gelöschtes Konto fehlt auf der Liste außerhalb der Datenbank. Spielst du eine Sicherung zurück, käme es wieder.",
       listBroken: "Auf der Liste der gelöschten Konten sind Zeilen nicht lesbar. Spielst du eine Sicherung zurück, könnte dadurch ein gelöschtes Konto wiederkommen.",
     },
+    backup: {
+      heading: "Die nächtliche Sicherung fehlt",
+      text: "Seit dem {since} hat der Server keine neue, vollständige Sicherung von CampaignRealms gemeldet.",
+      goes: "Alte Sicherungen werden nach 27 Tagen gelöscht, auch die letzte. Bleibt es so, gibt es ab dem {gone} auf dem Server keine mehr.",
+      over: "Alte Sicherungen werden nach 27 Tagen gelöscht, auch die letzte. Auf dem Server gibt es deshalb wahrscheinlich seit dem {gone} keine mehr.",
+      todo: "Starte die Sicherung bitte bald einmal von Hand und sieh nach, ob ein Fehler kommt. Die Schritte stehen in deiner Serveranleitung unter „Wenn die Sicherung ausbleibt“.",
+    },
     errors: {
       protected: "Diese Kampagne wurde gerade erst übernommen. 14 Tage lang lässt sich nicht löschen, was andere geschrieben haben.",
       membersProtected: "Aus dieser Kampagne kann gerade niemand entfernt werden, weil ihr Owner gewechselt hat oder gegangen ist.",

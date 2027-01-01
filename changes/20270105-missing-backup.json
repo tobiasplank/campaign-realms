@@ -1,0 +1,4 @@
+{
+  "parts": { "accounts": "patch" },
+  "summary": "Platform admins get a mail and a warning on the admin page when the nightly backup stays away for three days"
+}

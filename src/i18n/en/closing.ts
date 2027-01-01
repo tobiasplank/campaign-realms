@@ -91,6 +91,13 @@ export const texts = {
       notListed: "A deleted account is missing from the list outside the database. Restoring a backup would bring it back.",
       listBroken: "Lines on the list of deleted accounts can't be read. Restoring a backup could bring a deleted account back because of them.",
     },
+    backup: {
+      heading: "The nightly backup is missing",
+      text: "Since {since} the server has not reported a new, complete backup of CampaignRealms.",
+      goes: "Old backups are deleted after 27 days, including the last one. If nothing changes, the server has none left from {gone} on.",
+      over: "Old backups are deleted after 27 days, including the last one. The server has probably had none since {gone}.",
+      todo: "Please start the backup by hand soon and see whether an error comes up. The steps are in your server guide under “When the backup stays away”.",
+    },
     errors: {
       protected: "This campaign was taken over a short while ago. For 14 days, what others wrote can't be deleted.",
       membersProtected: "For now nobody can be removed from this campaign, because its owner has changed or left.",
