@@ -121,46 +121,83 @@ export async function itemsMark(campaignId: string): Promise<string> {
   return rows.map(({ id, visibility, envelope }) => `${id}:${visibility}:${envelope.revision}`).join();
 }
 
+interface Loading<T> {
+  /** `whole`: fails when a part can't be loaded, because something is shown already */
+  open: (whole: boolean) => Promise<T>;
+  /** Changes with what `open` reads */
+  mark: () => Promise<string>;
+  show: (opened: T) => void;
+  onError: (err: unknown, isFirst: boolean) => void;
+}
+
+/**
+ * Loads at the first call, and at every further one what changed since. One
+ * load at a time: a call while it runs brings another one afterwards, so the
+ * last change is always the one shown, however slow the line is.
+ */
+export function inStep<T>({ open, mark, show, onError }: Loading<T>): () => void {
+  let isShown = false;
+  let shownMark: string | null = null;
+  let isRunning = false;
+  let again = false;
+  const load = async () => {
+    if (!isShown) {
+      show(await open(false));
+      isShown = true;
+      return;
+    }
+    const now = await mark();
+    if (now === shownMark) return;
+    show(await open(true));
+    shownMark = now;
+  };
+  const run = async () => {
+    isRunning = true;
+    while (again) {
+      again = false;
+      try {
+        await load();
+      } catch (err) {
+        onError(err, !isShown);
+      }
+    }
+    isRunning = false;
+  };
+  return () => {
+    again = true;
+    if (!isRunning) void run();
+  };
+}
+
 export function useShopContext(input: ShopContextInput): { context: ShopContext | null; failed: boolean } {
   const { campaignId, keys, identity, records, sources, lang, dictionary } = input;
   const [context, setContext] = useState<ShopContext | null>(null);
   const [failed, setFailed] = useState(false);
+  const load = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!keys) return;
     let active = true;
-    openContext({ campaignId, keys, identity, records, sources, lang, dictionary }, keys).then(
-      (opened) => active && setContext(opened),
-      (err: unknown) => {
-        console.error('[shops] Opening the shops failed:', err instanceof Error ? err.name : 'unknown');
-        if (active) setFailed(true);
+    load.current = inStep({
+      open: (whole) => openContext({ campaignId, keys, identity, records, sources, lang, dictionary }, keys, whole),
+      mark: () => itemsMark(campaignId),
+      show: (opened) => {
+        if (!active) return;
+        setContext(opened);
+        setFailed(false);
       },
-    );
+      onError: (err, isFirst) => {
+        console.error(isFirst ? '[shops] Opening the shops failed:' : '[shops] Loading the changed items failed:', err instanceof Error ? err.name : 'unknown');
+        if (active && isFirst) setFailed(true);
+      },
+    });
+    load.current();
     return () => {
       active = false;
+      load.current = null;
     };
   }, [campaignId, keys, identity, records, sources, lang, dictionary]);
 
   // A shop that stays open shows today's prices. Every sale changes content, too, so the items are looked at first
-  const mark = useRef<string | null>(null);
-  const newest = useRef<ShopContext | null>(null);
-  newest.current = context;
-  useRealtime(
-    campaignId,
-    LIVE_TABLES,
-    () => {
-      const before = newest.current;
-      if (!before) return;
-      void (async () => {
-        const now = await itemsMark(campaignId);
-        if (now === mark.current) return;
-        const opened = await openContext({ campaignId, keys, identity, records, sources, lang, dictionary }, before.keys, true);
-        // Opened anew meanwhile, with other keys
-        if (newest.current !== before) return;
-        mark.current = now;
-        setContext(opened);
-      })().catch((err: unknown) => console.error('[shops] Loading the changed items failed:', err instanceof Error ? err.name : 'unknown'));
-    },
-    { enabled: context !== null, throttleMs: 2000 },
-  );
+  useRealtime(campaignId, LIVE_TABLES, () => load.current?.(), { enabled: keys !== null, throttleMs: 2000 });
   return { context, failed };
 }

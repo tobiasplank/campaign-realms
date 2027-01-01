@@ -23,7 +23,7 @@ vi.mock('../../../lib/campaign/characterCards', () => ({ characterNames: async (
 vi.mock('../../../lib/campaign/currencyStore', () => ({ loadCurrencyBook: async () => null }));
 vi.mock('../../../lib/items/conditionStore', () => ({ loadConditionSettings: async () => ({ settings: null }) }));
 
-const { openContext, itemsMark } = await import('../useShopContext');
+const { inStep, openContext, itemsMark } = await import('../useShopContext');
 const sources = loadSrdSources();
 const dataOf = (slug: string) => sources.find((source) => source.kind === 'item' && source.slug === slug)!.data as Record<string, unknown>;
 const open = (whole = false) => openContext({ campaignId: 'campaign', keys: null, identity: {} as Identity, records: [], sources, lang: 'en', dictionary: en }, {} as CampaignKeys, whole);
@@ -86,5 +86,82 @@ describe('a shop that stays open', () => {
     world.offline = true;
     expect((await open()).infoOf('srd:item:longsword')?.cost).toBe(1500);
     await expect(open(true)).rejects.toThrow('offline');
+  });
+});
+
+describe('changes while the shop still loads', () => {
+  /** A campaign whose loads end when the test says so */
+  const slow = () => {
+    let price = 1;
+    let revision = 1;
+    const ends: (() => void)[] = [];
+    const shown: number[] = [];
+    const errors: boolean[] = [];
+    let isOffline = false;
+    const open = vi.fn(() => {
+      // What the server had when it was asked
+      const read = price;
+      const fails = isOffline;
+      return new Promise<number>((resolve, reject) => ends.push(() => (fails ? reject(new TypeError('offline')) : resolve(read))));
+    });
+    const load = inStep({ open, mark: async () => String(revision), show: (opened) => void shown.push(opened), onError: (_err, isFirst) => void errors.push(isFirst) });
+    const change = (next: number) => {
+      price = next;
+      revision++;
+      load();
+    };
+    const end = async () => {
+      await vi.waitFor(() => expect(ends.length).toBeGreaterThan(0));
+      ends.shift()!();
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+    return { open, load, change, end, shown, errors, offline: (is: boolean) => void (isOffline = is) };
+  };
+
+  it('are shown afterwards, also the second of two', async () => {
+    const shop = slow();
+    shop.load();
+    await shop.end();
+    shop.change(2);
+    await vi.waitFor(() => expect(shop.open).toHaveBeenCalledTimes(2));
+    shop.change(3);
+    await shop.end();
+    await shop.end();
+    expect(shop.shown).toEqual([1, 2, 3]);
+  });
+
+  it('are not missed during the very first load', async () => {
+    const shop = slow();
+    shop.load();
+    shop.change(2);
+    await shop.end();
+    await shop.end();
+    expect(shop.shown).toEqual([1, 2]);
+  });
+
+  it('bring one more load together, and none when nothing changed', async () => {
+    const shop = slow();
+    shop.load();
+    for (const price of [2, 3, 4]) shop.change(price);
+    await shop.end();
+    await shop.end();
+    expect(shop.shown).toEqual([1, 4]);
+    shop.load();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(shop.open).toHaveBeenCalledTimes(2);
+  });
+
+  it('come with the next signal after a load that failed', async () => {
+    const shop = slow();
+    shop.load();
+    await shop.end();
+    shop.offline(true);
+    shop.change(2);
+    await shop.end();
+    expect([shop.shown, shop.errors]).toEqual([[1], [false]]);
+    shop.offline(false);
+    shop.load();
+    await shop.end();
+    expect(shop.shown).toEqual([1, 2]);
   });
 });
