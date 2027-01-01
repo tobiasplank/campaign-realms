@@ -55,9 +55,11 @@ as $$
    where c.owner_id <> p_user_id and cc.author_id = p_user_id and cc.creator_id = p_user_id
      and case
        when cc.kind in ('wiki_comment', 'journal', 'journal_comment') then false
-       when cc.kind in ('document', 'document_text') then exists (
-         select 1 from public.campaign_content_key_grants g
-          where g.content_id = cc.id and (g.recipient_kind = 'campaign' or (g.recipient_kind = 'user' and g.recipient_id <> p_user_id)))
+       -- The DM roles have a key of every document: it is only theirs while they hold it and no other member does
+       when cc.kind in ('document', 'document_text') then (
+         select bool_or(g.recipient_kind = 'campaign' or (g.recipient_kind = 'user' and g.recipient_id <> p_user_id))
+                or not bool_or(g.recipient_kind = 'user' and g.recipient_id = p_user_id)
+           from public.campaign_content_key_grants g where g.content_id = cc.id)
        else true
      end
    group by c.public_id
