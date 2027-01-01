@@ -137,7 +137,16 @@ describe('spells by level', () => {
     const slots = (build: ReturnType<typeof makeBuild>) => spellSlotsOf(deriveCharacterSheet(build, srd).spellcastingClasses);
     expect(slots(makeBuild({ level: 5, class: ref('class', 'wizard') }))).toMatchObject({ pact: null });
     expect(slots(makeBuild({ level: 5, class: ref('class', 'wizard') })).shared.slice(0, 3)).toEqual([4, 3, 2]);
-    expect(slots(makeBuild({ level: 5, class: ref('class', 'warlock') }))).toEqual({ shared: [], pact: { count: 2, level: 3 } });
-    expect(slots(makeBuild({ level: 5, class: ref('class', 'fighter') }))).toEqual({ shared: [], pact: null });
+    expect(slots(makeBuild({ level: 5, class: ref('class', 'warlock') }))).toEqual({ shared: [], pact: { count: 2, level: 3 }, joint: false });
+    expect(slots(makeBuild({ level: 5, class: ref('class', 'fighter') }))).toEqual({ shared: [], pact: null, joint: false });
+  });
+
+  it('says when several classes share the slots', () => {
+    const joint = (first: string, second: string) => spellSlotsOf(deriveCharacterSheet(makeBuild({ level: 6, class: ref('class', first), multiclass: [{ class: ref('class', second), level: 3 }] }), srd).spellcastingClasses).joint;
+    expect(joint('cleric', 'wizard')).toBe(true);
+    // Spells of a Warlock can be cast with them too, next to the Pact Magic slots
+    expect(joint('cleric', 'warlock')).toBe(true);
+    expect(joint('cleric', 'fighter')).toBe(false);
+    expect(joint('warlock', 'fighter')).toBe(false);
   });
 });

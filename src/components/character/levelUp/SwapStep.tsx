@@ -22,7 +22,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { RulesLabels } from '../labels';
 import { inOrder, isSpellSlot, standsByLevel, SwapDetails, useSwapOptions, type SwapOption } from '../swap/options';
-import { LevelRows, PactNote, SwapCount, SwapFrame, SwapList, SwapRow, type SwapLevels, type SwapQuestion } from '../swap/SwapParts';
+import { LevelRows, SlotNotes, SwapCount, SwapFrame, SwapList, SwapRow, type SwapLevels, type SwapQuestion } from '../swap/SwapParts';
 import { ChoiceHead } from '../wizard/choice';
 import { classOption } from '../wizard/ChoiceSlots';
 import { sharedSwap, swapSlotsOf, withSwap, type LevelInfo } from './plan';
@@ -112,7 +112,7 @@ export default function SwapStep({ levels, plan, onChange, content, labels, dict
         <ChoiceHead title={title} hint={hint || undefined}>
           <SwapCount used={used ? 1 : 0} limit={1} dictionary={dictionary} />
         </ChoiceHead>
-        {levelsOf(info, first) && <PactNote slots={levelsOf(info, first)!.slots} dictionary={dictionary} />}
+        {levelsOf(info, first) && <SlotNotes slots={levelsOf(info, first)!.slots} dictionary={dictionary} />}
         <SwapList label={title}>
           {slots.flatMap(({ slot, picks }) => {
             const swap = swapAt(info.index, slot.id);

@@ -68,11 +68,14 @@ export function heldBeside(taken: Map<string, TakenSource[]>, slot: ChoiceSlot, 
 export interface SpellSlots {
   shared: readonly number[];
   pact: { count: number; level: number } | null;
+  /** Several classes cast with the shared ones: they stand at each class, but are there only once */
+  joint: boolean;
 }
 
 export const spellSlotsOf = (classes: readonly SpellcastingInfo[]): SpellSlots => ({
   shared: classes.find(({ kind }) => kind === 'prepared')?.spellSlots ?? [],
   pact: classes.find(({ pactSlots }) => pactSlots)?.pactSlots ?? null,
+  joint: classes.length > 1 && classes.some(({ spellSlots }) => spellSlots.some((count) => count > 0)),
 });
 
 /** Spells by level. `slots`: levels with slots stand there without a spell too, so a gap shows */

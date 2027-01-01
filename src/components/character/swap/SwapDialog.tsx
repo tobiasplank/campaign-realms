@@ -18,7 +18,7 @@ import Button from '../../base/Button';
 import Dialog from '../../base/Dialog';
 import { ChoiceHead } from '../wizard/choice';
 import { filterOptions, inOrder, isSpellSlot, NO_FILTER, standsByLevel, SwapDetails, useSpellSlots, useSwapOptions, type SwapContext, type SwapOption } from './options';
-import { BringNote, FreeRow, LevelRows, PactNote, SwapCount, SwapFilters, SwapFrame, SwapList, SwapRow, type SwapLevels, type SwapQuestion } from './SwapParts';
+import { BringNote, FreeRow, LevelRows, SlotNotes, SwapCount, SwapFilters, SwapFrame, SwapList, SwapRow, type SwapLevels, type SwapQuestion } from './SwapParts';
 import '../../../styles/swap.css';
 
 export interface SwapSection {
@@ -261,7 +261,7 @@ function Section({ section, levels, alone, optionsOf, asked, bring, onAsk, onPic
         </ChoiceHead>
       )}
       {coming && <BringNote option={coming} dictionary={dictionary} />}
-      {levels && <PactNote slots={levels.slots} dictionary={dictionary} />}
+      {levels && <SlotNotes slots={levels.slots} dictionary={dictionary} />}
       {long && <SwapFilters slot={slot} options={[...own, ...fixed]} filter={filter} onChange={setFilter} dictionary={dictionary} />}
       {long && shown.length + shownFixed.length === 0 && <p className="text-sm text-fg-secondary">{spells ? spellPicker.noResults : t.none}</p>}
       {(shown.length + shownFixed.length > 0 || free > 0) && (

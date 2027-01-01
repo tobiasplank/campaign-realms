@@ -72,6 +72,11 @@
   display: none;
 }
 
+/* Nothing chosen of the last level: its head ends the card */
+.realm-swap-level:last-child {
+  padding-bottom: 0.875rem;
+}
+
 /* Belongs to no level */
 .realm-swap-level ~ .realm-swap-more {
   grid-column: 1 / -1;

@@ -89,10 +89,15 @@ export function LevelRows<T extends SwapOption>({ options, levels, gaps, row, di
   });
 }
 
-/** A Warlock casts every spell with the same few slots */
-export function PactNote({ slots: { pact }, dictionary }: { slots: SpellSlots; dictionary: TranslationDictionary }) {
-  const t = dictionary.swaps.pact;
-  return pact && <p className="text-xs text-fg-secondary">{formatMessage(pact.count === 1 ? t.one : t.some, { count: pact.count, level: pact.level })}</p>;
+/** A Warlock casts every spell with the same few slots; several classes share the others */
+export function SlotNotes({ slots: { pact, joint }, dictionary }: { slots: SpellSlots; dictionary: TranslationDictionary }) {
+  const t = dictionary.swaps;
+  return (
+    <>
+      {pact && <p className="text-xs text-fg-secondary">{formatMessage(pact.count === 1 ? t.pact.one : t.pact.some, { count: pact.count, level: pact.level })}</p>}
+      {joint && <p className="text-xs text-fg-secondary">{t.joint}</p>}
+    </>
+  );
 }
 
 interface SwapRowProps {

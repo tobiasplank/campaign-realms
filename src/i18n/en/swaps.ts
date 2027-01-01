@@ -32,6 +32,7 @@ export const texts = {
     slots: { one: "1 spell slot", some: "{count} spell slots" },
     chosen: { none: "none chosen", some: "{count} chosen" },
     pact: { one: "You have 1 Pact Magic slot. With it you cast your spells at level {level}.", some: "You have {count} Pact Magic slots. With them you cast your spells at level {level}." },
+    joint: "You have these spell slots only once, for all your classes together.",
     newHere: "New at this level",
     always: "Always prepared, doesn't count",
     toSheet: "Back to the choices of the sheet",
