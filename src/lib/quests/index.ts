@@ -3,27 +3,26 @@
  * 'quest' for all members, DM roles or an audience of parties and
  * characters; its hidden objectives and DM notes are a 'quest_secret' row
  * (DM key). Audiences follow party changes through `reconcileQuestAudiences`
- * (`reconcileQuests` for loaded quests), which `AudienceAutomat` runs on the
- * campaign pages of DM roles next to the wiki's.
+ * (`reconcileQuests` for loaded quests, both in `runs.ts`), which
+ * `AudienceAutomat` runs on the campaign pages of DM roles next to the wiki's.
  */
 import { apiFetch } from '../api/request';
 import type { Identity } from '../crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../campaign/keys';
 import { campaignPath } from '../campaign/invites';
 import { uuidV7 } from '../crypto/campaignContent';
-import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, requestContentOutline, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { ContentRequestError, checkDeletable, deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { isBoardPlace } from './boardPlace';
 import { QUEST_CONTENT } from './kinds';
-import { emptySecret, gatherSecrets, isEmptySecret, joinHidden, linksWorld, mergeQuestLinks, namesHidden, questSecretRowId, splitQuestLinks, storedQuest, withoutShown, type StoredParts } from './links';
+import { emptySecret, gatherSecrets, isEmptySecret, joinHidden, linksWorld, mergeQuestLinks, namesHidden, questSecretRowId, splitQuestLinks, withoutShown, type StoredParts } from './links';
 import { itemSecretsOf, joinItemSecrets, mergeQuestItems, namesCampaignItem, saysHidden, splitQuestItems, type QuestItemEntry } from './questItems';
 import { contentVisibility } from '../world';
-import type { OnHiding, VisibilityOf } from '../world/links';
 import { keepAiMark } from '../campaignContent/aiMark';
 import { saveWithRetry } from '../campaignContent/library';
 import { unreadableRow } from '../campaignContent/unreadable';
 import type { ContentRecord } from '../campaignContent/wire';
 import type { CampaignContentVisibility } from '../../types/database.types';
-import { audiencePlan, fetchWikiRecipients, mayHaveAudience, type WikiRecipients } from '../wiki/store';
+import { audiencePlan, fetchWikiRecipients, type WikiRecipients } from '../wiki/store';
 import { isObject } from '../validate';
 import { fetchWire, type ErrorFactory } from '../api/client';
 import { arr, looseObject, nullable, obj, raw, str, type Parser } from '../api/wire';
@@ -32,7 +31,6 @@ import {
   DEFAULT_QUEST_SETTINGS,
   isReleased,
   questVeil,
-  parseQuestSecret,
   showsVeil,
   questCategoryOf,
   questEnding,
@@ -43,7 +41,6 @@ import {
   type QuestPayload,
   type QuestSecretPayload,
   type QuestSettingsPayload,
-  type QuestStatus,
   type QuestVeilPayload,
 } from './quest';
 import type { GameDate } from '../calendar';
@@ -109,7 +106,7 @@ function gatherRows(questId: string, stored: readonly (SecretRow & { at: string 
 }
 
 /** Rows beside the one that is written to still say something */
-const isScattered = (secret: OpenQuest['secret']): boolean => secret?.others?.some((row) => !isEmptySecret(row.payload)) ?? false;
+export const isScattered = (secret: OpenQuest['secret']): boolean => secret?.others?.some((row) => !isEmptySecret(row.payload)) ?? false;
 
 /** Quests, veils, categories and secret passages the reader can open */
 export async function loadQuestBook(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<QuestBook> {
@@ -213,10 +210,10 @@ export function questStorage(visibility: QuestVisibility, status: QuestPayload['
   return { share, released: status !== 'draft' && share !== null };
 }
 
-const objectiveIds = (quest: Pick<QuestPayload, 'objectives'>, hidden: readonly QuestObjective[]) => ({ open: new Set(quest.objectives.map(({ id }) => id)), hidden: new Set(hidden.map(({ id }) => id)) });
+export const objectiveIds = (quest: Pick<QuestPayload, 'objectives'>, hidden: readonly QuestObjective[]) => ({ open: new Set(quest.objectives.map(({ id }) => id)), hidden: new Set(hidden.map(({ id }) => id)) });
 
 /** Stores the secret row of a quest, on top of `previous` or as its first; every browser makes the same first row, so only one of them can */
-async function storeSecret(campaignId: string, questId: string, previous: ContentHandle | undefined, payload: QuestSecretPayload, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
+export async function storeSecret(campaignId: string, questId: string, previous: ContentHandle | undefined, payload: QuestSecretPayload, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
   const store = (at: { previous: ContentHandle; rekey?: boolean } | { id: string }) =>
     saveWithRetry(() => saveCampaignContent(QUEST_CONTENT, { campaignId, kind: 'quest_secret', visibility: 'gm', payload, ...at }, keys, identity));
   if (previous) return store({ previous });
@@ -347,102 +344,21 @@ async function logQuestStatus(campaignId: string, questId: string, status: NonNu
 }
 
 export async function deleteQuest(campaignId: string, quest: OpenQuest): Promise<void> {
+  const secrets = quest.secret ? [quest.secret, ...(quest.secret.others ?? []), ...(quest.secret.kept ?? [])] : [];
+  await checkDeletable(campaignId, [quest.id, ...secrets.map((row) => row.id)]);
   await deleteFragments(campaignId, quest.fragments);
   if (quest.veilRow) await deleteCampaignContent(campaignId, quest.veilRow.id);
-  for (const row of quest.secret ? [quest.secret, ...(quest.secret.others ?? []), ...(quest.secret.kept ?? [])] : []) await deleteCampaignContent(campaignId, row.id);
+  for (const row of secrets) await deleteCampaignContent(campaignId, row.id);
   await deleteCampaignContent(campaignId, quest.id);
 }
 
-/** DM roles: brings quests with an audience in line with the current parties. Returns how many rows were stored. */
-export async function reconcileQuests(campaignId: string, quests: readonly OpenQuest[], recipients: QuestRecipients, keys: CampaignKeys, identity: Identity): Promise<number> {
-  let stored = 0;
-  for (const quest of quests) {
-    // Drafts stay with DM roles until they are released
-    const audience = quest.payload.place ?? quest.payload.audience;
-    if (!audience || !isReleased(quest.payload, quest.visibility)) continue;
-    const target = audiencePlan(audience, recipients, quest.record);
-    if (!target.stale) continue;
-    await saveWithRetry(() =>
-      saveCampaignContent(
-        QUEST_CONTENT,
-        { campaignId, kind: 'quest', visibility: target.visibility, payload: storedQuest(quest), previous: quest.handle, rekey: true, ...(target.visibility === 'selected' ? { recipients: target.recipients } : {}) },
-        keys,
-        identity,
-      ),
-    );
-    stored++;
-  }
-  return stored;
-}
-
-/** The whole run for `AudienceAutomat`; leaves the quests alone when none can have an audience */
-export async function reconcileQuestAudiences(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<number> {
-  if (!(await fetchContentOutline(campaignId)).some((row) => row.kind === 'quest' && mayHaveAudience(row))) return 0;
-  const [quests, recipients] = await Promise.all([loadQuests(campaignId, keys, identity), fetchWikiRecipients(campaignId, identity)]);
-  return reconcileQuests(campaignId, quests, recipients, keys, identity);
-}
-
-/** Another DM browser may have stored the quest meanwhile; the next try reads it anew */
-const LINK_TRIES = 3;
-
-/**
- * DM roles: moves links to something that became hidden out of the quests,
- * and back once it is opened up; also brings quests in line that were stored
- * before. Touches no other quest. Returns the titles of quests that still
- * name something hidden because it could not be stored.
- */
-export async function reconcileQuestLinks(campaignId: string, keys: CampaignKeys, identity: Identity, onHiding?: OnHiding): Promise<{ stored: number; failed: string[] }> {
-  const run = { stored: 0, failed: [] as string[] };
-  const outline = await fetchContentOutline(campaignId);
-  if (!outline.some((row) => row.kind === 'quest')) return run;
-  const misplaced = (quests: readonly OpenQuest[], visibilityOf: VisibilityOf) =>
-    quests.filter((quest) => {
-      const { open, hidden } = splitQuestLinks(quest.payload, quest.stored, visibilityOf);
-      const items = splitQuestItems(quest.items, objectiveIds(quest.payload, quest.secret?.payload.objectives ?? []), quest.stored.items, visibilityOf);
-      const { items: _items, ...links } = quest.stored;
-      if (JSON.stringify([items.open, items.hidden]) !== JSON.stringify([quest.stored.items, itemSecretsOf(quest.secret?.payload ?? {})])) return true;
-      return isScattered(quest.secret) || JSON.stringify([open, hidden]) !== JSON.stringify([links, quest.secret?.payload.links]);
-    });
-  const known = new Map(outline.map((row) => [row.id, row.visibility]));
-  for (let left = LINK_TRIES; left > 0; left--) {
-    const book = await loadQuestBook(campaignId, keys, identity);
-    if (left === LINK_TRIES && misplaced(book.quests, (id) => known.get(id)).length === 0) return run;
-    // The shared outline may be a minute old; before anything is written, ask again
-    const rows = await requestContentOutline(campaignId);
-    const fresh = new Map(rows.map((row) => [row.id, row.visibility]));
-    // The secret row of this quest may be one this page can't read: it must not get a second one beside it
-    const closed = rows.some((row) => row.kind === 'quest_secret' && (book.closedIds.has(row.id) || !book.known.has(row.id)));
-    const wrong = misplaced(book.quests, (id) => fresh.get(id));
-    run.failed = [];
-    if (wrong.length === 0) break;
-    onHiding?.(
-      wrong.flatMap((quest) => {
-        const { hidden } = splitQuestLinks(quest.payload, quest.stored, (id) => fresh.get(id));
-        const items = splitQuestItems(quest.items, objectiveIds(quest.payload, quest.secret?.payload.objectives ?? []), quest.stored.items, (id) => fresh.get(id));
-        return quest.visibility !== 'gm' && ((hidden && namesHidden(quest.stored, hidden)) || saysHidden(quest.stored.items, items.hidden)) ? [quest.payload.title] : [];
-      }),
-    );
-    const recipients = await fetchWikiRecipients(campaignId, identity);
-    for (const quest of wrong) {
-      try {
-        if (closed && !quest.secret) throw new Error('row-not-readable');
-        await saveQuest(
-          { campaignId, id: quest.id, payload: quest.payload, visibility: questShare(quest), notes: quest.secret?.payload.notes ?? '', hiddenObjectives: quest.secret?.payload.objectives ?? [], previous: quest, logStatus: false },
-          recipients,
-          keys,
-          identity,
-        );
-        run.stored++;
-      } catch (err) {
-        // One quest never keeps the others from being brought in line
-        console.error('[quests] Bringing the links of a quest in line failed:', err instanceof ContentRequestError ? err.status : 'unknown');
-        run.failed.push(quest.payload.title);
-      }
-    }
-    if (run.failed.length === 0) break;
-  }
-  return run;
-}
+/** Every row `saveQuest` may store or build on */
+export const questRows = ({ handle, secret, veilRow, fragments }: OpenQuest): ContentHandle[] => [
+  handle,
+  ...(secret ? [secret, ...(secret.others ?? []), ...(secret.kept ?? [])].map((row) => row.handle) : []),
+  ...(veilRow ? [veilRow.handle] : []),
+  ...fragments.map((fragment) => fragment.handle),
+];
 
 /** Quests a world node offers (its quest board): status offered, origin the node or a node inside it */
 export function questBoard(quests: readonly OpenQuest[], worldId: string, inside: ReadonlySet<string> = new Set()): OpenQuest[] {
@@ -476,7 +392,8 @@ export interface QuestAcceptance {
   questId: string;
   characterId: string | null;
   partyId: string | null;
-  acceptedBy: string;
+  /** Null once that account is gone */
+  acceptedBy: string | null;
   createdAt: string;
 }
 
@@ -495,7 +412,7 @@ const acceptUrl = (campaignId: string) => `/api/campaigns/${campaignId}/quest-ac
 const acceptError: ErrorFactory = (status, message, body) =>
   new QuestRequestError(status, message ?? '', isObject(body) && typeof body.code === 'string' ? body.code : undefined);
 
-const acceptanceWire: Parser<QuestAcceptance> = obj({ questId: str, characterId: nullable(str), partyId: nullable(str), acceptedBy: str, createdAt: str });
+const acceptanceWire: Parser<QuestAcceptance> = obj({ questId: str, characterId: nullable(str), partyId: nullable(str), acceptedBy: nullable(str), createdAt: str });
 
 export async function fetchAcceptances(campaignId: string): Promise<QuestAcceptance[]> {
   return (await fetchWire(acceptUrl(campaignId), undefined, looseObject({ acceptances: arr(acceptanceWire) }), acceptError)).acceptances;
@@ -522,141 +439,9 @@ export function acceptedPayload(quest: QuestPayload, acceptance: QuestAcceptance
   return { ...quest, status: 'active', contractors };
 }
 
-const REWARD_TRIES = 3;
-
-/** Runs `change` on the quest as it stands, and again when somebody else saved at the same moment; null when there is no such quest */
-async function onFreshQuest<T>(campaignId: string, questId: string, keys: CampaignKeys, identity: Identity, change: (quest: OpenQuest) => Promise<T>): Promise<T | null> {
-  for (let left = REWARD_TRIES; ; left--) {
-    const quest = (await loadQuestBook(campaignId, keys, identity)).quests.find((entry) => entry.id === questId);
-    if (!quest) return null;
-    try {
-      return await change(quest);
-    } catch (err) {
-      if (!(err instanceof ContentRequestError) || err.status !== 409 || left <= 1) throw err;
-    }
-  }
-}
-
-/** Says in the secret row alone what became of the reward: one row, so of two saves on top of the same version one is refused */
-async function saveReward(campaignId: string, quest: OpenQuest, reward: Pick<QuestSecretPayload, 'paid' | 'paying'>, keys: CampaignKeys, identity: Identity): Promise<OpenQuest> {
-  const payload = parseQuestSecret({ ...(quest.secret?.payload ?? emptySecret(quest.id)), ...reward });
-  if (!payload) throw new Error('reward-invalid');
-  const handle = await storeSecret(campaignId, quest.id, quest.secret?.handle, payload, keys, identity);
-  return { ...quest, secret: { ...quest.secret, id: handle.id, payload, handle } };
-}
-
-/**
- * Says on the quest that `claim` hands these parts out, before anything is
- * given: the server takes only one save on top of a version, so of two DM
- * roles one is first and the other learns it here. `paid`: handed out already,
- * `started`: somebody else began (a distribution that broke off, too, so the
- * part stays unpaid and can be handed out with `force`).
- */
-export async function claimQuestParts(campaignId: string, questId: string, parts: readonly PaidPart[], claim: string, force: boolean, keys: CampaignKeys, identity: Identity): Promise<'claimed' | 'paid' | 'started'> {
-  const state = await onFreshQuest(campaignId, questId, keys, identity, async (quest) => {
-    const { paid = [], paying = {} } = quest.secret?.payload ?? {};
-    if (!force && parts.some((part) => paid.includes(part))) return 'paid';
-    if (!force && parts.some((part) => paying[part] !== undefined && paying[part] !== claim)) return 'started';
-    const open = parts.filter((part) => paying[part] !== claim && !paid.includes(part));
-    if (open.length > 0) await saveReward(campaignId, quest, { paying: { ...paying, ...Object.fromEntries(open.map((part) => [part, claim])) } }, keys, identity);
-    return 'claimed';
-  });
-  // Deleted meanwhile: the reward can still be given, and booking it says so
-  return state ?? 'claimed';
-}
-
-/**
- * Marks reward parts handed out (and sets the status) once their distribution
- * is confirmed (audit WP-14); the quest is read fresh, so parts paid
- * meanwhile stay paid. A quest somebody else ended meanwhile keeps its end;
- * `ended` says whether this save ended it, so what depends on the end happens
- * once. The parts come first: were it to break off there, they are not handed
- * out again, and the quest can still be ended.
- */
-export async function bookQuestParts(campaignId: string, questId: string, parts: PaidPart[], change: { status?: QuestStatus; endNote?: string }, keys: CampaignKeys, identity: Identity): Promise<{ ended: boolean; contractors: QuestPayload['contractors'] }> {
-  const booked = await onFreshQuest(campaignId, questId, keys, identity, async (stored) => {
-    const { paid = [], paying = {} } = stored.secret?.payload ?? {};
-    const news = parts.some((part) => !paid.includes(part) || paying[part] !== undefined);
-    const quest = news ? await saveReward(campaignId, stored, { paid: [...new Set([...paid, ...parts])], paying: Object.fromEntries(Object.entries(paying).filter(([part]) => !parts.includes(part))) }, keys, identity) : stored;
-    const status = questEnding(quest.payload.status) ? undefined : change.status;
-    if (status && status !== quest.payload.status) {
-      await saveQuest(
-        {
-          campaignId,
-          id: quest.id,
-          payload: { ...quest.payload, status, endNote: change.endNote },
-          visibility: questShare(quest),
-          notes: quest.secret?.payload.notes ?? '',
-          hiddenObjectives: quest.secret?.payload.objectives ?? [],
-          previous: quest,
-          fragments: storedFragments(quest),
-        },
-        await fetchWikiRecipients(campaignId, identity),
-        keys,
-        identity,
-      );
-    }
-    return { ended: status !== undefined && questEnding(status) !== null, contractors: quest.payload.contractors };
-  });
-  if (!booked) throw new Error('quest-missing');
-  return booked;
-}
-
 /** Whether the acceptor already is a contractor of the quest (the acceptance was applied) */
 export const acceptanceApplied = (quest: QuestPayload, acceptance: QuestAcceptance): boolean =>
   acceptance.partyId ? quest.contractors.parties.includes(acceptance.partyId) : acceptance.characterId !== null && quest.contractors.characters.includes(acceptance.characterId);
-
-/**
- * DM browsers: applies new acceptances (quest becomes active, acceptor a
- * contractor) and withdraws those that don't fit the quest. Returns how
- * many quests changed.
- */
-const handledAcceptances = new Set<string>();
-const acceptanceKey = (acceptance: QuestAcceptance) => `${acceptance.questId}|${acceptance.createdAt}`;
-
-export async function processAcceptances(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<number> {
-  const acceptances = (await fetchAcceptances(campaignId)).filter((acceptance) => !handledAcceptances.has(acceptanceKey(acceptance)));
-  if (acceptances.length === 0) return 0;
-  const book = await loadQuestBook(campaignId, keys, identity);
-  // Quests that are no longer offered: an acceptance that made its acceptor a
-  // contractor was applied before (here or in another DM browser); any other
-  // was posted for a quest that wasn't offered and is withdrawn.
-  for (const acceptance of acceptances) {
-    const quest = book.quests.find((entry) => entry.id === acceptance.questId);
-    if (!quest || quest.payload.status === 'offered') continue;
-    if (!acceptanceApplied(quest.payload, acceptance)) await withdrawAcceptance(campaignId, acceptance.questId);
-    handledAcceptances.add(acceptanceKey(acceptance));
-  }
-  let recipients: QuestRecipients | null = null;
-  let changed = 0;
-  for (const acceptance of acceptances) {
-    const quest = book.quests.find((entry) => entry.id === acceptance.questId);
-    if (!quest || quest.payload.status !== 'offered') continue;
-    if (!acceptanceFits(quest.payload, acceptance)) {
-      await withdrawAcceptance(campaignId, acceptance.questId);
-      continue;
-    }
-    recipients ??= await fetchWikiRecipients(campaignId, identity);
-    await saveQuest(
-      {
-        campaignId,
-        id: quest.id,
-        payload: acceptedPayload(quest.payload, acceptance),
-        visibility: questShare(quest),
-        notes: quest.secret?.payload.notes ?? '',
-        hiddenObjectives: quest.secret?.payload.objectives ?? [],
-        previous: quest,
-        logStatus: false,
-      },
-      recipients,
-      keys,
-      identity,
-    );
-    handledAcceptances.add(acceptanceKey(acceptance));
-    changed++;
-  }
-  return changed;
-}
 
 /** Category of a quest (or its veil) for grouping */
 export { questCategoryOf };

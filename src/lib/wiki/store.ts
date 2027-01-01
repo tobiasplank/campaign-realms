@@ -9,9 +9,10 @@ import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
 import { uuidV7 } from '../crypto/campaignContent';
 import { keyTrust } from '../crypto/keyTrust';
-import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, saveCampaignContent, surelyNotStored, type ContentHandle, type ContentOutline } from '../campaignContent/client';
+import { checkDeletable, ContentRequestError, deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, saveCampaignContent, surelyNotStored, type ContentHandle, type ContentOutline } from '../campaignContent/client';
 import { WIKI_CONTENT } from './kinds';
 import { saveWithRetry } from '../campaignContent/library';
+import { saveByRun } from '../campaignContent/runs';
 import { keepAiMark } from '../campaignContent/aiMark';
 import { fetchUnlockRecipients, type UnlockRecipientsResponse } from '../campaignContent/unlocks';
 import type { ContentRecord } from '../campaignContent/wire';
@@ -20,7 +21,7 @@ import { cleanWikiPayload, type WikiPayload } from './entry';
 import { nodeText, parseWikiDoc, type WikiDoc, type WikiNode } from './doc';
 import type { OpenWikiComment } from './comments';
 import { audienceUsers, audienceVisibility, toRecipients } from './audience';
-import { deleteWikiImage } from './images';
+import { deleteWikiImage, dropWikiImages, keepWikiImages } from './images';
 import { fragmentPayload, mergeWikiDoc, mergeWikiExtras, splitWikiDoc, splitWikiExtras, type WikiFragment, type WikiFragmentPayload } from './secrets';
 import { wikiCode, type WikiItem } from './graph';
 import { openPieces } from './openText';
@@ -43,6 +44,9 @@ export interface OpenWikiItem extends WikiItem {
   /** Passages whose place in the text was lost; they were appended */
   moved: string[];
 }
+
+/** The article and every passage the reader has */
+export const articleRows = ({ handle, fragments }: Pick<OpenWikiItem, 'handle' | 'fragments'>): ContentHandle[] => [handle, ...fragments.map((fragment) => fragment.handle)];
 
 const toFragment = ({ id, payload }: OpenWikiFragment): WikiFragment => {
   const { v: _version, entryId: _entry, ...rest } = payload;
@@ -280,6 +284,9 @@ export async function saveWikiEntry(input: SaveWikiInput, recipients: WikiRecipi
     visibility = target.visibility;
     if (target.visibility === 'selected' && (target.stale || previous?.visibility !== 'selected')) entryRecipients = target.recipients;
   }
+  const others = previous?.fragments.filter((fragment) => keep?.has(fragment.id)) ?? [];
+  const used = imagePaths(payload, [...fragments.map((fragment) => ({ payload: fragmentPayload(entryId, fragment) })), ...others]);
+  await keepWikiImages(progress.images, used);
   // An entry row that would store the same again is left alone: its time of change tells readers what is new
   const unchanged = previous !== null && !previous.record.rekeyRequired && visibility === previous.record.visibility && !entryRecipients && canonical(payload) === canonical(previous.stored);
   const existing = new Map(own.map((fragment) => [fragment.id, fragment]));
@@ -325,9 +332,7 @@ export async function saveWikiEntry(input: SaveWikiInput, recipients: WikiRecipi
   }
 
   // Image files no longer in the gallery
-  const others = previous?.fragments.filter((fragment) => keep?.has(fragment.id)) ?? [];
-  const kept = imagePaths(payload, [...fragments.map((fragment) => ({ payload: fragmentPayload(entryId, fragment) })), ...others]);
-  for (const path of progress.images) if (!kept.has(path)) await deleteWikiImage(path);
+  await dropWikiImages(progress.images, used);
   return handle;
 }
 
@@ -348,7 +353,9 @@ export async function saveWikiText(campaignId: string, item: OpenWikiItem, patch
 
 /** Removes an entry with its passages, comments (those the DM sees: all) and image files */
 export async function deleteWikiEntry(campaignId: string, item: OpenWikiItem, comments: readonly OpenWikiComment[] = []): Promise<void> {
-  for (const comment of comments) if (comment.payload.entryId === item.id) await deleteCampaignContent(campaignId, comment.id);
+  const own = comments.filter((comment) => comment.payload.entryId === item.id);
+  await checkDeletable(campaignId, [item.id, ...own.map((comment) => comment.id)]);
+  for (const comment of own) await deleteCampaignContent(campaignId, comment.id);
   for (const fragment of item.fragments) await deleteCampaignContent(campaignId, fragment.id);
   await deleteCampaignContent(campaignId, item.id);
   for (const path of imagePaths(item.stored, item.fragments)) await deleteWikiImage(path);
@@ -365,38 +372,33 @@ export async function reconcileWiki(campaignId: string, items: readonly OpenWiki
     if (item.payload.audience) {
       const target = audiencePlan(item.payload.audience, recipients, item.record);
       if (target.stale) {
-        const payload = item.stored;
-        await saveWithRetry(() =>
-          saveCampaignContent(
-            WIKI_CONTENT,
-            { campaignId, kind: 'wiki', visibility: target.visibility, payload, previous: item.handle, rekey: true, ...(target.visibility === 'selected' ? { recipients: target.recipients } : {}) },
-            keys,
-            identity,
-          ),
+        const done = await saveByRun(
+          WIKI_CONTENT,
+          { campaignId, kind: 'wiki', visibility: target.visibility, payload: item.stored, previous: item.handle, rekey: true, ...(target.visibility === 'selected' ? { recipients: target.recipients } : {}) },
+          keys,
+          identity,
         );
-        stored++;
+        if (done) stored++;
       }
     }
     for (const fragment of item.fragments) {
       const target = audiencePlan(fragment.payload.audience, recipients, fragment.record);
       if (!target.stale) continue;
-      await saveWithRetry(() =>
-        saveCampaignContent(
-          WIKI_CONTENT,
-          {
-            campaignId,
-            kind: 'wiki_fragment',
-            visibility: target.visibility,
-            payload: fragment.payload,
-            previous: fragment.handle,
-            rekey: true,
-            ...(target.visibility === 'selected' ? { recipients: target.recipients } : {}),
-          },
-          keys,
-          identity,
-        ),
+      const done = await saveByRun(
+        WIKI_CONTENT,
+        {
+          campaignId,
+          kind: 'wiki_fragment',
+          visibility: target.visibility,
+          payload: fragment.payload,
+          previous: fragment.handle,
+          rekey: true,
+          ...(target.visibility === 'selected' ? { recipients: target.recipients } : {}),
+        },
+        keys,
+        identity,
       );
-      stored++;
+      if (done) stored++;
     }
   }
   return stored;

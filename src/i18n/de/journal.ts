@@ -74,6 +74,7 @@ export const texts: typeof english = {
       comments: "{count} Kommentare",
       commentsOne: "1 Kommentar",
       by: "von {name}",
+      byFormer: "von einem ehemaligen Mitglied",
       edit: "Bearbeiten",
       delete: "Löschen",
       deleteQuestion: "„{entry}“ löschen? Das lässt sich nicht rückgängig machen.",

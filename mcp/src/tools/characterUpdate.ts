@@ -43,6 +43,7 @@ import { loadOwnCharacter, loadSharedCharacter, ownCharacter, type LoadedCharact
 import { optionList, planInventory, planRestChoices, planSheet, planUses, type InventoryPlan, type ItemRequest, type RestStep, type SheetPlan, type SheetRequest, type UseStep } from '../characterChange';
 import { framed } from '../limits';
 import type { OpenCampaign } from '../session';
+import { STANDING_WAITS } from '../sheetText';
 import { isCancelled } from '../cancel';
 import { touched, type UndoRecord } from '../undo';
 import { joinProposals, pointLines, storedProposal, type JoinedProposal, type ProposalWords, type StoredProposals, type WaitingProposal } from '../waitingProposal';
@@ -199,6 +200,7 @@ export function planUpdate(character: LoadedCharacter, request: UpdateRequest, l
   if (request.xp !== null) {
     if (!rules) throw new Error('The campaign\'s rules could not be loaded, so Experience Points cannot be set. Try again later.');
     if (rules.advancement === 'free') throw new Error('This campaign counts no Experience Points (characters level freely). A DM can change this in the campaign settings.');
+    if (character.standingWaits) throw new Error(`The Experience Points can't be changed: ${STANDING_WAITS[character.standingWaits]}.`);
     if (rules.advancement === 'milestone') throw new Error('This campaign advances by milestones, so Experience Points would change nothing. A DM grants the next level on the character\'s sheet in the app.');
     if (!standing) throw new Error('The Experience Points could not be loaded. Try again later.');
     if (standing.xp !== request.xp) xp = { from: standing.xp, to: request.xp };

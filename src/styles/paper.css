@@ -78,6 +78,10 @@
   --realm-text-accent: #6e2a10;
   --realm-text-accent-hover: #4f1c08;
   --realm-text-gold: #7a5512;
+  /* Hints on the paper: the light words of a dark theme can't be read there */
+  --realm-status-warning-text: #6b3803;
+  --realm-status-warning-bg: rgba(170, 100, 10, 0.12);
+  --realm-status-warning-border: rgba(107, 56, 3, 0.5);
   --realm-coin-copper: #8a4a24;
   --realm-coin-silver: #5d6770;
   --realm-coin-electrum: #6f6320;
@@ -101,6 +105,9 @@
   --color-brand: var(--realm-text-brand);
   --color-accent: var(--realm-text-accent);
   --color-gold: var(--realm-text-gold);
+  --color-warning: var(--realm-status-warning-text);
+  --color-warning-surface: var(--realm-status-warning-bg);
+  --color-warning-line: var(--realm-status-warning-border);
   --color-surface: var(--realm-bg-card);
   --color-surface-hover: var(--realm-bg-card-hover);
   --color-surface-sunken: var(--realm-bg-sunken);

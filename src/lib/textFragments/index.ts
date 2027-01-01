@@ -9,6 +9,7 @@ import type { CampaignKeys } from '../campaign/keys';
 import { deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, requestContentOutline, saveCampaignContent, type ContentHandle, type ContentOutline } from '../campaignContent/client';
 import { TEXT_FRAGMENT_CONTENT } from './kinds';
 import { saveWithRetry } from '../campaignContent/library';
+import { leavesAlone, saveByRun } from '../campaignContent/runs';
 import type { ContentRecord } from '../campaignContent/wire';
 import { audiencePlan, fetchWikiRecipients, mayHaveAudience, type WikiRecipients } from '../wiki/store';
 import { veilIdsOf, type TextFragmentPayload } from './fragment';
@@ -64,6 +65,8 @@ async function storeFragments(
   alsoFor: readonly string[] = [],
   /** Nobody but these receives a passage, whoever its audience is (the holders of a document) */
   only?: readonly string[],
+  /** Nobody looks at the passages while they are stored (runs.ts) */
+  byRun = false,
 ): Promise<void> {
   const also = [...new Set(alsoFor.map((id) => id.toLowerCase()))].sort();
   const used = new Set(veilIdsOf(text));
@@ -80,6 +83,7 @@ async function storeFragments(
       Boolean(existing.payload.held) !== Boolean(hold) ||
       (existing.payload.also ?? []).join() !== also.join();
     if (!changed && !target.stale) continue;
+    if (byRun && (await leavesAlone([existing?.handle], existing?.handle, target))) continue;
     await saveWithRetry(() =>
       saveCampaignContent(
         TEXT_FRAGMENT_CONTENT,
@@ -118,7 +122,7 @@ export async function saveFragments(...args: Parameters<typeof storeFragments>):
  */
 export async function alignFragments(campaignId: string, entryId: string, text: string, fragments: readonly OpenFragment[], recipients: WikiRecipients, keys: CampaignKeys, identity: Identity, hold: 'gm' | undefined, only?: readonly string[]): Promise<void> {
   const drafts = fragments.map(({ id, payload }): FragmentDraft => ({ id, audience: payload.audience, text: payload.text }));
-  await storeFragments(campaignId, entryId, text, drafts, fragments, recipients, keys, identity, hold, [], only);
+  await storeFragments(campaignId, entryId, text, drafts, fragments, recipients, keys, identity, hold, [], only, true);
 }
 
 /** Deletes every passage of a text the caller can open (the text is deleted) */
@@ -160,23 +164,21 @@ export async function reconcileFragmentAudiences(campaignId: string, keys: Campa
         ? audiencePlan('gm', recipients, fragment.record)
         : audiencePlan(fragment.payload.audience, recipients, fragment.record, fragment.payload.also ?? []);
       if (!target.stale) continue;
-      await saveWithRetry(() =>
-        saveCampaignContent(
-          TEXT_FRAGMENT_CONTENT,
-          {
-            campaignId,
-            kind: 'text_fragment',
-            visibility: target.visibility,
-            payload: fragment.payload,
-            previous: fragment.handle,
-            rekey: true,
-            ...(target.visibility === 'selected' ? { recipients: target.recipients } : {}),
-          },
-          keys,
-          identity,
-        ),
+      const done = await saveByRun(
+        TEXT_FRAGMENT_CONTENT,
+        {
+          campaignId,
+          kind: 'text_fragment',
+          visibility: target.visibility,
+          payload: fragment.payload,
+          previous: fragment.handle,
+          rekey: true,
+          ...(target.visibility === 'selected' ? { recipients: target.recipients } : {}),
+        },
+        keys,
+        identity,
       );
-      stored++;
+      if (done) stored++;
     }
   }
   return stored;

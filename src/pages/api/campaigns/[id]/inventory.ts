@@ -24,6 +24,8 @@
  *
  * Contents are end-to-end encrypted; the server checks sizes and roles only.
  */
+import { createSupabaseServiceClient } from '../../../../lib/supabase';
+import { loadOrigins, originKey, OriginsUnreadError } from '../../../../lib/closing/origins';
 import type { APIRoute } from 'astro';
 import { translate } from '../../../../i18n';
 import { json, readJsonBody } from '../../../../lib/http';
@@ -222,8 +224,18 @@ export const GET: APIRoute = async (context) => {
   const entries = await loadLedger(supabase, campaignId, userId, all ? { all: true, only } : { characterIds: found, partyIds });
   if (!entries) return errorResponse('serverError', 500, locale);
 
+  const former = entries.filter((entry) => entry.sealed.signature === '');
+  try {
+    const origins = await loadOrigins(createSupabaseServiceClient(), 'entry_id', former.map((entry) => entry.id));
+    for (const entry of former) entry.origin = origins.get(originKey(entry.id, null, null));
+  } catch (error) {
+    // Without what was confirmed these entries would silently not count
+    if (error instanceof OriginsUnreadError) return errorResponse('serverError', 500, locale);
+    throw error;
+  }
+
   const memberOwners = memberRows.map((row) => readerOf(row.character));
-  const userIds = [...new Set([...characters.map(readerOf), ...memberOwners, ...entries.map((entry) => entry.authorId)])];
+  const userIds = [...new Set([...characters.map(readerOf), ...memberOwners, ...entries.flatMap((entry) => (entry.sealed.signature ? [entry.authorId] : []))])];
   const profileParts = await Promise.all(
     idChunks(userIds).map((chunk) => supabase.from('profiles').select('id, public_key_ed25519, public_key_mldsa, public_key_x25519, public_key_mlkem').in('id', chunk)),
   );

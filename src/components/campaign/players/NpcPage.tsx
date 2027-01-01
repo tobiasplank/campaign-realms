@@ -34,6 +34,7 @@ import { loadCampaignContext } from '../../../lib/characters/campaignContext';
 import type { SectionHandle } from '../../../lib/characters/client';
 import { fetchNpcs, openNpcSection, openNpcSectionWith } from '../../../lib/npcs/client';
 import { assignNpc, NpcNotesKept, saveNpcSection, setNpcCombat, setNpcRevealed } from '../../../lib/npcs/saving';
+import { valuesWait, withCheckedValues } from '../../../lib/npcs/formerValues';
 import { withSheetText, type NpcBase } from '../../../lib/npcs/secret';
 import { parseNpcStatBlockPlay, parseNpcStatBlockSheet, type NpcStatBlockPlay, type NpcStatBlockSheet } from '../../../lib/npcs/statBlock';
 import type { NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
@@ -51,6 +52,7 @@ import NpcStory, { type StoryEdits } from './NpcStory';
 import type { HeadParts, NpcSheetProps } from './npcSheet';
 import type { BlockStore } from './useBlockUses';
 import { npcRebase } from './npcPlayState';
+import FormerNote, { type FormerRowMark } from '../former/FormerNote';
 import '../../../styles/sheet.css';
 
 // Each NPC needs one of them; the page asks for it as soon as it knows which
@@ -99,6 +101,10 @@ interface Loaded {
   statBlock: { sheet: NpcStatBlockSheet; handle: SectionHandle; state: Opened<NpcStatBlockPlay> | null; stateDamaged: boolean } | null;
   /** The creature its stat block comes from, for DM roles; `changed` while they haven't decided about its new state */
   template: { base: NpcBase; changed: { name: LocalizedText; print: string } | null } | null;
+  /** Who stands for sections a former member wrote */
+  former: FormerRowMark[];
+  /** Values of a former member that can't be right, for DM roles */
+  doubts: string[];
   library: CampaignLibrary;
   content: RulesContent;
 }
@@ -115,6 +121,16 @@ const changeOf = async (base: NpcBase, library: CampaignLibrary) =>
           return null;
         })
     : null;
+
+/** Without an answer the page only says that the values wait */
+const doubtsOf = async (campaignId: string, record: NpcRecord, list: NpcListResponse, keys: CampaignKeys, identity: Identity, dictionary: TranslationDictionary, lang: Locale): Promise<string[]> =>
+  import('../former/npcDoubts')
+    .then(({ npcDoubtTexts }) => npcDoubtTexts(campaignId, [record.id], keys, identity, dictionary, lang, list))
+    .then((texts) => (texts.get(record.id) ?? []).map(({ text }) => text))
+    .catch((err: unknown) => {
+      console.error('[npc] Naming the values of a former member failed:', err instanceof Error ? err.name : 'unknown');
+      return [];
+    });
 
 function NpcPage(props: NpcPageProps) {
   const dictionary = getTranslations(props.lang);
@@ -155,7 +171,7 @@ function Inner(props: InnerProps) {
     (async (): Promise<Loaded | null> => {
       const secrets = isDm ? await import('../../../lib/npcs/secretStore') : null;
       const [list, keys] = secrets
-        ? await ensureCampaignKeys(campaignId, identity).then(async (keys) => [await secrets.fetchSettledNpcs(campaignId, props.npcPublicId, keys, identity), keys] as const)
+        ? await ensureCampaignKeys(campaignId, identity).then(async (keys) => [await withCheckedValues(await secrets.fetchSettledNpcs(campaignId, props.npcPublicId, keys, identity), campaignId, keys, identity), keys] as const)
         : await Promise.all([fetchNpcs(campaignId), ensureCampaignKeys(campaignId, identity)]);
       const record = list.records.find((entry) => entry.publicId === props.npcPublicId);
       if (!record) return null;
@@ -198,6 +214,8 @@ function Inner(props: InnerProps) {
             }
           : null,
         template: base && blockSheet?.ok && base.assigned === blockSheet.value.assigned ? { base, changed: await changeOf(base, context.library) } : null,
+        former: [card, story, sheet, playState, blockSheet, blockState].map((part, index): FormerRowMark => ({ id: record.id, campaignId, former: part?.ok ? part.former : undefined, npcValues: index > 1, npcText: index < 2 })).concat(note?.handle ? { ...note.handle, npcText: true } : []),
+        doubts: isDm && valuesWait(record) ? await doubtsOf(campaignId, record, list, keys, identity, dictionary, props.lang) : [],
         library: context.library,
         // NPCs are DM content: every campaign option counts as unlocked, as for commoners
         content: createRulesContent(commonerContentSources(props.sources, context.library.ruleset.manifest, context.library.entries, context.revisions)),
@@ -445,6 +463,7 @@ function NpcView({
 
   return (
     <div className="space-y-6">
+      <FormerNote rows={loaded.former} isDm={isDm} doubts={loaded.doubts} />
       {isDm && unread && <Alert tone="warning">{dictionary.npcPage.valuesUnread}</Alert>}
       {playing && loaded.statBlock ? (
         <NpcBlockSheet {...shared} npcId={record.id} sheet={loaded.statBlock.sheet} handle={loaded.statBlock.handle} blockStore={isDm ? blockStore : null} onRefused={onChanged} state={loaded.statBlock.state} stateDamaged={loaded.statBlock.stateDamaged} keyVersion={record.keyVersion} store={storeBlock} rebase={rebase.statBlock} editHref={editHref} notice={changed && leaveTemplate && <NpcTemplateNotice template={labels.text(changed.name)} onLeave={leaveTemplate} onCompare={() => setDialog('template')} dictionary={dictionary} />} />

@@ -36,9 +36,6 @@ import { withConditionLabels } from './shared';
 export interface DistributionLedger {
   keys: CampaignKeys;
   entries: OpenedEntry[];
-  unreadable: number;
-  /** Ledger keys of the holders with unreadable entries */
-  unreadableHolders: string[];
   unread: UnreadEntry[];
   /** Characters whose holdings can't be told because currencies, conditions or their rules content can't be read; null: nobody's can */
   uncertain: ReadonlySet<string> | null;
@@ -98,12 +95,10 @@ export function useDistributionLedger(campaignId: string, identity: Identity, re
       const equipment = new Map([...bases].map(([id, base]) => [id, base.equipment]));
       const items = exchangeItems(sources, context);
       const labels = createRulesLabels(dictionary, lang, items.content);
-      const { entries, unreadable, unreadableHolders, unread } = opened;
+      const { entries, unread } = opened;
       return {
         keys,
         entries,
-        unreadable,
-        unreadableHolders,
         unread,
         uncertain: !keys.keys.campaign || bookUnread || !stages || stages.unreadable || context.library.unreadable.some((row) => row.reason === 'no-key') ? null : new Set([...bases].flatMap(([id, base]) => (base.incomplete ? [id] : []))),
         book,

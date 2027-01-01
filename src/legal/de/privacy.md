@@ -68,7 +68,13 @@ Damit du keines deiner letzten fünf Passwörter erneut verwendest, speichern wi
 
 Kreuzt du bei der Anmeldung des Assistenten „Dieses Gerät für 30 Tage merken“ an, speichern wir eine zufällige Kennung dieses Geräts als nicht umkehrbaren Hashwert mit dem Ablaufdatum. Wir löschen sie nach 30 Tagen oder früher, etwa wenn du dein Passwort änderst oder dich überall abmeldest. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f DSGVO).
 
-Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO. Wir speichern dein Konto, bis du seine Löschung verlangst. Während der Alpha-Phase steht noch keine Löschfunktion in der Anwendung zur Verfügung; die Löschung kannst du formlos per E-Mail beantragen. Dabei werden deine Charaktere, Chatnachrichten, Mitgliedschaften sowie die Kampagnen, deren Owner du bist, einschließlich ihrer Inhalte gelöscht. Hast du in einer Kampagne einen Co-Owner bestimmt, wird sie nicht gelöscht, sondern geht an dieses Mitglied über. Inhalte, die du in Kampagnen anderer Personen angelegt hast (etwa Wiki- oder Journaleinträge), bleiben dort erhalten, werden jedoch nicht mehr deinem Konto zugeordnet.
+Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO. Wir speichern dein Konto, bis du es löschst. Das geht jederzeit in den Einstellungen.
+
+Bestätigst du die Löschung, melden wir dich auf allen Geräten ab und merken uns den Zeitpunkt und wem du deine Kampagnen übergibst. Drei Tage lang löschen wir nichts. Meldest du dich in dieser Zeit wieder an, ist die Löschung abgebrochen, und wir löschen deine Auswahl. Nach den drei Tagen sperren wir dein Konto. Spätestens einen Tag danach löschen wir deine E-Mail-Adresse, deinen Namen, deine Charaktere, Chatnachrichten, Mitgliedschaften und deinen Schlüsseltresor. Danach können wir das Konto nicht wiederherstellen.
+
+Kampagnen, deren Owner du bist, gehen dann an das Mitglied über, das du beim Löschen auswählst. Wählst du niemanden und spielen andere mit, kann ein Mitglied die Kampagne innerhalb von 14 Tagen übernehmen. Gibt es noch einen anderen DM, haben in den ersten 7 Tagen DMs Vorrang. Danach löschen wir sie mit allen Inhalten. Kampagnen, in denen niemand sonst mitspielt oder die niemand mehr öffnen kann, löschen wir zusammen mit deinem Konto.
+
+Inhalte, die du in Kampagnen anderer Personen angelegt hast (etwa Wiki- oder Journaleinträge), bleiben dort erhalten, aber ohne deinen Namen. Damit die anderen Mitglieder prüfen können, dass diese Inhalte unverändert sind, behalten wir dafür höchstens 30 Tage lang eine zufällige Kennung und deinen öffentlichen Signaturschlüssel. Danach löschen wir beides. Die Kennung steht danach noch 30 Tage mit dem Datum der Löschung auf einer Löschliste, damit dein Konto nicht zurückkommt, wenn wir eine Sicherung einspielen müssen. In verschlüsselten Inhalten und in Dateipfaden von Bildern kann die zufällige Kennung stehen bleiben. Sie führt dann zu keinem Konto mehr. Steht dein Name in Texten, können wir ihn dort nicht entfernen, weil wir die Texte nicht lesen können. Wende dich dafür an die Spielleitung der Kampagne.
 
 ### Ende-zu-Ende-Verschlüsselung
 
@@ -140,7 +146,7 @@ Beim Aufruf von Campaign Realms werden technische Daten wie IP-Adresse, Zeitpunk
 
 ### Datensicherung
 
-Wir sichern die Datenbank und hochgeladene Dateien täglich. Verschlüsselte Inhalte bleiben auch in den Sicherungen verschlüsselt. Sicherungen werden nach 14 Tagen gelöscht; gelöschte Daten können daher bis zu 14 Tage in Sicherungen erhalten bleiben.
+Wir sichern die Datenbank und hochgeladene Dateien täglich. Verschlüsselte Inhalte bleiben auch in den Sicherungen verschlüsselt. Sicherungen werden nach 14 Tagen gelöscht; gelöschte Daten können daher bis zu 14 Tage in Sicherungen erhalten bleiben. Gelingt in dieser Zeit keine neue Sicherung, behalten wir die vorhandenen, bis wieder eine gelingt, höchstens aber 30 Tage.
 
 ### Schriften und Symbole
 

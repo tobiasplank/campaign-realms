@@ -107,7 +107,19 @@ export const quotaExceededResponse = (quota: QuotaKind, locale: Locale): Respons
 export const rateLimitedResponse = (locale: Locale): Response =>
   json({ success: false, code: 'rate_limited', error: translate(locale, 'storage.rateLimited') }, 429);
 
-/** Maps a database error to 413 / 429, or null when it is neither */
+/**
+ * What the state of the campaign forbids for a while (plan
+ * documentation/20261225_plan_account_deletion.md): no owner, or taken over
+ * a short while ago. No conflict, trying again changes nothing.
+ */
+const STATE_ERRORS: Record<string, string> = {
+  campaign_protected: 'closing.errors.protected',
+  members_protected: 'closing.errors.membersProtected',
+  campaign_ownerless: 'closing.errors.ownerless',
+  account_deleted: 'closing.errors.accountDeleted',
+};
+
+/** Maps a database error to 413 / 429, or to 403 for what the campaign's state forbids; null when it is neither */
 export function limitErrorResponse(
   error: { code?: string | null; message?: string | null; details?: string | null } | null | undefined,
   locale: Locale,
@@ -115,7 +127,8 @@ export function limitErrorResponse(
   const quota = parseQuotaError(error);
   if (quota) return quotaExceededResponse(quota, locale);
   if (isRateLimitError(error)) return rateLimitedResponse(locale);
-  return null;
+  const state = error?.details ? STATE_ERRORS[error.details] : undefined;
+  return state ? json({ success: false, code: error?.details, error: translate(locale, state) }, 403) : null;
 }
 
 export const mediaUnavailableResponse = (locale: Locale): Response =>

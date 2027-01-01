@@ -20,6 +20,7 @@ import { backfillSession } from '../../../src/lib/campaign/sessionsClient';
 import { isDayOnly } from '../../../src/lib/campaign/sessionTimer';
 import type { OpenCampaign } from '../session';
 import type { PlainObject } from '../../../src/lib/validate';
+import { originHint, originTag, requireConfirmed } from '../origin';
 import { explain, requireDm, requireModule, type ToolContext } from './context';
 import type { JournalSessionRow } from '../../../src/pages/api/campaigns/[id]/journal';
 
@@ -29,6 +30,8 @@ export interface JournalItem {
   title: string;
   text: string;
   createdAt: string;
+  /** Only party entries; own ones the member wrote */
+  handle?: OpenJournalEntry['handle'];
 }
 
 const excerpt = (value: string, max = 160): string => (value.length > max ? `${value.slice(0, max).trimEnd()}...` : value);
@@ -42,7 +45,7 @@ async function loadJournal(open: OpenCampaign): Promise<{ party: OpenJournalEntr
 
 export function journalItems(party: readonly OpenJournalEntry[], own: readonly OpenPrivateEntry[]): JournalItem[] {
   return [
-    ...party.map((entry) => ({ id: entry.id, scope: 'party' as const, title: entry.payload.title, text: entry.payload.text, createdAt: entry.record.createdAt })),
+    ...party.map((entry) => ({ id: entry.id, scope: 'party' as const, title: entry.payload.title, text: entry.payload.text, createdAt: entry.record.createdAt, handle: entry.handle })),
     ...own.map((entry) => ({ id: entry.id, scope: 'private' as const, title: entry.payload.title, text: entry.payload.text, createdAt: entry.createdAt })),
   ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
@@ -184,7 +187,7 @@ export function journalTools({ session }: ToolContext): Tool[] {
           requireModule(open, 'journal');
           const { party, own } = await loadJournal(open);
           const items = journalItems(party, own).filter((item) => words.every((word) => `${item.title} ${item.text}`.toLowerCase().includes(word)));
-          const lines = items.map((item) => `- ${item.id} [${item.scope}] "${item.title || '(untitled)'}" ${item.createdAt.slice(0, 10)}: ${excerpt(item.text.replace(/\s+/g, ' '))}`);
+          const lines = items.map((item) => `- ${item.id} [${item.scope}] "${item.title || '(untitled)'}" ${item.createdAt.slice(0, 10)}: ${excerpt(item.text.replace(/\s+/g, ' '))}${originTag(item.handle)}`);
           return { text: lines.length ? lines.join('\n') : 'No matching entries.' };
         } catch (err) {
           return fail(explain(err));
@@ -207,7 +210,7 @@ export function journalTools({ session }: ToolContext): Tool[] {
           const { party, own } = await loadJournal(open);
           const item = journalItems(party, own).find((entry) => entry.id === id);
           if (!item) return fail('No journal entry with this id that the user can read.');
-          return { text: `# ${item.title || '(untitled)'} [${item.scope}, ${item.createdAt.slice(0, 10)}]\n\n${item.text}` };
+          return { text: `# ${item.title || '(untitled)'} [${item.scope}, ${item.createdAt.slice(0, 10)}]\n\n${item.text}${originHint(item.handle)}` };
         } catch (err) {
           return fail(explain(err));
         }
@@ -283,6 +286,7 @@ export function journalTools({ session }: ToolContext): Tool[] {
           const { party, own } = await loadJournal(open);
           const shared = party.find((entry) => entry.id === id);
           if (shared) {
+            requireConfirmed(shared.handle);
             const next = appended(shared.payload.text, addition);
             if (next === null) return fail(`The entry would exceed ${JOURNAL_LIMITS.text} characters; write a new entry instead.`);
             await savePartyEntry(open.summary.id, { ...shared.payload, text: next, ai: nextAiStage(shared.payload, stage) }, shared, open.keys, open.identity);
@@ -388,6 +392,7 @@ export function journalTools({ session }: ToolContext): Tool[] {
           const [party, state] = await Promise.all([loadPartyJournal(open.summary.id, open.keys, open.identity), fetchJournalState(open.summary.id)]);
           if (!sessionId || !state.sessions.some((played) => played.id === sessionId)) return fail('sessionId is not a session of this campaign. Use session_list.');
           const stored = party.entries.find((entry) => entry.payload.type === 'session' && entry.payload.sessionId === sessionId) ?? null;
+          requireConfirmed(stored?.handle);
           const payload = reportPayload(stored?.payload ?? null, sessionId, args);
           if (!payload) return fail(stored ? `The report would exceed ${JOURNAL_LIMITS.text} characters; write a journal entry for this session instead.` : 'The report does not fit the journal format.');
           const saved = await savePartyEntry(open.summary.id, payload, stored, open.keys, open.identity);

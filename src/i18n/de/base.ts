@@ -6,6 +6,7 @@ export const texts: typeof english = {
     partFailed: "Dieser Teil der Seite konnte nicht geladen werden.",
     paperOpening: "Das Papier wird geöffnet ...",
     reload: "Seite neu laden",
+    formerMember: "Ehemaliges Mitglied",
     quoted: "„{title}“",
     andMore: "{count} weitere",
     linksHiding: "Wird noch verborgen: {names}. Bis das gespeichert ist, können Spieler es noch lesen.",

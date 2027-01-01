@@ -22,7 +22,9 @@ vi.mock('../../campaignContent/client', async (original) => ({
     if (!parseSaveContentBody(JSON.parse(JSON.stringify(body)))) throw new Error('invalid request');
     if (input.textId) named.push(input.textId);
     step([input.kind, input.visibility, ...(input.rekey ? ['rekey', ...(input.recipients ?? []).map((recipient) => recipient.userId)] : [])].join(':'));
+    return {};
   },
+  checkDeletable: async () => undefined,
   deleteCampaignContent: async (_campaign: string, id: string) => {
     if (id === server.gone) throw new ContentRequestError(404, 'gone');
     steps.push(`delete:${id}`);

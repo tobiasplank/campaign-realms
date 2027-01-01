@@ -32,7 +32,7 @@ import { fightLabelTarget, takeHandoff } from '../../lib/ui/handoff';
 import { CodeFileError } from '../../lib/ui/codeFile';
 import { showLastingToast, showToast } from '../../lib/ui/toast';
 import { reloadPage } from '../../lib/ui/unsavedText';
-import { deleteWikiImage } from '../../lib/wiki/images';
+import { deleteWikiImage, dropWikiImages, keepWikiImages } from '../../lib/wiki/images';
 import { fightParam, parseFightParam } from '../../lib/world/secret';
 import type { LootFight } from '../../lib/items/lootPrefill';
 import { usePartyData } from '../campaign/workspace/usePartyData';
@@ -214,12 +214,13 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
     setUnsaved(false);
     try {
       const stored = editing.id ? prepared?.find((item) => item.id === editing.id) : undefined;
+      const shownBefore = stored ? ownImages(stored.payload) : [];
+      await keepWikiImages(shownBefore, ownImages(payload));
       const saved = await savePreparedEncounter(props.campaignId, payload, stored ?? null, keys, identity);
       // At once, not with the reload: whoever starts it right away gets what was just saved
       setPrepared((list) => withStored(list ?? [], saved));
       // Images the encounter no longer needs leave the storage
-      const kept = new Set(ownImages(payload));
-      for (const path of stored ? ownImages(stored.payload) : []) if (!kept.has(path)) void deleteWikiImage(path);
+      void dropWikiImages(shownBefore, ownImages(payload));
       showToast(t.saved);
       setEditing(null);
       reload();

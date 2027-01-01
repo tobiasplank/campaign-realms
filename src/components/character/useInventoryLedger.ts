@@ -32,6 +32,7 @@ import {
   recordItemRequest,
   withdrawItemRequest,
   type ChangeDraft,
+  unconfirmedOf,
   type OpenedEntry,
   recordInventoryChanges,
   undoOwnEntry,
@@ -79,6 +80,8 @@ export interface InventoryLedgerView {
   changes: CountedChange[];
   /** Entries that could not be opened or verified */
   unreadable: number;
+  /** Entries of former members that don't count until a DM confirms them; `holder` names the other side of a transfer */
+  former: (OpenedEntry & { holder: string })[];
   book: CurrencyBook;
   /** Item conditions of the campaign (phase L); mode 'off' without any */
   conditions: ConditionSettings;
@@ -253,7 +256,21 @@ export function useInventoryLedger(
       const names = new Map([...(read ?? [])].map(([id, card]) => [id, card.name]));
       const faces = new Map<string, Face>([...(read ?? []), ...npcNames]);
       const book = opened?.book ?? defaultCurrencyBook();
-      const { entries, unreadable } = await openInventory(campaignId, response, reader === 'dm' ? { kind: 'dm', keys } : { kind: 'owner', identity });
+      const { entries, unread } = await openInventory(campaignId, response, reader === 'dm' ? { kind: 'dm', keys } : { kind: 'owner', identity });
+      const unproven = unconfirmedOf(unread);
+      const unreadable = unread.length - unproven.length;
+      // A DM confirms a transfer with both sides, so the sheet shows the other one too
+      const sides = reader === 'dm' && unproven.some(({ entry }) => entry.distributionId)
+        ? await import('../../lib/closing/otherSides')
+            .then(({ withOtherSides }) => withOtherSides(campaignId, unproven, keys))
+            .catch((err: unknown) => {
+              console.error('[inventory] Loading the other sides of transfers failed:', err instanceof Error ? err.name : 'unknown');
+              return unproven;
+            })
+        : unproven;
+      const holderNames = new Map([...names, ...[...npcNames].map(([id, npc]) => [id, npc.name] as const), ...parties.map((party) => [party.id, localize(party.name, locale, ['en'])] as const)]);
+      // One's own side needs no name on the sheet
+      const former = sides.map((opened) => ({ ...opened, holder: opened.entry.characterId === characterId ? '' : (holderNames.get(opened.entry.partyId ?? opened.entry.characterId ?? '') ?? '') }));
       const mine = new Set(memberships.filter((row) => row.characterId === characterId && row.status === 'active').map((row) => row.partyId));
       const ownParties = parties.filter((party) => mine.has(party.id)).map((party) => ({ id: party.id, name: localize(party.name, locale, ['en']) }));
       for (const [id, npc] of npcNames) names.set(id, npc.name);
@@ -324,7 +341,7 @@ export function useInventoryLedger(
       const replacedAt = new Map(entries.flatMap(({ entry, change }) => (change.kind === 'replace' ? [[change.id, entry.createdAt] as const] : [])));
       if (reader === 'dm') {
         // DM roles change the holdings with their own entries; trades and gifts stay with the owner
-        return { textItems: response.textItems ?? 'dm', mayAsk: false, requestEntries: [], spent: [], changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests: [], parties: [], partners: [], faces, settled: new Set<string>(), trades: [], reserved: [], ordered, negotiations: [], waitingCount: 0, gifts: [], replacedAt };
+        return { textItems: response.textItems ?? 'dm', mayAsk: false, requestEntries: [], spent: [], changes: countingChanges(entries, characterId, book, conditions), unreadable, former, book, conditions, repairRequests: [], parties: [], partners: [], faces, settled: new Set<string>(), trades: [], reserved: [], ordered, negotiations: [], waitingCount: 0, gifts: [], replacedAt };
       }
       const settled = new Set(entries.flatMap(({ entry, change }) => (entry.status === 'applied' && entry.distributionId && change.offers ? [entry.distributionId] : [])));
       const gifts: GiftBooking[] = entries.flatMap(({ entry, change }) =>
@@ -337,8 +354,8 @@ export function useInventoryLedger(
         mayAsk: response.itemRequests === true,
         requestEntries: entries.filter(({ change }) => change.kind === 'ask' || change.kind === 'answer'),
         // An entry that can't be opened may be the one that passed a picture on
-        spent: unreadable > 0 ? [] : spentPictures(entries, countingChanges(entries, characterId, book, conditions), characterId, identity.userId, Date.now()),
-        changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests, parties: ownParties, partners, faces, settled, trades, reserved, ordered, negotiations, waitingCount, gifts, replacedAt };
+        spent: unread.length > 0 ? [] : spentPictures(entries, countingChanges(entries, characterId, book, conditions), characterId, identity.userId, Date.now()),
+        changes: countingChanges(entries, characterId, book, conditions), unreadable, former, book, conditions, repairRequests, parties: ownParties, partners, faces, settled, trades, reserved, ordered, negotiations, waitingCount, gifts, replacedAt };
     })()
       .then((next) => active && setState(next))
       .catch((err) => console.warn('[inventory] Loading the ledger failed:', err));

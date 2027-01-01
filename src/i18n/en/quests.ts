@@ -293,6 +293,7 @@ export const texts = {
     complete: "Complete",
     completeDistribute: "Complete and distribute reward",
     rewardReason: "Quest reward: {title}",
+    rewardUnconfirmed: "Confirm this quest first. Then you can hand out the reward.",
     saved: "Quest saved.",
     saveFailed: "The quest could not be saved.",
     deleted: "Quest deleted.",

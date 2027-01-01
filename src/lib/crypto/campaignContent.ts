@@ -13,14 +13,15 @@
  * - The envelope is the same as for character sections:
  *   `{ v: 1, iv, ct, sig, keyVersion, revision }`.
  */
+import { isSignedBy, type Signer } from './formerMembers';
 import { decryptAesGcm, encryptAesGcm, generateRawAesKey } from './aes';
-import { base64ToBytes, bytesToBase64, bytesToUtf8, utf8ToBytes } from './encoding';
+import { base64ToBytes, bytesToBase64, bytesToUtf8, joinFields, utf8ToBytes } from './encoding';
 import { padPlaintext, unpadPlaintext } from './padding';
-import { signHybrid, verifyHybrid } from './signing';
+import { signHybrid } from './signing';
 import { freeTurn } from './turns';
-import { joinFields, parseSectionEnvelope, type SectionEnvelope } from './characterSections';
+import { parseSectionEnvelope, type SectionEnvelope } from './characterSections';
 import { KeyWrapError, openKeyHybrid, openKeySymmetric, sealKeyHybrid, sealKeySymmetric } from './keyWrap';
-import type { HybridPrivateKeys, HybridPublicKeys, SigningPrivateKeys, SigningPublicKeys } from './types';
+import type { HybridPrivateKeys, HybridPublicKeys, SigningPrivateKeys } from './types';
 import {
   CAMPAIGN_CONTENT_KINDS,
   CAMPAIGN_CONTENT_VISIBILITIES,
@@ -31,7 +32,7 @@ import {
 export type ContentEnvelope = SectionEnvelope;
 
 /** Strict envelope check without any key (API routes check bodies with it) */
-export const parseContentEnvelope = parseSectionEnvelope;
+export const parseContentEnvelope: typeof parseSectionEnvelope = parseSectionEnvelope;
 
 export interface ContentContext {
   campaignId: string;
@@ -83,6 +84,9 @@ export function contentAad(ctx: ContentContext): Uint8Array {
   );
 }
 
+/** What the author signs: the context and the sealed bytes */
+export const contentMessage = (ctx: ContentContext, sealed: Pick<ContentEnvelope, 'iv' | 'ct'>): Uint8Array => joinFields([contentAad(ctx), base64ToBytes(sealed.iv), base64ToBytes(sealed.ct)]);
+
 export async function sealContent(
   key: Uint8Array | CryptoKey,
   ctx: ContentContext,
@@ -92,7 +96,7 @@ export async function sealContent(
   const aad = contentAad(ctx);
   const padded = padPlaintext(utf8ToBytes(JSON.stringify(value)));
   const { iv, ciphertext } = await encryptAesGcm(key, padded, aad);
-  const signature = signHybrid('campaign-content', joinFields([aad, base64ToBytes(iv), base64ToBytes(ciphertext)]), authorKeys);
+  const signature = signHybrid('campaign-content', contentMessage(ctx, { iv, ct: ciphertext }), authorKeys);
   return { v: 1, iv, ct: ciphertext, sig: bytesToBase64(signature), keyVersion: ctx.keyVersion, revision: ctx.revision };
 }
 
@@ -106,13 +110,12 @@ export async function openContent(
   key: Uint8Array | CryptoKey,
   ctx: ContentContext,
   envelope: ContentEnvelope,
-  authorKeys: SigningPublicKeys,
+  authorKeys: Signer,
 ): Promise<unknown> {
   if (envelope.keyVersion !== ctx.keyVersion || envelope.revision !== ctx.revision) throw new ContentError('context-mismatch');
   const aad = contentAad(ctx);
-  const message = joinFields([aad, base64ToBytes(envelope.iv), base64ToBytes(envelope.ct)]);
   await freeTurn();
-  if (!verifyHybrid('campaign-content', message, base64ToBytes(envelope.sig), authorKeys)) throw new ContentError('signature-invalid');
+  if (!(await isSignedBy({ domain: 'campaign-content', message: contentMessage(ctx, envelope), signature: envelope.sig }, authorKeys))) throw new ContentError('signature-invalid');
   let padded: Uint8Array;
   try {
     padded = await decryptAesGcm(key, { iv: envelope.iv, ciphertext: envelope.ct }, aad);

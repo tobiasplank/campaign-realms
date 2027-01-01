@@ -302,6 +302,33 @@
   gap: 0;
 }
 
+/* --- Deleting the account: a campaign, who takes it over and what follows from that --- */
+.realm-closing__campaign {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.realm-closing__heir,
+.realm-closing__outcome {
+  grid-column: 1 / -1;
+}
+
+.realm-closing__outcome:empty {
+  display: none;
+}
+
+@media (min-width: 40rem) {
+  .realm-closing__campaign {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 14rem);
+  }
+
+  .realm-closing__heir {
+    grid-column: 3;
+  }
+}
+
 /* Phones by day: the desk stays a picture, as at night, and gets quiet where the lists begin */
 @media (max-width: 799.98px) {
   :root[data-mode="light"] .realm-page:has(.realm-settings) > [data-head-picture] img {

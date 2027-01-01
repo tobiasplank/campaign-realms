@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
 import { generateSigningKeypair, serializeSigningPrivateKeys } from '../../crypto/signing';
-import { ContentRequestError, saveCampaignContent } from '../client';
+import { ContentRequestError, refuseUnconfirmed, saveCampaignContent, UnconfirmedError } from '../client';
 import { LIBRARY_CONTENT } from '../kinds';
 
 const CAMPAIGN = '0193a1b2-0000-7000-8000-0000000000c1';
@@ -44,4 +44,23 @@ it('tries only once, and not at all when the keys are the same', async () => {
   await expect(saveCampaignContent(LIBRARY_CONTENT, input, keysOf(1), identity)).rejects.toBeInstanceOf(ContentRequestError);
   await expect(saveCampaignContent(LIBRARY_CONTENT, input, keysOf(2), identity)).rejects.toMatchObject({ status: 409, message: 'replaced' });
   expect(sent).toEqual([1, 2, 2]);
+});
+
+it('gives a row taken from the players a new key when it comes back', async () => {
+  serve(1);
+  const first = await saveCampaignContent(LIBRARY_CONTENT, input, keysOf(1), identity);
+  expect((await saveCampaignContent(LIBRARY_CONTENT, { ...input, previous: { ...first, withheld: true } }, keysOf(1), identity)).keyVersion).toBe(2);
+});
+
+it('never lets the assistant sign what no DM has confirmed', async () => {
+  const sent = serve(1);
+  const first = await saveCampaignContent(LIBRARY_CONTENT, input, keysOf(1), identity);
+  const previous = { ...first, former: { state: 'unconfirmed' as const, by: '' } };
+  refuseUnconfirmed();
+  try {
+    await expect(saveCampaignContent(LIBRARY_CONTENT, { ...input, previous }, keysOf(1), identity)).rejects.toBeInstanceOf(UnconfirmedError);
+  } finally {
+    refuseUnconfirmed(false);
+  }
+  expect(sent).toHaveLength(1);
 });

@@ -14,8 +14,11 @@ import { formatMessage } from '../../../lib/ui/format';
 import type { PartyData } from '../workspace/usePartyData';
 import LogRow from './LogRow';
 import { holderNames, type DistributionLedger, type LogGroup } from './useDistributionLedger';
+import FormerEntries from '../former/FormerEntries';
+import { entryHolder, unconfirmedOf } from '../../../lib/campaign/inventoryStore';
 
 interface DistributionHistoryProps {
+  campaignId: string;
   ledger: DistributionLedger;
   groups: readonly LogGroup[];
   members: CampaignPlayer[];
@@ -26,12 +29,17 @@ interface DistributionHistoryProps {
 
 const PAGE = 15;
 
-export default function DistributionHistory({ ledger, groups, members, parties, dictionary, lang }: DistributionHistoryProps) {
+export default function DistributionHistory({ campaignId, ledger, groups, members, parties, dictionary, lang }: DistributionHistoryProps) {
   const t = dictionary.distributionHistory;
   const [shown, setShown] = useState(PAGE);
+  const nameOf = holderNames(ledger, parties, dictionary);
+  const former = unconfirmedOf(ledger.unread);
+  const closed = ledger.unread.filter((item) => item.state !== 'unconfirmed');
+  const closedNames = [...new Set(closed.map((item) => nameOf(entryHolder(item.entry))))];
   return (
     <div className="space-y-4">
-      {ledger.unreadable > 0 && <Alert tone="info">{formatMessage(t.unreadable, { count: ledger.unreadable, holders: ledger.unreadableHolders.map(holderNames(ledger, parties, dictionary)).join(', ') })}</Alert>}
+      <FormerEntries campaignId={campaignId} entries={former} holderOf={(opened) => nameOf(entryHolder(opened.entry))} labelOf={ledger.labelOf} book={ledger.book} isDm dictionary={dictionary} lang={lang} />
+      {closed.length > 0 && <Alert tone="info">{formatMessage(t.unreadable, { count: closed.length, holders: closedNames.join(', ') })}</Alert>}
       {groups.length === 0 ? (
         <p className="text-sm text-fg-secondary">{t.empty}</p>
       ) : (

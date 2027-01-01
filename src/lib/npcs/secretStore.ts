@@ -13,6 +13,7 @@ import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, openC
 import { saveWithRetry } from '../campaignContent/library';
 import { deletePortrait } from '../characters/client';
 import { unreadableRow } from '../campaignContent/unreadable';
+import { mayUse } from '../crypto/formerMembers';
 import type { Identity } from '../crypto/identity';
 import type { PortraitRef } from '../rules/srd521/portrait';
 import { keyedRowId } from '../crypto/rowId';
@@ -56,9 +57,9 @@ async function openSecret(campaignId: string, npcId: string, keys: CampaignKeys,
 /** The creature the NPC's values were copied from; it counts only beside a sheet with the same `assigned` */
 export const loadNpcBase = async (campaignId: string, npcId: string, keys: CampaignKeys, identity: Identity): Promise<NpcBase | null> => (await openSecret(campaignId, npcId, keys, identity)).base ?? null;
 
-export async function loadNpcSecret(campaignId: string, npcId: string, keys: CampaignKeys, identity: Identity): Promise<{ text: string; base: NpcBase | null }> {
-  const { text, base } = await openSecret(campaignId, npcId, keys, identity);
-  return { text, base: base ?? null };
+export async function loadNpcSecret(campaignId: string, npcId: string, keys: CampaignKeys, identity: Identity): Promise<{ text: string; base: NpcBase | null; handle: ContentHandle | null }> {
+  const { text, base, row } = await openSecret(campaignId, npcId, keys, identity);
+  return { text, base: base ?? null, handle: row?.handle ?? null };
 }
 
 /** Applies a change to the newest note; what the values were copied from stays */
@@ -156,9 +157,15 @@ async function settle(record: NpcRecord, list: NpcListResponse, keys: CampaignKe
   // Notes of the player from before: whoever leads the NPC gets sheet and play state, and what they note from now on stays there
   const [sheet, state] = await Promise.all([openNpcSection(record, 'sheet', list, keys, identity), openNpcSection(record, 'state', list, keys, identity)]);
   for (const part of [sheet, state]) if (!part.ok && part.reason === 'locked') throw new Error('npc-notes-locked');
+  // Storing signs the whole: what nobody has confirmed stays, and the member gets nothing, until a DM did
+  for (const part of [story, sheet, state]) if (part.ok && !mayUse(part)) throw new Error('npc-story-unconfirmed');
   const played = state.ok ? playNotes(state.value, sheet.ok ? sheet.value : null).filter((text) => text.trim()) : [];
   const texts = [secrets, sheet.ok ? sheet.value.notes : '', ...played].filter((text) => text.trim());
-  if (texts.length > 0) await changeNpcSecret(campaignId, id, (text) => texts.reduce(withSheetText, text), keys, identity);
+  if (texts.length > 0) {
+    const { row } = await openSecret(campaignId, id, keys, identity);
+    if (row && !mayUse(row.handle)) throw new Error('npc-note-unconfirmed');
+    await changeNpcSecret(campaignId, id, (text) => texts.reduce(withSheetText, text), keys, identity);
+  }
   if (sheet.ok && sheet.value.notes) await saveNpcSection(campaignId, id, 'sheet', { ...sheet.value, notes: '' }, sheet.handle, keys, identity);
   if (state.ok && played.length > 0) await saveNpcSection(campaignId, id, 'state', withoutPlayNotes(state.value), state.handle, keys, identity);
   if (!story.ok) return confirmNpcStory(campaignId, id, 0);

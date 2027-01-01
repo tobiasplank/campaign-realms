@@ -13,12 +13,14 @@ import type { CampaignKeys } from '../campaign/keys';
 import { ContentRequestError, deleteCampaignContent, fetchContentOutline, openCampaignContent, requestContentOutline, requestContentRow, sealCampaignContent, sealedStored, type ContentOutline } from '../campaignContent/client';
 import { saveWithRetry } from '../campaignContent/library';
 import { loadPortrait, loadPortraitUrl } from '../characters/portrait';
+import { mayUse } from '../crypto/formerMembers';
 import type { Identity } from '../crypto/identity';
 import { base64ToBytes, bytesToBase64 } from '../crypto/encoding';
+import { documentRows } from '../documents';
 import { isUnheld, judgeShelf, loadPaperStore, type PaperStore, type ShelfState } from '../documents/shopPapers';
 import { compressImageToWebP } from '../images/compressor';
 import { audiencePlan } from '../wiki/store';
-import { loadShops, updateShop, type OpenShop } from './index';
+import { loadShops, shopUsable, updateShop, type OpenShop } from './index';
 import { renewPaper } from './paperSale';
 import type { ShopPaperCopyBody } from './rowsWire';
 import { shelfPapers, type ShelfPaper } from './shop';
@@ -162,6 +164,11 @@ export async function reconcileShelfCopies(campaignId: string, keys: CampaignKey
   for (const { shop, paper } of missing) {
     const found = judgeShelf(paper, store);
     try {
+      // A copy or a new look would sign what a former member wrote and no DM has confirmed
+      if ((found.state === 'ready' && !documentRows(found.document).every((row) => !row || mayUse(row))) || (found.state === 'changed' && !shopUsable(shop))) {
+        tried.set(paper.id, now);
+        continue;
+      }
       if (found.state === 'ready') {
         if (await storeCopy(campaignId, shop, paper, found.document, store, keys, identity)) stored++;
       } else if (found.state === 'changed') {

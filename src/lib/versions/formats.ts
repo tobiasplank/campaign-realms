@@ -242,6 +242,7 @@ interface OptionalFields {
   key_vault: Exclude<OptionalKeys<AesEncryptedPayload>, 'tag'>;
   vault_keys: OptionalKeys<HybridPrivateKeys>;
   used_vault_passwords: OptionalKeys<UsedPasswords>;
+  former_confirmation: never;
   release_note: OptionalKeys<NoteContent>;
 }
 
@@ -402,6 +403,8 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   key_vault: { part: 'encryption', file: 'src/lib/crypto/vaultWire.ts', writes: null, reads: [], changed: { version: '0.0.1-alpha' }, optional: {} },
   vault_keys: { part: 'encryption', file: 'src/lib/crypto/vaultWire.ts', writes: null, reads: [], changed: { version: '0.1.0-alpha' }, optional: { ed25519PrivateKey: true, mldsaSecretKey: true } },
   used_vault_passwords: { part: 'encryption', file: 'src/lib/crypto/usedPasswords.ts', writes: 1, reads: [1], changed: { entry: '20261230-password-rules' }, optional: {} },
+  // A signature of a DM and what it names; it has to stay right as long as the row it stands for
+  former_confirmation: { part: 'encryption', file: 'src/lib/crypto/formerMembers.ts', writes: null, reads: [], changed: { entry: '20270105-delete-account' }, optional: {} },
   release_note: { part: 'accounts', file: 'src/lib/releases/notes.ts', writes: null, reads: [], changed: { entry: '20261223-large-release-notes' }, optional: { details: true, art: true, image: true, alt: true } },
 };
 

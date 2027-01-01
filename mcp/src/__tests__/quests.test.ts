@@ -12,8 +12,10 @@ const quest = (over: object = {}, visibility = 'party'): OpenQuest =>
   ({
     id: 'q1',
     visibility,
+    handle: {},
+    fragments: [],
     payload: { title: 'The mill', summary: '', text: 'Find the miller.', status: 'active', share: 'party', origin: { worldId: null, text: '' }, involved: [{ ref: `party:${PARTY}`, name: 'Lanterns', role: 'support' }, { ref: `world:${MILL}`, name: 'Mill', role: 'support' }], objectives: [], reward: { xp: 0, text: '' }, ...over },
-    secret: { payload: { v: 1, questId: 'q1', notes: 'The miller hides.', objectives: [{ id: 'o1', text: 'Find the key', state: 'done' }] } },
+    secret: { handle: {}, payload: { v: 1, questId: 'q1', notes: 'The miller hides.', objectives: [{ id: 'o1', text: 'Find the key', state: 'done' }] } },
   }) as unknown as OpenQuest;
 
 describe('quest_update', () => {

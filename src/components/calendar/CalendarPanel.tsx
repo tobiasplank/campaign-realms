@@ -26,6 +26,7 @@ import { scrollBehavior } from '../../lib/ui/motion';
 import { showToast, showUndoToast } from '../../lib/ui/toast';
 import { saveCalendar, type OpenCalendar } from '../../lib/calendar/store';
 import { addDays, addMonths, addWeek, defaultCalendar, formatGameDate, formatGameDay, isValidDate, monthGrid, shortWeekdays, type CalendarPayload, type GameDate } from '../../lib/calendar';
+import FormerNote from '../campaign/former/FormerNote';
 import '../../styles/campaign.css';
 import '../../styles/world.css';
 
@@ -161,6 +162,7 @@ export default function CalendarPanel(props: CalendarPanelProps) {
         {/* The day stays with its month */}
         {formatGameDate(payload, current, t.formats).replace(/(\d) |(\d\.) /, '$1$2\u00a0')}
       </p>
+      <FormerNote rows={[calendar.handle]} isDm={props.isDm} />
       {props.isDm && (
         <ul className="realm-calendar__steps realm-surface realm-list-rule realm-picture-rows" aria-busy={busy}>
           {steps.map((step) => (

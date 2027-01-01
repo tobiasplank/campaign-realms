@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "account",
+  "title": {
+    "en": "Delete your account yourself",
+    "de": "Konto selbst löschen"
+  },
+  "points": [
+    {
+      "en": "You can now delete your account yourself in the settings under “Profile”.",
+      "de": "Du kannst dein Konto jetzt in den Einstellungen unter „Profil“ selbst löschen."
+    },
+    {
+      "en": "You have three days to think it over. If you sign in again, everything stays.",
+      "de": "Du hast drei Tage Bedenkzeit. Meldest du dich wieder an, bleibt alles."
+    },
+    {
+      "en": "For each of your campaigns you choose who takes it over.",
+      "de": "Für jede deiner Kampagnen wählst du, wer sie übernimmt."
+    }
+  ],
+  "details": {
+    "en": "After the three days your name, your characters, your chat messages and your vault are gone for good.\n\nIf nobody takes a campaign over, it is deleted for everyone 14 days after your account. Secret notes that no other DM can open may then be lost. A campaign that only you are in is deleted together with your account.\n\nWhat you wrote in other people's campaigns stays there without your name.",
+    "de": "Nach den drei Tagen sind dein Name, deine Charaktere, deine Chatnachrichten und dein Tresor endgültig weg.\n\nÜbernimmt niemand eine Kampagne, wird sie 14 Tage nach deinem Konto für alle gelöscht. Geheime Notizen, die kein anderer DM öffnen kann, können dann verloren gehen. Eine Kampagne, in der nur du bist, wird mit deinem Konto gelöscht.\n\nWas du in Kampagnen anderer geschrieben hast, bleibt dort ohne deinen Namen."
+  },
+  "image": {
+    "en": "/releases/20270105-delete-account/delete-en.webp",
+    "de": "/releases/20270105-delete-account/delete-de.webp"
+  },
+  "alt": {
+    "en": "The window “Delete account”: two campaigns, each with the choice of who takes it over, and one that is deleted with the account",
+    "de": "Das Fenster „Konto löschen“: zwei Kampagnen, jeweils mit der Wahl, wer sie übernimmt, und eine, die mit dem Konto gelöscht wird"
+  }
+}

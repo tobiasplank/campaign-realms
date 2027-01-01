@@ -54,7 +54,8 @@ interface NpcBookingInput {
 export function useNpcBooking({ campaignId, identity, keys, loaded, sources }: NpcBookingInput): void {
   const book = useRef<((work: NpcWork) => void) | null>(null);
   useEffect(() => {
-    if (!keys || !loaded || !mayChangeNpcs(loaded)) return;
+    // Once there, it also hears of the end: something may have waited for a DM's confirmation
+    if (!keys || !loaded || (!book.current && !mayChangeNpcs(loaded))) return;
     // Without that code the NPCs keep their old hit points, so a failure is told
     book.current ??= lateBooker(
       () => import('../../lib/encounters/npcBooking'),

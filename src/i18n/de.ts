@@ -17,6 +17,7 @@ import { texts as openChoices } from './de/openChoices';
 import { texts as takeover } from './de/takeover';
 import { texts as assistant } from './de/assistant';
 import { texts as crowns } from './de/crowns';
+import { texts as closing } from './de/closing';
 import { texts as dashboards } from './de/dashboards';
 import { texts as campaignWizard } from './de/campaignWizard';
 import { texts as characters } from './de/characters';
@@ -97,6 +98,7 @@ export const de: TranslationDictionary = {
   ...takeover,
   ...assistant,
   ...crowns,
+  ...closing,
   ...dashboards,
   ...campaignWizard,
   ...characters,

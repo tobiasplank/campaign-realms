@@ -54,7 +54,8 @@ import { describedStock } from '../../lib/shops/describedStock';
 import { plunderShop } from '../../lib/shops/order';
 import type { ShelfReading } from '../../lib/shops/shelfCopies';
 import { shelfPapers, type BaseStockLine, type StockLine } from '../../lib/shops/shop';
-import { deleteShop, fetchShopRecipients, loadShops, restockFromBase, saveShop, updateShop, type OpenShop, type ShopRecipients } from '../../lib/shops';
+import { deleteShop, fetchShopRecipients, loadShops, restockFromBase, saveShop, shopRows, updateShop, type OpenShop, type ShopRecipients } from '../../lib/shops';
+import FormerNote from '../campaign/former/FormerNote';
 import '../../styles/shops.css';
 
 // Loaded when they are shown (fix plan S8); the view of the reader's role comes while the shops load
@@ -484,6 +485,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
     return (
       <>
         {!current && <HeaderPart place="line">{count}</HeaderPart>}
+        {current && <FormerNote rows={shopRows(current)} isDm={isDm} className="mb-4" />}
         {isDm ? (
           <ShopDesk
             {...view}

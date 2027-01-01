@@ -13,7 +13,7 @@ import { nextAiStage, type AiStage } from '../../../src/lib/campaignContent/aiMa
 import { isObject, type PlainObject } from '../../../src/lib/validate';
 import type { OpenCampaign } from '../session';
 import { baseStockKey, emptyShop, parseShop, SHOP_LIMITS, SHOP_TYPES, withTypeServices, type BaseStockLine, type ShopCategory, type ShopPayload, type ShopSecretPayload, type ShopType, type StockLine } from '../../../src/lib/shops/shop';
-import { fetchShopRecipients, loadShops, restockFromBase, saveShop, updateShop } from '../../../src/lib/shops';
+import { fetchShopRecipients, loadShops, restockFromBase, saveShop, shopRows, updateShop } from '../../../src/lib/shops';
 import { itemInfoOf } from '../../../src/lib/shops/order';
 import { loadWorldNodes, matchesKind, type WorldNode } from '../../../src/lib/world';
 import { loadCampaignLibrary, type CampaignLibrary } from '../../../src/lib/campaignContent/library';
@@ -24,6 +24,7 @@ import { fetchSrdNames } from '../../../src/lib/srd/client';
 import { uuidV7 } from '../../../src/lib/crypto/campaignContent';
 import { sameName } from './worldPlan';
 import { explain, requireDm, requireModule, type ToolContext } from './context';
+import { requireConfirmed } from '../origin';
 
 const fail = (message: string): ToolResult => ({ text: message, isError: true });
 
@@ -341,6 +342,7 @@ export function shopTools({ session }: ToolContext): Tool[] {
           const open = await openShops(session, publicId);
           const shop = (await loadShops(open.summary.id, open.keys, open.identity)).find((entry) => entry.id === shopId);
           if (!shop) return fail('No shop with this id. Use shop_list.');
+          requireConfirmed(...shopRows(shop));
           const items = await stockItems(open);
           const { lines, base } = goodsLines(items, goods, uuidV7);
           await updateShop(
@@ -370,6 +372,7 @@ export function shopTools({ session }: ToolContext): Tool[] {
           const open = await openShops(session, publicId);
           const shop = (await loadShops(open.summary.id, open.keys, open.identity)).find((entry) => entry.id === shopId);
           if (!shop) return fail('No shop with this id. Use shop_list.');
+          requireConfirmed(...shopRows(shop));
           if (!shop.secret?.payload.baseStock?.length) return fail('This shop has no default stock. Set it with shop_stock_add ("base") or in the app.');
           const changed = await restockFromBase(open.summary.id, shop.id, open.keys, open.identity);
           return { text: changed ? `Restocked ${changed} goods of shop "${shop.payload.name}".` : `Shop "${shop.payload.name}" was already fully stocked.` };

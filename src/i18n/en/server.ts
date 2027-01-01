@@ -343,7 +343,7 @@ export const texts = {
       haveAccount: "I already have an account",
     },
     errors: {
-      invalidCredentials: "The address or the password is not correct. Check both or reset your password.",
+      invalidCredentials: "The address or the password is not correct. Check both or reset your password. If your account is suspended or being deleted, you can't sign in either.",
       userAlreadyExists: "An account with these credentials already exists.",
       usernameAlreadyTaken: "This name is already taken. Choose another one.",
       usernameInvalid: "Usernames have 3 to 24 characters: letters, numbers, hyphens and underscores.",
@@ -364,7 +364,7 @@ export const texts = {
       rateLimited: "Too many attempts in a short time. Please wait a few minutes.",
       oauthFailed: "Signing in with this provider did not work. Please try again or use your password.",
       oauthCancelled: "The sign-in was cancelled at the provider. Nothing has happened.",
-      userBanned: "This account is suspended. An admin decided this.",
+      userBanned: "This account is suspended or being deleted.",
       authDisabled: "Signing in is temporarily disabled.",
       passwordAuthDisabled: "Signing in with a password is currently disabled.",
       registrationClosed: "Registration of new accounts is currently closed.",
@@ -818,6 +818,7 @@ export const texts = {
     linkHint: "If the button does not work, open this link:",
     securityFooter: "You get this email because it is about the security of your Campaign Realms account.",
     resetButton: "Reset the login password",
+    signInButton: "Sign in",
     contactButton: "Contact us",
     unknownDevice: "an unknown browser",
     newDevice: {
@@ -869,6 +870,16 @@ export const texts = {
       heading: "Your vault has been secured again",
       text: "The vault password of your account was changed on {time}, or your vault was secured with it again. Older vaults are secured again once when you unlock them. Your login password is not affected.",
       more: "If you neither changed nor unlocked your vault at that time, reset your login password right away. We can't restore the vault password; your 12-word recovery seed still opens the vault.",
+    },
+    accountClosing: {
+      heading: "Your account will be deleted in three days",
+      text: "On {time} you confirmed the deletion of your account. You are signed out everywhere, and the account will be deleted on {until}.",
+      more: "Changed your mind? Then sign in again before that. This cancels the deletion, and everything stays as it is. After that not even we can bring it back. If this was not you, sign in and change your password.",
+    },
+    accountKept: {
+      heading: "Your account stays",
+      text: "You signed in again, so the deletion of your account is cancelled. Nothing was deleted.",
+      more: "If you do want to delete your account, confirm it anew in the settings. If you did not sign in yourself, reset your login password right away.",
     },
     recoverySeed: {
       heading: "Your recovery seed has been renewed",

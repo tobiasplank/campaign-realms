@@ -37,11 +37,12 @@ import { AREA_PICTURES } from '../../lib/campaign/modules';
 import { formatMessage } from '../../lib/ui/format';
 import { wikiCode } from '../../lib/wiki/graph';
 import PortraitImage from '../character/PortraitImage';
-import { matchesKind, type WorldGraph, type WorldNode, type WorldTreeNode } from '../../lib/world';
+import { matchesKind, nodeRows, type WorldGraph, type WorldNode, type WorldTreeNode } from '../../lib/world';
 import { shownMemberships, shownPlaces } from '../../lib/world/shown';
 import { entryIn, rankLevels, wayTo, type WorldView } from '../../lib/world/views';
 import '../../styles/world.css';
 import styles from '../../styles/world.late.css?url';
+import FormerNote from '../campaign/former/FormerNote';
 
 export { styles };
 
@@ -264,6 +265,7 @@ export default function WorldEntry(props: {
         </div>
       )}
       {confirmation.bar(node.id)}
+      <FormerNote rows={[...nodeRows(node), props.links?.secrets.get(node.id)?.handle]} isDm={props.isDm} />
       {props.hints}
       {isPerson && (memberships.length > 0 || itsPlaces.length > 0 || article?.rank) && (
         <dl className="realm-facts max-w-2xl">

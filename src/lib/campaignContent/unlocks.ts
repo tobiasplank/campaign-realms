@@ -17,6 +17,7 @@
 import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
 import { saveCampaignContent, type ContentRecipient } from './client';
+import { leavesAlone } from './runs';
 import { LIBRARY_CONTENT } from './kinds';
 import { keyTrust } from '../crypto/keyTrust';
 import { loadCampaignLibrary, saveWithRetry, type CampaignLibrary } from './library';
@@ -51,6 +52,9 @@ export function fetchUnlockRecipients(campaignId: string): Promise<UnlockRecipie
 
 const sameSet = (a: readonly string[], b: ReadonlySet<string>) => a.length === b.size && a.every((value) => b.has(value));
 
+/** Shown to players, or taken from them by a run, only because of an unlock */
+const leftOver = (entry: CampaignLibrary['entries'][number]): boolean => entry.visibility === 'selected' || entry.handle.withheld === true;
+
 /** Unlocked entries whose visibility or recipients don't match their rule (pure) */
 export function planUnlockChanges(entries: CampaignLibrary['entries'], manifest: RulesetManifest, recipients: UnlockRecipientsResponse): UnlockChange[] {
   const changes: UnlockChange[] = [];
@@ -65,7 +69,7 @@ export function planUnlockChanges(entries: CampaignLibrary['entries'], manifest:
     if (stale) changes.push({ id, visibility, recipients: [...required].sort() });
   }
   for (const entry of entries) {
-    if (entry.visibility !== 'selected' || manifest.characterOptions[entry.id]) continue;
+    if (!leftOver(entry) || manifest.characterOptions[entry.id]) continue;
     changes.push({ id: entry.id, visibility: 'gm', recipients: [] });
   }
   return changes;
@@ -90,6 +94,8 @@ export async function applyUnlockChanges(
       const found = keysByUser.get(userId);
       return found ? [{ userId, publicKeys: found }] : [];
     });
+    // The manifest says who receives it: one nobody stands for takes entries away, but hands none out
+    if (await leavesAlone([entry.handle, library.ruleset.handle], entry.handle, { visibility: change.visibility, ...(change.visibility === 'selected' ? { recipients } : {}) })) continue;
     await saveWithRetry(() =>
       saveCampaignContent(
         LIBRARY_CONTENT,
@@ -113,8 +119,8 @@ export async function applyUnlockChanges(
 
 /** Loads library and recipients and brings every unlocked entry in line (DM roles) */
 export async function reconcileUnlocks(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<number> {
-  const library = await loadCampaignLibrary(campaignId, keys, identity);
-  const leftovers = library.entries.some((entry) => entry.visibility === 'selected' && !library.ruleset.manifest.characterOptions[entry.id]);
+  const library = await loadCampaignLibrary(campaignId, keys, identity, { toRead: true });
+  const leftovers = library.entries.some((entry) => leftOver(entry) && !library.ruleset.manifest.characterOptions[entry.id]);
   if (Object.keys(library.ruleset.manifest.characterOptions).length === 0 && !leftovers) return 0;
   const recipients = await fetchUnlockRecipients(campaignId);
   const changes = planUnlockChanges(library.entries, library.ruleset.manifest, recipients);

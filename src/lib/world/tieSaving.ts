@@ -21,7 +21,7 @@ export interface StoreTiesInput {
 
 /** Whether nothing has to be written */
 const settled = (list: readonly TiesRow[], wanted: WorldTies, without: WorldTies): boolean =>
-  list.length === 0 ? sameTies(wanted, NO_TIES) || sameTies(wanted, without) : list.every((row, index) => !row.rekey && sameTies(row.ties, index === 0 ? wanted : NO_TIES));
+  list.length === 0 ? sameTies(wanted, NO_TIES) || sameTies(wanted, without) : list.every((row, index) => !row.rekey && !row.handle.withheld && sameTies(row.ties, index === 0 ? wanted : NO_TIES));
 
 export const tiesSettled = ({ split, rows = NO_ROWS, without = NO_TIES, hidden = false }: Pick<StoreTiesInput, 'split' | 'rows' | 'without' | 'hidden'>): boolean =>
   (hidden ? rows.party.length === 0 : settled(rows.party, split.open, without)) && settled(rows.gm, split.hidden, NO_TIES);

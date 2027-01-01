@@ -70,7 +70,7 @@ import {
   type OpenedEntry,
 } from '../../../lib/campaign/inventoryStore';
 import type { InventoryResponse } from '../../../lib/campaign/inventoryWire';
-import { prepareAward, settleAward, storeAward } from '../../../lib/campaign/distributionAward';
+import { LedgerWaitsError, prepareAward, settleAward, storeAward } from '../../../lib/campaign/distributionAward';
 import { DISTRIBUTION, entryIdOf, isInLedger, sendOnce, sendingOf, settle, type Sending } from '../../../lib/campaign/distributionSending';
 import { isLootDistributed, recordFightLoot } from '../../../lib/campaign/distributionLoot';
 import { needsConsent, rereadUnread, unreadIds, unreadOf, type UnreadHolders } from '../../../lib/campaign/distributionUnread';
@@ -90,6 +90,7 @@ import { createRulesContent, type ContentSource, type RulesContent } from '../..
 import { xpForLevel } from '../../../lib/rules/srd521/advancement';
 import { npcEquipment } from '../../../lib/npcs/carry';
 import { fetchNpcs, openNpcSection } from '../../../lib/npcs/client';
+import { fetchCheckedNpcs } from '../../../lib/npcs/formerValues';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { codeFile } from '../../../lib/ui/codeFile';
 import { focusTarget } from '../../../lib/ui/focusTarget';
@@ -382,7 +383,7 @@ function Loader(props: Inner) {
         const npcLoot = hasLoot() ? codeFile(() => import('../../../lib/items/npcLoot')) : null;
         npcLoot?.catch(() => undefined);
         const partyIds = roster.settings.map((entry) => entry.partyId);
-        const npcList = await fetchNpcs(campaignId);
+        const npcList = await fetchCheckedNpcs(campaignId, keys, identity);
         const npcs = (
           await Promise.all(
             npcList.records.map(async (record) => {
@@ -655,6 +656,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const recipients: Recipient[] = [...characterRecipients, ...npcs.map((id) => ({ key: id, name: nameOf(id) })), ...storages.map((id) => ({ key: partyHolder(id), name: storageName(id) }))];
   const currency = currencyOf(book, data.currencyId) ?? book.currencies[0];
   const xpUsed = isDm && rules.advancement === 'xp';
+  const xpWaits = (ledger: Pick<OpenLedger, 'handle'>) => (ledger.handle ? t.xpWaits.unconfirmed : t.xpWaits.unreadable);
 
   // Papers of a plundered shop: each goes to one place, on its own when a single chest was chosen
   const plundered = loot?.booking?.kind === 'shop' ? loot.booking : null;
@@ -689,8 +691,9 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const uncertain = givers.filter((giver) => context.unread.has(giver.key));
   const locked = needsConsent(context.unread, uncertain.map((giver) => giver.key), accepted);
   // Only DM roles go on without what doesn't open; a leader waits, or leaves it to them where it never opens
-  const leftToDm = !isDm && uncertain.some((giver) => context.unread.get(giver.key)?.state === 'damaged');
-  const lockedText = leftToDm ? t.unread.damagedLeader : leaderPartyId ? t.unread.lockedLeader : t.unread.locked;
+  const leftToDm = !isDm && uncertain.some((giver) => context.unread.get(giver.key)?.state !== 'waiting');
+  const unconfirmed = uncertain.every((giver) => context.unread.get(giver.key)?.state === 'unconfirmed');
+  const lockedText = leftToDm ? (unconfirmed ? t.unread.unconfirmedLeader : t.unread.damagedLeader) : leaderPartyId ? t.unread.lockedLeader : t.unread.locked;
   const accept = (on: boolean) => {
     setNotice(null);
     setAccepted(on ? unreadIds(context.unread, uncertain.map((giver) => giver.key)) : []);
@@ -771,7 +774,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   /** Experience Points a character has now; null when they can't be read */
   const xpStanding = (id: string): number | null => {
     const level = context.levels.get(id);
-    if (!context.ledger || (level === undefined && !context.ledger.ledger.characters[id])) return null;
+    if (!context.ledger || context.ledger.unreadable || (level === undefined && !context.ledger.ledger.characters[id])) return null;
     return standingOf(context.ledger.ledger, id, [], rules, () => xpForLevel(level ?? 1)).xp;
   };
 
@@ -877,6 +880,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       return (
         <div className="space-y-5">
           <WizardStepHeader title={t.steps.xp} />
+          {context.ledger?.unreadable && <Alert tone="warning">{xpWaits(context.ledger)}</Alert>}
           {characters.length === 0 ? (
             <Alert tone="info">{t.xpNoCharacters}</Alert>
           ) : (
@@ -1394,7 +1398,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     } catch (err) {
       console.error('[distribution] Saving failed:', err);
       const locked = lockedChest(err);
-      setNotice({ tone: 'danger', message: sending.current?.state === 'unclear' ? t.unclear : err instanceof LevelUnknownError && !isStored() ? formatMessage(t.levelUnknown, { names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(props.records.filter(({ id }) => err.characterIds.includes(id)).map(withPlayer)) }) : awarding.current?.state === 'unclear' ? t.xpUnclear : isStored() ? t.xpMissing : isLootDistributed(err) ? t.lootDistributed : err instanceof InventoryError && err.message === 'owner-keys-missing' ? t.ownerKeysMissing : locked ? t[locked] : isTooLarge(err) ? dictionary.trades.tooLarge : t.failed });
+      setNotice({ tone: 'danger', message: sending.current?.state === 'unclear' ? t.unclear : err instanceof LedgerWaitsError ? `${xpWaits(err)} ${isStored() ? t.xpWaits.onlyXp : t.xpWaits.nothingYet}` : err instanceof LevelUnknownError && !isStored() ? formatMessage(t.levelUnknown, { names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(props.records.filter(({ id }) => err.characterIds.includes(id)).map(withPlayer)) }) : awarding.current?.state === 'unclear' ? t.xpUnclear : isStored() ? t.xpMissing : isLootDistributed(err) ? t.lootDistributed : err instanceof InventoryError && err.message === 'owner-keys-missing' ? t.ownerKeysMissing : locked ? t[locked] : isTooLarge(err) ? dictionary.trades.tooLarge : t.failed });
       setSubmitting(false);
     }
   };
@@ -1451,14 +1455,14 @@ interface UnreadNoticeProps {
   onAccept: ((on: boolean) => void) | null;
 }
 
-/** Says whose entries don't open yet or never will, and lets the member go on where that would stop them */
+/** Says whose entries don't open yet, wait for a DM or never will, and lets the member go on where that would stop them */
 function UnreadNotice({ t, lang, holders, states, lockedText, accepted, onAccept }: UnreadNoticeProps) {
   const list = new Intl.ListFormat(lang, { type: 'conjunction' });
   return (
     <div className="mb-6" data-unread-notice data-open-choice={lockedText && !accepted ? 'true' : undefined}>
       <Alert tone="warning">
         <div className="space-y-2">
-          {(['waiting', 'damaged'] as const).map((state) => {
+          {(['waiting', 'unconfirmed', 'damaged'] as const).map((state) => {
             const names = holders.filter((holder) => states.get(holder.key)?.state === state).map((holder) => holder.name);
             return names.length > 0 && <p key={state}>{formatMessage(t.unread[state], { names: list.format(names) })}</p>;
           })}

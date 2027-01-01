@@ -121,7 +121,7 @@ export const GET: APIRoute = async (context) => {
     id: row.id,
     fromId: row.from_character_id,
     toId: row.to_character_id,
-    createdBy: row.created_by,
+    createdBy: row.created_by ?? '',
     distributionId: row.distribution_id,
     changedBy: row.changed_by_side === 'to' ? 'to' : 'from',
     fromConfirmed: row.from_confirmed,

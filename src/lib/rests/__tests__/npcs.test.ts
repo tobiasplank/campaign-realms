@@ -50,13 +50,21 @@ describe('booking on the sheets', () => {
   });
   it('tries again on the newest sheet when someone else stored it first', async () => {
     remote.save.mockRejectedValueOnce(new CharacterApiError(409, 'conflict')).mockResolvedValue({});
-    expect(await restNpcs('c', ['wolf'], rest, keys, identity)).toBe(0);
+    expect(await restNpcs('c', ['wolf'], rest, keys, identity)).toEqual({ failed: [], unconfirmed: [] });
     expect(remote.save).toHaveBeenCalledTimes(2);
     expect(remote.save.mock.calls[1][3].damage).toBe(0);
   });
   it('says for how many it failed and goes on with the others', async () => {
     remote.save.mockRejectedValueOnce(new CharacterApiError(500, 'no')).mockResolvedValue({});
-    expect(await restNpcs('c', ['wolf', 'horse'], rest, keys, identity)).toBe(1);
+    expect(await restNpcs('c', ['wolf', 'horse'], rest, keys, identity)).toEqual({ failed: ['wolf'], unconfirmed: [] });
     expect(remote.save).toHaveBeenCalledTimes(2);
+  });
+  it('leaves a sheet alone whose author is gone and nobody confirmed', async () => {
+    const opened = remote.open.getMockImplementation()!;
+    for (const part of ['sheet', 'state']) {
+      remote.open.mockImplementation(async (record: unknown, section: string) => ({ ...(await opened(record, section)), ...(section === part && { former: { state: 'unconfirmed', by: 'Ole' } }) }));
+      expect(await restNpcs('c', ['wolf'], rest, keys, identity)).toEqual({ failed: [], unconfirmed: ['wolf'] });
+    }
+    expect(remote.save).not.toHaveBeenCalled();
   });
 });

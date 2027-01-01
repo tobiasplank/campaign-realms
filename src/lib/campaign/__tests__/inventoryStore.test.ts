@@ -7,10 +7,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { generateRawAesKey } from '../../crypto/aes';
 import { deriveDmKeypair } from '../../crypto/campaignKeys';
 import { generateHybridKeypair, serializePublicKeys } from '../../crypto/hybridKem';
-import { sealInventoryChange, wrapInventoryKeyFor } from '../../crypto/inventory';
+import { hashMessage } from '../../crypto/formerMembers';
+import { inventoryMessage, sealInventoryChange, wrapInventoryKeyFor } from '../../crypto/inventory';
 import { generateSigningKeypair, serializeSigningPrivateKeys, serializeSigningPublicKeys } from '../../crypto/signing';
 import { dropAllShared } from '../../api/shared';
-import { fetchInventory, isBrokenDmWrap, InventoryError, isTooLarge, lockedChest, openInventory, recordInventoryChanges } from '../inventoryStore';
+import { fetchInventory, isBrokenDmWrap, InventoryError, isTooLarge, lockedChest, openInventory, recordInventoryChanges, unconfirmedOf } from '../inventoryStore';
 import type { InventoryResponse, StoredInventoryEntry } from '../inventoryWire';
 
 const CAMPAIGN = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
@@ -100,6 +101,24 @@ describe('openInventory as DM reader', () => {
     expect(result.unreadable).toBe(1);
     expect(result.damagedHolders).toEqual([CHARACTER]);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('shows what nobody confirmed for a former member, but never counts it', async () => {
+    const { stored, keys } = await setup();
+    const good = await stored('01a25000-0000-7000-8000-00000000000b', 'good');
+    const entry: StoredInventoryEntry = {
+      ...good,
+      sealed: { ...good.sealed, signature: '' },
+      origin: { state: 'unconfirmed', campaignId: CAMPAIGN, messageHash: await hashMessage(inventoryMessage({ campaignId: CAMPAIGN, holder: CHARACTER }, good.sealed)), signature: null, by: null },
+    };
+    const response = (one: StoredInventoryEntry): InventoryResponse => ({ entries: [one], authors: {}, owners: {}, members: {} });
+    const result = await openInventory(CAMPAIGN, response(entry), { kind: 'dm', keys });
+    expect(result.entries).toEqual([]);
+    expect(unconfirmedOf(result.unread).map(({ change }) => change.coins)).toEqual([{ 'srd:gp': 1 }]);
+    // Without a word of the server it is a row nobody signed
+    const bare = await openInventory(CAMPAIGN, response({ ...entry, id: ids[0], origin: undefined }), { kind: 'dm', keys });
+    expect(bare.entries).toEqual([]);
+    expect(unconfirmedOf(bare.unread)).toEqual([]);
   });
 
   it('opens an entry once, and again when its content is another or the keys went', async () => {

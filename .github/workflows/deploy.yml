@@ -150,6 +150,21 @@ jobs:
           printf '%s\n' "$local_sums" | incus exec production:realms-db -- sh -c 'cat > /opt/realms-db/templates.applied'
           echo "email templates updated, auth restarted"
 
+      # The list of deleted accounts (src/lib/closing/list.ts) lies in the app
+      # container, not beside the database, so it is still there after the
+      # database came back from a backup. systemd makes /var/lib/realms-closing
+      # for the service user and leaves it alone from then on; releases never
+      # touch it. Takes effect with the restart below. The file belongs to root:
+      # without --uid and --gid it would keep the numbers of the build machine.
+      - name: Set up the list of deleted accounts
+        run: |
+          printf '%s\n' '[Service]' 'StateDirectory=realms-closing' 'Environment=DELETION_LIST_FILE=/var/lib/realms-closing/deleted.txt' > /tmp/realms-closing.conf
+          incus exec production:realms -- mkdir -p /etc/systemd/system/realms.service.d
+          incus file push /tmp/realms-closing.conf production:realms/etc/systemd/system/realms.service.d/closing.conf --uid 0 --gid 0 --mode=0644
+          # An existing file keeps its owner when it is pushed again
+          incus exec production:realms -- chown root:root /etc/systemd/system/realms.service.d/closing.conf
+          incus exec production:realms -- systemctl daemon-reload
+
       # A release that shuts out open pages interrupts everyone who is playing
       # (plan 01, section 6); the script reads only how many sessions run.
       - name: Look for running sessions

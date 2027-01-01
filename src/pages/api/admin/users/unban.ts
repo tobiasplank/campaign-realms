@@ -27,14 +27,23 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     const { data: targetProfile, error: profileErr } = await db
       .from('profiles')
-      .select('id, username, is_admin, is_banned')
+      .select('id, username, is_admin, is_banned, closing_begun_at')
       .eq('id', targetUserId)
+      .is('deleted_at', null)
       .maybeSingle();
 
     if (profileErr || !targetProfile) {
       return new Response(
         JSON.stringify({ success: false, error: 'userNotFound', message: locals.t('api.admin.userNotFound') }),
         { status: 404, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Suspended because it is being deleted: nothing brings it back
+    if (targetProfile.closing_begun_at !== null) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'unbanFailed', message: locals.t('closing.errors.tooLate') }),
+        { status: 409, headers: { 'Content-Type': 'application/json' } }
       );
     }
 
@@ -54,7 +63,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
         is_banned: false,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', targetUserId);
+      .eq('id', targetUserId)
+      .is('closing_begun_at', null);
 
     if (updateErr) {
       return new Response(

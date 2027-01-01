@@ -3,6 +3,7 @@
  * loads it for nothing: a copy that does not open is set aside while another
  * member holds the key, and a campaign whose key nobody holds any more
  * starts over with a new one, also when the only copy left does not open.
+ * After a take-over the DM key starts over by itself where it is gone.
  */
 import { bool, looseObject } from '../api/wire';
 import type { Identity } from '../crypto/identity';
@@ -51,4 +52,23 @@ export async function restartCampaignKeys(campaignId: string, identity: Identity
     if (damaged || isLost(state, keyKind)) await createKey(state, keyKind, identity, 'restart');
   }
   await ensureCampaignKeys(campaignId, identity);
+}
+
+/**
+ * Right after a take-over: makes a new DM key when the old one went with the
+ * account of the former owner. The server only allows it while nobody has a
+ * copy of any version, former members included. Otherwise nothing changes,
+ * and `KeyNotice` says what to do. Returns whether there is a new key.
+ */
+export async function replaceLostDmKey(campaignId: string, identity: Identity): Promise<boolean> {
+  const state = await fetchCampaignKeyState(campaignId);
+  if (!state.isDm || !isLost(state, 'dm')) return false;
+  try {
+    await createKey(state, 'dm', identity, 'replace-lost');
+    return true;
+  } catch (err) {
+    // Somebody still has a copy, or there is a new key by now
+    if (err instanceof CampaignKeyError && err.status === 409) return false;
+    throw err;
+  }
 }

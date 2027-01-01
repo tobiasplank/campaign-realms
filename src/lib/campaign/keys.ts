@@ -76,6 +76,8 @@ export interface CampaignKeyState {
 export interface LoadedKeyState extends CampaignKeyState {
   /** Keys another member holds; null: the server does not say */
   heldByOthers: readonly CampaignKeyKind[] | null;
+  /** The DM key went with a deleted account: no copy of any version is left (DM roles only) */
+  dmKeyGone: boolean;
 }
 
 export interface CampaignKeys {
@@ -93,6 +95,8 @@ export interface CampaignKeys {
   held: CampaignKeyKind[];
   /** Those of `waiting` that no member holds any more, so nobody can hand them on */
   lost: CampaignKeyKind[];
+  /** Those of `waiting` that went with a deleted account, so nobody can come back with them */
+  gone: CampaignKeyKind[];
   /** Copies delivered to other members in this run */
   delivered: number;
   /** Keys rotated in this run */
@@ -136,8 +140,8 @@ const keyStateWire: Parser<CampaignKeyState> = obj({
 });
 
 export async function fetchCampaignKeyState(campaignId: string): Promise<LoadedKeyState> {
-  const { state, heldByOthers } = await request(campaignKeysUrl(campaignId), {}, looseObject({ state: keyStateWire }, { heldByOthers: arr(keyKindWire) }));
-  return { ...state, heldByOthers: heldByOthers ?? null };
+  const { state, heldByOthers, dmKeyGone } = await request(campaignKeysUrl(campaignId), {}, looseObject({ state: keyStateWire }, { heldByOthers: arr(keyKindWire), dmKeyGone: bool }));
+  return { ...state, heldByOthers: heldByOthers ?? null, dmKeyGone: dmKeyGone ?? false };
 }
 
 /** Older versions opened in this tab, by `<user>:<campaign>` */
@@ -261,8 +265,10 @@ async function openCampaignKeys(campaignId: string, identity: Identity): Promise
   const { delivered, keyChanges, handoverFailed } = handover ? await handover.deliverKeys(state, keys, identity) : { delivered: 0, keyChanges: [], handoverFailed: false };
   // Rare, so it loads only then
   const { broken, held } = unopened.length > 0 ? await (await import('./lostKeys')).setAsideBroken(state, unopened) : { broken: [], held: [] };
-  const lost = waiting.filter((keyKind) => isLost(state, keyKind));
-  const result: CampaignKeys = { campaignId, keys, dmKeypair, state, waiting, broken, held, lost, delivered, rotated: change?.rotated ?? [], keyChanges, handoverFailed: change?.refused || handoverFailed };
+  const isGone = (keyKind: CampaignKeyKind) => keyKind === 'dm' && state.dmKeyGone;
+  const unheld = waiting.filter((keyKind) => isLost(state, keyKind));
+  const [lost, gone] = [unheld.filter((keyKind) => !isGone(keyKind)), unheld.filter(isGone)];
+  const result: CampaignKeys = { campaignId, keys, dmKeypair, state, waiting, broken, held, lost, gone, delivered, rotated: change?.rotated ?? [], keyChanges, handoverFailed: change?.refused || handoverFailed };
   const reader = `${identity.userId}:${campaignId}`;
   const versions = `${state.versions.campaign}:${state.versions.dm}`;
   if (versionsSeen.get(reader) !== versions) olderCache.delete(reader);

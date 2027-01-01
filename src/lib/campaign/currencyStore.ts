@@ -15,6 +15,7 @@ import type { Identity } from '../crypto/identity';
 import { decryptPortrait } from '../crypto/keyWrap';
 import { fetchCampaignContent, openCampaignContent, saveCampaignContent, ContentRequestError, type ContentHandle } from '../campaignContent/client';
 import { CURRENCY_CONTENT } from './currencyKinds';
+import { mayUse } from '../crypto/formerMembers';
 import { saveWithRetry } from '../campaignContent/library';
 import type { CampaignKeys } from './keys';
 import { defaultCurrencyBook, type CurrencyBook } from './currency';
@@ -23,7 +24,11 @@ export interface OpenCurrencyBook {
   book: CurrencyBook;
   /** null while the campaign uses the SRD coins */
   handle: ContentHandle | null;
-  /** The book exists but can't be read (damaged or no key yet); the SRD coins stand in */
+  /**
+   * The book exists but can't be read (damaged or no key yet); the SRD coins
+   * stand in. Also when nobody stands for a former member's book: it is
+   * shown, and nothing is booked with it.
+   */
   unreadable: boolean;
 }
 
@@ -32,7 +37,7 @@ export async function loadCurrencyBook(campaignId: string, keys: CampaignKeys, i
   if (!record) return { book: defaultCurrencyBook(), handle: null, unreadable: false };
   const opened = await openCampaignContent(CURRENCY_CONTENT, record, keys, identity);
   if (!opened.ok || opened.value.kind !== 'currencies') return { book: defaultCurrencyBook(), handle: null, unreadable: true };
-  return { book: opened.value.payload, handle: opened.handle, unreadable: false };
+  return { book: opened.value.payload, handle: opened.handle, unreadable: !mayUse(opened.handle) };
 }
 
 /** Saves the book (DM roles); on a conflict the caller reloads and decides again */

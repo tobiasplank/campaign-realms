@@ -3,6 +3,8 @@
  * decided about articles and entries: notes.ts, opened.ts). Its id is the
  * same for every DM role; two exist only when two DMs with different versions
  * of the DM key made them at once, and are put together with the next change.
+ * They hold ids only and no page shows them, so a change also takes over what a
+ * former member noted and no DM could confirm.
  */
 import { campaignChanged } from '../api/shared';
 import type { CampaignKeys } from '../campaign/keys';

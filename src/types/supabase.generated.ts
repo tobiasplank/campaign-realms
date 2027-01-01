@@ -99,7 +99,7 @@ export type Database = {
       admin_audit_logs: {
         Row: {
           action: string
-          admin_id: string
+          admin_id: string | null
           created_at: string
           id: string
           ip_address: string | null
@@ -110,7 +110,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           action: string
-          admin_id: string
+          admin_id?: string | null
           created_at?: string
           id?: string
           ip_address?: string | null
@@ -120,7 +120,7 @@ export type Database = {
         }
         Update: {
           action?: string
-          admin_id?: string
+          admin_id?: string | null
           created_at?: string
           id?: string
           ip_address?: string | null
@@ -264,6 +264,7 @@ export type Database = {
           signature: string
           updated_at: string
           visibility: string
+          withheld: boolean
         }
         ComputedFields: never
         Insert: {
@@ -281,6 +282,7 @@ export type Database = {
           signature: string
           updated_at?: string
           visibility: string
+          withheld?: boolean
         }
         Update: {
           author_id?: string | null
@@ -297,6 +299,7 @@ export type Database = {
           signature?: string
           updated_at?: string
           visibility?: string
+          withheld?: boolean
         }
         Relationships: [
           {
@@ -652,6 +655,7 @@ export type Database = {
           ciphertext: string
           created_at: string
           encounter_id: string
+          former_author: string | null
           id: string
           iv: string
           key_version: number
@@ -665,6 +669,7 @@ export type Database = {
           ciphertext: string
           created_at?: string
           encounter_id: string
+          former_author?: string | null
           id?: string
           iv: string
           key_version: number
@@ -677,6 +682,7 @@ export type Database = {
           ciphertext?: string
           created_at?: string
           encounter_id?: string
+          former_author?: string | null
           id?: string
           iv?: string
           key_version?: number
@@ -870,7 +876,7 @@ export type Database = {
       }
       campaign_inventory_entries: {
         Row: {
-          author_id: string
+          author_id: string | null
           author_role: string
           campaign_id: string
           check_state: string | null
@@ -884,6 +890,8 @@ export type Database = {
           dm_key_version: number
           dm_wrap_broken: boolean
           dm_wrapped_key: string
+          former_author: string | null
+          former_decider: boolean
           id: string
           is_request: boolean
           iv: string
@@ -895,7 +903,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          author_id: string
+          author_id?: string | null
           author_role?: string
           campaign_id: string
           check_state?: string | null
@@ -909,6 +917,8 @@ export type Database = {
           dm_key_version: number
           dm_wrap_broken?: boolean
           dm_wrapped_key: string
+          former_author?: string | null
+          former_decider?: boolean
           id?: string
           is_request?: boolean
           iv: string
@@ -919,7 +929,7 @@ export type Database = {
           status?: string
         }
         Update: {
-          author_id?: string
+          author_id?: string | null
           author_role?: string
           campaign_id?: string
           check_state?: string | null
@@ -933,6 +943,8 @@ export type Database = {
           dm_key_version?: number
           dm_wrap_broken?: boolean
           dm_wrapped_key?: string
+          former_author?: string | null
+          former_decider?: boolean
           id?: string
           is_request?: boolean
           iv?: string
@@ -973,6 +985,7 @@ export type Database = {
           must_confirm: boolean
           party_id: string | null
           recipient_id: string
+          wrap_anew: boolean
           wrapped_key: string
         }
         ComputedFields: never
@@ -985,6 +998,7 @@ export type Database = {
           must_confirm?: boolean
           party_id?: string | null
           recipient_id: string
+          wrap_anew?: boolean
           wrapped_key: string
         }
         Update: {
@@ -996,6 +1010,7 @@ export type Database = {
           must_confirm?: boolean
           party_id?: string | null
           recipient_id?: string
+          wrap_anew?: boolean
           wrapped_key?: string
         }
         Relationships: [
@@ -1964,7 +1979,7 @@ export type Database = {
       }
       campaign_quest_acceptances: {
         Row: {
-          accepted_by: string
+          accepted_by: string | null
           campaign_id: string
           character_id: string | null
           created_at: string
@@ -1973,7 +1988,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          accepted_by: string
+          accepted_by?: string | null
           campaign_id: string
           character_id?: string | null
           created_at?: string
@@ -1981,7 +1996,7 @@ export type Database = {
           quest_id: string
         }
         Update: {
-          accepted_by?: string
+          accepted_by?: string | null
           campaign_id?: string
           character_id?: string | null
           created_at?: string
@@ -2199,7 +2214,7 @@ export type Database = {
           campaign_id: string
           changed_by_side: string
           created_at: string
-          created_by: string
+          created_by: string | null
           distribution_id: string
           from_character_id: string
           from_confirmed: boolean
@@ -2214,7 +2229,7 @@ export type Database = {
           campaign_id: string
           changed_by_side: string
           created_at?: string
-          created_by: string
+          created_by?: string | null
           distribution_id: string
           from_character_id: string
           from_confirmed?: boolean
@@ -2228,7 +2243,7 @@ export type Database = {
           campaign_id?: string
           changed_by_side?: string
           created_at?: string
-          created_by?: string
+          created_by?: string | null
           distribution_id?: string
           from_character_id?: string
           from_confirmed?: boolean
@@ -2273,6 +2288,7 @@ export type Database = {
           dm_key_version: number
           dm_public_key_mlkem: string | null
           dm_public_key_x25519: string | null
+          ending_tried_at: string | null
           fallback_banner: string
           id: string
           is_archived: boolean
@@ -2287,6 +2303,8 @@ export type Database = {
           module_settings: NonNullable<Json>
           modules: NonNullable<Json>
           owner_id: string
+          ownerless_since: string | null
+          protected_until: string | null
           public_id: string
           suspension_reason: string | null
           thumbnail_crops: NonNullable<Json>
@@ -2308,6 +2326,7 @@ export type Database = {
           dm_key_version?: number
           dm_public_key_mlkem?: string | null
           dm_public_key_x25519?: string | null
+          ending_tried_at?: string | null
           fallback_banner?: string
           id?: string
           is_archived?: boolean
@@ -2322,6 +2341,8 @@ export type Database = {
           module_settings?: NonNullable<Json>
           modules?: NonNullable<Json>
           owner_id: string
+          ownerless_since?: string | null
+          protected_until?: string | null
           public_id?: string
           suspension_reason?: string | null
           thumbnail_crops?: NonNullable<Json>
@@ -2342,6 +2363,7 @@ export type Database = {
           dm_key_version?: number
           dm_public_key_mlkem?: string | null
           dm_public_key_x25519?: string | null
+          ending_tried_at?: string | null
           fallback_banner?: string
           id?: string
           is_archived?: boolean
@@ -2356,6 +2378,8 @@ export type Database = {
           module_settings?: NonNullable<Json>
           modules?: NonNullable<Json>
           owner_id?: string
+          ownerless_since?: string | null
+          protected_until?: string | null
           public_id?: string
           suspension_reason?: string | null
           thumbnail_crops?: NonNullable<Json>
@@ -2368,7 +2392,7 @@ export type Database = {
       character_approvals: {
         Row: {
           approved_at: string
-          approver_id: string
+          approver_id: string | null
           campaign_id: string
           character_id: string
           id: string
@@ -2382,7 +2406,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           approved_at?: string
-          approver_id: string
+          approver_id?: string | null
           campaign_id: string
           character_id: string
           id?: string
@@ -2395,7 +2419,7 @@ export type Database = {
         }
         Update: {
           approved_at?: string
-          approver_id?: string
+          approver_id?: string | null
           campaign_id?: string
           character_id?: string
           id?: string
@@ -2663,7 +2687,7 @@ export type Database = {
           iv: string
           key_version: number
           kind: string
-          sender_id: string
+          sender_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -2675,7 +2699,7 @@ export type Database = {
           iv: string
           key_version: number
           kind: string
-          sender_id?: string
+          sender_id?: string | null
         }
         Update: {
           campaign_id?: string
@@ -2686,7 +2710,7 @@ export type Database = {
           iv?: string
           key_version?: number
           kind?: string
-          sender_id?: string
+          sender_id?: string | null
         }
         Relationships: [
           {
@@ -2706,7 +2730,7 @@ export type Database = {
       character_proposals: {
         Row: {
           answers_seen_at: string | null
-          author_id: string
+          author_id: string | null
           campaign_id: string
           character_id: string
           created_at: string
@@ -2728,7 +2752,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           answers_seen_at?: string | null
-          author_id: string
+          author_id?: string | null
           campaign_id: string
           character_id: string
           created_at?: string
@@ -2749,7 +2773,7 @@ export type Database = {
         }
         Update: {
           answers_seen_at?: string | null
-          author_id?: string
+          author_id?: string | null
           campaign_id?: string
           character_id?: string
           created_at?: string
@@ -2797,7 +2821,7 @@ export type Database = {
           key_version: number
           release: string | null
           released_at: string | null
-          sender_id: string
+          sender_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -2813,7 +2837,7 @@ export type Database = {
           key_version: number
           release?: string | null
           released_at?: string | null
-          sender_id?: string
+          sender_id?: string | null
         }
         Update: {
           answer_ciphertext?: string | null
@@ -2828,7 +2852,7 @@ export type Database = {
           key_version?: number
           release?: string | null
           released_at?: string | null
-          sender_id?: string
+          sender_id?: string | null
         }
         Relationships: [
           {
@@ -3108,6 +3132,89 @@ export type Database = {
         }
         Relationships: []
       }
+      former_member_origins: {
+        Row: {
+          approval_id: string | null
+          campaign_id: string | null
+          character_id: string | null
+          checked_at: string
+          confirmed_at: string | null
+          confirmed_by: string | null
+          content_id: string | null
+          entry_id: string | null
+          id: string
+          message_hash: string | null
+          revision: number | null
+          section: string | null
+          signature: string | null
+          state: string
+        }
+        ComputedFields: never
+        Insert: {
+          approval_id?: string | null
+          campaign_id?: string | null
+          character_id?: string | null
+          checked_at?: string
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          content_id?: string | null
+          entry_id?: string | null
+          id?: string
+          message_hash?: string | null
+          revision?: number | null
+          section?: string | null
+          signature?: string | null
+          state: string
+        }
+        Update: {
+          approval_id?: string | null
+          campaign_id?: string | null
+          character_id?: string | null
+          checked_at?: string
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          content_id?: string | null
+          entry_id?: string | null
+          id?: string
+          message_hash?: string | null
+          revision?: number | null
+          section?: string | null
+          signature?: string | null
+          state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "former_member_origins_approval_id_fkey"
+            columns: ["approval_id"]
+            referencedRelation: "character_approvals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "former_member_origins_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "former_member_origins_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "former_member_origins_content_id_fkey"
+            columns: ["content_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "former_member_origins_entry_id_fkey"
+            columns: ["entry_id"]
+            referencedRelation: "campaign_inventory_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       items: {
         Row: {
           category: string
@@ -3142,6 +3249,22 @@ export type Database = {
           ruleset?: string
           slug?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      job_runs: {
+        Row: {
+          finished_at: string
+          job: string
+        }
+        ComputedFields: never
+        Insert: {
+          finished_at?: string
+          job: string
+        }
+        Update: {
+          finished_at?: string
+          job?: string
         }
         Relationships: []
       }
@@ -3215,6 +3338,7 @@ export type Database = {
           status: string
           subject_id: string
           subject_type: string
+          unused_since: string | null
           updated_at: string
           uploaded_by: string | null
         }
@@ -3229,6 +3353,7 @@ export type Database = {
           status?: string
           subject_id: string
           subject_type: string
+          unused_since?: string | null
           updated_at?: string
           uploaded_by?: string | null
         }
@@ -3242,6 +3367,7 @@ export type Database = {
           status?: string
           subject_id?: string
           subject_type?: string
+          unused_since?: string | null
           updated_at?: string
           uploaded_by?: string | null
         }
@@ -3485,7 +3611,13 @@ export type Database = {
       profiles: {
         Row: {
           avatar_url: string | null
+          closing_begun_at: string | null
+          closing_kept_at: string | null
+          closing_kept_told: boolean
+          closing_since: string | null
+          closing_tried_at: string | null
           created_at: string
+          deleted_at: string | null
           display_name: string | null
           id: string
           is_admin: boolean | null
@@ -3503,7 +3635,13 @@ export type Database = {
         ComputedFields: never
         Insert: {
           avatar_url?: string | null
+          closing_begun_at?: string | null
+          closing_kept_at?: string | null
+          closing_kept_told?: boolean
+          closing_since?: string | null
+          closing_tried_at?: string | null
           created_at?: string
+          deleted_at?: string | null
           display_name?: string | null
           id: string
           is_admin?: boolean | null
@@ -3520,7 +3658,13 @@ export type Database = {
         }
         Update: {
           avatar_url?: string | null
+          closing_begun_at?: string | null
+          closing_kept_at?: string | null
+          closing_kept_told?: boolean
+          closing_since?: string | null
+          closing_tried_at?: string | null
           created_at?: string
+          deleted_at?: string | null
           display_name?: string | null
           id?: string
           is_admin?: boolean | null
@@ -4245,6 +4389,10 @@ export type Database = {
         }
         Returns: string
       }
+      begin_closing_account: {
+        Args: { p_since?: string; p_user_id: string }
+        Returns: string
+      }
       break_campaign_document_seal: {
         Args: { p_campaign_id: string; p_text_id: string }
         Returns: {
@@ -4254,6 +4402,10 @@ export type Database = {
         }[]
       }
       campaign_crowns: { Args: { p_campaign_id: string }; Returns: Json }
+      campaign_dm_key_gone: {
+        Args: { p_campaign_id: string }
+        Returns: boolean
+      }
       campaign_key_recipients: {
         Args: { p_campaign_id: string }
         Returns: {
@@ -4278,6 +4430,13 @@ export type Database = {
           module: string
           row_count: number
           text_bytes: number
+        }[]
+      }
+      campaign_takeover: {
+        Args: { p_campaign_id: string }
+        Returns: {
+          ends_at: string
+          may_from: string
         }[]
       }
       campaign_trade_papers: {
@@ -4336,6 +4495,17 @@ export type Database = {
         Args: { p_id: string; p_max_attempts: number }
         Returns: {
           secret_hash: string
+          user_id: string
+        }[]
+      }
+      closing_overview: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          begun_at: string
+          closing_since: string
+          deleted_at: string
+          unchecked: number
+          unconfirmed: number
           user_id: string
         }[]
       }
@@ -4495,6 +4665,31 @@ export type Database = {
         Returns: number
       }
       forget_second_factors: { Args: { p_user_id: string }; Returns: undefined }
+      former_rows_to_check: {
+        Args: { p_limit: number }
+        Returns: unknown[]
+        SetofOptions: {
+          from: "*"
+          to: "former_rows"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      former_rows_to_confirm: {
+        Args: {
+          p_campaign_id: string
+          p_ids?: string[]
+          p_limit: number
+          p_vouch?: boolean
+        }
+        Returns: unknown[]
+        SetofOptions: {
+          from: "*"
+          to: "former_rows"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       get_campaign_invite: {
         Args: { p_code: string }
         Returns: {
@@ -4539,6 +4734,7 @@ export type Database = {
           wrapped_key: string
         }[]
       }
+      keep_account: { Args: { p_user_id: string }; Returns: boolean }
       keep_map_copy: { Args: { p_drawing_id: string }; Returns: string }
       leave_campaign: { Args: { p_campaign_id: string }; Returns: undefined }
       left_private_journals: {
@@ -4784,6 +4980,19 @@ export type Database = {
           request_id: string
         }[]
       }
+      protected_content: {
+        Args: { p_campaign_id: string; p_ids: string[] }
+        Returns: string[]
+      }
+      put_media_aside: {
+        Args: {
+          p_bucket_id: string
+          p_object_paths: string[]
+          p_unused: boolean
+          p_user_id: string
+        }
+        Returns: number
+      }
       record_character_trade: {
         Args: {
           p_campaign_id: string
@@ -4854,6 +5063,17 @@ export type Database = {
         Args: { p_bucket_id: string; p_object_path: string }
         Returns: undefined
       }
+      replace_lost_dm_key: {
+        Args: {
+          p_campaign_id: string
+          p_dm_public_key_mlkem: string
+          p_dm_public_key_x25519: string
+          p_from_version: number
+          p_key_check: string
+          p_wrapped_key: string
+        }
+        Returns: number
+      }
       replace_npc_grants: {
         Args: { p_character_id: string; p_grants: Json }
         Returns: undefined
@@ -4861,6 +5081,10 @@ export type Database = {
       replace_recovery_codes: {
         Args: { p_hashes: string[]; p_user_id: string }
         Returns: undefined
+      }
+      request_account_deletion: {
+        Args: { p_heirs: Json; p_kept_at?: string; p_user_id: string }
+        Returns: string
       }
       request_campaign_crown: {
         Args: { p_campaign_id: string }
@@ -4988,6 +5212,10 @@ export type Database = {
           p_text_id?: string
           p_visibility: string
         }
+        Returns: number
+      }
+      save_former_origins: {
+        Args: { p_confirmed_by?: string; p_rows: Json }
         Returns: number
       }
       save_map_board: {
@@ -5135,6 +5363,7 @@ export type Database = {
         Args: { p_character_id: string; p_rest_ids: string[] }
         Returns: undefined
       }
+      take_over_campaign: { Args: { p_campaign_id: string }; Returns: string }
       take_sign_in_try: {
         Args: { p_code_hash: string; p_secret_hash: string }
         Returns: {
@@ -5183,6 +5412,14 @@ export type Database = {
       }
       withdraw_quest_acceptance: {
         Args: { p_quest_id: string }
+        Returns: undefined
+      }
+      withhold_content: {
+        Args: {
+          p_campaign_id: string
+          p_content_id: string
+          p_user_ids?: string[]
+        }
         Returns: undefined
       }
     }

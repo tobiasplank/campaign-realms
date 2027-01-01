@@ -40,10 +40,11 @@ import { compareLabels } from '../../lib/ui/collate';
 import { showToast } from '../../lib/ui/toast';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import { fetchWikiRecipients, type WikiRecipients } from '../../lib/wiki/store';
-import { loadWhereabouts, saveWhereabouts, type OpenWhereabouts, type WorldGraph } from '../../lib/world';
+import { loadWhereabouts, saveWhereabouts, whereaboutsRows, type OpenWhereabouts, type WorldGraph } from '../../lib/world';
 import { withCharacterPlace, withPartyPlace, type WhereaboutsPayload } from '../../lib/world/whereabouts';
 import { CodeFileError } from '../../lib/ui/codeFile';
 import { saveProblem } from './saveProblem';
+import FormerNote from '../campaign/former/FormerNote';
 import '../../styles/campaign.css';
 import '../../styles/world.css';
 
@@ -320,6 +321,7 @@ export default function WhereaboutsEditor(props: WhereaboutsEditorProps) {
   return (
     <div className="realm-where-page" data-open={open !== null}>
       <div className="grid gap-6">
+      <FormerNote rows={whereaboutsRows(loaded.stored)} isDm />
       {loaded.parties.map((party) => {
         const members = membersOf(party.id);
         return (

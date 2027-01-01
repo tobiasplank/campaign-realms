@@ -3,12 +3,14 @@
  * loading characters for pages. Everything here handles ciphertext only;
  * decryption happens in the browser (plan section 6).
  */
+import { loadOrigins, originKey, OriginsUnreadError, type OriginColumn } from '../closing/origins';
+import type { Origin } from '../crypto/formerMembers';
 import { toAssetProxyUrl } from '../assets';
 import type { APIContext, AstroGlobal } from 'astro';
 import { resolveLocale, type Locale, translate } from '../../i18n';
 import { json } from '../http';
 import { logApiError } from '../api/errors';
-import { createSupabaseServerClient } from '../supabase';
+import { createSupabaseServerClient, createSupabaseServiceClient } from '../supabase';
 import { limitErrorResponse } from '../storage/media';
 import { isPublicId } from '../campaign/invites';
 import { campaignRoleOf, toCampaignRole } from '../campaign/roles';
@@ -194,6 +196,7 @@ export async function loadOwnCharacters(
     waitingEdits,
   ]);
   noteUnread(sectionError, grantError, edits?.error);
+  const origins = await originsOfSections(sections);
 
   return characters.flatMap((character) => {
     const status = toCharacterStatus(character.status);
@@ -211,7 +214,7 @@ export async function loadOwnCharacters(
       shares: [],
       ...(edits?.data?.some((edit) => edit.character_id === character.id) ? { editWaits: true as const } : {}),
       ...(character.reserve_campaign_id ? { reserveCampaignId: character.reserve_campaign_id } : {}),
-      ...(character.handover_from ? { handoverFrom: givers.get(character.handover_from) ?? unknownPerson(character.handover_from) } : {}),
+      ...(handoverWaits(character) ? { handoverFrom: givers.get(character.handover_from ?? '') ?? unknownPerson(character.handover_from ?? '') } : {}),
     };
     for (const grant of grants ?? []) {
       const section = toCharacterSection(grant.section);
@@ -233,11 +236,27 @@ export async function loadOwnCharacters(
           candidate.recipient_kind === 'owner' &&
           candidate.recipient_id === userId,
       );
-      record.sections[section] = { envelope, wrappedKey: grant ? byteaToBase64(grant.wrapped_key) : null };
+      const origin = origins.get(originKey(character.id, section, row.revision));
+      record.sections[section] = { envelope, wrappedKey: grant ? byteaToBase64(grant.wrapped_key) : null, ...(origin ? { origin } : {}) };
     }
     return [record];
   });
 }
+
+/** What is known about rows of former members; without it the browser would take them for damaged */
+export async function originsOf(column: OriginColumn, ids: readonly string[]): Promise<Map<string, Origin>> {
+  if (ids.length === 0) return new Map();
+  try {
+    return await loadOrigins(createSupabaseServiceClient(), column, ids);
+  } catch (error) {
+    if (!(error instanceof OriginsUnreadError)) throw error;
+    throw new CharactersUnreadError();
+  }
+}
+
+/** Sections whose signature went with its account */
+const originsOfSections = (rows: readonly { character_id: string; owner_signature: string }[] | null) =>
+  originsOf('character_id', (rows ?? []).flatMap((row) => (row.owner_signature === '\\x' ? [row.character_id] : [])));
 
 /** Display names and public signing keys of the given users */
 export async function loadPeople(supabase: ServerClient, ids: string[]): Promise<Map<string, CharacterPerson>> {
@@ -246,13 +265,14 @@ export async function loadPeople(supabase: ServerClient, ids: string[]): Promise
   if (unique.length === 0) return people;
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, display_name, username, public_key_ed25519, public_key_mldsa')
+    .select('id, display_name, username, public_key_ed25519, public_key_mldsa, deleted_at')
     .in('id', unique);
   noteUnread(error);
   for (const row of data ?? []) {
     people.set(row.id, {
       id: row.id,
-      name: row.display_name || row.username,
+      // A deleted account keeps its keys for 30 days, never its name
+      name: row.deleted_at ? '' : row.display_name || row.username,
       signingKeys:
         row.public_key_ed25519 && row.public_key_mldsa
           ? { ed25519PublicKey: row.public_key_ed25519, mldsaPublicKey: row.public_key_mldsa }
@@ -261,6 +281,10 @@ export async function loadPeople(supabase: ServerClient, ids: string[]): Promise
   }
   return people;
 }
+
+/** Handed over and not opened since. In a campaign only that asks for new keys, also once the giver's account is gone */
+const handoverWaits = (character: { handover_from: string | null; rekey_required: boolean; campaign_id: string | null }): boolean =>
+  character.handover_from !== null || (character.rekey_required && character.campaign_id !== null);
 
 export const unknownPerson = (id: string): CharacterPerson => ({ id, name: '', signingKeys: null });
 
@@ -279,23 +303,28 @@ export async function loadApprovals(supabase: ServerClient, characterIds: string
     .order('approved_at', { ascending: false })
     .order('id', { ascending: false });
   noteUnread(error);
-  const people = await loadPeople(supabase, (data ?? []).map((row) => row.approver_id));
+  const [people, origins] = await Promise.all([
+    loadPeople(supabase, (data ?? []).flatMap((row) => row.approver_id ?? [])),
+    originsOf('approval_id', (data ?? []).flatMap((row) => (row.approver_id ? [] : [row.id]))),
+  ]);
   for (const row of data ?? []) {
     const sheetHash = byteaToBase64(row.sheet_hash);
     const signature = byteaToBase64(row.signature);
     const iv = byteaToBase64(row.snapshot_iv);
     const ct = byteaToBase64(row.snapshot);
-    if (!sheetHash || !signature || !iv || !ct) continue;
+    if (!sheetHash || signature === null || !iv || !ct) continue;
+    const origin = origins.get(originKey(row.id, null, null));
     const list = result.get(row.character_id) ?? [];
     list.push({
       id: row.id,
-      approver: people.get(row.approver_id) ?? unknownPerson(row.approver_id),
+      approver: people.get(row.approver_id ?? '') ?? unknownPerson(row.approver_id ?? ''),
       revision: row.revision,
       keyVersion: row.key_version,
       sheetHash,
       signature,
       snapshot: { iv, ct },
       approvedAt: row.approved_at,
+      ...(origin ? { origin } : {}),
     });
     result.set(row.character_id, list);
   }
@@ -313,7 +342,7 @@ export async function loadCampaignCharacters(
 ): Promise<CampaignCharacterRecord[]> {
   let query = supabase
     .from('characters')
-    .select('id, public_id, owner_id, status, key_version, ruleset, updated_at, reserve_campaign_id, handover_from')
+    .select('id, public_id, owner_id, status, key_version, campaign_id, rekey_required, ruleset, updated_at, reserve_campaign_id, handover_from')
     .eq('campaign_id', campaignId)
     .eq('kind', options.kind ?? 'pc')
     .order('created_at', { ascending: true });
@@ -340,13 +369,14 @@ export async function loadCampaignCharacters(
     loadPeople(supabase, characters.flatMap((character) => [character.owner_id, ...(character.handover_from ? [character.handover_from] : [])])),
   ]);
   noteUnread(sectionError, grantError);
+  const origins = await originsOfSections(sections);
 
   return characters.flatMap((character) => {
     const status = toCharacterStatus(character.status);
     if (!status) return [];
     const owner = people.get(character.owner_id) ?? unknownPerson(character.owner_id);
     // Until the new owner re-encrypted a handed-over character, the former owner's signatures are on it
-    const signer = character.handover_from ? (people.get(character.handover_from) ?? unknownPerson(character.handover_from)) : null;
+    const signer = handoverWaits(character) ? (people.get(character.handover_from ?? '') ?? unknownPerson(character.handover_from ?? '')) : null;
     const record: CampaignCharacterRecord = {
       id: character.id,
       publicId: character.public_id,
@@ -375,7 +405,8 @@ export async function loadCampaignCharacters(
         if (!recipientKind || !wrappedKey || grant.campaign_key_version === null) return [];
         return [{ recipientKind, campaignKeyVersion: grant.campaign_key_version, wrappedKey }];
       });
-      record.sections[section] = { envelope, grants: keys };
+      const origin = origins.get(originKey(character.id, section, row.revision));
+      record.sections[section] = { envelope, grants: keys, ...(origin ? { origin } : {}) };
     }
     return [record];
   });

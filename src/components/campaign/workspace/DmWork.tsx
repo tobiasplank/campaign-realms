@@ -9,6 +9,7 @@ import type { CampaignModules } from '../../../types/database.types';
 const AudienceAutomat = later(() => import('./AudienceAutomat'));
 const TransferAutomat = later(() => import('../distribution/TransferAutomat'));
 const TrustedEntriesAutomat = later(() => import('./TrustedEntriesAutomat'));
+const FormerAutomat = later(() => import('./FormerAutomat'));
 const AttentionCount = later(() => import('./AttentionCount'));
 const QuestAutomat = later(() => import('../../quests/QuestAutomat'));
 const ShopAutomat = later(() => import('../../shops/ShopAutomat'));
@@ -22,6 +23,7 @@ export default function DmWork({ modules, playersEnterXp, counts, ...own }: { la
       {modules.shops && <ShopAutomat {...own} />}
       <AudienceAutomat userId={userId} campaignId={campaignId} modules={modules} />
       <TransferAutomat {...own} />
+      <FormerAutomat userId={userId} campaignId={campaignId} />
       {playersEnterXp && <TrustedEntriesAutomat userId={userId} campaignId={campaignId} />}
       {counts && <AttentionCount userId={userId} campaignId={campaignId} />}
       {modules.quests && <QuestAutomat {...own} />}

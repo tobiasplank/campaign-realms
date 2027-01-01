@@ -15,18 +15,19 @@ import type { AiStage } from '../../../src/lib/campaignContent/aiMark';
 import { isUuid, type PlainObject } from '../../../src/lib/validate';
 import type { OpenCampaign } from '../session';
 import { emptyReward, isReleased, parseQuest, QUEST_LIMITS, type QuestInvolved, type QuestObjective, type QuestPayload } from '../../../src/lib/quests/quest';
-import { fetchQuestRecipients, loadQuests, questShare, saveQuest, type OpenQuest } from '../../../src/lib/quests';
+import { fetchQuestRecipients, loadQuests, questRows, questShare, saveQuest, type OpenQuest } from '../../../src/lib/quests';
 import { loadWorldNodes, type WorldNode } from '../../../src/lib/world';
 import { uuidV7 } from '../../../src/lib/crypto/campaignContent';
 import { HIDDEN_LINK } from '../../../src/lib/world/links';
 import { framed } from '../limits';
+import { originHint, originTag, requireConfirmed } from '../origin';
 import { explain, requireDm, requireModule, type ToolContext } from './context';
 
 const fail = (message: string): ToolResult => ({ text: message, isError: true });
 
 export function describeQuests(quests: readonly OpenQuest[]): string {
   return quests
-    .map((quest) => `- ${quest.id} [${quest.payload.status}${quest.visibility === 'gm' ? ', DM only' : ''}] "${quest.payload.title}"${quest.payload.summary ? `: ${quest.payload.summary}` : ''}`)
+    .map((quest) => `- ${quest.id} [${quest.payload.status}${quest.visibility === 'gm' ? ', DM only' : ''}] "${quest.payload.title}"${quest.payload.summary ? `: ${quest.payload.summary}` : ''}${originTag(...questRows(quest))}`)
     .join('\n');
 }
 
@@ -47,7 +48,7 @@ export function questText(quest: OpenQuest): string {
   if (payload.reward.xp || payload.reward.text) lines.push('', `Reward: ${[payload.reward.xp ? `${payload.reward.xp} XP` : '', payload.reward.text].filter(Boolean).join('; ')}`);
   if (secret?.notes) lines.push('', 'DM notes:', secret.notes);
   if (quest.secret?.kept) lines.push('', 'More DM notes, hidden objectives or links are stored that have no room here; they appear once the DM notes are shorter.');
-  return lines.join('\n');
+  return lines.join('\n') + originHint(...questRows(quest));
 }
 
 const objectivesOf = (texts: readonly string[]): QuestObjective[] => texts.map((objective) => ({ id: uuidV7(), text: objective, state: 'open' }));
@@ -323,6 +324,7 @@ export function questTools({ session }: ToolContext): Tool[] {
           requireModule(open, 'quests');
           const quest = (await loadQuests(open.summary.id, open.keys, open.identity)).find((entry) => entry.id === id);
           if (!quest) return fail('No quest with this id. Use quest_list.');
+          requireConfirmed(...questRows(quest));
           const nodes = update.supporters || update.rivals ? await loadWorldNodes(open.summary.id, open.keys, open.identity) : [];
           const next = updatedQuest(quest, update, nodes);
           const stored = quest.secret?.payload;

@@ -13,12 +13,13 @@
  * Envelope (the API format, plan section 6.6):
  * `{ v: 1, iv, ct, sig, keyVersion, revision }` with base64 fields.
  */
+import { isSignedBy, type Signer } from './formerMembers';
 import { decryptAesGcm, encryptAesGcm } from './aes';
-import { base64ToBytes, bytesToBase64, bytesToUtf8, toBufferSource, utf8ToBytes } from './encoding';
+import { base64ToBytes, bytesToBase64, bytesToUtf8, joinFields, toBufferSource, utf8ToBytes } from './encoding';
 import { isCiphertextTierSize, padPlaintext, unpadPlaintext } from './padding';
-import { HYBRID_SIGNATURE_BYTES, signHybrid, verifyHybrid } from './signing';
+import { HYBRID_SIGNATURE_BYTES, signHybrid } from './signing';
 import { freeTurn } from './turns';
-import type { SigningPrivateKeys, SigningPublicKeys } from './types';
+import type { SigningPrivateKeys } from './types';
 import { isObject } from '../validate';
 
 /** `state` is the owner's play state (hit points, slots, uses); it is never approved or shared */
@@ -75,19 +76,8 @@ export function sectionAad(ctx: SectionContext): Uint8Array {
   return utf8ToBytes(`campaign-realms/character-section/v1|${ctx.characterId}|${ctx.section}|${ctx.keyVersion}|${ctx.revision}`);
 }
 
-/** Fields joined with a 4-byte length before each, so no two field lists give the same bytes */
-export function joinFields(fields: readonly Uint8Array[]): Uint8Array {
-  const total = fields.reduce((sum, field) => sum + 4 + field.length, 0);
-  const result = new Uint8Array(total);
-  const view = new DataView(result.buffer);
-  let offset = 0;
-  for (const field of fields) {
-    view.setUint32(offset, field.length);
-    result.set(field, offset + 4);
-    offset += 4 + field.length;
-  }
-  return result;
-}
+/** What is signed: the context and the sealed bytes */
+export const sectionMessage = (ctx: SectionContext, sealed: Pick<SectionEnvelope, 'iv' | 'ct'>): Uint8Array => joinFields([sectionAad(ctx), base64ToBytes(sealed.iv), base64ToBytes(sealed.ct)]);
 
 export async function sealSection(
   key: Uint8Array | CryptoKey,
@@ -98,7 +88,7 @@ export async function sealSection(
   const aad = sectionAad(ctx);
   const padded = padPlaintext(utf8ToBytes(JSON.stringify(value)));
   const { iv, ciphertext } = await encryptAesGcm(key, padded, aad);
-  const signature = signHybrid('character-section', joinFields([aad, base64ToBytes(iv), base64ToBytes(ciphertext)]), ownerKeys);
+  const signature = signHybrid('character-section', sectionMessage(ctx, { iv, ct: ciphertext }), ownerKeys);
   return { v: ENVELOPE_VERSION, iv, ct: ciphertext, sig: bytesToBase64(signature), keyVersion: ctx.keyVersion, revision: ctx.revision };
 }
 
@@ -118,13 +108,12 @@ export async function openSection(
   key: Uint8Array | CryptoKey,
   ctx: SectionContext,
   envelope: SectionEnvelope,
-  ownerKeys: SigningPublicKeys
+  ownerKeys: Signer
 ): Promise<OpenedSection> {
   if (envelope.keyVersion !== ctx.keyVersion || envelope.revision !== ctx.revision) throw new SectionError('context-mismatch');
   const aad = sectionAad(ctx);
-  const message = joinFields([aad, base64ToBytes(envelope.iv), base64ToBytes(envelope.ct)]);
   await freeTurn();
-  if (!verifyHybrid('character-section', message, base64ToBytes(envelope.sig), ownerKeys)) throw new SectionError('signature-invalid');
+  if (!(await isSignedBy({ domain: 'character-section', message: sectionMessage(ctx, envelope), signature: envelope.sig }, ownerKeys))) throw new SectionError('signature-invalid');
   let padded: Uint8Array;
   try {
     padded = await decryptAesGcm(key, { iv: envelope.iv, ciphertext: envelope.ct }, aad);
@@ -151,9 +140,10 @@ function base64Length(value: unknown, maxBytes: number): number | null {
 /**
  * Strict envelope check without any key (also used by the API routes before
  * storing): exact fields, version, IV length, ciphertext size tier,
- * signature length and counters.
+ * signature length and counters. Only what is `stored` may come without a
+ * signature: the key it belonged to went with its owner's account.
  */
-export function parseSectionEnvelope(value: unknown): SectionEnvelope | null {
+export function parseSectionEnvelope(value: unknown, stored = false): SectionEnvelope | null {
   if (!isObject(value)) return null;
   const record = value;
   const keys = Object.keys(record);
@@ -163,7 +153,7 @@ export function parseSectionEnvelope(value: unknown): SectionEnvelope | null {
   if (base64Length(record.iv, IV_BYTES) !== IV_BYTES) return null;
   const ctLength = base64Length(record.ct, 256 * 1024);
   if (ctLength === null || !isCiphertextTierSize(ctLength)) return null;
-  if (base64Length(record.sig, HYBRID_SIGNATURE_BYTES) !== HYBRID_SIGNATURE_BYTES) return null;
+  if (!(stored && record.sig === '') && base64Length(record.sig, HYBRID_SIGNATURE_BYTES) !== HYBRID_SIGNATURE_BYTES) return null;
   return {
     v: ENVELOPE_VERSION,
     iv: record.iv as string,
@@ -191,7 +181,7 @@ export async function hashSheetPlaintext(plaintext: Uint8Array): Promise<Uint8Ar
   return new Uint8Array(await crypto.subtle.digest('SHA-256', toBufferSource(plaintext)));
 }
 
-function approvalMessage(statement: ApprovalStatement): Uint8Array {
+export function approvalMessage(statement: ApprovalStatement): Uint8Array {
   const valid =
     UUID.test(statement.characterId) &&
     UUID.test(statement.campaignId) &&
@@ -212,12 +202,14 @@ export function signApproval(statement: ApprovalStatement, dmKeys: SigningPrivat
   return signHybrid('character-approval', approvalMessage(statement), dmKeys);
 }
 
-export function verifyApproval(statement: ApprovalStatement, signature: Uint8Array, dmKeys: SigningPublicKeys): boolean {
+export async function verifyApproval(statement: ApprovalStatement, signature: string, signer: Signer): Promise<boolean> {
+  let message: Uint8Array;
   try {
-    return verifyHybrid('character-approval', approvalMessage(statement), signature, dmKeys);
+    message = approvalMessage(statement);
   } catch {
     return false;
   }
+  return isSignedBy({ domain: 'character-approval', message, signature }, signer);
 }
 
 // ---------------------------------------------------------------------------

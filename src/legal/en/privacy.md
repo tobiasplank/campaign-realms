@@ -68,7 +68,13 @@ So that you do not reuse any of your last five passwords, we store a salted dige
 
 If you tick "Remember this device for 30 days" when the assistant signs in, we store a random identifier of this device as an irreversible hash with its expiry date. We delete it after 30 days or earlier, for example when you change your password or sign out everywhere. The legal basis is our legitimate interest in the security of the accounts (Art. 6(1)(f) GDPR).
 
-The legal basis is Art. 6(1)(b) GDPR. We keep your account until you request its deletion. During the alpha phase, the application does not yet offer a delete function; you can request deletion informally by email. This deletes your characters, chat messages, memberships and the campaigns you own, including their content. A campaign for which you named a Co-Owner is not deleted but passes on to that member. Content you created in other people's campaigns (such as wiki or journal entries) remains there but is no longer associated with your account.
+The legal basis is Art. 6(1)(b) GDPR. We keep your account until you delete it. You can do this at any time in the settings.
+
+When you confirm the deletion, we sign you out on all devices and note the time and whom you hand your campaigns to. For three days we delete nothing. If you sign in again during that time, the deletion is cancelled, and we delete your choice. After the three days we suspend your account. At most one day later we delete your email address, your name, your characters, chat messages, memberships and your key vault. After that we cannot restore the account.
+
+Campaigns you own then pass to the member you choose when deleting. If you choose nobody and others play along, a member can take the campaign over within 14 days. If there is another DM, DMs have priority for the first 7 days. After that we delete it with all of its content. Campaigns in which nobody else plays, or which nobody can open any more, are deleted together with your account.
+
+Content you created in other people's campaigns (such as wiki or journal entries) remains there, but without your name. So that the other members can verify that this content is unchanged, we keep a random identifier and your public signing key for it for at most 30 days. Then we delete both. After that, the identifier stays on a deletion list with the date of the deletion for another 30 days, so that your account does not return if we have to restore a backup. The random identifier can remain in encrypted content and in the file paths of pictures. It then no longer leads to any account. If your name appears in texts, we cannot remove it there, because we cannot read the texts. Please ask the game master of the campaign.
 
 ### End-to-end encryption
 
@@ -140,7 +146,7 @@ When Campaign Realms is accessed, technical data such as IP address, time, reque
 
 ### Backups
 
-We back up the database and uploaded files daily. Encrypted content remains encrypted in the backups. Backups are deleted after 14 days; deleted data may therefore remain in backups for up to 14 days.
+We back up the database and uploaded files daily. Encrypted content remains encrypted in the backups. Backups are deleted after 14 days; deleted data may therefore remain in backups for up to 14 days. If no new backup succeeds in that time, we keep the existing ones until one succeeds, but for no longer than 30 days.
 
 ### Fonts and icons
 

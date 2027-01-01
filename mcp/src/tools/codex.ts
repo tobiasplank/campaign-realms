@@ -11,8 +11,8 @@ import { nextAiStage, type AiStage } from '../../../src/lib/campaignContent/aiMa
 import { clip, type PlainObject } from '../../../src/lib/validate';
 import { WIKI_LIMITS, WIKI_TYPES, type WikiType } from '../../../src/lib/wiki/entry';
 import { parseWikiDoc, WIKI_DOC_LIMITS, type WikiDoc } from '../../../src/lib/wiki/doc';
-import { fetchWikiRecipients, loadWiki, saveWikiEntry, type OpenWikiItem } from '../../../src/lib/wiki/store';
-import type { WorldNode, WorldNodeInput } from '../../../src/lib/world';
+import { articleRows, fetchWikiRecipients, loadWiki, saveWikiEntry, type OpenWikiItem } from '../../../src/lib/wiki/store';
+import { nodeRows, type WorldNode, type WorldNodeInput } from '../../../src/lib/world';
 import { isWorldType } from '../../../src/lib/world/articles';
 import type { VisibilityOf } from '../../../src/lib/world/links';
 import { WORLD_LIMITS } from '../../../src/lib/world/node';
@@ -22,6 +22,7 @@ import { dropArticle, findDuplicate, HIDDEN_LINK_TEXT, loadWorldState, saveNode,
 import { uuidV7 } from '../../../src/lib/crypto/campaignContent';
 import { appendMarkdown, docToMarkdown } from '../../../src/lib/textImport/markdown';
 import { explain, requireDm, requireModule, type ToolContext } from './context';
+import { originHint, originTag, requireConfirmed } from '../origin';
 import type { OpenCampaign } from '../session';
 
 const fail = (message: string): ToolResult => ({ text: message, isError: true });
@@ -29,7 +30,7 @@ const fail = (message: string): ToolResult => ({ text: message, isError: true })
 const reach = (item: OpenWikiItem): string => (item.visibility === 'gm' ? 'DM only' : item.visibility === 'party' ? 'everyone' : 'selected');
 
 export const describeArticles = (items: readonly OpenWikiItem[]): string =>
-  items.map((item) => `- ${item.id} [${item.payload.type}, ${reach(item)}] "${item.payload.title}"${item.payload.summary ? `: ${item.payload.summary}` : ''}`).join('\n');
+  items.map((item) => `- ${item.id} [${item.payload.type}, ${reach(item)}] "${item.payload.title}"${item.payload.summary ? `: ${item.payload.summary}` : ''}${originTag(...articleRows(item))}`).join('\n');
 
 async function openCodex(session: ToolContext['session'], publicId: string): Promise<OpenCampaign> {
   const open = await session.open(publicId);
@@ -118,6 +119,7 @@ export function planArticle(args: CodexArgs, nodes: readonly WorldNode[], reader
 export async function writeCodexArticle(open: OpenCampaign, state: Pick<WorldState, 'nodes' | 'readers'>, args: CodexArgs, stage: AiStage = 'generated'): Promise<{ id: string; worldId: string | null; node: WorldNode | null }> {
   const { id, entry, node, problem } = planArticle(args, state.nodes, state.readers, stage);
   if (problem) throw new Error(problem);
+  if (entry?.previous) requireConfirmed(...nodeRows(entry.previous));
   if (entry) await saveNode(open, entry.input, entry.previous, { visibilityOf: (target) => (target === id ? args.visibility : state.readers(target)) });
   try {
     await storeArticle(open, { id, title: args.title, type: args.type, summary: args.summary, doc: args.doc, visibility: args.visibility, ai: args.ai ?? stage });
@@ -171,7 +173,7 @@ export function codexTools({ session, budget }: ToolContext): Tool[] {
           const item = (await loadWiki(open.summary.id, open.keys, open.identity)).items.find((entry) => entry.id === id);
           if (!item) return fail('No codex article with this id. Use codex_list.');
           const summary = item.payload.summary ? `\n\n${item.payload.summary}` : '';
-          return { text: `# ${item.payload.title} [${item.payload.type}, ${reach(item)}]${summary}\n\n${docToMarkdown(item.payload.doc)}` };
+          return { text: `# ${item.payload.title} [${item.payload.type}, ${reach(item)}]${summary}\n\n${docToMarkdown(item.payload.doc)}${originHint(...articleRows(item))}` };
         } catch (err) {
           return fail(explain(err));
         }
@@ -221,6 +223,7 @@ export function codexTools({ session, budget }: ToolContext): Tool[] {
           const wiki = await loadWiki(open.summary.id, open.keys, open.identity);
           const item = wiki.items.find((entry) => entry.id === id);
           if (!item) return fail('No codex article with this id. Use codex_list.');
+          requireConfirmed(...articleRows(item));
           // DM roles read the article with its secret passages; the secret marks must stay
           const doc = parseWikiDoc(appendMarkdown(item.payload.doc, markdown), { secrets: true });
           if (!doc) return fail('The article would get too long or the formatting is not supported.');

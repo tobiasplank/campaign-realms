@@ -1,0 +1,35 @@
+---
+/**
+ * Tells once, on the first page after signing in again, that the account
+ * stays (src/lib/closing/kept.ts); BaseDocument shows it while the note is
+ * there, and closing it takes the note away.
+ */
+import Button from '../base/Button.astro';
+const { t } = Astro.locals;
+---
+
+<dialog class="realm-dialog realm-dialog--sm" aria-labelledby="account-kept-title" data-account-kept>
+  <div class="realm-dialog__panel">
+    <button type="button" data-sheet-head class="realm-sheet-grip" data-close aria-label={t('closing.kept.close')}></button>
+    <h2 id="account-kept-title" data-sheet-head class="px-5 pt-4 pb-2 font-serif text-2xl font-medium leading-tight text-heading">{t('closing.kept.title')}</h2>
+    <div class="space-y-4 px-5 pt-4 pb-6">
+      <p class="text-sm">{t('closing.kept.text')}</p>
+      <div class="flex flex-col items-center gap-1 pt-1 pb-3">
+        <Button type="button" variant="primary" class="w-full max-w-80" data-close>{t('closing.kept.close')}</Button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<script>
+  import { KEPT_COOKIE } from '../../lib/closing/keptNote';
+  import { openModal } from '../../lib/ui/modal';
+  const dialog = document.querySelector<HTMLDialogElement>('[data-account-kept]');
+  if (dialog) {
+    for (const button of dialog.querySelectorAll('[data-close]')) button.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => {
+      document.cookie = `${KEPT_COOKIE}=; path=/; max-age=0; SameSite=Lax`;
+    });
+    openModal(dialog);
+  }
+</script>

@@ -15,17 +15,18 @@ import UnlockEditor, { type UnlockTargets } from './UnlockEditor';
 import { AiNote } from '../campaign/assistant/AiTag';
 import { setEditTarget } from './wizard/handoff';
 import type { ContentWorkspace } from './workspace';
-import { deleteCampaignContent, saveCampaignContent } from '../../lib/campaignContent/client';
+import { ContentRequestError, saveCampaignContent } from '../../lib/campaignContent/client';
 import { LIBRARY_CONTENT } from '../../lib/campaignContent/kinds';
 import { keepAiMark } from '../../lib/campaignContent/aiMark';
 import type { WizardKind } from '../../lib/campaignContent/drafts';
 import { contentDependencies, isCharacterOptionKind, setCharacterOption } from '../../lib/campaignContent/characterContent';
 import { reconcileUnlocks } from '../../lib/campaignContent/unlocks';
-import { loadCampaignLibrary, saveWithRetry } from '../../lib/campaignContent/library';
+import { deleteLibraryContent, loadCampaignLibrary, saveWithRetry } from '../../lib/campaignContent/library';
 import { formatMessage } from '../../lib/ui/format';
-import { showToast } from '../../lib/ui/toast';
+import { showFailure, showToast } from '../../lib/ui/toast';
 import type { CharacterOptionRule } from '../../lib/campaignContent/payload';
 import { disableEntries, disableKeyOf, forgetContent, type LibraryKind, type ResolvedEntry } from '../../lib/campaignContent/resolve';
+import FormerNote from '../campaign/former/FormerNote';
 import '../../i18n/parts/base';
 import '../../i18n/parts/library';
 import '../../styles/library.css';
@@ -74,10 +75,16 @@ export default function LibraryEntry({ workspace, entry, name, targets }: Librar
       const id = entry.contentId;
       if (!id) return;
       const ids = [...(entry.gmContentId ? [entry.gmContentId] : []), id];
-      await workspace.changeManifest((manifest) => ids.reduce(forgetContent, manifest));
-      for (const rowId of ids) {
-        await deleteCampaignContent(workspace.campaignId, rowId);
-        workspace.setLibrary((current) => ({ ...current, entries: current.entries.filter((row) => row.id !== rowId) }));
+      try {
+        await deleteLibraryContent(
+          workspace.campaignId,
+          ids,
+          () => workspace.changeManifest((manifest) => ids.reduce(forgetContent, manifest)),
+          (rowId) => workspace.setLibrary((current) => ({ ...current, entries: current.entries.filter((row) => row.id !== rowId) })),
+        );
+      } catch (err) {
+        console.error('[content] Deleting an entry failed:', err instanceof ContentRequestError ? err.status : 'unknown');
+        showFailure(err, t.actionFailed, err instanceof ContentRequestError && err.status === 403);
       }
     });
 
@@ -108,7 +115,7 @@ export default function LibraryEntry({ workspace, entry, name, targets }: Librar
     try {
       await workspace.changeManifest((manifest) => setCharacterOption(manifest, [row.id, ...needed], rule));
       await reconcileUnlocks(workspace.campaignId, workspace.keys, workspace.identity);
-      const fresh = await loadCampaignLibrary(workspace.campaignId, workspace.keys, workspace.identity);
+      const fresh = await loadCampaignLibrary(workspace.campaignId, workspace.keys, workspace.identity, { toRead: true });
       workspace.setLibrary(() => fresh);
       showToast(t.unlockScope.saved);
     } finally {
@@ -127,6 +134,7 @@ export default function LibraryEntry({ workspace, entry, name, targets }: Librar
   return (
     <div className="space-y-6">
       {payload?.ai && <AiNote lang={locale} marked={payload.ai} onRemove={removeAi} />}
+      <FormerNote rows={library.entries.filter((candidate) => candidate.id === entry.contentId || candidate.id === entry.gmContentId).map((candidate) => candidate.handle)} isDm />
       <EntryDetail entry={entry} payload={payload} gmPayload={gmPayload} locale={locale} dictionary={dictionary} library={library} />
       {entry.source === 'campaign' && entry.contentId && isCharacterOptionKind(entry.kind) && (
         <UnlockEditor name={name} rule={library.ruleset.manifest.characterOptions[entry.contentId]} targets={targets} locale={locale} busy={busy} dictionary={dictionary} onSave={setUnlockRule} />

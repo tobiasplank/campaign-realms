@@ -14,6 +14,7 @@ import { isOwnDisabled } from '../campaignContent/resolve';
 import { isCharacterOptionKind } from '../campaignContent/characterContent';
 import type { ContentRecord } from '../campaignContent/wire';
 import { kindsOf, type ContentIn } from '../campaignContent/registry';
+import { mayUse } from '../crypto/formerMembers';
 import type { Identity } from '../crypto/identity';
 import { openCatalogIndex, sealCatalogIndex, type SealedCatalogIndex } from '../crypto/catalogIndex';
 import { PaddingError } from '../crypto/padding';
@@ -144,7 +145,7 @@ async function rowsInScope(campaign: CatalogCampaign, records: readonly ContentR
   const ruleset = records.find((record) => record.kind === 'ruleset');
   if (!ruleset) return [];
   const opened = await openCampaignContent(LIBRARY_CONTENT, ruleset, keys, identity);
-  if (!opened.ok || opened.value.kind !== 'ruleset') return [];
+  if (!opened.ok || opened.value.kind !== 'ruleset' || !mayUse(opened.handle)) return [];
   const manifest = opened.value.payload;
   const unlocked = new Set([...Object.keys(manifest.characterOptions), ...Object.values(manifest.overrides)].filter((id) => !isOwnDisabled(manifest, id)));
   return records
@@ -188,7 +189,7 @@ export async function syncCatalog(campaigns: readonly CatalogCampaign[], identit
           continue;
         }
         const result = await openCampaignContent(LIBRARY_CONTENT, record, keys, identity);
-        if (result.ok && listed(result.value)) opened.push({ record, payload: result.value, readonly });
+        if (result.ok && listed(result.value) && mayUse(result.handle)) opened.push({ record, payload: result.value, readonly });
       }
     }),
   );

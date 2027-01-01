@@ -4,7 +4,7 @@ import { adminDenial, type AdminCheckInput } from '../admin';
 const admin: AdminCheckInput = {
   userId: 'u1',
   hasServiceClient: true,
-  flags: { isAdmin: true, isBanned: false, mfaEnabled: true },
+  flags: { isAdmin: true, isBanned: false, mfaEnabled: true, mayBeKept: false },
   assurance: { current: 'aal2', next: 'aal2', confirmed: null },
 };
 
@@ -22,8 +22,8 @@ describe('adminDenial', () => {
   });
 
   it('refuses accounts that are not admins, banned or without a readable profile', () => {
-    expect(adminDenial({ ...admin, flags: { isAdmin: false, isBanned: false, mfaEnabled: true } })).toBe('forbidden');
-    expect(adminDenial({ ...admin, flags: { isAdmin: true, isBanned: true, mfaEnabled: true } })).toBe('forbidden');
+    expect(adminDenial({ ...admin, flags: { isAdmin: false, isBanned: false, mfaEnabled: true, mayBeKept: false } })).toBe('forbidden');
+    expect(adminDenial({ ...admin, flags: { isAdmin: true, isBanned: true, mfaEnabled: true, mayBeKept: false } })).toBe('forbidden');
     expect(adminDenial({ ...admin, flags: null })).toBe('forbidden');
   });
 

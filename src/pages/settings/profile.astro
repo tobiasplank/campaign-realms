@@ -1,6 +1,7 @@
 ---
 /** Picture, names and mail address, and beside them what changed about the account lately */
 import SettingsLayout from '../../layouts/SettingsLayout.astro';
+import AccountClosing from '../../components/settings/AccountClosing';
 import HistoryList from '../../components/settings/HistoryList';
 import ProfileForm from '../../components/settings/ProfileForm.astro';
 import ProfilePicture from '../../components/settings/ProfilePicture';
@@ -15,11 +16,17 @@ if (!user) return Astro.redirect('/login?redirect=/settings/profile');
 
 const events = await readEvents(user.id, 5);
 const entries = events && historyEntries(events, getTranslations(locale).settings.devices, locale);
+const { codeField, mfaChallenge } = getTranslations(locale).auth;
 ---
 
 <SettingsLayout area="profile">
   <ProfilePicture client:load lang={locale} name={user.displayName || user.username || ''} avatarUrl={toAssetProxyUrl(user.avatarUrl)} />
   <ProfileForm user={user} pendingEmail={user.pendingEmail} />
+  <section class="realm-settings__part">
+    <h3>{t('closing.dialog.sectionTitle')}</h3>
+    <p class="mb-3">{t('closing.dialog.sectionText')}</p>
+    <AccountClosing client:load lang={locale} userId={user.id} hasApp={user.mfaEnabled === true} codeLabels={{ codeField, mfaChallenge }} label={t('closing.dialog.open')} />
+  </section>
   <section slot="side" class="realm-settings__part">
     <h3>{t('settings.history.heading')}</h3>
     {entries?.length ? <HistoryList client:load lang={locale} entries={entries} now={new Date().toISOString()} allHref="/settings/history" /> : <p class="text-fg-secondary">{t(entries ? 'settings.history.empty' : 'settings.history.loadFailed')}</p>}

@@ -24,7 +24,7 @@ const table = vi.hoisted(() => (name: string) => {
     return { data: { id: 'other', username: 'jonas', is_admin: true, is_banned: false, mfa_enabled: false, public_key_x25519: null, public_key_mlkem: null }, count: 0, error: null };
   };
   const chain: Record<string, unknown> = {};
-  for (const step of ['select', 'gte', 'lt', 'neq']) chain[step] = () => chain;
+  for (const step of ['select', 'gte', 'lt', 'neq', 'is']) chain[step] = () => chain;
   chain.eq = (column: string) => {
     if (column === 'is_admin') read = 'admins';
     return chain;

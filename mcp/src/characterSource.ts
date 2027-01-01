@@ -16,7 +16,7 @@ import { approvalTarget, openGrantedSection, type ApprovalTarget } from '../../s
 import { fetchProposal } from '../../src/lib/characters/proposals';
 import type { ProposalStatus } from '../../src/lib/characters/proposalWire';
 import type { CampaignCharacterRecord, CharacterRecord } from '../../src/lib/characters/wire';
-import { fetchCharacterRules, loadStanding } from '../../src/lib/campaign/advancementStore';
+import { fetchCharacterRules, loadStanding, type StandingWait } from '../../src/lib/campaign/advancementStore';
 import type { CampaignCharacterRules } from '../../src/lib/campaign/rules';
 import type { CharacterStanding } from '../../src/lib/campaign/advancements';
 import { applyInventoryChanges, type Holdings } from '../../src/lib/campaign/inventory';
@@ -58,6 +58,8 @@ export interface LoadedCharacter {
   holdings: Holdings | null;
   rules: CampaignCharacterRules | null;
   standing: CharacterStanding | null;
+  /** Why the Experience Points and levels are not known */
+  standingWaits?: StandingWait | null;
   approval: SheetApproval | null;
   proposal: ProposalStatus | null;
   missing: SheetGap[];
@@ -100,6 +102,7 @@ async function campaignParts(campaign: NonNullable<LoadedCharacter['campaign']>,
     holdings: ledger ? applyInventoryChanges(derived.sheet.equipment, ledger.changes, ledger.book, defaultConditionOf(ledger.conditions)) : null,
     rules,
     standing: standing?.standing ?? null,
+    standingWaits: standing?.waits ?? null,
     proposal: proposal?.proposal?.status ?? null,
     missing,
   };
@@ -215,6 +218,7 @@ export const viewOf = (character: LoadedCharacter): SheetView => ({
   sheetRevision: character.sheetRevision,
   holdings: character.holdings,
   standing: character.standing,
+  standingWaits: character.standingWaits ?? null,
   approval: character.approval,
   proposal: character.proposal,
   missing: character.missing,

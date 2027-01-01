@@ -13,6 +13,7 @@ import AdminReleaseNotes from '../components/admin/AdminReleaseNotes';
 import AdminReports from '../components/admin/AdminReports';
 import AdminSrdContent from '../components/admin/AdminSrdContent';
 import AdminSystem from '../components/admin/AdminSystem';
+import AdminClosing from '../components/admin/AdminClosing';
 import AdminUsers from '../components/admin/AdminUsers';
 import AdminVersions from '../components/admin/AdminVersions.astro';
 import MailCodePause from '../components/admin/MailCodePause.astro';
@@ -118,6 +119,7 @@ async function loadPlanLimits() {
 
       {overview && <AdminOverview overview={overview} settings={settings} seatLimit={planLimits?.max_campaign_seats ?? null} />}
       {tab === 'users' && (users ? <AdminUsers client:load users={users} total={userCount} currentUserId={user.id} lang={locale} /> : <Alert tone="danger">{t('api.admin.loadFailed')}</Alert>)}
+      {tab === 'users' && <AdminClosing client:idle lang={locale} />}
       {tab === 'invites' && <RegistrationInvites client:load lang={locale} registrationOpen={settings.registration_open} />}
       {tab === 'campaigns' && (campaigns ? <AdminCampaigns client:load campaigns={campaigns} total={campaignCount} seatLimit={planLimits?.max_campaign_seats ?? 0} lang={locale} /> : <Alert tone="danger">{t('api.admin.loadFailed')}</Alert>)}
       {tab === 'reports' && <AdminReports client:load lang={locale} />}

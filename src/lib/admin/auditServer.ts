@@ -91,14 +91,14 @@ export async function loadAuditPage(db: Db, { filter, before, limit = AUDIT_ROWS
   const rows = data.slice(0, limit);
   const last = rows.at(-1);
   const admins = new Map<string, string>();
-  for (const chunk of idChunks([...new Set(rows.map((row) => row.admin_id))])) {
+  for (const chunk of idChunks([...new Set(rows.flatMap((row) => row.admin_id ?? []))])) {
     const { data: found, error: failed } = await db.from('profiles').select('id, username, display_name').in('id', chunk);
     if (failed) logApiError('admin', 'Loading the names of the log failed', failed);
     for (const profile of found ?? []) admins.set(profile.id, profile.display_name || profile.username);
   }
   const names = await namesFor(db, rows, locale);
   return {
-    entries: rows.map((row) => ({ id: row.id, at: row.created_at, admin: admins.get(row.admin_id) || t('api.admin.systemAdmin'), ...auditText(row, names, t, locale) })),
+    entries: rows.map((row) => ({ id: row.id, at: row.created_at, admin: admins.get(row.admin_id ?? '') || t('api.admin.systemAdmin'), ...auditText(row, names, t, locale) })),
     next: data.length > limit && last ? `${last.created_at}_${last.id}` : null,
   };
 }

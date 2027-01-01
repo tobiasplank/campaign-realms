@@ -46,6 +46,7 @@ import { currentDateText, useCalendar } from '../calendar/useCalendar';
 import { downloadText, exportFileName, journalMarkdown, type ExportEntry, type ExportSection } from '../../lib/journal/export';
 import { worldPath } from '../../lib/world';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/base';
 import '../../i18n/parts/campaign';
 import '../../i18n/parts/codex';
 import '../../i18n/parts/identity';
@@ -79,6 +80,7 @@ import {
   type OpenPrivateEntry,
   type PartyJournal,
 } from '../../lib/journal/store';
+import FormerNote from '../campaign/former/FormerNote';
 
 export interface JournalMember {
   id: string;
@@ -302,10 +304,15 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
   const entries = party.entries.filter((entry) => entry.payload.type === 'entry');
   const reports = party.entries.filter((entry) => entry.payload.type === 'session');
   const commentsOf = (entryId: string) => party.comments.filter((comment) => comment.payload.entryId === entryId);
-  const authorName = (entry: OpenJournalEntry) => {
+  /** null: a former member, whose name is gone */
+  const authorName = (entry: OpenJournalEntry): string | null => {
     const author = entry.payload.author;
     if (author.kind === 'character') return names.get(author.characterId) ?? t.unknownCharacter;
-    return (entry.record.creatorId && memberNames.get(entry.record.creatorId)) || entry.record.author?.name || t.unknownAuthor;
+    return (entry.record.creatorId && memberNames.get(entry.record.creatorId)) || entry.record.author?.name || null;
+  };
+  const byAuthor = (entry: OpenJournalEntry) => {
+    const name = authorName(entry);
+    return name ? formatMessage(t.entry.by, { name }) : t.entry.byFormer;
   };
   const assignedName = (entry: OpenJournalEntry) => {
     if (entry.payload.assignedCharacterId) return names.get(entry.payload.assignedCharacterId) ?? t.unknownCharacter;
@@ -426,13 +433,13 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
         text: plain(entry.payload.text, entry),
         createdAt: entry.record.createdAt,
         meta: [
-          entry.payload.type === 'entry' ? formatMessage(t.entry.by, { name: authorName(entry) }) : '',
+          entry.payload.type === 'entry' ? byAuthor(entry) : '',
           entry.payload.inGameDate ? formatMessage(t.entry.inGame, { date: entry.payload.inGameDate }) : '',
           placeText(entry.payload.placeId),
           assignedName(entry) ? formatMessage(t.entry.assignedTo, { name: assignedName(entry) ?? '' }) : '',
         ].filter(Boolean),
         comments: commentsOf(entry.id).map((comment) => ({
-          author: (comment.record.creatorId && memberNames.get(comment.record.creatorId)) || comment.record.author?.name || t.unknownAuthor,
+          author: (comment.record.creatorId && memberNames.get(comment.record.creatorId)) || comment.record.author?.name || dictionary.ui.formerMember,
           createdAt: comment.record.createdAt,
           text: plain(comment.payload.text),
         })),
@@ -487,7 +494,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
         : formatMessage(t.sessions.runningSince, { day: dayLabel(session.startedAt, props.lang).toLocaleLowerCase(props.lang), time: timeFormat.format(new Date(session.startedAt)) });
   const privateTitle = (entry: OpenPrivateEntry) => entry.payload.title || formatMessage(t.entry.untitled, { date: shortDay(entry.createdAt, props.lang) });
   const partyDetail = (entry: OpenJournalEntry) =>
-    [formatMessage(t.entry.by, { name: authorName(entry) }), assignedName(entry) ? formatMessage(t.entry.assignedShort, { name: assignedName(entry) ?? '' }) : shortDay(entry.record.createdAt, props.lang)].join(', ');
+    [byAuthor(entry), assignedName(entry) ? formatMessage(t.entry.assignedShort, { name: assignedName(entry) ?? '' }) : shortDay(entry.record.createdAt, props.lang)].join(', ');
 
   /** What the list of the open tab shows */
   const rows: { id: string; name: string; detail: string; text: string; more: string | null }[] =
@@ -636,7 +643,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
           id={entry.id}
           title={entry.payload.title}
           about={[
-            formatMessage(t.entry.by, { name: authorName(entry) }),
+            byAuthor(entry),
             sessionLabel(entry.payload.sessionId) ?? shortDay(entry.record.createdAt, props.lang),
             entry.payload.inGameDate && formatMessage(t.entry.inGameShort, { date: entry.payload.inGameDate }),
             assignedName(entry) && formatMessage(t.entry.assignedShort, { name: assignedName(entry) ?? '' }),
@@ -659,6 +666,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
             )
           }
           bar={confirmation.bar(entry.id)}
+          former={<FormerNote rows={[entry.handle, ...(fragments.get(entry.id) ?? []).map((fragment) => fragment.handle)]} isDm={props.isDm} />}
         >
           <JournalComments
             t={t}
@@ -720,6 +728,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
           )
         }
         bar={confirmation.bar(session.id)}
+        former={report && <FormerNote rows={[report.handle, ...(fragments.get(report.id) ?? []).map((fragment) => fragment.handle)]} isDm={props.isDm} />}
       >
         {written.length > 0 && (
           <section>

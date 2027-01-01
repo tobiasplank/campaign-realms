@@ -7,24 +7,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Identity } from '../../lib/crypto/identity';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
-import type { CharacterStanding, LedgerEntry, OpenRequest } from '../../lib/campaign/advancements';
-import { loadStanding, sendAdvancementRequest, setXpTotal } from '../../lib/campaign/advancementStore';
+import { loadStanding, sendAdvancementRequest, setXpTotal, type LoadedStanding } from '../../lib/campaign/advancementStore';
 import { setGrantedLevel, type GrantOutcome } from '../../lib/campaign/grantedLevels';
 import type { CampaignCharacterRules } from '../../lib/campaign/rules';
 import { REQUEST_VERSION } from '../../lib/campaign/advancements';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 
-export interface AdvancementStanding {
-  standing: CharacterStanding;
-  /** The player's entries for this character no DM has answered yet, newest first */
-  pending: OpenRequest[];
-  /** Latest experience points the player entered themselves that the ledger holds, newest first */
-  entered: LedgerEntry[];
-}
-
 export interface AdvancementState {
   /** null while loading, without a campaign or with free advancement */
-  value: AdvancementStanding | null;
+  value: LoadedStanding | null;
   failed: boolean;
   /** Tries again after a failure */
   again: () => void;
@@ -56,7 +47,7 @@ export function useAdvancement({
   level: number | null;
 }): AdvancementState {
   const enabled = campaignId !== null && rules.advancement !== 'free' && level !== null;
-  const [value, setValue] = useState<AdvancementStanding | null>(null);
+  const [value, setValue] = useState<LoadedStanding | null>(null);
   const [failed, setFailed] = useState(false);
   const [run, setRun] = useState(0);
   useRealtime(campaignId ?? '', LIVE_TABLES, () => setRun((count) => count + 1), { enabled, throttleMs: 1500 });

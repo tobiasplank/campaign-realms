@@ -41,24 +41,25 @@ interface RewrappedGrants {
  * Creates version `from + 1` of a key and keeps the caller's own copy. For a
  * rotation, `rewrap` re-wraps every campaign grant of that kind for the new
  * key; the server moves them in the same transaction. A `restart` re-wraps
- * nothing: nobody can open the old key any more.
+ * nothing: nobody can open the old key any more. `replace-lost` is a restart
+ * of the DM key that the server refuses while anybody has a copy left.
  */
 export async function createKey(
   state: CampaignKeyState,
   keyKind: CampaignKeyKind,
   identity: Identity,
-  rewrap?: 'restart' | ((newKey: Uint8Array, newDmKeypair: DmKeypair | null) => Promise<RewrappedGrants>),
+  rewrap?: 'restart' | 'replace-lost' | ((newKey: Uint8Array, newDmKeypair: DmKeypair | null) => Promise<RewrappedGrants>),
 ): Promise<void> {
   const fromVersion = state.versions[keyKind];
   const ctx = { campaignId: state.campaignId, keyKind, keyVersion: fromVersion + 1 };
   const key = generateCampaignKey();
   const dmKeypair = keyKind === 'dm' ? await deriveDmKeypair(key, state.campaignId, ctx.keyVersion) : null;
-  const restarts = rewrap === 'restart';
+  const restarts = typeof rewrap === 'string';
   const grants = typeof rewrap === 'function' ? await rewrap(key, dmKeypair) : { rewrapped: [], rewrappedContent: [] };
   await request(campaignKeysUrl(state.campaignId), {
     method: 'POST',
     body: JSON.stringify({
-      action: restarts ? 'restart' : 'rotate',
+      action: restarts ? rewrap : 'rotate',
       keyKind,
       fromVersion,
       keyCheck: await campaignKeyCheck(key, ctx),

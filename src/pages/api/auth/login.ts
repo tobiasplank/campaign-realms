@@ -23,10 +23,26 @@ import { errorCode } from '../../../lib/api/errors';
 /** No answer says nothing about the password: whoever is told it is wrong resets a good one */
 const notNow = (error: 'tryLater' | 'rateLimited') => new Response(JSON.stringify({ error }), { status: error === 'tryLater' ? 503 : 429, headers: { 'Content-Type': 'application/json' } });
 
+/** Refusals come only at multiples of this time, so their speed tells nothing either */
+const REFUSAL_STEP_MS = 500;
+
+/**
+ * The one answer to a sign-in that did not work: unknown name, wrong
+ * password, or an account that is suspended or being deleted. The sign-in
+ * service reports the last before it looks at the password, so telling them
+ * apart would tell everybody. The text names every reason. `startedAt`:
+ * once the request was read, so nobody uses up the time by sending slowly.
+ */
+async function refused(startedAt: number): Promise<Response> {
+  await new Promise((resolve) => setTimeout(resolve, REFUSAL_STEP_MS - ((performance.now() - startedAt) % REFUSAL_STEP_MS)));
+  return new Response(JSON.stringify({ error: 'invalidCredentials' }), { status: 400, headers: { 'Content-Type': 'application/json' } });
+}
+
 export const POST: APIRoute = async (context) => {
   const { request, locals } = context;
   try {
     const fields = await readTextFields(request, ['identifier', 'password', 'redirect', 'client', 'device', 'stay']);
+    const startedAt = performance.now();
     if (!fields) {
       return new Response(
         JSON.stringify({ error: 'missingFields' }),
@@ -88,10 +104,7 @@ export const POST: APIRoute = async (context) => {
     }
 
     if (!emailToUse) {
-      return new Response(
-        JSON.stringify({ error: 'invalidCredentials' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
+      return refused(startedAt);
     }
 
     // On a client that keeps nothing: the browser gets a session only with the second factor
@@ -107,7 +120,7 @@ export const POST: APIRoute = async (context) => {
 
     // An unconfirmed address is only reported after a correct password
     if (!error || error.code === 'email_not_confirmed') guess.right();
-    else if (isUnclear(error)) guess.unchecked();
+    else if (error.code !== 'user_banned' && isUnclear(error)) guess.unchecked();
 
     if (error || !data.user || !data.session) {
       // Only reported after a correct password, so it reveals nothing new
@@ -117,18 +130,11 @@ export const POST: APIRoute = async (context) => {
           headers: { 'Content-Type': 'application/json' },
         });
       }
-      // Answered before the password is checked, so it also shows after a wrong one
-      if (error?.code === 'user_banned') {
-        return new Response(JSON.stringify({ error: 'userBanned' }), { status: 403, headers: { 'Content-Type': 'application/json' } });
-      }
-      if (isUnclear(error)) {
+      if (error?.code !== 'user_banned' && isUnclear(error)) {
         console.warn('[Auth Login] The sign-in service gave no answer:', errorCode(error));
         return notNow(error?.status === 429 ? 'rateLimited' : 'tryLater');
       }
-      return new Response(
-        JSON.stringify({ error: 'invalidCredentials' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
+      return refused(startedAt);
     }
 
     // user_metadata is writable by the user and never decides anything here:

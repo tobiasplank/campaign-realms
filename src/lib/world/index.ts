@@ -97,6 +97,9 @@ export interface WorldNode {
   record?: ContentRecord;
 }
 
+/** Every row a run asks for before it stores the entry */
+export const nodeRows = ({ handle, links, tieRows }: Pick<WorldNode, 'handle' | 'links' | 'tieRows'>): (ContentHandle | undefined)[] => [handle, links?.handle, ...[...(links?.others ?? []), ...(tieRows?.party ?? []), ...(tieRows?.gm ?? [])].map((row) => row.handle)];
+
 export interface WorldGraph {
   /** Sorted by title */
   nodes: WorldNode[];
@@ -394,6 +397,9 @@ export interface OpenWhereabouts {
   /** Rows for DM roles these keys don't open; hidden places may stand in one */
   closed: boolean;
 }
+
+/** Every row a run asks for before it stores where they are */
+export const whereaboutsRows = ({ handle, hidden }: OpenWhereabouts): (ContentHandle | null | undefined)[] => [handle, hidden?.handle];
 
 /** Where parties and characters are: one row per campaign, the newest wins; DM roles also read the hidden places */
 export async function loadWhereabouts(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<OpenWhereabouts> {

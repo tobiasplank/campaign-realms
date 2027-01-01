@@ -37,7 +37,7 @@ vi.mock('../../campaignContent/client', () => {
     openCampaignContent: async (kinds: Record<string, (value: unknown) => { ok: boolean; value?: unknown }>, row: Row) => {
       if (row.closed) return { ok: false, reason: 'no-key' };
       const parsed = kinds[row.kind](row.payload);
-      return parsed.ok ? { ok: true, value: { kind: row.kind, payload: parsed.value }, handle: { id: row.id, revision: row.revision } } : { ok: false, reason: 'damaged' };
+      return parsed.ok ? { ok: true, value: { kind: row.kind, payload: parsed.value }, handle: { id: row.id, revision: row.revision, visibility: row.visibility } } : { ok: false, reason: 'damaged' };
     },
     saveCampaignContent: async (_kinds: unknown, input: { kind: string; visibility: string; payload: Record<string, unknown>; id?: string; previous?: { id: string; revision: number } }) => {
       await server.gate?.(input.kind);
@@ -51,6 +51,7 @@ vi.mock('../../campaignContent/client', () => {
       server.rows = [...server.rows.filter((other) => other.id !== id), row];
       return { id, revision: row.revision };
     },
+    checkDeletable: async () => undefined,
     deleteCampaignContent: async (_campaign: string, id: string) => void (server.rows = server.rows.filter((row) => row.id !== id)),
   };
 });
@@ -65,7 +66,8 @@ import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
 import { HIDDEN_LINK } from '../../world/links';
 import type { WikiRecipients } from '../../wiki/store';
-import { deleteQuest, loadQuests, reconcileQuestLinks, reconcileQuests, saveQuest, type OpenQuest } from '..';
+import { deleteQuest, loadQuests, saveQuest, type OpenQuest } from '..';
+import { reconcileQuestLinks, reconcileQuests } from '../runs';
 import { emptyReward, parseQuestSecret, type QuestInvolved, type QuestPayload } from '../quest';
 
 const id = (n: number) => `01900000-0000-7000-8000-${String(n).padStart(12, '0')}`;

@@ -31,7 +31,7 @@ import {
 import { partyTry, pictureDraft, savePartyTry, uploadPartyPicture, type PictureDraft } from '../../../lib/campaign/partySaving';
 import { updateRulesetManifest } from '../../../lib/campaignContent/library';
 import { LIBRARY_CONTENT } from '../../../lib/campaignContent/kinds';
-import { fetchCampaignContent, openCampaignContent } from '../../../lib/campaignContent/client';
+import { checkDeletable, fetchCampaignContent, openCampaignContent } from '../../../lib/campaignContent/client';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import { deleteWikiImage, WikiImageError } from '../../../lib/wiki/images';
@@ -80,6 +80,7 @@ export function PartyFilter({
  * ruleset manifest forgets the party first; without a manifest there are none.
  */
 export async function dissolveParty(campaignId: string, identity: Identity, party: Pick<OpenParty, 'id' | 'picture'>): Promise<void> {
+  await checkDeletable(campaignId, [party.id]);
   const keys = await ensureCampaignKeys(campaignId, identity);
   const records = await fetchCampaignContent(campaignId, ['ruleset']);
   const record = records[0];

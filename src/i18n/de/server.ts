@@ -345,7 +345,7 @@ export const texts: typeof english = {
       haveAccount: "Ich habe schon ein Konto",
     },
     errors: {
-      invalidCredentials: "Mailadresse oder Passwort stimmt nicht. Prüfe beides oder setze dein Passwort zurück.",
+      invalidCredentials: "Mailadresse oder Passwort stimmt nicht. Prüfe beides oder setze dein Passwort zurück. Ist dein Konto gesperrt oder wird es gerade gelöscht, kannst du dich ebenfalls nicht anmelden.",
       userAlreadyExists: "Ein Konto mit diesen Zugangsdaten existiert bereits.",
       usernameAlreadyTaken: "Diesen Namen gibt es schon. Nimm einen anderen.",
       usernameInvalid: "Benutzernamen haben 3 bis 24 Zeichen: Buchstaben, Ziffern, Bindestriche und Unterstriche.",
@@ -366,7 +366,7 @@ export const texts: typeof english = {
       rateLimited: "Zu viele Versuche in kurzer Zeit. Bitte warte ein paar Minuten.",
       oauthFailed: "Die Anmeldung über diesen Anbieter hat nicht geklappt. Versuche es erneut oder nutze dein Passwort.",
       oauthCancelled: "Die Anmeldung wurde beim Anbieter abgebrochen. Es ist nichts passiert.",
-      userBanned: "Dieses Konto ist gesperrt. Das hat ein Admin entschieden.",
+      userBanned: "Dieses Konto ist gesperrt oder wird gerade gelöscht.",
       authDisabled: "Die Anmeldung ist vorübergehend deaktiviert.",
       passwordAuthDisabled: "Die Anmeldung mit Passwort ist derzeit deaktiviert.",
       registrationClosed: "Die Registrierung neuer Konten ist derzeit geschlossen.",
@@ -820,6 +820,7 @@ export const texts: typeof english = {
     linkHint: "Falls der Button nicht funktioniert, öffne diesen Link:",
     securityFooter: "Du bekommst diese E-Mail, weil es um die Sicherheit deines Campaign-Realms-Kontos geht.",
     resetButton: "Login-Passwort zurücksetzen",
+    signInButton: "Anmelden",
     contactButton: "Kontakt aufnehmen",
     unknownDevice: "ein unbekannter Browser",
     newDevice: {
@@ -871,6 +872,16 @@ export const texts: typeof english = {
       heading: "Dein Tresor wurde neu gesichert",
       text: "Das Tresor-Passwort deines Kontos wurde am {time} geändert oder dein Tresor damit neu gesichert. Ältere Tresore sichern wir beim Entsperren einmal neu. Dein Login-Passwort bleibt davon unberührt.",
       more: "Wenn du deinen Tresor zu dieser Zeit weder geändert noch entsperrt hast, setze sofort dein Login-Passwort zurück. Das Tresor-Passwort können wir nicht wiederherstellen; dein Wiederherstellungsschlüssel aus 12 Wörtern öffnet den Tresor weiterhin.",
+    },
+    accountClosing: {
+      heading: "Dein Konto wird in drei Tagen gelöscht",
+      text: "Am {time} hast du die Löschung deines Kontos bestätigt. Du bist überall abgemeldet, und am {until} wird das Konto gelöscht.",
+      more: "Hast du es dir anders überlegt? Dann melde dich vorher wieder an. Damit ist die Löschung abgebrochen, und alles bleibt, wie es ist. Danach können auch wir es nicht mehr zurückholen. Warst du das nicht, melde dich an und ändere dein Passwort.",
+    },
+    accountKept: {
+      heading: "Dein Konto bleibt",
+      text: "Du hast dich wieder angemeldet, deshalb ist die Löschung deines Kontos abgebrochen. Es wurde nichts gelöscht.",
+      more: "Willst du dein Konto doch löschen, bestätige es in den Einstellungen neu. Hast du dich nicht selbst angemeldet, setze sofort dein Login-Passwort zurück.",
     },
     recoverySeed: {
       heading: "Dein Wiederherstellungsschlüssel wurde erneuert",

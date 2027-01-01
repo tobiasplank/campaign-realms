@@ -66,7 +66,8 @@ vi.mock('../questHoldings', () => ({ loadQuestHoldings: async () => (holdings.as
 import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
 import type { WikiRecipients } from '../../wiki/store';
-import { bookQuestParts, claimQuestParts, loadQuests, reconcileQuestLinks, reconcileQuests, saveQuest, type OpenQuest } from '..';
+import { loadQuests, saveQuest, type OpenQuest } from '..';
+import { bookQuestParts, claimQuestParts, reconcileQuestLinks, reconcileQuests } from '../runs';
 import { emptyReward, type QuestObjective, type QuestPayload } from '../quest';
 import { newQuestItem, type QuestItemEntry } from '../questItems';
 import { loadQuestProtection } from '../questMarks';

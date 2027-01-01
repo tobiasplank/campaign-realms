@@ -30,6 +30,7 @@ import type { RulesetManifest } from '../../lib/campaignContent/payload';
 import type { ContentWorkspace } from './workspace';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { onCampaignKeysChanged } from '../../lib/realtime/events';
+import FormerNote from '../campaign/former/FormerNote';
 
 // Loaded when they are shown (fix plan S8)
 const NotesTab = later(() => import('./NotesTab'), { spinner: true });
@@ -63,7 +64,7 @@ function Manager({ lang, campaignId, publicId, srd, identity }: Omit<ContentMana
     if (!quiet) setState({ kind: 'loading' });
     try {
       const keys = await ensureCampaignKeys(campaignId, identity);
-      const library = await loadCampaignLibrary(campaignId, keys, identity);
+      const library = await loadCampaignLibrary(campaignId, keys, identity, { toRead: true });
       setState({ kind: 'ready', workspace: { campaignId, publicId, keys, identity, locale: lang, dictionary }, library });
     } catch (err) {
       console.error('[content] Loading the campaign content failed:', err);
@@ -141,6 +142,7 @@ function Manager({ lang, campaignId, publicId, srd, identity }: Omit<ContentMana
 
   return (
     <div className="space-y-5">
+      <FormerNote rows={[library.ruleset.handle]} isDm />
       {library.unreadable.length > 0 && <Alert tone="warning">{formatMessage(t.unreadable, { count: library.unreadable.length })}</Alert>}
       {library.rollbacks.length > 0 && <Alert tone="warning">{formatMessage(t.rollback, { count: library.rollbacks.length })}</Alert>}
       {resolved.missingOverrides.length > 0 && <Alert tone="info">{formatMessage(t.missingOverrides, { count: resolved.missingOverrides.length })}</Alert>}

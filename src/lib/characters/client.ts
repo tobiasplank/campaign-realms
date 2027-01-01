@@ -8,6 +8,7 @@
  * section that fails any step is reported as damaged, never shown in part.
  */
 import { pictureBlob } from '../images/pictureBlob';
+import { markPart, sectionRow, signerOf, type FormerMark } from '../crypto/formerMembers';
 import { apiFetch } from '../api/request';
 import { generateRawAesKey } from '../crypto/aes';
 import { base64ToBytes, bytesToBase64 } from '../crypto/encoding';
@@ -67,6 +68,8 @@ export type OpenResult<S extends CharacterSectionName, Failure extends string = 
   | {
       ok: true;
       value: SectionValues[S];
+      /** Who sealed it deleted their account */
+      former?: FormerMark;
       handle: SectionHandle;
       rollback: boolean;
       /** Decrypted JSON as stored, for re-encrypting without changing a byte */
@@ -113,19 +116,21 @@ export async function openOwnSection<S extends CharacterSectionName>(
   identity: Identity,
   /** False for older revisions (checkpoints): they must not trip the rollback warning */
   guard = true,
-  /** Who signed the sections: the owner, or the former owner of a handed-over character until it is re-encrypted */
-  signer: SigningPublicKeys = identity.publicKeys,
+  /** Who signed the sections: the owner, or the former owner of a handed-over character until it is re-encrypted (null when that account is gone) */
+  signer: SigningPublicKeys | null = identity.publicKeys,
 ): Promise<OpenResult<S>> {
   if (!stored) return { ok: false, reason: 'missing' };
   if (!stored.wrappedKey) return { ok: false, reason: 'damaged' };
-  const { envelope } = stored;
+  const { envelope, origin } = stored;
+  const signedBy = signerOf(envelope.sig, signer, origin, sectionRow(characterId, section, envelope));
+  if (!signedBy) return { ok: false, reason: 'damaged' };
   try {
     const key = await unwrapKeyForOwner(stored.wrappedKey, ownerContext(characterId, section, envelope.keyVersion, identity), identity.privateKeys);
     const opened = await openSection(
       key,
       { characterId, section, keyVersion: envelope.keyVersion, revision: envelope.revision },
       envelope,
-      signer,
+      signedBy,
     );
     const value = PARSERS[section](opened.value);
     if (!value) return { ok: false, reason: 'damaged' };
@@ -138,6 +143,7 @@ export async function openOwnSection<S extends CharacterSectionName>(
       rollback,
       raw: opened.value,
       plaintext: opened.plaintext,
+      ...markPart(envelope.sig, origin),
     };
   } catch {
     return { ok: false, reason: 'damaged' };

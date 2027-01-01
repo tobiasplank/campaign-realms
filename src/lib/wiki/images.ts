@@ -28,6 +28,27 @@ export async function deleteWikiImage(path: string): Promise<void> {
   await apiFetch(`/api/assets/${BUCKET}/${path}`, { method: 'DELETE' }).catch(() => undefined);
 }
 
+/**
+ * Before a save: while a taken-over campaign is protected, a removed picture
+ * of somebody else only waits to be deleted, and one that comes back (an undo
+ * in the editor) must not go. Throws when that is not sure; then nothing may
+ * be stored that uses it.
+ */
+export async function keepWikiImages(before: Iterable<string>, after: Iterable<string>): Promise<void> {
+  const old = new Set(before);
+  for (const path of new Set(after)) {
+    if (old.has(path)) continue;
+    const response = await apiFetch(`/api/assets/${BUCKET}/${path}`, { method: 'POST' });
+    if (!response.ok) throw new Error(`Keeping a picture failed (${response.status})`);
+  }
+}
+
+/** After a save: pictures no longer used go */
+export async function dropWikiImages(before: Iterable<string>, after: Iterable<string>): Promise<void> {
+  const now = new Set(after);
+  for (const path of new Set(before)) if (!now.has(path)) await deleteWikiImage(path);
+}
+
 const cache = new Map<string, Promise<string | null>>();
 
 /** Downloads and decrypts an image once per page; an object URL or null */

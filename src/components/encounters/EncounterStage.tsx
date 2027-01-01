@@ -15,6 +15,8 @@ const STAGE_WIDE_MIN = 60 * 16;
 interface EncounterStageProps {
   isDm: boolean;
   head: (wide: boolean) => ReactNode;
+  /** Reaction prompts, right under the head, where a player looks first (G8). They stand in the stage itself: inside another box they would stop sticking at its end */
+  prompts: ReactNode;
   /** What asks or tells right now, across the whole width */
   notices: ReactNode;
   /** DM roles: the order; only shown in columns */
@@ -26,7 +28,7 @@ interface EncounterStageProps {
   drawers: (wide: boolean) => ReactNode;
 }
 
-export default function EncounterStage({ isDm, head, notices, order, turn, aside, drawers }: EncounterStageProps) {
+export default function EncounterStage({ isDm, head, prompts, notices, order, turn, aside, drawers }: EncounterStageProps) {
   const host = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.innerWidth >= STAGE_WIDE_MIN + 64);
   useEffect(() => {
@@ -39,6 +41,7 @@ export default function EncounterStage({ isDm, head, notices, order, turn, aside
   return (
     <section ref={host} className="realm-stage" aria-labelledby="running-encounter">
       {head(wide)}
+      {prompts}
       <div className="realm-stage__notices space-y-4">{notices}</div>
       {wide ? (
         <div className="realm-stage__columns" data-order={isDm || undefined}>

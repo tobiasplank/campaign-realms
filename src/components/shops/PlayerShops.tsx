@@ -106,6 +106,16 @@ export default function PlayerShops(props: PlayerShopsProps) {
     );
   };
 
+  /** What became of the last order here: it waits, or was declined */
+  const { here, refused } = customer;
+  const lastOrder = here
+    ? note(here)
+    : refused && (
+        <Alert tone="warning" title={formatMessage(several ? t.refusedOf : t.refused, { name: nameOf(refused.characterId) })}>
+          {refused.price ? t.refusedPrice : t.refusedHint}
+        </Alert>
+      );
+
   const list = (
     <ShopList shops={shops} graph={graph} dictionary={dictionary} isDm={false} narrow={room === 'three' && shop !== null} current={shop?.id ?? null} waiting={new Set(customer.waiting.map((order) => order.shopId))} query={props.query} onQuery={props.onQuery} onOpen={props.onOpen}>
       {!shop && customer.waiting.length > 0 && (
@@ -128,7 +138,7 @@ export default function PlayerShops(props: PlayerShopsProps) {
     return (
       <div className="space-y-6">
         <ShopHead title={t.cart} line={formatMessage(t.cartFor, { shop: payload.name, name: nameOf(customer.characterId) })} back={{ label: payload.name, onBack: () => props.onCart(false) }} />
-        {customer.here && note(customer.here)}
+        {lastOrder}
         <ShopCart shop={shop} customer={customer} protection={protection} context={context} dictionary={dictionary} lang={lang} merchant={merchant} onSent={() => props.onCart(false)} />
       </div>
     );
@@ -165,7 +175,7 @@ export default function PlayerShops(props: PlayerShopsProps) {
               <>
                 <h2 className="realm-section-title !mb-0">{t.cart}</h2>
                 <Trader customer={customer} context={context} dictionary={dictionary} lang={lang} />
-                {customer.here && note(customer.here)}
+                {lastOrder}
                 <ShopCart shop={shop} customer={customer} protection={protection} context={context} dictionary={dictionary} lang={lang} merchant={merchant} />
               </>
             )}
@@ -176,7 +186,7 @@ export default function PlayerShops(props: PlayerShopsProps) {
           {description}
           {hints}
           {customer.trading && <Trader customer={customer} context={context} dictionary={dictionary} lang={lang} />}
-          {customer.here && note(customer.here)}
+          {lastOrder}
           {goods}
           {customer.trading && !customer.empty && (
             <div className="realm-shop-bar">

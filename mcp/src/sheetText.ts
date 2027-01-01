@@ -6,12 +6,13 @@
  * the play state and the inventory derive; nothing is calculated here a
  * second way.
  */
+import type { StandingWait } from '../../src/lib/campaign/advancementStore';
 import type { SheetGap } from '../../src/lib/encounters/initiative';
 import type { Holdings } from '../../src/lib/campaign/inventory';
 import type { CharacterStanding } from '../../src/lib/campaign/advancements';
 import type { ApprovalState } from '../../src/lib/characters/sharing';
 import type { ProposalStatus } from '../../src/lib/characters/proposalWire';
-import { spellbookEntries, castingStats, itemSpellGrants, preparedCounts, type SpellSource } from '../../src/lib/play/spellbook';
+import { spellbookEntries, castingStats, isUnprepared, itemSpellGrants, preparedCounts, type SpellSource } from '../../src/lib/play/spellbook';
 import { currentHp, isDead, isDying, isStable, normalizePlayState, playLimits, spentHitDice, spentUses, type CharacterPlayState } from '../../src/lib/play/state';
 import { attacksPerAction, weaponAttacks } from '../../src/lib/play/attacks';
 import { resolveBuild, type ResolvedBuild } from '../../src/lib/rules/srd521/choices';
@@ -26,6 +27,12 @@ import { featureName, type RulesLabels } from '../../src/components/character/la
 
 /** `settled`: never approved in this form, and nothing in it needs an approval */
 export type SheetApproval = ApprovalState['kind'] | 'settled';
+
+/** Why Experience Points and levels are not shown as a number */
+export const STANDING_WAITS: Record<StandingWait, string> = {
+  unconfirmed: "a former member wrote the Experience Points and levels last and no DM has confirmed them. The level stays as it is, nothing is added or changed until a DM confirms them on the campaign's overview",
+  unreadable: "the campaign's Experience Points and levels can't be read with the keys at hand",
+};
 
 /** What a sheet read shows; `own` parts (notes) only for the member's own characters */
 export interface SheetView {
@@ -48,6 +55,7 @@ export interface SheetView {
   holdings?: Holdings | null;
   /** XP and granted level from the campaign's ledger, or the player's own XP */
   standing?: CharacterStanding | null;
+  standingWaits?: StandingWait | null;
   approval?: SheetApproval | null;
   /** A proposal of the DM roles for this character */
   proposal?: ProposalStatus | null;
@@ -129,7 +137,7 @@ function spellLines(view: SheetView, play: CharacterPlayState | null): string[] 
   for (const count of preparedCounts(sheet)) lines.push(`- Prepared spells of ${labels.entry('class', count.ref)}: ${count.count} of ${count.max}`);
   for (const entry of [...entries].sort((a, b) => a.level - b.level)) {
     const sources = entry.sources.map((source) => `${sourceName(source)}, ${ORIGINS[source.origin]}`).join('; ');
-    lines.push(`- Level ${entry.level}: ${named(labels.entry('spell', entry.ref), entry.ref)} (${sources}${entry.bookOnly ? '; not prepared' : ''})`);
+    lines.push(`- Level ${entry.level}: ${named(labels.entry('spell', entry.ref), entry.ref)} (${sources}${isUnprepared(entry) ? '; not prepared' : ''})`);
   }
   return lines;
 }
@@ -173,6 +181,7 @@ export function sheetText(view: SheetView): string {
   if (build.background) lines.push(`- Background: ${named(labels.entry('background', build.background), build.background)}`);
   if (view.own) lines.push(`- ${list([`Status: ${view.own.status}`, view.own.campaign ? `campaign: ${view.own.campaign}` : 'in no campaign'])}`);
   if (view.standing) lines.push(`- Experience Points: ${view.standing.xp}${view.standing.level ? `; level granted by the DM: ${view.standing.level}` : ''}`);
+  if (view.standingWaits) lines.push(`- Experience Points: ${STANDING_WAITS[view.standingWaits]}`);
   if (view.approval) lines.push(`- Approval: ${APPROVALS[view.approval]}`);
   if (view.proposal) lines.push(`- Proposal: ${PROPOSALS[view.proposal]}`);
 

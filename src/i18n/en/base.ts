@@ -4,6 +4,7 @@ export const texts = {
     partFailed: "This part of the page could not be loaded.",
     paperOpening: "Opening the paper ...",
     reload: "Reload page",
+    formerMember: "Former member",
     quoted: "\"{title}\"",
     andMore: "{count} more",
     linksHiding: "Still being hidden: {names}. Until that is stored, players can still read it.",

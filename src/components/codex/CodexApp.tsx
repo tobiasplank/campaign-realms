@@ -39,7 +39,7 @@ import { isObject } from '../../lib/validate';
 import { unfilteredHits } from '../../lib/ui/otherHits';
 import { filterCount, NO_FILTER, passesFilter, shownTo, type WikiFilter } from '../../lib/wiki/filter';
 import { buildWikiGraph, searchWiki, type WikiItem } from '../../lib/wiki/graph';
-import { deleteWikiEntry, fetchWikiRecipients, loadWiki, saveWikiEntry, type OpenWikiItem } from '../../lib/wiki/store';
+import { articleRows, deleteWikiEntry, fetchWikiRecipients, loadWiki, saveWikiEntry, type OpenWikiItem } from '../../lib/wiki/store';
 import type { EntryActions } from './EntryMenu';
 import { showToast } from '../../lib/ui/toast';
 import type { AudienceOptions } from './AudiencePicker';
@@ -57,6 +57,7 @@ import { useTogether } from '../world/useTogether';
 import { codeFile } from '../../lib/ui/codeFile';
 import { collected, hintsOf, type WorldHint } from '../../lib/world/hints';
 import { ALL_KNOWN, parseRoute, routeQuery, type CodexRoute, type CodexView, type SecretView } from './shared';
+import FormerNote from '../campaign/former/FormerNote';
 import '../../styles/campaign.css';
 
 // Loaded when they are shown (fix plan S8)
@@ -560,6 +561,7 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
                     }
                   : undefined
               }
+              former={shown && <FormerNote rows={articleRows(shown)} isDm={props.isDm} />}
               comments={
                 shown && (
                   <WikiComments

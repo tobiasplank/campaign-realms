@@ -67,6 +67,7 @@ export const texts = {
       optionLeft: "{left} left",
       none: "None",
       noCast: "No slot left",
+      noCharges: "Not enough charges left",
     },
     area: { sphere: "{size} Sphere", cone: "{size} Cone", cube: "{size} Cube", line: "{size} Line", lineWide: "{size} × {width} Line", cylinder: "{size} Cylinder", emanation: "{size} Emanation" },
     sources: {

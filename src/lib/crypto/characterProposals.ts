@@ -9,8 +9,7 @@
  * a part to another character or replay answers to an older proposal.
  */
 import { decryptAesGcm, encryptAesGcm } from './aes';
-import { base64ToBytes, bytesToBase64, bytesToUtf8, utf8ToBytes } from './encoding';
-import { joinFields } from './characterSections';
+import { base64ToBytes, bytesToBase64, bytesToUtf8, joinFields, utf8ToBytes } from './encoding';
 import { openKeyHybrid, sealKeyHybrid } from './keyWrap';
 import { padPlaintext, unpadPlaintext } from './padding';
 import { signHybrid, verifyHybrid } from './signing';

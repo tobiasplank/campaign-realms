@@ -6,7 +6,8 @@
 import { onForgetShared } from '../api/shared';
 import type { HybridPrivateKeys } from '../crypto/types';
 import { workerCalls, WorkerUnavailableError, type WorkerCalls } from '../crypto/workerCalls';
-import { openTask, parseOpenResults, type OpenBatch, type OpenResult, type OpenTask } from './inventoryOpen';
+import type { OpenBatch } from './inventoryBatch';
+import { openTask, parseOpenResults, type OpenResult, type OpenTask } from './inventoryOpen';
 
 /** Fewer entries than this open faster on the page than in a worker that has to start */
 const WORKER_MIN = 3;

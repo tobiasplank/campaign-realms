@@ -24,9 +24,10 @@ import '../../i18n/parts/documents';
 import { campaignPath } from '../../lib/campaign/invites';
 import { fetchCampaignRecords } from '../../lib/characters/client';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
-import { isWhole, type OpenDocument } from '../../lib/documents';
+import { documentRows, isWhole, type OpenDocument } from '../../lib/documents';
 import { formatMessage } from '../../lib/ui/format';
 import styles from '../../styles/documents.late.css?url';
+import FormerNote from '../campaign/former/FormerNote';
 
 export { styles };
 
@@ -142,6 +143,7 @@ function Papers({ campaignId, campaignPublicId, identity, isDm, modules, lang, d
           personName={state.personName}
           busy={state.busy}
           onBreak={() => void state.openSeal(current)}
+          former={current && <FormerNote rows={documentRows(current)} isDm={isDm} />}
           onClose={() => setSelected(null)}
           {...handover.actionsOf(current)}
         />

@@ -14,6 +14,7 @@ const NOTICES: Record<string, string> = {
   SessionTimer: 'components/campaign/workspace/SessionBar.tsx',
   KeyNotice: 'components/campaign/workspace/KeyNoticeText.tsx',
   StorageNotice: 'components/campaign/workspace/StorageNotice.astro',
+  TakeoverNotice: 'components/campaign/crowns/TakeoverNotice.tsx',
 };
 const WITHOUT_ROOM = ['WorkspaceParts', 'CrownAnswer'];
 

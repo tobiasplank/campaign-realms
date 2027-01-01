@@ -21,11 +21,14 @@ import { WIKI_COMMENT_LIMITS, type OpenWikiComment, type WikiCommentAudience } f
 import { deleteWikiComment, saveWikiComment } from '../../lib/wiki/commentStore';
 import type { AudienceOption } from './AudiencePicker';
 import type { CodexLabels } from './shared';
+import FormerNote from '../campaign/former/FormerNote';
+import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/base';
 import '../../styles/campaign.css';
 
 interface WikiCommentsProps {
   t: CodexLabels;
-  lang: string;
+  lang: Locale;
   campaignId: string;
   entryId: string;
   keys: CampaignKeys;
@@ -164,7 +167,7 @@ export default function WikiComments({ t: labels, lang, campaignId, entryId, key
         <ul className="realm-surface realm-list-rule realm-picture-rows">
           {comments.map((comment) => {
             const own = comment.record.creatorId === identity.userId;
-            const name = own ? t.you : (comment.record.author?.name ?? t.unknownAuthor);
+            const name = own ? t.you : (comment.record.author?.name || getTranslations(lang).ui.formerMember);
             const about = [name, ago(lang, comment.record.createdAt), comment.handle.revision > 1 && t.edited, readers(comment.payload.audience)].filter(Boolean).join(', ');
             if (editing === comment.id)
               return (
@@ -189,6 +192,7 @@ export default function WikiComments({ t: labels, lang, campaignId, entryId, key
                     ]}
                   />
                 )}
+                <FormerNote rows={[comment.handle]} isDm={isDm} className="w-full" />
                 {confirmation.bar(comment.id)}
               </li>
             );

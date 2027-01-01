@@ -18,6 +18,7 @@ import {
   type ContentOutline,
 } from '../campaignContent/client';
 import { saveWithRetry } from '../campaignContent/library';
+import { isDue, leavesAlone, playersRead } from '../campaignContent/runs';
 import type { Identity } from '../crypto/identity';
 import { keyedRowId } from '../crypto/rowId';
 import type { ContentRecord } from '../campaignContent/wire';
@@ -168,7 +169,8 @@ export async function saveMarks(campaignId: string, open: OpenMap, marks: MapMar
   const settings: MapSettings = { ...settingsOf(open.map.payload), ...details };
   const steps = stepsFor(open, marks, known).map((step) => ('map' in step ? { map: { ...step.map, ...settings } } : step));
   const changed = JSON.stringify(settings) !== JSON.stringify(settingsOf(open.map.payload));
-  if (changed && !steps.some((step) => 'map' in step)) steps.push({ map: { ...open.map.payload, ...settings } });
+  // One taken from the players comes back with its next version
+  if ((changed || open.map.handle.withheld) && !steps.some((step) => 'map' in step)) steps.push({ map: { ...open.map.payload, ...settings } });
   // Without the DM part nobody knows what else it holds, so it is never written anew
   if (open.secret === 'locked' && steps.some((step) => 'secret' in step)) throw new MapMarksError('locked');
   const saveSecret = (payload: MapSecretPayload, target: { previous: ContentHandle; rekey: boolean } | { id: string }) =>
@@ -242,6 +244,12 @@ export interface MapProblem {
 /** False for refusals that stay the same however often one asks. A conflict (409) mostly means that another DM role was faster: the next try reads anew. */
 const mayPass = (err: unknown): boolean => !(err instanceof MapMarksError) && !(err instanceof ContentSaveError) && !(err instanceof ContentRequestError && err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 409 && err.status !== 429);
 
+/** The map and its DM part */
+export const mapRows = (open: OpenMap): ContentHandle[] => {
+  const secret = openSecret(open);
+  return [open.map.handle, ...(secret ? [secret, ...secret.others].map((row) => row.handle) : [])];
+};
+
 const sharedMarks = ({ map }: OpenMap): MapMarks => mergeMarks(map.payload, null);
 /** Roads that belong into the DM part, but still stand on the map */
 function seenRoads(open: OpenMap): MarkedTarget[] {
@@ -277,7 +285,8 @@ export async function reconcileMapMarks(campaignId: string, keys: CampaignKeys, 
     const mapped = new Set(maps.flatMap((other) => (other === open ? [] : (marksOf(other).placeId ?? []))));
     return withOwnMaps(marksOf(open), mapped, locked.length === 0);
   };
-  const moving = new Set(maps.filter((open) => isScattered(open) || stepsFor(open, wanted(open), known).length > 0));
+  const exposes = (open: OpenMap) => targetsOf(sharedMarks(open), known, 'hidden', titles).length > 0;
+  const moving = new Set(maps.filter((open) => (open.map.handle.withheld || isScattered(open) || stepsFor(open, wanted(open), known).length > 0) && isDue(mapRows(open), open.map.handle, exposes(open))));
   if (moving.size > 0 || lostSecrets(secretRows, outline).length > 0) {
     // Marks and rows may be deleted now, so only the newest state counts
     const fresh = await requestContentOutline(campaignId);
@@ -291,13 +300,14 @@ export async function reconcileMapMarks(campaignId: string, keys: CampaignKeys, 
     let failure: unknown = null;
     if (moving.has(open)) {
       try {
+        if (await leavesAlone(mapRows(open), open.map.handle, exposes(open) ? 'hide' : null)) continue;
         await saveMarks(campaignId, open, wanted(open), known, keys, identity);
       } catch (err) {
         console.error('[maps] Moving the marks of a map failed:', err instanceof Error ? err.name : 'unknown');
         failure = err;
       }
     }
-    if (open.map.handle.visibility === 'gm') continue;
+    if (!playersRead(open.map.handle)) continue;
     const problem: MapProblem = {
       id: open.id,
       title: open.map.payload.title,
@@ -343,7 +353,7 @@ export async function takeOffMaps(campaignId: string, nodeId: string, keys: Camp
   for (let tries = 0; tries < 2; tries += 1) {
     await reconcileMapMarks(campaignId, keys, identity);
     const { maps, locked } = await loadMaps(campaignId, keys, identity);
-    const shown = maps.filter(({ map }) => map.handle.visibility !== 'gm').some((open) => sharedMarks(open).placeId === nodeId || sharedMarks(open).places.some((place) => place.nodeId === nodeId));
+    const shown = maps.filter(({ map }) => playersRead(map.handle)).some((open) => sharedMarks(open).placeId === nodeId || sharedMarks(open).places.some((place) => place.nodeId === nodeId));
     if (!shown) return !locked.some((map) => map.visibility !== 'gm');
   }
   return false;

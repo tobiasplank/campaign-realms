@@ -11,7 +11,7 @@ import '../../../i18n/parts/characters';
 import '../../../i18n/parts/spellbook';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import { spellAt } from '../../../lib/rules/srd521/spellFacts';
-import { castableNow, type CastChoice, type CastingStats, type SpellbookEntry } from '../../../lib/play/spellbook';
+import { castableNow, usesSlots, type CastChoice, type CastingStats, type SpellbookEntry } from '../../../lib/play/spellbook';
 import type { FreeCast } from '../../../lib/rules/srd521/types';
 import type { PlayResource } from '../../../lib/play/state';
 import { entryImage } from '../../../lib/srd/entryImage';
@@ -87,7 +87,7 @@ export function SpellRow({ entry, content, labels, dictionary, locale, character
             )}
           </span>
           {does && <span className="block text-xs leading-snug text-fg">{does}</span>}
-          <span className="block text-2xs leading-snug text-fg-muted">{[slotsLeft, spent && !slotsLeft ? t.card.noCast : how].filter(Boolean).join(' · ')}</span>
+          <span className="block text-2xs leading-snug text-fg-muted">{[slotsLeft, spent && !slotsLeft ? (usesSlots(entry) ? t.card.noCast : t.card.noCharges) : how].filter(Boolean).join(' · ')}</span>
         </span>
         {spent && <Icon name="lock" className="text-fg-muted" />}
       </button>

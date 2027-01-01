@@ -12,12 +12,12 @@ import { CAMPAIGN_KEY_KINDS, type CampaignContentKind, type CampaignKeyKind } fr
 
 /**
  * `broken`: the own copy is there but does not open and nobody else has one;
- * `lost`: nobody has the key any more; `held`: the own copy does not open and is
+ * `lost`: nobody has the key any more; `gone`: neither, because it went with a deleted account; `held`: the own copy does not open and is
  * not replaced, but another member can open the content; `waiting`: another member has to hand it on
  */
-export type MissingKeys = 'broken' | 'lost' | 'held' | 'waiting' | null;
+export type MissingKeys = 'broken' | 'lost' | 'gone' | 'held' | 'waiting' | null;
 /** The most serious first */
-const STATES = ['broken', 'lost', 'held', 'waiting'] as const;
+const STATES = ['broken', 'lost', 'gone', 'held', 'waiting'] as const;
 
 /** `version`: of the key the member holds, null without one */
 const found = new Map<string, Record<CampaignKeyKind, { missing: MissingKeys; version: number | null }>>();

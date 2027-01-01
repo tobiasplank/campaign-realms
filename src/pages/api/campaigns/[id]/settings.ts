@@ -478,6 +478,8 @@ export const DELETE: APIRoute = async (context) => {
     //    failed delete leaves the campaign with all its files.
     const { error: deleteError } = await againAfterDeadlock(() => db.from('campaigns').delete().eq('id', campaignId));
 
+    const limit = limitErrorResponse(deleteError, context.locals.locale);
+    if (limit) return limit;
     if (deleteError) {
       logApiError('campaigns', 'Deleting the campaign failed', deleteError);
       return new Response(

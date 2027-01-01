@@ -38,7 +38,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
 import { fetchSessionFolders, postSessionAction, type LinkedSession } from '../../lib/campaign/sessionsClient';
-import { ContentRequestError } from '../../lib/campaignContent/client';
+import { checkDeletable, ContentRequestError } from '../../lib/campaignContent/client';
 import { loadPreparedEncounters } from '../../lib/encounters/sources';
 import { planDocText, planHeadings, sectionAnchor } from '../../lib/planning/doc';
 import { backlinks, endSort, moveSort, nextFolder, openEntries, sortEntries, sortFolders, type PlanEntryPayload } from '../../lib/planning/entry';
@@ -336,7 +336,10 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
 
   const deleteFolder = async (target: OpenPlanFolder) => {
     try {
-      for (const entry of allEntries.filter((item) => item.payload.folderId === target.id)) await removeItem(entry.id);
+      const inside = allEntries.filter((item) => item.payload.folderId === target.id);
+      // All or nothing: one that has to stay for others keeps the folder whole
+      await checkDeletable(props.campaignId, [target.id, ...inside.map((entry) => entry.id)]);
+      for (const entry of inside) await removeItem(entry.id);
       await removeItem(target.id);
       showFolders();
       await reload();

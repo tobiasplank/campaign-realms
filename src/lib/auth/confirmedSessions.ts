@@ -18,7 +18,7 @@ const METHODS = ['mail', 'app', 'recovery', 'link', 'seed', 'mail-device', 'app-
 export type ConfirmedBy = (typeof METHODS)[number];
 
 /** What counts as a code for a new password or another app, by the factor the account has; a remembered device, a pause or a session from before never does */
-const SHOWN: Record<'mail' | 'app', ReadonlySet<ConfirmedBy | null>> = { mail: new Set<ConfirmedBy>(['mail', 'app', 'recovery', 'link', 'seed']), app: new Set<ConfirmedBy>(['app']) };
+const SHOWN = { mail: new Set<ConfirmedBy>(['mail', 'app', 'recovery', 'link', 'seed']), app: new Set<ConfirmedBy>(['app']), appOrRecovery: new Set<ConfirmedBy>(['app', 'recovery']) } as const satisfies Record<string, ReadonlySet<ConfirmedBy>>;
 /** And for how long, no matter when the sign-in began */
 const FRESH_MS = 10 * 60 * 1000;
 /** In place of a time that is forgotten; no code counts as fresh with it */
@@ -91,7 +91,7 @@ export async function hasRunOut(service: ServiceClient | null, accessToken: stri
 }
 
 /** Whether the session has shown a code of the account's factor in the last ten minutes, or in `within`; undefined when nobody can say */
-export async function hasFreshCode(service: ServiceClient | null, userId: string, accessToken: string | undefined, factor: 'mail' | 'app', now = Date.now(), within = FRESH_MS): Promise<boolean | undefined> {
+export async function hasFreshCode(service: ServiceClient | null, userId: string, accessToken: string | undefined, factor: keyof typeof SHOWN, now = Date.now(), within = FRESH_MS): Promise<boolean | undefined> {
   const note = await readConfirmation(service, userId, accessToken);
   return note === undefined ? undefined : note !== null && SHOWN[factor].has(note.method) && note.at > now - within;
 }

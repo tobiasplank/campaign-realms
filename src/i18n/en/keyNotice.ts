@@ -5,6 +5,7 @@ export const texts = {
     broken: "Your key for this campaign can't be opened here, so content is missing. Nothing was deleted. Reload the page. If that doesn't help, tell us with \"Report bug\".",
     held: "Your key for this campaign can't be opened here, so you are missing content. Nothing is lost: someone else in the campaign still has the key and can open it. Reload the page. If that doesn't help, tell us with \"Report bug\" and we will help you.",
     lost: "Nobody holds the key to this campaign any more, so content is missing. It can be opened again when someone who had it comes back. If they only lost their DM role, make them a DM again.",
+    gone: "The old key for secret notes was deleted with the account of the former owner. What it sealed can't be opened any more. Create a new one to write secret notes again.",
     restart: {
       open: "Go on with a new key",
       title: "Go on with a new key?",

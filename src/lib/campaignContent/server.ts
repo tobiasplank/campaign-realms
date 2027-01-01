@@ -7,9 +7,11 @@ import { resolveLocale, type Locale, translate } from '../../i18n';
 import { json } from '../http';
 import { logApiError } from '../api/errors';
 import { allPages, idChunks } from '../api/paging';
-import { createSupabaseServerClient } from '../supabase';
+import { createSupabaseServerClient, createSupabaseServiceClient } from '../supabase';
+import { loadOrigins, originKey, OriginsUnreadError } from '../closing/origins';
+import type { Origin } from '../crypto/formerMembers';
 import { limitErrorResponse } from '../storage/media';
-import { loadPeople, noteUnread, orUnread, UUID } from '../characters/server';
+import { CharactersUnreadError, loadPeople, noteUnread, orUnread, UUID } from '../characters/server';
 import { toCampaignContentKind, toCampaignContentVisibility, type CampaignContentKind } from '../../types/database.types';
 import { CONTENT_TAKEN, rowToEnvelope, rowToGrant, type ContentGrant, type ContentRecord, type ContentRevisionRecord } from './wire';
 
@@ -87,7 +89,14 @@ export function contentWriteError(error: { code?: string | null; message?: strin
 }
 
 const CONTENT_COLUMNS =
-  'id, campaign_id, kind, visibility, key_version, revision, iv, ciphertext, signature, author_id, creator_id, rekey_required, created_at, updated_at';
+  'id, campaign_id, kind, visibility, key_version, revision, iv, ciphertext, signature, author_id, creator_id, rekey_required, withheld, created_at, updated_at';
+
+/**
+ * Who a row was signed for. One taken from the players without a new signature
+ * (`withhold_content`) stands with DM roles, who still have to check it as what
+ * it was; `withheld` says so.
+ */
+const signedVisibility = (row: { visibility: string; withheld: boolean }) => toCampaignContentVisibility(row.withheld ? 'party' : row.visibility);
 
 /** Key grants of the given content rows that RLS shows the caller */
 async function loadGrants(supabase: ServerClient, campaignId: string, ids: readonly string[]) {
@@ -115,18 +124,29 @@ async function loadGrants(supabase: ServerClient, campaignId: string, ids: reado
 export const KINDS_ON_REQUEST: readonly CampaignContentKind[] = ['npc_secret', 'picture_albums', 'sheet_allowance', 'world_ties', 'travel_means'];
 
 /** Kind, visibility and pending key change of every row the caller may read (RLS). With `kinds` the database checks the rights of those rows only. */
-export async function loadContentOutline(supabase: ServerClient, campaignId: string, kinds: readonly CampaignContentKind[] = []): Promise<Pick<ContentRecord, 'id' | 'kind' | 'visibility' | 'rekeyRequired'>[] | null> {
+export async function loadContentOutline(supabase: ServerClient, campaignId: string, kinds: readonly CampaignContentKind[] = []): Promise<Pick<ContentRecord, 'id' | 'kind' | 'visibility' | 'rekeyRequired' | 'withheld'>[] | null> {
   const rows = await allPages('campaign-content', (from, to) => {
-    const query = supabase.from('campaign_content').select('id, kind, visibility, rekey_required').eq('campaign_id', campaignId);
+    const query = supabase.from('campaign_content').select('id, kind, visibility, rekey_required, withheld').eq('campaign_id', campaignId);
     return (kinds.length > 0 ? query.in('kind', [...kinds]) : query.not('kind', 'in', `(${KINDS_ON_REQUEST.join(',')})`)).order('id').range(from, to);
   });
   return (
     rows?.flatMap((row) => {
       const kind = toCampaignContentKind(row.kind);
-      const visibility = toCampaignContentVisibility(row.visibility);
-      return kind && visibility ? [{ id: row.id, kind, visibility, rekeyRequired: row.rekey_required }] : [];
+      const visibility = signedVisibility(row);
+      return kind && visibility ? [{ id: row.id, kind, visibility, rekeyRequired: row.rekey_required, ...(row.withheld ? { withheld: true } : {}) }] : [];
     }) ?? null
   );
+}
+
+/** What is known about rows whose author deleted their account; null when it can't be read */
+async function contentOrigins(ids: readonly string[]): Promise<Map<string, Origin> | null> {
+  if (ids.length === 0) return new Map();
+  try {
+    return await loadOrigins(createSupabaseServiceClient(), 'content_id', ids);
+  } catch (error) {
+    if (error instanceof OriginsUnreadError) return null;
+    throw error;
+  }
 }
 
 /**
@@ -149,12 +169,13 @@ export async function loadCampaignContent(
   if (!rows.length) return [];
 
   const ids = rows.map((row) => row.id);
-  const [grantRows, people] = await Promise.all([
+  const [grantRows, people, origins] = await Promise.all([
     loadGrants(supabase, campaignId, ids),
     orUnread(loadPeople(supabase, rows.flatMap((row) => (row.author_id ? [row.author_id] : [])))),
+    contentOrigins(rows.flatMap((row) => (row.author_id ? [] : [row.id]))),
   ]);
-  // Without its author's keys a row would look forged
-  if (!grantRows || !people) return null;
+  // Without its author's keys, or what a DM confirmed, a row would look forged
+  if (!grantRows || !people || !origins) return null;
 
   const grantsByContent = new Map<string, ContentGrant[]>();
   for (const row of grantRows) {
@@ -167,9 +188,10 @@ export async function loadCampaignContent(
 
   return rows.flatMap((row) => {
     const kind = toCampaignContentKind(row.kind);
-    const visibility = toCampaignContentVisibility(row.visibility);
+    const visibility = signedVisibility(row);
     const envelope = rowToEnvelope(row);
     if (!kind || !visibility || !envelope) return [];
+    const origin = origins.get(originKey(row.id, null, row.revision));
     const record: ContentRecord = {
       id: row.id,
       campaignId: row.campaign_id,
@@ -177,8 +199,10 @@ export async function loadCampaignContent(
       visibility,
       envelope,
       author: row.author_id ? (people.get(row.author_id) ?? null) : null,
+      ...(origin ? { origin } : {}),
       creatorId: row.creator_id,
       rekeyRequired: row.rekey_required,
+      ...(row.withheld ? { withheld: true } : {}),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
       grants: (grantsByContent.get(row.id) ?? []).filter((grant) => grant.keyVersion === row.key_version),
@@ -197,14 +221,16 @@ export async function loadContentRevisions(supabase: ServerClient, campaignId: s
     .order('revision', { ascending: false });
   noteUnread(error);
   if (!rows?.length) return [];
-  const people = await loadPeople(
-    supabase,
-    rows.flatMap((row) => (row.author_id ? [row.author_id] : [])),
-  );
+  const [people, origins] = await Promise.all([
+    loadPeople(supabase, rows.flatMap((row) => row.author_id ?? [])),
+    contentOrigins(rows.some((row) => !row.author_id) ? [contentId] : []),
+  ]);
+  if (!origins) throw new CharactersUnreadError();
   return rows.flatMap((row) => {
     const visibility = toCampaignContentVisibility(row.visibility);
     const envelope = rowToEnvelope(row);
     if (!visibility || !envelope) return [];
-    return [{ revision: row.revision, visibility, envelope, author: row.author_id ? (people.get(row.author_id) ?? null) : null, savedAt: row.saved_at }];
+    const origin = origins.get(originKey(contentId, null, row.revision));
+    return [{ revision: row.revision, visibility, envelope, author: row.author_id ? (people.get(row.author_id) ?? null) : null, ...(origin ? { origin } : {}), savedAt: row.saved_at }];
   });
 }

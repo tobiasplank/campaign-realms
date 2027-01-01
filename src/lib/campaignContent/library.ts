@@ -4,15 +4,10 @@
  * manifest with optimistic concurrency.
  */
 import type { CampaignKeys } from '../campaign/keys';
+import { mayUse } from '../crypto/formerMembers';
 import type { Identity } from '../crypto/identity';
 import type { CampaignContentKind } from '../../types/database.types';
-import {
-  ContentRequestError,
-  fetchCampaignContent,
-  openCampaignContent,
-  saveCampaignContent,
-  type ContentHandle,
-} from './client';
+import { ContentRequestError, checkDeletable, deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from './client';
 import { LIBRARY_CONTENT } from './kinds';
 import { emptyRulesetManifest, type NotePayload, type RulesetManifest } from './payload';
 import { kindsOf } from './registry';
@@ -38,7 +33,8 @@ export interface OpenRuleset {
 export interface UnreadableContent {
   id: string;
   kind: CampaignContentKind;
-  reason: 'no-key' | 'unsigned' | 'damaged';
+  /** `unconfirmed`: by a former member, and no DM stands for it; there to be read, not to be used */
+  reason: 'no-key' | 'unsigned' | 'damaged' | 'unconfirmed';
 }
 
 export interface CampaignLibrary {
@@ -51,12 +47,12 @@ export interface CampaignLibrary {
   rollbacks: string[];
 }
 
-async function openRuleset(records: readonly ContentRecord[], keys: CampaignKeys, identity: Identity, unreadable: UnreadableContent[]): Promise<OpenRuleset> {
+async function openRuleset(records: readonly ContentRecord[], keys: CampaignKeys, identity: Identity, unreadable: UnreadableContent[], toRead: boolean): Promise<OpenRuleset> {
   const record = records.find((row) => row.kind === 'ruleset');
   if (!record) return { manifest: emptyRulesetManifest(), handle: null };
   const opened = await openCampaignContent(LIBRARY_CONTENT, record, keys, identity);
-  if (!opened.ok || opened.value.kind !== 'ruleset') {
-    unreadable.push({ id: record.id, kind: 'ruleset', reason: opened.ok ? 'damaged' : opened.reason });
+  if (!opened.ok || opened.value.kind !== 'ruleset' || !(toRead || mayUse(opened.handle))) {
+    unreadable.push({ id: record.id, kind: 'ruleset', reason: opened.ok ? (opened.value.kind === 'ruleset' ? 'unconfirmed' : 'damaged') : opened.reason });
     // An unreadable manifest must not be overwritten with an empty one
     throw new LibraryError('ruleset-unreadable');
   }
@@ -78,20 +74,28 @@ export class LibraryError extends Error {
  * manifest hides nothing here: the content area says so.
  */
 export async function disabledKeys(records: readonly ContentRecord[], keys: CampaignKeys, identity: Identity): Promise<ReadonlySet<string>> {
-  const ruleset = await openRuleset(records, keys, identity, []).catch(() => null);
+  const ruleset = await openRuleset(records, keys, identity, [], true).catch(() => null);
   return new Set(ruleset?.manifest.excluded);
 }
 
-export async function loadCampaignLibrary(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<CampaignLibrary> {
+/**
+ * The rules content of a campaign. `toRead` is for the views that show and
+ * edit it: only they get what no DM stands for since its author is gone.
+ */
+export async function loadCampaignLibrary(campaignId: string, keys: CampaignKeys, identity: Identity, { toRead = false }: { toRead?: boolean } = {}): Promise<CampaignLibrary> {
   const records = await fetchCampaignContent(campaignId, kindsOf(LIBRARY_CONTENT));
   const library: CampaignLibrary = { entries: [], notes: [], ruleset: { manifest: emptyRulesetManifest(), handle: null }, unreadable: [], rollbacks: [] };
-  library.ruleset = await openRuleset(records, keys, identity, library.unreadable);
+  library.ruleset = await openRuleset(records, keys, identity, library.unreadable, toRead);
   const opened = await Promise.all(
     records.filter((record) => record.kind !== 'ruleset').map(async (record) => [record, await openCampaignContent(LIBRARY_CONTENT, record, keys, identity)] as const),
   );
   for (const [record, result] of opened) {
     if (!result.ok) {
       library.unreadable.push({ id: record.id, kind: record.kind, reason: result.reason });
+      continue;
+    }
+    if (!toRead && !mayUse(result.handle)) {
+      library.unreadable.push({ id: record.id, kind: record.kind, reason: 'unconfirmed' });
       continue;
     }
     if (result.rollback) library.rollbacks.push(record.id);
@@ -152,7 +156,22 @@ export async function updateRulesetManifest(
       return { manifest: next, handle };
     } catch (err) {
       if (!(err instanceof ContentRequestError) || err.status !== 409 || attempt >= 2) throw err;
-      base = await openRuleset(await fetchCampaignContent(campaignId, ['ruleset']), keys, identity, []);
+      base = await openRuleset(await fetchCampaignContent(campaignId, ['ruleset']), keys, identity, [], true);
     }
+  }
+}
+
+/**
+ * DM roles: deletes own content. `forget` takes it out of the manifest first
+ * (if deleting fails, the row shows up again as own content), but only once
+ * the server has said that every row may go: otherwise a refusal would leave
+ * the entry there without its unlock. `gone` hears of each deleted row.
+ */
+export async function deleteLibraryContent(campaignId: string, ids: readonly string[], forget: () => Promise<void>, gone: (id: string) => void): Promise<void> {
+  await checkDeletable(campaignId, ids);
+  await forget();
+  for (const id of ids) {
+    await deleteCampaignContent(campaignId, id);
+    gone(id);
   }
 }

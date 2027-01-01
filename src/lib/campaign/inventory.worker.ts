@@ -4,7 +4,8 @@
  * page talks to it; the page checks what comes back.
  */
 import { answerCalls } from '../crypto/workerCalls';
-import { openBatchWire, openTask, type OpenResult } from './inventoryOpen';
+import { openBatchWire } from './inventoryBatch';
+import { openTask, type OpenResult } from './inventoryOpen';
 
 answerCalls(async (body) => {
   const { tasks, privateKeys } = openBatchWire(body);

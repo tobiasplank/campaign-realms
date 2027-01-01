@@ -75,6 +75,8 @@ export const texts = {
       along: "Resting along as well: {names}. Only you see this.",
       one: "{name} (NPC)",
       failed: "The rest counts, but not every NPC could recover. Check their sheets and let them rest there.",
+      unconfirmed: "The rest counts, but not for {names}. The values are from a former member and not confirmed yet. Open the sheet, confirm them and let the NPC rest there.",
+      doubted: "The rest counts, but not for {names}. These values of a former member don't fit the rules. Open the sheet, confirm them and let the NPC rest there.",
     },
     start: "Begin rest, {ready} of {count} ready",
     startNobody: "Begin rest",

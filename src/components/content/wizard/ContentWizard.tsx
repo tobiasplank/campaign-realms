@@ -240,7 +240,7 @@ function withCreatedGear(stash: StashedDraft<ContentDraft>, ref: string | null, 
 async function openStored(props: ContentWizardProps, identity: Identity): Promise<LoadState> {
   const keys = await ensureCampaignKeys(props.campaignId, identity);
   const [library, itemConditions, currencyBook] = await Promise.all([
-    loadCampaignLibrary(props.campaignId, keys, identity),
+    loadCampaignLibrary(props.campaignId, keys, identity, { toRead: props.mode.type !== 'new' }),
     loadConditionSettings(props.campaignId, keys, identity)
       .then((loaded) => activeStages(loaded.settings).length > 0)
       .catch(() => false),

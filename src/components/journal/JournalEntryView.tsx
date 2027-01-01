@@ -16,13 +16,15 @@ interface JournalEntryViewProps {
   text?: ReactNode;
   /** Who reads the marked passages */
   marked?: string | null;
+  /** Who stands for it when its author deleted their account */
+  former?: ReactNode;
   actions?: ReactNode;
   /** The question whether to delete it */
   bar?: ReactNode;
   children?: ReactNode;
 }
 
-export default function JournalEntryView({ id, title, about, marks, text, marked, actions, bar, children }: JournalEntryViewProps) {
+export default function JournalEntryView({ id, title, about, marks, text, marked, former, actions, bar, children }: JournalEntryViewProps) {
   return (
     <article id={`journal-entry-${id}`} className="space-y-8">
       <div className="space-y-4">
@@ -40,6 +42,7 @@ export default function JournalEntryView({ id, title, about, marks, text, marked
         </header>
         {text && <div className="max-w-3xl font-serif text-xl text-fg">{text}</div>}
         {marked && <p className="text-2xs text-fg-secondary">{marked}</p>}
+        {former}
         {actions && <div className="-ml-2 flex flex-wrap items-center gap-x-5 gap-y-1">{actions}</div>}
         {bar}
       </div>

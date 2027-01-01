@@ -21,7 +21,7 @@ import '../../i18n/parts/items';
 import '../../i18n/parts/shops';
 import { STANDARD_CURRENCY, currencyOf, purseValue } from '../../lib/campaign/currency';
 import { defaultStage } from '../../lib/items/conditions';
-import type { OpenShop } from '../../lib/shops';
+import { shopUsable, type OpenShop } from '../../lib/shops';
 import { haggleOutcome } from '../../lib/shops/haggled';
 import { buyPrice, haggleKey, paperHaggleKey, paperPrice, sellPrice } from '../../lib/shops/order';
 import { formatMessage } from '../../lib/ui/format';
@@ -201,7 +201,7 @@ export default function ShopCart({ shop, customer, protection, context, dictiona
       variant="primary"
       className="w-full"
       busy={customer.busy}
-      disabled={payment === null || priced.problems.length > 0 || customer.here !== null || customer.overdrawn}
+      disabled={!shopUsable(shop) || payment === null || priced.problems.length > 0 || customer.here !== null || customer.overdrawn}
       onClick={() => void customer.send().then((sent) => sent && onSent?.())}
     >
       {t.pay}

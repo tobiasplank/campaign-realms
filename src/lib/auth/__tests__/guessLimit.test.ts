@@ -181,6 +181,9 @@ describe('the routes', () => {
   };
   beforeEach(() => {
     table += 1;
+    // A refused sign-in waits for the next half second: here it is always almost over
+    let now = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => (now += 499));
     Object.assign(server, { asked: [], answer: { status: 400, code: 'invalid_credentials' }, known: false });
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });

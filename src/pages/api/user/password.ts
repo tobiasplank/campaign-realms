@@ -14,13 +14,9 @@ import {
   createSupabaseServiceClient,
   createSupabaseAnonClient,
 } from '../../../lib/supabase';
-import { claimRecoveryCode, type CodeClaim } from '../../../lib/mfa/recoveryServer';
 import { IN_SETTINGS, takeGuess } from '../../../lib/auth/guessLimit';
-import { wantsToStay } from '../../../lib/auth/staySignedIn';
 import { readSessionAssurance } from '../../../lib/auth/mfaGate';
-import { confirmSession, hasFreshCode, sessionIdOf } from '../../../lib/auth/confirmedSessions';
-import { askForCode, openAttempt, PROBLEM_STATUS, tryCode, tryMessage } from '../../../lib/auth/signInAttempt';
-import { readCode } from '../../../lib/auth/signInCode';
+import { secondFactorOf, showAppCode, showMailCode, type Shown } from '../../../lib/auth/settingsCode';
 import { noteFirst, noteUsed, wasUsed } from '../../../lib/auth/passwordHistory';
 import { aboutUser, newPasswordError } from '../../../lib/auth/passwordReset';
 import { forgetTrust } from '../../../lib/auth/trustedDevices';
@@ -109,13 +105,11 @@ export const POST: APIRoute = async (context) => {
     if (!serviceClient) return tryLater('Service client unavailable', null);
     const flags = await readProfileFlags(serviceClient, currentUser.id);
     if (!flags) return tryLater('Reading the account failed', null);
-    const { data: factorsData, error: factorsError } = await serviceClient.auth.admin.mfa.listFactors({ userId: currentUser.id });
-    if (factorsError) return tryLater('Listing the factors failed', factorsError);
-    const activeFactors = factorsData.factors.filter((factor) => factor.status === 'verified');
-    const isMfaActive = flags.mfaEnabled || activeFactors.length > 0;
+    const factor = await secondFactorOf('Password API', serviceClient, currentUser.id, flags.mfaEnabled);
+    if (!factor) return apiError(context.locals.locale, 'api.serverError', 503);
 
     const trimmedCode = totpCode.trim();
-    if (isMfaActive && !trimmedCode) {
+    if (factor.active && !trimmedCode) {
       return new Response(
         JSON.stringify({
           success: false,
@@ -156,78 +150,19 @@ export const POST: APIRoute = async (context) => {
     if (used === undefined) return tryLater('Reading the earlier passwords failed', null);
     if (used) return refusePassword('passwordUsed');
 
-    let claim: CodeClaim | null = null;
-    // 2. If MFA is enabled, verify the TOTP code or recovery code
-    if (isMfaActive) {
-      const isRecoveryCode = trimmedCode.includes('-') || trimmedCode.length >= 8;
-      const codeGuess = takeGuess('code', currentUser.id, IN_SETTINGS);
-      if (codeGuess.refused) return json({ success: false, requiresMfa: true, error: context.locals.t('auth.errors.tooManyCodes') }, 429);
-
+    // 2. The code of the app or a recovery code, without an app one sent by mail
+    let shown: Shown;
+    if (factor.active) {
       // On a remembered device the session itself has to rise, or the service refuses the new password; only the app does that
       const assurance = await readSessionAssurance(supabase, currentUser);
       if (!assurance) return tryLater('Reading the session failed', null);
       const raises = assurance.current !== 'aal2';
-      if (isRecoveryCode && raises) {
-        codeGuess.unchecked();
-        return json({ success: false, requiresMfa: true, error: context.locals.t('api.password.appCodeNeeded') }, 400);
-      }
-
-      if (isRecoveryCode) {
-        claim = await claimRecoveryCode(serviceClient, currentUser.id, trimmedCode);
-        if (claim.state === 'claimed') codeGuess.right();
-        if (claim.state === 'unanswered') codeGuess.unchecked();
-        if (claim.state === 'unanswered') return tryLater('Recovery code claim', null);
-        if (claim.state === 'refused') {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              requiresMfa: true,
-              error: context.locals.t('api.mfa.recoveryInvalid'),
-            }),
-            { status: 400, headers: { 'Content-Type': 'application/json' } }
-          );
-        }
-      } else {
-        const factor = activeFactors.find((entry) => entry.factor_type === 'totp');
-        const totpError = factor && (await (raises ? supabase : verifyClient).auth.mfa.challengeAndVerify({ factorId: factor.id, code: trimmedCode })).error;
-        if (factor && !totpError) codeGuess.right();
-        else if (isUnclear(totpError)) codeGuess.unchecked();
-        if (isUnclear(totpError)) return tryLater('Checking the code failed', totpError);
-
-        if (!factor || totpError) {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              requiresMfa: true,
-              error: context.locals.t('api.password.codeInvalid'),
-            }),
-            { status: 400, headers: { 'Content-Type': 'application/json' } }
-          );
-        }
-      }
+      shown = await showAppCode('Password API', context, { service: serviceClient, userId: currentUser.id, appId: factor.appId, code: trimmedCode, on: raises ? supabase : verifyClient, raises });
+    } else {
+      shown = await showMailCode('Password API', context, { service: serviceClient, supabase, user: currentUser, code: trimmedCode, sent: context.locals.t('api.password.codeSent') });
     }
-
-    // Without an app: a mailed code, when this session had none just now
-    if (!isMfaActive) {
-      const { data: stored } = await supabase.auth.getSession();
-      const token = stored.session?.access_token;
-      const fresh = await hasFreshCode(serviceClient, currentUser.id, token, 'mail');
-      if (fresh === undefined || !stored.session) return tryLater('Reading the session failed', null);
-      const askAgain = (error: string, status: number) => json({ success: false, requiresMfa: true, factor: 'mail', error }, status);
-      const code = readCode(trimmedCode);
-      const attempt = !fresh && trimmedCode ? await openAttempt(context) : null;
-      if (attempt === undefined) return tryLater('Reading the open code failed', null);
-      if (attempt?.confirms && attempt.factor === 'mail' && attempt.sessionId === sessionIdOf(token)) {
-        if (!code) return askAgain(context.locals.t('auth.code.noCode'), 400);
-        const tried = await tryCode(context, code);
-        if (!('userId' in tried)) return askAgain(tryMessage(context.locals.locale, tried), 400);
-        if (!(await confirmSession(serviceClient, currentUser.id, token, 'mail', wantsToStay(context)))) return tryLater('Noting the code failed', null);
-      } else if (!fresh) {
-        const problem = await askForCode(context, currentUser, stored.session, 'mail', { confirms: true });
-        if (problem) return apiError(context.locals.locale, `auth.errors.${problem}`, PROBLEM_STATUS[problem]);
-        return askAgain(context.locals.t('api.password.codeSent'), 400);
-      }
-    }
+    if (shown.refusal) return shown.refusal;
+    const { claim } = shown;
 
     // 3. Update the password through this session (WP-02): Supabase signs out
     // every other session and keeps this one. The admin API would end this

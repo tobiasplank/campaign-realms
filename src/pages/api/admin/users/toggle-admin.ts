@@ -55,7 +55,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
         .from('profiles')
         .select('id')
         .eq('is_admin', true)
-        .eq('is_banned', false);
+        .eq('is_banned', false)
+        .is('closing_since', null);
 
       if (adminsErr) {
         return new Response(

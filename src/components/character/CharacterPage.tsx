@@ -93,6 +93,8 @@ import { ownRebase } from '../play/ownPlayState';
 import type { PlayStateWriter } from '../play/usePlayState';
 import '../../styles/sheet.css';
 
+const StandingWaits = later(() => import('../play/StandingWaits'));
+
 const LevelUpNotice = later<LevelUpNoticeProps>(() => import('./levelUp/LevelUpNotice'), { start: 'idle', event: LEVEL_UP_EVENT, failed: (props) => props.onMissing?.() });
 
 const SheetFixes = later(() => import('./SheetFixes'));
@@ -510,6 +512,7 @@ function View({
         />
       )}
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
+      {playable && advancementState.value?.waits && <StandingWaits why={advancementState.value.waits} />}
       {opened.damaged && !liveRecord.handoverFrom && <Alert tone="danger">{t.card.damaged}</Alert>}
       {opened.rollback && (
         <Alert tone="warning" title={t.card.rollbackTitle} action={<a className="realm-btn realm-btn--sm" href={characterCheckpointsPath(record.publicId)}>{t.card.rollbackCheck}</a>}>

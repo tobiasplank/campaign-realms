@@ -51,6 +51,7 @@ import ChoiceList from '../wizard/ChoiceList';
 import Folds, { type Fold } from '../wizard/Folds';
 import SetupRow from '../wizard/SetupRow';
 import StageView from './StageView';
+import FormerNote from '../former/FormerNote';
 import '../../../styles/campaign-setup.css';
 
 type Labels = TranslationDictionary['itemConditions'];
@@ -329,6 +330,7 @@ function Editor({ campaignId, identity, dictionary }: { campaignId: string; iden
     <>
       <div className="realm-setup-beside">
         <div className="space-y-5">
+          <FormerNote rows={[opened.handle]} isDm />
           {opened.rekeyRequired && <Alert tone="warning">{t.unreadable}</Alert>}
           {problem}
           <div className="space-y-1">

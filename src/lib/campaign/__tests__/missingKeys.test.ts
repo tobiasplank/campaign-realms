@@ -10,6 +10,7 @@ const found = (waiting: CampaignKeyKind[], broken: CampaignKeyKind[] = [], versi
   broken,
   lost,
   held,
+  gone: [],
 });
 
 describe('missingKeys', () => {
@@ -29,6 +30,8 @@ describe('missingKeys', () => {
     expect(heard).not.toHaveBeenCalled();
     noteKeys('here', found(['dm', 'campaign'], [], 1, ['dm']));
     expect([missingKeys(), missingKeys('campaign')]).toEqual(['lost', 'waiting']);
+    noteKeys('here', { ...found(['dm', 'campaign']), gone: ['dm'] });
+    expect([missingKeys(), missingKeys('campaign')]).toEqual(['gone', 'waiting']);
     noteKeys('here', found(['dm', 'campaign'], [], 1, [], ['dm']));
     expect([missingKeys(), missingKeys('campaign')]).toEqual(['held', 'waiting']);
     noteKeys('here', found(['dm', 'campaign'], ['campaign'], 1, [], ['dm']));

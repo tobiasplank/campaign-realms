@@ -75,6 +75,7 @@ import type LevelUpDoneView from './LevelUpDone';
 import type { CharacterStanding } from '../../../lib/campaign/advancements';
 import '../../../styles/level-up.css';
 
+const StandingWaits = later(() => import('../../play/StandingWaits'));
 /** The celebration once everything is saved; without it a toast on the sheet says so */
 const LevelUpDone = later<ComponentProps<typeof LevelUpDoneView> & { onFailed: () => void }>(() => import('./LevelUpDone'), { failed: (props) => props.onFailed() });
 
@@ -449,7 +450,8 @@ function Loader({ record, identity, ...rest }: Omit<Parameters<typeof Editor>[0]
   const level = opened && opened !== 'failed' ? opened.sheet.value.build.level : null;
   const advancement = useAdvancement({ campaignId: campaign?.id ?? null, characterId: record.id, ownerId: identity.userId, identity, rules, level });
   const standing = advancement.value?.standing ?? null;
-  const standingLoading = rules.advancement !== 'free' && !standing && !advancement.failed;
+  const waits = advancement.value?.waits ?? null;
+  const standingLoading = rules.advancement !== 'free' && !advancement.value && !advancement.failed;
   useEffect(() => {
     void Promise.all([
       openOwnSection(record.id, 'card', record.sections.card, identity),
@@ -472,6 +474,15 @@ function Loader({ record, identity, ...rest }: Omit<Parameters<typeof Editor>[0]
       <p className="flex items-center justify-center py-16 text-fg-muted">
         <Icon name="loader" className="animate-spin text-accent" />
       </p>
+    );
+  }
+  // What was chosen so far stays in the tab until somebody confirmed the ledger
+  if (waits) {
+    return (
+      <div className="max-w-xl mx-auto my-10 space-y-4">
+        <StandingWaits why={waits} />
+        <BackLink labels={rest.dictionary.ui} fallback={characterPath(record.publicId)} fallbackName={rest.dictionary.checkpoints.character} />
+      </div>
     );
   }
   return <Editor {...rest} record={record} identity={identity} opened={opened} standing={standing} />;

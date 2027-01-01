@@ -4,6 +4,8 @@
  * parsers read every example in `fixtures/`. The examples hold invented
  * content only and are never changed or removed, only added.
  */
+import { verifyOriginSignature, type Signer } from '../../crypto/formerMembers';
+import { signerWire } from '../../crypto/signerWire';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN_CONTENT_KINDS, type CampaignContentKind } from '../../../types/database.types';
@@ -130,6 +132,18 @@ const PARSERS: Record<Exclude<FormatId, CampaignContentKind | `character_${Chara
   key_vault: (value) => parseVaultEnvelope(JSON.stringify(value)),
   vault_keys: parseHybridPrivateKeys,
   used_vault_passwords: parseUsedPasswords,
+  former_confirmation: (value) => {
+    let signer: Signer;
+    try {
+      signer = signerWire(value, '');
+    } catch {
+      return null;
+    }
+    if (!('origin' in signer)) return null;
+    const { origin: { state, messageHash, signature, by }, row } = signer;
+    if ((state !== 'confirmed' && state !== 'vouched') || !messageHash || !signature || !by?.signingKeys) return null;
+    return verifyOriginSignature(row, state, messageHash, signature, by.signingKeys) ? signer : null;
+  },
   release_note: (value) => parseNoteContent(value),
 };
 

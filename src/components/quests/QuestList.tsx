@@ -22,6 +22,8 @@ import type { OpenQuest, VeiledQuest } from '../../lib/quests';
 import { MAIN_CATEGORY, OPEN_QUEST_STATUSES, QUEST_ENDINGS, QUEST_LIMITS, QUEST_STATUSES, SIDE_CATEGORY, isReleased, questCategoryOf, questEnding, shownStatus, type QuestEnding, type QuestSettingsPayload } from '../../lib/quests/quest';
 import { findInQuest, type QuestHit, type QuestNames } from '../../lib/quests/search';
 import { formatMessage } from '../../lib/ui/format';
+import FormerNote from '../campaign/former/FormerNote';
+import type { ContentHandle } from '../../lib/campaignContent/client';
 import '../../styles/campaign.css';
 
 const FILTERS = ['open', 'finished', 'drafts', 'all'] as const;
@@ -44,6 +46,8 @@ interface QuestListProps {
   onOpen: (questId: string) => void;
   /** DM roles */
   onRelease?: (quest: OpenQuest) => void;
+  /** The row of the categories, DM roles say here who stands for it */
+  settingsHandle?: ContentHandle | null;
   onSaveCategories?: (next: QuestSettingsPayload) => Promise<boolean>;
   /** Their names and order stand open; the button to it lies in the page's menu on phones */
   managing: boolean;
@@ -171,6 +175,7 @@ export default function QuestList(props: QuestListProps) {
       </div>
       {managing && props.onSaveCategories && (
         <CategoryManager
+          handle={props.settingsHandle}
           settings={settings}
           t={t}
           categoryName={scope.categoryName}
@@ -192,7 +197,7 @@ export default function QuestList(props: QuestListProps) {
   );
 }
 
-function CategoryManager({ settings, t, categoryName, busy, onSave, onCancel }: { settings: QuestSettingsPayload; t: PaperScope['dictionary']['quests']; categoryName: (id: string) => string; busy: boolean; onSave: (next: QuestSettingsPayload) => void; onCancel: () => void }) {
+function CategoryManager({ handle, settings, t, categoryName, busy, onSave, onCancel }: { handle?: ContentHandle | null; settings: QuestSettingsPayload; t: PaperScope['dictionary']['quests']; categoryName: (id: string) => string; busy: boolean; onSave: (next: QuestSettingsPayload) => void; onCancel: () => void }) {
   const c = t.categoryManager;
   const [rows, setRows] = useState(() => settings.categories.map((category) => ({ id: category.id, name: category.name || categoryName(category.id) })));
   const builtIn = (id: string) => id === MAIN_CATEGORY || id === SIDE_CATEGORY;
@@ -208,6 +213,7 @@ function CategoryManager({ settings, t, categoryName, busy, onSave, onCancel }: 
   };
   return (
     <div className="max-w-2xl space-y-4">
+      <FormerNote rows={[handle]} isDm />
       <p className="text-fg-secondary">{c.hint}</p>
       {rows.map((row) => (
         <div key={row.id} className="flex items-end gap-2">

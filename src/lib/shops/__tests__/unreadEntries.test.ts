@@ -310,7 +310,8 @@ describe('rules content that can’t be read', () => {
     ['conditions', { conditions: true }, 'rules'],
     ['customer’s parties', { parties: true }, 'rules'],
     ['price of the item', { prices: 503 }, 'rules'],
-    ['ruleset', { library: true }, 'sheet'],
+    // It says which SRD items have a variant with a price of its own
+    ['ruleset', { library: true }, 'rules'],
     ['content whose key is missing', missingItem(OTHER, 'no-key'), 'sheet'],
     ['content of the customer’s sheet', { sheet: true }, 'sheet'],
   ] as const)('an order waits for the %s, then is booked', async (_name, missing, unchecked) => {

@@ -51,8 +51,8 @@ describe('signing out', () => {
 
   it('is what every sign-out button does', () => {
     const src = join(import.meta.dirname, '../../..');
-    /** The route itself, the guards that let it through, the function above, the button for all devices, which asks first and forgets the keys itself, and the page of a closed browser, which leaves as after any other end */
-    const others = ['components/settings/SignOutEverywhere.tsx', 'middleware.ts', 'lib/auth/mfaGate.ts', 'lib/auth/signOutForms.ts', 'lib/auth/closedBrowser.ts', 'pages/api/auth/logout.ts'];
+    /** The route itself, the guards that let it through, the function above, the button for all devices, which asks first and forgets the keys itself, the dialog that deletes the account and leaves the same way, and the page of a closed browser, which leaves as after any other end */
+    const others = ['components/settings/AccountClosingDialog.tsx', 'components/settings/SignOutEverywhere.tsx', 'middleware.ts', 'lib/auth/mfaGate.ts', 'lib/auth/signOutForms.ts', 'lib/auth/closedBrowser.ts', 'pages/api/auth/logout.ts'];
     const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((file) => /\.(astro|tsx?)$/.test(file) && !file.includes('__tests__') && !others.includes(file));
     const buttons = files.map((file) => ({ file, text: readFileSync(join(src, file), 'utf8') })).filter(({ text }) => text.includes('auth/logout'));
     expect(buttons.length).toBeGreaterThanOrEqual(3);

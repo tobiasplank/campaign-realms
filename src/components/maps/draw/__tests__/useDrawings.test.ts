@@ -23,7 +23,7 @@ vi.mock('../../../../lib/maps/drawing/drawings', () => ({
 }));
 const { useDrawings } = await import('../useDrawings');
 
-const keysOf = (state: 'there' | 'waiting' | 'lost') => ({ waiting: state === 'there' ? [] : ['dm'], broken: [], held: [], lost: state === 'lost' ? ['dm'] : [] }) as unknown as CampaignKeys;
+const keysOf = (state: 'there' | 'waiting' | 'lost') => ({ waiting: state === 'there' ? [] : ['dm'], broken: [], held: [], gone: [], lost: state === 'lost' ? ['dm'] : [] }) as unknown as CampaignKeys;
 const identity = {} as Identity;
 const pass = () => new Promise((resolve) => setTimeout(resolve, 5));
 

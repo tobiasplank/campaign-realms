@@ -8,10 +8,12 @@ import { loadCurrencyBook } from '../campaign/currencyStore';
 import { countingChanges, fetchInventory, openInventory, recordInventoryChanges } from '../campaign/inventoryStore';
 import type { CampaignKeys } from '../campaign/keys';
 import type { StartingEquipment } from '../campaign/startingEquipment';
+import { mayUse } from '../crypto/formerMembers';
 import type { Identity } from '../crypto/identity';
 import type { RulesContent } from '../rules/srd521/content';
 import { deriveCharacterSheet } from '../rules/srd521/derive';
-import { fetchNpcs, openNpcSection, openNpcSectionWith } from './client';
+import { openNpcSection, openNpcSectionWith } from './client';
+import { fetchCheckedNpcs } from './formerValues';
 import { blockGear, gearChangeId, gearStep, missingGear } from './gearFill';
 import { parseNpcStatBlockSheet } from './statBlock';
 import type { NpcListResponse } from './wire';
@@ -26,7 +28,7 @@ export async function npcEquipment(list: NpcListResponse, keys: CampaignKeys, id
     records.map(async (record) => {
       try {
         const sheet = await openNpcSection(record, 'sheet', list, keys, identity);
-        if (sheet.ok) found.set(record.id, deriveCharacterSheet(sheet.value.build, rules).equipment);
+        if (sheet.ok && mayUse(sheet)) found.set(record.id, deriveCharacterSheet(sheet.value.build, rules).equipment);
       } catch (err) {
         console.warn('[npc] Deriving the starting equipment failed:', err instanceof Error ? err.name : 'unknown');
       }
@@ -37,11 +39,11 @@ export async function npcEquipment(list: NpcListResponse, keys: CampaignKeys, id
 
 /** DM roles: gives NPCs the gear of new values that nobody has looked at yet; one that fails leaves the others alone */
 export async function fillGear(campaignId: string, keys: CampaignKeys, identity: Identity, npcIds: readonly string[], loadContent: () => Promise<RulesContent>, reason: string): Promise<void> {
-  const list = await fetchNpcs(campaignId);
+  const list = await fetchCheckedNpcs(campaignId, keys, identity, npcIds);
   const records = list.records.filter((record) => record.settings.combat === 'statblock' && npcIds.includes(record.id));
   const opened = await Promise.all(records.map(async (record) => ({ id: record.id, sheet: await openNpcSectionWith(record, 'sheet', parseNpcStatBlockSheet, list, keys, identity).catch(() => null) })));
   // Values from before `assigned` only get an offer on the NPC's page
-  const fresh = opened.flatMap(({ id, sheet }) => (sheet?.ok && sheet.value.assigned ? [{ id, data: sheet.value.statBlock, assigned: sheet.value.assigned }] : []));
+  const fresh = opened.flatMap(({ id, sheet }) => (sheet?.ok && mayUse(sheet) && sheet.value.assigned ? [{ id, data: sheet.value.statBlock, assigned: sheet.value.assigned }] : []));
   if (fresh.length === 0) return;
   const [response, { book }, content] = await Promise.all([fetchInventory(campaignId, fresh.map(({ id }) => id)), loadCurrencyBook(campaignId, keys, identity), loadContent()]);
   const { entries, unread } = await openInventory(campaignId, response, { kind: 'dm', keys });
