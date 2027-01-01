@@ -920,8 +920,11 @@
   }
 
   .realm-road ol[data-part="done"] li {
-    width: 9.75%;
+    width: var(--w);
     padding-top: 1.125rem;
+    /* Only words that may not fit at all */
+    hyphens: auto;
+    hyphenate-limit-chars: 13 5 5;
   }
 
   .realm-road ol[data-part="done"] b {

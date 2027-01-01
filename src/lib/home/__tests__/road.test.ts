@@ -28,6 +28,14 @@ describe('the way of the roadmap', () => {
     }
   });
 
+  it('leaves room between the texts of the done steps, however many there are', () => {
+    for (const count of [1, 5, 9, 12]) {
+      const { donePoints, doneWidth } = roadPlan(count, 1, 1);
+      donePoints.slice(1).forEach(([x], i) => expect(x - (donePoints[i]?.[0] ?? 0)).toBeGreaterThan(doneWidth));
+      expect(doneWidth).toBeLessThanOrEqual(9.75);
+    }
+  });
+
   it('runs without a break beside the list: through every mark to the seal and on to the end', () => {
     const plan = listPlan([[17, 40], [31, 110]], [24, 180], [[17, 260], [31, 330]], 400);
     expect(plan.walked).toMatch(/^M29 16C.* 17 40C.* 31 110C.* 24 180$/);

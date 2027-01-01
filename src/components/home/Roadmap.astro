@@ -10,18 +10,14 @@ import Heading from '../base/Heading.astro';
 import { deckle, HERE, roadPlan, type Point } from '../../lib/home/road';
 import { ROAD_DONE, ROAD_NOW, ROAD_PLANNED, type RoadItemPicture } from '../../lib/home/roadmap';
 import backpack from './pictures/item-backpack.webp?url';
-import horn from './pictures/item-horn.webp?url';
 import tent from './pictures/item-tent.webp?url';
 import lantern from './pictures/item-hooded-lantern.webp?url';
 import map from './pictures/item-map.webp?url';
 import dice from './pictures/item-dice.webp?url';
-import cartographer from './pictures/item-cartographers-tools.webp?url';
 const { t, locale } = Astro.locals;
 
 const PICTURES: Record<RoadItemPicture, string> = {
-  'cartographers-tools': cartographer,
   backpack,
-  horn,
   tent,
   'hooded-lantern': lantern,
   map,
@@ -49,7 +45,7 @@ const months = [...new Set(ROAD_DONE.map(({ date }) => month.format(new Date(dat
   </svg>
 
   <Heading tagName="h3" class="realm-road__heading" data-part="done">{t('home.road.done')} <small>{months.join(' · ')}</small></Heading>
-  <ol data-part="done">
+  <ol data-part="done" style={`--w:${plan.doneWidth}%`}>
     {ROAD_DONE.map(({ id, date }, i) => (
       <li style={at(plan.donePoints[i])}>
         <time datetime={date}>{day.format(new Date(date))}</time>
