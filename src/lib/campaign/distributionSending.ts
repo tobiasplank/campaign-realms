@@ -4,7 +4,8 @@
  * and counts once (`countingId`, `addLedgerEntry`); before a changed one goes
  * out the page looks whether the first is stored. Experience points
  * (distributionAward.ts) and coins with items each have an attempt of their
- * own.
+ * own. A member's deposit into a party storage goes the same way
+ * (`sendPlan`).
  */
 import { wasRefused } from '../api/refused';
 import type { StoredInventoryEntry } from './inventoryWire';
@@ -55,4 +56,30 @@ export async function sendOnce(sending: Sending<unknown>, send: () => Promise<bo
   }
   sending.state = 'stored';
   return true;
+}
+
+/**
+ * Sends `plan` from a form that is done once it arrived. An attempt before it
+ * whose answer got lost is looked for first: the same one is then done, and
+ * after another one that did arrive nothing goes out (false), so whoever
+ * clicked decides anew. Null while nobody can tell whether it arrived; the
+ * next click clears that up.
+ */
+export async function sendPlan<P>(held: { current: Sending<P> | null }, plan: P, send: (sending: Sending<P>) => Promise<unknown>, look: (sending: Sending<P>) => Promise<boolean>): Promise<boolean | null> {
+  try {
+    const last = held.current;
+    if (last && (await settle(last, () => look(last)))) {
+      held.current = null;
+      return sendingOf(last, plan) === last;
+    }
+    const sending = sendingOf(last, plan);
+    held.current = sending;
+    await sendOnce(sending, () => send(sending).then(() => true), () => look(sending));
+    held.current = null;
+    return true;
+  } catch (err) {
+    if (held.current?.state !== 'unclear') throw err;
+    console.error('[inventory] Nobody can tell yet whether it was stored:', err);
+    return null;
+  }
 }
