@@ -56,7 +56,7 @@ export const texts: typeof english = {
       unconfirmed: "Herkunft nicht mehr prüfbar",
       unconfirmedHint: "Das hat ein ehemaliges Mitglied geschrieben, und kein DM hat es rechtzeitig bestätigt. Du kannst es lesen, aber es wird nichts damit berechnet oder gebucht, bis ein DM es bestätigt.",
       npcHint: "Das hat ein ehemaliges Mitglied geschrieben, und kein DM hat es rechtzeitig bestätigt. Auf diesem Bogen kannst du alles wie gewohnt nutzen. In Kämpfen und bei gemeinsamen Rasten zählen die Werte erst, wenn ein DM sie bestätigt.",
-      npcFight: "{names}: Die Werte stammen von einem ehemaligen Mitglied und sind noch nicht bestätigt. Im Kampf fehlen sie deshalb, und Schaden kommt nicht auf den Bogen. Öffne den Bogen und bestätige sie. Fehlen die Werte danach noch im Kampf, nimm den NPC heraus und füg ihn neu hinzu.",
+      npcFight: "{names}: Die Werte stammen von einem ehemaligen Mitglied und sind noch nicht bestätigt. Im Kampf fehlen sie deshalb, und Schaden kommt nicht auf den Bogen. Öffne den Bogen und bestätige sie vor dem Ende des Kampfs, dann kommt auch der bisherige Schaden dorthin. Fehlen die Werte danach noch im Kampf, nimm den NPC heraus und füg ihn neu hinzu.",
       withheld: "Darin steht inzwischen etwas Verborgenes. Bis zur Bestätigung sehen die Spieler den Eintrag nicht.",
       vouch: "Eintrag bestätigen",
       vouchQuestion: "Bestätigst du, dass das so stimmt? Alle sehen deinen Namen daneben.",

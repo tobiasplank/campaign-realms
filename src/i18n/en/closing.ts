@@ -54,7 +54,7 @@ export const texts = {
       unconfirmed: "Origin can no longer be checked",
       unconfirmedHint: "A former member wrote this, and no DM confirmed it in time. You can read it, but nothing is calculated or booked from it until a DM confirms it.",
       npcHint: "A former member wrote this, and no DM confirmed it in time. On this sheet you can use everything as usual. In fights and shared rests the values only count once a DM confirms them.",
-      npcFight: "{names}: The values are from a former member and not confirmed yet. That is why they are missing in the fight, and damage does not reach the sheet. Open the sheet and confirm them. If the values are still missing in the fight afterwards, take the NPC out and add it again.",
+      npcFight: "{names}: The values are from a former member and not confirmed yet. That is why they are missing in the fight, and damage does not reach the sheet. Open the sheet and confirm them before the fight ends, then the damage so far gets there, too. If the values are still missing in the fight afterwards, take the NPC out and add it again.",
       withheld: "It now names something hidden. Until it is confirmed, players can't see the entry.",
       vouch: "Confirm entry",
       vouchQuestion: "Do you confirm that this is right as it stands? Everyone sees your name next to it.",
