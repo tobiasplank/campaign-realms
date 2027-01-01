@@ -1288,8 +1288,8 @@
   position: sticky;
   z-index: 31;
   top: var(--realm-clear-over);
-  bottom: 0.75rem;
-  max-height: calc(100dvh - var(--realm-head-height) - var(--realm-bottom-inset, 0px) - 2rem);
+  bottom: calc(0.75rem + var(--realm-live-inset, 0px));
+  max-height: calc(100dvh - var(--realm-head-height) - var(--realm-bottom-inset, 0px) - var(--realm-live-inset, 0px) - 2rem);
   display: grid;
   grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr);
   gap: 0.75rem;
@@ -1325,7 +1325,16 @@
 
 /* Down to the edge, or a strip of the older one's answers stays free below */
 .realm-reaction-prompt ~ .realm-reaction-prompt {
-  bottom: 0;
+  bottom: var(--realm-live-inset, 0px);
+}
+
+/* The ground around the strip of what runs right now (campaign-head.css) hides the older one there: it takes its taps, too */
+@media (max-width: 68.74rem) {
+  body:has(.realm-reaction-prompt ~ .realm-reaction-prompt) [data-live]:has(.realm-live)::before {
+    top: -0.25rem;
+    background: var(--realm-ground);
+    pointer-events: auto;
+  }
 }
 
 /* A phone held sideways: the answers stand beside the question */
@@ -1339,6 +1348,17 @@
   .realm-reaction-prompt__ways {
     grid-row: 1 / -1;
     grid-column: 2;
+  }
+}
+
+/* Held sideways a phone has no room for both: the strip comes back once the prompt is answered or its time is over */
+@media (max-height: 30rem) and (max-width: 68.74rem) {
+  body:has(.realm-reaction-prompt):has(.realm-live) {
+    --realm-live-inset: 0px;
+  }
+
+  body:has(.realm-reaction-prompt) [data-live]:has(.realm-live) {
+    display: none;
   }
 }
 

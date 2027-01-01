@@ -23,4 +23,12 @@ describe('reaction prompts of a running fight', () => {
   it('wrap long answers instead of cutting them off on a phone', () => {
     expect(readFileSync('src/styles/fight.css', 'utf8')).toMatch(/\.realm-reaction-prompt \.realm-btn \{[^}]*white-space: normal;/);
   });
+
+  it('keep above the strip of what the DM shows', () => {
+    const css = readFileSync('src/styles/fight.css', 'utf8');
+    const rule = css.match(/\n\.realm-reaction-prompt \{([^}]*)\}/)?.[1];
+    expect(rule).toContain('bottom: calc(0.75rem + var(--realm-live-inset, 0px));');
+    expect(rule).toMatch(/max-height: [^;]*- var\(--realm-live-inset, 0px\)/);
+    expect(css).toMatch(/\.realm-reaction-prompt ~ \.realm-reaction-prompt \{\s*bottom: var\(--realm-live-inset, 0px\);/);
+  });
 });
