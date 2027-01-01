@@ -24,6 +24,7 @@
  * Papers (plan 20261221_plan_next_stage/07): own price x shop factor
  *   x (100 + customer adjustments) x (100 + haggle shift).
  */
+import { pieceCost } from '../items/bundles';
 import { defaultStage, stageOf, type ConditionStage, activeStages, STANDARD_STAGES, type ConditionSettings } from '../items/conditions';
 import { itemUse } from '../items/use';
 import { contentKey } from '../srd/content';
@@ -74,7 +75,7 @@ export function serviceCategory(ref: string | undefined, data: ItemData): Servic
   return 'gear';
 }
 
-export const itemInfoOf = (data: ItemData, ref?: string): ItemInfo => ({ cost: data.cost ?? null, category: itemCategory(data), service: serviceCategory(ref, data) });
+export const itemInfoOf = (data: ItemData, ref?: string): ItemInfo => ({ cost: pieceCost({ ...(ref ? { ref } : {}), data }) ?? null, category: itemCategory(data), service: serviceCategory(ref, data) });
 
 /** Whether the merchant buys an item of this kind; items it can't judge count as gear */
 export const shopBuys = (shop: Pick<ShopPayload, 'buyback' | 'services'>, info: ItemInfo | null): boolean => shop.buyback > 0 && shopServices(shop).buys.includes(info?.service ?? 'gear');

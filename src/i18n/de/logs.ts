@@ -457,7 +457,7 @@ export const texts: typeof english = {
       },
       "shop.declined": {
         other: "Der Laden {shop} hat eine Anfrage von {character} abgelehnt.",
-        character: "Der Laden {shop} hat eine Anfrage deines Charakters abgelehnt.",
+        character: "Der Laden {shop} hat eine Anfrage deines Charakters abgelehnt. Es wurde nichts gebucht. Vielleicht haben sich Preise oder Vorrat geändert, dann bestell im Laden neu.",
       },
       "shop.undone": {
         other: "{actor} hat ein Geschäft von {character} im Laden {shop} rückgängig gemacht.",

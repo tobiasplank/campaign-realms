@@ -1,0 +1,4 @@
+{
+  "parts": { "shops": "patch", "inventory": "patch", "character-sheet": "patch", "encounters": "patch", "logs": "patch" },
+  "summary": "Price arrows, bolts, bullets and needles by the piece, and hand them out as loot in whole bundles"
+}

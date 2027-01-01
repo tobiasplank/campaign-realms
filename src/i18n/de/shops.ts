@@ -224,7 +224,7 @@ export const texts: typeof english = {
       "not-for-sale": "Ein Gegenstand hat keinen Preis.",
       "not-buying": "Der Händler kauft einen Gegenstand nicht an.",
       haggle: "In diesem Laden ist Feilschen ausgeschaltet.",
-      price: "Die Preise haben sich inzwischen geändert.",
+      price: "Die Preise haben sich inzwischen geändert, deshalb muss neu bestellt werden.",
       cash: "Der Händler kann nicht so viel zahlen.",
       invalid: "Die Anfrage passte nicht zur Bestellung.",
       "not-held": "Dem Charakter fehlt, was die Anfrage bezahlt oder verkauft.",

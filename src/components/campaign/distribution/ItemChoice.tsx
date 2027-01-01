@@ -18,6 +18,7 @@ import '../../../i18n/parts/items';
 import '../../../i18n/parts/players';
 import '../../../i18n/parts/vocabulary';
 import { copperToCoins } from '../../../lib/campaign/inventory';
+import { pieceCost } from '../../../lib/items/bundles';
 import { cardKind, cardRarity } from '../../../lib/items/cards';
 import { closedState, suggestCandidates } from '../../../lib/items/exchangeItems';
 import { suggestItems, type Suggestion, type SuggestReason } from '../../../lib/items/suggest';
@@ -78,7 +79,7 @@ export default function ItemChoice({ ledger, candidates, suggestions, picked, on
     const facts = [
       parseContentRef(value)?.source === 'campaign' ? t.campaignItem : null,
       rarity === 'mundane' ? null : dictionary.vocabulary.rarities[rarity],
-      entry.data.cost ? formatPurse(copperToCoins(entry.data.cost, ledger.book), ledger.book, dictionary.currencies, lang) : null,
+      pieceCost(entry) ? formatPurse(copperToCoins(pieceCost(entry) ?? 0, ledger.book), ledger.book, dictionary.currencies, lang) : null,
     ].filter(Boolean);
     return (
       <ItemOption key={value} chosen={picked === value} onChoose={() => onPick(value)} picture={<ItemSymbol image={entryImage(entry)} icon={KIND_ICONS[cardKind(value, entry.data)]} className="realm-text-item-icon" />} name={label(value)}>

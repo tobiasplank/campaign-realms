@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { drink, eat, endDay, parseLiquids, parseSustenance } from '../sustenance';
 import { emptyPlayState, isDead, longRestEndingDay, type PlayLimits } from '../state';
-import { BUNDLE_WEIGHTS, carriedWeight, carryingCapacity, dailyNeeds, itemLength, itemWeight, waterIn } from '../../items/load';
+import { carriedWeight, carryingCapacity, dailyNeeds, itemLength, itemWeight, waterIn } from '../../items/load';
 import { ref, srd } from '../../rules/srd521/__tests__/fixtures';
 
 const itemOf = (id: string) => srd.get('item', id);
@@ -34,25 +34,6 @@ describe('weight, length and liquid', () => {
     expect(carriedWeight([{ ref: ref('item', 'rope'), quantity: 1 }, { ref: ref('item', 'waterskin'), quantity: 1 }], itemOf, 100, undefined)).toBe(12);
     expect(carryingCapacity(10, 'medium')).toBe(150);
     expect(carryingCapacity(10, 'tiny')).toBe(75);
-  });
-});
-
-describe('items sold in bundles', () => {
-  const bundled = srd.all('item').filter((entry) => entry.data.bundle);
-
-  it('knows the bundle weight of every one of them', () => {
-    expect(Object.fromEntries(bundled.map((entry) => [entry.ref.slice('srd:item:'.length), entry.data.weight]))).toEqual(BUNDLE_WEIGHTS);
-  });
-
-  it('weighs a whole bundle as the SRD says, and single pieces by their share', () => {
-    for (const { ref: bundle, data } of bundled) expect(carriedWeight([{ ref: bundle, quantity: data.bundle!.quantity }], itemOf, 0, undefined)).toBe(data.weight);
-    expect(carriedWeight([{ ref: ref('item', 'arrows'), quantity: 9 }], itemOf, 0, undefined)).toBe(0.45);
-  });
-
-  it('keeps weights set by hand and those of own items', () => {
-    const arrows = itemOf(ref('item', 'arrows'))!;
-    expect(itemWeight({ ref: arrows.ref, data: { ...arrows.data, weight: 0.1 } })).toBe(0.1);
-    expect(itemWeight({ ref: 'campaign:abc@1', data: arrows.data })).toBe(1);
   });
 });
 

@@ -10,7 +10,7 @@
  * items from the pool at their SRD prices, consumables first, and at most
  * one magic item once the item share reaches its rarity value (SRD "Magic
  * Item Rarities and Values"; consumables at half). Whatever the items leave
- * over goes back to the coins.
+ * over goes back to the coins. Ammunition comes in whole bundles.
  *
  * The result is a suggestion: DM roles always confirm and may trim it in the
  * distribution before anything reaches the players.
@@ -76,8 +76,10 @@ export interface DefeatedOpponent {
 
 export interface PoolItem {
   ref: string;
-  /** Price in copper pieces (mundane items) */
+  /** Price in copper pieces (mundane items), of all `pieces` together */
   cost?: number;
+  /** Pieces handed out at once: a bundle of ammunition; one when left out */
+  pieces?: number;
   rarity?: ItemRarity;
   consumable: boolean;
 }
@@ -154,8 +156,9 @@ export function pickItems(budgetCp: number, pool: readonly PoolItem[], random: (
     const weighted = affordable.flatMap((entry) => (entry.item.consumable ? [entry, entry] : [entry]));
     const chosen = pick(weighted, random);
     const line = items.find((entry) => entry.ref === chosen.item.ref);
-    if (line) line.quantity += 1;
-    else items.push({ ref: chosen.item.ref, quantity: 1 });
+    const pieces = chosen.item.pieces ?? 1;
+    if (line) line.quantity += pieces;
+    else items.push({ ref: chosen.item.ref, quantity: pieces });
     budget -= chosen.value;
   }
   return { items, spentCp: budgetCp - budget };
