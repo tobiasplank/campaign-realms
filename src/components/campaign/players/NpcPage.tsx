@@ -51,6 +51,7 @@ import NpcStory, { type StoryEdits } from './NpcStory';
 import type { HeadParts, NpcSheetProps } from './npcSheet';
 import type { BlockStore } from './useBlockUses';
 import { npcRebase } from './npcPlayState';
+import FormerNote, { type FormerRowMark } from '../former/FormerNote';
 import '../../../styles/sheet.css';
 
 // Each NPC needs one of them; the page asks for it as soon as it knows which
@@ -99,6 +100,8 @@ interface Loaded {
   statBlock: { sheet: NpcStatBlockSheet; handle: SectionHandle; state: Opened<NpcStatBlockPlay> | null; stateDamaged: boolean } | null;
   /** The creature its stat block comes from, for DM roles; `changed` while they haven't decided about its new state */
   template: { base: NpcBase; changed: { name: LocalizedText; print: string } | null } | null;
+  /** Who stands for sections a former member wrote */
+  former: FormerRowMark[];
   library: CampaignLibrary;
   content: RulesContent;
 }
@@ -198,6 +201,7 @@ function Inner(props: InnerProps) {
             }
           : null,
         template: base && blockSheet?.ok && base.assigned === blockSheet.value.assigned ? { base, changed: await changeOf(base, context.library) } : null,
+        former: [card, story, sheet, playState, blockSheet, blockState].map((part): FormerRowMark => ({ id: record.id, campaignId, former: part?.ok ? part.former : undefined })).concat(note?.handle ?? []),
         library: context.library,
         // NPCs are DM content: every campaign option counts as unlocked, as for commoners
         content: createRulesContent(commonerContentSources(props.sources, context.library.ruleset.manifest, context.library.entries, context.revisions)),
@@ -445,6 +449,7 @@ function NpcView({
 
   return (
     <div className="space-y-6">
+      <FormerNote rows={loaded.former} isDm={isDm} />
       {isDm && unread && <Alert tone="warning">{dictionary.npcPage.valuesUnread}</Alert>}
       {playing && loaded.statBlock ? (
         <NpcBlockSheet {...shared} npcId={record.id} sheet={loaded.statBlock.sheet} handle={loaded.statBlock.handle} blockStore={isDm ? blockStore : null} onRefused={onChanged} state={loaded.statBlock.state} stateDamaged={loaded.statBlock.stateDamaged} keyVersion={record.keyVersion} store={storeBlock} rebase={rebase.statBlock} editHref={editHref} notice={changed && leaveTemplate && <NpcTemplateNotice template={labels.text(changed.name)} onLeave={leaveTemplate} onCompare={() => setDialog('template')} dictionary={dictionary} />} />

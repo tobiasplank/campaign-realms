@@ -10,6 +10,7 @@
 import { useEffect, useRef } from 'react';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { CharacterApiError } from '../../lib/characters/client';
+import { mayUse } from '../../lib/crypto/formerMembers';
 import type { Identity } from '../../lib/crypto/identity';
 import { readsWhole, type LoadedEncounter } from '../../lib/encounters/client';
 import { loadPausedEncounters, openFights } from '../../lib/encounters/pastFights';
@@ -61,12 +62,12 @@ export function useNpcBooking({ campaignId, identity, keys, loaded, sources, ena
             openNpcSectionWith(record, 'sheet', parseNpcStatBlockSheet, list, keys, identity),
             openNpcSectionWith(record, 'state', parseNpcStatBlockPlay, list, keys, identity),
           ]);
-          if (!sheet.ok || !play.ok) return true;
+          if (!sheet.ok || !play.ok || !mayUse(sheet) || !mayUse(play)) return true;
           const result = bookNpcStatBlock(play.value, creatureMaxHp(sheet.value.statBlock), encounterId, state, npcId, open);
           if (result.booked > 0) await saveNpcSection(campaignId, npcId, 'state', result.state, play.handle, keys, identity);
         } else if (record.settings.combat === 'build') {
           const [sheet, play] = await Promise.all([openNpcSection(record, 'sheet', list, keys, identity), openNpcSection(record, 'state', list, keys, identity)]);
-          if (!sheet.ok || !play.ok) return true;
+          if (!sheet.ok || !play.ok || !mayUse(sheet) || !mayUse(play)) return true;
           const rulesContent = await rules();
           const limits = playLimits(deriveCharacterSheet(sheet.value.build, rulesContent), rulesContent, null);
           const result = bookNpcBuild(play.value, limits, encounterId, state, npcId, open);

@@ -27,6 +27,8 @@ import type { PreparedFacts } from './usePreparedFacts';
 import type { OpenEncounter } from '../../lib/encounters/sources';
 import { formatMessage } from '../../lib/ui/format';
 import { compareLabels } from '../../lib/ui/collate';
+import FormerNote from '../campaign/former/FormerNote';
+import { mayUse } from '../../lib/crypto/formerMembers';
 import '../../styles/play.css';
 import '../../styles/fight.css';
 
@@ -211,18 +213,19 @@ export default function EncounterList(props: EncounterListProps) {
                 ]}
                 marks={<AiTag lang={props.lang} marked={payload.ai} onRemove={() => props.onRemoveAi(item.id)} />}
                 image={facts?.image}
-                onOpen={() => props.onStartOpen(item.id)}
+                onOpen={mayUse(item.handle) ? () => props.onStartOpen(item.id) : undefined}
                 actions={
                   <ActionMenu
                     label={formatMessage(t.pause.menu, { title: payload.name })}
                     items={[
-                      { id: 'start', label: t.start, icon: 'swords', onSelect: () => props.onStartOpen(item.id) },
+                      { id: 'start', label: t.start, icon: 'swords', disabled: !mayUse(item.handle), onSelect: () => props.onStartOpen(item.id) },
                       { id: 'edit', label: t.edit, icon: 'pencil', onSelect: () => props.onEdit(item.id) },
                       { id: 'delete', label: t.delete, icon: 'trash', tone: 'danger', onSelect: () => ask({ key: item.id, text: formatMessage(t.manage.deleteTitle, { title: payload.name }), label: t.delete, run: () => props.onDelete(item.id) }) },
                     ]}
                   />
                 }
               >
+                <FormerNote rows={[item.handle]} isDm />
                 {bar(item.id)}
               </FightRow>
             );

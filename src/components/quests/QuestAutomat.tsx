@@ -8,7 +8,7 @@
  */
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/quests';
-import { processAcceptances } from '../../lib/quests';
+import { processAcceptances } from '../../lib/quests/runs';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { useDmAutomat } from '../campaign/workspace/useDmAutomat';

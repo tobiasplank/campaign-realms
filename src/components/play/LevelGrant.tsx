@@ -24,7 +24,7 @@ interface Props {
 export default function LevelGrant({ state, level, own = false, labels }: Props) {
   const t = labels.grant;
   const [busy, setBusy] = useState<'grant' | 'back' | null>(null);
-  if (!state.value) return null;
+  if (!state.value?.standing) return null;
   const granted = grantedUpTo(state.value.standing, level);
 
   const change = async (to: number) => {

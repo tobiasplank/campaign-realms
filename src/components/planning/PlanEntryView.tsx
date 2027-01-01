@@ -23,6 +23,7 @@ import type { Backlink, PlanEntryType } from '../../lib/planning/entry';
 import type { OpenPlanEntry } from '../../lib/planning/store';
 import type { WorldGraph } from '../../lib/world';
 import { formatMessage } from '../../lib/ui/format';
+import FormerNote from '../campaign/former/FormerNote';
 import '../../styles/campaign.css';
 import '../../styles/writing.css';
 
@@ -96,6 +97,7 @@ export default function PlanEntryView(props: PlanEntryViewProps) {
           />
         </ul>
       )}
+      <FormerNote rows={[entry.handle]} isDm />
       <PlanDocView entryId={entry.id} doc={payload.doc} done={payload.done} onToggle={props.onSection} targetTitle={props.targetTitle} onNavigate={props.onNavigate} labels={{ done: t.sectionDone, missing: t.linkMissing }} />
       {from.length > 0 && (
         <section>

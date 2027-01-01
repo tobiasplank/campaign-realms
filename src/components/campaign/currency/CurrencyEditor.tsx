@@ -38,6 +38,7 @@ import CoinIcon from './CoinIcon';
 import CoinView from './CoinView';
 import CurrencyView, { Conversion } from './CurrencyView';
 import { coinAbbr, coinName, currencyName, smallestCoin } from './labels';
+import FormerNote from '../former/FormerNote';
 import '../../../styles/campaign-setup.css';
 
 interface CurrencyEditorProps {
@@ -261,7 +262,8 @@ function Editor({ campaignId, identity, dictionary, lang }: { campaignId: string
     <>
       <div className="realm-setup-beside">
         <div className="space-y-5">
-          {opened.unreadable && <Alert tone="warning">{t.unreadable}</Alert>}
+          {opened.unreadable && !opened.handle && <Alert tone="warning">{t.unreadable}</Alert>}
+          <FormerNote rows={[opened.handle]} isDm />
           {problem}
           <p className="realm-setup-note">{t.intro}</p>
           <Folds folds={folds} open={!wide} first={first} />

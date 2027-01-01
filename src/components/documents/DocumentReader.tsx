@@ -39,6 +39,8 @@ interface ReaderProps extends PaperActions {
   /** Name of a user as the table knows them */
   personName: (userId: string) => string;
   busy: boolean;
+  /** Who stands for it when its author deleted their account */
+  former?: ReactNode;
   onBreak: () => void;
   onClose: () => void;
 }
@@ -128,7 +130,7 @@ const CloseBelow = ({ dictionary, onClose }: Pick<ReaderProps, 'dictionary' | 'o
   </Button>
 );
 
-function BelowSealed({ name, dictionary, busy, onBreak, onClose, main, share, menu, ending, hint, origin }: PartProps & { name: string }) {
+function BelowSealed({ name, dictionary, busy, onBreak, onClose, main, share, menu, ending, hint, origin, former }: PartProps & { name: string }) {
   const t = dictionary.documents;
   return (
     <>
@@ -144,6 +146,7 @@ function BelowSealed({ name, dictionary, busy, onBreak, onClose, main, share, me
       <Button variant="primary" className="justify-self-center" busy={busy} onClick={onBreak}>
         {t.seal.break}
       </Button>
+      {former}
       <Hint>{hint}</Hint>
       <ActionRows name={name} dictionary={dictionary} busy={busy} main={main} share={share} menu={menu} ending={ending} />
       <CloseBelow dictionary={dictionary} onClose={onClose} />
@@ -152,7 +155,7 @@ function BelowSealed({ name, dictionary, busy, onBreak, onClose, main, share, me
 }
 
 /** `children`: plain text, or why there is none */
-function BelowOpen({ name, document, dictionary, isDm, personName, busy, onClose, main, share, menu, ending, hint, origin, children }: PartProps & { name: string; children: ReactNode }) {
+function BelowOpen({ name, document, dictionary, isDm, personName, busy, onClose, main, share, menu, ending, hint, origin, former, children }: PartProps & { name: string; children: ReactNode }) {
   const t = dictionary.documents;
   const { seal, payload } = document;
   const notes = isDm ? document.secret?.payload.notes : undefined;
@@ -168,6 +171,7 @@ function BelowOpen({ name, document, dictionary, isDm, personName, busy, onClose
           {notes}
         </p>
       )}
+      {former}
       <Hint>{hint}</Hint>
       <ActionRows name={name} dictionary={dictionary} busy={busy} main={main} share={share} menu={menu} ending={ending} />
       <CloseBelow dictionary={dictionary} onClose={onClose} />

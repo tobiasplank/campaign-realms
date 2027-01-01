@@ -10,6 +10,7 @@ import Button from '../base/Button';
 import ChoiceRows from '../base/ChoiceRows';
 import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
+import FormerNote from '../campaign/former/FormerNote';
 import WorldPicker from '../world/WorldPicker';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
@@ -23,7 +24,7 @@ import type { OpenShop } from '../../lib/shops';
 import { BOARD_LIMITS, boardPlaceLock, SHOW_RULES } from '../../lib/quests/board';
 import type { WhereaboutsPayload } from '../../lib/world/whereabouts';
 import { placeKeys } from '../../lib/quests/placeKeys';
-import { BoardChangedError, BoardNotHungError, saveBoardInShop, type BoardTry } from '../../lib/quests/places';
+import { BoardChangedError, BoardNotHungError, boardRows, saveBoardInShop, type BoardTry } from '../../lib/quests/places';
 import type { WorldGraph } from '../../lib/world';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
 import { showToast } from '../../lib/ui/toast';
@@ -90,6 +91,7 @@ export default function BoardForm(props: BoardFormProps) {
 
   return (
     <div className="space-y-5">
+      <FormerNote rows={draft.board ? boardRows(draft.board) : []} isDm />
       <TextField label={b.boardName} value={draft.name} onChange={(value) => setDraft({ ...draft, name: value })} maxLength={BOARD_LIMITS.name} required />
       {lock ? (
         <div className="space-y-1">

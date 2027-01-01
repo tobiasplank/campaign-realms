@@ -72,10 +72,12 @@ import { arr, looseObject, nullable, raw, str } from '../../../lib/api/wire';
 import AttentionRow from './AttentionRow';
 import OverviewZone from './OverviewZone';
 import { PLACE } from './overviewPlaces';
+import { mayUse } from '../../../lib/crypto/formerMembers';
 import '../../../styles/dashboard.css';
 
 const RequestAnswer = later(() => import('./RequestAnswer'));
 const ReadinessReasons = later(() => import('./ReadinessReasons'));
+const FormerLedger = later(() => import('../former/FormerLedger'));
 
 interface CampaignDashboardProps {
   lang: Locale;
@@ -536,7 +538,8 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   const shownTitles = wikiNews.slice(0, WIKI_TITLES_SHOWN).map((entry) => entry.title).join(', ');
   const wikiNewsTitles = wikiNews.length > WIKI_TITLES_SHOWN ? formatMessage(t.since.titlesMore, { titles: shownTitles, count: wikiNews.length - WIKI_TITLES_SHOWN }) : shownTitles;
 
-  const showAttention = attentionFailed || total > 0;
+  const unconfirmedLedger = ledger?.handle && !mayUse(ledger.handle) ? ledger : null;
+  const showAttention = attentionFailed || total > 0 || unconfirmedLedger !== null;
   const checked = attentionFailed || (attention !== null && stillApproved !== null && toRead !== null);
   const zone = { props, dictionary };
   const answering = { cards, cardsRead, records, disabled: busy !== null, dictionary };
@@ -552,6 +555,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
         <Parchment seal>
         <OverviewZone title={t.attention.heading}>
           {attentionFailed && <Alert tone="danger">{t.loadFailed}</Alert>}
+          {unconfirmedLedger && <FormerLedger ledger={unconfirmedLedger} nameOf={characterName} />}
           {own.length > 0 && <OwnNeeds rows={own} />}
           {open && total > own.length && (
             <ul className="realm-list-rule">

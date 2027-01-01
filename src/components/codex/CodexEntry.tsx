@@ -42,6 +42,8 @@ interface CodexEntryProps extends EntryListProps {
   moved?: number;
   /** DM roles: stores the article without its AI mark */
   onRemoveAi?: () => Promise<void>;
+  /** Who stands for it when its author deleted their account */
+  former?: ReactNode;
   /** The comment section below the text */
   comments?: ReactNode;
   /** Opens the live original of encyclopedia entries */
@@ -97,7 +99,7 @@ function EntryLinks({ links, more, list, gmOnly }: { links: readonly ArticleLink
 const ranksOf = (entries: CodexEntryProps['entries'], id: string) => (entries.get(id)?.member ?? []).flatMap(({ rank }) => rank ?? []);
 const rankIn = (entries: CodexEntryProps['entries'], id: string, groupId: string) => entries.get(id)?.member.find(({ articleId }) => articleId === groupId)?.rank;
 
-export default function CodexEntry({ isDm, item, openHref, onBack, secretView, moved = 0, comments, origin, onRemoveAi, actions, entries, hints, ...list }: CodexEntryProps) {
+export default function CodexEntry({ isDm, item, openHref, onBack, secretView, moved = 0, former, comments, origin, onRemoveAi, actions, entries, hints, ...list }: CodexEntryProps) {
   const { t, lang, graph, navigate, view } = list;
   const e = t.entry;
   const beside = useWide('80rem');
@@ -276,6 +278,7 @@ export default function CodexEntry({ isDm, item, openHref, onBack, secretView, m
         {source?.mode !== 'after' && original}
         {source?.taken && <SrdNotice dictionary={getTranslations(lang)} taken />}
         {(slots.length > 1 || !portrait) && <WikiGallery slots={slots} t={t} secretView={secretView} />}
+        {former}
         {!beside && around}
         {comments}
       </div>

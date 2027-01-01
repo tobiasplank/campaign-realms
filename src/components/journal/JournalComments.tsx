@@ -18,6 +18,9 @@ import { JOURNAL_LIMITS } from '../../lib/journal/entry';
 import type { OpenJournalComment } from '../../lib/journal/store';
 import { ago } from '../../lib/ui/ago';
 import { formatMessage } from '../../lib/ui/format';
+import FormerNote from '../campaign/former/FormerNote';
+import { getTranslations } from '../../i18n';
+import '../../i18n/parts/base';
 import '../../styles/campaign.css';
 
 interface JournalCommentsProps {
@@ -61,7 +64,7 @@ export default function JournalComments(props: JournalCommentsProps) {
       {props.comments.length > 0 && (
         <ul className="realm-surface realm-list-rule realm-picture-rows">
           {props.comments.map((comment) => {
-            const name = (comment.record.creatorId && props.memberNames.get(comment.record.creatorId)) || comment.record.author?.name || t.unknownAuthor;
+            const name = (comment.record.creatorId && props.memberNames.get(comment.record.creatorId)) || comment.record.author?.name || getTranslations(props.lang).ui.formerMember;
             return (
               <li key={comment.id} className="flex-wrap">
                 <div className="min-w-0 flex-1">
@@ -74,6 +77,7 @@ export default function JournalComments(props: JournalCommentsProps) {
                     items={[{ id: 'delete', label: t.entry.delete, icon: 'trash', tone: 'danger', onSelect: () => confirmation.ask({ key: comment.id, text: t.comments.deleteQuestion, label: t.entry.delete, run: () => props.onDelete(comment.id) }) }]}
                   />
                 )}
+                <FormerNote rows={[comment.handle]} isDm={props.isDm} className="w-full" />
                 {confirmation.bar(comment.id)}
               </li>
             );

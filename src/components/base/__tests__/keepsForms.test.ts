@@ -24,6 +24,7 @@ const LOADED_ONCE = [
 ];
 /** Nobody types in them */
 const ONLY_SHOWS = [
+  'admin/AdminClosing.tsx',
   'campaign/workspace/CampaignKeyStatus.tsx',
   'campaign/workspace/KeyFingerprints.tsx',
   'codex/WikiOrigin.tsx',

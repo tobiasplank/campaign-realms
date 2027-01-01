@@ -1,0 +1,36 @@
+/**
+ * Says under a text that its author deleted their account, and who stands
+ * for it now (plan documentation/20261225_plan_account_deletion.md, section
+ * 9). Nothing for everything else, so any view can put it below what it
+ * opened. The note itself loads only where there is one.
+ */
+import type { ReactNode } from 'react';
+import { later } from '../../base/Later';
+import type { FormerMark } from '../../../lib/crypto/formerMembers';
+
+/** An opened row, as `ContentHandle` carries it */
+export interface FormerRowMark {
+  id: string;
+  campaignId: string;
+  former?: FormerMark;
+  /** Something in it became hidden, so players no longer read it */
+  withheld?: true;
+}
+
+const FormerNoteText = later(() => import('./FormerNoteText'));
+
+interface Props {
+  /** Every row that has a say in what the view shows, from the area's own list (`questRows`, `documentRows`, ...): one that is missing could be confirmed nowhere */
+  rows: readonly (FormerRowMark | null | undefined)[];
+  isDm: boolean;
+  /** Entries of the inventory that don't count: what they say, because no other place shows it */
+  ledger?: ReactNode;
+  className?: string;
+}
+
+export default function FormerNote({ rows, isDm, ledger, className }: Props) {
+  const marked = rows.flatMap((row) => (row?.former ? [{ ...row, former: row.former }] : []));
+  // The row players read may be by somebody who is still here, while only its hidden part waits
+  const withheld = rows.some((row) => row?.withheld);
+  return marked.length > 0 ? <FormerNoteText rows={marked} withheld={withheld} isDm={isDm} ledger={ledger} className={className} /> : null;
+}

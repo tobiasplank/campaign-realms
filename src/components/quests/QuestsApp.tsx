@@ -48,6 +48,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { useCampaignKeys } from '../campaign/workspace/useCampaignKeys';
 import { characterNames } from '../../lib/campaign/characterCards';
+import { mayUse } from '../../lib/crypto/formerMembers';
 import { loadParties } from '../../lib/campaign/parties';
 import { loadCurrencyBook } from '../../lib/campaign/currencyStore';
 import { defaultCurrencyBook, type CurrencyBook } from '../../lib/campaign/currency';
@@ -105,6 +106,7 @@ import {
   fetchAcceptances,
   fetchQuestRecipients,
   loadQuestBook,
+  questRows,
   questShare,
   releaseShare,
   rewardCharacters,
@@ -530,6 +532,10 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
       parts.map((entry) => entry.reward),
       characters.length,
     );
+    if (hasReward(total) && !questRows(quest).every(mayUse)) {
+      showToast(t.rewardUnconfirmed, 'warning');
+      return;
+    }
     if (!props.distributeHref || !hasReward(total)) {
       const paid = [...new Set([...(quest.secret?.payload.paid ?? []), ...parts.map((entry) => entry.part)])];
       if (await patch(quest, { paid, ...(ended ? { payload: ended } : {}) })) await takeItems(quest, handed);
@@ -1029,6 +1035,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         select(id);
       }}
       onRelease={isDm ? (quest) => void release(quest) : undefined}
+      settingsHandle={book?.settingsHandle}
       onSaveCategories={isDm ? saveCategories : undefined}
       managing={managing}
       onManage={setManaging}

@@ -46,7 +46,9 @@ import {
   type QuestObjective,
   categoryOfOne,
 } from '../../lib/quests/quest';
+import { questRows } from '../../lib/quests';
 import { countQuestItem } from '../../lib/quests/questItems';
+import FormerNote from '../campaign/former/FormerNote';
 
 const OBJECTIVE_ICONS: Record<QuestObjective['state'], IconName> = { open: 'circle', done: 'check', failed: 'ban' };
 
@@ -166,6 +168,7 @@ export default function QuestDetails(props: DetailsProps) {
           </VeilProvider>
         )}
         {paper === 'letter' && origin && <p className="realm-paper__sign">{origin}</p>}
+        <FormerNote rows={questRows(quest)} isDm={isDm} />
         {isDm && props.calendar && deadlinePassed(payload, quest.secret?.payload ?? null, props.calendar) && (
           <DeadlineOffer
             text={t.deadlinePassed.passed}

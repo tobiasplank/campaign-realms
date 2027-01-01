@@ -18,7 +18,7 @@ interface KeyNoticeTextProps {
 }
 
 /** The way on when nobody can open the key any more: says first what stays closed */
-function RestartKeys({ lang, userId, campaignId, broken }: Pick<KeyNoticeTextProps, 'lang' | 'userId' | 'campaignId'> & { broken: boolean }) {
+function RestartKeys({ lang, userId, campaignId, state: missing }: Pick<KeyNoticeTextProps, 'lang' | 'userId' | 'campaignId'> & { state: 'lost' | 'gone' | 'broken' }) {
   const t = getTranslations(lang).keyNotice.restart;
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -64,7 +64,7 @@ function RestartKeys({ lang, userId, campaignId, broken }: Pick<KeyNoticeTextPro
           {error && <Alert tone="danger">{error}</Alert>}
           <p>{t.text}</p>
           <p className="font-semibold text-fg">{t.closed}</p>
-          <p>{broken ? t.finalBroken : t.final}</p>
+          {missing !== 'gone' && <p>{missing === 'broken' ? t.finalBroken : t.final}</p>}
         </div>
       </Dialog>
     </span>
@@ -76,7 +76,7 @@ export default function KeyNoticeText({ lang, userId, campaignId, isDm, missing 
     <div data-workspace-notice className="shrink-0 px-4 pt-4 sm:px-6">
       <Alert tone={missing === 'waiting' ? 'info' : 'warning'}>
         {getTranslations(lang).keyNotice[missing]}
-        {(missing === 'lost' || missing === 'broken') && isDm && <RestartKeys lang={lang} userId={userId} campaignId={campaignId} broken={missing === 'broken'} />}
+        {(missing === 'lost' || missing === 'gone' || missing === 'broken') && isDm && <RestartKeys lang={lang} userId={userId} campaignId={campaignId} state={missing} />}
       </Alert>
     </div>
   );

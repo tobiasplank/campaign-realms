@@ -19,7 +19,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import { dismissToast, showLastingToast } from '../../../lib/ui/toast';
 import { reconcileUnlocks } from '../../../lib/campaignContent/unlocks';
 import { reconcileWikiAudiences } from '../../../lib/wiki/store';
-import { reconcileQuestAudiences, reconcileQuestLinks } from '../../../lib/quests';
+import { reconcileQuestAudiences, reconcileQuestLinks } from '../../../lib/quests/runs';
 import { reconcileShopAudiences, reconcileShopLinks } from '../../../lib/shops';
 import { fetchContentOutline } from '../../../lib/campaignContent/client';
 import { reconcileMapAudiences } from '../../../lib/maps/audience';

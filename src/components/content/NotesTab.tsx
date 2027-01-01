@@ -17,11 +17,13 @@ import type { ContentWorkspace } from './workspace';
 import { formatMessage } from '../../lib/ui/format';
 import { localize } from '../../lib/srd/content';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
-import { deleteCampaignContent, saveCampaignContent } from '../../lib/campaignContent/client';
+import { ContentRequestError, saveCampaignContent } from '../../lib/campaignContent/client';
 import { LIBRARY_CONTENT } from '../../lib/campaignContent/kinds';
 import type { NotePayload } from '../../lib/campaignContent/payload';
 import { forgetContent } from '../../lib/campaignContent/resolve';
-import { saveWithRetry, type OpenNote } from '../../lib/campaignContent/library';
+import { deleteLibraryContent, saveWithRetry, type OpenNote } from '../../lib/campaignContent/library';
+import { showFailure } from '../../lib/ui/toast';
+import FormerNote from '../campaign/former/FormerNote';
 import '../../i18n/parts/library';
 import '../../styles/campaign.css';
 import '../../styles/library.css';
@@ -112,12 +114,15 @@ export default function NotesTab({ workspace, wanted }: { workspace: ContentWork
     setBusy(note.id);
     setError(null);
     try {
-      await workspace.changeManifest((manifest) => forgetContent(manifest, note.id));
-      await deleteCampaignContent(workspace.campaignId, note.id);
-      workspace.setLibrary((current) => ({ ...current, notes: current.notes.filter((row) => row.id !== note.id) }));
+      await deleteLibraryContent(
+        workspace.campaignId,
+        [note.id],
+        () => workspace.changeManifest((manifest) => forgetContent(manifest, note.id)),
+        (id) => workspace.setLibrary((current) => ({ ...current, notes: current.notes.filter((row) => row.id !== id) })),
+      );
     } catch (err) {
       console.error('[content] Deleting a note failed:', err);
-      setError(shared.actionFailed);
+      showFailure(err, shared.actionFailed, err instanceof ContentRequestError && err.status === 403);
     } finally {
       setBusy(null);
     }
@@ -190,6 +195,7 @@ export default function NotesTab({ workspace, wanted }: { workspace: ContentWork
               <h2 className="font-serif text-xl font-medium" {...(note.id === wanted ? { ref: asked, tabIndex: -1 } : {})}>{text(note.payload.name)}</h2>
               <p className="text-2xs text-fg-secondary">{formatMessage(t.line, { readers: shared.visibility[note.visibility], date: dates.format(new Date(note.updatedAt)) })}</p>
             </div>
+            <FormerNote rows={[note.handle]} isDm />
             {text(note.payload.body) && <RulesText text={text(note.payload.body)} />}
             <div className="flex flex-wrap items-center gap-x-4">
               <Button size="sm" icon="pencil" disabled={busy !== null} onClick={() => edit(note)}>

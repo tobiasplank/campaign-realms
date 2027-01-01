@@ -104,6 +104,7 @@ export default function HistoryPanel({ campaignId, name, handle, current, keys, 
   const savedLine = (saved: OpenRevisionResult<typeof LIBRARY_CONTENT>) => {
     if (!saved.ok) return t.closed;
     const date = dateFormat.format(new Date(saved.savedAt));
+    if (!saved.authorName && saved.former) return formatMessage(t.savedBy, { date, author: dictionary.ui.formerMember });
     return saved.authorName ? formatMessage(t.savedBy, { date, author: saved.authorName }) : date;
   };
 

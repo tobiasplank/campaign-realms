@@ -115,7 +115,7 @@ export default function DistributionTab({ campaignId, campaignPublicId, distribu
         {part === 'requests' && <RequestBoard {...shared} identity={identity} requests={requests} />}
         {part === 'texts' && <TextItemBoard {...shared} campaignPublicId={campaignPublicId} identity={identity} />}
         {part === 'handovers' && <HandoverBoard {...shared} identity={identity} members={members} />}
-        {part === 'log' && <DistributionHistory {...shared} groups={groups} members={members} />}
+        {part === 'log' && <DistributionHistory {...shared} campaignId={campaignId} groups={groups} members={members} />}
       </section>
     );
   }

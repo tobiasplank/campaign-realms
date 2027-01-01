@@ -30,7 +30,7 @@ import '../../i18n/parts/identity';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
 import type { Identity } from '../../lib/crypto/identity';
-import { canReceive, type OpenDocument } from '../../lib/documents';
+import { canReceive, documentRows, type OpenDocument } from '../../lib/documents';
 import { copyDraft, draftOf, type DocumentDraft } from '../../lib/documents/draft';
 import { belongsTo, inChest, isNpc, memberStep, npcHolder, readableBy, usersBehind, type MemberStep } from '../../lib/documents/place';
 import { holdersOf, matchesSearch, searchText } from '../../lib/documents/view';
@@ -39,6 +39,7 @@ import { dayLabel } from '../../lib/ui/dayDividers';
 import { compareLabels } from '../../lib/ui/collate';
 import { counted } from '../../lib/ui/counted';
 import { formatMessage } from '../../lib/ui/format';
+import FormerNote from '../campaign/former/FormerNote';
 import '../../styles/writing.css';
 
 // Loaded when they are shown (fix plan S8)
@@ -311,6 +312,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
           personName={personName}
           busy={busy}
           onBreak={() => void state.openSeal(current)}
+          former={current && <FormerNote rows={documentRows(current)} isDm={isDm} />}
           onClose={() => select(null)}
           {...actionsOf(current)}
           origin={stepText(current) ?? handover.actionsOf(current).origin}

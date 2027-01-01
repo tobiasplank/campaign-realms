@@ -17,6 +17,7 @@ import { fightPath } from '../../lib/campaign/invites';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { ContentRequestError, requestContentOutline } from '../../lib/campaignContent/client';
 import type { Identity } from '../../lib/crypto/identity';
+import { mayUse } from '../../lib/crypto/formerMembers';
 import { audienceOf } from '../../lib/maps/audience';
 import { formatLength } from '../../lib/maps/drawing/measures';
 import { isFogged } from '../../lib/maps/fog/store';
@@ -26,7 +27,7 @@ import { MAP_LIMITS } from '../../lib/maps/map';
 import type { MapMarks } from '../../lib/maps/marks';
 import { moveEnds, onTenth } from '../../lib/maps/network/roads';
 import { together } from '../../lib/maps/view/roadLines';
-import { knownFrom, MapMarksError, saveMarks, type MapSettings } from '../../lib/maps/marksStore';
+import { knownFrom, mapRows, MapMarksError, saveMarks, type MapSettings } from '../../lib/maps/marksStore';
 import { mapOfPlace, mapsAbove, withoutPlace, withPlace } from '../../lib/maps/overview';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
@@ -50,6 +51,7 @@ import { useGridSettings } from './useGridSettings';
 import { drawWay, useMeasure } from './useMeasure';
 import { useRoads } from './roads/useRoads';
 import { useWide } from '../../lib/ui/useWide';
+import FormerNote from '../campaign/former/FormerNote';
 
 /** By address, so that the overview starts without them; `later` loads them before the map shows */
 export { styles };
@@ -494,6 +496,11 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
         )}
         {isDm && (choosing || figures.chosen.size > 0) && <FigureChosen lang={lang} figures={figures} onDone={stopChoosing} />}
         <FiguresNote lang={lang} figures={figures} />
+        {placing === null && item.open && !mapRows(item.open).every(mayUse) && (
+          <div className="realm-map__placing realm-map-panel">
+            <FormerNote rows={mapRows(item.open)} isDm={isDm} className="min-w-0 flex-1" />
+          </div>
+        )}
         {placing !== null && (
           <Ask cancel={t.placing.cancel} onCancel={() => setPlacing(null)}>
             {formatMessage(t.placing.click, { name: nameOf(placing) })}

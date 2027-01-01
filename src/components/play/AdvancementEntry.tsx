@@ -39,7 +39,8 @@ export default function AdvancementEntry({ state, rules, level, labels, closeLab
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const value = state.value;
-  if (!value || rules.advancement === 'free') return null;
+  if (!value?.standing || rules.advancement === 'free') return null;
+  const { standing } = value;
 
   const kind = rules.advancement === 'xp' ? 'xp' : 'level';
   const waiting = value.pending.filter((entry) => entry.request.kind === kind && !countsAtOnce(rules, entry.request));
@@ -47,7 +48,7 @@ export default function AdvancementEntry({ state, rules, level, labels, closeLab
   // A level already granted or asked for needs no second request
   const allowed =
     rules.playerAdvancement !== 'none' &&
-    (kind === 'xp' || (next <= MAX_LEVEL && grantedUpTo(value.standing, level) < next && !waiting.some((entry) => entry.request.amount >= next)));
+    (kind === 'xp' || (next <= MAX_LEVEL && grantedUpTo(standing, level) < next && !waiting.some((entry) => entry.request.amount >= next)));
   if (!allowed && waiting.length === 0) return null;
 
   const trusted = countsAtOnce(rules, { kind });
