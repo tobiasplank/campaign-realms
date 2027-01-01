@@ -22,6 +22,7 @@ import { useRealtime } from '../../lib/realtime/useRealtime';
 import { openRequestsOf, requestShopTrade, type OpenShop } from '../../lib/shops';
 import { haggleTotals, readHaggled, storeHaggled, type Haggled } from '../../lib/shops/haggled';
 import { haggleShift, priceOrder, type Customer, type ShopOrder } from '../../lib/shops/order';
+import { costsOtherwise, refusedOrder } from '../../lib/shops/refusedOrder';
 import type { ShopPaper } from '../../lib/shops/shop';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
@@ -157,6 +158,11 @@ export function useCustomer({ shop, t, dictionary, userId, campaignId, identity,
   const paper = papers.find((entry) => entry.id === cart.paper) ?? null;
   const paperId = paper?.id ?? null;
   const who: Customer = useMemo(() => ({ characterId, partyIds: partiesOf(characterId, context.memberships, true) }), [characterId, context.memberships]);
+  /** The last order here, when it was declined */
+  const refused = useMemo(() => {
+    const last = here ? null : refusedOrder(entries ?? [], characterId, shopId, Date.now());
+    return last && payload ? { characterId, price: costsOtherwise(last, payload, context.infoOf, who, context.stages, context.book) } : null;
+  }, [here, entries, characterId, shopId, payload, context, who]);
   const order: ShopOrder = useMemo(() => {
     const repair = Object.values(cart.repair);
     return {
@@ -255,6 +261,7 @@ export function useCustomer({ shop, t, dictionary, userId, campaignId, identity,
     waiting,
     /** The order that waits in this shop for this character */
     here,
+    refused,
     who,
     papers,
     paper,
