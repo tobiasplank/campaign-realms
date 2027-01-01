@@ -15,4 +15,8 @@ describe('reaction prompts of a running fight', () => {
     expect(rule).toContain('top: var(--realm-clear-over);');
     expect(rule).toMatch(/max-height: calc\(100dvh - var\(--realm-head-height\)/);
   });
+
+  it('leave only the newest sticking when several ask, so no answer of an older one shows below it', () => {
+    expect(readFileSync('src/styles/fight.css', 'utf8')).toMatch(/\.realm-reaction-prompt:has\(~ \.realm-reaction-prompt\) \{\s*position: static;/);
+  });
 });
