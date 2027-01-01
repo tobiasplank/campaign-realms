@@ -130,7 +130,8 @@ export type InventoryWrite =
   | { decideShop: { distributionId: string; decision: RequestDecision } }
   /** Wraps party entries for members who joined later */
   | { share: { partyId: string; rows: { entryId: string; userId: string; wrappedKey: string }[] } }
-  | { shareNpc: { characterId: string; rows: { entryId: string; wrappedKey: string }[] } }
+  /** Entries of an NPC wrapped for `userId`; the server takes them only while that member reads the NPC */
+  | { shareNpc: { characterId: string; userId: string; rows: { entryId: string; wrappedKey: string }[] } }
   /** Readers wrap their entries for the current DM key after a rotation */
   | { rewrapDm: { dmKeyVersion: number; rows: { entryId: string; wrappedKey: string }[] } }
   /** DM roles: entries whose DM wrap doesn't open, so their readers wrap them again (F-A5-3) */
@@ -202,4 +203,5 @@ export const staleEntriesWire = looseObject({
 });
 
 export const missingWrapsWire = looseObject({ missing: arr(obj({ entryId: str, userId: str })) });
+export const npcTakeWire = looseObject({ missing: arr(obj({ entryId: str, characterId: str, dmKeyVersion: int })) });
 export const missingChestWrapsWire = looseObject({ missing: arr(obj({ partyId: str, entryId: str, userId: str })) });

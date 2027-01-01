@@ -4472,4 +4472,55 @@ begin
 end;
 $wait$;
 
+-- What an NPC carries goes to whoever has the NPC after its DM or its player left (20270102120000)
+do $goods$
+declare
+  v_host uuid := gen_random_uuid();
+  v_dm uuid := gen_random_uuid();
+  v_plays uuid := gen_random_uuid();
+  v_camp uuid;
+  v_npc uuid;
+  v_played uuid;
+  v_entry uuid;
+  v_other uuid;
+  v_name text;
+begin
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at)
+  select u.id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-' || u.name || '@example.test', jsonb_build_object('username', 'roles' || u.name), now()
+    from (values (v_host, 'goodshost'), (v_dm, 'goodsdm'), (v_plays, 'goodsplays')) u (id, name);
+  insert into t_users (name, id) values ('goodshost', v_host), ('goodsdm', v_dm), ('goodsplays', v_plays);
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+  select v_host, 'Goods test', 1, c.campaign_key_check, 1, c.dm_key_check, c.dm_public_key_x25519, c.dm_public_key_mlkem
+    from public.campaigns c where c.campaign_key_version > 0 and c.owner_id in (select id from t_users) limit 1
+  returning id into strict v_camp;
+  insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, v_dm, 'dm'), (v_camp, v_plays, 'player');
+  insert into public.characters (owner_id, campaign_id, kind) values (v_dm, v_camp, 'npc') returning id into v_npc;
+  insert into public.characters (owner_id, campaign_id, kind) values (v_host, v_camp, 'npc') returning id into v_played;
+  insert into public.campaign_npcs (character_id, campaign_id, controller_id, controller_can_play) values (v_npc, v_camp, null, false), (v_played, v_camp, v_plays, true);
+  insert into public.campaign_inventory_entries (campaign_id, author_id, author_role, status, dm_key_version, dm_wrapped_key, iv, ciphertext, signature)
+  values (v_camp, v_host, 'dm', 'applied', 1, decode(repeat('00', 1181), 'hex'), decode(repeat('00', 12), 'hex'), decode(repeat('00', 256), 'hex'), decode(repeat('00', 3375), 'hex')) returning id into v_entry;
+  insert into public.campaign_inventory_entries (campaign_id, author_id, author_role, status, dm_key_version, dm_wrapped_key, iv, ciphertext, signature)
+  values (v_camp, v_host, 'dm', 'applied', 1, decode(repeat('00', 1181), 'hex'), decode(repeat('00', 12), 'hex'), decode(repeat('00', 256), 'hex'), decode(repeat('00', 3375), 'hex')) returning id into v_other;
+  insert into public.campaign_inventory_parties (entry_id, campaign_id, character_id, recipient_id, wrapped_key) values
+    (v_entry, v_camp, v_npc, v_dm, decode(repeat('00', 1181), 'hex')), (v_other, v_camp, v_played, v_plays, decode(repeat('00', 1181), 'hex'));
+
+  foreach v_name in array array['goodshost', 'goodsdm', 'goodsplays'] loop
+    perform pg_temp.expect(v_name || ' has nothing to take', pg_temp.try_as(v_name, format('select 1 from public.npc_inventory_to_take(%L)', v_camp)), 'nothing');
+  end loop;
+  delete from public.campaign_members where campaign_id = v_camp and user_id in (v_dm, v_plays);
+  perform pg_temp.expect('the DM key changes', (select dm_key_rotation_required::text from public.campaigns where id = v_camp), 'true');
+  perform pg_temp.expect('the owner learns of the DM''s', pg_temp.try_as('goodshost', format('select 1 from public.npc_inventory_to_take(%L) where entry_id = %L and character_id = %L', v_camp, v_entry, v_npc)), 'ok');
+  perform pg_temp.expect('and of the player''s', pg_temp.try_as('goodshost', format('select 1 from public.npc_inventory_to_take(%L) where entry_id = %L', v_camp, v_other)), 'ok');
+  foreach v_name in array array['goodsdm', 'goodsplays', 'stranger'] loop
+    perform pg_temp.expect(v_name || ' learns nothing', pg_temp.try_as(v_name, format('select 1 from public.npc_inventory_to_take(%L)', v_camp)), 'nothing');
+  end loop;
+  perform pg_temp.expect('a wrap for someone else is not taken', pg_temp.try_as('goodshost', format('select 1 where public.share_npc_inventory(%L, %L) > 0', v_npc, jsonb_build_array(jsonb_build_object('entryId', v_entry, 'userId', v_dm, 'wrappedKey', encode(decode(repeat('00', 1181), 'hex'), 'base64'))))), 'nothing');
+  perform pg_temp.expect('it stays as it was', (select recipient_id::text from public.campaign_inventory_parties where entry_id = v_entry), v_dm::text);
+  perform pg_temp.expect('the owner takes one', pg_temp.try_as('goodshost', format('select public.share_npc_inventory(%L, %L)', v_npc, jsonb_build_array(jsonb_build_object('entryId', v_entry, 'userId', v_host, 'wrappedKey', encode(decode(repeat('00', 1181), 'hex'), 'base64'))))), 'ok');
+  perform pg_temp.expect('it is theirs', (select recipient_id::text from public.campaign_inventory_parties where entry_id = v_entry), v_host::text);
+  perform pg_temp.expect('and not asked for again', pg_temp.try_as('goodshost', format('select 1 from public.npc_inventory_to_take(%L) where entry_id = %L', v_camp, v_entry)), 'nothing');
+  delete from public.campaigns where id = v_camp;
+end;
+$goods$;
+
 rollback;
