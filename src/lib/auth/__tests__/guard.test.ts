@@ -23,12 +23,15 @@ const server = vi.hoisted(() => ({
   noted: vi.fn(async () => undefined),
   signedOut: vi.fn(async () => ({ error: null as null | { code: string } })),
   extended: vi.fn(),
+  mayBeKept: false,
+  accountKept: vi.fn(async () => undefined),
 }));
 vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), readConfirmation: async () => server.by && { method: server.by, at: 0, use: server.use }, hasRunOut: async () => server.ranOut, noteRanOut: server.notedEnd }));
 vi.mock('../staySignedIn', async (original) => ({ ...(await original<typeof import('../staySignedIn')>()), noteUse: server.noted }));
 
 vi.mock('astro:middleware', () => ({ defineMiddleware: (handler: unknown) => handler, sequence: (...handlers: MiddlewareHandler[]) => handlers.at(-1) }));
-vi.mock('../profileFlags', () => ({ readProfileFlags: async () => ({ isAdmin: false, isBanned: false, mfaEnabled: false }) }));
+vi.mock('../profileFlags', () => ({ readProfileFlags: async () => ({ isAdmin: false, isBanned: false, mfaEnabled: false, mayBeKept: server.mayBeKept }) }));
+vi.mock('../../closing/kept', () => ({ keepAccount: server.accountKept }));
 vi.mock('../../settings', () => ({ getSystemSettings: async () => ({ maintenance_mode: false, mfa_enforced_globally: false }) }));
 vi.mock('../../releases/store', () => ({ loadReleaseNotes: async () => [] }));
 vi.mock('../../storage/removals', () => ({ keepRemoving: () => undefined }));
@@ -78,7 +81,31 @@ async function ask(path: string, headers?: Record<string, string>): Promise<stri
   return response.status === 200 ? await response.text() : String(response.status);
 }
 
-beforeEach(() => Object.assign(server, { user: MIRA, error: null, throws: false, level: 'aal1', by: 'mail', waiting: false, ranOut: false, use: { sessionId: 's', stays: false, usedAt: Date.now() }, jar: {} }));
+beforeEach(() => Object.assign(server, { user: MIRA, error: null, throws: false, level: 'aal1', by: 'mail', waiting: false, ranOut: false, use: { sessionId: 's', stays: false, usedAt: Date.now() }, jar: {}, mayBeKept: false }));
+
+describe('an account whose deletion was asked for', () => {
+  const kept = async (path: string) => {
+    server.accountKept.mockClear();
+    await ask(path);
+    return server.accountKept.mock.calls.length;
+  };
+
+  it('is kept by a whole sign-in, with a page or an API answer', async () => {
+    expect(await kept('/dashboard')).toBe(0);
+    server.mayBeKept = true;
+    expect(await kept('/dashboard')).toBe(1);
+    expect(await kept('/api/user/profile')).toBe(1);
+  });
+
+  it('is not kept by a password alone, nor by a sign-in nobody could check', async () => {
+    Object.assign(server, { mayBeKept: true, by: null });
+    expect(await kept('/dashboard')).toBe(0);
+    Object.assign(server, { by: 'mail', user: { ...MIRA, factors: [FACTOR] } });
+    expect(await kept('/dashboard')).toBe(0);
+    server.by = undefined;
+    expect(await kept('/dashboard')).toBe(0);
+  });
+});
 
 describe('signed-in members', () => {
   it('pass with a mailed code', async () => {

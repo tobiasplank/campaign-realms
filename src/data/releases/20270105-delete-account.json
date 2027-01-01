@@ -12,8 +12,8 @@
       "de": "Du kannst dein Konto jetzt in den Einstellungen unter „Profil“ selbst löschen. Vorher siehst du, was dabei gelöscht wird."
     },
     {
-      "en": "If you change your mind, contact us right away. We can bring your account back for about an hour, after that it is gone for good.",
-      "de": "Überlegst du es dir anders, melde dich sofort bei uns. Etwa eine Stunde lang können wir dein Konto zurückholen, danach nicht mehr."
+      "en": "Then you have three days to think it over. If you sign in again during that time, the deletion is cancelled and everything stays.",
+      "de": "Danach hast du drei Tage Bedenkzeit. Meldest du dich in dieser Zeit wieder an, ist die Löschung abgebrochen und alles bleibt."
     },
     {
       "en": "Your characters and chat messages are deleted too. For each of your campaigns with other members you choose who takes it over.",
@@ -21,15 +21,15 @@
     }
   ],
   "details": {
-    "en": "You also get an email once the deletion has begun. You find our address in the imprint.\n\nIf you choose nobody, the other members can still take the campaign over themselves. If nobody does, it is deleted for everyone after 14 days. If no other DM can open your secret notes, they are lost, even if somebody still takes over. A campaign that only you are in is deleted together with your account.\n\nWhat you wrote in other people's campaigns stays there, but without your name. The same goes for your NPCs.",
-    "de": "Sobald die Löschung beginnt, bekommst du auch eine E-Mail. Unsere Adresse steht im Impressum.\n\nWählst du niemanden, können die anderen Mitglieder die Kampagne noch selbst übernehmen. Tut es niemand, wird sie nach 14 Tagen für alle gelöscht. Kann kein anderer DM deine geheimen Notizen öffnen, sind sie verloren, auch wenn noch jemand übernimmt. Eine Kampagne, in der nur du bist, wird mit deinem Konto gelöscht.\n\nWas du in Kampagnen anderer geschrieben hast, bleibt dort, aber ohne deinen Namen. Das gilt auch für deine NPCs."
+    "en": "When you confirm, you are signed out on all devices and get an email with the day of the deletion. After the three days nobody can bring the account back, not even we.\n\nIf you choose nobody, the other members can still take the campaign over themselves. If nobody does, it is deleted for everyone 14 days after your account. If no other DM can open your secret notes, they are lost, even if somebody still takes over. A campaign that only you are in is deleted together with your account.\n\nWhat you wrote in other people's campaigns stays there, but without your name. The same goes for your NPCs.",
+    "de": "Wenn du bestätigst, wirst du auf allen Geräten abgemeldet und bekommst eine E-Mail mit dem Tag der Löschung. Nach den drei Tagen lässt sich das Konto nicht mehr zurückholen, auch nicht von uns.\n\nWählst du niemanden, können die anderen Mitglieder die Kampagne noch selbst übernehmen. Tut es niemand, wird sie 14 Tage nach deinem Konto für alle gelöscht. Kann kein anderer DM deine geheimen Notizen öffnen, sind sie verloren, auch wenn noch jemand übernimmt. Eine Kampagne, in der nur du bist, wird mit deinem Konto gelöscht.\n\nWas du in Kampagnen anderer geschrieben hast, bleibt dort, aber ohne deinen Namen. Das gilt auch für deine NPCs."
   },
   "image": {
     "en": "/releases/20270105-delete-account/delete-en.webp",
     "de": "/releases/20270105-delete-account/delete-de.webp"
   },
   "alt": {
-    "en": "The window “Delete account”: on the left what will be deleted, on the right two campaigns with the choice of who takes them over",
-    "de": "Das Fenster „Konto löschen“: links, was gelöscht wird, rechts zwei Kampagnen mit der Wahl, wer sie übernimmt"
+    "en": "The window “Delete account”: on the left the three days to think it over, on the right two campaigns with the choice of who takes them over",
+    "de": "Das Fenster „Konto löschen“: links die drei Tage Bedenkzeit, rechts zwei Kampagnen mit der Wahl, wer sie übernimmt"
   }
 }

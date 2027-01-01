@@ -820,6 +820,7 @@ export const texts: typeof english = {
     linkHint: "Falls der Button nicht funktioniert, öffne diesen Link:",
     securityFooter: "Du bekommst diese E-Mail, weil es um die Sicherheit deines Campaign-Realms-Kontos geht.",
     resetButton: "Login-Passwort zurücksetzen",
+    signInButton: "Anmelden",
     contactButton: "Kontakt aufnehmen",
     unknownDevice: "ein unbekannter Browser",
     newDevice: {
@@ -873,9 +874,14 @@ export const texts: typeof english = {
       more: "Wenn du deinen Tresor zu dieser Zeit weder geändert noch entsperrt hast, setze sofort dein Login-Passwort zurück. Das Tresor-Passwort können wir nicht wiederherstellen; dein Wiederherstellungsschlüssel aus 12 Wörtern öffnet den Tresor weiterhin.",
     },
     accountClosing: {
-      heading: "Dein Konto wird gelöscht",
-      text: "Am {time} hast du die Löschung deines Kontos bestätigt. Du bist überall abgemeldet, und nach etwa einer Stunde ist das Konto endgültig weg.",
-      more: "Warst du das nicht, oder hast du es dir anders überlegt? Dann melde dich sofort bei uns; die Adresse steht im Impressum. Nach etwa einer Stunde können auch wir es nicht mehr zurückholen.",
+      heading: "Dein Konto wird in drei Tagen gelöscht",
+      text: "Am {time} hast du die Löschung deines Kontos bestätigt. Du bist überall abgemeldet, und am {until} wird das Konto gelöscht.",
+      more: "Hast du es dir anders überlegt? Dann melde dich vorher wieder an. Damit ist die Löschung abgebrochen, und alles bleibt, wie es ist. Danach können auch wir es nicht mehr zurückholen. Warst du das nicht, melde dich an und ändere dein Passwort.",
+    },
+    accountKept: {
+      heading: "Dein Konto bleibt",
+      text: "Du hast dich wieder angemeldet, deshalb ist die Löschung deines Kontos abgebrochen. Es wurde nichts gelöscht.",
+      more: "Willst du dein Konto doch löschen, bestätige es in den Einstellungen neu. Hast du dich nicht selbst angemeldet, setze sofort dein Login-Passwort zurück.",
     },
     recoverySeed: {
       heading: "Dein Wiederherstellungsschlüssel wurde erneuert",

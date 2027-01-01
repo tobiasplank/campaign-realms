@@ -45,6 +45,8 @@ import DiscardQuestion from '../components/base/DiscardQuestion.astro';
 import Toaster from '../components/base/Toaster.astro';
 import ReportDialogs from '../components/feedback/ReportDialogs';
 import WhatsNew from '../components/releases/WhatsNew';
+import AccountKept from '../components/settings/AccountKept.astro';
+import { KEPT_COOKIE } from '../lib/closing/keptNote';
 
 interface Props {
   title: string;
@@ -82,6 +84,7 @@ const clientHeader = CLIENT_HEADER;
 const signIn = Astro.locals.user ? endsWithBrowser(Astro.locals.assurance?.use) : undefined;
 const lastOpenKey = LAST_OPEN_KEY;
 const closedAfter = CLOSED_AFTER_MS;
+const accountKept = Boolean(Astro.locals.user) && Astro.cookies.has(KEPT_COOKIE);
 ---
 
 <!doctype html>
@@ -192,9 +195,10 @@ const closedAfter = CLOSED_AFTER_MS;
     <slot />
     <Toaster />
     <DiscardQuestion />
+    {accountKept && <AccountKept />}
     {Astro.locals.user && <ReportDialogs client:idle lang={lang} />}
     {Astro.locals.user && (
-      <WhatsNew client:idle lang={lang} autoOpen={Astro.url.pathname === '/dashboard'} pending={Astro.locals.user.unseenReleases.length > 0} />
+      <WhatsNew client:idle lang={lang} autoOpen={Astro.url.pathname === '/dashboard' && !accountKept} pending={Astro.locals.user.unseenReleases.length > 0} />
     )}
     <script>
       // Page names for "Back to ..." links on the next page (src/lib/ui/backTarget.ts)

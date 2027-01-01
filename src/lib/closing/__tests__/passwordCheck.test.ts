@@ -21,6 +21,7 @@ const server = vi.hoisted(() => ({
   mailed: 0,
   refusal: null as { details: string; code: string } | null,
   heirs: null as unknown,
+  kept: null as unknown,
 }));
 
 vi.mock('../../auth/confirmedSessions', async (original) => ({
@@ -40,7 +41,7 @@ vi.mock('../../mfa/recoveryServer', () => ({ claimRecoveryCode: async () => ({ s
 
 vi.mock('../../mail/security', () => ({ sendSecurityMail: async () => undefined }));
 vi.mock('../../realtime/openStreams', () => ({ closeStreamsOf: () => undefined }));
-vi.mock('../../auth/profileFlags', () => ({ readProfileFlags: async () => ({ isAdmin: false, isBanned: false, mfaEnabled: false }) }));
+vi.mock('../../auth/profileFlags', () => ({ readProfileFlags: async () => ({ isAdmin: false, isBanned: false, mfaEnabled: false, mayBeKept: false }) }));
 vi.mock('../../supabase', () => ({
   createSupabaseServerClient: () => ({
     auth: { getUser: async () => ({ data: { user: { id: `member ${server.account}`, email: 'mira@example.test', identities: [{ provider: 'email' }] } }, error: null }), getSession: async () => ({ data: { session: { access_token: 'token' } } }) },
@@ -56,11 +57,12 @@ vi.mock('../../supabase', () => ({
   }),
   createSupabaseServiceClient: () => ({
     auth: { admin: { mfa: { listFactors: async () => ({ data: { factors: server.factors }, error: null }) } } },
-    rpc: async (_name: string, args: { p_heirs: unknown }) => {
+    rpc: async (_name: string, args: { p_heirs: unknown; p_kept_at?: string }) => {
       server.heirs = args.p_heirs;
+      server.kept = args.p_kept_at ?? null;
       if (server.refusal) return { data: null, error: server.refusal };
       server.begun += 1;
-      return { data: null, error: null };
+      return { data: '2027-01-02T10:00:00.123456+00:00', error: null };
     },
   }),
 }));
@@ -68,12 +70,15 @@ vi.mock('../../supabase', () => ({
 const WRONG = { status: 400, code: 'invalid_credentials' };
 const DOWN = { status: 503, code: 'unavailable' };
 
-const HEIRS = { '01a240e4-26d7-79b3-b850-bfdd13a7bc1d': '2d834a32-df03-447e-9e1b-435f9c273ab4', '01a24f67-bae7-77a8-bb61-c224b3b185b8': null };
+const CAMPAIGN = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
+const HEIR = '2d834a32-df03-447e-9e1b-435f9c273ab4';
+const KEY = { version: 2, wrapped: btoa('\0'.repeat(1181)), recipient: `${'x'.repeat(43)}=` };
+const HEIRS = { [CAMPAIGN]: { id: HEIR, key: KEY }, '01a24f67-bae7-77a8-bb61-c224b3b185b8': null };
 
-async function send(answer: typeof WRONG | null, check = false, code = '', heirs: unknown = check ? undefined : HEIRS) {
+async function send(answer: typeof WRONG | null, check = false, code = '', heirs: unknown = check ? undefined : HEIRS, keptAt: unknown = check ? undefined : null) {
   server.answer = answer;
   const url = new URL('https://realm.example/api/user/closing');
-  const request = new Request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'a password', code, check, heirs }) });
+  const request = new Request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'a password', code, check, heirs, keptAt }) });
   const response = await POST({ request, url, cookies: { get: () => undefined, has: () => false, set: () => undefined, delete: () => undefined }, locals: { locale: 'en', t: (key: Parameters<typeof translate>[1]) => translate('en', key) } } as unknown as APIContext);
   const { error, factor } = (await response.json()) as { error?: string; factor?: string };
   return { status: response.status, error, ...(factor ? { factor } : {}) };
@@ -137,9 +142,29 @@ describe('who takes the campaigns over', () => {
     expect(await send(null)).toEqual({ status: 504, error: translate('en', 'closing.errors.unclear') });
   });
 
-  it.each([null, 'nobody', { campaign: null }, { '01a240e4-26d7-79b3-b850-bfdd13a7bc1d': 'somebody' }])('is never left open: %j', async (heirs) => {
+  it.each([
+    null,
+    'nobody',
+    { campaign: null },
+    { [CAMPAIGN]: HEIR },
+    { [CAMPAIGN]: { id: 'somebody', key: null } },
+    { [CAMPAIGN]: { id: HEIR } },
+    { [CAMPAIGN]: { id: HEIR, key: { ...KEY, version: 0 } } },
+    { [CAMPAIGN]: { id: HEIR, key: { ...KEY, wrapped: 'short' } } },
+    { [CAMPAIGN]: { id: HEIR, key: { ...KEY, more: 1 } } },
+  ])('is never left open: %j', async (heirs) => {
     expect((await send(null, false, '', heirs)).status).toBe(400);
     expect(server.asked).toBe(0);
+  });
+
+  it('asks for nothing from a page that is older than a change of mind', async () => {
+    const before = '2027-01-01T10:00:00.123456+00:00';
+    expect((await send(null, false, '', HEIRS, before)).status).toBe(200);
+    expect(server.kept).toBe(before);
+    server.refusal = { details: 'kept_meanwhile', code: '23514' };
+    expect(await send(null)).toEqual({ status: 409, error: translate('en', 'closing.errors.keptMeanwhile') });
+    expect((await send(null, false, '', HEIRS, 'yesterday')).status).toBe(400);
+    expect((await send(null, false, '', HEIRS, 7)).status).toBe(400);
   });
 
   it('is said before anything begins, so not with check', async () => expect((await send(null, true, '', HEIRS)).status).toBe(400));

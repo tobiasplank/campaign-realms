@@ -62,8 +62,8 @@ $$;
 -- Deletes an account as the jobs do, without the waiting (20270105120000)
 create function pg_temp.close_account(p_id uuid, p_ago interval default interval '2 hours') returns void language plpgsql as $$
 begin
-  perform public.begin_closing_account(p_id);
-  update public.profiles set closing_since = now() - p_ago where id = p_id;
+  perform public.begin_closing_account(p_id, now() - p_ago);
+  update public.profiles set closing_since = now() - p_ago, closing_begun_at = now() - p_ago where id = p_id;
   update public.campaigns set ownerless_since = now() - p_ago where owner_id = p_id;
   perform private.close_account(p_id);
 end;
@@ -4406,6 +4406,11 @@ create function pg_temp.origin(p_target text, p_id uuid, p_state text, p_revisio
     'signature', case when p_state in ('confirmed', 'vouched') then encode(pg_temp.closing_zeros(3374), 'base64') end)))
 $$;
 
+-- Role of a member and how many copies of the DM key they have
+create function pg_temp.closing_heir(p_camp uuid, p_name text) returns text language sql as $$
+  select coalesce((select m.role from public.campaign_members m where m.campaign_id = p_camp and m.user_id = pg_temp.uid(p_name)), 'none') || ' '
+    || (select count(*) from public.campaign_keys k where k.campaign_id = p_camp and k.user_id = pg_temp.uid(p_name) and k.key_kind = 'dm')
+$$;
 do $closing$
 declare
   v_sql text;
@@ -4415,7 +4420,7 @@ declare
   v_npc uuid; v_given uuid; v_pia uuid; v_hero uuid; v_fight uuid; v_old uuid;
   d1 uuid := gen_random_uuid(); d2 uuid := gen_random_uuid(); d3 uuid := gen_random_uuid();
   a1 uuid; b1 uuid; a2 uuid; b2 uuid; a3 uuid; b3 uuid; v_goods uuid; v_chest uuid;
-  v_approval uuid; v_used bigint; v_stored bigint; v_bad text; v_n bigint; v_ids uuid[]; v_shown jsonb;
+  v_approval uuid; v_used bigint; v_stored bigint; v_bad text; v_n bigint; v_ids uuid[]; v_shown jsonb; v_heir jsonb; v_before jsonb; v_session uuid; v_kept timestamptz;
   r record;
 begin
   alter table public.campaign_content disable trigger limit_campaign_content_inserts;
@@ -4473,47 +4478,118 @@ begin
   perform pg_temp.expect('closing by the person', pg_temp.try_as('lea', format('select public.begin_closing_account(%L)', v_lea)), '42501');
   perform pg_temp.expect('not suspended', pg_temp.fails(format('select private.close_account(%L)', v_lea)), '55000 account_not_suspended');
 
-  -- Step 1, taken back, and again
+  -- Step 1: only as the person was shown it
   insert into public.campaign_crown_requests (campaign_id, requester_id, kind, absent_days, asked_at, due_at, mailed_at)
-  values (v_camp, pg_temp.uid('max'), 'dm', 30, now() - interval '8 days', now() - interval '1 minute', now() - interval '7 days');
-  -- Only as the person was shown it
-  update public.campaign_members set role = 'dm' where campaign_id = v_camp and user_id = pg_temp.uid('ben');
-  update public.campaigns set deputy_owner_id = pg_temp.uid('ben') where id = v_camp;
-  select jsonb_object_agg(c.id, c.deputy_owner_id) into v_shown from public.campaigns c where c.owner_id = v_lea;
-  perform pg_temp.expect('a heir who is none', pg_temp.fails(format('select public.begin_closing_account(%L, null, %L)', v_lea, v_shown || jsonb_build_object(v_camp, null))), '23514 heirs_changed');
-  perform pg_temp.expect('a campaign that was not shown', pg_temp.fails(format('select public.begin_closing_account(%L, null, %L)', v_lea, v_shown - v_camp::text)), '23514 heirs_changed');
+  values (v_camp, pg_temp.uid('max'), 'dm', 30, now() - interval '8 days', now() + interval '1 day', now() - interval '7 days');
+  update public.profiles set public_key_x25519 = rpad('b', 43, 'b') || '=' where id = pg_temp.uid('ben');
+  v_heir := jsonb_build_object('id', pg_temp.uid('ben'), 'key', jsonb_build_object('version', 1, 'wrapped', encode(pg_temp.closing_zeros(1181), 'base64'), 'recipient', rpad('b', 43, 'b') || '='));
+  select jsonb_object_agg(c.id, null) || jsonb_build_object(v_camp, v_heir) into v_shown from public.campaigns c where c.owner_id = v_lea;
+  perform pg_temp.expect('asked by the person past the server', pg_temp.try_as('lea', format('select public.request_account_deletion(%L, %L)', v_lea, v_shown)), '42501');
+  perform pg_temp.expect('kept by the person past the server', pg_temp.try_as('lea', format('select public.keep_account(%L)', v_lea)), '42501');
+  for r in select * from (values
+    ('a campaign that was not shown', v_shown - v_camp::text),
+    ('one that is not theirs', v_shown || jsonb_build_object(gen_random_uuid(), null)),
+    ('a guest', v_shown || jsonb_build_object(v_camp, jsonb_build_object('id', pg_temp.uid('gus'), 'key', null))),
+    ('a stranger', v_shown || jsonb_build_object(v_camp, jsonb_build_object('id', pg_temp.uid('stranger'), 'key', null))),
+    ('themselves', v_shown || jsonb_build_object(v_camp, jsonb_build_object('id', v_lea, 'key', null))),
+    ('an old key', jsonb_set(v_shown, array[v_camp::text, 'key', 'version'], '2')),
+    ('a key for another vault', jsonb_set(v_shown, array[v_camp::text, 'key', 'recipient'], '"other"')),
+    ('nothing', null)) as c (what, heirs)
+  loop
+    perform pg_temp.expect(r.what, pg_temp.fails(format('select public.request_account_deletion(%L, %L)', v_lea, r.heirs)), '23514 heirs_changed');
+  end loop;
   update public.profiles set is_banned = true where id = pg_temp.uid('ben');
-  perform pg_temp.expect('a heir who is suspended', pg_temp.fails(format('select public.begin_closing_account(%L, null, %L)', v_lea, v_shown)), '23514 heirs_changed');
+  perform pg_temp.expect('a heir who is suspended', pg_temp.fails(format('select public.request_account_deletion(%L, %L)', v_lea, v_shown)), '23514 heirs_changed');
   update public.profiles set is_banned = false where id = pg_temp.uid('ben');
+  perform pg_temp.expect('not asked for', pg_temp.fails(format('select public.begin_closing_account(%L)', v_lea)), '55000 not_due');
   perform pg_temp.expect('nothing happened', (select (closing_since is null)::text from public.profiles where id = v_lea), 'true');
-  perform public.begin_closing_account(v_lea, null, v_shown);
-  perform pg_temp.expect('the crown stays', pg_temp.try_as('lea', format('select public.set_campaign_deputy(%L, null)', v_camp)), '42501 forbidden');
-  perform pg_temp.expect('and the role', pg_temp.try_as('lea', format('update public.campaign_members set role = ''player'' where campaign_id = %L and user_id = %L', v_camp, pg_temp.uid('ben'))), '42501 members_protected');
-  perform public.reopen_account(v_lea);
-  update public.campaigns set deputy_owner_id = null where id = v_camp;
-  update public.campaign_members set role = 'player' where campaign_id = v_camp and user_id = pg_temp.uid('ben');
-  perform public.begin_closing_account(v_lea);
+
+  -- Asked for: signed out, and nothing else
+  insert into auth.sessions (id, user_id, aal) values (gen_random_uuid(), v_lea, 'aal2');
+  select to_jsonb(c) into v_before from public.campaigns c where c.id = v_camp;
+  perform public.request_account_deletion(v_lea, v_shown);
+  perform pg_temp.expect('signed out', (select count(*)::text from auth.sessions where user_id = v_lea), '0');
+  perform pg_temp.expect('the campaign is as it was', (select (to_jsonb(c) = v_before)::text from public.campaigns c where c.id = v_camp), 'true');
+  perform pg_temp.expect('the heir still plays and has no key', pg_temp.closing_heir(v_camp, 'ben'), 'player 0');
+  perform pg_temp.expect('the invitation is open', (select count(*)::text from public.campaign_invites where campaign_id = v_camp and revoked_at is null), '1');
+  perform pg_temp.expect('not suspended for it', (select is_banned::text from public.profiles where id = v_lea), 'false');
+  perform private.close_due_accounts();
+  perform pg_temp.expect('not before three days', (select (closing_since is not null and closing_begun_at is null)::text from public.profiles where id = v_lea), 'true');
+
+  -- Kept: only by a whole sign-in
+  v_session := gen_random_uuid();
+  insert into auth.sessions (id, user_id, aal) values (v_session, v_lea, 'aal1');
+  perform pg_temp.expect('a password alone', public.keep_account(v_lea)::text || private.keep_account(v_lea), 'falsefalse');
+  insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at) values (gen_random_uuid(), v_lea, 'roles', 'totp', 'verified', now(), now());
+  insert into public.confirmed_sessions (session_id, user_id, method) values (v_session, v_lea, 'mail');
+  perform pg_temp.expect('a mailed code for an account with an app', public.keep_account(v_lea)::text, 'false');
+  delete from auth.mfa_factors where user_id = v_lea;
+  perform pg_temp.expect('with its code', public.keep_account(v_lea)::text, 'true');
+  perform pg_temp.expect('told once', public.keep_account(v_lea)::text, 'false');
+  perform pg_temp.expect('the wish is gone', (select (closing_since is null)::text from public.profiles where id = v_lea) || (select count(*) from private.closing_heirs), 'true0');
+  perform pg_temp.expect('the campaign is still as it was', (select (to_jsonb(c) = v_before)::text from public.campaigns c where c.id = v_camp), 'true');
+  select closing_kept_at into v_kept from public.profiles where id = v_lea;
+  perform pg_temp.expect('a page from before', pg_temp.fails(format('select public.request_account_deletion(%L, %L)', v_lea, v_shown)), '23514 kept_meanwhile');
+  perform pg_temp.expect('which signs nobody out', (select count(*)::text from auth.sessions where user_id = v_lea), '1');
+
+  -- Asked for again. Signed in right before the end: the job keeps the account, and the deletion alone would not begin
+  perform public.request_account_deletion(v_lea, v_shown, v_kept);
+  perform pg_temp.expect('sent twice', (public.request_account_deletion(v_lea, '{}', null) = (select closing_since from public.profiles where id = v_lea))::text, 'true');
+  update public.profiles set closing_since = now() - interval '73 hours' where id = v_lea;
+  insert into auth.sessions (id, user_id, aal) values (gen_random_uuid(), v_lea, 'aal2');
+  perform pg_temp.expect('no deletion against a sign-in', pg_temp.fails(format('select public.begin_closing_account(%L)', v_lea)), '55000 signed_in');
+  perform pg_temp.expect('nor half of one', (select (closing_begun_at is null and not is_banned)::text from public.profiles where id = v_lea) || (select count(*) from auth.sessions where user_id = v_lea), 'true1');
+  perform private.close_due_accounts();
+  perform pg_temp.expect('kept by the job, and still to be told', (select concat_ws(' ', closing_since is null, closing_begun_at is null, closing_kept_told) from public.profiles where id = v_lea), 't t f');
+  perform pg_temp.expect('told', public.keep_account(v_lea)::text, 'true');
+
+  -- Nobody came back: the three days are over
+  perform public.request_account_deletion(v_lea, v_shown, (select closing_kept_at from public.profiles where id = v_lea));
+  update public.profiles set closing_since = now() - interval '73 hours' where id = v_lea;
+  insert into auth.sessions (id, user_id, aal) values (gen_random_uuid(), v_lea, 'aal1');
+  perform private.close_due_accounts();
+  perform pg_temp.expect('begun', (select concat_ws(' ', p.is_banned, p.closing_begun_at is not null, p.deleted_at is null, u.banned_until > now() + interval '50 years') from public.profiles p join auth.users u on u.id = p.id where p.id = v_lea), 't t t t');
+  perform pg_temp.expect('a password alone kept nothing', (select count(*)::text from auth.sessions where user_id = v_lea), '0');
+  insert into auth.sessions (id, user_id, aal) values (gen_random_uuid(), v_lea, 'aal2');
+  perform pg_temp.expect('too late', public.keep_account(v_lea)::text, 'false');
+  update public.profiles set closing_begun_at = now() - interval '2 hours' where id = v_lea;
+  perform private.close_due_accounts();
+  perform pg_temp.expect('a session that slipped in ends, and its token runs out first', (select (deleted_at is null and closing_begun_at = now())::text from public.profiles where id = v_lea) || (select count(*) from auth.sessions where user_id = v_lea), 'true0');
   perform private.settle_crown_requests();
   perform pg_temp.expect('no crown by an earlier request', (select (owner_id = v_lea)::text from public.campaigns where id = v_camp), 'true');
   update auth.users set last_sign_in_at = now() - interval '60 days' where id = v_lea;
   perform pg_temp.expect('nor by a new one', pg_temp.try_as('max', format('select public.request_campaign_crown(%L)', v_camp)), '23514 not_absent');
+  perform pg_temp.expect('the crown stays', pg_temp.try_as('lea', format('select public.set_campaign_deputy(%L, %L)', v_camp, pg_temp.uid('max'))), '42501 forbidden');
   perform pg_temp.expect('suspended just now', pg_temp.fails(format('select private.close_account(%L)', v_lea)), '55000 account_not_suspended');
   perform pg_temp.expect('invitations end', (select count(*)::text from public.campaign_invites where campaign_id = v_camp and revoked_at is null), '0');
   perform pg_temp.expect('no new invitation', pg_temp.try_as('max', format('insert into public.campaign_invites (campaign_id, created_by) values (%L, %L)', v_camp, pg_temp.uid('max'))), '23514 campaign_ownerless');
   perform pg_temp.expect('nobody is removed', pg_temp.try_as('max', format('delete from public.campaign_members where campaign_id = %L and user_id = %L', v_camp, pg_temp.uid('ben'))), '42501 members_protected');
   perform pg_temp.expect('no role is changed', pg_temp.try_as('max', format('update public.campaign_members set role = ''guest'' where campaign_id = %L and user_id = %L', v_camp, pg_temp.uid('ben'))), '42501 members_protected');
   perform pg_temp.expect('too early to take over', pg_temp.try_as('max', format('select public.take_over_campaign(%L)', v_camp)), '42501 forbidden');
-  perform public.reopen_account(v_lea);
-  perform pg_temp.expect('taken back', (select is_banned::text || (closing_since is null) from public.profiles where id = v_lea), 'falsetrue');
-  -- The platform suspends the account meanwhile, or had before: that stays
-  update public.profiles set is_banned = true where id = v_lea;
-  perform public.begin_closing_account(v_lea);
-  perform public.begin_closing_account(v_lea);
-  perform public.reopen_account(v_lea);
-  perform pg_temp.expect('still suspended', (select p.is_banned::text || (u.banned_until is not null) from public.profiles p join auth.users u on u.id = p.id where p.id = v_lea), 'truetrue');
-  update public.profiles set is_banned = false where id = v_lea;
+
+  -- What becomes of the choice, each time undone again
+  for r in select * from (values
+    ('the heir', 'select 1', 'ben dm 1 true 0'),
+    ('another DM key since then', format('update public.campaigns set dm_key_version = 2 where id = %L', v_camp), 'ben dm 0 true 0'),
+    ('another vault', format('update public.profiles set public_key_x25519 = ''new'' where id = %L', pg_temp.uid('ben')), 'ben dm 0 true 0'),
+    ('the heir left', format('delete from public.campaign_members where campaign_id = %L and user_id = %L', v_camp, pg_temp.uid('ben')), 'lea none 0 false 0'),
+    ('the heir is a guest now', format('update public.campaign_members set role = ''guest'' where campaign_id = %L and user_id = %L', v_camp, pg_temp.uid('ben')), 'lea guest 0 false 0'),
+    ('the heir is going too', format('update public.profiles set closing_since = now() where id = %L', pg_temp.uid('ben')), 'lea player 0 false 0'),
+    ('nobody, although there is a Co-Owner', format('update private.closing_heirs set heir_id = null where campaign_id = %L; update public.campaigns set deputy_owner_id = %L where id = %L', v_camp, pg_temp.uid('max'), v_camp), 'lea player 0 false 0'),
+    ('no choice, so the Co-Owner', format('delete from private.closing_heirs where campaign_id = %L; update public.campaigns set deputy_owner_id = %L where id = %L', v_camp, pg_temp.uid('max'), v_camp), 'max player 0 true 0')) as c (what, change, want)
+  loop
+    begin
+      update public.profiles set closing_begun_at = now() - interval '2 hours' where id = v_lea;
+      execute r.change;
+      perform private.close_account(v_lea);
+      perform pg_temp.expect(r.what, (select coalesce(u.name, 'lea') || ' ' || pg_temp.closing_heir(v_camp, 'ben') || ' ' || (c.ownerless_since is null) from public.campaigns c left join t_users u on u.id = c.owner_id where c.id = v_camp) || ' ' || (select count(*) from private.closing_heirs), r.want);
+      raise exception 'undone' using errcode = 'P0U01';
+    exception when sqlstate 'P0U01' then null;
+    end;
+  end loop;
+  -- From here on without anybody
+  delete from private.closing_heirs where user_id = v_lea;
   insert into storage.objects (bucket_id, name, owner, owner_id) values ('campaign-assets-secure', v_camp || '/kept.bin', v_lea, v_lea::text);
-  perform pg_temp.expect('the campaign has its owner', (select (ownerless_since is null)::text from public.campaigns where id = v_camp), 'true');
 
   -- Step 2
   perform pg_temp.close_account('lea', interval '32 days');
@@ -4762,13 +4838,21 @@ begin
   perform private.settle_crown_requests();
   perform pg_temp.expect('a request of a suspended DM ends', (select (c.owner_id = pg_temp.uid('ada'))::text || q.outcome from public.campaigns c join public.campaign_crown_requests q on q.campaign_id = c.id where c.id = v_camp), 'truedropped');
   update public.profiles set is_banned = false where id = pg_temp.uid('pia');
-  perform public.begin_closing_account(pg_temp.uid('pia'));
+  perform public.request_account_deletion(pg_temp.uid('pia'), (select coalesce(jsonb_object_agg(c.id, null), '{}') from public.campaigns c where c.owner_id = pg_temp.uid('pia')), (select closing_kept_at from public.profiles where id = pg_temp.uid('pia')));
+  -- What she had asked for waits as long as she may change her mind
+  insert into public.campaign_crown_requests (campaign_id, requester_id, kind, absent_days, asked_at, due_at, mailed_at)
+  values (v_camp, pg_temp.uid('pia'), 'deputy', 30, now() - interval '8 days', now() - interval '1 minute', now() - interval '7 days');
+  perform private.settle_crown_requests();
+  perform pg_temp.expect('her request waits', (select count(*)::text from public.campaign_crown_requests where campaign_id = v_camp and ended_at is null), '1');
+  delete from public.campaign_crown_requests where campaign_id = v_camp and ended_at is null;
   perform pg_temp.expect('it is not inherited', pg_temp.try_as('ada', format('select public.leave_campaign(%L)', v_camp)), '23514 owner_must_pass');
   perform pg_temp.expect('the crown isn''t passed', pg_temp.try_as('ada', format('select public.transfer_campaign_ownership(%L, %L, ''dm'')', v_camp, pg_temp.uid('pia'))), '23514 invalid_target');
   perform pg_temp.expect('the silver one goes back', pg_temp.try_as('ada', format('select public.set_campaign_deputy(%L, null)', v_camp)), 'ok');
   perform pg_temp.expect('and isn''t given again', pg_temp.try_as('ada', format('select public.set_campaign_deputy(%L, %L)', v_camp, pg_temp.uid('pia'))), '23514 invalid_target');
-  perform public.reopen_account(pg_temp.uid('pia'));
-  perform pg_temp.expect('given once it is taken back', pg_temp.try_as('ada', format('select public.set_campaign_deputy(%L, %L)', v_camp, pg_temp.uid('pia'))), 'ok');
+  insert into auth.sessions (id, user_id, aal) values (gen_random_uuid(), pg_temp.uid('pia'), 'aal2');
+  perform pg_temp.expect('she signs in again', public.keep_account(pg_temp.uid('pia'))::text, 'true');
+  delete from auth.sessions where user_id = pg_temp.uid('pia');
+  perform pg_temp.expect('given once she stays', pg_temp.try_as('ada', format('select public.set_campaign_deputy(%L, %L)', v_camp, pg_temp.uid('pia'))), 'ok');
   delete from public.campaigns where id = v_camp;
 
   -- A character handed over and not opened: the giver is forgotten, then the campaign ends
@@ -4808,8 +4892,8 @@ begin
   select array_agg(p.id order by p.username = 'rolesline21', p.id) into v_ids from public.profiles p where p.username like 'rolesline%';
   for v_n in 1 .. 21 loop
     perform public.begin_closing_account(v_ids[v_n], now() - interval '3 days');
-    -- Somebody signed in again stands for whatever makes the closing fail
-    if v_n < 21 then insert into auth.sessions (id, user_id) values (gen_random_uuid(), v_ids[v_n]); end if;
+    -- A suspension that is missing stands for whatever makes the closing fail
+    update public.profiles set closing_begun_at = now() - interval '1 day', is_banned = v_n = 21 where id = v_ids[v_n];
   end loop;
   update public.profiles set closing_since = now() - interval '2 days' where id = v_ids[21];
   perform pg_temp.expect('twenty that fail', private.close_due_accounts()::text, '0');

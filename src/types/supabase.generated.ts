@@ -3611,7 +3611,9 @@ export type Database = {
       profiles: {
         Row: {
           avatar_url: string | null
-          banned_before_closing: boolean
+          closing_begun_at: string | null
+          closing_kept_at: string | null
+          closing_kept_told: boolean
           closing_since: string | null
           closing_tried_at: string | null
           created_at: string
@@ -3633,7 +3635,9 @@ export type Database = {
         ComputedFields: never
         Insert: {
           avatar_url?: string | null
-          banned_before_closing?: boolean
+          closing_begun_at?: string | null
+          closing_kept_at?: string | null
+          closing_kept_told?: boolean
           closing_since?: string | null
           closing_tried_at?: string | null
           created_at?: string
@@ -3654,7 +3658,9 @@ export type Database = {
         }
         Update: {
           avatar_url?: string | null
-          banned_before_closing?: boolean
+          closing_begun_at?: string | null
+          closing_kept_at?: string | null
+          closing_kept_told?: boolean
           closing_since?: string | null
           closing_tried_at?: string | null
           created_at?: string
@@ -4384,7 +4390,7 @@ export type Database = {
         Returns: string
       }
       begin_closing_account: {
-        Args: { p_heirs?: Json; p_since?: string; p_user_id: string }
+        Args: { p_since?: string; p_user_id: string }
         Returns: string
       }
       break_campaign_document_seal: {
@@ -4495,6 +4501,7 @@ export type Database = {
       closing_overview: {
         Args: Record<PropertyKey, never>
         Returns: {
+          begun_at: string
           closing_since: string
           deleted_at: string
           unchecked: number
@@ -4727,6 +4734,7 @@ export type Database = {
           wrapped_key: string
         }[]
       }
+      keep_account: { Args: { p_user_id: string }; Returns: boolean }
       keep_map_copy: { Args: { p_drawing_id: string }; Returns: string }
       leave_campaign: { Args: { p_campaign_id: string }; Returns: undefined }
       left_private_journals: {
@@ -5055,7 +5063,6 @@ export type Database = {
         Args: { p_bucket_id: string; p_object_path: string }
         Returns: undefined
       }
-      reopen_account: { Args: { p_user_id: string }; Returns: undefined }
       replace_lost_dm_key: {
         Args: {
           p_campaign_id: string
@@ -5074,6 +5081,10 @@ export type Database = {
       replace_recovery_codes: {
         Args: { p_hashes: string[]; p_user_id: string }
         Returns: undefined
+      }
+      request_account_deletion: {
+        Args: { p_heirs: Json; p_kept_at?: string; p_user_id: string }
+        Returns: string
       }
       request_campaign_crown: {
         Args: { p_campaign_id: string }

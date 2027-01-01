@@ -13,6 +13,7 @@ import type { ServiceClient } from '../storage/media';
 import { createSupabaseServiceClient } from '../supabase';
 import type { ClosingAlarm } from './alarms';
 import { raiseBackupAlarm } from './backup';
+import { GRACE_DAYS } from './client';
 import { mailAdmins } from './mailAdmins';
 import { checkFormerRows } from './origins';
 import { deletionListFile, mergeDeletionList, readDeletionList, writeDeletionList } from './list';
@@ -27,6 +28,8 @@ const alarmJob = (alarm: ClosingAlarm): string => `closing-alarm:${alarm}`;
 export interface ClosingAccount {
   id: string;
   since: string;
+  /** The days to change one's mind are over */
+  begunAt: string | null;
   deletedAt: string | null;
   /** Rows no signature check has reached yet */
   unchecked: number;
@@ -34,8 +37,8 @@ export interface ClosingAccount {
   unconfirmed: number;
 }
 
-const overviewWire: Parser<{ user_id: string; closing_since: string; deleted_at: string | null; unchecked: number; unconfirmed: number }[]> = arr(
-  looseObject({ user_id: str, closing_since: str, deleted_at: nullable(str), unchecked: num, unconfirmed: num }),
+const overviewWire: Parser<{ user_id: string; closing_since: string; begun_at: string | null; deleted_at: string | null; unchecked: number; unconfirmed: number }[]> = arr(
+  looseObject({ user_id: str, closing_since: str, begun_at: nullable(str), deleted_at: nullable(str), unchecked: num, unconfirmed: num }),
 );
 
 /** Accounts on their way out, oldest first; null when they can't be read */
@@ -45,16 +48,16 @@ export async function readClosing(service: ServiceClient): Promise<{ accounts: C
     logApiError('closing', 'Reading the overview failed', overview.error ?? run.error);
     return null;
   }
-  const accounts = overviewWire(overview.data).map((row) => ({ id: row.user_id, since: row.closing_since, deletedAt: row.deleted_at, unchecked: row.unchecked, unconfirmed: row.unconfirmed }));
+  const accounts = overviewWire(overview.data).map((row) => ({ id: row.user_id, since: row.closing_since, begunAt: row.begun_at, deletedAt: row.deleted_at, unchecked: row.unchecked, unconfirmed: row.unconfirmed }));
   return { accounts, checkedAt: run.data?.finished_at ?? null };
 }
 
 /** What is wrong, by account and for the check itself. Rows no DM confirmed are normal and no alarm. */
 export function closingAlarms(accounts: readonly ClosingAccount[], checkedAt: string | null, now: number, list: readonly ClosingAlarm[] = []): ClosingAlarm[] {
   const found = new Set<ClosingAlarm>(list);
-  for (const { since, deletedAt, unchecked } of accounts) {
+  for (const { since, begunAt, deletedAt, unchecked } of accounts) {
     const age = now - Date.parse(since);
-    if (!deletedAt && age > 6 * HOUR_MS) found.add('notClosed');
+    if (!deletedAt && (begunAt ? now - Date.parse(begunAt) : age - GRACE_DAYS * DAY_MS) > 6 * HOUR_MS) found.add('notClosed');
     if (unchecked > 0 && age > 7 * DAY_MS) found.add('unchecked');
     const waiting = deletedAt ? now - Date.parse(deletedAt) : 0;
     // Closed late, or again after a backup: a campaign of theirs still has its 14 days from then
@@ -88,7 +91,7 @@ export async function keepDeletionList(service: ServiceClient, accounts: readonl
   const list = mergeDeletionList(known.accounts, accounts.flatMap(({ id, since, deletedAt }) => (deletedAt ? [{ id, since: new Date(since).toISOString() }] : [])), now);
   if (JSON.stringify(list) !== JSON.stringify(known.accounts)) await writeDeletionList(path, { accounts: list, broken: known.broken });
   if (list.length === 0) return;
-  const { data, error } = await service.from('profiles').select('id').in('id', list.map((entry) => entry.id)).is('closing_since', null);
+  const { data, error } = await service.from('profiles').select('id').in('id', list.map((entry) => entry.id)).is('closing_begun_at', null).is('deleted_at', null);
   if (error) throw error;
   for (const { id } of data) {
     const since = list.find((entry) => entry.id === id)?.since;

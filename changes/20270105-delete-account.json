@@ -20,6 +20,6 @@
     "maps": "patch",
     "design-system": "patch"
   },
-  "summary": "Delete your own account in the settings: campaigns go to a Co-Owner or whoever takes them over, and what you wrote for others stays readable without your name",
+  "summary": "Delete your own account three days after asking for it, unless you sign in again; campaigns go to whom you chose, and what you wrote for others stays readable without your name",
   "note": "20270105-delete-account"
 }

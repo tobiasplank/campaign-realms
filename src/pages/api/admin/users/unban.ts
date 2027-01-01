@@ -27,7 +27,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     const { data: targetProfile, error: profileErr } = await db
       .from('profiles')
-      .select('id, username, is_admin, is_banned, closing_since')
+      .select('id, username, is_admin, is_banned, closing_begun_at')
       .eq('id', targetUserId)
       .is('deleted_at', null)
       .maybeSingle();
@@ -39,10 +39,16 @@ export const POST: APIRoute = async ({ request, locals }) => {
       );
     }
 
+    // Suspended because it is being deleted: nothing brings it back
+    if (targetProfile.closing_begun_at !== null) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'unbanFailed', message: locals.t('closing.errors.tooLate') }),
+        { status: 409, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
     // First the sign-in service: an account must not look free and still be refused there
-    // An account that is closing stays shut until its deletion is taken back
-    const closing = targetProfile.closing_since !== null;
-    const { error: authError } = closing ? { error: null } : await db.auth.admin.updateUserById(targetUserId, { ban_duration: 'none' });
+    const { error: authError } = await db.auth.admin.updateUserById(targetUserId, { ban_duration: 'none' });
     if (authError) {
       console.error('[Admin Unban] Lifting the ban failed:', errorCode(authError));
       return new Response(
@@ -54,11 +60,11 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const { error: updateErr } = await db
       .from('profiles')
       .update({
-        is_banned: closing,
-        banned_before_closing: false,
+        is_banned: false,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', targetUserId);
+      .eq('id', targetUserId)
+      .is('closing_begun_at', null);
 
     if (updateErr) {
       return new Response(

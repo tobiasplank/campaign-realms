@@ -1,10 +1,13 @@
 -- Deleting an account (plan documentation/20261225_plan_account_deletion.md).
 --
--- - private.begin_closing_account suspends the account, private.close_account
---   deletes what belongs to the person a good hour later. What they gave to
+-- - public.request_account_deletion notes the wish and signs out everywhere;
+--   nothing else changes. Who signs in again within three days keeps the
+--   account (private.keep_account).
+-- - Then public.begin_closing_account suspends the account, and
+--   private.close_account deletes what belongs to the person a good hour later. What they gave to
 --   other people's campaigns stays; until day 30 a shell without name, address
 --   and sign-in keeps the keys their signatures are checked with.
--- - An own campaign goes to the Co-Owner. Without one it waits 14 days for a
+-- - An own campaign goes to whom the person chose. Without anybody it waits 14 days for a
 --   member who takes it over (public.take_over_campaign), then it is deleted.
 -- - public.former_member_origins says for each row of a former member whether
 --   its signature was right and which DM confirmed it.
@@ -23,12 +26,16 @@ begin;
 -- ------------------------------------------------------------------------------
 alter table public.profiles
   add column closing_since timestamptz null,
+  add column closing_begun_at timestamptz null,
   add column closing_tried_at timestamptz null,
-  add column banned_before_closing boolean not null default false,
+  add column closing_kept_at timestamptz null,
+  add column closing_kept_told boolean not null default true,
   add column deleted_at timestamptz null;
-comment on column public.profiles.closing_since is 'The deletion of the account was asked for; the hour to take it back and day 30 count from here';
+comment on column public.profiles.closing_since is 'The deletion of the account was asked for; the three days to change one''s mind and day 30 count from here';
+comment on column public.profiles.closing_begun_at is 'The three days are over: suspended, and deleted a good hour later';
 comment on column public.profiles.closing_tried_at is 'When a deadline last tried this account: one that fails goes to the end of the line';
-comment on column public.profiles.banned_before_closing is 'The platform had suspended the account, or does while it is closing: taking the deletion back keeps the suspension';
+comment on column public.profiles.closing_kept_at is 'The account was last kept by signing in again; a page from before that can''t ask for the deletion any more';
+comment on column public.profiles.closing_kept_told is 'False until the person was told that the account stays';
 comment on column public.profiles.deleted_at is 'The account is deleted; until day 30 the row keeps the signing keys of what stays in campaigns';
 grant select (deleted_at) on public.profiles to authenticated;
 create index idx_profiles_closing on public.profiles (closing_since) where closing_since is not null;
@@ -37,7 +44,7 @@ alter table public.campaigns
   add column ownerless_since timestamptz null,
   add column ending_tried_at timestamptz null,
   add column protected_until timestamptz null;
-comment on column public.campaigns.ownerless_since is 'The owner is deleting their account: first when that was asked for, then when it was done; 14 days after that the campaign goes unless somebody takes it over';
+comment on column public.campaigns.ownerless_since is 'The account of the owner is being deleted: first when it was suspended for that, then when it was done; 14 days after that the campaign goes unless somebody takes it over';
 comment on column public.campaigns.ending_tried_at is 'When the deadline last tried to end this campaign, as closing_tried_at';
 comment on column public.campaigns.protected_until is 'After a take-over: until then nobody is removed and nothing of others deleted';
 create index idx_campaigns_ownerless on public.campaigns (ownerless_since) where ownerless_since is not null;
@@ -566,7 +573,7 @@ set search_path = ''
 as $$
 begin
   if coalesce(current_setting('realm.erasing_account', true), '') <> old.id::text then
-    raise exception 'Accounts are deleted with private.begin_closing_account' using errcode = '55000', detail = 'plain_deletion';
+    raise exception 'Accounts are deleted with public.request_account_deletion' using errcode = '55000', detail = 'plain_deletion';
   end if;
   return old;
 end;
@@ -621,38 +628,174 @@ begin
 end;
 $$;
 
--- Step 1, a transaction of its own: suspended and signed out everywhere. An
--- access token already handed out works in the database for up to an hour more,
--- because only our server asks for the suspension.
--- p_heirs: { "<campaign>": "<member>" or null }, who takes over each own
--- campaign as the person was shown it. When that is no longer so, nothing
--- happens. The campaigns are held first: a role or a crown that changes at the
--- same moment is either seen here, or finds a campaign without its owner.
-create function public.begin_closing_account(p_user_id uuid, p_since timestamptz default null, p_heirs jsonb default null)
+-- Who takes over each own campaign, as the person chose it, with the DM key
+-- their browser wrapped for that member. Only here until the account is
+-- deleted: a change of mind leaves nothing behind. Without a row the Co-Owner
+-- of then inherits; a row without a member means nobody.
+create table private.closing_heirs (
+  user_id         uuid not null references public.profiles (id) on delete cascade,
+  campaign_id     uuid not null references public.campaigns (id) on delete cascade,
+  heir_id         uuid null references public.profiles (id) on delete set null,
+  dm_key_version  integer null,
+  wrapped_key     bytea null check (octet_length(wrapped_key) = 1181),
+  -- The public key it was wrapped for
+  recipient_key   text null,
+  primary key (user_id, campaign_id),
+  check (num_nulls(dm_key_version, wrapped_key, recipient_key) in (0, 3))
+);
+create index idx_closing_heirs_campaign on private.closing_heirs (campaign_id);
+create index idx_closing_heirs_heir on private.closing_heirs (heir_id) where heir_id is not null;
+alter table private.closing_heirs enable row level security;
+revoke all on private.closing_heirs from public, anon, authenticated;
+
+-- Whether a session has shown its second factor, as isConfirmed in the app (mfaGate.ts)
+create function private.is_full_sign_in(p_user_id uuid, p_session_id uuid, p_level text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p_level = 'aal2' or exists (
+    select 1 from public.confirmed_sessions c
+     where c.session_id = p_session_id and c.user_id = p_user_id
+       and (c.method = 'app-device' or not exists (select 1 from auth.mfa_factors f where f.user_id = p_user_id and f.status = 'verified'))
+  )
+$$;
+revoke all on function private.is_full_sign_in(uuid, uuid, text) from public, anon, authenticated;
+
+-- Step 1: the person asks for it. Every session ends; nothing else changes yet.
+-- p_heirs: { "<campaign>": null or { "id": "<member>", "key": null or
+-- { "version", "wrapped", "recipient" } } } for every own campaign, as the
+-- person was shown it. p_kept_at: closing_kept_at as the page read it, so one
+-- from before a change of mind can't ask again.
+create function public.request_account_deletion(p_user_id uuid, p_heirs jsonb, p_kept_at timestamptz default null)
 returns timestamptz
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_since timestamptz;
+  v_profile public.profiles;
 begin
   perform 1 from public.campaigns c where c.owner_id = p_user_id order by c.id for update;
-  if p_heirs is not null and p_heirs is distinct from (
-    select coalesce(jsonb_object_agg(c.id, case when private.may_own(c.deputy_owner_id) then c.deputy_owner_id end), '{}'::jsonb)
-      from public.campaigns c where c.owner_id = p_user_id
-  ) then
-    raise exception 'Somebody else takes a campaign over by now' using errcode = '23514', detail = 'heirs_changed';
-  end if;
-  -- Said again it keeps the first moment; after a backup was put back the server names the old one
-  update public.profiles p set is_banned = true, closing_since = coalesce(p.closing_since, least(p_since, now())),
-         banned_before_closing = case when p.closing_since is null then coalesce(p.is_banned, false) else p.banned_before_closing end
-   where p.id = p_user_id and p.deleted_at is null
-  returning p.closing_since into v_since;
-  if v_since is null then
+  select p.* into v_profile from public.profiles p where p.id = p_user_id and p.deleted_at is null for update;
+  if v_profile.id is null or v_profile.is_banned then
     raise exception 'No open account' using errcode = 'P0002', detail = 'no_account';
   end if;
-  update public.campaigns c set ownerless_since = v_since where c.owner_id = p_user_id and c.ownerless_since is null;
+  -- Sent twice: the first one counts, and a sign-in since then stays
+  if v_profile.closing_since is not null then
+    return v_profile.closing_since;
+  end if;
+  if v_profile.closing_kept_at is distinct from p_kept_at then
+    raise exception 'The account was kept meanwhile' using errcode = '23514', detail = 'kept_meanwhile';
+  end if;
+  if jsonb_typeof(p_heirs) is distinct from 'object'
+     or exists (select 1 from public.campaigns c where c.owner_id = p_user_id and not p_heirs ? c.id::text)
+     or exists (select 1 from jsonb_object_keys(p_heirs) k where not exists (select 1 from public.campaigns c where c.owner_id = p_user_id and c.id::text = k))
+     or exists (
+       select 1 from jsonb_each(p_heirs) h
+         join public.campaigns c on c.id::text = h.key
+        where h.value <> 'null'::jsonb
+          and not exists (
+            select 1 from public.campaign_members m join public.profiles p on p.id = m.user_id
+             where m.campaign_id = c.id and m.user_id::text = h.value ->> 'id' and m.user_id <> p_user_id
+               and m.role in ('dm', 'player') and private.may_own(m.user_id)
+               and (coalesce(h.value -> 'key', 'null'::jsonb) = 'null'::jsonb
+                    or ((h.value -> 'key' ->> 'version')::integer = c.dm_key_version and h.value -> 'key' ->> 'recipient' = p.public_key_x25519))
+          )
+     ) then
+    raise exception 'The campaigns are not as shown any more' using errcode = '23514', detail = 'heirs_changed';
+  end if;
+  delete from private.closing_heirs h where h.user_id = p_user_id;
+  insert into private.closing_heirs (user_id, campaign_id, heir_id, dm_key_version, wrapped_key, recipient_key)
+  select p_user_id, h.key::uuid, (h.value ->> 'id')::uuid, (h.value -> 'key' ->> 'version')::integer, decode(h.value -> 'key' ->> 'wrapped', 'base64'), h.value -> 'key' ->> 'recipient'
+    from jsonb_each(p_heirs) h;
+  update public.profiles p set closing_since = now(), closing_tried_at = null, closing_kept_told = true where p.id = p_user_id;
+  delete from auth.sessions s where s.user_id = p_user_id;
+  return now();
+end;
+$$;
+revoke all on function public.request_account_deletion(uuid, jsonb, timestamptz) from public, anon, authenticated;
+grant execute on function public.request_account_deletion(uuid, jsonb, timestamptz) to service_role;
+
+-- A whole sign-in since then ends the wish. All sessions ended with it, so any
+-- that is there is a new one; a password without the second factor is none.
+create function private.keep_account(p_user_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  -- As begin_closing_account: whoever comes second sees what the first one did
+  perform 1 from public.profiles p where p.id = p_user_id and p.closing_since is not null and p.closing_begun_at is null and p.deleted_at is null for update;
+  if not found or not exists (select 1 from auth.sessions s where s.user_id = p_user_id and private.is_full_sign_in(p_user_id, s.id, s.aal::text)) then
+    return false;
+  end if;
+  update public.profiles p set closing_since = null, closing_tried_at = null, closing_kept_at = now(), closing_kept_told = false where p.id = p_user_id;
+  delete from private.closing_heirs h where h.user_id = p_user_id;
+  return true;
+end;
+$$;
+revoke all on function private.keep_account(uuid) from public, anon, authenticated;
+
+-- The server asks with every request of such an account; true once, when the person has to be told
+create function public.keep_account(p_user_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform private.keep_account(p_user_id);
+  update public.profiles p set closing_kept_told = true where p.id = p_user_id and not p.closing_kept_told;
+  return found;
+end;
+$$;
+revoke all on function public.keep_account(uuid) from public, anon, authenticated;
+grant execute on function public.keep_account(uuid) to service_role;
+
+-- Step 2, a transaction of its own, after the three days: suspended and signed
+-- out everywhere. An access token already handed out works in the database for
+-- up to an hour more, because only our server asks for the suspension. From
+-- here on nothing brings the account back.
+-- p_since: after a backup was put back, when the deletion had been asked for.
+-- That account was deleted before, so nobody is asked again.
+create function public.begin_closing_account(p_user_id uuid, p_since timestamptz default null)
+returns timestamptz
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_profile public.profiles;
+  v_again boolean;
+  v_since timestamptz;
+begin
+  -- The campaigns are held first: a role or a crown that changes at the same moment finds a campaign without its owner
+  perform 1 from public.campaigns c where c.owner_id = p_user_id order by c.id for update;
+  select p.* into v_profile from public.profiles p where p.id = p_user_id and p.deleted_at is null for update;
+  if v_profile.id is null then
+    raise exception 'No open account' using errcode = 'P0002', detail = 'no_account';
+  end if;
+  if v_profile.closing_begun_at is not null then
+    return v_profile.closing_since;
+  end if;
+  if p_since is null and (v_profile.closing_since is null or v_profile.closing_since > now() - interval '3 days') then
+    raise exception 'Not due yet' using errcode = '55000', detail = 'not_due';
+  end if;
+  -- Somebody may be signing in right now. Whoever holds this row makes the other wait, so a sign-in
+  -- is either seen here, and everything is undone, or it finds a suspended account. Never half of both.
+  perform 1 from auth.users u where u.id = p_user_id for update;
+  with gone as (delete from auth.sessions s where s.user_id = p_user_id returning s.id, s.aal::text as level)
+  select coalesce(bool_or(private.is_full_sign_in(p_user_id, g.id, g.level)), false) into v_again from gone g;
+  if p_since is null and v_again then
+    raise exception 'The person signed in again' using errcode = '55000', detail = 'signed_in';
+  end if;
+  v_since := least(v_profile.closing_since, p_since, now());
+  update public.profiles p set is_banned = true, closing_since = v_since, closing_begun_at = now() where p.id = p_user_id;
+  update public.campaigns c set ownerless_since = now() where c.owner_id = p_user_id and c.ownerless_since is null;
   -- From here on a campaign is only taken over with the rules of take_over_campaign
   update public.campaign_crown_requests r set ended_at = now(), outcome = 'dropped'
     from public.campaigns c
@@ -662,39 +805,11 @@ begin
    where c.id = i.campaign_id and c.owner_id = p_user_id and i.revoked_at is null;
   -- As BAN_FOREVER in the app; the sign-in service can't read 'infinity'
   update auth.users u set banned_until = now() + interval '100 years' where u.id = p_user_id;
-  delete from auth.sessions s where s.user_id = p_user_id;
   return v_since;
 end;
 $$;
-revoke all on function public.begin_closing_account(uuid, timestamptz, jsonb) from public, anon, authenticated;
-grant execute on function public.begin_closing_account(uuid, timestamptz, jsonb) to service_role;
-
--- Taken back before step 2. A suspension by the platform stays.
-create function public.reopen_account(p_user_id uuid)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_banned boolean;
-begin
-  -- Campaigns first, then the profile, as everywhere here
-  perform 1 from public.campaigns c where c.owner_id = p_user_id order by c.id for update;
-  update public.profiles p set is_banned = p.banned_before_closing, closing_since = null, banned_before_closing = false
-   where p.id = p_user_id and p.closing_since is not null and p.deleted_at is null
-  returning p.is_banned into v_banned;
-  if v_banned is null then
-    raise exception 'Nothing to take back' using errcode = 'P0002', detail = 'no_account';
-  end if;
-  update public.campaigns c set ownerless_since = null where c.owner_id = p_user_id;
-  if not v_banned then
-    update auth.users u set banned_until = null where u.id = p_user_id;
-  end if;
-end;
-$$;
-revoke all on function public.reopen_account(uuid) from public, anon, authenticated;
-grant execute on function public.reopen_account(uuid) to service_role;
+revoke all on function public.begin_closing_account(uuid, timestamptz) from public, anon, authenticated;
+grant execute on function public.begin_closing_account(uuid, timestamptz) to service_role;
 
 -- As in 20261203070000_profiles_without_email_and_campaign_guards.sql, without deleted accounts
 create or replace function public.admin_list_users(p_query text default null, p_limit integer default 100)
@@ -818,6 +933,8 @@ begin
     select r.* into v_request from public.campaign_crown_requests r where r.id = v_due.id and r.ended_at is null for update;
     continue when v_owner is null or v_request.id is null;
     if not private.may_own(v_request.requester_id) then
+      -- Who asked may still keep their account: the request waits as long
+      continue when exists (select 1 from public.profiles p where p.id = v_request.requester_id and not p.is_banned and p.closing_since is not null and p.closing_begun_at is null);
       update public.campaign_crown_requests r set ended_at = now(), outcome = 'dropped' where r.id = v_request.id;
       perform private.write_crown_log(v_due.campaign_id, 'crown.request_ended', null, v_request.requester_id);
       continue;
@@ -880,7 +997,7 @@ end;
 $$;
 revoke all on function private.drop_rows_of_account(uuid) from public, anon, authenticated;
 
--- Step 2, called by the job below: what belongs to the person goes
+-- Step 3, called by the job below: what belongs to the person goes
 create function private.close_account(p_user_id uuid)
 returns void
 language plpgsql
@@ -889,6 +1006,8 @@ set search_path = ''
 as $$
 declare
   v_campaign record;
+  v_heir private.closing_heirs;
+  v_to uuid;
   v_characters uuid[];
   v_entries uuid[];
   v_open uuid[];
@@ -908,7 +1027,7 @@ begin
     raise exception 'No open account' using errcode = 'P0002', detail = 'no_account';
   end if;
   -- Longer than an access token is valid (jwt_expiry, one hour) and a request runs
-  if not exists (select 1 from public.profiles p where p.id = p_user_id and p.is_banned and p.closing_since < now() - interval '70 minutes')
+  if not exists (select 1 from public.profiles p where p.id = p_user_id and p.is_banned and p.closing_begun_at < now() - interval '70 minutes')
      or exists (select 1 from auth.sessions s where s.user_id = p_user_id) then
     raise exception 'The account is not suspended long enough' using errcode = '55000', detail = 'account_not_suspended';
   end if;
@@ -924,16 +1043,26 @@ begin
     perform private.keep_last_roles(v_fight);
   end loop;
 
-  -- 2. Own campaigns: the Co-Owner inherits. One nobody else plays in or could
-  --    ever open goes at once; the others wait for somebody to take them over.
+  -- 2. Own campaigns: whoever was chosen inherits, if they can still carry it. One nobody else plays in
+  --    or could ever open goes at once; the others wait for somebody to take them over.
   perform set_config('realm.crown_inherited', 'on', true);
   perform set_config('realm.campaign_ends', 'on', true);
   for v_campaign in
-    select c.id, c.deputy_owner_id, c.campaign_key_version from public.campaigns c where c.owner_id = p_user_id order by c.id for update
+    select c.id, c.deputy_owner_id, c.campaign_key_version, c.dm_key_version from public.campaigns c where c.owner_id = p_user_id order by c.id for update
   loop
-    if v_campaign.deputy_owner_id is not null and private.may_own(v_campaign.deputy_owner_id) then
-      perform private.move_crown(v_campaign.id, v_campaign.deputy_owner_id, null, 'dropped');
-      perform private.write_crown_log(v_campaign.id, 'crown.inherited', null, v_campaign.deputy_owner_id);
+    select h.* into v_heir from private.closing_heirs h where h.user_id = p_user_id and h.campaign_id = v_campaign.id;
+    v_to := case when v_heir.user_id is null then v_campaign.deputy_owner_id else v_heir.heir_id end;
+    if v_to is not null and private.may_own(v_to)
+       and exists (select 1 from public.campaign_members m where m.campaign_id = v_campaign.id and m.user_id = v_to and m.role in ('dm', 'player')) then
+      update public.campaign_members m set role = 'dm' where m.campaign_id = v_campaign.id and m.user_id = v_to and m.role <> 'dm';
+      -- Useless once the key or the member's own changed: then the other DMs hand on the new one
+      insert into public.campaign_keys (campaign_id, user_id, key_kind, key_version, wrapped_key, distributed_by)
+      select v_campaign.id, v_to, 'dm', v_heir.dm_key_version, v_heir.wrapped_key, null
+        from public.profiles p
+       where p.id = v_to and v_heir.dm_key_version = v_campaign.dm_key_version and v_heir.recipient_key = p.public_key_x25519
+         and not exists (select 1 from public.campaign_keys k where k.campaign_id = v_campaign.id and k.user_id = v_to and k.key_kind = 'dm' and k.key_version = v_heir.dm_key_version and k.broken_at is null);
+      perform private.move_crown(v_campaign.id, v_to, null, 'dropped');
+      perform private.write_crown_log(v_campaign.id, 'crown.inherited', null, v_to);
     elsif not exists (select 1 from public.campaign_members m where m.campaign_id = v_campaign.id and m.user_id <> p_user_id)
        or (v_campaign.campaign_key_version > 0 and not exists (
              select 1 from public.campaign_keys k join public.campaign_members m on m.campaign_id = k.campaign_id and m.user_id = k.user_id
@@ -947,6 +1076,7 @@ begin
   end loop;
   perform set_config('realm.campaign_ends', '', true);
   perform set_config('realm.crown_inherited', '', true);
+  delete from private.closing_heirs h where h.user_id = p_user_id;
 
   -- 3. Their characters. NPCs belong to their campaign and stay.
   update public.campaign_npcs n set controller_id = null, controller_can_play = false where n.controller_id = p_user_id;
@@ -1782,13 +1912,13 @@ grant execute on function public.former_rows_to_confirm(uuid, integer, boolean, 
 
 -- How much is unchecked, for the alarm and the admin page
 create function public.closing_overview()
-returns table (user_id uuid, closing_since timestamptz, deleted_at timestamptz, unchecked bigint, unconfirmed bigint)
+returns table (user_id uuid, closing_since timestamptz, begun_at timestamptz, deleted_at timestamptz, unchecked bigint, unconfirmed bigint)
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select p.id, p.closing_since, p.deleted_at,
+  select p.id, p.closing_since, p.closing_begun_at, p.deleted_at,
          (select count(*) from private.former_rows r where r.author_id = p.id and r.state is null),
          (select count(*) from private.former_rows r where (r.author_id = p.id and r.state = 'unconfirmed') or (r.confirmed_by = p.id and r.state in ('confirmed', 'vouched')))
     from public.profiles p where p.closing_since is not null order by p.closing_since
@@ -2200,12 +2330,31 @@ set search_path = ''
 as $$
 declare
   v_id uuid;
+  v_begun timestamptz;
   v_done integer := 0;
 begin
-  for v_id in select p.id from public.profiles p where p.closing_since < now() - interval '70 minutes' and p.deleted_at is null order by p.closing_tried_at nulls first, p.closing_since limit 20 loop
+  -- Who signed in again and then closed the page keeps the account too
+  for v_id in select p.id from public.profiles p where p.closing_since is not null and p.closing_begun_at is null and p.deleted_at is null loop
+    perform private.keep_account(v_id);
+  end loop;
+  for v_id, v_begun in
+    select p.id, p.closing_begun_at from public.profiles p
+     where p.deleted_at is null and (p.closing_begun_at < now() - interval '70 minutes' or (p.closing_begun_at is null and p.closing_since < now() - interval '3 days'))
+     order by p.closing_tried_at nulls first, p.closing_since limit 20
+  loop
     begin
-      perform private.close_account(v_id);
-      v_done := v_done + 1;
+      if v_begun is null then
+        perform public.begin_closing_account(v_id);
+      else
+        -- One the sign-in service was just making when the account was suspended: its token runs out first
+        delete from auth.sessions s where s.user_id = v_id;
+        if found then
+          update public.profiles p set closing_begun_at = now() where p.id = v_id;
+        else
+          perform private.close_account(v_id);
+          v_done := v_done + 1;
+        end if;
+      end if;
     exception when others then
       raise warning 'closing an account failed: %', sqlstate;
     end;

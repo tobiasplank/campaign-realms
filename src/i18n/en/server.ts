@@ -818,6 +818,7 @@ export const texts = {
     linkHint: "If the button does not work, open this link:",
     securityFooter: "You get this email because it is about the security of your Campaign Realms account.",
     resetButton: "Reset the login password",
+    signInButton: "Sign in",
     contactButton: "Contact us",
     unknownDevice: "an unknown browser",
     newDevice: {
@@ -871,9 +872,14 @@ export const texts = {
       more: "If you neither changed nor unlocked your vault at that time, reset your login password right away. We can't restore the vault password; your 12-word recovery seed still opens the vault.",
     },
     accountClosing: {
-      heading: "Your account is being deleted",
-      text: "On {time} you confirmed the deletion of your account. You are signed out everywhere, and after about an hour the account is gone for good.",
-      more: "If this was not you, or if you changed your mind, contact us right away; you find the address in the imprint. After about an hour not even we can bring it back.",
+      heading: "Your account will be deleted in three days",
+      text: "On {time} you confirmed the deletion of your account. You are signed out everywhere, and the account will be deleted on {until}.",
+      more: "Changed your mind? Then sign in again before that. This cancels the deletion, and everything stays as it is. After that not even we can bring it back. If this was not you, sign in and change your password.",
+    },
+    accountKept: {
+      heading: "Your account stays",
+      text: "You signed in again, so the deletion of your account is cancelled. Nothing was deleted.",
+      more: "If you do want to delete your account, confirm it anew in the settings. If you did not sign in yourself, reset your login password right away.",
     },
     recoverySeed: {
       heading: "Your recovery seed has been renewed",

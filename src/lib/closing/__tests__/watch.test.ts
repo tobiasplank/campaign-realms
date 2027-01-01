@@ -11,7 +11,7 @@ import { mailLook } from '../../mail/colors';
 const NOW = Date.parse('2027-02-01T12:00:00.000Z');
 const ago = (days: number) => new Date(NOW - days * 86_400_000).toISOString();
 const [A, B] = ['01900000-0000-7000-8000-00000000000a', '01900000-0000-7000-8000-00000000000b'];
-const account = (days: number, change: Partial<ClosingAccount> = {}): ClosingAccount => ({ id: A, since: ago(days), deletedAt: ago(days - 0.05), unchecked: 0, unconfirmed: 0, ...change });
+const account = (days: number, change: Partial<ClosingAccount> = {}): ClosingAccount => ({ id: A, since: ago(days), begunAt: ago(days - 3), deletedAt: ago(days - 0.05), unchecked: 0, unconfirmed: 0, ...change });
 
 describe('the alarm', () => {
   it('is silent while everything runs, also with rows no DM confirmed', () => {
@@ -19,7 +19,12 @@ describe('the alarm', () => {
   });
 
   it('names each kind of trouble once', () => {
-    expect(closingAlarms([account(1, { deletedAt: null }), account(2, { deletedAt: null })], ago(0), NOW)).toEqual(['notClosed']);
+    // Three days to change one's mind, then a good hour
+    expect(closingAlarms([account(3.2, { begunAt: null, deletedAt: null }), account(3.2, { deletedAt: null })], ago(0), NOW)).toEqual([]);
+    expect(closingAlarms([account(3.3, { begunAt: null, deletedAt: null })], ago(0), NOW)).toEqual(['notClosed']);
+    expect(closingAlarms([account(3.3, { deletedAt: null }), account(5, { deletedAt: null })], ago(0), NOW)).toEqual(['notClosed']);
+    // Closed again after a backup was put back
+    expect(closingAlarms([account(9, { begunAt: ago(0.1), deletedAt: null })], ago(0), NOW)).toEqual([]);
     expect(closingAlarms([account(8, { unchecked: 1 })], ago(0), NOW)).toEqual(['unchecked']);
     expect(closingAlarms([account(4, { unchecked: 1 })], ago(3), NOW)).toEqual(['checkStopped']);
     expect(closingAlarms([account(4, { unchecked: 1 })], null, NOW)).toEqual(['checkStopped']);
@@ -90,7 +95,7 @@ describe('the list of deleted accounts', () => {
     const path = join(folder, 'back');
     await writeFile(path, `${B} ${ago(5)}\n${B} so\n`);
     const rpc = vi.fn(async () => ({ error: null }));
-    const service = { from: () => ({ select: () => ({ in: () => ({ is: async () => ({ data: [{ id: B }], error: null }) }) }) }), rpc } as unknown as ServiceClient;
+    const service = { from: () => ({ select: () => ({ in: () => ({ is: () => ({ is: async () => ({ data: [{ id: B }], error: null }) }) }) }) }), rpc } as unknown as ServiceClient;
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     await keepDeletionList(service, [account(2), account(0, { deletedAt: null, id: B })], path, NOW);

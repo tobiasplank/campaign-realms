@@ -1,13 +1,12 @@
 /**
  * The warning before one's own account is deleted (plan
- * documentation/20261225_plan_account_deletion.md, section 8): what is
- * deleted, what happens to each own campaign and who carries it on. Nothing
- * changes before the last button. Then the password is checked, the chosen
- * members become Co-Owner and this browser hands them the key to the secret
- * notes. Where that isn't done yet, a second press deletes all the same: the
- * right to erasure comes first. Who closes the dialog then keeps the account,
- * and the Co-Owners and DMs go back to what they were. The code beside the
- * password is asked for as on the page of a new password.
+ * documentation/20261225_plan_account_deletion.md, section 8): the three days
+ * to change one's mind, what is deleted, what happens to each own campaign
+ * and who carries it on. Nothing in a campaign changes here: the server notes
+ * who was chosen, and this browser sends the key to the secret notes along
+ * for who lacks it. Where that can't be done, a second press asks for the
+ * deletion all the same: the right to erasure comes first. The code beside
+ * the password is asked for as on the page of a new password.
  */
 import '../../styles/settings.css';
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
@@ -23,11 +22,10 @@ import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/closing';
 import '../../i18n/parts/crowns';
 import '../../i18n/parts/identity';
-import { changeMemberRole, setDeputy } from '../../lib/campaign/crowns';
-import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { endMenuUse } from '../../lib/campaign/menuUseStore';
-import { CodeAskedError, deleteAccount, fetchOwnCampaigns, wasRefused, type OwnCampaign } from '../../lib/closing/client';
-import { candidatesOf, heirsShown, missingKeys, outcomeOf, settleHeirs, takeBack, type HeirActions, type HeirUndo, type Heirs } from '../../lib/closing/heirs';
+import { askForDeletion, CodeAskedError, fetchOwnCampaigns, mayDelete, wasRefused, type HeirKey, type OwnCampaign, type OwnCampaigns } from '../../lib/closing/client';
+import { candidatesOf, heirKeyId, heirsShown, missingKeys, outcomeOf, type HeirKeys, type Heirs } from '../../lib/closing/heirs';
+import { keyForHeir } from '../../lib/closing/heirKeys';
 import { loadIdentityState } from '../../lib/crypto/identity';
 import { clearIdentitySession } from '../../lib/crypto/identitySession';
 import { refuseCode } from '../../lib/ui/codeField';
@@ -39,36 +37,22 @@ import { queueToast, showToast } from '../../lib/ui/toast';
 import { openUnlockStep } from '../../lib/ui/unlockStep';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 
-/** How often this page tries to hand over a missing key */
-const HANDOVER_MS = 10_000;
+/** How often this page looks whether it can send a missing key along */
+const KEYS_MS = 10_000;
 const NOBODY = '';
 
-interface Loaded {
-  campaigns: OwnCampaign[];
-  needsPassword: boolean;
-}
-
-/** Lets this browser hand the keys of these campaigns to their DMs; false while the vault is locked */
-async function handOver(userId: string, campaignIds: readonly string[]): Promise<boolean> {
-  const state = await loadIdentityState(userId);
-  if (state.state !== 'unlocked') return false;
-  for (const id of campaignIds) await ensureCampaignKeys(id, state.identity).catch((err: unknown) => console.error('[closing] Handing the keys over failed:', err));
-  return true;
-}
-
-/** Leaves like the entry "Log out": the session of a closed account can do nothing else */
+/** Leaves like the entry "Log out": asking ended the session */
 async function leave(message: string): Promise<void> {
   endMenuUse();
   await clearIdentitySession().catch(() => undefined);
-  queueToast(message);
+  // Names the day and what to do until then
+  queueToast(message, 'success', 20_000);
   const form = document.createElement('form');
   form.method = 'POST';
   form.action = '/api/auth/logout';
   document.body.append(form);
   form.submit();
 }
-
-const ACTIONS: HeirActions = { changeRole: changeMemberRole, setDeputy };
 
 interface AccountClosingDialogProps {
   lang: Locale;
@@ -83,7 +67,7 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
   const dictionary = getTranslations(lang);
   const t = dictionary.closing.dialog;
   const errors = dictionary.closing.errors;
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [loaded, setLoaded] = useState<OwnCampaigns | null>(null);
   const [heirs, setHeirs] = useState<Heirs>({});
   const [password, setPassword] = useState('');
   /** The code that is asked for; null when none is, or it was right already */
@@ -91,7 +75,10 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
   const [proved, setProved] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [locked, setLocked] = useState(false);
+  /** Keys wrapped here; a new map with every change */
+  const [keys, setKeys] = useState<HeirKeys>(new Map<string, HeirKey>());
+  /** Why a key can't go along; null until this browser tried */
+  const [blocked, setBlocked] = useState<'locked' | 'missing' | null>(null);
   /** Campaigns the member was told about before pressing again */
   const [told, setTold] = useState<readonly string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -99,8 +86,7 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
   const [sent, setSent] = useState<string | null>(null);
   const active = useRef(true);
   const fields = useRef<HTMLDivElement>(null);
-  const undos = useRef<HeirUndo[]>([]);
-  /** The deletion was sent, and the server has not said no: it may have begun */
+  /** The wish was sent, and the server has not said no: it may be noted */
   const unclear = useRef(false);
   const loading = useDelayedFlag(loaded === null && error === null);
 
@@ -129,47 +115,46 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
     input?.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
   }, [sent]);
 
-  // While a Co-Owner lacks the key, this page goes on handing it over
-  const missing = loaded ? missingKeys(loaded.campaigns, heirs) : [];
-  const waitsFor = missing.join(' ');
+  // Who was chosen and can't open the secret notes gets the key from here
+  const missing = loaded ? missingKeys(loaded.campaigns, heirs, keys) : [];
+  const waitsFor = missing.map(({ campaign, heir }) => heirKeyId(campaign.id, heir.id)).join(' ');
+  const missingRef = useRef(missing);
   useEffect(() => {
-    if (!waitsFor || busy) return;
+    missingRef.current = missing;
+  });
+  useEffect(() => {
+    if (!waitsFor) return;
     let current = true;
     let running = false;
     const attempt = async () => {
       if (running) return;
       running = true;
       try {
-        const open = await handOver(userId, waitsFor.split(' '));
-        if (current) setLocked(!open);
-        if (open) await load();
-      } catch (err) {
-        console.error('[closing] Handing the keys over failed:', err);
+        const state = await loadIdentityState(userId);
+        const found = new Map<string, HeirKey>();
+        if (state.state === 'unlocked') {
+          for (const { campaign, heir } of missingRef.current) {
+            const key = await keyForHeir(campaign, heir, state.identity).catch((err: unknown) => {
+              console.error('[closing] Wrapping the key for an heir failed:', err);
+              return null;
+            });
+            if (key) found.set(heirKeyId(campaign.id, heir.id), key);
+          }
+        }
+        if (!current) return;
+        setBlocked(state.state === 'unlocked' ? 'missing' : 'locked');
+        if (found.size > 0) setKeys((now) => new Map([...now, ...found]));
       } finally {
         running = false;
       }
     };
     void attempt();
-    const timer = window.setInterval(() => void attempt(), HANDOVER_MS);
+    const timer = window.setInterval(() => void attempt(), KEYS_MS);
     return () => {
       current = false;
       window.clearInterval(timer);
     };
-  }, [waitsFor, busy, userId, load]);
-
-  /** The campaigns with their new Co-Owners, null when one could not be changed */
-  const settle = async (campaigns: OwnCampaign[]): Promise<OwnCampaign[] | null> => {
-    let changed: boolean;
-    try {
-      changed = await settleHeirs(campaigns, heirs, undos.current, ACTIONS);
-    } catch (err) {
-      console.error('[closing] Changing a Co-Owner failed:', err);
-      // Some may be changed already, so the list shows how things stand now
-      await load().catch(() => undefined);
-      return null;
-    }
-    return changed ? (await load()).campaigns : campaigns;
-  };
+  }, [waitsFor, userId]);
 
   /** Says what went wrong, and asks for the code the server wants */
   const refuse = (err: unknown, sentCode: boolean) => {
@@ -188,96 +173,64 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
     if (!loaded) return;
     const code = asked && !proved && fields.current ? fieldText(fields.current, 'code') : '';
     if (asked && !proved && !code) return setError(asked === 'mail' ? errors.codeSent : errors.codeRequired);
-    // What stood on the page at the press, not what a later load says
-    const shown = heirsShown(loaded.campaigns, heirs);
+    // What stood on the page at the press
+    const { campaigns, keptAt } = loaded;
+    const shown = heirsShown(campaigns, heirs, keys);
+    const open = missing.map(({ campaign }) => campaign.id);
     setBusy(true);
     setError(null);
     setSent(null);
     if (!proved) {
       try {
-        await deleteAccount(password, code);
+        await mayDelete(password, code);
         setProved(true);
       } catch (err) {
         return refuse(err, code !== '');
       }
     }
+    if (open.some((id) => !told.includes(id))) {
+      setTold(open);
+      setBusy(false);
+      return;
+    }
     try {
-      let campaigns = await settle(loaded.campaigns);
-      if (!campaigns) {
-        setError(t.deputyFailed);
-        setBusy(false);
-        return;
-      }
-      let open = missingKeys(campaigns, heirs);
-      if (open.length > 0) {
-        setLocked(!(await handOver(userId, open)));
-        campaigns = (await load()).campaigns;
-        open = missingKeys(campaigns, heirs);
-      }
-      if (open.some((id) => !told.includes(id))) {
-        setTold(open);
-        setBusy(false);
-        return;
-      }
       const before = unclear.current;
       unclear.current = true;
+      let deletesAt: string;
       try {
-        await deleteAccount(password, '', shown);
+        deletesAt = await askForDeletion(password, shown, keptAt);
       } catch (err) {
         unclear.current = !wasRefused(err, before);
-        // The campaigns are not as shown: read them anew, and agree to that
+        // Not as shown any more, or kept meanwhile: read all anew, and agree to that
         if (!unclear.current && err instanceof ServerMessageError && err.status === 409) {
           setAgreed(false);
           setTold([]);
+          setKeys(new Map<string, HeirKey>());
           await load().catch(() => undefined);
         }
         throw err;
       }
       unclear.current = false;
-      undos.current = [];
-      await leave(dictionary.closing.done);
+      await leave(formatMessage(dictionary.closing.done, { date: new Date(deletesAt).toLocaleString(lang, { dateStyle: 'long', timeStyle: 'short' }) }));
     } catch (err) {
-      console.error('[closing] Deleting the account failed:', err);
+      console.error('[closing] Asking for the deletion failed:', err);
       if (!unclear.current) return refuse(err, false);
       setError(errors.unclear);
       setBusy(false);
     }
   };
 
-  const close = (unloading = false) => {
-    // A page that closes on a deletion that may have begun says nothing against it
-    if (busy || (unloading && unclear.current)) return;
-    const open = undos.current;
-    undos.current = [];
-    const mayBeDeleted = unclear.current;
+  const close = () => {
+    if (busy) return;
+    if (unclear.current) showToast(errors.unclear, 'danger');
     unclear.current = false;
-    // The server takes a role back only while nothing was deleted, and deletes only with the heirs it was told
-    if (open.length > 0) {
-      takeBack(open, ACTIONS, unloading).then(
-        () => unloading || mayBeDeleted || showToast(t.takenBack),
-        (err: unknown) => {
-          console.error('[closing] Taking a Co-Owner back failed:', err);
-          if (!unloading && !mayBeDeleted) showToast(t.notTakenBack, 'danger');
-        },
-      );
-    }
-    if (mayBeDeleted) showToast(errors.unclear, 'danger');
     onClose();
   };
-  // Closing the page is a no as well. A page that comes back from the browser's memory starts again without the dialog.
-  const closeNow = useRef(close);
-  useEffect(() => {
-    closeNow.current = close;
-  });
-  useEffect(() => {
-    const unload = () => closeNow.current(true);
-    window.addEventListener('pagehide', unload);
-    return () => window.removeEventListener('pagehide', unload);
-  }, []);
 
   const campaignCard = (campaign: OwnCampaign) => {
     const outcome = outcomeOf(campaign, heirs);
     const candidates = candidatesOf(campaign);
+    const lacksKey = missing.some((entry) => entry.campaign.id === campaign.id);
     const nameOf = (name: string) => name || dictionary.crowns.unnamed;
     return (
       <li key={campaign.id} className="realm-surface space-y-3 p-4">
@@ -301,12 +254,12 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
             />
             {outcome.kind === 'nobody' ? (
               <Alert tone="warning">{t.nobodyText}</Alert>
-            ) : outcome.missing ? (
-              <Alert tone="warning">{formatMessage(locked ? t.keyLocked : t.keyMissing, { name: nameOf(outcome.heir.name) })}</Alert>
+            ) : lacksKey && blocked ? (
+              <Alert tone="warning">{formatMessage(blocked === 'locked' ? t.keyLocked : t.keyMissing, { name: nameOf(outcome.heir.name) })}</Alert>
             ) : (
               <p className="text-xs text-fg-secondary">{formatMessage(outcome.becomesDm ? t.playerText : t.dmText, { name: nameOf(outcome.heir.name) })}</p>
             )}
-            {outcome.kind === 'heir' && outcome.missing && locked && (
+            {lacksKey && blocked === 'locked' && (
               <Button size="sm" variant="secondary" icon="lock-open" onClick={openUnlockStep} data-unlock-step>
                 {dictionary.identity.unlockButton}
               </Button>
@@ -323,11 +276,11 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
       open
       size="lg"
       title={t.title}
-      onClose={() => close()}
+      onClose={close}
       closeLabel={t.cancel}
       footer={
         <>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => close()}>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={close}>
             {t.cancel}
           </Button>
           <Button size="sm" variant="danger" icon="trash" busy={busy} disabled={!ready} onClick={() => void confirm()}>
@@ -338,7 +291,9 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
     >
       <div ref={fields} className="realm-closing">
         <div className="realm-closing__what space-y-3">
-          <p className="font-semibold text-fg">{t.warning}</p>
+          <Alert icon="hourglass" title={t.graceTitle}>
+            {t.grace}
+          </Alert>
           <p>{t.what}</p>
         </div>
         {loading && (
@@ -363,7 +318,7 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
             </>
           )}
           {/* Says that the account is still there, which nobody knows after a broken connection */}
-          {error !== errors.unclear && missing.some((id) => told.includes(id)) && <Alert tone="warning">{t.waiting}</Alert>}
+          {error !== errors.unclear && missing.some(({ campaign }) => told.includes(campaign.id)) && <Alert tone="warning">{t.waiting}</Alert>}
           {sent && <Alert icon="mail">{sent}</Alert>}
           {error && <Alert tone="danger">{error}</Alert>}
         </div>

@@ -15,6 +15,8 @@ export interface ProfileFlags {
   isAdmin: boolean;
   isBanned: boolean;
   mfaEnabled: boolean;
+  /** The deletion was asked for and hasn't begun, or the person wasn't told yet that the account stays (src/lib/closing/kept.ts) */
+  mayBeKept: boolean;
 }
 
 /** Columns only the server may change */
@@ -36,7 +38,7 @@ export async function readProfileFlags(service: ServiceClient | null, userId: st
   if (!service) return null;
   const { data, error } = await service
     .from('profiles')
-    .select('is_admin, is_banned, mfa_enabled')
+    .select('is_admin, is_banned, mfa_enabled, closing_since, closing_begun_at, closing_kept_told')
     .eq('id', userId)
     .maybeSingle();
   if (error) {
@@ -48,6 +50,7 @@ export async function readProfileFlags(service: ServiceClient | null, userId: st
     isAdmin: data.is_admin === true,
     isBanned: data.is_banned === true,
     mfaEnabled: data.mfa_enabled === true,
+    mayBeKept: (data.closing_since !== null && data.closing_begun_at === null) || data.closing_kept_told === false,
   };
 }
 

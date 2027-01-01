@@ -22,6 +22,7 @@ import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, resolveLocale, translator } from 
 import type { LocaleSetting } from './i18n/negotiate';
 import { json, safeRedirectPath } from './lib/http';
 import { isStaticPath } from './lib/staticPaths';
+import { keepAccount } from './lib/closing/kept';
 import { watchClosing } from './lib/closing/watch';
 import { keepRemoving } from './lib/storage/removals';
 import { isProtected } from './lib/auth/protectedPages';
@@ -123,6 +124,7 @@ const guard = defineMiddleware(async (context, next) => {
       let mfaEnabled = authUser.user_metadata?.mfa_enabled || false;
       let isAdmin = Boolean(authUser.app_metadata?.is_admin);
       let isBanned = false;
+      let mayBeKept = false;
       // Unknown until the profile is read; unknown never forces the onboarding
       let hasIdentity: boolean | undefined;
 
@@ -148,6 +150,7 @@ const guard = defineMiddleware(async (context, next) => {
           mfaEnabled = flags.mfaEnabled;
           isAdmin = flags.isAdmin;
           isBanned = flags.isBanned;
+          mayBeKept = flags.mayBeKept;
         }
       } catch {
         // Fallback to app_metadata if table is not accessible
@@ -171,6 +174,8 @@ const guard = defineMiddleware(async (context, next) => {
         }
         void noteUse(authUser.id, use, renewDevice(context));
       }
+      // Signed in again within the three days: nothing is deleted
+      if (mayBeKept && !isBanned && assurance && isConfirmed(assurance)) await keepAccount(context, authUser);
       if (assurance?.use && assurance.described === false) void describeSession(assurance.use.sessionId, context.request.headers);
       user = {
         id: authUser.id,

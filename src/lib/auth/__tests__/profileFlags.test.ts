@@ -40,15 +40,24 @@ describe('readProfileFlags', () => {
   });
 
   it('reads the flags of the given user', async () => {
-    const { client, calls } = fakeClient({ data: { is_admin: true, is_banned: false, mfa_enabled: true }, error: null });
-    expect(await readProfileFlags(client, 'u1')).toEqual({ isAdmin: true, isBanned: false, mfaEnabled: true });
+    const { client, calls } = fakeClient({ data: { is_admin: true, is_banned: false, mfa_enabled: true, closing_since: null, closing_begun_at: null, closing_kept_told: true }, error: null });
+    expect(await readProfileFlags(client, 'u1')).toEqual({ isAdmin: true, isBanned: false, mfaEnabled: true, mayBeKept: false });
     expect(calls.table).toBe('profiles');
     expect(calls.eq).toEqual(['id', 'u1']);
   });
 
+  it.each([
+    ['its deletion was asked for', { closing_since: 'now', closing_begun_at: null, closing_kept_told: true }, true],
+    ['it stays and nobody said so yet', { closing_since: null, closing_begun_at: null, closing_kept_told: false }, true],
+    ['the deletion has begun', { closing_since: 'then', closing_begun_at: 'now', closing_kept_told: true }, false],
+  ])('knows when %s', async (_what, closing, mayBeKept) => {
+    const { client } = fakeClient({ data: { is_admin: false, is_banned: false, mfa_enabled: false, ...closing }, error: null });
+    expect(await readProfileFlags(client, 'u1')).toMatchObject({ mayBeKept });
+  });
+
   it('treats null and non-boolean values as false', async () => {
-    const { client } = fakeClient({ data: { is_admin: null, is_banned: 'true', mfa_enabled: 1 }, error: null });
-    expect(await readProfileFlags(client, 'u1')).toEqual({ isAdmin: false, isBanned: false, mfaEnabled: false });
+    const { client } = fakeClient({ data: { is_admin: null, is_banned: 'true', mfa_enabled: 1, closing_since: null, closing_begun_at: null }, error: null });
+    expect(await readProfileFlags(client, 'u1')).toEqual({ isAdmin: false, isBanned: false, mfaEnabled: false, mayBeKept: false });
   });
 
   it('returns null without a profile', async () => {

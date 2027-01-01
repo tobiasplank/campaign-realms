@@ -5,7 +5,7 @@
  * knows every kind.
  */
 export const CLOSING_ALARMS = [
-  /** The hour and a bit is long over, and the account is still there */
+  /** The three days and a bit are long over, and the account is still there */
   'notClosed',
   /** Day 7 and signatures nobody checked */
   'unchecked',

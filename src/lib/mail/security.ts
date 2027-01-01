@@ -30,14 +30,16 @@ const SECURITY_MAILS = {
   passwordChanged: 'reset',
   vaultPassword: 'reset',
   recoverySeed: 'reset',
-  /** The deletion of the account began; for about an hour it can be taken back */
-  accountClosing: 'contact',
+  /** The deletion of the account was asked for; signing in until `until` keeps it */
+  accountClosing: 'signIn',
+  /** Somebody signed in in time */
+  accountKept: 'reset',
 } as const;
 
 export type SecurityMailKind = keyof typeof SECURITY_MAILS;
 export const SECURITY_MAIL_KINDS = Object.keys(SECURITY_MAILS) as SecurityMailKind[];
 
-const BUTTON_PATHS = { reset: '/login/forgot', contact: '/imprint' } as const;
+const BUTTON_PATHS = { reset: '/login/forgot', contact: '/imprint', signIn: '/login' } as const;
 
 export interface SecurityMailData {
   to: string;
@@ -50,6 +52,8 @@ export interface SecurityMailData {
   /** `emailChanged` */
   oldEmail?: string;
   newEmail?: string;
+  /** `accountClosing`: when it is deleted */
+  until?: Date;
 }
 
 /** Day and time with the time zone's name, since the server doesn't know the reader's */
@@ -63,6 +67,7 @@ export function securityMail(kind: SecurityMailKind, data: SecurityMailData): Ma
     device: data.device ?? translate(data.locale, 'mails.unknownDevice'),
     oldEmail: data.oldEmail ?? '',
     newEmail: data.newEmail ?? '',
+    until: data.until ? formatMoment(data.until, data.locale) : '',
   };
   const text = (key: string) => translate(data.locale, `mails.${kind}.${key}`, params);
   const target = SECURITY_MAILS[kind];
@@ -84,7 +89,7 @@ export function securityMail(kind: SecurityMailKind, data: SecurityMailData): Ma
 export async function sendSecurityMail(
   user: Pick<User, 'email' | 'user_metadata'>,
   kind: SecurityMailKind,
-  { to = user.email, ...data }: Pick<SecurityMailData, 'origin' | 'device' | 'oldEmail' | 'newEmail'> & { to?: string },
+  { to = user.email, ...data }: Pick<SecurityMailData, 'origin' | 'device' | 'oldEmail' | 'newEmail' | 'until'> & { to?: string },
 ): Promise<void> {
   if (to) await sendMail(securityMail(kind, { ...data, to, locale: mailLocale(user.user_metadata), look: mailLook(user.user_metadata), at: new Date() }));
 }
