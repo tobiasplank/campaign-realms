@@ -5,7 +5,6 @@ export const texts: typeof english = {
   spellbook: {
     prepared: "Vorbereitet",
     panelTitle: "Zauber vorbereiten",
-    panelHint: "Immer vorbereitete Zauber stammen aus Merkmalen, Talenten, Spezies und Gegenständen und ändern sich nur mit ihnen. Laut Regeln änderst du vorbereitete Zauber nach einer langen Rast.",
     panelDone: "Fertig",
     castWithWhat: "Womit wirken?",
     slotsLeft: "noch {left} von {max}",

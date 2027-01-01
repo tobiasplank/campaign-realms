@@ -285,7 +285,6 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
     else openPanel({ bring: { slot: slot.slot.id, value: ref } });
   };
   const learnedCount = groups.learned.reduce((sum, [, items]) => sum + items.length, 0);
-  const always = useMemo(() => entries.filter((entry) => entry.always).map((entry) => entry.ref), [entries]);
   const levelTitle = (level: number | 'favorites') => (level === 'favorites' ? t.favorites : level === 0 ? dictionary.characters.view.cantrips : formatMessage(dictionary.rules.spellLevel, { level }));
 
   /** Repairs with an opened spell (Mending): the way to cast it is chosen first, used up ways stay greyed out */
@@ -504,12 +503,11 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
           sections={prepareSlots.map(({ slot, title, picks, limit }) => {
             const start = panel.start.get(slot.id) ?? [];
             const own = onSheet.get(slot.id)?.picks ?? [];
-            return { slot, title, picks, start, limit: null, unsaid: limit !== null, always, onSheet: restOverride(own, picks) && restOverride(own, start) ? own : undefined };
+            return { slot, title, picks, start, limit: null, unsaid: limit !== null, onSheet: restOverride(own, picks) && restOverride(own, start) ? own : undefined };
           })}
           ask={panel.ask}
           bring={panel.bring}
           buttons={{ goOn: t.panelDone, done: t.panelDone }}
-          hint={t.panelHint}
           onDone={() => setPanel(null)}
           onHide={() => setPanel(null)}
           onPicks={setPicks}

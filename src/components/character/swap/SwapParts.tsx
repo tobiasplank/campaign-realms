@@ -84,8 +84,7 @@ export function LevelRows<T extends SwapOption>({ options, levels, gaps, row, di
     return [
       <li key={`level-${level}`} className="realm-swap-level">
         <h4>{spellLevelLabel(level, dictionary)}</h4>
-        {/* Only always prepared spells of a level the class may not choose from: numbers would ask for more */}
-        {(level <= highest || picked > 0) && <span>{[count > 0 && (count === 1 ? t.slots.one : formatMessage(t.slots.some, { count })), picked > 0 ? formatMessage(t.chosen.some, { count: picked }) : t.chosen.none].filter(Boolean).join(', ')}</span>}
+        <span>{[count > 0 && (count === 1 ? t.slots.one : formatMessage(t.slots.some, { count })), picked > 0 ? formatMessage(t.chosen.some, { count: picked }) : t.chosen.none].filter(Boolean).join(', ')}</span>
       </li>,
       ...spells.map((option) => row({ ...option, line: option.fact })),
     ];

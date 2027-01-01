@@ -17,7 +17,7 @@ import { showToast } from '../../../lib/ui/toast';
 import Button from '../../base/Button';
 import Dialog from '../../base/Dialog';
 import { ChoiceHead } from '../wizard/choice';
-import { filterOptions, inOrder, isSpellSlot, NO_FILTER, standsByLevel, SwapDetails, useSpellSlots, useSwapOptions, type SwapContext, type SwapOption } from './options';
+import { filterOptions, inOrder, isSpellSlot, NO_FILTER, standsByLevel, SwapDetails, useSpellFrame, useSwapOptions, type SwapContext, type SwapOption } from './options';
 import { BringNote, FreeRow, LevelRows, SlotNotes, SwapCount, SwapFilters, SwapFrame, SwapList, SwapRow, type SwapLevels, type SwapQuestion } from './SwapParts';
 import '../../../styles/swap.css';
 
@@ -34,8 +34,6 @@ export interface SwapSection {
   unsaid?: boolean;
   /** The choices of the sheet, where changes of earlier rests differ from them */
   onSheet?: readonly string[];
-  /** Always prepared spells: shown, never counted */
-  always?: readonly string[];
 }
 
 /** What a press asked for: something instead of `value`, null for a free place */
@@ -59,7 +57,6 @@ interface SwapDialogProps {
   bring?: SwapBring | null;
   /** Name of the main button before and after changes */
   buttons: { goOn: string; done: string };
-  hint?: string;
   onDone: () => void;
   /** Closes the window only */
   onHide: () => void;
@@ -70,11 +67,11 @@ interface SwapDialogProps {
   context: SwapContext;
 }
 
-export default function SwapDialog({ title, sections, ask = null, bring = null, buttons, hint, onDone, onHide, onPicks, resetDone, context }: SwapDialogProps) {
+export default function SwapDialog({ title, sections, ask = null, bring = null, buttons, onDone, onHide, onPicks, resetDone, context }: SwapDialogProps) {
   const { dictionary } = context;
   const t = dictionary.swaps;
   const optionsOf = useSwapOptions(context);
-  const spellSlots = useSpellSlots(context.resolved, context.content);
+  const { slots: spellSlots, always } = useSpellFrame(context.resolved, context.content);
   const levelsOf = ({ slot, picks }: SwapSection): SwapLevels | undefined => (standsByLevel(slot) ? { slots: spellSlots, highest: spellSlots.highest[slot.id], chosen: optionsOf(slot, picks).map(({ level }) => level) } : undefined);
   const [asked, setAsked] = useState<SwapAsk | null>(null);
   // Only once the window stands: on phones the choice is a drawer and would open behind it
@@ -92,12 +89,13 @@ export default function SwapDialog({ title, sections, ask = null, bring = null, 
     const section = sections.find((entry) => entry.slot.id === slot);
     // Changed meanwhile elsewhere: the question is over
     if (!section || (value === null ? section.picks.length >= section.slot.count : !section.picks.includes(value))) return null;
-    const { slot: of, picks, start, limit, always = [] } = section;
+    const { slot: of, picks, start, limit } = section;
+    // What is always prepared has no place to take
+    const offered = (of.options ?? []).filter((option) => !always.has(option));
     /** Had through something else: choosing it here would waste the place */
     const heldOf = (option: string): string | null => {
       const source = heldBeside(taken, of, option, sections);
-      if (source) return source === 'beside' ? t.have : context.labels.takenSource(source, context.resolved);
-      return always.includes(option) ? dictionary.characterWizard.choices.takenAlwaysPrepared : null;
+      return source && (source === 'beside' ? t.have : context.labels.takenSource(source, context.resolved));
     };
     const lockedOf = (values: readonly string[], reasonOf: (option: string) => string | null) =>
       new Map(values.flatMap((option) => { const reason = reasonOf(option); return reason ? [[option, reason] as const] : []; }));
@@ -106,12 +104,12 @@ export default function SwapDialog({ title, sections, ask = null, bring = null, 
       setAsked(null);
     };
     if (value === null) {
-      const options = inOrder(of, optionsOf(of, of.options ?? []));
-      return { slot: of, known: null, options, levels: levelsOf(section), locked: lockedOf(of.options ?? [], (option) => (picks.includes(option) ? t.have : heldOf(option))), onChoose: (option) => choose([...picks, option]) };
+      const options = inOrder(of, optionsOf(of, offered));
+      return { slot: of, known: null, options, levels: levelsOf(section), locked: lockedOf(offered, (option) => (picks.includes(option) ? t.have : heldOf(option))), onChoose: (option) => choose([...picks, option]) };
     }
     const [known] = optionsOf(of, [value]);
     const place = swapPlaces(start, picks).find((entry) => entry.value === value);
-    const others = (of.options ?? []).filter((option) => option !== value && option !== place?.before);
+    const others = offered.filter((option) => option !== value && option !== place?.before);
     const reasonOf = (option: string): string | null => (picks.includes(option) ? t.have : heldOf(option) ?? (allowsPicks(start, replacePick(picks, value, option), of.count, limit) ? null : t.limitReached));
     return {
       slot: of,
@@ -169,7 +167,7 @@ export default function SwapDialog({ title, sections, ask = null, bring = null, 
             {sections.map((section) => (
               <Section key={section.slot.id} section={section} levels={levelsOf(section)} alone={sections.length === 1} optionsOf={optionsOf} asked={asked?.slot === section.slot.id ? asked : null} bring={brought?.slot === section.slot.id ? brought.value : null} onAsk={setAsked} onPicks={(picks) => { setBrought(null); onPicks([[section.slot.id, picks]]); }} onInfo={(value) => setDetail({ slot: section.slot, value })} context={context} />
             ))}
-            {hint && <p className="text-xs text-fg-secondary">{hint}</p>}
+            {always.size > 0 && sections.some(({ slot }) => standsByLevel(slot)) && <p className="text-xs text-fg-secondary">{t.always}</p>}
           </div>
         )}
       </SwapFrame>
@@ -198,8 +196,8 @@ interface SectionProps {
 }
 
 function Section({ section, levels, alone, optionsOf, asked, bring, onAsk, onPicks, onInfo, context }: SectionProps) {
-  const { slot, title, picks, start, limit, unsaid, always = [] } = section;
-  const { content, dictionary } = context;
+  const { slot, title, picks, start, limit, unsaid } = section;
+  const { dictionary } = context;
   const t = dictionary.swaps;
   const { spellPicker, choices } = dictionary.characterWizard;
   const headId = useId();
@@ -216,11 +214,9 @@ function Section({ section, levels, alone, optionsOf, asked, bring, onAsk, onPic
   const order = inOrder(slot, optionsOf(slot, places.map(({ value, before }) => before ?? value))).map(({ value }) => value);
   const rank = ({ value, before }: SwapPlace) => order.indexOf(before ?? value);
   const own = [...places].sort((a, b) => rank(a) - rank(b)).map((place) => ({ ...optionsOf(slot, [place.value])[0], place }));
-  const fixed = inOrder(slot, optionsOf(slot, always.filter((value) => !picks.includes(value) && content.get('spell', value)?.data.level)));
   const [coming] = bring ? optionsOf(slot, [bring]) : [];
-  const long = own.length + fixed.length >= SEARCH_FROM;
+  const long = own.length >= SEARCH_FROM;
   const shown = long ? filterOptions(own, filter) : own;
-  const shownFixed = long ? filterOptions(fixed, filter) : fixed;
 
   const row = ({ place, ...option }: (typeof own)[number]): ReactNode => {
     const { value, before, added } = place;
@@ -241,8 +237,6 @@ function Section({ section, levels, alone, optionsOf, asked, bring, onAsk, onPic
     );
   };
 
-  const fixedRow = (option: SwapOption) => <SwapRow key={option.value} option={option} locked={t.always} info={infoOf(option)} />;
-
   const counted = free > 0 ? formatMessage(t.countOf, { count: picks.length, max: slot.count }) : formatMessage(t.count, { count: picks.length });
   const count = !(unsaid && used === 0) && <SwapCount used={used} limit={limit} short={!alone || !spells} dictionary={dictionary} />;
 
@@ -262,17 +256,17 @@ function Section({ section, levels, alone, optionsOf, asked, bring, onAsk, onPic
       )}
       {coming && <BringNote option={coming} dictionary={dictionary} />}
       {levels && <SlotNotes slots={levels.slots} dictionary={dictionary} />}
-      {long && <SwapFilters slot={slot} options={[...own, ...fixed]} filter={filter} onChange={setFilter} dictionary={dictionary} />}
-      {long && shown.length + shownFixed.length === 0 && <p className="text-sm text-fg-secondary">{spells ? spellPicker.noResults : t.none}</p>}
-      {(shown.length + shownFixed.length > 0 || free > 0) && (
+      {long && <SwapFilters slot={slot} options={own} filter={filter} onChange={setFilter} dictionary={dictionary} />}
+      {long && shown.length === 0 && <p className="text-sm text-fg-secondary">{spells ? spellPicker.noResults : t.none}</p>}
+      {(shown.length > 0 || free > 0) && (
         <SwapList label={title}>
           {levels ? (
             <LevelRows
-              options={[...shown, ...shownFixed.map((option) => ({ ...option, place: null }))]}
+              options={shown}
               levels={levels}
               // A search shows what it finds, not what is missing
-              gaps={shown.length + shownFixed.length === own.length + fixed.length}
-              row={({ place, ...option }) => (place ? row({ place, ...option }) : fixedRow(option))}
+              gaps={shown.length === own.length}
+              row={row}
               dictionary={dictionary}
             />
           ) : (

@@ -20,8 +20,8 @@
       "de": "Neue Zauber kannst du suchen oder nach Grad und Schule filtern. Jeden Tausch kannst du einzeln oder alle zusammen zurücknehmen."
     },
     {
-      "en": "Spells your subclass always prepares no longer count against your prepared spells. You can choose other spells instead.",
-      "de": "Zauber, die durch deine Unterklasse immer vorbereitet sind, zählen nicht mehr mit. Du kannst dafür weitere Zauber vorbereiten."
+      "en": "Spells that are always prepared, for example through your subclass, no longer count. You only see them on the sheet now.",
+      "de": "Immer vorbereitete Zauber, etwa durch deine Unterklasse, zählen nicht mehr mit. Du siehst sie nur noch im Bogen."
     }
   ],
   "details": {

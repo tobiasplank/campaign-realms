@@ -15,7 +15,7 @@ import { withoutMarks } from '../../../lib/campaignContent/shownText';
 import type { ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import { deriveCharacterSheet } from '../../../lib/rules/srd521/derive';
-import { spellSlotsOf, type SpellSlots } from '../../../lib/rules/srd521/swapping';
+import { alwaysReady, spellSlotsOf, type SpellSlots } from '../../../lib/rules/srd521/swapping';
 import type { ChoiceSlot, ContentEntry } from '../../../lib/rules/srd521/types';
 import type { LocalizedText, SpellSchool } from '../../../lib/srd/content';
 import { teaser } from '../../../lib/srd/teaser';
@@ -115,8 +115,13 @@ export function useSwapOptions(context: SwapContext): (slot: ChoiceSlot, values:
 /** Lists of leveled spells stand by level, with the slots to cast them; a feat's one spell needs no heads */
 export const standsByLevel = ({ kind, count }: ChoiceSlot): boolean => kind === 'spell' && count > 1;
 
-/** The slots the character has when rested, with homebrew ones */
-export const useSpellSlots = ({ build }: ResolvedBuild, content: RulesContent): SpellSlots => useMemo(() => spellSlotsOf(deriveCharacterSheet(build, content).spellcastingClasses), [build, content]);
+/** What stands around the choice of spells: the slots the character has when rested, with homebrew ones, and the spells it can cast without preparing them */
+export const spellFrameOf = ({ build }: ResolvedBuild, content: RulesContent): { slots: SpellSlots; always: ReadonlySet<string> } => {
+  const sheet = deriveCharacterSheet(build, content);
+  return { slots: spellSlotsOf(sheet.spellcastingClasses), always: alwaysReady(sheet) };
+};
+
+export const useSpellFrame = (resolved: ResolvedBuild, content: RulesContent) => useMemo(() => spellFrameOf(resolved, content), [resolved, content]);
 
 /** By level and name; options of the rules keep their order */
 export const inOrder = (slot: ChoiceSlot, options: SwapOption[]): SwapOption[] =>

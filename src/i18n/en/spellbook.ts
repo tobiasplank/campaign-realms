@@ -3,7 +3,6 @@ export const texts = {
   spellbook: {
     prepared: "Prepared",
     panelTitle: "Prepare spells",
-    panelHint: "Always prepared spells come from features, feats, species and items and change only with them. By the rules you change prepared spells after a Long Rest.",
     panelDone: "Done",
     castWithWhat: "Cast with what?",
     slotsLeft: "{left} of {max} left",
