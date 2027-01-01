@@ -28,7 +28,7 @@ if (!loaded) return Astro.rewrite('/unavailable');
 const campaign = loaded.value;
 ---
 
-<WizardLayout picture="place-hearth" title={`${t('premade.title')} | ${t('nav.brand')}`} supplies={suppliesFrom(campaign)}>
+<WizardLayout picture="place-hearth" title={`${t('premade.title')} | ${t('nav.brand')}`} units={campaign?.units} supplies={suppliesFrom(campaign)}>
   <div class="space-y-4">
     <BackLink fallback={campaign ? campaignWelcomePath(campaign.publicId) : '/dashboard'} fallbackName={campaign?.title} />
     <PremadeGallery

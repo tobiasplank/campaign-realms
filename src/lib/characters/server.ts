@@ -18,6 +18,7 @@ import type { Database } from '../../types/supabase.generated';
 import { canBringCharacters, isCampaignDm } from '../rbac';
 import { parseCharacterRules } from '../campaign/rules';
 import { supplyRules } from '../campaign/supplyRules';
+import { campaignUnitSystem } from '../campaign/units';
 import { CHARACTER_SECTIONS, type CharacterSectionName } from '../crypto/characterSections';
 import type { CharacterOutline } from './freshRecords';
 import { CHECKPOINT_SECTIONS, sameRevisions, toCheckpointReason, type StoredCheckpoint } from './checkpoints';
@@ -544,6 +545,7 @@ export async function loadWizardCampaign(supabase: ServerClient, userId: string,
     title: campaign.title,
     rules: parseCharacterRules(campaign.character_rules),
     supplies: supplyRules(campaign.module_settings),
+    units: campaignUnitSystem(campaign.module_settings),
     ...(isCampaignDm(role) ? { dm: true as const } : {}),
   };
 }

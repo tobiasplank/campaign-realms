@@ -38,10 +38,10 @@ describe('pages that show a character', () => {
   const pages = new URL('../../../pages/', import.meta.url);
   const files = readdirSync(pages, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.astro') && /(^|\/)characters\//.test(file));
 
-  it('say which supplies count; the workspace layout does it by itself', () => {
+  it('say which supplies count and which units hold; the workspace layout does it by itself', () => {
     const silent = files.filter((file) => {
       const source = readFileSync(new URL(file.split('/').map(encodeURIComponent).join('/'), pages), 'utf8');
-      return source.includes('<WizardLayout') && !source.includes('supplies={');
+      return source.includes('<WizardLayout') && !(source.includes('supplies={') && source.includes('units={'));
     });
     expect(files.length).toBeGreaterThan(5);
     expect(silent).toEqual([]);
