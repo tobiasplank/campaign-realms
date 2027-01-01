@@ -27,7 +27,7 @@ import { changeMemberRole, setDeputy } from '../../lib/campaign/crowns';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { endMenuUse } from '../../lib/campaign/menuUseStore';
 import { CodeAskedError, deleteAccount, fetchOwnCampaigns, type OwnCampaign } from '../../lib/closing/client';
-import { candidatesOf, heirChanges, missingKeys, outcomeOf, undoOf, type HeirUndo, type Heirs } from '../../lib/closing/heirs';
+import { candidatesOf, missingKeys, outcomeOf, settleHeirs, type HeirUndo, type Heirs } from '../../lib/closing/heirs';
 import { loadIdentityState } from '../../lib/crypto/identity';
 import { clearIdentitySession } from '../../lib/crypto/identitySession';
 import { refuseCode } from '../../lib/ui/codeField';
@@ -70,9 +70,9 @@ async function leave(message: string): Promise<void> {
 
 /** Nobody deletes anything now: whoever was chosen in the dialog gives back what they got for it */
 async function takeBack(undos: readonly HeirUndo[]): Promise<void> {
-  for (const { campaignId, deputyId, playerId } of undos) {
+  for (const { campaignId, deputyId, playerIds } of undos) {
     await setDeputy(campaignId, deputyId);
-    if (playerId) await changeMemberRole(campaignId, playerId, 'player');
+    for (const playerId of playerIds) await changeMemberRole(campaignId, playerId, 'player');
   }
 }
 
@@ -162,27 +162,17 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
   }, [waitsFor, busy, userId, load]);
 
   /** The campaigns with their new Co-Owners, null when one could not be changed */
-  const settleHeirs = async (campaigns: OwnCampaign[]): Promise<OwnCampaign[] | null> => {
-    const changes = heirChanges(campaigns, heirs);
+  const settle = async (campaigns: OwnCampaign[]): Promise<OwnCampaign[] | null> => {
+    let changed: boolean;
     try {
-      for (const { campaignId, heirId, becomesDm } of changes) {
-        const undo = undoOf(campaigns, { campaignId, heirId, becomesDm });
-        const before = undos.current.find((entry) => entry.campaignId === campaignId);
-        // What was there when the dialog opened, also after a second choice
-        if (!before) undos.current.push(undo);
-        if (heirId && becomesDm) await changeMemberRole(campaignId, heirId, 'dm');
-        await setDeputy(campaignId, heirId);
-        // Chosen first and then not: back to playing
-        if (before?.playerId) await changeMemberRole(campaignId, before.playerId, 'player');
-        if (before) before.playerId = undo.playerId;
-      }
+      changed = await settleHeirs(campaigns, heirs, undos.current, { changeRole: changeMemberRole, setDeputy });
     } catch (err) {
       console.error('[closing] Changing a Co-Owner failed:', err);
       // Some may be changed already, so the list shows how things stand now
       await load().catch(() => undefined);
       return null;
     }
-    return changes.length > 0 ? (await load()).campaigns : campaigns;
+    return changed ? (await load()).campaigns : campaigns;
   };
 
   /** Says what went wrong, and asks for the code the server wants */
@@ -214,7 +204,7 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
       }
     }
     try {
-      let campaigns = await settleHeirs(loaded.campaigns);
+      let campaigns = await settle(loaded.campaigns);
       if (!campaigns) {
         setError(t.deputyFailed);
         setBusy(false);

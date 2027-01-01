@@ -40,19 +40,51 @@ export function heirChanges(campaigns: readonly OwnCampaign[], heirs: Heirs): { 
   });
 }
 
-/** What `heirChanges` changed, so it can be taken back when the account stays after all */
+/** How a campaign was before the first choice was settled, so it can be taken back when the account stays after all */
 export interface HeirUndo {
   campaignId: string;
   deputyId: string | null;
-  /** Was no DM before */
-  playerId: string | null;
+  /** Became DM only for a choice made here */
+  playerIds: string[];
 }
 
-export const undoOf = (campaigns: readonly OwnCampaign[], change: ReturnType<typeof heirChanges>[number]): HeirUndo => ({
-  campaignId: change.campaignId,
-  deputyId: campaigns.find((campaign) => campaign.id === change.campaignId)?.deputyId ?? null,
-  playerId: change.becomesDm ? change.heirId : null,
-});
+export interface HeirActions {
+  changeRole: (campaignId: string, userId: string, role: 'dm' | 'player') => Promise<unknown>;
+  setDeputy: (campaignId: string, userId: string | null) => Promise<unknown>;
+}
+
+/**
+ * Makes the chosen members Co-Owner; true when something changed. May stop
+ * anywhere and start again with a list that is older or newer than what it
+ * did: `undos` is written before each step. Who became DM for an earlier
+ * choice plays again, but never the one who is chosen now.
+ */
+export async function settleHeirs(campaigns: readonly OwnCampaign[], heirs: Heirs, undos: HeirUndo[], { changeRole, setDeputy }: HeirActions): Promise<boolean> {
+  let changed = false;
+  for (const { campaignId, heirId, becomesDm } of heirChanges(campaigns, heirs)) {
+    let undo = undos.find((entry) => entry.campaignId === campaignId);
+    if (!undo) undos.push((undo = { campaignId, deputyId: campaigns.find((campaign) => campaign.id === campaignId)?.deputyId ?? null, playerIds: [] }));
+    if (heirId && becomesDm) {
+      if (!undo.playerIds.includes(heirId)) undo.playerIds.push(heirId);
+      await changeRole(campaignId, heirId, 'dm');
+    }
+    await setDeputy(campaignId, heirId);
+    changed = true;
+  }
+  for (const undo of undos) {
+    const campaign = campaigns.find((entry) => entry.id === undo.campaignId);
+    if (!campaign) continue;
+    const outcome = outcomeOf(campaign, heirs);
+    const heirId = outcome.kind === 'heir' ? outcome.heir.id : null;
+    for (const playerId of undo.playerIds.filter((id) => id !== heirId)) {
+      // Who left meanwhile has nothing to give back
+      if (campaign.others.some((member) => member.id === playerId)) await changeRole(undo.campaignId, playerId, 'player');
+      undo.playerIds = undo.playerIds.filter((id) => id !== playerId);
+      changed = true;
+    }
+  }
+  return changed;
+}
 
 /** Campaigns whose Co-Owner can't open the secret notes yet */
 export const missingKeys = (campaigns: readonly OwnCampaign[], heirs: Heirs): string[] =>
