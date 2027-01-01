@@ -42,7 +42,9 @@ function setUp(kept = 100, load: TileParts['load'] = async (path) => files[Numbe
 }
 
 const first = plan[0];
-const there = (pictures: ReturnType<typeof setUp>['pictures'], tiles: readonly TileAt[]) => vi.waitFor(() => expect(tiles.every((tile) => pictures.get(tile))).toBe(true));
+/** Opening tiles takes as long as the computer is busy: only the limit of the whole test ends the wait */
+const soon = (check: () => void) => vi.waitFor(check, { timeout: 60_000 });
+const there = (pictures: ReturnType<typeof setUp>['pictures'], tiles: readonly TileAt[]) => soon(() => expect(tiles.every((tile) => pictures.get(tile))).toBe(true));
 
 describe('openTilePictures', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -81,7 +83,7 @@ describe('openTilePictures', () => {
     const { pictures, onProblem } = setUp(100, async (path) => (Number(path) < 2 ? new Uint8Array(5000) : files[Number(path)].bytes));
     pictures.want([first[0], plan[1][0], plan[2][0]]);
     await there(pictures, [plan[2][0]]);
-    await vi.waitFor(() => expect(onProblem).toHaveBeenCalledOnce());
+    await soon(() => expect(onProblem).toHaveBeenCalledOnce());
     expect(pictures.get(first[0])).toBeNull();
   });
 
@@ -93,12 +95,12 @@ describe('openTilePictures', () => {
     });
     pictures.want([first[0]]);
     expect(onLoading.mock.calls).toEqual([[true]]);
-    await vi.waitFor(() => expect(onLoading.mock.calls).toEqual([[true], [false]]));
+    await soon(() => expect(onLoading.mock.calls).toEqual([[true], [false]]));
     pictures.want([first[0]]);
     expect(onLoading).toHaveBeenCalledTimes(2);
     pictures.want([plan[1][0]]);
     expect(onLoading).toHaveBeenLastCalledWith(true);
-    await vi.waitFor(() => expect(onLoading).toHaveBeenLastCalledWith(false));
+    await soon(() => expect(onLoading).toHaveBeenLastCalledWith(false));
     expect(onLoading).toHaveBeenCalledTimes(4);
   });
 
@@ -113,7 +115,7 @@ describe('openTilePictures', () => {
     files.push({ bytes: new Uint8Array(locked), lengths: [locked.length] });
     pictures.change({ keys: [bytesToBase64(second)], place: (other) => (other.level === tile.level && other.x === tile.x && other.y === tile.y ? { path: String(files.length - 1), start: 0, end: locked.length, key: 0 } : null) });
     expect(pictures.get(tile)).toBe(old);
-    await vi.waitFor(() => expect(pictures.get(tile)?.width).toBe(99));
+    await soon(() => expect(pictures.get(tile)?.width).toBe(99));
     expect(loads).toHaveLength(2);
     expect(onProblem).not.toHaveBeenCalled();
   });

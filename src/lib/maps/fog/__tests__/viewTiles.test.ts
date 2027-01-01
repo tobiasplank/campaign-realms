@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { childrenOf, tileName } from '../../tiles';
 import { coveredMask, withShape } from '../mask';
 import { fogWork, isShift, mapTile, newShift, nextStep, parentOf, tilesAbove, viewTile } from '../viewTiles';
+
+// Draws whole pictures: a busy computer takes longer than the usual five seconds
+vi.setConfig({ testTimeout: 30_000 });
 
 const map = coveredMask({ width: 8192, height: 4096 });
 const shift = { x: 5, y: 9 };

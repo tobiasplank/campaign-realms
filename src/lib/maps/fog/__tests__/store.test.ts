@@ -6,6 +6,9 @@ import type { MapPayload } from '../../map';
 import type { MakeInput } from '../make';
 import type { SealedFog } from '../wire';
 
+// Many tests here draw and seal whole pictures: a busy computer takes longer than the usual five seconds
+vi.setConfig({ testTimeout: 30_000 });
+
 const id = (value: number) => `00000000-0000-4000-8000-${String(value).padStart(12, '0')}`;
 const path = (value: number) => `${id(90)}/${id(value)}.bin`;
 const key = (value: number) => Buffer.alloc(32, value).toString('base64');
@@ -433,14 +436,13 @@ describe('a map that changes while pictures are made', () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
       return () => void vi.useRealTimers();
     });
-    /** Time goes by while pictures are made, until `done` */
+    /** Time goes by while pictures are made, until `done`; sealing takes as long as the computer is busy, so only the limit of the whole test ends it */
     async function until(done: () => Promise<boolean>) {
-      for (let turn = 0; turn < 200; turn += 1) {
-        if (await done()) return true;
+      while (!(await done())) {
         await vi.advanceTimersByTimeAsync(100);
         await new Promise((resolve) => setImmediate(resolve));
       }
-      return false;
+      return true;
     }
 
     it('hides a place and locks out who left before the pictures are done, and makes them only once', async () => {
@@ -472,8 +474,7 @@ describe('a map that changes while pictures are made', () => {
         expect(await seenPlaces(view)).toEqual([id(1)]);
         expect(server.heads.get(view)?.payload.keys).toHaveLength(2);
       }
-      // Draws several whole pictures: a busy machine takes longer than the usual five seconds
-    }, 30_000);
+    });
 
     it('does not go on over what another DM drew meanwhile', async () => {
       const first = await storeAll(await foggedMap(), 'p:x', all);

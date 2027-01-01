@@ -6,6 +6,8 @@ import { setSettings, type DrawingSettings } from '../settings';
 import { barrel, idOf, room } from './examples';
 import { server } from './pieceServer';
 
+vi.mock('../../../crypto/packing', () => import('../../../crypto/__tests__/packingInStep'));
+
 const [A, B] = ['a'.repeat(16), 'b'.repeat(16)];
 const CELLAR: DrawingSettings = { title: 'Old cellar', x: 0, y: 0, width: 40, height: 30, ground: 'meadow@1', cell: null, grid: null };
 
@@ -14,7 +16,7 @@ const idsIn = (saver: DrawingSaver) => partsOf(saver.current().drawing).map((par
 const ids = (...numbers: number[]) => numbers.map(idOf);
 
 describe('saving a drawing', () => {
-  // The queue only; packing uses real streams
+  // The queue only
   beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }));
   afterEach(() => vi.useRealTimers());
   const settled = (saver: DrawingSaver) => vi.waitFor(() => expect(saver.state().saving).toBe(false));

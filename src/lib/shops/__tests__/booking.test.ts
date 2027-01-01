@@ -607,7 +607,8 @@ describe('a paper in a shop', () => {
       expect(requests).toBe(3);
       expect(secret().plundered).toMatchObject([{ papers: [{ id: PAPER }, { id: OTHER }] }]);
       expect([shop().papers, world.paper.holder, world.paper.given]).toEqual([undefined, PLAYER, [second]]);
-    });
+      // Really waits for the second the server asks for
+    }, 30_000);
 
     it('stays on the shelf when the connection breaks or its receiver has no key', async () => {
       online = false;
