@@ -89,6 +89,7 @@ export const texts = {
       checkStopped: "The check of former members' contributions has not finished for two days.",
       notForgotten: "The last traces of an account should have been gone after 30 days.",
       notListed: "A deleted account is missing from the list outside the database. Restoring a backup would bring it back.",
+      listBroken: "Lines on the list of deleted accounts can't be read. Restoring a backup could bring a deleted account back because of them.",
     },
     errors: {
       protected: "This campaign was taken over a short while ago. For 14 days, what others wrote can't be deleted.",

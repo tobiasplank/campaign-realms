@@ -11,7 +11,7 @@ import { adminRequest } from '../../../../lib/auth/admin';
 import { apiError, logApiError } from '../../../../lib/api/errors';
 import { getClientIp, logAdminAction } from '../../../../lib/audit';
 import { deletionListFile } from '../../../../lib/closing/list';
-import { allListed, closingAlarms, readClosing } from '../../../../lib/closing/watch';
+import { closingAlarms, listAlarms, readClosing } from '../../../../lib/closing/watch';
 import { json, readJsonObject } from '../../../../lib/http';
 import { isUuid } from '../../../../lib/validate';
 
@@ -29,7 +29,7 @@ export const GET: APIRoute = async ({ locals }) => {
     success: true,
     accounts: closing.accounts.map((account) => ({ ...account, name: names.get(account.id) ?? null })),
     checkedAt: closing.checkedAt,
-    alarms: closingAlarms(closing.accounts, closing.checkedAt, now, await allListed(closing.accounts, deletionListFile(), now)),
+    alarms: closingAlarms(closing.accounts, closing.checkedAt, now, await listAlarms(closing.accounts, deletionListFile(), now)),
   });
 };
 

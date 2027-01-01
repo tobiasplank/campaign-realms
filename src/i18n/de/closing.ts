@@ -91,6 +91,7 @@ export const texts: typeof english = {
       checkStopped: "Die Prüfung der Beiträge ehemaliger Mitglieder ist seit zwei Tagen nicht fertig geworden.",
       notForgotten: "Die letzten Spuren eines Kontos sollten nach 30 Tagen weg sein.",
       notListed: "Ein gelöschtes Konto fehlt auf der Liste außerhalb der Datenbank. Spielst du eine Sicherung zurück, käme es wieder.",
+      listBroken: "Auf der Liste der gelöschten Konten sind Zeilen nicht lesbar. Spielst du eine Sicherung zurück, könnte dadurch ein gelöschtes Konto wiederkommen.",
     },
     errors: {
       protected: "Diese Kampagne wurde gerade erst übernommen. 14 Tage lang lässt sich nicht löschen, was andere geschrieben haben.",

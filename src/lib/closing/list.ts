@@ -29,12 +29,22 @@ export interface DeletedAccount {
 
 const isMoment = (text: string | undefined): text is string => text !== undefined && /^\d{4}-\d{2}-\d{2}T/.test(text) && !Number.isNaN(Date.parse(text));
 
-/** Lines that are none of ours are left out */
-export const parseDeletionList = (text: string): DeletedAccount[] =>
-  text.split('\n').flatMap((line) => {
-    const [id, since, ...rest] = line.trim().split(' ');
-    return isUuid(id) && isMoment(since) && rest.length === 0 ? [{ id, since }] : [];
-  });
+/** What the file holds: the accounts, and lines that can't be read. Those may be an account, so they stay and raise an alarm. */
+export interface DeletionList {
+  accounts: DeletedAccount[];
+  broken: string[];
+}
+
+export function parseDeletionList(text: string): DeletionList {
+  const list: DeletionList = { accounts: [], broken: [] };
+  for (const line of text.split('\n').map((entry) => entry.trim())) {
+    if (!line) continue;
+    const [id, since, ...rest] = line.split(' ');
+    if (isUuid(id) && isMoment(since) && rest.length === 0) list.accounts.push({ id, since });
+    else list.broken.push(line);
+  }
+  return list;
+}
 
 /** Known accounts and new ones, without those no backup holds any more */
 export function mergeDeletionList(known: readonly DeletedAccount[], deleted: readonly DeletedAccount[], now: number): DeletedAccount[] {
@@ -42,7 +52,7 @@ export function mergeDeletionList(known: readonly DeletedAccount[], deleted: rea
   return [...byId.values()].filter((entry) => Date.parse(entry.since) > now - LIST_DAYS * DAY_MS).sort((a, b) => a.id.localeCompare(b.id));
 }
 
-export const formatDeletionList = (entries: readonly DeletedAccount[]): string => entries.map(({ id, since }) => `${id} ${since}\n`).join('');
+export const formatDeletionList = ({ accounts, broken }: DeletionList): string => [...accounts.map(({ id, since }) => `${id} ${since}`), ...broken].map((line) => `${line}\n`).join('');
 
 export const deletionListFile = (): string | null => {
   const value = typeof process !== 'undefined' ? process.env.DELETION_LIST_FILE : undefined;
@@ -51,19 +61,19 @@ export const deletionListFile = (): string | null => {
 };
 
 /** The stored list; empty when there is no file yet. Throws when it can't be read. */
-export async function readDeletionList(path: string): Promise<DeletedAccount[]> {
+export async function readDeletionList(path: string): Promise<DeletionList> {
   try {
     return parseDeletionList(await readFile(path, 'utf8'));
   } catch (err) {
-    if (err instanceof Error && 'code' in err && err.code === 'ENOENT') return [];
+    if (err instanceof Error && 'code' in err && err.code === 'ENOENT') return { accounts: [], broken: [] };
     throw err;
   }
 }
 
 /** Written beside and moved over it, so a crash never leaves half a list */
-export async function writeDeletionList(path: string, entries: readonly DeletedAccount[]): Promise<void> {
+export async function writeDeletionList(path: string, list: DeletionList): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   const draft = `${path}.new`;
-  await writeFile(draft, formatDeletionList(entries), { mode: 0o600 });
+  await writeFile(draft, formatDeletionList(list), { mode: 0o600 });
   await rename(draft, path);
 }

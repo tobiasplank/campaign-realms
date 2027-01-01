@@ -14,7 +14,7 @@ export interface ClosingAlarmData {
   locale: Locale;
   look: MailLook;
   alarms: readonly ClosingAlarm[];
-  /** Day and admin: at most one mail a day */
+  /** Day, kinds of trouble and admin: the same mail at most once a day */
   key: string;
 }
 

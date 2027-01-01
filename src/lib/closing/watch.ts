@@ -20,7 +20,8 @@ import { deletionListFile, mergeDeletionList, readDeletionList, writeDeletionLis
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 export const CHECK_JOB = 'former-rows';
-const ALARM_JOB = 'closing-alarm';
+/** One note per kind of trouble, so a new one is told at once */
+const alarmJob = (alarm: ClosingAlarm): string => `closing-alarm:${alarm}`;
 
 /** One account that is closing or deleted; numbers only, no content */
 export interface ClosingAccount {
@@ -58,11 +59,13 @@ export type ClosingAlarm =
   /** Day 30 is over, and the last traces are still there */
   | 'notForgotten'
   /** A deleted account is not on the list outside the database: a backup would bring it back for good */
-  | 'notListed';
+  | 'notListed'
+  /** Lines of that list can't be read: after a backup nobody would know whose they are */
+  | 'listBroken';
 
 /** What is wrong, by account and for the check itself. Rows no DM confirmed are normal and no alarm. */
-export function closingAlarms(accounts: readonly ClosingAccount[], checkedAt: string | null, now: number, listed = true): ClosingAlarm[] {
-  const found = new Set<ClosingAlarm>(listed ? [] : ['notListed']);
+export function closingAlarms(accounts: readonly ClosingAccount[], checkedAt: string | null, now: number, list: readonly ClosingAlarm[] = []): ClosingAlarm[] {
+  const found = new Set<ClosingAlarm>(list);
   for (const { since, deletedAt, unchecked } of accounts) {
     const age = now - Date.parse(since);
     if (!deletedAt && age > 6 * HOUR_MS) found.add('notClosed');
@@ -75,25 +78,29 @@ export function closingAlarms(accounts: readonly ClosingAccount[], checkedAt: st
   return [...found].sort();
 }
 
-/** Whether every account deleted some hours ago is on the list; not when the list is missing or can't be read */
-export async function allListed(accounts: readonly ClosingAccount[], path: string | null, now: number): Promise<boolean> {
+/** What is wrong with the list: an account deleted some hours ago is not on it (also when there is none or it can't be read), or lines of it are broken */
+export async function listAlarms(accounts: readonly ClosingAccount[], path: string | null, now: number): Promise<ClosingAlarm[]> {
   const due = accounts.filter(({ deletedAt }) => deletedAt && now - Date.parse(deletedAt) > 3 * HOUR_MS);
-  if (due.length === 0) return true;
-  const listed = path ? await readDeletionList(path).catch(() => []) : [];
-  return due.every(({ id }) => listed.some((entry) => entry.id === id));
+  const list = path ? await readDeletionList(path).catch(() => null) : null;
+  const alarms: ClosingAlarm[] = due.every(({ id }) => list?.accounts.some((entry) => entry.id === id)) ? [] : ['notListed'];
+  return list && list.broken.length > 0 ? [...alarms, 'listBroken'] : alarms;
 }
 
-/** From day 20 on every day, before that once a week */
-export const alarmDue = (accounts: readonly ClosingAccount[], lastMail: string | null, now: number): boolean => {
+/** A kind nobody was told of yet at once, then again once a week, from day 20 on every day. `told`: kind and time of the last mail */
+export const alarmDue = (alarms: readonly ClosingAlarm[], accounts: readonly ClosingAccount[], told: ReadonlyMap<ClosingAlarm, string>, now: number): boolean => {
   const urgent = accounts.some((account) => now - Date.parse(account.since) > 20 * DAY_MS);
-  return !lastMail || now - Date.parse(lastMail) > (urgent ? 1 : 7) * DAY_MS - HOUR_MS;
+  return alarms.some((alarm) => {
+    const last = told.get(alarm);
+    return !last || now - Date.parse(last) >= (urgent ? 1 : 7) * DAY_MS;
+  });
 };
 
 /** Keeps the list outside the database and closes again what a backup brought back */
 export async function keepDeletionList(service: ServiceClient, accounts: readonly ClosingAccount[], path: string, now: number): Promise<void> {
   const known = await readDeletionList(path);
-  const list = mergeDeletionList(known, accounts.flatMap(({ id, since, deletedAt }) => (deletedAt ? [{ id, since: new Date(since).toISOString() }] : [])), now);
-  if (JSON.stringify(list) !== JSON.stringify(known)) await writeDeletionList(path, list);
+  if (known.broken.length > 0) console.error('[closing] Lines of the list of deleted accounts can not be read:', known.broken.length);
+  const list = mergeDeletionList(known.accounts, accounts.flatMap(({ id, since, deletedAt }) => (deletedAt ? [{ id, since: new Date(since).toISOString() }] : [])), now);
+  if (JSON.stringify(list) !== JSON.stringify(known.accounts)) await writeDeletionList(path, { accounts: list, broken: known.broken });
   if (list.length === 0) return;
   const { data, error } = await service.from('profiles').select('id').in('id', list.map((entry) => entry.id)).is('closing_since', null);
   if (error) throw error;
@@ -123,10 +130,12 @@ async function runCheck(): Promise<void> {
 export async function raiseAlarm(service: ServiceClient, now: number): Promise<void> {
   const closing = await readClosing(service);
   // When even the overview can't be read, that is the alarm
-  const alarms = closing ? closingAlarms(closing.accounts, closing.checkedAt, now, await allListed(closing.accounts, deletionListFile(), now)) : (['checkStopped'] satisfies ClosingAlarm[]);
+  const alarms = closing ? closingAlarms(closing.accounts, closing.checkedAt, now, await listAlarms(closing.accounts, deletionListFile(), now)) : (['checkStopped'] satisfies ClosingAlarm[]);
   if (alarms.length === 0) return;
-  const last = await service.from('job_runs').select('finished_at').eq('job', ALARM_JOB).maybeSingle();
-  if (last.error || !alarmDue(closing?.accounts ?? [], last.data?.finished_at ?? null, now)) return;
+  const notes = await service.from('job_runs').select('job, finished_at').in('job', alarms.map(alarmJob));
+  if (notes.error) return logApiError('closing', 'Reading the last alarms failed', notes.error);
+  const told = new Map(alarms.flatMap((alarm) => notes.data.flatMap((note) => (note.job === alarmJob(alarm) ? [[alarm, note.finished_at] as const] : []))));
+  if (!alarmDue(alarms, closing?.accounts ?? [], told, now)) return;
   console.error('[closing] Deleted accounts need a look:', alarms.join(', '));
   const { data: admins, error } = await service.from('profiles').select('id').eq('is_admin', true).eq('is_banned', false);
   if (error) return logApiError('closing', 'Reading the admins failed', error);
@@ -134,16 +143,16 @@ export async function raiseAlarm(service: ServiceClient, now: number): Promise<v
     admins.map(async ({ id }) => {
       const { data } = await service.auth.admin.getUserById(id);
       const to = data.user?.email;
-      return to ? sendMail(closingAlarmMail({ to, locale: mailLocale(data.user?.user_metadata ?? {}), look: mailLook(data.user?.user_metadata), alarms, key: `${new Date(now).toISOString().slice(0, 10)}-${id}` })) : false;
+      return to ? sendMail(closingAlarmMail({ to, locale: mailLocale(data.user?.user_metadata ?? {}), look: mailLook(data.user?.user_metadata), alarms, key: `${new Date(now).toISOString().slice(0, 10)}-${alarms.join('-')}-${id}` })) : false;
     }),
   );
-  if (sent.some(Boolean)) await finished(service, ALARM_JOB);
+  if (sent.some(Boolean)) await Promise.all(alarms.map((alarm) => finished(service, alarmJob(alarm))));
 }
 
 let started = false;
 let checking = false;
 
-/** From the server's first request on: the check every hour, the alarm after the first check and every day */
+/** From the server's first request on: the check every hour, the alarm after the first check and then as often, so new trouble is told at once */
 export function watchClosing(): void {
   if (started) return;
   started = true;
@@ -161,7 +170,7 @@ export function watchClosing(): void {
     if (service) raiseAlarm(service, Date.now()).catch((err: unknown) => logApiError('closing', 'The alarm about deleted accounts failed', err));
   };
   setInterval(() => void check(), HOUR_MS).unref();
-  setInterval(alarm, DAY_MS).unref();
+  setInterval(alarm, HOUR_MS).unref();
   // The first check may still put right what the alarm would report
   void check().then(alarm);
 }
