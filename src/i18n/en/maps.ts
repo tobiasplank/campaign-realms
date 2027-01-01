@@ -51,6 +51,7 @@ export const texts = {
       all: "Maps",
       tools: {
         places: "Places",
+        roads: "Roads",
         measure: "Measure",
         fog: "Fog",
         map: "Map",
@@ -71,9 +72,11 @@ export const texts = {
       draw: "Change the drawing",
       seenBy: "Who sees this map",
       openFailed: "This map could not be opened.",
+      roadsFull: "There is no room for more roads on this map.",
+      roadStored: "Road saved.",
       changeFailed: "The change could not be saved. Try again.",
       conflict: "Someone else changed this map just now. Look at it again and repeat your change.",
-      marksLocked: "The hidden part of this map can't be opened, so hidden places can't be changed.",
+      marksLocked: "The hidden part of this map can't be opened, so hidden places and roads can't be changed.",
       tooMany: "The map is full: it takes at most {max} places.",
     },
     place: {

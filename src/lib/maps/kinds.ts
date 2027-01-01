@@ -6,6 +6,7 @@ import { parseDrawingHead } from './drawing/head';
 import { parseViewHead } from './fog/view';
 import { parseBoardHead } from './figures/head';
 import { parseMap, parseMapSecret } from './map';
+import { parseTravelMeans } from './travel/means';
 
 export const MAP_CONTENT = {
   map: strict(parseMap),
@@ -25,4 +26,9 @@ export const BOARD_CONTENT = {
 /** What a group sees of a map with fog; players read it without knowing of the map (plan map fog) */
 export const VIEW_CONTENT = {
   map_view: strict(parseViewHead),
+} as const satisfies ContentKinds;
+
+/** Means of travel the campaign made up, for all its maps (plan 10, step 1b) */
+export const MEANS_CONTENT = {
+  travel_means: strict(parseTravelMeans),
 } as const satisfies ContentKinds;

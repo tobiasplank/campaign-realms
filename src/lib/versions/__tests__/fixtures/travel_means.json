@@ -1,0 +1,4 @@
+[
+  {"name": "through the air", "value": {"v": 1, "name": "Tame griffon", "way": "air", "speed": 8.125, "hours": 8}},
+  {"name": "on land, slowed by the terrain", "value": {"v": 1, "name": "Racing sledge", "way": "land", "speed": 6, "hours": 10, "slowed": true}}
+]

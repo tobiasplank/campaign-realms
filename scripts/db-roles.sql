@@ -4009,4 +4009,65 @@ begin
 end;
 $ties$;
 
+-- Means of travel of a campaign: players learn nothing of one that is not for them, and one taken back is gone for them at once (src/lib/maps/travel/means.ts)
+do $means$
+declare
+  v_camp uuid;
+  v_shown uuid := gen_random_uuid();
+  v_kept uuid := gen_random_uuid();
+  v_name text;
+  v_before text;
+begin
+  -- One key copy, for the campaign or for its DM roles
+  create function pg_temp.save_means(p_camp uuid, p_id uuid, p_visibility text, p_key integer, p_revision integer) returns text language sql as $f$
+    select format('select public.save_campaign_content(%L, %L, ''travel_means'', %L, %s, %s, decode(repeat(''00'', 12), ''hex''), decode(repeat(''00'', 1024), ''hex''), decode(repeat(''00'', 3500), ''hex''), %L)',
+      p_camp, p_id, p_visibility, p_key, p_revision,
+      jsonb_build_array(jsonb_build_object('recipientKind', case p_visibility when 'party' then 'campaign' else 'campaign_gm' end, 'recipientId', p_camp, 'campaignKeyVersion', 1, 'wrappedKey', 'AAAA')))
+  $f$;
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+  select pg_temp.uid('dm'), 'Means test', 1, c.campaign_key_check, 1, c.dm_key_check, c.dm_public_key_x25519, c.dm_public_key_mlkem
+    from public.campaigns c where c.campaign_key_version > 0 and c.owner_id in (select id from t_users) limit 1
+  returning id into strict v_camp;
+  insert into public.campaign_members (campaign_id, user_id, role) values
+    (v_camp, pg_temp.uid('dm'), 'dm'), (v_camp, pg_temp.uid('player'), 'player'), (v_camp, pg_temp.uid('guest'), 'guest')
+    on conflict do nothing;
+
+  select string_agg(l.event, ',' order by l.id) into v_before from public.campaign_logs l where l.campaign_id = v_camp;
+  perform pg_temp.expect('means for selected members', left(pg_temp.try_as('dm', pg_temp.save_means(v_camp, v_kept, 'selected', 1, 1)), 5), '23514');
+  perform pg_temp.expect('a DM stores means for DM roles', pg_temp.try_as('dm', pg_temp.save_means(v_camp, v_kept, 'gm', 1, 1)), 'ok');
+  perform pg_temp.expect('and others', pg_temp.try_as('dm', pg_temp.save_means(v_camp, v_shown, 'gm', 1, 1)), 'ok');
+  foreach v_name in array array['player', 'guest'] loop
+    perform pg_temp.expect(v_name || ' reads means before they are shared', pg_temp.try_as(v_name, format('select 1 from public.campaign_content where campaign_id = %L', v_camp)), 'nothing');
+    perform pg_temp.expect(v_name || ' makes up means', pg_temp.try_as(v_name, pg_temp.save_means(v_camp, gen_random_uuid(), 'party', 1, 1)), '42501');
+  end loop;
+
+  -- A row is stored at most once a second
+  update public.campaign_content set updated_at = now() - interval '1 minute' where id = v_shown;
+  perform pg_temp.expect('a DM shares them', pg_temp.try_as('dm', pg_temp.save_means(v_camp, v_shown, 'party', 2, 2)), 'ok');
+  foreach v_name in array array['player', 'guest'] loop
+    perform pg_temp.expect(v_name || ' reads shared means', pg_temp.try_as(v_name, format('select 1 from public.campaign_content where id = %L', v_shown)), 'ok');
+    perform pg_temp.expect(v_name || ' reads their key', pg_temp.try_as(v_name, format('select 1 from public.campaign_content_key_grants where content_id = %L', v_shown)), 'ok');
+    perform pg_temp.expect(v_name || ' reads older versions', pg_temp.try_as(v_name, format('select 1 from public.campaign_content_revisions where campaign_id = %L', v_camp)), 'nothing');
+    perform pg_temp.expect(v_name || ' reads the others', pg_temp.try_as(v_name, format('select 1 from public.campaign_content where id = %L', v_kept)), 'nothing');
+    perform pg_temp.expect(v_name || ' reads the key of the others', pg_temp.try_as(v_name, format('select 1 from public.campaign_content_key_grants where content_id = %L', v_kept)), 'nothing');
+    -- The answer is the same whether there is such a row or not
+    perform pg_temp.expect(v_name || ' takes the id of the others', pg_temp.try_as(v_name, pg_temp.save_means(v_camp, v_kept, 'party', 1, 1)), pg_temp.try_as(v_name, pg_temp.save_means(v_camp, gen_random_uuid(), 'party', 1, 1)));
+    perform pg_temp.expect(v_name || ' changes shared means', pg_temp.try_as(v_name, pg_temp.save_means(v_camp, v_shown, 'party', 3, 3)), '42501');
+    perform pg_temp.expect(v_name || ' deletes them', pg_temp.try_as(v_name, format('delete from public.campaign_content where id = %L', v_shown)), 'nothing');
+  end loop;
+
+  -- A row is stored at most once a second
+  update public.campaign_content set updated_at = now() - interval '1 minute' where id = v_shown;
+  perform pg_temp.expect('a DM takes them back', pg_temp.try_as('dm', pg_temp.save_means(v_camp, v_shown, 'gm', 3, 3)), 'ok');
+  foreach v_name in array array['player', 'guest'] loop
+    perform pg_temp.expect(v_name || ' reads means taken back', pg_temp.try_as(v_name, format('select 1 from public.campaign_content where campaign_id = %L', v_camp)), 'nothing');
+    perform pg_temp.expect(v_name || ' reads a key of them', pg_temp.try_as(v_name, format('select 1 from public.campaign_content_key_grants where campaign_id = %L', v_camp)), 'nothing');
+    perform pg_temp.expect(v_name || ' reads a version of them', pg_temp.try_as(v_name, format('select 1 from public.campaign_content_revisions where campaign_id = %L', v_camp)), 'nothing');
+  end loop;
+  perform pg_temp.expect('the key of the campaign is gone', (select count(*)::text from public.campaign_content_key_grants g where g.content_id = v_shown and g.recipient_kind = 'campaign'), '0');
+  perform pg_temp.expect('the log says nothing of means', (select string_agg(l.event, ',' order by l.id) from public.campaign_logs l where l.campaign_id = v_camp), v_before);
+  delete from public.campaigns where id = v_camp;
+end;
+$means$;
+
 rollback;

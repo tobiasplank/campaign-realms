@@ -4,6 +4,8 @@ import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
 import type { MapPayload, MapSecretPayload } from '../map';
 import type { KnownTargets } from '../marks';
+import type { OpenMap } from '../marksStore';
+import { hideLine, showLine, type MapRoads, type RoadLine } from '../network/roads';
 
 interface Row {
   kind: string;
@@ -348,3 +350,112 @@ describe('reconcileMapMarks', async () => {
     expect(JSON.stringify(server.rows.m.payload)).not.toContain('ownMap');
   });
 });
+
+describe('roads', () => {
+  const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const road = (n: number): RoadLine => ({ id: uuid(n), kind: 'road', terrain: 'hill', points: [{ x: 0, y: n }, { x: 9, y: n }] });
+  const known: KnownTargets = { place: () => 'shared', map: () => 'shared' };
+  const openMap = async () => (await loadMaps('c', keys, identity)).maps[0];
+  const save = (open: OpenMap, change: (roads: MapRoads) => MapRoads) => saveMarks('c', open, { ...marksOf(open), roads: change(marksOf(open).roads) }, known, keys, identity);
+  /** What a player's browser gets, and what a DM role sees */
+  const forPlayers = () => JSON.stringify(server.rows.m.payload);
+  const seen = async () => {
+    const { roads } = marksOf(await openMap());
+    return roads.lines.map(({ id }) => (roads.hidden.has(id) ? 'hidden' : 'open')).sort();
+  };
+  const start = (open: number[], hidden: number[]) => {
+    server.rows = { mill: { kind: 'world', visibility: 'party' }, m: { kind: 'map', visibility: 'party', payload: { ...map, roads: { lines: open.map(road), bridges: [] } } }, [secretId]: { ...hiddenPart('m'), payload: { v: 1, mapId: 'm', placeId: null, places: [], links: [], roads: { lines: hidden.map(road), bridges: [] } } } };
+  };
+  let ids = 100;
+  const show = (n: number) => (roads: MapRoads) => showLine(roads, uuid(n), () => uuid((ids += 1)));
+  const hide = (n: number) => (roads: MapRoads) => hideLine(roads, uuid(n));
+
+  it('leaves nothing of a hidden road on the map, and does not touch the map for hidden ones', async () => {
+    start([1, 2], []);
+    await save(await openMap(), hide(1));
+    expect(forPlayers()).not.toContain(uuid(1));
+    expect(await seen()).toEqual(['hidden', 'open']);
+    server.saved = [];
+    await save(await openMap(), (roads) => ({ ...roads, lines: [...roads.lines, road(3)], hidden: new Set([...roads.hidden, uuid(3)]) }));
+    expect(server.saved).toEqual([{ id: secretId, kind: 'map_secret' }]);
+  });
+
+  it('writes no roads into the map when all are hidden', async () => {
+    start([1], []);
+    await save(await openMap(), hide(1));
+    expect(server.rows.m.payload).not.toHaveProperty('roads');
+  });
+
+  it('finishes hiding when it stopped halfway, and names the road until then', async () => {
+    start([1], []);
+    Object.assign(server, { refuse: new TypeError('line'), refuseId: 'm' });
+    await expect(save(await openMap(), hide(1))).rejects.toThrow();
+    expect(await seen()).toEqual(['hidden']);
+    expect(await reconcile()).toMatchObject([{ id: 'm', seen: [{ id: uuid(1), kind: 'road' }], retry: true }]);
+    server.refuse = null;
+    expect(await reconcile()).toEqual([]);
+    expect(forPlayers()).not.toContain(uuid(1));
+    expect(await seen()).toEqual(['hidden']);
+  });
+
+  it('shows a road once, wherever it stops, also when another DM role finishes it', async () => {
+    // Before the map holds it, it stays hidden; the next try shows it
+    start([], [1]);
+    Object.assign(server, { refuse: new TypeError('line'), refuseId: 'm' });
+    await expect(save(await openMap(), show(1))).rejects.toThrow();
+    server.refuse = null;
+    expect(await seen()).toEqual(['hidden']);
+    expect(await reconcile()).toEqual([]);
+    expect(await seen()).toEqual(['hidden']);
+    await save(await openMap(), show(1));
+    expect(await seen()).toEqual(['open']);
+
+    // The map holds it, the DM part does too: the follower of another browser cleans up and takes nothing away
+    start([], [1]);
+    let writes = 0;
+    const real = server.rows;
+    server.rows = new Proxy(real, {
+      set: (target, id: string, row: Row) => {
+        target[id] = row;
+        writes += 1;
+        if (writes === 2) Object.assign(server, { refuse: new TypeError('line'), refuseId: secretId });
+        return true;
+      },
+    });
+    await expect(save(await openMap(), show(1))).rejects.toThrow();
+    server.rows = real;
+    server.refuse = null;
+    expect(await seen()).toEqual(['open']);
+    expect(await reconcile()).toEqual([]);
+    expect(await seen()).toEqual(['open']);
+    expect(server.rows[secretId].payload).not.toHaveProperty('roads');
+    expect(forPlayers()).not.toContain(uuid(1));
+  });
+
+  it('never brings a hidden road back with the older state of another DM role', async () => {
+    start([1, 2], []);
+    const older = await openMap();
+    await save(await openMap(), hide(1));
+    await expect(save(older, (roads) => ({ ...roads, lines: [...roads.lines, road(3)] }))).rejects.toMatchObject({ status: 409 });
+    expect(forPlayers()).not.toContain(uuid(1));
+    // Between the two writes of hiding
+    start([1, 2], []);
+    const other = await openMap();
+    Object.assign(server, { refuse: new TypeError('line'), refuseId: 'm' });
+    await expect(save(await openMap(), hide(1))).rejects.toThrow();
+    server.refuse = null;
+    await save(other, (roads) => ({ ...roads, lines: [...roads.lines, road(3)] }));
+    expect(await reconcile()).toEqual([]);
+    expect(await seen()).toEqual(['hidden', 'open', 'open']);
+    expect(forPlayers()).not.toContain(uuid(1));
+  });
+
+  it('takes hidden roads off a map although writing the DM part fails', async () => {
+    start([1, 2], [1]);
+    await removeHiddenMarks('c', 'm', keys, identity);
+    expect(forPlayers()).not.toContain(uuid(1));
+    expect(forPlayers()).toContain(uuid(2));
+    expect(server.saved).toEqual([{ id: 'm', kind: 'map' }]);
+  });
+});
+
