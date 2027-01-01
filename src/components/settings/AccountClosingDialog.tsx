@@ -362,7 +362,8 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
               <Checkbox checked={agreed} onChange={setAgreed} label={t.agree} disabled={busy} />
             </>
           )}
-          {missing.some((id) => told.includes(id)) && <Alert tone="warning">{t.waiting}</Alert>}
+          {/* Says that the account is still there, which nobody knows after a broken connection */}
+          {error !== errors.unclear && missing.some((id) => told.includes(id)) && <Alert tone="warning">{t.waiting}</Alert>}
           {sent && <Alert icon="mail">{sent}</Alert>}
           {error && <Alert tone="danger">{error}</Alert>}
         </div>
