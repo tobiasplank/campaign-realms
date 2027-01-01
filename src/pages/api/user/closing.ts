@@ -83,8 +83,8 @@ export const GET: APIRoute = async (context) => {
     idChunks(campaigns.map((campaign) => campaign.id)).map((ids) =>
       Promise.all([
         allPages('closing', (from, to) => supabase.from('campaign_members').select('campaign_id, user_id, role').in('campaign_id', ids).order('campaign_id').order('user_id').range(from, to)),
-        // Who holds which key is known to the server only; the caller owns these campaigns
-        allPages('closing', (from, to) => service.from('campaign_keys').select('campaign_id, user_id, key_version').eq('key_kind', 'dm').in('campaign_id', ids).order('id').range(from, to)),
+        // Who holds which key is known to the server only; the caller owns these campaigns. A copy its holder can't open is none
+        allPages('closing', (from, to) => service.from('campaign_keys').select('campaign_id, user_id, key_version').eq('key_kind', 'dm').is('broken_at', null).in('campaign_id', ids).order('id').range(from, to)),
       ]),
     ),
   );
