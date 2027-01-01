@@ -18,6 +18,7 @@ import { defaultConditionOf } from '../../../src/lib/items/carried';
 import { sendPlayRequest } from '../../../src/lib/play/requests';
 import { loadOwnCharacter, loadSharedCharacter, ownCharacter, type LoadedCharacter } from '../characterSource';
 import type { OpenCampaign } from '../session';
+import { STANDING_WAITS } from '../sheetText';
 import { counterEntry, playBack, xpWithout, type UndoRecord } from '../undo';
 import { storedProposal } from '../waitingProposal';
 import { isFighting } from './characterUpdate';
@@ -52,6 +53,7 @@ async function undoProposal({ revision, former }: NonNullable<UndoRecord['propos
 
 async function undoXp(change: NonNullable<UndoRecord['xp']>, character: LoadedCharacter, open: OpenCampaign, reason: string): Promise<Part> {
   const { rules, standing } = character;
+  if (character.standingWaits) return { kept: `the Experience Points: ${STANDING_WAITS[character.standingWaits]}` };
   if (!rules || !standing) return { kept: 'the Experience Points: they could not be loaded' };
   const total = xpWithout(change, standing.xp);
   if (total === null) return null;

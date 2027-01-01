@@ -6,6 +6,7 @@
  * the play state and the inventory derive; nothing is calculated here a
  * second way.
  */
+import type { StandingWait } from '../../src/lib/campaign/advancementStore';
 import type { SheetGap } from '../../src/lib/encounters/initiative';
 import type { Holdings } from '../../src/lib/campaign/inventory';
 import type { CharacterStanding } from '../../src/lib/campaign/advancements';
@@ -25,6 +26,12 @@ import { featureName, type RulesLabels } from '../../src/components/character/la
 
 /** `settled`: never approved in this form, and nothing in it needs an approval */
 export type SheetApproval = ApprovalState['kind'] | 'settled';
+
+/** Why Experience Points and levels are not shown as a number */
+export const STANDING_WAITS: Record<StandingWait, string> = {
+  unconfirmed: "a former member wrote the Experience Points and levels last and no DM has confirmed them. The level stays as it is, nothing is added or changed until a DM confirms them on the campaign's overview",
+  unreadable: "the campaign's Experience Points and levels can't be read with the keys at hand",
+};
 
 /** What a sheet read shows; `own` parts (notes) only for the member's own characters */
 export interface SheetView {
@@ -47,6 +54,7 @@ export interface SheetView {
   holdings?: Holdings | null;
   /** XP and granted level from the campaign's ledger, or the player's own XP */
   standing?: CharacterStanding | null;
+  standingWaits?: StandingWait | null;
   approval?: SheetApproval | null;
   /** A proposal of the DM roles for this character */
   proposal?: ProposalStatus | null;
@@ -172,6 +180,7 @@ export function sheetText(view: SheetView): string {
   if (build.background) lines.push(`- Background: ${named(labels.entry('background', build.background), build.background)}`);
   if (view.own) lines.push(`- ${list([`Status: ${view.own.status}`, view.own.campaign ? `campaign: ${view.own.campaign}` : 'in no campaign'])}`);
   if (view.standing) lines.push(`- Experience Points: ${view.standing.xp}${view.standing.level ? `; level granted by the DM: ${view.standing.level}` : ''}`);
+  if (view.standingWaits) lines.push(`- Experience Points: ${STANDING_WAITS[view.standingWaits]}`);
   if (view.approval) lines.push(`- Approval: ${APPROVALS[view.approval]}`);
   if (view.proposal) lines.push(`- Proposal: ${PROPOSALS[view.proposal]}`);
 

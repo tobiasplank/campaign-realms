@@ -15,11 +15,12 @@ import { fetchCampaignPlayers } from '../../../src/lib/characters/client';
 import { openCharacterCards, type CardSummary } from '../../../src/lib/campaign/characterCards';
 import { loadCalendar, saveCalendar } from '../../../src/lib/calendar/store';
 import { addDays, addMonths, CALENDAR_LIMITS, formatGameDate, isValidDate, type CalendarPayload, type GameDate } from '../../../src/lib/calendar';
-import { loadShops, type OpenShop } from '../../../src/lib/shops';
+import { loadShops, shopRows, type OpenShop } from '../../../src/lib/shops';
 import { loadPreparedEncounters, type OpenEncounter } from '../../../src/lib/encounters/sources';
 import { loadWorldNodes, type WorldNode } from '../../../src/lib/world';
 import { localize } from '../../../src/lib/srd/content';
 import { srdContent } from '../rulesSource';
+import { originHint, originTag, requireConfirmed } from '../origin';
 import { explain, requireDm, requireModule, type ToolContext } from './context';
 import { refKey, type RulesContent } from '../../../src/lib/rules/srd521/content';
 import { loadCampaignLibrary } from '../../../src/lib/campaignContent/library';
@@ -87,7 +88,7 @@ export function shopText(shop: OpenShop, nodes: readonly WorldNode[], content: R
   const papers = payload.papers?.length ?? 0;
   const where = nodeTitle(nodes, payload.worldId);
   const merchant = nodeTitle(nodes, payload.merchant.worldId) ?? payload.merchant.name;
-  const head = `- ${shop.id} "${payload.name}"${where ? ` in ${where}` : ''}${merchant ? `, merchant ${merchant}` : ''}${payload.open ? '' : ' (closed)'}${shop.visibility === 'gm' ? ' [hidden from players]' : ''}: ${payload.stock.length} goods${papers ? `, ${papers} documents for sale` : ''}, prices ${payload.factor}%`;
+  const head = `- ${shop.id} "${payload.name}"${where ? ` in ${where}` : ''}${merchant ? `, merchant ${merchant}` : ''}${payload.open ? '' : ' (closed)'}${shop.visibility === 'gm' ? ' [hidden from players]' : ''}: ${payload.stock.length} goods${papers ? `, ${papers} documents for sale` : ''}, prices ${payload.factor}%${originTag(...shopRows(shop))}`;
   if (!details) return head;
   const goods = payload.stock.map((line) => {
     const who = onlyFor.get(refKey(line.ref));
@@ -115,7 +116,7 @@ export function encounterText(encounter: OpenEncounter, nodes: readonly WorldNod
   const place = payload.location?.startsWith('world:') ? nodeTitle(nodes, payload.location.slice(6)) : null;
   const foes = payload.participants.filter((participant) => participant.side === 'enemies').map((participant) => `${participant.count}x ${participant.label ?? (participant.source === 'srd' ? participant.ref : SOURCE_WORDS[participant.source])}`);
   const played = payload.playedAt ? `, played ${payload.playedAt.slice(0, 10)}` : '';
-  return `- ${encounter.id} "${payload.name}"${place ? ` at ${place}` : ''}${played}: ${foes.join(', ') || 'no opponents'}${payload.description ? ` — ${payload.description}` : ''}`;
+  return `- ${encounter.id} "${payload.name}"${place ? ` at ${place}` : ''}${played}: ${foes.join(', ') || 'no opponents'}${payload.description ? ` — ${payload.description}` : ''}${originTag(encounter.handle)}`;
 }
 
 export function overviewTools({ session }: ToolContext): Tool[] {
@@ -157,7 +158,7 @@ export function overviewTools({ session }: ToolContext): Tool[] {
           const open = await session.open(publicId);
           const calendar = await loadCalendar(open.summary.id, open.keys, open.identity);
           if (!calendar) return { text: 'This campaign has no in-game calendar yet; DM roles set it up on the world page.' };
-          return { text: calendarText(calendar.payload, (await loadTranslations(lang)).calendar.formats) };
+          return { text: calendarText(calendar.payload, (await loadTranslations(lang)).calendar.formats) + originHint(calendar.handle) };
         } catch (err) {
           return fail(explain(err));
         }
@@ -188,6 +189,7 @@ export function overviewTools({ session }: ToolContext): Tool[] {
           requireDm(open);
           const calendar = await loadCalendar(open.summary.id, open.keys, open.identity);
           if (!calendar) return fail('This campaign has no in-game calendar yet; DM roles set it up on the world page.');
+          requireConfirmed(calendar.handle);
           const current = movedDate(calendar.payload, input);
           const formats = (await loadTranslations(lang)).calendar.formats;
           await saveCalendar(open.summary.id, { ...calendar.payload, current }, calendar, open.keys, open.identity);

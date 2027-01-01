@@ -21,6 +21,7 @@ export const GUIDE = `# Campaign Realms for the assistant
 - You act as the signed-in member, never more. Roles: owner and dm are "DM roles" (the owner is a DM who can also appoint DMs and pass the campaign on); player and guest are players.
 - Visibility of campaign content: \`party\` (every member), \`gm\` (DM roles only), \`selected\` (an audience of parties or characters).
 - Everything is end-to-end encrypted. The tools decrypt and encrypt on the member's device.
+- A text marked "not confirmed" comes from a former member and its origin can no longer be checked. Say so when you use it. It can only be changed after a DM confirmed it in the app; do not copy it into a new entry to get around that.
 - The assistant only works while every member of the campaign agreed to it; if a tool says the campaign is not ready, tell the user who still has to agree in the campaign.
 
 ## Modules and what belongs where

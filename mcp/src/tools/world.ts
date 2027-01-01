@@ -8,12 +8,13 @@
 import type { Tool } from '../protocol';
 import { CAMPAIGN_PROPERTY, campaignArg, choice, InputError, only, optionalId, text } from '../input';
 import { isObject } from '../../../src/lib/validate';
-import { buildWorldGraph, contentVisibility, loadWorldNodes, matchesKind, type WorldKind, type WorldNode, type WorldTreeNode } from '../../../src/lib/world';
+import { buildWorldGraph, contentVisibility, loadWorldNodes, matchesKind, nodeRows, type WorldKind, type WorldNode, type WorldTreeNode } from '../../../src/lib/world';
 import { loadWorldCharacters } from '../../../src/lib/world/characters';
 import { WORLD_TYPES } from '../../../src/lib/world/node';
 import { hiddenRanks, type TieBearer } from '../../../src/lib/world/ties';
 import { buildWorldView, characterNode, entryIn, onlyKind, type WorldCharacter, type WorldViewKind } from '../../../src/lib/world/views';
 import { explain, requireDm, type ToolContext } from './context';
+import { originTag } from '../origin';
 import { applyWorld, KEY_PATTERN, loadWorldState, parseWorldItems, planWorld, withoutLostArticle, WORLD_PROPERTIES } from './worldPlan';
 
 const KINDS: readonly WorldKind[] = ['any', 'place', 'group', 'person'];
@@ -63,7 +64,7 @@ export function describeEntry(node: WorldNode, { byId, bearers, isDm }: Register
     }
   }
   if (wikiId) parts.push(`codex article ${wikiId}`);
-  return `${head}${parts.length ? `; ${parts.join('; ')}` : ''}${summary ? `: ${summary.replace(/\s+/g, ' ')}` : ''}`;
+  return `${head}${parts.length ? `; ${parts.join('; ')}` : ''}${summary ? `: ${summary.replace(/\s+/g, ' ')}` : ''}${originTag(...nodeRows(node))}`;
 }
 
 export const describeNodes = (nodes: readonly WorldNode[], register: Register): string => nodes.map((node) => `- ${describeEntry(node, register)}`).join('\n');

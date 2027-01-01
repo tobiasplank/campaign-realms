@@ -9,6 +9,7 @@
  * Writes outside the assistant's own (`ASSISTANT_WRITES`, decision D6) never
  * leave the device.
  */
+import { refuseUnconfirmed } from '../../src/lib/campaignContent/client';
 import { hasOnly, isObject } from '../../src/lib/validate';
 import { CLIENT_HEADER, OUTDATED_CODE, OUTDATED_STATUS } from '../../src/lib/versions/client';
 import { ownVersion } from '../../src/lib/versions/current';
@@ -221,6 +222,8 @@ export interface Runtime {
  * step are kept.
  */
 export function installRuntime(base: URL, nativeFetch: typeof fetch = globalThis.fetch.bind(globalThis)): Runtime {
+  // Nobody looks at what the assistant saves (origin.ts)
+  refuseUnconfirmed();
   const jar = new CookieJar();
   const runtime: Runtime = { base, jar, onUnauthorized: null };
   const wrapped: typeof fetch = async (input, init) => {

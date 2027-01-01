@@ -11,7 +11,7 @@ import type { AiStage } from '../../../src/lib/campaignContent/aiMark';
 import { uuidV7 } from '../../../src/lib/crypto/campaignContent';
 import { isObject, isUuid, type PlainObject } from '../../../src/lib/validate';
 import { WIKI_DOC_LIMITS, type WikiDoc } from '../../../src/lib/wiki/doc';
-import { contentVisibility, HiddenLinksError, loadWorldNodes, matchesKind, saveWorldNode, type SaveWorldOptions, type WorldKind, type WorldNode, type WorldNodeInput } from '../../../src/lib/world';
+import { contentVisibility, HiddenLinksError, loadWorldNodes, matchesKind, nodeRows, saveWorldNode, type SaveWorldOptions, type WorldKind, type WorldNode, type WorldNodeInput } from '../../../src/lib/world';
 import { loadWorldCharacters } from '../../../src/lib/world/characters';
 import type { VisibilityOf } from '../../../src/lib/world/links';
 import { WORLD_LIMITS, WORLD_TYPES, type WorldType } from '../../../src/lib/world/node';
@@ -20,6 +20,7 @@ import { canSaveLocked } from '../../../src/lib/world/saving';
 import { hiddenRanks, mergeTies, NO_TIES, TIE_LIMITS, type Membership, type TieBearer, type WorldTies } from '../../../src/lib/world/ties';
 import type { OpenCampaign } from '../session';
 import { articleDoc, storeArticle } from './article';
+import { originTag } from '../origin';
 import { explain } from './context';
 
 export const KEY_PATTERN = /^[a-z][a-z0-9_-]{0,39}$/;
@@ -338,6 +339,8 @@ export function planWorld(items: readonly WorldItem[], { nodes: stored, characte
     if (how === 'reused' || !node) return reused;
     if (changed.has(id)) say('this entry is changed twice in one call.');
     changed.add(id);
+    // Saving would vouch for the whole entry in the user's name (origin.ts)
+    if (previous && originTag(...nodeRows(previous))) say('a former member wrote this entry, and no DM has confirmed it yet. Tell the user; a DM reads it in the app and chooses "Confirm entry" there.');
     const type = args.type ?? node.payload.type;
     const kind = kindOf(type);
     if (previous && kindOf(previous.payload.type) !== kind) say(`${KIND_WORDS[kindOf(previous.payload.type)]} can't become ${KIND_WORDS[kind]}.`);
