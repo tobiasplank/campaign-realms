@@ -386,6 +386,7 @@ export const PARTS = {
       'src/lib/campaign/inventoryOpen.ts',
       'src/lib/campaign/inventoryServer.ts',
       'src/lib/campaign/inventoryEntryCheck.ts',
+      'src/lib/campaign/inventoryRewrap.ts',
       'src/lib/campaign/inventoryStore.ts',
       'src/lib/campaign/inventoryWire.ts',
       'src/lib/campaign/inventoryWorkers.ts',

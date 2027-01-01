@@ -4667,6 +4667,13 @@ export type Database = {
           user_id: string
         }[]
       }
+      npc_inventory_to_take: {
+        Args: { p_campaign_id: string }
+        Returns: {
+          character_id: string
+          entry_id: string
+        }[]
+      }
       old_encounter_events: {
         Args: {
           p_after_encounter?: string

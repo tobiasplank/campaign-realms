@@ -113,6 +113,13 @@ export const GET: APIRoute = async (context) => {
     return json({ success: true, missing: (data ?? []).map((row) => ({ entryId: row.entry_id, userId: row.user_id })) });
   }
 
+  if (context.url.searchParams.get('npcTake') === '1') {
+    if (!UUID.test(campaignId)) return errorResponse('notFound', 404, locale);
+    const { data, error } = await supabase.rpc('npc_inventory_to_take', { p_campaign_id: campaignId });
+    if (error) return rpcError(error, locale, 'Listing NPC entries to take over');
+    return json({ success: true, missing: (data ?? []).map((row) => ({ entryId: row.entry_id, characterId: row.character_id })) });
+  }
+
   if (context.url.searchParams.get('dmStale') === '1') {
     if (!UUID.test(campaignId)) return errorResponse('notFound', 404, locale);
     const { data, error } = await supabase.rpc('inventory_dm_stale', { p_campaign_id: campaignId });
