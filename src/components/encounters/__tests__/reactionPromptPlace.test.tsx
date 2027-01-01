@@ -19,4 +19,8 @@ describe('reaction prompts of a running fight', () => {
   it('leave only the newest sticking when several ask, so no answer of an older one shows below it', () => {
     expect(readFileSync('src/styles/fight.css', 'utf8')).toMatch(/\.realm-reaction-prompt:has\(~ \.realm-reaction-prompt\) \{\s*position: static;/);
   });
+
+  it('wrap long answers instead of cutting them off on a phone', () => {
+    expect(readFileSync('src/styles/fight.css', 'utf8')).toMatch(/\.realm-reaction-prompt \.realm-btn \{[^}]*white-space: normal;/);
+  });
 });

@@ -51,12 +51,12 @@ export default function ReactionPrompt({ dictionary, trigger, say, spells, featu
       </p>
       <div className="realm-reaction-prompt__ways mx-auto flex w-full max-w-md flex-col items-stretch gap-1">
         {spells.map((name, index) => (
-          <Button key={name} variant={index === 0 ? 'primary' : undefined} fullWidth icon="wand" onClick={() => onChoose({ spell: name })}>
+          <Button key={name} variant={index === 0 ? 'primary' : undefined} fullWidth className="realm-btn--wraps" icon="wand" onClick={() => onChoose({ spell: name })}>
             {formatMessage(t.cast, { name })}
           </Button>
         ))}
         {features.map((feature, index) => (
-          <Button key={feature.key} variant={spells.length === 0 && index === 0 ? 'primary' : undefined} fullWidth icon="shield" onClick={() => onChoose({ feature: feature.key })}>
+          <Button key={feature.key} variant={spells.length === 0 && index === 0 ? 'primary' : undefined} fullWidth className="realm-btn--wraps" icon="shield" onClick={() => onChoose({ feature: feature.key })}>
             {formatMessage(t.use, { name: feature.name })}
           </Button>
         ))}

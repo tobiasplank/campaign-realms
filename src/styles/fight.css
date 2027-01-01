@@ -1313,11 +1313,19 @@
 .realm-reaction-prompt .realm-btn {
   flex-shrink: 0;
   scroll-margin-block: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  white-space: normal;
 }
 
 /* Several ask at once: only the newest sticks, or the answers of an older one would show below it and be pressed for the wrong figure */
 .realm-reaction-prompt:has(~ .realm-reaction-prompt) {
   position: static;
+}
+
+/* Down to the edge, or a strip of the older one's answers stays free below */
+.realm-reaction-prompt ~ .realm-reaction-prompt {
+  bottom: 0;
 }
 
 /* A phone held sideways: the answers stand beside the question */
