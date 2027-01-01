@@ -4242,7 +4242,7 @@ begin
   insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
   values (v_wiki, v_camp, v_left, 'wiki', 'party', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode(repeat('00', 3374), 'hex'));
   insert into public.campaign_inventory_entries (campaign_id, author_id, author_role, party_id, status, dm_key_version, dm_wrapped_key, iv, ciphertext, signature)
-  values (v_camp, v_left, 'player', v_party, 'applied', 1, decode(repeat('00', 1181), 'hex'), decode(repeat('00', 12), 'hex'), decode(repeat('00', 256), 'hex'), decode(repeat('00', 3375), 'hex'))
+  values (v_camp, v_left, 'leader', v_party, 'applied', 1, decode(repeat('00', 1181), 'hex'), decode(repeat('00', 12), 'hex'), decode(repeat('00', 256), 'hex'), decode(repeat('00', 3375), 'hex'))
   returning id into v_chest;
   perform pg_temp.expect('they leave', pg_temp.try_as('goesleft', format('select public.leave_campaign(%L)', v_camp)), 'ok');
   perform pg_temp.expect('and are no member any more', (select count(*)::text from public.campaign_members m where m.campaign_id = v_camp and m.user_id = v_left), '0');
