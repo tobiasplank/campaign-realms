@@ -29,7 +29,7 @@
     "de": "/releases/20270105-delete-account/delete-de.webp"
   },
   "alt": {
-    "en": "The window “Delete account”: two campaigns, each with the choice of who takes it over",
-    "de": "Das Fenster „Konto löschen“: zwei Kampagnen, jeweils mit der Wahl, wer sie übernimmt"
+    "en": "The window “Delete account”: two campaigns, each with the choice of who takes it over, and one that is deleted with the account",
+    "de": "Das Fenster „Konto löschen“: zwei Kampagnen, jeweils mit der Wahl, wer sie übernimmt, und eine, die mit dem Konto gelöscht wird"
   }
 }

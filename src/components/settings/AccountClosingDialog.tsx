@@ -273,17 +273,19 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
       <li key={campaign.id} className="realm-closing__campaign">
         {campaign.picture ? <img src={campaign.picture} alt="" className="realm-picture-rows__picture object-cover" /> : <span />}
         <p className="wrap-break-word font-serif text-lg font-medium leading-tight text-heading">{campaign.title}</p>
-        <SelectField
-          className="realm-closing__heir"
-          label={formatMessage(t.heirOf, { title: campaign.title })}
-          hideLabel
-          value={heir?.id ?? NOBODY}
-          options={[{ value: NOBODY, label: t.nobody }, ...candidatesOf(campaign).map((member) => ({ value: member.id, label: formatMessage(member.role === 'dm' ? t.optionDm : t.optionPlayer, { name: nameOf(member.name) }) }))]}
-          onChange={(id) => setHeirs({ ...heirs, [campaign.id]: id || null })}
-          disabled={busy}
-        />
+        {outcome.kind !== 'alone' && (
+          <SelectField
+            className="realm-closing__heir"
+            label={formatMessage(t.heirOf, { title: campaign.title })}
+            hideLabel
+            value={heir?.id ?? NOBODY}
+            options={[{ value: NOBODY, label: t.nobody }, ...candidatesOf(campaign).map((member) => ({ value: member.id, label: formatMessage(member.role === 'dm' ? t.optionDm : t.optionPlayer, { name: nameOf(member.name) }) }))]}
+            onChange={(id) => setHeirs({ ...heirs, [campaign.id]: id || null })}
+            disabled={busy}
+          />
+        )}
         <div className="realm-closing__outcome space-y-2 text-xs text-fg-secondary">
-          {!heir && <p>{t.nobodyText}</p>}
+          {!heir && <p>{outcome.kind === 'alone' ? t.alone : t.nobodyText}</p>}
           {!heir && losing && <Alert tone="warning">{t.nobodyLost}</Alert>}
           {heir && losing && blocked && (
             <Alert
@@ -344,8 +346,8 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
           <>
             <ul className="space-y-4">
               {fact('hourglass', t.grace)}
-              {fact('undo', t.keep)}
               {fact('trash', t.gone)}
+              {fact('undo', t.keep)}
             </ul>
             <More label={t.more}>{t.goneMore}</More>
           </>
@@ -358,8 +360,7 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
         )}
         {step === 'campaigns' && (
           <>
-            {shared.length > 0 && <ul className="space-y-5">{shared.map(campaignRow)}</ul>}
-            {alone.length > 0 && <p className="text-sm text-fg-secondary">{formatMessage(t.alone, { titles: titlesOf(alone) })}</p>}
+            <ul className="space-y-5">{[...shared, ...alone].map(campaignRow)}</ul>
             <More label={t.more}>{t.invites}</More>
           </>
         )}
