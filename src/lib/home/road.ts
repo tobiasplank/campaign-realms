@@ -1,18 +1,25 @@
 /**
- * The way drawn upon the parchment of the roadmap (redesign, stage 1). All
- * points are shares of the parchment (0 to 100), so the drawing stretches with
- * it and the texts beside the points stay readable.
+ * The way drawn upon the parchment of the roadmap (redesign, stage 1). On wide
+ * screens `x` is a share of its width (0 to 100) and `y` counts in rem from its
+ * top, so the drawing stretches with it and every row keeps room for its texts.
  */
 
 export type Point = readonly [x: number, y: number];
 
 /** How far a row of steps rises and falls around its line */
-const WAVES = [0.4, -1.4, 0.9, -1.1, 0.7, -0.6];
+const WAVES = [0.23, -0.81, 0.52, -0.64, 0.41, -0.35];
 
 /** Points of a row, evenly spread between two edges; `from` > `to` runs to the left */
 export function rowPoints(count: number, y: number, from: number, to: number): Point[] {
   const step = count > 1 ? (to - from) / (count - 1) : 0;
   return Array.from({ length: count }, (_, i): Point => [round(count > 1 ? from + step * i : (from + to) / 2), round(y + (WAVES[i % WAVES.length] ?? 0))]);
+}
+
+/** How far the curve leans along the way from one neighbor to the other, at most `reach` */
+function handle(from: Point, to: Point, reach: number): Point {
+  const [x, y] = [(to[0] - from[0]) / 6, (to[1] - from[1]) / 6];
+  const share = Math.min(1, reach / (Math.hypot(x, y) || 1));
+  return [x * share, y * share];
 }
 
 /** A soft curve through all points (Catmull-Rom as an SVG path) */
@@ -25,34 +32,78 @@ export function smoothPath(points: readonly Point[]): string {
     const c = points[i + 1] ?? b;
     const a = points[i - 1] ?? b;
     const d = points[i + 2] ?? c;
-    path += `C${round(b[0] + (c[0] - a[0]) / 6)} ${round(b[1] + (c[1] - a[1]) / 6)} ${round(c[0] - (d[0] - b[0]) / 6)} ${round(c[1] - (d[1] - b[1]) / 6)} ${c[0]} ${c[1]}`;
+    // Beside a long stretch a short one would overshoot and kink, so the handles stay within it
+    const reach = Math.hypot(c[0] - b[0], c[1] - b[1]) * 0.4;
+    const out = handle(a, c, reach);
+    const into = handle(b, d, reach);
+    path += `C${round(b[0] + out[0])} ${round(b[1] + out[1])} ${round(c[0] - into[0])} ${round(c[1] - into[1])} ${c[0]} ${c[1]}`;
   }
   return path;
 }
 
 const round = (value: number) => Math.round(value * 100) / 100;
 
-/** Where the way stands today: behind the last step that is done */
-export const HERE: Point = [92.75, 20.4];
+/** So many steps stand beside each other, and so many more a press on the button shows */
+export const ROW_MAX = 6;
 
-/** The done steps reach from edge to edge of this row, whatever their number */
-const DONE_ROW = [7.75, 82] as const;
+/** How many steps are shown of each part */
+export interface RoadSteps {
+  done: number;
+  now: number;
+  planned: number;
+}
 
-/** The whole way: along the done steps to the right, back along the running ones, out along the plans */
-export function roadPlan(done: number, now: number, planned: number) {
-  const [from, to] = DONE_ROW;
-  const donePoints = rowPoints(done, 16.5, from, to);
-  const nowPoints = rowPoints(now, 51, 89, 11);
-  const plannedPoints = rowPoints(planned, 81, 11, 89);
-  return {
-    donePoints,
-    /** As wide as the text of a done step may be, so that none touches its neighbor */
-    doneWidth: round(Math.min(9.75, (to - from) / Math.max(1, done - 1) - 0.4)),
-    nowPoints,
-    plannedPoints,
-    walked: smoothPath([[2.5, 19], ...donePoints, HERE]),
-    ahead: smoothPath([HERE, [96.5, 29], [97, 40], [94.5, 48], ...nowPoints, [4.5, 53], [2.6, 64], [4.5, 75], ...plannedPoints, [97, 80]]),
+/** Steps per row: the done ones are full from the newest back, the coming ones from the next on */
+const rowsOf = (count: number): number[] => Array.from({ length: Math.ceil(count / ROW_MAX) }, (_, i) => Math.min(ROW_MAX, count - i * ROW_MAX));
+
+/** From one row down to the next, around the edge where the first one ends */
+const turn = (right: boolean, from: number, to: number): Point[] =>
+  [[95.5, from + 1.2], [97.4, (from + to) / 2], [95.5, to - 1.8]].map(([x = 0, y = 0]): Point => [round(right ? x : 100 - x), round(y)]);
+
+/**
+ * The whole way on wide screens: row after row, to the right and back again.
+ * The newest done row always runs to the right, up to where we are, so older
+ * rows only push it down and never turn it around.
+ */
+export function roadPlan(steps: RoadSteps) {
+  const doneRows = rowsOf(steps.done).reverse();
+  const done: Point[] = [];
+  const walked: Point[] = [];
+  let y = 9.57;
+  doneRows.forEach((count, i) => {
+    const right = (doneRows.length - i) % 2 === 1;
+    const newest = i === doneRows.length - 1;
+    const points = newest ? rowPoints(count, y, 11, 80) : right ? rowPoints(count, y, 11, 89) : rowPoints(count, y, 89, 11);
+    if (i === 0) walked.push([right ? 2.5 : 97.5, round(y + 1.45)]);
+    done.push(...points);
+    walked.push(...points);
+    if (!newest) {
+      walked.push(...turn(right, y, y + 13.5));
+      y += 13.5;
+    }
+  });
+  const here: Point = [92.75, round(y + 2.26)];
+  const ahead: Point[] = [here];
+  const heads = { now: round(y + 10.15), planned: 0 };
+  let right = true;
+  let from = here[1];
+  const coming = (count: number, first: number) => {
+    y = first;
+    return rowsOf(count).flatMap((inRow, i) => {
+      if (i > 0) y += 16;
+      ahead.push(...turn(right, from, y));
+      right = !right;
+      const points = right ? rowPoints(inRow, y, 11, 89) : rowPoints(inRow, y, 89, 11);
+      ahead.push(...points);
+      from = y;
+      return points;
+    });
   };
+  const now = coming(steps.now, y + 20);
+  heads.planned = round(y + 6.4);
+  const planned = coming(steps.planned, y + 17.4);
+  ahead.push([right ? 97 : 3, round(y - 0.58)]);
+  return { height: round(y + 11), heads, done, here, now, planned, walked: smoothPath([...walked, here]), ahead: smoothPath(ahead) };
 }
 
 /**

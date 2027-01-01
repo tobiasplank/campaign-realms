@@ -636,8 +636,10 @@ export const texts: typeof english = {
       here: "Wir sind hier",
       now: "In Arbeit",
       planned: "Geplant",
+      earlier: "Frühere Schritte anzeigen",
+      more: "Weitere Schritte anzeigen",
       steps: {
-        first: { title: "Erste Version online" },
+        first: { title: "Alpha-Version online" },
         fightPage: { title: "Eigene Seite für den Kampf und der Assistent" },
         paintings: { title: "Gemalte Bilder, Dokumente und Verfolgungen" },
         mapFights: { title: "Karten zeichnen, Nebel und Kämpfe auf der Karte" },
