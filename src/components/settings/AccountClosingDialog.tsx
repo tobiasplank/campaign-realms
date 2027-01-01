@@ -34,6 +34,7 @@ import { refuseCode } from '../../lib/ui/codeField';
 import { fieldText } from '../../lib/ui/fieldText';
 import { formatCount, formatMessage } from '../../lib/ui/format';
 import { shownMessage } from '../../lib/ui/serverMessage';
+import { scrollBehavior } from '../../lib/ui/motion';
 import { queueToast, showToast } from '../../lib/ui/toast';
 import { openUnlockStep } from '../../lib/ui/unlockStep';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
@@ -100,6 +101,8 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
   /** Campaigns the member was told about before pressing again */
   const [told, setTold] = useState<readonly string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  /** A code is on its way by mail: nothing went wrong */
+  const [sent, setSent] = useState<string | null>(null);
   const active = useRef(true);
   const fields = useRef<HTMLDivElement>(null);
   const undos = useRef<HeirUndo[]>([]);
@@ -121,6 +124,14 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
       active.current = false;
     };
   }, [load, errors.loadFailed]);
+
+  // The field for a mailed code comes late, and on a phone below what is seen
+  useEffect(() => {
+    if (!sent) return;
+    const input = fields.current?.querySelector<HTMLElement>('[data-code-input]');
+    input?.focus({ preventScroll: true });
+    input?.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
+  }, [sent]);
 
   // While a Co-Owner lacks the key, this page goes on handing it over
   const missing = loaded ? missingKeys(loaded.campaigns, heirs) : [];
@@ -176,7 +187,9 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
 
   /** Says what went wrong, and asks for the code the server wants */
   const refuse = (err: unknown, sentCode: boolean) => {
-    setError(shownMessage(err, errors.failed));
+    const text = shownMessage(err, errors.failed);
+    if (err instanceof CodeAskedError && err.factor === 'mail' && !sentCode) setSent(text);
+    else setError(text);
     setBusy(false);
     if (!(err instanceof CodeAskedError)) return;
     setProved(false);
@@ -191,6 +204,7 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
     if (asked && !proved && !code) return setError(asked === 'mail' ? errors.codeSent : errors.codeRequired);
     setBusy(true);
     setError(null);
+    setSent(null);
     if (!proved) {
       try {
         await deleteAccount(password, code, true);
@@ -330,6 +344,7 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
             </>
           )}
           {missing.some((id) => told.includes(id)) && <Alert tone="warning">{t.waiting}</Alert>}
+          {sent && <Alert icon="mail">{sent}</Alert>}
           {error && <Alert tone="danger">{error}</Alert>}
         </div>
       </div>

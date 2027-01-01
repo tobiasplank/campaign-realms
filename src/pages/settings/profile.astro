@@ -25,7 +25,7 @@ const { codeField, mfaChallenge } = getTranslations(locale).auth;
   <section class="realm-settings__part">
     <h3>{t('closing.dialog.sectionTitle')}</h3>
     <p class="mb-3">{t('closing.dialog.sectionText')}</p>
-    <AccountClosing client:visible lang={locale} userId={user.id} hasApp={user.mfaEnabled === true} codeLabels={{ codeField, mfaChallenge }} label={t('closing.dialog.open')} />
+    <AccountClosing client:load lang={locale} userId={user.id} hasApp={user.mfaEnabled === true} codeLabels={{ codeField, mfaChallenge }} label={t('closing.dialog.open')} />
   </section>
   <section slot="side" class="realm-settings__part">
     <h3>{t('settings.history.heading')}</h3>
