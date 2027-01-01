@@ -30,7 +30,7 @@ export const texts = {
     count: "{count} prepared",
     countOf: "{count} of {max} prepared",
     slots: { one: "1 spell slot", some: "{count} spell slots" },
-    chosen: { none: "none chosen", lower: "only for spells of lower levels", some: "{count} chosen" },
+    chosen: { none: "none chosen", some: "{count} chosen" },
     pact: { one: "You have 1 Pact Magic slot. With it you cast your spells at level {level}.", some: "You have {count} Pact Magic slots. With them you cast your spells at level {level}." },
     joint: { only: "You have these spell slots only once, for all your classes together.", belowPact: "You have the spell slots below only once, for all your classes together." },
     newHere: "New at this level",

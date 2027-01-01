@@ -81,8 +81,8 @@ export const spellSlotsOf = (classes: readonly SpellcastingInfo[]): SpellSlots =
   highest: Object.fromEntries(classes.map(({ prefix, maxSpellLevel }) => [`${prefix}.spells`, maxSpellLevel])),
 });
 
-/** Spells by level. `slots`: levels with slots stand there without a spell too, so a gap shows */
-export function byLevel<T extends { level: number }>(options: readonly T[], slots: readonly number[] = []): { level: number; options: T[] }[] {
-  const levels = new Set([...options.map(({ level }) => level), ...slots.flatMap((count, index) => (count > 0 ? [index + 1] : []))]);
+/** Spells by level. `slots`: levels with slots stand there without a spell too, so a gap shows; not above `highest`, where nothing could fill it */
+export function byLevel<T extends { level: number }>(options: readonly T[], slots: readonly number[] = [], highest = Infinity): { level: number; options: T[] }[] {
+  const levels = new Set([...options.map(({ level }) => level), ...slots.flatMap((count, index) => (count > 0 && index < highest ? [index + 1] : []))]);
   return [...levels].sort((a, b) => a - b).map((level) => ({ level, options: options.filter((option) => option.level === level) }));
 }

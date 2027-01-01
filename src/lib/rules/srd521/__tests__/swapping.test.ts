@@ -131,6 +131,9 @@ describe('spells by level', () => {
     expect(byLevel([three, one])).toEqual([{ level: 1, options: [one] }, { level: 3, options: [three] }]);
     expect(byLevel([three, one], [4, 3, 2])).toEqual([{ level: 1, options: [one] }, { level: 2, options: [] }, { level: 3, options: [three] }]);
     expect(byLevel([], [2, 0])).toEqual([{ level: 1, options: [] }]);
+    // Nothing may be chosen above: no gap, but what stands there anyway stays
+    expect(byLevel([one], [4, 3, 2], 2)).toEqual([{ level: 1, options: [one] }, { level: 2, options: [] }]);
+    expect(byLevel([three, one], [4, 3, 2], 1)).toEqual([{ level: 1, options: [one] }, { level: 3, options: [three] }]);
   });
 
   it('knows the slots of the rules, shared ones and those of a Warlock', () => {

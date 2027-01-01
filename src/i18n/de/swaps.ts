@@ -32,7 +32,7 @@ export const texts: typeof english = {
     count: "{count} vorbereitet",
     countOf: "{count} von {max} vorbereitet",
     slots: { one: "1 Zauberplatz", some: "{count} Zauberplätze" },
-    chosen: { none: "keiner gewählt", lower: "nur für Zauber niedrigerer Grade", some: "{count} gewählt" },
+    chosen: { none: "keiner gewählt", some: "{count} gewählt" },
     pact: { one: "Du hast 1 Paktplatz. Damit wirkst du deine Zauber auf Grad {level}.", some: "Du hast {count} Paktplätze. Damit wirkst du deine Zauber auf Grad {level}." },
     joint: { only: "Diese Zauberplätze hast du nur einmal, für alle deine Klassen zusammen.", belowPact: "Die Zauberplätze unten hast du nur einmal, für alle deine Klassen zusammen." },
     newHere: "Neu auf dieser Stufe",
