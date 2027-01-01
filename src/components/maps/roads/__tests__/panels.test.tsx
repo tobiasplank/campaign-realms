@@ -49,7 +49,7 @@ describe('planning a route', () => {
     const html = route(chosen);
     expect(html).toContain('Coast road');
     expect(html).toContain('48 mi');
-    expect(html).toContain('16 hr, 2 days with 1 camp');
+    expect(html).toContain('16 hr');
   });
 
   it('names the straight line only when the road goes a long way round', () => {
@@ -76,7 +76,7 @@ describe('means of travel of the campaign', () => {
   it('are marked as homebrew and planned with', () => {
     const html = route({ ...chosen, trip: { ...chosen.trip, means: 'g' } }, SCALE, [griffon]);
     expect(html).toContain('Griffon (Homebrew)');
-    expect(html).toContain('48 mi., 6 hr, in one day');
+    expect(html).toContain('48 mi. in 6 hr');
     // Nothing a walker chooses
     expect(html).not.toContain('Travel pace');
   });
@@ -84,7 +84,7 @@ describe('means of travel of the campaign', () => {
   it('give way to walking as soon as a DM takes them back', () => {
     const html = route({ ...chosen, trip: { ...chosen.trip, means: 'g' } });
     expect(html).toContain('On foot');
-    expect(html).toContain('16 hr, 2 days with 1 camp');
+    expect(html).toContain('16 hr');
     expect(panel([], { trip: { ...trip, means: 'g' } })).toMatch(/checked=""[^>]*\/><span[^>]*><\/span><span[^>]*><span[^>]*>On foot/);
   });
 

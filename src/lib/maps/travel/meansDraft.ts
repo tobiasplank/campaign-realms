@@ -41,6 +41,15 @@ export const milesOf = ({ speed }: MeansDraft, before: SharedMeans | null, lang:
 export const isSame = (a: SharedMeans, b: SharedMeans): boolean =>
   a.shared === b.shared && a.means.name === b.means.name && a.means.way === b.means.way && a.means.speed === b.means.speed && a.means.hours === b.means.hours && a.means.slowed === b.means.slowed;
 
+/**
+ * What the form is compared with once `newest` is found. What was `sent` from
+ * here may have been stored although its answer got lost; with a further
+ * state after it, only `sent` shows that the other DM changed it back.
+ */
+export function knownBefore<T extends SharedMeans & { handle: { revision: number } }>(before: T, newest: T, sent: SharedMeans | null): SharedMeans {
+  return sent && (isSame(newest, sent) || newest.handle.revision > before.handle.revision + 1) ? sent : before;
+}
+
 /** The form after someone else stored `newest`: their changes count, except where this one was changed as well */
 export function takenIn(draft: MeansDraft, before: SharedMeans, newest: SharedMeans, lang: Locale): MeansDraft {
   const [old, next] = [draftOf(before, lang), draftOf(newest, lang)];

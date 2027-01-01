@@ -3,7 +3,7 @@ import type { CampaignKeys } from '../../../campaign/keys';
 import type { Identity } from '../../../crypto/identity';
 import { saveCampaignContent } from '../../../campaignContent/client';
 import type { TravelMeans } from '../means';
-import { draftOf, isSame, milesOf, NEW_MEANS, takenIn, type SharedMeans } from '../meansDraft';
+import { draftOf, isSame, knownBefore, milesOf, NEW_MEANS, takenIn, type SharedMeans } from '../meansDraft';
 import { saveMeans } from '../meansStore';
 
 vi.mock('../../../campaignContent/client', async (original) => ({ ...(await original<object>()), saveCampaignContent: vi.fn() }));
@@ -26,6 +26,17 @@ describe('a form while another DM stores the same means of travel', () => {
   it('keeps that it was shared here while the other one changed something else', () => {
     const hidden = { ...open, shared: false };
     expect(takenIn({ ...draftOf(hidden, 'de'), shared: true }, hidden, { means: { ...griffon, hours: 5 }, shared: false }, 'de')).toMatchObject({ shared: true, hours: 5 });
+  });
+
+  it('sees that sharing was taken back although the answer to sharing it got lost', () => {
+    const at = (revision: number, shared: boolean) => ({ means: griffon, shared, handle: { revision } });
+    const [before, sent, newest] = [at(1, false), { means: griffon, shared: true }, at(3, false)];
+    const known = knownBefore(before, newest, sent);
+    expect(isSame(newest, known)).toBe(false);
+    expect(takenIn(draftOf(sent, 'en'), known, newest, 'en').shared).toBe(false);
+    // The own state is the newest, or never arrived
+    expect(knownBefore(before, at(2, true), sent)).toBe(sent);
+    expect(knownBefore(before, at(2, false), sent)).toBe(before);
   });
 
   it('knows its own values again', () => {
