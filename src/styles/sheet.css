@@ -347,6 +347,11 @@
   box-shadow: none;
 }
 
+/* While the tabs stand right below it, nothing shows through the bar above either */
+body:has(.realm-sheet-bar[data-stuck]) .realm-navbar {
+  background-color: var(--realm-ground);
+}
+
 .realm-sheet__grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
