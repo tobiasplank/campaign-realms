@@ -1,0 +1,6 @@
+{
+  "parts": {
+    "maps": "patch"
+  },
+  "summary": "Store with a shared drawing when each field of a part was changed, so that nobody's last change is lost when several draw with a bad connection"
+}

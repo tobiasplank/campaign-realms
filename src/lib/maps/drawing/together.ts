@@ -14,11 +14,10 @@
 import { packText, unpackText } from '../../crypto/packing';
 import { isInt, isUuid, objectWith } from '../../validate';
 import type { LiveType } from '../../realtime/live';
-import { isFieldName } from './fields';
-import { isWriter, parseEntries, type DrawingEntry } from './merge';
+import { parseEntries, type DrawingEntry } from './merge';
 import type { CellPoint } from './outline';
 import { parsePart, parsePoints, type DrawingPart } from './parts';
-import type { FieldStamps } from './pending';
+import { parseStamps, stampsById, writtenStamps, type FieldStamps, type WrittenStamps } from './pending';
 import type { DrawingSaver } from './saving';
 import { parseSettings, type StampedSettings } from './settings';
 
@@ -37,8 +36,6 @@ const RETRY_WAITS_MS = [1000, 2000, 5000, 10_000, 30_000] as const;
 /** One packet with changes: parts, and characters of them before packing */
 const ENTRIES_MAX = 200;
 const TEXT_MAX = 300_000;
-/** Fields of one part with a counter; more than any part has */
-const FIELDS_MAX = 200;
 /** Unpacked content no honest packet reaches */
 const UNPACKED_MAX = 4 * 1024 * 1024;
 
@@ -64,34 +61,12 @@ export async function unpackShared(bytes: Uint8Array): Promise<unknown> {
   }
 }
 
-const sharedStamps = (id: string, { loaded, set }: FieldStamps) => ({ id, loaded, set: [...set].slice(-FIELDS_MAX).map(([field, { step, writer }]) => ({ field, step, writer })) });
-
-/** No field can have changed later than the part it belongs to: a higher counter would win against every change that follows */
-function parseStamps(value: unknown, entries: readonly DrawingEntry[]): Map<string, FieldStamps> | null {
-  if (value === undefined) return new Map();
-  if (!Array.isArray(value) || value.length > ENTRIES_MAX) return null;
-  const steps = new Map(entries.map(({ id, step }) => [id, step]));
-  const all = new Map<string, FieldStamps>();
-  for (const one of value) {
-    const raw = objectWith(one, ['id', 'loaded', 'set']);
-    const latest = raw && isUuid(raw.id) ? steps.get(raw.id.toLowerCase()) : undefined;
-    if (!raw || !isUuid(raw.id) || latest === undefined || !isInt(raw.loaded, 0, latest) || !Array.isArray(raw.set) || raw.set.length > FIELDS_MAX) return null;
-    const set = new Map<string, { step: number; writer: string }>();
-    for (const other of raw.set) {
-      const mark = objectWith(other, ['field', 'step', 'writer']);
-      if (!mark || !isFieldName(mark.field) || !isInt(mark.step, 1, latest) || !isWriter(mark.writer)) return null;
-      set.set(mark.field, { step: mark.step, writer: mark.writer });
-    }
-    all.set(raw.id.toLowerCase(), { loaded: raw.loaded, set });
-  }
-  return all;
-}
-
 export function parseChanges(value: unknown): SharedChanges | null {
   const raw = objectWith(value, ['entries', 'settings', 'stamps']);
   const entries = raw && Array.isArray(raw.entries) && raw.entries.length <= ENTRIES_MAX ? parseEntries(raw.entries) : null;
-  const stamps = entries && parseStamps(raw?.stamps, entries);
-  if (!raw || !entries || !stamps) return null;
+  const written = entries && (raw?.stamps === undefined ? [] : parseStamps(raw.stamps, entries));
+  if (!raw || !entries || !written) return null;
+  const stamps = stampsById(written);
   if (raw.settings === undefined) return { entries, settings: null, stamps };
   const settings = parseSettings(raw.settings);
   return settings && { entries, settings, stamps };
@@ -252,21 +227,20 @@ export function openTogether({ session: own, saver, send: post, onState, onLost,
   const send = (type: SharedType, content: object): Promise<boolean> => post(type, content).catch(() => false);
 
   /** The next changes that fit into one packet, as they stand now */
-  const nextChanges = (): { content: { entries: DrawingEntry[]; settings?: StampedSettings; stamps?: object[] }; ids: (string | null)[] } => {
+  const nextChanges = (): { content: { entries: DrawingEntry[]; settings?: StampedSettings; stamps?: WrittenStamps[] }; ids: (string | null)[] } => {
     const { drawing, settings } = saver.current();
     const entries: DrawingEntry[] = [];
     const ids: (string | null)[] = [];
-    const stamps: object[] = [];
+    const stamps: WrittenStamps[] = [];
     let length = 0;
     for (const id of outbox) {
       const entry = id === null ? null : drawing.get(id);
       if (entry) {
-        const known = sharedStamps(entry.id, saver.stampsOf(entry));
+        const known = writtenStamps(entry, saver.stampsOf(entry));
         length += JSON.stringify([entry, known]).length;
         if (entries.length > 0 && (length > TEXT_MAX || entries.length >= ENTRIES_MAX)) break;
         entries.push(entry);
-        // Without them a part counts as loaded with this state
-        if (known.set.length > 0 || known.loaded !== entry.step) stamps.push(known);
+        if (known) stamps.push(known);
       }
       ids.push(id);
     }
