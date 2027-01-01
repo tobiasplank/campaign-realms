@@ -1,0 +1,4 @@
+{
+  "parts": { "accounts": "patch" },
+  "summary": "The privacy policy says how long backups are kept and that an encrypted copy is stored separately from the server"
+}

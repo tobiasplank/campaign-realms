@@ -140,7 +140,11 @@ When Campaign Realms is accessed, technical data such as IP address, time, reque
 
 ### Backups
 
-We back up the database and uploaded files daily. Encrypted content remains encrypted in the backups. Backups are deleted after 14 days; deleted data may therefore remain in backups for up to 14 days.
+We back up the database, uploaded files and the rest of the server daily. Encrypted content remains encrypted in the backups.
+
+We store a copy of the backups separately from the server on a network storage device (NAS) of our own. This lets us restore the data if the server fails. Before a backup leaves the server, we encrypt it completely.
+
+We delete every backup and every copy of it no later than 28 days after the date of the data it contains, even if no new backup succeeds. Deleted data may therefore remain in backups for up to 28 days.
 
 ### Fonts and icons
 
