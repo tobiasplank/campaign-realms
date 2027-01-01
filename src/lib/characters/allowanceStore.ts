@@ -8,6 +8,7 @@ import { saveWithRetry } from '../campaignContent/library';
 import { fetchUnlockRecipients } from '../campaignContent/unlocks';
 import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
+import { mayUse } from '../crypto/formerMembers';
 import { keyTrust } from '../crypto/keyTrust';
 import { withAllowance, type Allowance } from './allowances';
 import { ALLOWANCE_CONTENT } from './kinds';
@@ -32,6 +33,8 @@ async function openAll(campaignId: string, keys: CampaignKeys, identity: Identit
     await Promise.all(
       rows.map(async (row): Promise<[string, Opened]> => {
         const opened = await openCampaignContent(ALLOWANCE_CONTENT, row, keys, identity);
+        // A permission nobody stands for any more allows nothing: a DM gives it anew
+        if (opened.ok && !mayUse(opened.handle)) return [row.id, { points: 'damaged', handle: null }];
         return [row.id, opened.ok ? { points: opened.value.payload.points, handle: opened.handle } : { points: opened.reason === 'no-key' ? 'locked' : 'damaged', handle: null }];
       }),
     ),

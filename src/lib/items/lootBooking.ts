@@ -7,7 +7,7 @@
 import type { CampaignKeys } from '../campaign/keys';
 import type { CampaignCharacterRecord } from '../characters/wire';
 import type { Identity } from '../crypto/identity';
-import { bookQuestParts, claimQuestParts } from '../quests';
+import { bookQuestParts, claimQuestParts } from '../quests/runs';
 import { claimPlunder, plunderFromShop } from '../shops';
 import { plunderPapers, type PlunderedPapers } from '../shops/plunderPapers';
 import type { HandedOver } from '../quests/questItems';

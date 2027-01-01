@@ -6,6 +6,7 @@
  * payload parser runs; a row that fails any step is reported as damaged,
  * never shown in part.
  */
+import { markPart, mayUse, signerOf, type FormerMark } from '../crypto/formerMembers';
 import { changedKeys, type CampaignKeys } from '../campaign/keys';
 import { noteRow, noteRows } from '../campaign/missingKeys';
 import type { Identity } from '../crypto/identity';
@@ -25,7 +26,7 @@ import { KeyWrapError } from '../crypto/keyWrap';
 import { localStorageRevisionStore, type RevisionStore } from '../crypto/revisionGuard';
 import type { CampaignContentKind, CampaignContentVisibility } from '../../types/database.types';
 import { parseContentPayload, type ContentIn, type ContentKinds, type KindIn } from './registry';
-import { CONTENT_TAKEN, contentOutlineWire, contentRecordWire, contentRevisionWire, type ContentGrant, type ContentGrantInput, type ContentRecord, type ContentRevisionRecord, type SaveContentBody, toSaveBody } from './wire';
+import { CONTENT_TAKEN, DELETABLE_IDS, contentOutlineWire, contentRecordWire, contentRevisionWire, type ContentGrant, type ContentGrantInput, type ContentRecord, type ContentRevisionRecord, type SaveContentBody, toSaveBody } from './wire';
 import { fetchWire, type ErrorFactory } from '../api/client';
 import { arr, looseObject, raw, type Parser } from '../api/wire';
 import { isObject } from '../validate';
@@ -103,7 +104,7 @@ export async function fetchCampaignContent(campaignId: string, kinds: readonly C
 }
 
 /** A row without its text: enough to see whether there is anything to do */
-export type ContentOutline = Pick<ContentRecord, 'id' | 'kind' | 'visibility' | 'rekeyRequired'>;
+export type ContentOutline = Pick<ContentRecord, 'id' | 'kind' | 'visibility' | 'rekeyRequired' | 'withheld'>;
 
 /** Every row of the campaign the caller reads, without texts and keys, as it is on the server now */
 export async function requestContentOutline(campaignId: string, kind?: CampaignContentKind): Promise<readonly ContentOutline[]> {
@@ -122,6 +123,22 @@ export async function deleteCampaignContent(campaignId: string, contentId: strin
   await request(contentUrl(campaignId, contentId), { method: 'DELETE' });
 }
 
+/**
+ * Throws what deleting these rows would answer, and deletes nothing. For
+ * whatever consists of several rows: name all of them, or a refusal in the
+ * middle leaves half of it.
+ */
+export async function checkDeletable(campaignId: string, ids: readonly string[]): Promise<void> {
+  for (let start = 0; start < ids.length; start += DELETABLE_IDS) {
+    await request(contentUrl(campaignId, 'deletable'), { method: 'POST', body: JSON.stringify({ ids: ids.slice(start, start + DELETABLE_IDS) }) });
+  }
+}
+
+/** DM roles: takes a row from these players, or from all of them, without storing it anew (only for runs.ts) */
+export async function withholdContent(campaignId: string, contentId: string, userIds?: readonly string[]): Promise<void> {
+  await request(contentUrl(campaignId, 'withhold'), { method: 'POST', body: JSON.stringify({ id: contentId, ...(userIds ? { userIds } : {}) }) });
+}
+
 // ---------------------------------------------------------------------------
 // Opening
 // ---------------------------------------------------------------------------
@@ -137,6 +154,10 @@ export interface ContentHandle {
   revision: number;
   /** Members with a key of this version, as far as the caller sees them */
   holders?: readonly string[];
+  /** Its author deleted their account; what may act on it asks `mayUse` */
+  former?: FormerMark;
+  /** Players can't read it although its author signed it for them (runs.ts) */
+  withheld?: true;
 }
 
 export type OpenContentResult<M extends ContentKinds> =
@@ -178,6 +199,9 @@ async function openContentKey(record: ContentRecord, keys: CampaignKeys, identit
   return null;
 }
 
+/** One version of a row as its confirmation names it */
+const contentRow = (id: string, revision: number) => ({ target: 'content' as const, id, section: null, revision, authorRole: null, distributionId: null });
+
 const contextOf = (record: ContentRecord): ContentContext => ({
   campaignId: record.campaignId,
   contentId: record.id,
@@ -200,13 +224,13 @@ export async function openCampaignContent<M extends ContentKinds>(kinds: M, reco
 }
 
 async function openRow<M extends ContentKinds>(kinds: M, record: ContentRecord, keys: CampaignKeys, identity: Identity): Promise<OpenContentResult<M>> {
-  const signingKeys = record.author?.signingKeys;
-  if (!signingKeys) return { ok: false, reason: 'unsigned' };
+  const signer = signerOf(record.envelope.sig, record.author?.signingKeys, record.origin, contentRow(record.id, record.envelope.revision));
+  if (!signer) return { ok: false, reason: 'unsigned' };
   const key = await openContentKey(record, keys, identity);
   if (!key) return { ok: false, reason: 'no-key' };
   let raw: unknown;
   try {
-    raw = await openContent(key, contextOf(record), record.envelope, signingKeys);
+    raw = await openContent(key, contextOf(record), record.envelope, signer);
   } catch (err) {
     if (err instanceof ContentError) return { ok: false, reason: 'damaged' };
     throw err;
@@ -228,6 +252,8 @@ async function openRow<M extends ContentKinds>(kinds: M, record: ContentRecord, 
       keyVersion: record.envelope.keyVersion,
       revision: record.envelope.revision,
       holders: record.grants.flatMap((grant) => (grant.recipientKind === 'user' ? [grant.recipientId] : [])),
+      ...markPart(record.envelope.sig, record.origin),
+      ...(record.withheld ? { withheld: true } : {}),
     },
   };
 }
@@ -321,6 +347,15 @@ export interface SealedSave {
   handle: ContentHandle;
 }
 
+/** A new version of something nobody stands for, saved by a program that doesn't show it */
+export class UnconfirmedError extends Error {}
+
+let unconfirmedRefused = false;
+/** The assistant (mcp/): nobody reads what it saves, so it never signs what no DM has confirmed */
+export const refuseUnconfirmed = (refuse = true): void => {
+  unconfirmedRefused = refuse;
+};
+
 /**
  * Seals a new revision without storing it. New content gets a fresh id and
  * key; a visibility change, a change of recipients or `rekey` gets a new key
@@ -329,7 +364,8 @@ export interface SealedSave {
 export async function sealCampaignContent<M extends ContentKinds>(kinds: M, input: SaveContentInput<KindIn<M>>, keys: CampaignKeys, identity: Identity): Promise<SealedSave> {
   if (!parseContentPayload(kinds, input.kind, input.payload).ok) throw new ContentSaveError('invalid-payload');
   const previous = input.previous;
-  const needsNewKey = !previous || input.rekey || previous.visibility !== input.visibility || (input.visibility === 'selected' && input.recipients !== undefined);
+  if (unconfirmedRefused && previous && !mayUse(previous)) throw new UnconfirmedError('Nobody has confirmed this entry of a former member yet.');
+  const needsNewKey = !previous || input.rekey || previous.withheld || previous.visibility !== input.visibility || (input.visibility === 'selected' && input.recipients !== undefined);
   const id = previous?.id ?? input.id ?? uuidV7();
   const key = needsNewKey ? generateContentKey() : previous.key;
   const keyVersion = !previous ? 1 : needsNewKey ? previous.keyVersion + 1 : previous.keyVersion;
@@ -381,7 +417,7 @@ export async function fetchContentRevisions(campaignId: string, contentId: strin
   return (await request(`${contentUrl(campaignId, contentId)}/revisions`, undefined, looseObject({ revisions: arr(contentRevisionWire) }))).revisions;
 }
 
-export type OpenRevisionResult<M extends ContentKinds> = { ok: true; revision: number; savedAt: string; authorName: string | null; value: ContentIn<M> } | { ok: false; revision: number; reason: 'no-key' | 'unsigned' | 'damaged' };
+export type OpenRevisionResult<M extends ContentKinds> = { ok: true; revision: number; savedAt: string; authorName: string | null; value: ContentIn<M>; former?: FormerMark } | { ok: false; revision: number; reason: 'no-key' | 'unsigned' | 'damaged' };
 
 /**
  * Opens an older version with the key of the current one. Versions of an
@@ -389,8 +425,8 @@ export type OpenRevisionResult<M extends ContentKinds> = { ok: true; revision: n
  * deletes them with the grants).
  */
 export async function openContentRevision<M extends ContentKinds>(kinds: M, record: ContentRevisionRecord, current: ContentHandle): Promise<OpenRevisionResult<M>> {
-  const signingKeys = record.author?.signingKeys;
-  if (!signingKeys) return { ok: false, revision: record.revision, reason: 'unsigned' };
+  const signer = signerOf(record.envelope.sig, record.author?.signingKeys, record.origin, contentRow(current.id, record.revision));
+  if (!signer) return { ok: false, revision: record.revision, reason: 'unsigned' };
   if (record.envelope.keyVersion !== current.keyVersion) return { ok: false, revision: record.revision, reason: 'no-key' };
   const ctx: ContentContext = {
     campaignId: current.campaignId,
@@ -402,12 +438,12 @@ export async function openContentRevision<M extends ContentKinds>(kinds: M, reco
   };
   let raw: unknown;
   try {
-    raw = await openContent(current.key, ctx, record.envelope, signingKeys);
+    raw = await openContent(current.key, ctx, record.envelope, signer);
   } catch (err) {
     if (err instanceof ContentError) return { ok: false, revision: record.revision, reason: 'damaged' };
     throw err;
   }
   const parsed = parseContentPayload(kinds, current.kind, raw);
   if (!parsed.ok) return { ok: false, revision: record.revision, reason: 'damaged' };
-  return { ok: true, revision: record.revision, savedAt: record.savedAt, authorName: record.author?.name ?? null, value: parsed.value };
+  return { ok: true, revision: record.revision, savedAt: record.savedAt, authorName: record.author?.name ?? null, value: parsed.value, ...markPart(record.envelope.sig, record.origin) };
 }

@@ -247,7 +247,7 @@ export const GET: APIRoute = async (context) => {
     // A fight over several evenings has more events than one page of rows
     const [data, { data: pauseRows, error: pausesError }] = await Promise.all([
       allPages('encounters', (from, to) =>
-        supabase.from('campaign_encounter_events').select('seq, author_id, scope, key_version, iv, ciphertext, created_at').eq('encounter_id', shown).gt('seq', after).order('seq').range(from, to),
+        supabase.from('campaign_encounter_events').select('seq, author_id, former_author, scope, key_version, iv, ciphertext, created_at').eq('encounter_id', shown).gt('seq', after).order('seq').range(from, to),
       ),
       supabase.from('campaign_encounter_pauses').select('seq, paused_at, resumed_at, dm_ids, owners').eq('encounter_id', shown).order('seq'),
     ]);
@@ -258,7 +258,7 @@ export const GET: APIRoute = async (context) => {
     pauses = (pauseRows ?? []).map((row) => ({ seq: row.seq, pausedAt: row.paused_at, resumedAt: row.resumed_at, dmIds: row.dm_ids, owners: ownersOf(row.owners) }));
     events = data.flatMap((row) =>
       row.scope === 'all' || row.scope === 'gm'
-        ? [{ seq: row.seq, authorId: row.author_id, scope: row.scope, keyVersion: row.key_version, iv: row.iv, ciphertext: row.ciphertext, createdAt: row.created_at }]
+        ? [{ seq: row.seq, authorId: row.author_id ?? row.former_author, scope: row.scope, keyVersion: row.key_version, iv: row.iv, ciphertext: row.ciphertext, createdAt: row.created_at }]
         : [],
     );
   }

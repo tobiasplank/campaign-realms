@@ -7,7 +7,7 @@
 import { byteaToBase64 } from '../characters/wire';
 import { allPages, idChunks } from '../api/paging';
 import type { createSupabaseServerClient } from '../supabase';
-import { toAuthorRole, toCheckState, toInventoryStatus, type StoredInventoryEntry } from './inventoryWire';
+import { FORMER_DECIDER, toAuthorRole, toCheckState, toInventoryStatus, type StoredInventoryEntry } from './inventoryWire';
 
 type ServerClient = ReturnType<typeof createSupabaseServerClient>;
 
@@ -17,9 +17,9 @@ export type LedgerScope =
   | { characterIds: readonly string[]; partyIds: readonly string[] };
 
 const ROW_COLUMNS =
-  'character_id, party_id, recipient_id, wrapped_key, entry:campaign_inventory_entries!inner(id, author_id, author_role, status, distribution_id, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature, created_at, decided_by, shop_id, check_state)';
+  'character_id, party_id, recipient_id, wrapped_key, entry:campaign_inventory_entries!inner(id, author_id, former_author, author_role, status, distribution_id, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature, created_at, decided_by, former_decider, shop_id, check_state)';
 const LEFT_COLUMNS =
-  'id, party_id, author_id, author_role, status, distribution_id, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature, created_at, decided_by, shop_id, check_state, readers:campaign_inventory_parties(entry_id)';
+  'id, party_id, author_id, former_author, author_role, status, distribution_id, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature, created_at, decided_by, former_decider, shop_id, check_state, readers:campaign_inventory_parties(entry_id)';
 
 /** One query per part: everything at once, or the holders in groups that fit into an address */
 function partsOf(scope: LedgerScope): { column: 'character_id' | 'party_id'; ids: string[] }[] | null {
@@ -80,12 +80,13 @@ export async function loadLedger(supabase: ServerClient, campaignId: string, use
       const iv = byteaToBase64(entry.iv);
       const ciphertext = byteaToBase64(entry.ciphertext);
       const signature = byteaToBase64(entry.signature);
-      if (!status || !dmWrappedKey || !iv || !ciphertext || !signature) continue;
+      if (!status || !dmWrappedKey || !iv || !ciphertext || signature === null) continue;
       byId.set(entry.id, {
         id: entry.id,
         characterId: row.character_id,
         partyId: row.party_id,
-        authorId: entry.author_id,
+        // After a deletion a random stand-in still tells what one person wrote together
+        authorId: entry.author_id ?? entry.former_author ?? '',
         authorRole: toAuthorRole(entry.author_role),
         status,
         distributionId: entry.distribution_id,
@@ -95,7 +96,7 @@ export async function loadLedger(supabase: ServerClient, campaignId: string, use
         readerWrappedKey: mine ? byteaToBase64(row.wrapped_key) : null,
         sealed: { iv, ciphertext, signature },
         createdAt: entry.created_at,
-        decidedBy: entry.decided_by,
+        decidedBy: entry.decided_by ?? (entry.former_decider ? FORMER_DECIDER : null),
         shopId: entry.shop_id,
         checkState: toCheckState(entry.check_state),
       });

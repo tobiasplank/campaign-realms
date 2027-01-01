@@ -7,6 +7,7 @@
 import type { CampaignKeys } from '../campaign/keys';
 import { fetchContentOutline, saveCampaignContent } from '../campaignContent/client';
 import { saveWithRetry } from '../campaignContent/library';
+import { leavesAlone } from '../campaignContent/runs';
 import type { Identity } from '../crypto/identity';
 import type { CampaignContentVisibility } from '../../types/database.types';
 import { DM_ONLY } from '../wiki/audience';
@@ -52,6 +53,8 @@ export async function reconcileMapAudiences(campaignId: string, keys: CampaignKe
   const people: WikiRecipients = await fetchWikiRecipients(campaignId, identity);
   for (const open of chosen) {
     const { visibility, recipients, stale } = audiencePlan(open.map.payload.audience ?? DM_ONLY, people, open.map.record ?? null);
-    if (stale) await store(campaignId, open, open.map.payload, visibility === 'selected' ? { visibility, recipients } : { visibility }, keys, identity);
+    const target = visibility === 'selected' ? { visibility, recipients } : { visibility };
+    if (!stale || (await leavesAlone([open.map.handle], open.map.handle, target))) continue;
+    await store(campaignId, open, open.map.payload, target, keys, identity);
   }
 }

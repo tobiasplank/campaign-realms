@@ -17,6 +17,7 @@ import { texts as openChoices } from './en/openChoices';
 import { texts as takeover } from './en/takeover';
 import { texts as assistant } from './en/assistant';
 import { texts as crowns } from './en/crowns';
+import { texts as closing } from './en/closing';
 import { texts as dashboards } from './en/dashboards';
 import { texts as campaignWizard } from './en/campaignWizard';
 import { texts as characters } from './en/characters';
@@ -95,6 +96,7 @@ export const en = {
   ...takeover,
   ...assistant,
   ...crowns,
+  ...closing,
   ...dashboards,
   ...campaignWizard,
   ...characters,

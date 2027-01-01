@@ -24,7 +24,7 @@ const client = {
     },
   },
   from: () => {
-    const query = { select: () => query, update: () => query, eq: () => query, maybeSingle: async () => ({ data: { id: USER, username: 'reader', is_admin: false, is_banned: false }, error: null }), error: null };
+    const query = { select: () => query, update: () => query, eq: () => query, is: () => query, maybeSingle: async () => ({ data: { id: USER, username: 'reader', is_admin: false, is_banned: false }, error: null }), error: null };
     return query;
   },
 };

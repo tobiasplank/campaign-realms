@@ -7,8 +7,8 @@
  * entries on the page itself.
  */
 import { InventoryCryptoError, openInventoryChange, unwrapInventoryKey, type InventoryContext, type InventoryRecipient, type SealedInventoryChange } from '../crypto/inventory';
-import type { HybridPrivateKeys, SigningPublicKeys } from '../crypto/types';
-import { arr, int, obj, str, type Parser } from '../api/wire';
+import type { Signer } from '../crypto/formerMembers';
+import type { HybridPrivateKeys } from '../crypto/types';
 import { isObject } from '../validate';
 
 /** One entry with everything needed to open it, except the reader's private keys */
@@ -19,7 +19,7 @@ export interface OpenTask {
   keyVersion: number;
   wrappedKey: string;
   sealed: SealedInventoryChange;
-  author: SigningPublicKeys;
+  author: Signer;
 }
 
 /** `wrap`: the wrapped key doesn't open; the others as `InventoryCryptoError` names them */
@@ -43,24 +43,6 @@ export async function openTask(task: OpenTask, privateKeys: HybridPrivateKeys): 
     return { ok: false, problem: problemOf(err instanceof InventoryCryptoError ? err.message : null) };
   }
 }
-
-const recipientWire: Parser<InventoryRecipient> = (value, path) => (value === 'dm' || value === 'owner' ? value : obj({ member: str })(value, path));
-
-/** What a worker gets: entries and the private keys that open them */
-export const openBatchWire = obj({
-  tasks: arr(
-    obj({
-      ctx: obj({ campaignId: str, holder: str }),
-      recipient: recipientWire,
-      keyVersion: int,
-      wrappedKey: str,
-      sealed: obj({ iv: str, ciphertext: str, signature: str }),
-      author: obj({ ed25519PublicKey: str, mldsaPublicKey: str }),
-    }),
-  ),
-  privateKeys: obj({ x25519PrivateKey: str, mlkemSecretKey: str }),
-});
-export type OpenBatch = ReturnType<typeof openBatchWire>;
 
 /** The worker's answer for `count` entries; null when it isn't one */
 export function parseOpenResults(value: unknown, count: number): OpenResult[] | null {

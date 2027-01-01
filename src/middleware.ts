@@ -22,6 +22,7 @@ import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, resolveLocale, translator } from 
 import type { LocaleSetting } from './i18n/negotiate';
 import { json, safeRedirectPath } from './lib/http';
 import { isStaticPath } from './lib/staticPaths';
+import { watchClosing } from './lib/closing/watch';
 import { keepRemoving } from './lib/storage/removals';
 import { isProtected } from './lib/auth/protectedPages';
 import { needsVaultOnboarding, VAULT_ONBOARDING_PATH, VAULT_UNLOCK_PATH } from './lib/auth/vaultOnboarding';
@@ -59,7 +60,10 @@ function forgetUnused(context: Parameters<typeof dropSessionCookies>[0]): void {
 }
 
 const guard = defineMiddleware(async (context, next) => {
-  if (!context.isPrerendered) keepRemoving();
+  if (!context.isPrerendered) {
+    keepRemoving();
+    watchClosing();
+  }
   const { pathname, search } = context.url;
 
   // Initialize server-side Supabase client with cookie management

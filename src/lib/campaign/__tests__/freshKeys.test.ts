@@ -76,6 +76,7 @@ const ONE_STEP = [
   'character/wizard/CharacterWizard.tsx',
   'content/wizard/ContentWizard.tsx',
   'encounters/useEncounterLink.ts',
+  'settings/AccountClosingDialog.tsx',
 ];
 
 const files = readdirSync(COMPONENTS, { recursive: true, encoding: 'utf8' })

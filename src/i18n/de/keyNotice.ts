@@ -7,6 +7,7 @@ export const texts: typeof english = {
     broken: "Dein Schlüssel für diese Kampagne lässt sich hier nicht öffnen, deshalb fehlen Inhalte. Gelöscht wurde nichts. Lade die Seite neu. Hilft das nicht, melde es uns über „Fehler melden“.",
     held: "Dein Schlüssel für diese Kampagne lässt sich hier nicht öffnen, deshalb fehlen dir Inhalte. Verloren ist nichts: Jemand anderes in der Kampagne hat den Schlüssel noch und kann sie öffnen. Lade die Seite neu. Hilft das nicht, melde es uns über „Fehler melden“, wir helfen dir.",
     lost: "Den Schlüssel für diese Kampagne hat niemand mehr, deshalb fehlen Inhalte. Sie lassen sich wieder öffnen, wenn jemand zurückkommt, der ihn hatte. Hat die Person nur ihre DM-Rolle verloren, macht sie wieder zum DM.",
+    gone: "Der alte Schlüssel für geheime Notizen ist mit dem Konto des früheren Owners gelöscht worden. Was damit verschlossen war, lässt sich nicht mehr öffnen. Lege einen neuen an, um wieder geheime Notizen zu schreiben.",
     restart: {
       open: "Mit neuem Schlüssel weitermachen",
       title: "Mit neuem Schlüssel weitermachen?",

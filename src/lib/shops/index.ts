@@ -27,13 +27,15 @@ import { fetchWire } from '../api/client';
 import { apiFetch } from '../api/request';
 import { looseObject } from '../api/wire';
 import { keepAiMark } from '../campaignContent/aiMark';
+import { mayUse } from '../crypto/formerMembers';
 import type { Identity } from '../crypto/identity';
 import { changedKeys, ensureCampaignKeys, type CampaignKeys } from '../campaign/keys';
 import { campaignPath } from '../campaign/invites';
 import { uuidV7 } from '../crypto/campaignContent';
-import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, requestContentOutline, saveCampaignContent, sealCampaignContent, sealedStored, type ContentHandle, type SealedSave } from '../campaignContent/client';
+import { ContentRequestError, checkDeletable, deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, requestContentOutline, saveCampaignContent, sealCampaignContent, sealedStored, type ContentHandle, type SealedSave } from '../campaignContent/client';
 import { SHOP_CONTENT } from './kinds';
 import { saveWithRetry, type CampaignLibrary } from '../campaignContent/library';
+import { isDue, leavesAlone, playersRead, saveByRun } from '../campaignContent/runs';
 import type { ContentRecord } from '../campaignContent/wire';
 import type { PaperStore, PaperTarget, SealedPaper } from '../documents/shopPapers';
 import type { CampaignContentVisibility } from '../../types/database.types';
@@ -93,6 +95,9 @@ export interface OpenShop {
   /** DM roles: cash, notes and journal */
   secret: { id: string; payload: ShopSecretPayload; handle: ContentHandle } | null;
 }
+
+/** Every row a run asks for before it stores the shop */
+export const shopRows = ({ handle, secret }: Pick<OpenShop, 'handle' | 'secret'>): (ContentHandle | undefined)[] => [handle, secret?.handle];
 
 export const loadShops = async (campaignId: string, keys: CampaignKeys, identity: Identity): Promise<OpenShop[]> => (await openShops(campaignId, keys, identity)).shops;
 
@@ -285,6 +290,7 @@ async function logShopEvent(campaignId: string, shopId: string, event: 'shop.mov
 }
 
 export async function deleteShop(campaignId: string, shop: OpenShop): Promise<void> {
+  await checkDeletable(campaignId, [shop.id, ...(shop.secret ? [shop.secret.id] : [])]);
   if (shop.secret) await deleteCampaignContent(campaignId, shop.secret.id);
   await deleteCampaignContent(campaignId, shop.id);
 }
@@ -398,15 +404,13 @@ export async function reconcileShopAudiences(campaignId: string, keys: CampaignK
     if (!shop.payload.audience) continue;
     const target = audiencePlan(shop.payload.audience, recipients, shop.record);
     if (!target.stale) continue;
-    await saveWithRetry(() =>
-      saveCampaignContent(
-        SHOP_CONTENT,
-        { campaignId, kind: 'shop', visibility: target.visibility, payload: storedShop(shop), previous: shop.handle, rekey: true, ...(target.visibility === 'selected' ? { recipients: target.recipients } : {}) },
-        keys,
-        identity,
-      ),
+    const done = await saveByRun(
+      SHOP_CONTENT,
+      { campaignId, kind: 'shop', visibility: target.visibility, payload: storedShop(shop), previous: shop.handle, rekey: true, ...(target.visibility === 'selected' ? { recipients: target.recipients } : {}) },
+      keys,
+      identity,
     );
-    stored++;
+    if (done) stored++;
   }
   return stored;
 }
@@ -428,7 +432,8 @@ export async function reconcileShopLinks(campaignId: string, keys: CampaignKeys,
     shops.flatMap((shop) => {
       if (!shop.stored) return [];
       const split = splitShopLinks(linksOfShop(shop.payload), shop.stored, visibilityOf);
-      return sameShopLinks(split.open, shop.stored) && sameShopLinks(split.hidden, hiddenLinksOf(shop.secret?.payload)) ? [] : [{ shop, split }];
+      const inPlace = !shop.handle.withheld && sameShopLinks(split.open, shop.stored) && sameShopLinks(split.hidden, hiddenLinksOf(shop.secret?.payload));
+      return !inPlace && isDue(shopRows(shop), shop.handle, stillNamed(SHOP_LINK_FIELDS, split.hidden, shop.stored)) ? [{ shop, split }] : [];
     });
   const known = new Map(outline.map((row) => [row.id, row.visibility]));
   for (let left = LINK_TRIES; left > 0; left--) {
@@ -441,11 +446,14 @@ export async function reconcileShopLinks(campaignId: string, keys: CampaignKeys,
     const closed = rows.some((row) => row.kind === 'shop_secret' && (closedIds.has(row.id) || !loaded.has(row.id)));
     run.failed = [];
     const wrong = misplaced(shops, (id) => fresh.get(id));
-    onHiding?.(wrong.flatMap(({ shop, split }) => (shop.visibility !== 'gm' && stillNamed(SHOP_LINK_FIELDS, split.hidden, shop.stored) ? [shop.payload.name] : [])));
+    onHiding?.(wrong.flatMap(({ shop, split }) => (playersRead(shop.handle) && stillNamed(SHOP_LINK_FIELDS, split.hidden, shop.stored) ? [shop.payload.name] : [])));
     for (const { shop, split } of wrong) {
       try {
+        if (await leavesAlone(shopRows(shop), shop.handle, 'hide')) continue;
         if (closed && !shop.secret) throw new Error('row-not-readable');
-        await storeShop({ campaignId, id: shop.id, current: shop, payload: shop.payload, secret: shop.secret?.payload ?? emptyShopSecret(shop.id), split }, keys, identity);
+        // One taken from the players comes back as it is
+        const row = shop.handle.withheld ? { visibility: shop.visibility } : undefined;
+        await storeShop({ campaignId, id: shop.id, current: shop, payload: shop.payload, secret: shop.secret?.payload ?? emptyShopSecret(shop.id), split, ...(row ? { row } : {}) }, keys, identity);
         run.stored++;
       } catch (err) {
         // One shop never keeps the others from being brought in line
@@ -628,9 +636,12 @@ async function customerHolds(campaignId: string, keys: CampaignKeys, context: Bo
   return holdingsCover(holdings, request.change, context.defaultCondition);
 }
 
+/** Whether a shop may sell and buy: not while no DM stands for what a former member wrote in it */
+export const shopUsable = (shop: Pick<OpenShop, 'handle' | 'secret'>): boolean => shopRows(shop).every((row) => !row || mayUse(row));
+
 /** Whether something the order's price depends on can't be read here: currencies, conditions, the customer's parties or an item of the order */
 function rulesUnread({ rules, memberships, failedItems }: BookingContext, request: OpenedEntry, shop: OpenShop | undefined): boolean {
-  if (rules.unreadable || !memberships) return true;
+  if (rules.unreadable || !memberships || (shop && !shopUsable(shop))) return true;
   const order = request.change.shop?.order;
   const refs = [
     ...request.change.items.flatMap((item) => ('ref' in item ? [item.ref] : [])),

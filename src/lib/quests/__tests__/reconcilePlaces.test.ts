@@ -36,6 +36,7 @@ vi.mock('../index', () => ({
   loadQuestBook: async () => ({ quests }),
   questShare: () => 'party',
   storedFragments: () => [],
+  questRows: (quest: { handle: unknown }) => [quest.handle],
   saveQuest: async (input: (typeof saved.quests)[number]) => void saved.quests.push(input),
 }));
 
@@ -46,7 +47,7 @@ const TOWN = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
 const HARBOR = '01a240e4-26d7-79b3-b850-bfdd13a7bc2e';
 const run = () => reconcilePlaces('campaign', {} as Parameters<typeof reconcilePlaces>[1], {} as Parameters<typeof reconcilePlaces>[2]);
 const board = (id: string, change = {}) => ({ id, visibility: 'selected', payload: { v: 1, name: id, worldId: TOWN, show: 'place', audience: `c:${ANNA}`, ...change } });
-const quest = (id: string, on: string, place?: string) => ({ id, secret: null, payload: { status: 'offered', board: on, ...(place ? { place } : {}) } });
+const quest = (id: string, on: string, place?: string) => ({ id, secret: null, handle: {}, payload: { status: 'offered', board: on, ...(place ? { place } : {}) } });
 const shop = (worldId: string | null, visibility = 'gm') => ({ id: 'shop', visibility, payload: { worldId, show: undefined }, secret: { payload: { boards: ['a'] } } });
 
 beforeEach(() => {

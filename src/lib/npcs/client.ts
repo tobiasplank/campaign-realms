@@ -7,9 +7,11 @@
  * were allowed to write when they stored it: the database checks the role
  * then, enters the signer itself and takes only the next revision. Only the
  * server vouches for that, so their role today decides nothing here, and an
- * NPC stays readable after its DM left. Storing them stands in saving.ts.
+ * NPC stays readable after its DM left. Once an account is deleted and its
+ * keys are gone, what is known about the row counts instead (`origin`). Storing them stands in saving.ts.
  */
 import { openSection, type CharacterSectionName } from '../crypto/characterSections';
+import { markPart, sectionRow, signerOf, type FormerMark } from '../crypto/formerMembers';
 import { unwrapKeyForController, unwrapKeyForDm, unwrapKeyWithCampaignKey, type KeyWrapContext } from '../crypto/keyWrap';
 import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
@@ -57,7 +59,7 @@ export async function sectionKey(record: NpcRecord, section: CharacterSectionNam
 }
 
 export type NpcOpenResult<T> =
-  | { ok: true; value: T; handle: SectionHandle; rollback: boolean; raw: unknown; plaintext: Uint8Array }
+  | { ok: true; value: T; handle: SectionHandle; rollback: boolean; raw: unknown; plaintext: Uint8Array; former?: FormerMark }
   | { ok: false; reason: 'missing' | 'damaged' | 'locked' };
 
 /** Opens a section and reads its value with `parse` (the stat block sections have their own shapes) */
@@ -71,17 +73,17 @@ export async function openNpcSectionWith<T>(
 ): Promise<NpcOpenResult<T>> {
   const stored = record.sections[section];
   if (!stored) return { ok: false, reason: 'missing' };
-  const signerKeys = stored.signedBy ? list.signers[stored.signedBy] : null;
-  if (!signerKeys) return { ok: false, reason: 'damaged' };
+  const { envelope, origin } = stored;
+  const signer = signerOf(envelope.sig, stored.signedBy ? list.signers[stored.signedBy] : null, origin, sectionRow(record.id, section, envelope));
+  if (!signer) return { ok: false, reason: 'damaged' };
   const key = await sectionKey(record, section, keys, identity);
   if (!key) return { ok: false, reason: 'locked' };
-  const { envelope } = stored;
   try {
-    const opened = await openSection(key, { characterId: record.id, section, keyVersion: envelope.keyVersion, revision: envelope.revision }, envelope, signerKeys);
+    const opened = await openSection(key, { characterId: record.id, section, keyVersion: envelope.keyVersion, revision: envelope.revision }, envelope, signer);
     const value = parse(opened.value);
     if (value === null) return { ok: false, reason: 'damaged' };
     const rollback = recordRevision(record.id, section, envelope.revision) === 'rollback';
-    return { ok: true, value, handle: { key, keyVersion: envelope.keyVersion, revision: envelope.revision }, rollback, raw: opened.value, plaintext: opened.plaintext };
+    return { ok: true, value, handle: { key, keyVersion: envelope.keyVersion, revision: envelope.revision }, rollback, raw: opened.value, plaintext: opened.plaintext, ...markPart(envelope.sig, origin) };
   } catch {
     return { ok: false, reason: 'damaged' };
   }

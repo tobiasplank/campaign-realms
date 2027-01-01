@@ -345,7 +345,7 @@ export const texts: typeof english = {
       haveAccount: "Ich habe schon ein Konto",
     },
     errors: {
-      invalidCredentials: "Mailadresse oder Passwort stimmt nicht. Prüfe beides oder setze dein Passwort zurück.",
+      invalidCredentials: "Mailadresse oder Passwort stimmt nicht. Prüfe beides oder setze dein Passwort zurück. Ist dein Konto gesperrt oder wird es gerade gelöscht, kannst du dich ebenfalls nicht anmelden.",
       userAlreadyExists: "Ein Konto mit diesen Zugangsdaten existiert bereits.",
       usernameAlreadyTaken: "Diesen Namen gibt es schon. Nimm einen anderen.",
       usernameInvalid: "Benutzernamen haben 3 bis 24 Zeichen: Buchstaben, Ziffern, Bindestriche und Unterstriche.",
@@ -366,7 +366,7 @@ export const texts: typeof english = {
       rateLimited: "Zu viele Versuche in kurzer Zeit. Bitte warte ein paar Minuten.",
       oauthFailed: "Die Anmeldung über diesen Anbieter hat nicht geklappt. Versuche es erneut oder nutze dein Passwort.",
       oauthCancelled: "Die Anmeldung wurde beim Anbieter abgebrochen. Es ist nichts passiert.",
-      userBanned: "Dieses Konto ist gesperrt. Das hat ein Admin entschieden.",
+      userBanned: "Dieses Konto ist gesperrt oder wird gerade gelöscht.",
       authDisabled: "Die Anmeldung ist vorübergehend deaktiviert.",
       passwordAuthDisabled: "Die Anmeldung mit Passwort ist derzeit deaktiviert.",
       registrationClosed: "Die Registrierung neuer Konten ist derzeit geschlossen.",
@@ -870,6 +870,11 @@ export const texts: typeof english = {
       heading: "Dein Tresor wurde neu gesichert",
       text: "Das Tresor-Passwort deines Kontos wurde am {time} geändert oder dein Tresor damit neu gesichert. Ältere Tresore sichern wir beim Entsperren einmal neu. Dein Login-Passwort bleibt davon unberührt.",
       more: "Wenn du deinen Tresor zu dieser Zeit weder geändert noch entsperrt hast, setze sofort dein Login-Passwort zurück. Das Tresor-Passwort können wir nicht wiederherstellen; dein Wiederherstellungsschlüssel aus 12 Wörtern öffnet den Tresor weiterhin.",
+    },
+    accountClosing: {
+      heading: "Dein Konto wird gelöscht",
+      text: "Am {time} hast du die Löschung deines Kontos bestätigt. Du bist überall abgemeldet, und nach etwa einer Stunde ist das Konto endgültig weg.",
+      more: "Warst du das nicht, oder hast du es dir anders überlegt? Dann melde dich sofort bei uns; die Adresse steht im Impressum. Nach etwa einer Stunde können auch wir es nicht mehr zurückholen.",
     },
     recoverySeed: {
       heading: "Dein Wiederherstellungsschlüssel wurde erneuert",

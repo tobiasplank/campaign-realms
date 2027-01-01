@@ -27,8 +27,9 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     const { data: targetProfile, error: profileErr } = await db
       .from('profiles')
-      .select('id, username, is_admin, is_banned')
+      .select('id, username, is_admin, is_banned, closing_since')
       .eq('id', targetUserId)
+      .is('deleted_at', null)
       .maybeSingle();
 
     if (profileErr || !targetProfile) {
@@ -39,7 +40,9 @@ export const POST: APIRoute = async ({ request, locals }) => {
     }
 
     // First the sign-in service: an account must not look free and still be refused there
-    const { error: authError } = await db.auth.admin.updateUserById(targetUserId, { ban_duration: 'none' });
+    // An account that is closing stays shut until its deletion is taken back
+    const closing = targetProfile.closing_since !== null;
+    const { error: authError } = closing ? { error: null } : await db.auth.admin.updateUserById(targetUserId, { ban_duration: 'none' });
     if (authError) {
       console.error('[Admin Unban] Lifting the ban failed:', errorCode(authError));
       return new Response(
@@ -51,7 +54,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const { error: updateErr } = await db
       .from('profiles')
       .update({
-        is_banned: false,
+        is_banned: closing,
+        banned_before_closing: false,
         updated_at: new Date().toISOString(),
       })
       .eq('id', targetUserId);

@@ -10,6 +10,7 @@
 import { recordOf } from '../validate';
 import { sheetChase } from './pursuit';
 import type { CampaignKeys } from '../campaign/keys';
+import { mayUse } from '../crypto/formerMembers';
 import type { Identity } from '../crypto/identity';
 import { fetchNpcs, openNpcSection, openNpcSectionWith } from '../npcs/client';
 import { parseNpcStatBlockPlay, parseNpcStatBlockSheet } from '../npcs/statBlock';
@@ -83,7 +84,7 @@ async function statBlockStats(record: NpcRecord, list: NpcListResponse, keys: Ca
     openNpcSectionWith(record, 'sheet', parseNpcStatBlockSheet, list, keys, identity),
     openNpcSectionWith(record, 'state', parseNpcStatBlockPlay, list, keys, identity).catch(() => null),
   ]);
-  if (!sheet.ok) return null;
+  if (!sheet.ok || !mayUse(sheet)) return null;
   const data = sheet.value.statBlock;
   const values = combatStatsOf(recordOf(data));
   if (!values) return null;
@@ -129,7 +130,7 @@ export async function loadNpcCombatStats(input: NpcCombatInput): Promise<Map<str
           if (stats) result.set(record.id, stats);
         } else if (record.settings.combat === 'build') {
           const sheet = await openNpcSection(record, 'sheet', list, keys, identity);
-          if (sheet.ok) builds.push({ record, build: sheet.value.build });
+          if (sheet.ok && mayUse(sheet)) builds.push({ record, build: sheet.value.build });
         }
       } catch (err) {
         console.warn('[encounters] Reading an NPC sheet failed:', err);

@@ -15,7 +15,8 @@
 import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
 import { ContentRequestError, fetchContentOutline, type ContentOutline } from '../campaignContent/client';
-import { contentVisibility, openWorldNodes, type WorldNode } from './index';
+import { isDue, leavesAlone, playersRead } from '../campaignContent/runs';
+import { contentVisibility, nodeRows, openWorldNodes, type WorldNode } from './index';
 import { closeWithArticle, followsArticle, isScattered, storeWorldNode } from './saving';
 import { ownWritesDone } from './ownWrites';
 import { digestOf, settledStates } from './settled';
@@ -31,7 +32,8 @@ export function misplacedLinks(nodes: readonly WorldNode[], visibilityOf: Visibi
   return nodes.flatMap((node) => {
     if (!node.stored || !node.handle) return [];
     const split = splitLinks(node.visibility, node.payload, node.stored, visibilityOf);
-    return !isScattered(node.links) && sameLinks(split.open, node.stored) && sameLinks(split.hidden, node.links ?? NO_LINKS) ? [] : [{ node, split }];
+    const inPlace = !node.handle.withheld && !isScattered(node.links) && sameLinks(split.open, node.stored) && sameLinks(split.hidden, node.links ?? NO_LINKS);
+    return !inPlace && isDue(nodeRows(node), node.handle, stillNamed(LINK_FIELDS, split.hidden, node.stored)) ? [{ node, split }] : [];
   });
 }
 
@@ -39,7 +41,7 @@ export function misplacedLinks(nodes: readonly WorldNode[], visibilityOf: Visibi
 const stateOf = (outline: readonly ContentOutline[]): string =>
   outline
     .filter((row) => row.kind === 'world' || row.kind === 'wiki' || row.kind === 'world_secret')
-    .map((row) => `${row.id}${row.visibility[0]}`)
+    .map((row) => `${row.id}${row.withheld ? 'w' : row.visibility[0]}`)
     .sort()
     .join();
 
@@ -80,9 +82,11 @@ async function runOnce(campaignId: string, keys: CampaignKeys, identity: Identit
   const outline = await fetchContentOutline(campaignId);
   const shown = outline.some((row) => row.kind === 'world' && row.visibility !== 'gm');
   const hidden = outline.some((row) => row.kind === 'world_secret' || (row.visibility === 'gm' && row.kind === 'world') || (row.visibility !== 'party' && row.kind === 'wiki'));
-  if (!shown || !hidden) return nothing;
+  if (!shown || !(hidden || outline.some((row) => row.kind === 'world' && row.withheld))) return nothing;
   const state = await digestOf(stateOf(outline));
-  if (settledState.matches(campaignId, state)) return nothing;
+  // Whether somebody confirmed an entry taken from the players since shows only inside it
+  const waiting = outline.some((row) => row.kind === 'world' && row.withheld);
+  if (!waiting && settledState.matches(campaignId, state)) return nothing;
   settledState.set(campaignId, null);
 
   const { nodes, complete, whole } = await openWorldNodes(campaignId, keys, identity);
@@ -100,10 +104,12 @@ async function runOnce(campaignId: string, keys: CampaignKeys, identity: Identit
   const run: LinksRun = { stored: 0, failed: [] };
   const undecided = nodes.filter((node) => followsArticle(node, (id) => fresh.get(id)));
   const wrong = misplacedLinks(nodes, (id) => fresh.get(id)).filter(({ node }) => !undecided.includes(node));
-  onHiding?.([...undecided.map(({ payload }) => payload.title), ...wrong.flatMap(({ node, split }) => (node.visibility !== 'gm' && stillNamed(LINK_FIELDS, split.hidden, node.stored) ? [node.payload.title] : []))]);
+  const read = ({ handle }: WorldNode) => !!handle && playersRead(handle);
+  onHiding?.([...undecided.filter(read).map(({ payload }) => payload.title), ...wrong.flatMap(({ node, split }) => (read(node) && stillNamed(LINK_FIELDS, split.hidden, node.stored) ? [node.payload.title] : []))]);
   for (const { node, split } of [...undecided.map((node) => ({ node, split: null })), ...wrong]) {
     if (fresh.get(node.id) !== node.visibility) continue;
     try {
+      if (await leavesAlone(nodeRows(node), node.handle, 'hide')) continue;
       if (split) await storeWorldNode(campaignId, node.id, node.visibility === 'gm' ? 'gm' : 'party', node.payload, split, node, keys, identity);
       else await closeWithArticle(campaignId, node, keys, identity);
       run.stored++;

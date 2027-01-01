@@ -4,7 +4,8 @@ import { generateRawAesKey } from '../../crypto/aes';
 import { generateHybridKeypair, serializePrivateKeys, serializePublicKeys } from '../../crypto/hybridKem';
 import { sealInventoryChange, wrapInventoryKeyFor } from '../../crypto/inventory';
 import { generateSigningKeypair, serializeSigningPrivateKeys, serializeSigningPublicKeys } from '../../crypto/signing';
-import { openBatchWire, openTask, parseOpenResults, type OpenTask } from '../inventoryOpen';
+import { openBatchWire } from '../inventoryBatch';
+import { openTask, parseOpenResults, type OpenTask } from '../inventoryOpen';
 
 const reader = generateHybridKeypair();
 const signer = generateSigningKeypair();

@@ -48,6 +48,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       .from('profiles')
       .select('id, username, is_admin, is_banned')
       .eq('id', targetUserId)
+      .is('deleted_at', null)
       .maybeSingle();
 
     if (profileErr || !targetProfile) {
@@ -84,6 +85,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
       .from('profiles')
       .update({
         is_banned: true,
+        // An account that is closing stays suspended when its deletion is taken back
+        banned_before_closing: true,
         updated_at: new Date().toISOString(),
       })
       .eq('id', targetUserId);

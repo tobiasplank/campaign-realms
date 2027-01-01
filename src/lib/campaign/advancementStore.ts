@@ -13,6 +13,7 @@
 import { apiFetch } from '../api/request';
 import { decryptCampaignMessage, encryptCampaignMessage } from '../crypto/campaignCrypto';
 import { base64ToBytes, bytesToBase64, utf8ToBytes } from '../crypto/encoding';
+import { mayUse } from '../crypto/formerMembers';
 import type { Identity } from '../crypto/identity';
 import { signHybrid, verifyHybrid } from '../crypto/signing';
 import { fetchCampaignContent, openCampaignContent, saveCampaignContent, ContentRequestError, type ContentHandle } from '../campaignContent/client';
@@ -47,7 +48,7 @@ export interface OpenLedger {
   ledger: AdvancementLedger;
   /** null while the campaign has no ledger yet */
   handle: ContentHandle | null;
-  /** The ledger exists but can't be read (damaged or no key yet) */
+  /** The ledger exists but can't be read (damaged or no key yet), or nobody stands for what a former member wrote in it */
   unreadable: boolean;
 }
 
@@ -56,7 +57,7 @@ export async function loadLedger(campaignId: string, keys: CampaignKeys, identit
   if (!record) return { ledger: emptyLedger(), handle: null, unreadable: false };
   const opened = await openCampaignContent(ADVANCEMENT_CONTENT, record, keys, identity);
   if (!opened.ok || opened.value.kind !== 'advancements') return { ledger: emptyLedger(), handle: null, unreadable: true };
-  return { ledger: opened.value.payload, handle: opened.handle, unreadable: false };
+  return { ledger: opened.value.payload, handle: opened.handle, unreadable: !mayUse(opened.handle) };
 }
 
 /**
@@ -207,8 +208,13 @@ export interface StandingInput {
   rules: Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>;
 }
 
+/** Why the ledger's numbers count for nothing yet: a former member wrote them and no DM stands for them, or they don't open here */
+export type StandingWait = 'unconfirmed' | 'unreadable';
+
 export interface LoadedStanding {
-  standing: CharacterStanding;
+  /** null while the ledger waits: the character keeps its level and gains none */
+  standing: CharacterStanding | null;
+  waits: StandingWait | null;
   /** The player's entries for this character no DM has answered yet, newest first */
   pending: OpenRequest[];
   /** Latest experience points the player entered themselves that the ledger holds, newest first */
@@ -224,8 +230,9 @@ export const pendingOf = (ledger: AdvancementLedger, requests: readonly OpenRequ
 /** Where a character stands, with the entries that still wait */
 export async function loadStanding(input: StandingInput, keys: CampaignKeys, identity: Identity): Promise<LoadedStanding> {
   const [ledger, requests] = await Promise.all([loadLedger(input.campaignId, keys, identity), loadAdvancementRequests(input.campaignId, keys, identity)]);
+  if (ledger.unreadable) return { standing: null, waits: ledger.handle ? 'unconfirmed' : 'unreadable', pending: [], entered: [] };
   const pending = pendingOf(ledger.ledger, requests, input);
-  return { standing: standingOf(ledger.ledger, input.characterId, pending, input.rules, () => xpForLevel(input.level)), pending, entered: ownEntries(ledger.ledger, input.characterId, input.ownerId, ENTERED_SHOWN) };
+  return { waits: null, standing: standingOf(ledger.ledger, input.characterId, pending, input.rules, () => xpForLevel(input.level)), pending, entered: ownEntries(ledger.ledger, input.characterId, input.ownerId, ENTERED_SHOWN) };
 }
 
 /** DM roles: brings a character's XP to `total` with one ledger entry and tells its owner about a gain */

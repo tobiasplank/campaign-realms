@@ -7,6 +7,7 @@
  * signing key, approvals against the approver's signing key and the sheet
  * hash, snapshots against the hash of their approval.
  */
+import { markPart, sectionRow, signerOf } from '../crypto/formerMembers';
 import { generateRawAesKey } from '../crypto/aes';
 import { base64ToBytes, bytesToBase64 } from '../crypto/encoding';
 import {
@@ -97,12 +98,13 @@ export async function openGrantedSection<S extends CharacterSectionName>(
   campaign: CampaignKeys,
 ): Promise<OpenResult<S, 'missing' | 'damaged' | 'locked'>> {
   if (!stored) return { ok: false, reason: 'missing' };
-  if (!ownerKeys) return { ok: false, reason: 'damaged' };
+  const { envelope, origin } = stored;
+  const signer = signerOf(envelope.sig, ownerKeys, origin, sectionRow(characterId, section, envelope));
+  if (!signer) return { ok: false, reason: 'damaged' };
   const key = await unwrapGranted(characterId, section, stored, campaign);
   if (!key) return { ok: false, reason: 'locked' };
-  const { envelope } = stored;
   try {
-    const opened = await openSection(key, { characterId, section, keyVersion: envelope.keyVersion, revision: envelope.revision }, envelope, ownerKeys);
+    const opened = await openSection(key, { characterId, section, keyVersion: envelope.keyVersion, revision: envelope.revision }, envelope, signer);
     const value = parseSectionValue(section, opened.value);
     if (!value) return { ok: false, reason: 'damaged' };
     const rollback = recordRevision(characterId, section, envelope.revision) === 'rollback';
@@ -113,6 +115,7 @@ export async function openGrantedSection<S extends CharacterSectionName>(
       rollback,
       raw: opened.value,
       plaintext: opened.plaintext,
+      ...markPart(envelope.sig, origin),
     };
   } catch {
     return { ok: false, reason: 'damaged' };
@@ -217,11 +220,15 @@ function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
  */
 export async function approvalState(target: ApprovalTarget, sheetPlaintext: Uint8Array): Promise<ApprovalState> {
   if (target.approvalsUnread) return { kind: 'unread' };
-  const approval = target.approvals.find(
-    (candidate) =>
-      candidate.approver.signingKeys !== null &&
-      verifyApproval(statementOf(target, candidate), base64ToBytes(candidate.signature), candidate.approver.signingKeys),
-  );
+  let approval: ApprovalRecord | undefined;
+  for (const candidate of target.approvals) {
+    // An approval nobody confirmed in time is none: the character waits for one again
+    if (candidate.signature === '' && candidate.origin?.state === 'unconfirmed') continue;
+    const signer = signerOf(candidate.signature, candidate.approver.signingKeys, candidate.origin, { target: 'approval', id: candidate.id, section: null, revision: null, authorRole: null, distributionId: null });
+    if (!signer || !(await verifyApproval(statementOf(target, candidate), candidate.signature, signer))) continue;
+    approval = candidate;
+    break;
+  }
   if (!approval) return { kind: 'pending' };
   const selfApproved = approval.approver.id === target.ownerId;
   const current = await hashSheetPlaintext(sheetPlaintext);

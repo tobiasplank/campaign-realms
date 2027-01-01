@@ -53,3 +53,17 @@ export function zeroize(bytes: Uint8Array): void {
 export function toBufferSource(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
   return bytes.buffer instanceof ArrayBuffer ? (bytes as Uint8Array<ArrayBuffer>) : new Uint8Array(bytes);
 }
+
+/** Fields joined with a 4-byte length before each, so no two field lists give the same bytes */
+export function joinFields(fields: readonly Uint8Array[]): Uint8Array {
+  const total = fields.reduce((sum, field) => sum + 4 + field.length, 0);
+  const result = new Uint8Array(total);
+  const view = new DataView(result.buffer);
+  let offset = 0;
+  for (const field of fields) {
+    view.setUint32(offset, field.length);
+    result.set(field, offset + 4);
+    offset += 4 + field.length;
+  }
+  return result;
+}

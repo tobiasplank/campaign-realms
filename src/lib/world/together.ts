@@ -14,18 +14,19 @@ import { campaignChanged } from '../api/shared';
 import type { CampaignKeys } from '../campaign/keys';
 import { ContentRequestError, fetchCampaignContent, requestCampaignContent, requestContentOutline, saveCampaignContent } from '../campaignContent/client';
 import { saveWithRetry } from '../campaignContent/library';
+import { isDue as isRunDue, leavesAlone } from '../campaignContent/runs';
 import type { CampaignContentVisibility } from '../../types/database.types';
 import { uuidV7 } from '../crypto/campaignContent';
 import type { Identity } from '../crypto/identity';
 import { keyedRowId } from '../crypto/rowId';
 import type { WikiRelation } from '../wiki/entry';
 import { WIKI_CONTENT } from '../wiki/kinds';
-import { loadWiki, type OpenWikiItem } from '../wiki/store';
+import { articleRows, loadWiki, type OpenWikiItem } from '../wiki/store';
 import { fragmentPayload, NO_ANCHOR } from '../wiki/secrets';
 import { isWorldType, kindOf, linksBeside, planTogether, standOf, type Together } from './articles';
 import { changeCampaignRow, readCampaignRow } from './campaignRow';
 import type { WikiArticle, WorldHint } from './hints';
-import { buildWorldGraph, openWorldNodes, type WorldGraph, type WorldNode } from './index';
+import { buildWorldGraph, nodeRows, openWorldNodes, type WorldGraph, type WorldNode } from './index';
 import { NOTES_ROW, pruneNotes, type WorldNotes } from './notes';
 import { closeWithArticle, deleteWorldNode, followsArticle, saveWorldNode } from './saving';
 import type { WorldTies } from './ties';
@@ -84,12 +85,19 @@ async function load(campaignId: string, keys: CampaignKeys, identity: Identity, 
   return { items, fragmentIds, graph: buildWorldGraph(world.nodes, lang), notes: notes.value, whole: world.complete && world.whole && notes.whole };
 }
 
+/** Storing signs the whole text, so nothing is made from what a former member wrote and no DM has confirmed, nor put on top of it (runs.ts) */
+const mayTouch = (item: OpenWikiItem | undefined, node?: WorldNode): boolean => isRunDue([...(item ? articleRows(item) : []), ...(node ? nodeRows(node) : [])], null, false);
+
 async function idsFor(campaignId: string, items: readonly OpenWikiItem[], graph: WorldGraph, dmKey: Uint8Array): Promise<Map<string, string>> {
-  const missing = items.filter(({ id, stored }) => isWorldType(stored.type) && !graph.byWikiId.has(id));
+  const missing = items.filter((item) => isWorldType(item.stored.type) && !graph.byWikiId.has(item.id) && mayTouch(item));
   return new Map(await Promise.all(missing.map(async ({ id }) => [id, await entryIdOf(campaignId, id, dmKey, graph.byId)] as const)));
 }
 
-const planFor = async (campaignId: string, { items, graph, notes }: Loaded, dmKey: Uint8Array): Promise<Together> => planTogether(items.map(articleOf), graph, notes, await idsFor(campaignId, items, graph, dmKey));
+async function planFor(campaignId: string, { items, graph, notes }: Loaded, dmKey: Uint8Array): Promise<Together> {
+  const plan = planTogether(items.map(articleOf), graph, notes, await idsFor(campaignId, items, graph, dmKey));
+  const waits = new Set(items.filter((item) => !mayTouch(item, graph.byWikiId.get(item.id))).map(({ id }) => id));
+  return { ...plan, fill: plan.fill.filter(({ article }) => !waits.has(article.id)), settled: plan.settled.filter((id) => !waits.has(id)) };
+}
 
 /** How often everything is loaded anew before the next page goes on */
 const ROUNDS = 8;
@@ -147,7 +155,7 @@ function toClear({ items, graph, notes }: Loaded, readersOf: Watch['readersOf'])
   const taken = new Set(notes.taken);
   return items.filter((item) => {
     const node = graph.byWikiId.get(item.id);
-    if (!node || !taken.has(item.id)) return false;
+    if (!node || !taken.has(item.id) || !mayTouch(item, node)) return false;
     const { locatedIn, partOf, memberOf = [] } = item.stored.links;
     if ([locatedIn, partOf?.id, ...memberOf].some((id) => id && keptFrom(item.visibility, readersOf(id)))) return true;
     // "Part of" of a place and "member of" of an organization count as a second one from now on, unless the entry says the same
@@ -159,13 +167,14 @@ function toClear({ items, graph, notes }: Loaded, readersOf: Watch['readersOf'])
 }
 
 /** Entries another run made for an article that got fewer readers, or went, while the page closed */
-const leftOpen = ({ graph }: Loaded, readersOf: Watch['readersOf']): WorldNode[] => graph.nodes.filter((node) => followsArticle(node, readersOf));
+const leftOpen = ({ graph }: Loaded, readersOf: Watch['readersOf']): WorldNode[] => graph.nodes.filter((node) => followsArticle(node, readersOf) && isRunDue(nodeRows(node), node.handle, true));
 
 /** They are for DM roles from now on. One without an article is not deleted: a DM decides that. */
 async function closeLeftOpen({ campaignId, watch, keys, identity }: Run, nodes: readonly WorldNode[]): Promise<void> {
   for (const node of nodes) {
     await watch.ask();
     try {
+      if (await leavesAlone(nodeRows(node), node.handle, 'hide')) continue;
       await closeWithArticle(campaignId, node, keys, identity);
       watch.wrote(node.id, 'gm');
     } catch (err) {
@@ -301,7 +310,7 @@ async function putRight({ campaignId, state: { graph }, watch, keys, identity }:
       for (const twin of twins) {
         for (const other of graph.nodes) {
           const next = instead(other, twin.id, first.id);
-          if (next && !twins.includes(other)) await saveWorldNode({ ...inputOf(campaignId, other), ...next }, other, keys, identity, { readers: 'silent' });
+          if (next && !twins.includes(other) && mayTouch(undefined, other)) await saveWorldNode({ ...inputOf(campaignId, other), ...next }, other, keys, identity, { readers: 'silent' });
         }
         await deleteWorldNode(campaignId, twin).catch(unlessGone);
       }

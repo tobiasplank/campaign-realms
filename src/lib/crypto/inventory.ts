@@ -7,13 +7,13 @@
  * campaign and holder, so the server can't move an entry to another holder;
  * copies of an entry carry the same change id and count once.
  */
+import { isSignedBy, type Signer } from './formerMembers';
 import { decryptAesGcm, encryptAesGcm } from './aes';
-import { base64ToBytes, bytesToBase64, bytesToUtf8, utf8ToBytes } from './encoding';
-import { joinFields } from './characterSections';
+import { base64ToBytes, bytesToBase64, bytesToUtf8, joinFields, utf8ToBytes } from './encoding';
 import { openKeyHybrid, sealKeyHybrid } from './keyWrap';
 import { padPlaintext, unpadPlaintext } from './padding';
-import { signHybrid, verifyHybrid } from './signing';
-import type { HybridPrivateKeys, HybridPublicKeys, SigningPrivateKeys, SigningPublicKeys } from './types';
+import { signHybrid } from './signing';
+import type { HybridPrivateKeys, HybridPublicKeys, SigningPrivateKeys } from './types';
 
 export interface InventoryContext {
   campaignId: string;
@@ -63,10 +63,13 @@ export function unwrapInventoryKey(
   return openKeyHybrid(wrapped, keyAad(ctx, recipient, dmKeyVersion), privateKeys);
 }
 
+/** What the author signs: the context and the sealed bytes */
+export const inventoryMessage = (ctx: InventoryContext, sealed: Pick<SealedInventoryChange, 'iv' | 'ciphertext'>): Uint8Array => joinFields([dataAad(ctx), base64ToBytes(sealed.iv), base64ToBytes(sealed.ciphertext)]);
+
 export async function sealInventoryChange(key: Uint8Array, ctx: InventoryContext, value: unknown, signer: SigningPrivateKeys): Promise<SealedInventoryChange> {
   const aad = dataAad(ctx);
   const { iv, ciphertext } = await encryptAesGcm(key, padPlaintext(utf8ToBytes(JSON.stringify(value))), aad);
-  const signature = signHybrid('inventory-change', joinFields([aad, base64ToBytes(iv), base64ToBytes(ciphertext)]), signer);
+  const signature = signHybrid('inventory-change', inventoryMessage(ctx, { iv, ciphertext }), signer);
   return { iv, ciphertext, signature: bytesToBase64(signature) };
 }
 
@@ -75,11 +78,10 @@ export async function openInventoryChange(
   key: Uint8Array,
   ctx: InventoryContext,
   sealed: SealedInventoryChange,
-  author: SigningPublicKeys,
+  author: Signer,
 ): Promise<unknown> {
   const aad = dataAad(ctx);
-  const message = joinFields([aad, base64ToBytes(sealed.iv), base64ToBytes(sealed.ciphertext)]);
-  if (!verifyHybrid('inventory-change', message, base64ToBytes(sealed.signature), author)) throw new InventoryCryptoError('signature-invalid');
+  if (!(await isSignedBy({ domain: 'inventory-change', message: inventoryMessage(ctx, sealed), signature: sealed.signature }, author))) throw new InventoryCryptoError('signature-invalid');
   try {
     const padded = await decryptAesGcm(key, { iv: sealed.iv, ciphertext: sealed.ciphertext }, aad);
     return JSON.parse(bytesToUtf8(unpadPlaintext(padded)));

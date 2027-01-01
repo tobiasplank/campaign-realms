@@ -4,7 +4,8 @@
  * GET     key state for the caller: current versions and key checks, the
  *         caller's own wrapped copies and the members still waiting for a
  *         key the caller holds. Beside it `heldByOthers`: the keys another
- *         member holds; without one nobody hands them on.
+ *         member holds; without one nobody hands them on. `dmKeyGone`: no copy
+ *         of the DM key is left at all, it went with a deleted account.
  *         ?older=1  the caller's own copies of earlier versions instead, to
  *         read what a paused fight holds from before a key change.
  * POST    { action: 'rotate', keyKind, fromVersion, keyCheck, wrappedKey, dmPublicKeys?, rewrapped?, rewrappedContent? }
@@ -21,6 +22,8 @@
  * POST    { action: 'restart', keyKind, fromVersion, keyCheck, wrappedKey, dmPublicKeys? }
  *         the next version when nobody holds the current one any more; what
  *         that one sealed stays closed. DM roles only.
+ * POST    { action: 'replace-lost', keyKind: 'dm', ... } the same after a take-over, for the
+ *         owner and only while nobody has a copy of any version of the DM key.
  *
  * The server only checks sizes, versions and roles; it never sees a key.
  */
@@ -146,6 +149,11 @@ export const GET: APIRoute = async (context) => {
     if (kind && row.key_version === versions[kind]) own[kind] = byteaToBase64(row.wrapped_key);
   }
 
+  // Rare: a DM without the key, and nobody else has it either
+  const unheld = isCampaignDm(role) && versions.dm > 0 && !own.dm && held && !held.includes('dm');
+  const { data: dmKeyGone, error: goneError } = unheld ? await supabase.rpc('campaign_dm_key_gone', { p_campaign_id: campaignId }) : { data: false, error: null };
+  if (goneError) console.error('[campaign-keys] Looking for copies of the DM key failed:', errorCode(goneError));
+
   const recipients: CampaignKeyRecipient[] = [];
   for (const row of recipientRows ?? []) {
     const kind = toCampaignKeyKind(row.key_kind);
@@ -187,7 +195,7 @@ export const GET: APIRoute = async (context) => {
     recipients,
   };
   // Beside the state, whose parser in pages of older releases knows no other field
-  return json({ success: true, state, ...(held ? { heldByOthers: held.filter((kind) => toCampaignKeyKind(kind) !== null) } : {}) });
+  return json({ success: true, state, ...(held ? { heldByOthers: held.filter((kind) => toCampaignKeyKind(kind) !== null) } : {}), ...(dmKeyGone === true ? { dmKeyGone } : {}) });
 };
 
 export const POST: APIRoute = async (context) => {
@@ -207,7 +215,8 @@ export const POST: APIRoute = async (context) => {
     return error ? writeError(error, locale) : json({ success: true, setAside: data });
   }
 
-  const restarts = input.action === 'restart' && !('rewrapped' in input) && !('rewrappedContent' in input);
+  const replacesLost = input.action === 'replace-lost' && input.keyKind === 'dm';
+  const restarts = (input.action === 'restart' || replacesLost) && !('rewrapped' in input) && !('rewrappedContent' in input);
   if ((input.action === 'rotate' || restarts) && !('keys' in input)) {
     const keyKind = toCampaignKeyKind(input.keyKind);
     const fromVersion = input.fromVersion;
@@ -234,8 +243,11 @@ export const POST: APIRoute = async (context) => {
       ...(keyKind === 'dm' ? { p_dm_public_key_x25519: x25519 as string, p_dm_public_key_mlkem: mlkem as string } : {}),
     };
     if (restarts) {
-      const { data, error } = await supabase.rpc('restart_campaign_key', key);
-      // Somebody received or created a key in the meantime
+      const { p_key_kind: _kind, ...dmKey } = key;
+      const { data, error } = replacesLost
+        ? await supabase.rpc('replace_lost_dm_key', { ...dmKey, p_dm_public_key_x25519: x25519 as string, p_dm_public_key_mlkem: mlkem as string })
+        : await supabase.rpc('restart_campaign_key', key);
+      // Somebody received or created a key in the meantime, or still has a copy
       if (error?.details === 'key_held_by_others') return fail('conflict', 409, locale);
       return error ? writeError(error, locale) : json({ success: true, keyVersion: data });
     }

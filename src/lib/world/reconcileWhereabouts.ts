@@ -11,7 +11,8 @@ import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
 import { ownWritesDone } from './ownWrites';
 import { ContentRequestError, deleteCampaignContent, fetchContentOutline } from '../campaignContent/client';
-import { contentVisibility, loadWhereabouts, type OpenWhereabouts } from './index';
+import { isDue, leavesAlone } from '../campaignContent/runs';
+import { contentVisibility, loadWhereabouts, whereaboutsRows, type OpenWhereabouts } from './index';
 import { stillPlaced, storeWhereabouts, whereaboutsInPlace } from './saving';
 import { NO_PLACES, samePlaces, splitWhereabouts } from './hiddenWhereabouts';
 import type { VisibilityOf } from './links';
@@ -32,7 +33,7 @@ export interface WhereaboutsRun {
 export async function reconcileWhereabouts(campaignId: string, keys: CampaignKeys, identity: Identity, onHiding?: () => void): Promise<WhereaboutsRun> {
   await ownWritesDone();
   const outline = await fetchContentOutline(campaignId);
-  const hides = outline.some((row) => row.kind === 'world_secret' || (row.kind === 'world' && row.visibility === 'gm'));
+  const hides = outline.some((row) => (row.kind === 'whereabouts' && row.withheld) || row.kind === 'world_secret' || (row.kind === 'world' && row.visibility === 'gm'));
   if (!hides || !outline.some((row) => row.kind === 'whereabouts')) return { stored: false, failed: false };
   const known = new Map(outline.map((row) => [row.id, row.visibility]));
   for (let left = TRIES; left > 0; left--) {
@@ -40,7 +41,12 @@ export async function reconcileWhereabouts(campaignId: string, keys: CampaignKey
     // A row that did not open says nothing about what it names
     if (!current.stored) return { stored: false, failed: false };
     const wanted = (visibilityOf: VisibilityOf) => splitWhereabouts(current.whereabouts, current.stored, visibilityOf);
-    const settled = (visibilityOf: VisibilityOf) => whereaboutsInPlace(current, wanted(visibilityOf)) && exposing(current, visibilityOf).length === 0;
+    const rows = whereaboutsRows(current);
+    const due = (visibilityOf: VisibilityOf) => {
+      const split = wanted(visibilityOf);
+      return (current.handle?.withheld || !whereaboutsInPlace(current, split)) && isDue(rows, current.handle, stillPlaced(current.stored, split.hidden));
+    };
+    const settled = (visibilityOf: VisibilityOf) => !due(visibilityOf) && exposing(current, visibilityOf).length === 0;
     if (left === TRIES && settled((id) => known.get(id))) return { stored: false, failed: false };
     // The shared outline may be a minute old; before anything is written, ask again
     const fresh = await contentVisibility(campaignId);
@@ -51,7 +57,7 @@ export async function reconcileWhereabouts(campaignId: string, keys: CampaignKey
       // Characters marked as apart whose place may stand in a row these keys don't open keep their mark
       if (stillPlaced(current.stored, split.hidden)) onHiding?.();
       const waits = current.closed && !current.hidden && samePlaces(split.hidden, NO_PLACES);
-      if (!waits && !whereaboutsInPlace(current, split)) await storeWhereabouts(campaignId, split, current, keys, identity);
+      if (!waits && due(visibilityOf) && !(await leavesAlone(rows, current.handle, 'hide'))) await storeWhereabouts(campaignId, split, current, keys, identity);
       for (const row of exposing(current, visibilityOf)) await deleteCampaignContent(campaignId, row.id);
       return { stored: true, failed: false };
     } catch (err) {

@@ -495,6 +495,7 @@ const OPENING: Record<string, 'waits' | 'notes' | 'keeps nothing'> = {
   // The password alone, on a client without cookies
   'pages/api/user/profile.ts': 'keeps nothing',
   'pages/api/user/password.ts': 'keeps nothing',
+  'pages/api/user/closing.ts': 'keeps nothing',
   'pages/api/auth/mfa/unenroll.ts': 'keeps nothing',
 };
 

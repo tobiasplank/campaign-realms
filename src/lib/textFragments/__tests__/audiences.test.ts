@@ -4,7 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { steps, server } = vi.hoisted(() => ({ steps: [] as string[], server: { records: [] as { id: string; kind: string }[], opened: {} as Record<string, unknown>, people: {} as unknown } }));
 
 vi.mock('../../campaignContent/client', () => ({
-  saveCampaignContent: async (_kinds: unknown, input: { id?: string; visibility: string; recipients?: { userId: string }[] }) => void steps.push([input.visibility, ...(input.recipients ?? []).map((entry) => entry.userId)].join(':')),
+  saveCampaignContent: async (_kinds: unknown, input: { id?: string; visibility: string; recipients?: { userId: string }[] }) => {
+    steps.push([input.visibility, ...(input.recipients ?? []).map((entry) => entry.userId)].join(':'));
+    return {};
+  },
   deleteCampaignContent: async (_campaign: string, id: string) => void steps.push(`delete:${id}`),
   fetchCampaignContent: async (_campaign: string, kinds: string[]) => server.records.filter((record) => kinds.includes(record.kind)),
   fetchContentOutline: async () => server.records,

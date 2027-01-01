@@ -295,6 +295,7 @@ export const texts: typeof english = {
     complete: "Abschließen",
     completeDistribute: "Abschließen und Belohnung verteilen",
     rewardReason: "Questbelohnung: {title}",
+    rewardUnconfirmed: "Bestätige zuerst diese Quest. Danach kannst du die Belohnung verteilen.",
     saved: "Quest gespeichert.",
     saveFailed: "Die Quest konnte nicht gespeichert werden.",
     deleted: "Quest gelöscht.",

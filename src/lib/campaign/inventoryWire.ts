@@ -6,6 +6,8 @@ import type { SealedInventoryChange } from '../crypto/inventory';
 import type { PaperStep } from '../documents/handover';
 import { FREE_TEXT_ITEM_RULES, type FreeTextItemRule } from './inventory';
 import type { HybridPublicKeys, SigningPublicKeys } from '../crypto/types';
+import type { Origin } from '../crypto/formerMembers';
+import { originWire } from '../crypto/originWire';
 import { hybridKeysWire, signingKeysWire } from '../crypto/keysWire';
 import { arr, bool, int, looseObject, nullable, obj, oneOf, record, str, type Parser } from '../api/wire';
 
@@ -13,6 +15,9 @@ export type InventoryAuthorRole = 'dm' | 'owner' | 'leader';
 export type InventoryStatus = 'pending' | 'applied' | 'declined' | 'withdrawn';
 /** Deposits, gifts and trades of members wait for a DM browser's check (audit WP-05c) */
 export type InventoryCheckState = 'waiting' | 'confirmed' | 'declined';
+
+/** `decidedBy` of what a member decided who deleted their account since; no id of anybody */
+export const FORMER_DECIDER = 'former';
 
 export interface StoredInventoryEntry {
   id: string;
@@ -35,6 +40,8 @@ export interface StoredInventoryEntry {
   sealed: SealedInventoryChange;
   createdAt: string;
   decidedBy: string | null;
+  /** Only once the signature is gone with its author's account */
+  origin?: Origin;
   /** The shop of a shop request (phase H) */
   shopId: string | null;
   /** Null for entries that need no check (and every entry written before WP-05c) */
@@ -169,24 +176,27 @@ export const toAuthorRole = (value: unknown): InventoryAuthorRole => (value === 
 // Response parsers (audit fix plan WP-21, F-A5-11)
 // ---------------------------------------------------------------------------
 
-const storedEntryWire: Parser<StoredInventoryEntry> = obj({
-  id: str,
-  characterId: nullable(str),
-  partyId: nullable(str),
-  authorId: str,
-  authorRole: oneOf(['dm', 'owner', 'leader'] as const),
-  status: oneOf(['pending', 'applied', 'declined', 'withdrawn'] as const),
-  distributionId: nullable(str),
-  dmKeyVersion: int,
-  readerKeyVersion: int,
-  dmWrappedKey: str,
-  readerWrappedKey: nullable(str),
-  sealed: obj({ iv: str, ciphertext: str, signature: str }),
-  createdAt: str,
-  decidedBy: nullable(str),
-  shopId: nullable(str),
-  checkState: nullable(oneOf(['waiting', 'confirmed', 'declined'] as const)),
-});
+const storedEntryWire: Parser<StoredInventoryEntry> = obj(
+  {
+    id: str,
+    characterId: nullable(str),
+    partyId: nullable(str),
+    authorId: str,
+    authorRole: oneOf(['dm', 'owner', 'leader'] as const),
+    status: oneOf(['pending', 'applied', 'declined', 'withdrawn'] as const),
+    distributionId: nullable(str),
+    dmKeyVersion: int,
+    readerKeyVersion: int,
+    dmWrappedKey: str,
+    readerWrappedKey: nullable(str),
+    sealed: obj({ iv: str, ciphertext: str, signature: str }),
+    createdAt: str,
+    decidedBy: nullable(str),
+    shopId: nullable(str),
+    checkState: nullable(oneOf(['waiting', 'confirmed', 'declined'] as const)),
+  },
+  { origin: originWire },
+);
 
 const ownerWire: Parser<InventoryOwner> = obj({ id: str, publicKeys: nullable(hybridKeysWire) });
 

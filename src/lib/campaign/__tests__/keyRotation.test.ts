@@ -4,7 +4,7 @@ import { campaignKeyCheck, deriveDmKeypair, generateCampaignKey, wrapCampaignKey
 import { generateHybridKeypair, serializePrivateKeys, serializePublicKeys } from '../../crypto/hybridKem';
 import type { Identity } from '../../crypto/identity';
 import { changedKeys, ensureCampaignKeys, forgetCampaignKeys } from '../keys';
-import { restartCampaignKeys } from '../lostKeys';
+import { replaceLostDmKey, restartCampaignKeys } from '../lostKeys';
 
 vi.mock('../inventoryStore', () => ({ rewrapInventoryForDm: async () => 0 }));
 
@@ -149,7 +149,7 @@ describe('a copy that does not open', () => {
 
 describe('keys the member lacks', () => {
   /** Answers GET with the state, notes what is posted and lets the state follow */
-  function serve(answer: { state: Awaited<ReturnType<typeof keyState>>; heldByOthers?: string[] }, onPost: (body: Record<string, unknown>) => object = () => ({})) {
+  function serve(answer: { state: Awaited<ReturnType<typeof keyState>>; heldByOthers?: string[]; dmKeyGone?: boolean }, onPost: (body: Record<string, unknown>) => object = () => ({})) {
     const posts: Record<string, unknown>[] = [];
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.stubGlobal('fetch', async (_input: unknown, init?: RequestInit) => {
@@ -175,6 +175,35 @@ describe('keys the member lacks', () => {
       expect([keys.waiting, keys.lost]).toEqual([['campaign', 'dm'], lost]);
       forgetCampaignKeys();
     }
+  });
+
+  it('are told as gone when the DM key went with a deleted account', async () => {
+    serve({ state: await without(), heldByOthers: ['campaign'], dmKeyGone: true });
+    const keys = await ensureCampaignKeys(CAMPAIGN, identity);
+    expect([keys.waiting, keys.lost, keys.gone]).toEqual([['campaign', 'dm'], [], ['dm']]);
+  });
+
+  it('are made anew after a take-over for the DM key alone, and only when nobody else has it', async () => {
+    const state = await without();
+    for (const [heldByOthers, sent] of [
+      [[], [['replace-lost', 'dm', 1]]],
+      [['campaign'], [['replace-lost', 'dm', 1]]],
+      [['dm'], []],
+      [undefined, []],
+    ] as const) {
+      const posts = serve({ state, ...(heldByOthers ? { heldByOthers: [...heldByOthers] } : {}) }, () => ({ keyVersion: 2 }));
+      expect(await replaceLostDmKey(CAMPAIGN, identity)).toBe(sent.length > 0);
+      expect(posts.map((body) => [body.action, body.keyKind, body.fromVersion])).toEqual(sent);
+    }
+    // An own copy that does not open may still be saved
+    const posts = serve({ state: { ...(await keyState()), rotation: { campaign: false, dm: false } }, heldByOthers: [] });
+    expect([await replaceLostDmKey(CAMPAIGN, identity), posts]).toEqual([false, []]);
+  });
+
+  it('stay as they are after a take-over when the server knows of another copy', async () => {
+    const state = await without();
+    vi.stubGlobal('fetch', async (_input: unknown, init?: RequestInit) => (init?.method === 'POST' ? Response.json({ success: false, error: 'x' }, { status: 409 }) : Response.json({ success: true, state, heldByOthers: [] })));
+    expect(await replaceLostDmKey(CAMPAIGN, identity)).toBe(false);
   });
 
   it('are never replaced by themselves, also when nothing has to be re-wrapped', async () => {

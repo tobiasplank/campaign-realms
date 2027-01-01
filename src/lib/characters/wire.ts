@@ -10,6 +10,8 @@
  * and the server-side page loaders. They never see plaintext.
  */
 import type { CampaignCharacterRules } from '../campaign/rules';
+import type { Origin } from '../crypto/formerMembers';
+import { originWire } from '../crypto/originWire';
 import { CHARACTER_SECTIONS, parseSectionEnvelope, type CharacterSectionName, type SectionEnvelope } from '../crypto/characterSections';
 import { signingKeysWire } from '../crypto/keysWire';
 import { hasOnly, isObject } from '../validate';
@@ -74,6 +76,8 @@ export interface StoredSection {
   envelope: SectionEnvelope;
   /** Owner grant of the section's key version (base64), null when missing */
   wrappedKey: string | null;
+  /** Only once the signature is gone with the account of who sealed it */
+  origin?: Origin;
 }
 
 /** Plaintext metadata plus the stored sections of one character */
@@ -153,6 +157,7 @@ export interface CampaignGrantKey {
 export interface GrantedSection {
   envelope: SectionEnvelope;
   grants: CampaignGrantKey[];
+  origin?: Origin;
 }
 
 /** Public signing keys and display name of a user (owner or approver) */
@@ -172,6 +177,7 @@ export interface ApprovalRecord {
   signature: string;
   snapshot: { iv: string; ct: string };
   approvedAt: string;
+  origin?: Origin;
 }
 
 /** A character of a campaign as members see it (only the sections they may read) */
@@ -208,8 +214,8 @@ export function sectionRowToEnvelope(row: SectionRow): SectionEnvelope | null {
   const iv = byteaToBase64(row.iv);
   const ct = byteaToBase64(row.ciphertext);
   const sig = byteaToBase64(row.owner_signature);
-  if (!iv || !ct || !sig) return null;
-  return parseSectionEnvelope({ v: 1, iv, ct, sig, keyVersion: row.key_version, revision: row.revision });
+  if (!iv || !ct || sig === null) return null;
+  return parseSectionEnvelope({ v: 1, iv, ct, sig, keyVersion: row.key_version, revision: row.revision }, true);
 }
 
 export function envelopeToSectionColumns(envelope: SectionEnvelope) {
@@ -289,7 +295,7 @@ export interface WizardCampaign extends WizardCampaignLink {
 // Response parsers (audit fix plan WP-21, F-A5-11)
 // ---------------------------------------------------------------------------
 
-export const envelopeWire: Parser<SectionEnvelope> = narrowed(parseSectionEnvelope);
+export const envelopeWire: Parser<SectionEnvelope> = narrowed((value) => parseSectionEnvelope(value, true));
 export const trueWire: Parser<true> = (value, path) => {
   if (value !== true) throw new WireError(path ?? '');
   return true;
@@ -319,7 +325,7 @@ export const characterPersonWire: Parser<CharacterPerson> = obj({
 /** A section with the key wrapped for its owner */
 export const characterHeadWire: Parser<CharacterHead> = obj({ keyVersion: int, campaignId: nullable(str), rekeyRequired: bool, card: int, sheet: int, story: int, npc: bool });
 
-export const storedSectionWire: Parser<StoredSection> = obj({ envelope: envelopeWire, wrappedKey: nullable(str) });
+export const storedSectionWire: Parser<StoredSection> = obj({ envelope: envelopeWire, wrappedKey: nullable(str) }, { origin: originWire });
 
 export const characterRecordWire: Parser<CharacterRecord> = obj(
   {
@@ -337,16 +343,19 @@ export const characterRecordWire: Parser<CharacterRecord> = obj(
   { reserveCampaignId: str, handoverFrom: characterPersonWire, editWaits: trueWire },
 );
 
-export const approvalRecordWire: Parser<ApprovalRecord> = obj({
-  id: str,
-  approver: characterPersonWire,
-  revision: int,
-  keyVersion: int,
-  sheetHash: str,
-  signature: str,
-  snapshot: obj({ iv: str, ct: str }),
-  approvedAt: str,
-});
+export const approvalRecordWire: Parser<ApprovalRecord> = obj(
+  {
+    id: str,
+    approver: characterPersonWire,
+    revision: int,
+    keyVersion: int,
+    sheetHash: str,
+    signature: str,
+    snapshot: obj({ iv: str, ct: str }),
+    approvedAt: str,
+  },
+  { origin: originWire },
+);
 
 export const campaignCharacterRecordWire: Parser<CampaignCharacterRecord> = obj(
   {
@@ -358,7 +367,7 @@ export const campaignCharacterRecordWire: Parser<CampaignCharacterRecord> = obj(
     ruleset: str,
     owner: characterPersonWire,
     updatedAt: str,
-    sections: sectionMap(obj({ envelope: envelopeWire, grants: arr(obj({ recipientKind: oneOf(CAMPAIGN_RECIPIENT_KINDS), campaignKeyVersion: int, wrappedKey: str })) })),
+    sections: sectionMap(obj({ envelope: envelopeWire, grants: arr(obj({ recipientKind: oneOf(CAMPAIGN_RECIPIENT_KINDS), campaignKeyVersion: int, wrappedKey: str })) }, { origin: originWire })),
     approvals: arr(approvalRecordWire),
   },
   { approvalsUnread: trueWire, reserve: trueWire, handoverPending: trueWire },

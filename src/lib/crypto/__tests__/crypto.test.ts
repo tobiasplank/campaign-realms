@@ -269,16 +269,16 @@ describe('DM approvals', () => {
     const sheetHash = await hashSheetPlaintext(utf8ToBytes('{"build":1}'));
     const statement = { characterId: CHARACTER, campaignId: CAMPAIGN, revision: 4, ruleset: 'srd-5.2.1', sheetHash };
     const signature = signApproval(statement, dmPrivate);
-    expect(verifyApproval(statement, signature, dmPublic)).toBe(true);
+    expect(await verifyApproval(statement, bytesToBase64(signature), dmPublic)).toBe(true);
 
     const otherHash = await hashSheetPlaintext(utf8ToBytes('{"build":2}'));
-    expect(verifyApproval({ ...statement, sheetHash: otherHash }, signature, dmPublic)).toBe(false);
-    expect(verifyApproval({ ...statement, revision: 5 }, signature, dmPublic)).toBe(false);
-    expect(verifyApproval({ ...statement, characterId: OTHER_CHARACTER }, signature, dmPublic)).toBe(false);
-    expect(verifyApproval({ ...statement, campaignId: OTHER_CHARACTER }, signature, dmPublic)).toBe(false);
-    expect(verifyApproval({ ...statement, ruleset: 'srd-5.1' }, signature, dmPublic)).toBe(false);
-    expect(verifyApproval(statement, signature, ownerPublic)).toBe(false);
-    expect(verifyApproval({ ...statement, sheetHash: new Uint8Array(5) }, signature, dmPublic)).toBe(false);
+    expect(await verifyApproval({ ...statement, sheetHash: otherHash }, bytesToBase64(signature), dmPublic)).toBe(false);
+    expect(await verifyApproval({ ...statement, revision: 5 }, bytesToBase64(signature), dmPublic)).toBe(false);
+    expect(await verifyApproval({ ...statement, characterId: OTHER_CHARACTER }, bytesToBase64(signature), dmPublic)).toBe(false);
+    expect(await verifyApproval({ ...statement, campaignId: OTHER_CHARACTER }, bytesToBase64(signature), dmPublic)).toBe(false);
+    expect(await verifyApproval({ ...statement, ruleset: 'srd-5.1' }, bytesToBase64(signature), dmPublic)).toBe(false);
+    expect(await verifyApproval(statement, bytesToBase64(signature), ownerPublic)).toBe(false);
+    expect(await verifyApproval({ ...statement, sheetHash: new Uint8Array(5) }, bytesToBase64(signature), dmPublic)).toBe(false);
   });
 
   it('a section signature is never a valid approval', async () => {

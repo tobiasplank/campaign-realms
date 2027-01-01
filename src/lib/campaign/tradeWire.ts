@@ -6,6 +6,7 @@ export interface StoredTrade {
   /** The character that started the negotiation */
   fromId: string;
   toId: string;
+  /** Empty when that account is gone */
   createdBy: string;
   /** The pair of pending entries that shows the current table */
   distributionId: string;

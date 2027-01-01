@@ -285,7 +285,7 @@ export async function storeWhereabouts(campaignId: string, { open, hidden }: Spl
   // The open row is stored first also when it names the place already: another DM who is still hiding it is refused then
   const clearing = !samePlaces(during, hidden);
   let { stored, handle } = current;
-  if (!current.handle || clearing || !sameWhereabouts(open, current.stored ?? EMPTY_WHEREABOUTS)) {
+  if (!current.handle || current.handle.withheld || clearing || !sameWhereabouts(open, current.stored ?? EMPTY_WHEREABOUTS)) {
     const at = current.handle ? { previous: current.handle } : { id: await whereaboutsRowId(campaignId, 'open', dm.key) };
     try {
       handle = await saveWithRetry(() => saveCampaignContent(WORLD_CONTENT, { campaignId, kind: 'whereabouts', visibility: 'party', payload: open, ...at }, keys, identity));

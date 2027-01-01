@@ -3,6 +3,7 @@
  * recording changes of characters and party storages. See inventory.ts for
  * the content and crypto/inventory.ts for the encryption.
  */
+import { signerOf } from '../crypto/formerMembers';
 import { ServerMessageError } from '../ui/serverMessage';
 import { generateRawAesKey } from '../crypto/aes';
 import { uuidV7 } from '../crypto/campaignContent';
@@ -173,7 +174,7 @@ function wrapOf(entry: StoredInventoryEntry, reader: InventoryReader): Pick<Open
 
 /** What opening an entry needs, or why this reader can't try */
 function taskOf(campaignId: string, response: InventoryResponse, entry: StoredInventoryEntry, reader: InventoryReader): OpenTask | InventoryError {
-  const author = response.authors[entry.authorId];
+  const author = signerOf(entry.sealed.signature, response.authors[entry.authorId], entry.origin, { target: 'entry', id: entry.id, section: null, revision: null, authorRole: entry.authorRole, distributionId: entry.distributionId });
   if (!author) return new InventoryError(422, 'author-keys-missing');
   const wrap = wrapOf(entry, reader);
   return wrap instanceof InventoryError ? wrap : { ...wrap, ctx: contextOf(campaignId, entry), sealed: entry.sealed, author };
@@ -201,14 +202,20 @@ export const isBrokenDmWrap = (err: unknown): boolean =>
 /**
  * Why an entry stays closed: `waiting` until a reader wrapped it for the
  * current DM key, `unverified` while its author's keys are missing, `damaged`
- * when its signature or content is wrong, which no key changes.
+ * when its signature or content is wrong, which no key changes, `unconfirmed`
+ * when its author deleted their account and no DM confirmed it in time.
  */
-export type UnreadState = 'waiting' | 'unverified' | 'damaged';
+export type UnreadState = 'waiting' | 'unverified' | 'damaged' | 'unconfirmed';
 
 export interface UnreadEntry {
   entry: StoredInventoryEntry;
   state: UnreadState;
+  /** Only of `unconfirmed`: what it says, for a DM who may vouch for it */
+  change?: InventoryChange;
 }
+
+/** Entries that are left out until a DM vouches for them */
+export const unconfirmedOf = (unread: readonly UnreadEntry[]): OpenedEntry[] => unread.flatMap(({ entry, change }) => (change ? [{ entry, change }] : []));
 
 function unreadState(err: Error): UnreadState {
   if ((err instanceof InventoryCryptoError && err.message === 'signature-invalid') || (err instanceof InventoryError && err.message === 'damaged')) return 'damaged';
@@ -266,7 +273,10 @@ const openedChanges = new Map<string, { mark: string; change: Promise<InventoryC
 onForgetShared(() => openedChanges.clear());
 
 /** The Ed25519 half of the signature names the content; copied, so the long text isn't kept */
-const markOf = (task: OpenTask): string => [...`${task.ctx.holder}|${task.author.ed25519PublicKey}|${task.sealed.signature.slice(0, 88)}`].join('');
+function markOf({ ctx, author, sealed }: OpenTask): string {
+  const by = 'origin' in author ? `${author.origin.messageHash}|${author.origin.signature?.slice(0, 88)}` : `${author.ed25519PublicKey}|${sealed.signature.slice(0, 88)}`;
+  return [...`${ctx.holder}|${by}`].join('');
+}
 
 /** The error `openInventory` reports for what `openTasks` could not open */
 function openError(problem: OpenProblem, reader: InventoryReader): Error {
@@ -329,6 +339,13 @@ export async function openInventory(
   const changes = await openChanges(campaignId, response, reader);
   response.entries.forEach((entry, index) => {
     const change = changes[index];
+    // Anybody with access to the server could have made it: it doesn't count until a DM vouches for it
+    if (!(change instanceof Error) && entry.sealed.signature === '' && entry.origin?.state === 'unconfirmed') {
+      unread.push({ entry, state: 'unconfirmed', change });
+      holders.add(entryHolder(entry));
+      damaged.add(entryHolder(entry));
+      return;
+    }
     if (!(change instanceof Error)) {
       opened.push({ entry, change });
       return;

@@ -6,10 +6,11 @@
  * keys to the members in this list, and books fights to the NPCs in it, so a
  * part that is missing must never look like "there is none".
  */
+import { originKey } from '../closing/origins';
 import { createSupabaseServerClient } from '../supabase';
 import { byteaToBase64, sectionRowToEnvelope, toCharacterStatus } from '../characters/wire';
 import { toCharacterSection } from '../characters/wire';
-import { CharactersUnreadError, loadPeople, noteUnread } from '../characters/server';
+import { CharactersUnreadError, loadPeople, noteUnread, originsOf } from '../characters/server';
 import { logApiError } from '../api/errors';
 import { allPages, idChunks } from '../api/paging';
 import { toNpcCombat, toNpcRecipientKind, type NpcCombat, type NpcGrantKey, type NpcListResponse, type NpcRecord } from './wire';
@@ -138,8 +139,16 @@ export async function loadCampaignNpcs(supabase: ServerClient, campaignId: strin
     return [record];
   });
 
-  const signerIds = records.flatMap((record) => Object.values(record.sections).flatMap((section) => (section?.signedBy ? [section.signedBy] : [])));
-  const people = await loadPeople(supabase, signerIds);
+  const signed = records.flatMap((record) => Object.entries(record.sections).map(([name, section]) => ({ record, name, section })));
+  const [people, origins] = await Promise.all([
+    loadPeople(supabase, signed.flatMap(({ section }) => section.signedBy ?? [])),
+    // Without a signature its author deleted their account; then what a DM confirmed counts
+    originsOf('character_id', signed.flatMap(({ record, section }) => (section.envelope.sig ? [] : [record.id]))),
+  ]);
+  for (const { record, name, section } of signed) {
+    const origin = section.envelope.sig ? undefined : origins.get(originKey(record.id, name, section.envelope.revision));
+    if (origin) section.origin = origin;
+  }
   const signers: NpcListResponse['signers'] = Object.fromEntries([...people.values()].map((person) => [person.id, person.signingKeys]));
   return { records, signers, dmIds, memberKeys };
 }

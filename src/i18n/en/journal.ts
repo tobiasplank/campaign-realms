@@ -72,6 +72,7 @@ export const texts = {
       comments: "{count} comments",
       commentsOne: "1 comment",
       by: "by {name}",
+      byFormer: "by a former member",
       edit: "Edit",
       delete: "Delete",
       deleteQuestion: "Delete \"{entry}\"? This can't be undone.",

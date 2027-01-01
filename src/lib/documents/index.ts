@@ -10,11 +10,13 @@
  * that is not there yet, never one that is open too early. Who gives a
  * document away keeps it until the receivers have it.
  */
+import { mayUse } from '../crypto/formerMembers';
 import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
-import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, saveCampaignContent, type ContentHandle, type ContentRecipient } from '../campaignContent/client';
+import { ContentRequestError, checkDeletable, deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, saveCampaignContent, type ContentHandle, type ContentRecipient } from '../campaignContent/client';
 import { keepAiMark } from '../campaignContent/aiMark';
 import { saveWithRetry } from '../campaignContent/library';
+import { leavesAlone, saveByRun } from '../campaignContent/runs';
 import type { ContentRecord } from '../campaignContent/wire';
 import { alignFragments, deleteFragments, loadFragments, saveFragments, type FragmentDraft, type OpenFragment } from '../textFragments';
 import { toRecipients } from '../wiki/audience';
@@ -53,6 +55,16 @@ export interface OpenDocument extends OpenRow<DocumentPayload> {
   /** The reader's key of an inside that is still sealed */
   sealedKey: SealedKey | null;
 }
+
+/** What moves together when a document is handed over or its chest gets other members */
+const movedRows = ({ handle, inside, place }: OpenDocument): ContentHandle[] => [handle, ...(inside.state === 'open' ? [inside.row.handle] : []), ...(place ? [place.handle] : [])];
+
+/** Every row a run asks for: also the passages, which it stores one by one, and the part of DM roles */
+export const documentRows = (document: OpenDocument): ContentHandle[] => [
+  ...movedRows(document),
+  ...(document.secret ? [document.secret.handle] : []),
+  ...(document.inside.state === 'open' ? document.inside.fragments.map((fragment) => fragment.handle) : []),
+];
 
 export interface DocumentRows {
   outsides: OpenRow<DocumentPayload>[];
@@ -350,10 +362,8 @@ export async function reconcileDocumentKeys(campaignId: string, keys: CampaignKe
     if (to.length < new Set(holders).size) continue;
     const pair = opened.value.kind === 'document' ? await pairOf(record.id, opened.value.payload.textId) : null;
     try {
-      await saveWithRetry(() =>
-        saveCampaignContent(DOCUMENT_CONTENT, { campaignId, kind: opened.value.kind, visibility: to.length > 0 ? 'selected' : 'gm', payload: opened.value.payload, previous: opened.handle, rekey: true, ...(pair ?? {}), ...(to.length > 0 ? { recipients: to } : {}) }, keys, identity),
-      );
-      stored++;
+      const done = await saveByRun(DOCUMENT_CONTENT, { campaignId, kind: opened.value.kind, visibility: to.length > 0 ? 'selected' : 'gm', payload: opened.value.payload, previous: opened.handle, rekey: true, ...(pair ?? {}), ...(to.length > 0 ? { recipients: to } : {}) }, keys, identity);
+      if (done) stored++;
     } catch (err) {
       console.error('[documents] A new key for a document failed:', err instanceof ContentRequestError ? err.status : 'unknown');
     }
@@ -363,6 +373,7 @@ export async function reconcileDocumentKeys(campaignId: string, keys: CampaignKe
 
 /** Players only delete own documents nobody else has received; the server refuses the rest */
 export async function deleteDocument(campaignId: string, document: OpenDocument): Promise<void> {
+  await checkDeletable(campaignId, [document.id, ...(document.inside.state === 'open' ? [document.payload.textId] : []), ...(document.secret ? [document.secret.id] : [])]);
   if (document.inside.state === 'open') await deleteFragments(campaignId, document.inside.fragments);
   if (document.secret) await deleteCampaignContent(campaignId, document.secret.id);
   await dropPlaces(campaignId, placeIds(document));
@@ -386,6 +397,7 @@ export const GIVING_MS = 5 * 60_000;
 async function keepPlace(campaignId: string, document: OpenDocument, recipients: WikiRecipients, keys: CampaignKeys, identity: Identity, now: number): Promise<boolean> {
   await dropPlaces(campaignId, document.olderPlaces);
   const { place, record, step } = document;
+  const rows = movedRows(document);
   const holders = holderIds(record);
   const known = (users: Iterable<string>) => {
     const list = [...users];
@@ -393,7 +405,7 @@ async function keepPlace(campaignId: string, document: OpenDocument, recipients:
   };
   if (!place) {
     const [party] = holdersOf(document, recipients).parties;
-    if (party && known(holders)) await savePlace(campaignId, { v: 1, documentId: document.id, holder: `p:${party}`, step: 'stored', from: null }, toRecipients(holders, recipients.publicKeys), null, keys, identity);
+    if (party && known(holders) && rows.every(mayUse)) await savePlace(campaignId, { v: 1, documentId: document.id, holder: `p:${party}`, step: 'stored', from: null }, toRecipients(holders, recipients.publicKeys), null, keys, identity);
     return true;
   }
   const { holder } = place.payload;
@@ -405,6 +417,12 @@ async function keepPlace(campaignId: string, document: OpenDocument, recipients:
   if (holders.length > 0 && !claimedHolder(place.payload, new Set(holders), recipients)) return true;
   const players = partyPlayers(holder.slice(2), recipients);
   if (sameUsers([...players], holders)) return true;
+  if (!rows.every(mayUse)) {
+    // Nobody stands for it: who left the party loses it, who joined gets it once a DM has confirmed it
+    const next = players.size > 0 ? ({ visibility: 'selected', recipients: [...players].map((userId) => ({ userId })) } as const) : ({ visibility: 'gm' } as const);
+    for (const row of rows) await leavesAlone(rows, row, next);
+    return true;
+  }
   // A member whose changed key nobody has confirmed would lose the document for good: later
   if (!known(players)) return false;
   if (players.size > 0) {
@@ -457,9 +475,7 @@ export async function reconcileDocuments(campaignId: string, keys: CampaignKeys,
       continue;
     }
     await attempt(() =>
-      saveWithRetry(() =>
-        saveCampaignContent(DOCUMENT_CONTENT, { campaignId, kind: 'document_text', visibility: to.length > 0 ? 'selected' : 'gm', payload: row.payload, previous: row.handle, rekey: true, ...(to.length > 0 ? { recipients: to } : {}) }, keys, identity),
-      ),
+      saveByRun(DOCUMENT_CONTENT, { campaignId, kind: 'document_text', visibility: to.length > 0 ? 'selected' : 'gm', payload: row.payload, previous: row.handle, rekey: true, ...(to.length > 0 ? { recipients: to } : {}) }, keys, identity),
     );
   }
   for (const document of placed) await attempt(async () => {

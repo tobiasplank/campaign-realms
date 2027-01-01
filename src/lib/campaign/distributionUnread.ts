@@ -4,18 +4,18 @@
  * The consent names single entries, so one that turns up later asks again.
  */
 import type { StoredInventoryEntry } from './inventoryWire';
-import { entryHolder } from './inventoryStore';
+import { entryHolder, type UnreadState } from './inventoryStore';
 
 export interface UnreadHolder {
-  /** `waiting` for a member who wraps the entries for the current key, or `damaged` for good */
-  state: 'waiting' | 'damaged';
+  /** `waiting` for a member who wraps the entries for the current key, `unconfirmed` until a DM vouches for a former member's, or `damaged` for good */
+  state: 'waiting' | 'unconfirmed' | 'damaged';
   entryIds: readonly string[];
 }
 
 export type UnreadHolders = ReadonlyMap<string, UnreadHolder>;
 
 interface Opened {
-  unread: readonly { entry: StoredInventoryEntry }[];
+  unread: readonly { entry: StoredInventoryEntry; state: UnreadState }[];
   damagedHolders: readonly string[];
 }
 
@@ -25,10 +25,14 @@ export const mayCount = (entry: Pick<StoredInventoryEntry, 'status'>): boolean =
 /** The closed entries of one reading that may count, by holder */
 export function unreadOf(opened: Opened): UnreadHolders {
   const holders = new Map<string, UnreadHolder>();
+  const lasting = (holder: string): UnreadHolder['state'] => {
+    const states = opened.unread.filter(({ entry }) => mayCount(entry) && entryHolder(entry) === holder).map(({ state }) => state);
+    return states.includes('unconfirmed') && states.every((state) => state === 'unconfirmed' || state === 'waiting') ? 'unconfirmed' : 'damaged';
+  };
   for (const { entry } of opened.unread) {
     if (!mayCount(entry)) continue;
     const holder = entryHolder(entry);
-    holders.set(holder, { state: opened.damagedHolders.includes(holder) ? 'damaged' : 'waiting', entryIds: [...(holders.get(holder)?.entryIds ?? []), entry.id] });
+    holders.set(holder, { state: opened.damagedHolders.includes(holder) ? lasting(holder) : 'waiting', entryIds: [...(holders.get(holder)?.entryIds ?? []), entry.id] });
   }
   return holders;
 }

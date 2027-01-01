@@ -1,15 +1,15 @@
 /**
- * GET/DELETE /api/assets/<bucket>/<path>: serves or deletes a stored file
- * after can_read_media / can_delete_media ([SEC-9]).
+ * GET/POST/DELETE /api/assets/<bucket>/<path>: serves, keeps or deletes a
+ * stored file after can_read_media / can_delete_media ([SEC-9]).
  */
 export const prerender = false;
 
-import type { APIRoute } from 'astro';
-import { errorCode } from '../../../../lib/api/errors';
+import type { APIContext, APIRoute } from 'astro';
+import { errorCode, logApiError } from '../../../../lib/api/errors';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { isAllowedAssetBucket, isReadableAssetBucket } from '../../../../lib/assets';
 import { json } from '../../../../lib/http';
-import { resolveLocale, translate } from '../../../../i18n';
+import { translate } from '../../../../i18n';
 import { deleteMedia, mediaUnavailableResponse, mediaWithPreview } from '../../../../lib/storage/media';
 import { readUserPreferences } from '../../../../lib/preferences';
 
@@ -201,12 +201,9 @@ export const HEAD: APIRoute = async (context) => {
   });
 };
 
-/**
- * Deletes a file (and its preview variant) and releases its quota. Allowed
- * for the uploader, the owning user and DM roles of the owning campaign.
- */
-export const DELETE: APIRoute = async (context) => {
-  const locale = context.locals.locale || resolveLocale(context);
+/** Signed-in user and the file a request names, or the answer to send instead */
+async function fileRequest(context: APIContext) {
+  const { locale } = context.locals;
   const supabase = createSupabaseServerClient(context);
   const {
     data: { user },
@@ -221,14 +218,41 @@ export const DELETE: APIRoute = async (context) => {
   if (!bucket || !isAllowedAssetBucket(bucket) || !path || path.includes('..')) {
     return json({ success: false, error: translate(locale, 'storage.notFound') }, 404);
   }
+  return { service, userId: user.id, bucket, path };
+}
+
+/** A file a DM put back into the campaign: it no longer goes when the protection after a take-over ends */
+export const POST: APIRoute = async (context) => {
+  const request = await fileRequest(context);
+  if (request instanceof Response) return request;
+  const { service, userId, bucket, path } = request;
+  const { error } = await service.rpc('put_media_aside', { p_user_id: userId, p_bucket_id: bucket, p_object_paths: await mediaWithPreview(service, bucket, path), p_unused: false });
+  if (error) logApiError('assets', 'Keeping a file failed', error);
+  return error ? json({ success: false, error: translate(context.locals.locale, 'api.serverError') }, 500) : json({ success: true });
+};
+
+/**
+ * Deletes a file (and its preview variant) and releases its quota. Allowed
+ * for the uploader, the owning user and DM roles of the owning campaign.
+ */
+export const DELETE: APIRoute = async (context) => {
+  const request = await fileRequest(context);
+  if (request instanceof Response) return request;
+  const { service, userId, bucket, path } = request;
+  const { locale } = context.locals;
 
   const { data: allowed } = await service.rpc('can_delete_media', {
-    p_user_id: user.id,
+    p_user_id: userId,
     p_bucket_id: bucket,
     p_object_path: path,
   });
-  if (!allowed) return json({ success: false, error: translate(locale, 'storage.notFound') }, 404);
+  const files = await mediaWithPreview(service, bucket, path);
+  if (!allowed) {
+    // After a take-over files of others stay for a while; what is no longer needed goes then
+    const { data: aside } = await service.rpc('put_media_aside', { p_user_id: userId, p_bucket_id: bucket, p_object_paths: files, p_unused: true });
+    return aside ? json({ success: true }) : json({ success: false, error: translate(locale, 'storage.notFound') }, 404);
+  }
 
-  await deleteMedia(service, bucket, await mediaWithPreview(service, bucket, path));
+  await deleteMedia(service, bucket, files);
   return json({ success: true });
 };

@@ -32,6 +32,7 @@ vi.mock('../../api/client', async (original) => ({
   },
 }));
 vi.mock('../index', () => ({
+  shopUsable: ({ handle }: { handle: { former?: unknown } }) => !handle.former,
   loadShops: async () => h.world.shops,
   updateShop: async (_campaign: string, _id: string, change: (shop: unknown, secret: unknown) => unknown) => {
     const { payload, secret } = h.world.shops[0] as { payload: unknown; secret: { payload: unknown } };

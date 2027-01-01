@@ -4,7 +4,7 @@ const shops = vi.hoisted(() => ({ empty: vi.fn(), papers: vi.fn() }));
 vi.mock('../../shops', () => ({ plunderFromShop: shops.empty }));
 vi.mock('../../shops/plunderPapers', () => ({ plunderPapers: shops.papers }));
 const quests = vi.hoisted(() => ({ book: vi.fn() }));
-vi.mock('../../quests', () => ({ bookQuestParts: quests.book }));
+vi.mock('../../quests/runs', () => ({ bookQuestParts: quests.book }));
 const holdings = vi.hoisted(() => ({ take: vi.fn() }));
 vi.mock('../../quests/questHoldings', () => ({ handOverItems: holdings.take }));
 

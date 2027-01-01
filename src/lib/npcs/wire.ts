@@ -8,6 +8,8 @@
  * (`signedBy`): someone who was allowed to write it then (client.ts).
  */
 import type { SectionEnvelope, CharacterSectionName } from '../crypto/characterSections';
+import type { Origin } from '../crypto/formerMembers';
+import { originWire } from '../crypto/originWire';
 import type { HybridPublicKeys, SigningPublicKeys } from '../crypto/types';
 import { CHARACTER_STATUSES, envelopeWire, sectionMap, type CharacterStatus } from '../characters/wire';
 import { arr, bool, int, looseObject, nullable, obj, oneOf, record, str, type Parser } from '../api/wire';
@@ -45,6 +47,8 @@ export interface NpcSection {
   /** Who sealed this revision */
   signedBy: string | null;
   grants: NpcGrantKey[];
+  /** Only when who sealed it deleted their account */
+  origin?: Origin;
 }
 
 export interface NpcRecord {
@@ -103,11 +107,14 @@ const npcRecordWire: Parser<NpcRecord> = obj({
   updatedAt: str,
   settings: obj({ revealed: bool, controllerId: nullable(str), canPlay: bool, combat: oneOf(NPC_COMBAT_KINDS) }),
   sections: sectionMap(
-    obj({
-      envelope: envelopeWire,
-      signedBy: nullable(str),
-      grants: arr(obj({ recipientKind: oneOf(NPC_RECIPIENT_KINDS), campaignKeyVersion: nullable(int), wrappedKey: str })),
-    }),
+    obj(
+      {
+        envelope: envelopeWire,
+        signedBy: nullable(str),
+        grants: arr(obj({ recipientKind: oneOf(NPC_RECIPIENT_KINDS), campaignKeyVersion: nullable(int), wrappedKey: str })),
+      },
+      { origin: originWire },
+    ),
   ),
 });
 

@@ -7,6 +7,7 @@ import type { CampaignKeys } from '../campaign/keys';
 import { ContentRequestError, openCampaignContent, requestContentRow, saveCampaignContent } from '../campaignContent/client';
 import { LIBRARY_CONTENT } from '../campaignContent/kinds';
 import { saveWithRetry } from '../campaignContent/library';
+import { mayUse } from '../crypto/formerMembers';
 import type { Identity } from '../crypto/identity';
 import { parseContentRef } from '../srd/content';
 import { parseContentData } from '../srd/schema';
@@ -21,6 +22,8 @@ export async function nameWearer(campaignId: string, keys: CampaignKeys, identit
     if (!opened?.ok || opened.rollback || opened.value.kind !== 'item') throw new Error('item not readable');
     const { payload } = opened.value;
     const { handle } = opened;
+    // Storing would sign the whole item, which nobody reads here
+    if (!mayUse(handle)) throw new Error('item not confirmed');
     const data = parseContentData('item', payload.data);
     if (!data?.wearers) throw new Error('item without wearers');
     const wearers = withNamedWearer(data.wearers, characterId, on);

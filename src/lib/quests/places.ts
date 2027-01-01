@@ -18,9 +18,10 @@
 import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
 import { uuidV7 } from '../crypto/campaignContent';
-import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, requestContentOutline, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { ContentRequestError, checkDeletable, deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, requestContentOutline, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { QUEST_CONTENT } from './kinds';
 import { saveWithRetry } from '../campaignContent/library';
+import { isDue, leavesAlone, playersRead, saveByRun } from '../campaignContent/runs';
 import type { ContentRecord } from '../campaignContent/wire';
 import type { CampaignContentVisibility } from '../../types/database.types';
 import { audiencePlan, fetchWikiRecipients, type WikiRecipients } from '../wiki/store';
@@ -34,7 +35,7 @@ import { SHOP_LIMITS } from '../shops/shop';
 import { boardPlaceOf, boardQuestPlace, keptPlaceKey, namedShopOf, shopOfBoard, showStorage, type QuestBoardPayload, type ShowRule } from './board';
 import { boardPlaceRowId, isBoardPlace, splitBoardPlace, type BoardPlacePayload } from './boardPlace';
 import { placeKeys } from './placeKeys';
-import { loadQuestBook, questShare, saveQuest, storedFragments } from './index';
+import { loadQuestBook, questRows, questShare, saveQuest, storedFragments } from './index';
 
 /** Loaded when a board in a shop needs it: with everything about buying and booking it weighs more than the quests can carry */
 const shopStore = () => import('../shops');
@@ -52,6 +53,9 @@ export interface OpenBoard {
   handle: ContentHandle;
   record: ContentRecord;
 }
+
+/** Every row a run asks for before it stores the board */
+export const boardRows = ({ handle, placeRow }: OpenBoard): (ContentHandle | undefined)[] => [handle, placeRow?.handle];
 
 export interface Places {
   boards: OpenBoard[];
@@ -280,6 +284,7 @@ export async function saveBoardInShop(
 }
 
 export async function deleteBoard(campaignId: string, board: OpenBoard, shops: readonly OpenShop[], keys: CampaignKeys, identity: Identity): Promise<void> {
+  await checkDeletable(campaignId, [board.id, ...(board.placeRow ? [board.placeRow.handle.id] : [])]);
   await deleteCampaignContent(campaignId, board.id);
   if (board.placeRow) await deleteCampaignContent(campaignId, board.placeRow.handle.id);
   if (shopOfBoard(board.id, shops)) await setBoardShop(campaignId, board.id, null, shops, keys, identity);
@@ -301,7 +306,9 @@ export async function reconcileBoardPlaces(campaignId: string, keys: CampaignKey
   const misplaced = (boards: readonly OpenBoard[], visibilityOf: VisibilityOf) =>
     boards.flatMap((board) => {
       const split = splitBoardPlace(board.payload.worldId, { worldId: board.stored }, visibilityOf);
-      return split.open.worldId === board.stored && split.hidden.worldId === (board.placeRow?.payload.worldId ?? null) ? [] : [{ board, split }];
+      const inPlace = !board.handle.withheld && split.open.worldId === board.stored && split.hidden.worldId === (board.placeRow?.payload.worldId ?? null);
+      const exposes = split.hidden.worldId !== null && knownLink(board.stored) !== null;
+      return !inPlace && isDue(boardRows(board), board.handle, exposes) ? [{ board, split }] : [];
     });
   const known = new Map(outline.map((row) => [row.id, row.visibility]));
   for (let left = PLACE_TRIES; left > 0; left--) {
@@ -314,11 +321,14 @@ export async function reconcileBoardPlaces(campaignId: string, keys: CampaignKey
     const closed = rows.some((row) => row.kind === 'quest_secret' && (closedIds.has(row.id) || !loaded.has(row.id)));
     run.failed = [];
     const wrong = misplaced(boards, (id) => fresh.get(id));
-    onHiding?.(wrong.flatMap(({ board, split }) => (board.visibility !== 'gm' && split.hidden.worldId && knownLink(board.stored) ? [board.payload.name] : [])));
+    onHiding?.(wrong.flatMap(({ board, split }) => (playersRead(board.handle) && split.hidden.worldId && knownLink(board.stored) ? [board.payload.name] : [])));
     for (const { board, split } of wrong) {
       try {
+        if (await leavesAlone(boardRows(board), board.handle, 'hide')) continue;
         if (closed && !board.placeRow) throw new Error('row-not-readable');
-        await storeBoard({ campaignId, id: board.id, current: board, payload: board.payload, split }, keys, identity);
+        // One taken from the players comes back as it is
+        const row = board.handle.withheld ? { visibility: board.visibility, rekey: true } : undefined;
+        await storeBoard({ campaignId, id: board.id, current: board, payload: board.payload, split, ...(row ? { row } : {}) }, keys, identity);
         run.stored++;
       } catch (err) {
         // One board never keeps the others from being brought in line
@@ -360,6 +370,9 @@ export async function reconcilePlaces(campaignId: string, keys: CampaignKeys, id
       const wanted = placeKey(worldId as string);
       if (board.payload.audience === wanted && !audiencePlan(wanted, recipients, board.record).stale) continue;
     }
+    // Who reads it by place; one shown to everyone stops naming a shop only some of them know
+    const next = board.payload.show === 'place' && knownLink(worldId) ? audiencePlan(placeKey(worldId as string), recipients, board.record) : board.payload.shopId && shopNameChanged(board, shops) ? 'hide' : null;
+    if (await leavesAlone(boardRows(board), board.handle, next)) continue;
     const { audience: _old, shopId: _shop, ...rest } = board.payload;
     await saveBoard(campaignId, { ...rest, worldId }, shopOfBoard(board.id, shops), board, placeKey, recipients, keys, identity);
     stored++;
@@ -370,15 +383,13 @@ export async function reconcilePlaces(campaignId: string, keys: CampaignKeys, id
     const target = audiencePlan(wanted, recipients, shop.record);
     if (shop.payload.audience === wanted && !target.stale) continue;
     const payload = { ...storedShop(shop), audience: wanted };
-    await saveWithRetry(() =>
-      saveCampaignContent(
-        SHOP_CONTENT,
-        { campaignId, kind: 'shop', visibility: target.visibility, payload, previous: shop.handle, rekey: true, ...(target.visibility === 'selected' ? { recipients: target.recipients } : {}) },
-        keys,
-        identity,
-      ),
+    const done = await saveByRun(
+      SHOP_CONTENT,
+      { campaignId, kind: 'shop', visibility: target.visibility, payload, previous: shop.handle, rekey: true, ...(target.visibility === 'selected' ? { recipients: target.recipients } : {}) },
+      keys,
+      identity,
     );
-    stored++;
+    if (done) stored++;
   }
 
   // Quests offered on a board shown by place
@@ -389,6 +400,7 @@ export async function reconcilePlaces(campaignId: string, keys: CampaignKeys, id
     if (quest.payload.board && unreadable.has(quest.payload.board)) continue;
     const wanted = quest.payload.board && quest.payload.status === 'offered' && questShare(quest) === 'party' ? boardKey.get(quest.payload.board) : undefined;
     if (quest.payload.place === wanted) continue;
+    if (await leavesAlone(questRows(quest), quest.handle, wanted ? audiencePlan(wanted, recipients, quest.record) : null)) continue;
     const payload = { ...quest.payload };
     if (wanted) payload.place = wanted;
     else delete payload.place;

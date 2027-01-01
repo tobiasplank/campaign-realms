@@ -7,6 +7,7 @@ import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
 import { fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { CONDITION_CONTENT } from './kinds';
+import { mayUse } from '../crypto/formerMembers';
 import { saveWithRetry } from '../campaignContent/library';
 import { defaultConditionSettings, type ConditionSettings } from './conditions';
 
@@ -15,7 +16,7 @@ export interface OpenConditionSettings {
   /** null while the campaign has none (conditions off) */
   handle: ContentHandle | null;
   rekeyRequired: boolean;
-  /** Newer settings exist but can't be read (damaged or no key yet) */
+  /** Newer settings exist but can't be read (damaged or no key yet), or nobody stands for these of a former member */
   unreadable: boolean;
 }
 
@@ -24,7 +25,7 @@ export async function loadConditionSettings(campaignId: string, keys: CampaignKe
   let unreadable = false;
   for (const record of records) {
     const opened = await openCampaignContent(CONDITION_CONTENT, record, keys, identity).catch(() => null);
-    if (opened?.ok && opened.value.kind === 'item_conditions') return { settings: opened.value.payload, handle: opened.handle, rekeyRequired: record.rekeyRequired, unreadable };
+    if (opened?.ok && opened.value.kind === 'item_conditions') return { settings: opened.value.payload, handle: opened.handle, rekeyRequired: record.rekeyRequired, unreadable: unreadable || !mayUse(opened.handle) };
     unreadable = true;
   }
   return { settings: defaultConditionSettings(), handle: null, rekeyRequired: false, unreadable };

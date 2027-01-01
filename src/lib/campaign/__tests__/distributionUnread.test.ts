@@ -1,11 +1,11 @@
 /** Going on although entries don't open: the consent holds only for the entries it was given for */
 import { describe, expect, it } from 'vitest';
 import { needsConsent, rereadUnread, unreadIds, unreadOf, type UnreadHolders } from '../distributionUnread';
-import { InventoryError, partyHolder, sendOnTop } from '../inventoryStore';
+import { InventoryError, partyHolder, sendOnTop, type UnreadState } from '../inventoryStore';
 import type { StoredInventoryEntry } from '../inventoryWire';
 
 const CHEST = partyHolder('chest');
-const closed = (id: string, holder: { partyId?: string; characterId?: string } = { partyId: 'chest' }) => ({ entry: { id, partyId: null, characterId: null, ...holder } as unknown as StoredInventoryEntry });
+const closed = (id: string, holder: { partyId?: string; characterId?: string } = { partyId: 'chest' }) => ({ entry: { id, partyId: null, characterId: null, ...holder } as unknown as StoredInventoryEntry, state: 'waiting' as UnreadState });
 const read = (entries: ReturnType<typeof closed>[], damagedHolders: string[] = []) => unreadOf({ unread: entries, damagedHolders });
 
 describe('entries that do not open', () => {
@@ -15,8 +15,14 @@ describe('entries that do not open', () => {
     expect(unread.get('mira')).toEqual({ state: 'waiting', entryIds: ['c'] });
   });
 
+  it('of a former member wait for a DM, unless another one never opens', () => {
+    const former = { ...closed('a'), state: 'unconfirmed' as const };
+    expect(read([former, closed('b')], [CHEST]).get(CHEST)?.state).toBe('unconfirmed');
+    expect(read([former, { ...closed('b'), state: 'damaged' }], [CHEST]).get(CHEST)?.state).toBe('damaged');
+  });
+
   it('count only while they may change what the holder has', () => {
-    const request = (id: string, status: string) => ({ entry: { ...closed(id).entry, status } as StoredInventoryEntry });
+    const request = (id: string, status: string) => ({ entry: { ...closed(id).entry, status } as StoredInventoryEntry, state: 'waiting' as UnreadState });
     expect(read([request('a', 'declined'), request('b', 'withdrawn')]).size).toBe(0);
     expect(read([request('a', 'declined'), request('c', 'pending'), request('d', 'applied')]).get(CHEST)?.entryIds).toEqual(['c', 'd']);
   });

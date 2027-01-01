@@ -30,6 +30,8 @@ const SECURITY_MAILS = {
   passwordChanged: 'reset',
   vaultPassword: 'reset',
   recoverySeed: 'reset',
+  /** The deletion of the account began; for about an hour it can be taken back */
+  accountClosing: 'contact',
 } as const;
 
 export type SecurityMailKind = keyof typeof SECURITY_MAILS;

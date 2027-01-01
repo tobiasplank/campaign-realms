@@ -37,7 +37,7 @@ vi.mock('../../campaignContent/client', () => {
     openCampaignContent: async (kinds: Record<string, (value: unknown) => { ok: boolean; value?: unknown }>, row: Row) => {
       if (row.closed) return { ok: false, reason: 'no-key' };
       const parsed = kinds[row.kind](row.payload);
-      return parsed.ok ? { ok: true, value: { kind: row.kind, payload: parsed.value }, handle: { id: row.id, revision: row.revision } } : { ok: false, reason: 'damaged' };
+      return parsed.ok ? { ok: true, value: { kind: row.kind, payload: parsed.value }, handle: { id: row.id, revision: row.revision, visibility: row.visibility } } : { ok: false, reason: 'damaged' };
     },
     saveCampaignContent: async (_kinds: unknown, input: { kind: string; visibility: string; payload: Record<string, unknown>; id?: string; previous?: { id: string; revision: number } }) => {
       await server.gate?.(input.kind);
@@ -57,6 +57,7 @@ vi.mock('../../campaignContent/client', () => {
       handle: { id: input.previous?.id ?? input.id!, revision: (input.previous?.revision ?? 0) + 1 },
     }),
     sealedStored: () => undefined,
+    checkDeletable: async () => undefined,
     deleteCampaignContent: async () => undefined,
   };
 });

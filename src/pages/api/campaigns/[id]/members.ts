@@ -15,6 +15,7 @@
 import type { APIContext, APIRoute } from 'astro';
 import { json, readJsonObject } from '../../../../lib/http';
 import { isUuid } from '../../../../lib/validate';
+import { limitErrorResponse } from '../../../../lib/storage/media';
 import { apiError, dbErrorResponse, logApiError, type DbError } from '../../../../lib/api/errors';
 import { contentRequest, type ContentRequest } from '../../../../lib/campaignContent/server';
 import { campaignRoleOf } from '../../../../lib/campaign/roles';
@@ -27,6 +28,8 @@ const failure = (key: string, status: number, locale: Locale) => apiError(locale
 function writeError(error: DbError, locale: Locale): Response {
   if (error.details === 'owner_must_pass') return failure('ownerMustPass', 409, locale);
   if (error.details === 'last_key_holder') return apiError(locale, 'onlyKey.mine', 409);
+  const limit = limitErrorResponse(error, locale);
+  if (limit) return limit;
   if (error.code === '42501') {
     logApiError('members', 'Refused by the database', error);
     return failure('forbidden', 403, locale);

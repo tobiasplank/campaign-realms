@@ -1,0 +1,166 @@
+/**
+ * What the server does by itself about deleted accounts (plan
+ * documentation/20261225_plan_account_deletion.md, section 9). The database
+ * keeps the deadlines (close, day 14, day 30); here signatures are checked
+ * every hour, the list of deleted accounts is kept, and the platform admins
+ * hear of it when a deadline is in danger. The alarm runs on its own, so it
+ * also speaks when the check is what fails.
+ */
+import { logApiError } from '../api/errors';
+import { looseObject, arr, nullable, num, str, type Parser } from '../api/wire';
+import { mailLocale } from '../mail/crownRequest';
+import { mailLook } from '../mail/colors';
+import { closingAlarmMail } from '../mail/closing';
+import { sendMail } from '../mail/send';
+import type { ServiceClient } from '../storage/media';
+import { createSupabaseServiceClient } from '../supabase';
+import { checkFormerRows } from './origins';
+import { deletionListFile, mergeDeletionList, readDeletionList, writeDeletionList } from './list';
+
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+export const CHECK_JOB = 'former-rows';
+const ALARM_JOB = 'closing-alarm';
+
+/** One account that is closing or deleted; numbers only, no content */
+export interface ClosingAccount {
+  id: string;
+  since: string;
+  deletedAt: string | null;
+  /** Rows no signature check has reached yet */
+  unchecked: number;
+  /** Rows no DM confirmed yet */
+  unconfirmed: number;
+}
+
+const overviewWire: Parser<{ user_id: string; closing_since: string; deleted_at: string | null; unchecked: number; unconfirmed: number }[]> = arr(
+  looseObject({ user_id: str, closing_since: str, deleted_at: nullable(str), unchecked: num, unconfirmed: num }),
+);
+
+/** Accounts on their way out, oldest first; null when they can't be read */
+export async function readClosing(service: ServiceClient): Promise<{ accounts: ClosingAccount[]; checkedAt: string | null } | null> {
+  const [overview, run] = await Promise.all([service.rpc('closing_overview'), service.from('job_runs').select('finished_at').eq('job', CHECK_JOB).maybeSingle()]);
+  if (overview.error || run.error) {
+    logApiError('closing', 'Reading the overview failed', overview.error ?? run.error);
+    return null;
+  }
+  const accounts = overviewWire(overview.data).map((row) => ({ id: row.user_id, since: row.closing_since, deletedAt: row.deleted_at, unchecked: row.unchecked, unconfirmed: row.unconfirmed }));
+  return { accounts, checkedAt: run.data?.finished_at ?? null };
+}
+
+export type ClosingAlarm =
+  /** The hour and a bit is long over, and the account is still there */
+  | 'notClosed'
+  /** Day 7 and signatures nobody checked */
+  | 'unchecked'
+  /** The check has not finished for two days */
+  | 'checkStopped'
+  /** Day 30 is over, and the last traces are still there */
+  | 'notForgotten'
+  /** A deleted account is not on the list outside the database: a backup would bring it back for good */
+  | 'notListed';
+
+/** What is wrong, by account and for the check itself. Rows no DM confirmed are normal and no alarm. */
+export function closingAlarms(accounts: readonly ClosingAccount[], checkedAt: string | null, now: number, listed = true): ClosingAlarm[] {
+  const found = new Set<ClosingAlarm>(listed ? [] : ['notListed']);
+  for (const { since, deletedAt, unchecked } of accounts) {
+    const age = now - Date.parse(since);
+    if (!deletedAt && age > 6 * HOUR_MS) found.add('notClosed');
+    if (unchecked > 0 && age > 7 * DAY_MS) found.add('unchecked');
+    if (age > 31 * DAY_MS) found.add('notForgotten');
+    const waiting = deletedAt ? now - Date.parse(deletedAt) : 0;
+    if (unchecked > 0 && waiting > 2 * DAY_MS && (!checkedAt || now - Date.parse(checkedAt) > 2 * DAY_MS)) found.add('checkStopped');
+  }
+  return [...found].sort();
+}
+
+/** Whether every account deleted some hours ago is on the list; not when the list is missing or can't be read */
+export async function allListed(accounts: readonly ClosingAccount[], path: string | null, now: number): Promise<boolean> {
+  const due = accounts.filter(({ deletedAt }) => deletedAt && now - Date.parse(deletedAt) > 3 * HOUR_MS);
+  if (due.length === 0) return true;
+  const listed = path ? await readDeletionList(path).catch(() => []) : [];
+  return due.every(({ id }) => listed.some((entry) => entry.id === id));
+}
+
+/** From day 20 on every day, before that once a week */
+export const alarmDue = (accounts: readonly ClosingAccount[], lastMail: string | null, now: number): boolean => {
+  const urgent = accounts.some((account) => now - Date.parse(account.since) > 20 * DAY_MS);
+  return !lastMail || now - Date.parse(lastMail) > (urgent ? 1 : 7) * DAY_MS - HOUR_MS;
+};
+
+/** Keeps the list outside the database and closes again what a backup brought back */
+export async function keepDeletionList(service: ServiceClient, accounts: readonly ClosingAccount[], path: string, now: number): Promise<void> {
+  const known = await readDeletionList(path);
+  const list = mergeDeletionList(known, accounts.flatMap(({ id, since, deletedAt }) => (deletedAt ? [{ id, since: new Date(since).toISOString() }] : [])), now);
+  if (JSON.stringify(list) !== JSON.stringify(known)) await writeDeletionList(path, list);
+  if (list.length === 0) return;
+  const { data, error } = await service.from('profiles').select('id').in('id', list.map((entry) => entry.id)).is('closing_since', null);
+  if (error) throw error;
+  for (const { id } of data) {
+    const since = list.find((entry) => entry.id === id)?.since;
+    const again = await service.rpc('begin_closing_account', { p_user_id: id, ...(since ? { p_since: since } : {}) });
+    if (again.error) logApiError('closing', 'Closing an account again failed', again.error);
+    else console.warn('[closing] An account from a backup is closed again');
+  }
+}
+
+const finished = async (service: ServiceClient, job: string): Promise<void> => {
+  const { error } = await service.from('job_runs').upsert({ job, finished_at: new Date().toISOString() });
+  if (error) logApiError('closing', 'Noting a finished run failed', error);
+};
+
+async function runCheck(): Promise<void> {
+  const service = createSupabaseServiceClient();
+  if (!service) return;
+  const closing = await readClosing(service);
+  const path = deletionListFile();
+  if (closing && path) await keepDeletionList(service, closing.accounts, path, Date.now()).catch((err: unknown) => logApiError('closing', 'Keeping the list of deleted accounts failed', err));
+  if (await checkFormerRows(service)) await finished(service, CHECK_JOB);
+}
+
+/** Mails every platform admin when a deadline is in danger */
+export async function raiseAlarm(service: ServiceClient, now: number): Promise<void> {
+  const closing = await readClosing(service);
+  // When even the overview can't be read, that is the alarm
+  const alarms = closing ? closingAlarms(closing.accounts, closing.checkedAt, now, await allListed(closing.accounts, deletionListFile(), now)) : (['checkStopped'] satisfies ClosingAlarm[]);
+  if (alarms.length === 0) return;
+  const last = await service.from('job_runs').select('finished_at').eq('job', ALARM_JOB).maybeSingle();
+  if (last.error || !alarmDue(closing?.accounts ?? [], last.data?.finished_at ?? null, now)) return;
+  console.error('[closing] Deleted accounts need a look:', alarms.join(', '));
+  const { data: admins, error } = await service.from('profiles').select('id').eq('is_admin', true).eq('is_banned', false);
+  if (error) return logApiError('closing', 'Reading the admins failed', error);
+  const sent = await Promise.all(
+    admins.map(async ({ id }) => {
+      const { data } = await service.auth.admin.getUserById(id);
+      const to = data.user?.email;
+      return to ? sendMail(closingAlarmMail({ to, locale: mailLocale(data.user?.user_metadata ?? {}), look: mailLook(data.user?.user_metadata), alarms, key: `${new Date(now).toISOString().slice(0, 10)}-${id}` })) : false;
+    }),
+  );
+  if (sent.some(Boolean)) await finished(service, ALARM_JOB);
+}
+
+let started = false;
+let checking = false;
+
+/** From the server's first request on: the check every hour, the alarm after the first check and every day */
+export function watchClosing(): void {
+  if (started) return;
+  started = true;
+  const check = async () => {
+    if (checking) return;
+    checking = true;
+    await runCheck()
+      .catch((err: unknown) => logApiError('closing', 'The check of former members failed', err))
+      .finally(() => {
+        checking = false;
+      });
+  };
+  const alarm = () => {
+    const service = createSupabaseServiceClient();
+    if (service) raiseAlarm(service, Date.now()).catch((err: unknown) => logApiError('closing', 'The alarm about deleted accounts failed', err));
+  };
+  setInterval(() => void check(), HOUR_MS).unref();
+  setInterval(alarm, DAY_MS).unref();
+  // The first check may still put right what the alarm would report
+  void check().then(alarm);
+}

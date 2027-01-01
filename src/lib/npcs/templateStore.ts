@@ -8,6 +8,7 @@ import type { CampaignKeys } from '../campaign/keys';
 import { fetchCampaignContent, openCampaignContent, saveCampaignContent } from '../campaignContent/client';
 import { LIBRARY_CONTENT } from '../campaignContent/kinds';
 import { loadCampaignLibrary, saveWithRetry } from '../campaignContent/library';
+import { mayUse } from '../crypto/formerMembers';
 import type { Identity } from '../crypto/identity';
 import type { MonsterData } from '../srd/schema';
 import { openNpcSection, openNpcSectionWith } from './client';
@@ -38,6 +39,8 @@ export async function saveTemplate(campaignId: string, ref: string, values: Mons
   const [print, now] = await Promise.all([valuesPrint(data), valuesPrint(found.data)]);
   if (now === print) return print;
   if (now !== shown) throw new TemplateMoved();
+  // Storing would sign the whole creature, which nobody reads here
+  if (!mayUse(entry.handle)) throw new Error('creature not confirmed');
   const payload = { ...entry.payload, data: found.kind === 'commoner' ? { ...entry.payload.data, statBlock: data } : data };
   await saveWithRetry(() => saveCampaignContent(LIBRARY_CONTENT, { campaignId, kind: entry.kind, visibility: entry.handle.visibility, payload, previous: entry.handle }, keys, identity));
   return print;

@@ -6,6 +6,7 @@
  */
 import { clip } from '../validate';
 import type { CampaignKeys } from '../campaign/keys';
+import { mayUse } from '../crypto/formerMembers';
 import type { Identity } from '../crypto/identity';
 import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, openCampaignContent, requestContentRow, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import type { ContentRecord } from '../campaignContent/wire';
@@ -168,7 +169,7 @@ export async function loadEncounterSources(
   await Promise.all(
     rows.filter((record) => record.kind === 'creature').map(async (record) => {
       const opened = await openCampaignContent(LIBRARY_CONTENT, record, keys, identity).catch(() => null);
-      if (opened?.ok && opened.value.kind === 'creature') {
+      if (opened?.ok && opened.value.kind === 'creature' && mayUse(opened.handle)) {
         const challenge = Number(opened.value.payload.data.challengeRating);
         const values = combatStatsOf(opened.value.payload.data);
         const actions = attackOptionsOf(opened.value.payload.data, locale);

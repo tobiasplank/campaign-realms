@@ -20,13 +20,21 @@ export interface Award {
   levels: ReadonlyMap<string, number>;
 }
 
+/** The ledger can't be used: with a `handle` it can be read, but no DM stands for what a former member wrote in it */
+export class LedgerWaitsError extends Error {
+  constructor(readonly handle: OpenLedger['handle']) {
+    super('ledger unreadable');
+    this.name = 'LedgerWaitsError';
+  }
+}
+
 /** Null without experience points; fails with `LevelUnknownError` where nobody can tell where a character starts */
 export async function prepareAward(campaignId: string, keys: CampaignKeys, identity: Identity, xp: Readonly<Record<string, number>>, levelOf: (characterId: string) => number | undefined): Promise<Award | null> {
   const byAmount = new Map<number, string[]>();
   for (const [id, amount] of Object.entries(xp)) if (amount !== 0) byAmount.set(amount, [...(byAmount.get(amount) ?? []), id]);
   if (byAmount.size === 0) return null;
   const ledger = await loadLedger(campaignId, keys, identity);
-  if (ledger.unreadable) throw new Error('ledger unreadable');
+  if (ledger.unreadable) throw new LedgerWaitsError(ledger.handle);
   return { byAmount, ledger, levels: await awardLevels(campaignId, keys, ledger, new Map([...byAmount.values()].flat().map((id) => [id, levelOf(id)]))) };
 }
 
@@ -58,8 +66,8 @@ export async function storeAward(campaignId: string, keys: CampaignKeys, identit
 
 /** Looks whether an unclear attempt arrived; throws where nobody can tell */
 export async function settleAward(campaignId: string, keys: CampaignKeys, identity: Identity, attempt: Sending<unknown>): Promise<void> {
-  const { ledger, unreadable } = await loadLedger(campaignId, keys, identity);
-  if (unreadable) throw new Error('ledger unreadable');
+  const { ledger, handle, unreadable } = await loadLedger(campaignId, keys, identity);
+  if (unreadable) throw new LedgerWaitsError(handle);
   const ids = new Set(Object.values(attempt.entryIds));
   attempt.state = ledger.log.some(({ id }) => ids.has(id)) ? 'stored' : 'open';
 }

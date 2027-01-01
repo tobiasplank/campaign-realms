@@ -3,6 +3,8 @@
  * PostgREST (phase 10.1). Ciphertext only; decryption happens in the browser.
  */
 import { base64ByteLength, base64ToBytea, byteaToBase64 } from '../characters/wire';
+import type { Origin } from '../crypto/formerMembers';
+import { originWire } from '../crypto/originWire';
 import { characterPersonWire, envelopeWire, type CharacterPerson } from '../characters/wire';
 import { arr, bool, int, narrowed, nullable, obj, str, type Parser } from '../api/wire';
 import { parseContentEnvelope, toContentRecipientKind, type ContentEnvelope, type ContentRecipientKind } from '../crypto/campaignContent';
@@ -42,8 +44,12 @@ export interface ContentRecord {
   visibility: CampaignContentVisibility;
   envelope: ContentEnvelope;
   author: CharacterPerson | null;
+  /** Only once the signature is gone with its author's account */
+  origin?: Origin;
   creatorId: string | null;
   rekeyRequired: boolean;
+  /** Taken from the players without a new signature: `visibility` says whom its author signed it for */
+  withheld?: boolean;
   createdAt: string;
   updatedAt: string;
   /** Grants of the current key version that RLS shows the caller */
@@ -56,6 +62,8 @@ export interface ContentRevisionRecord {
   visibility: CampaignContentVisibility;
   envelope: ContentEnvelope;
   author: CharacterPerson | null;
+  /** Only once the signature is gone with its author's account */
+  origin?: Origin;
   savedAt: string;
 }
 
@@ -73,8 +81,8 @@ export function rowToEnvelope(row: { key_version: number; revision: number; iv: 
   const iv = byteaToBase64(row.iv);
   const ct = byteaToBase64(row.ciphertext);
   const sig = byteaToBase64(row.signature);
-  if (!iv || !ct || !sig) return null;
-  return parseContentEnvelope({ v: 1, iv, ct, sig, keyVersion: row.key_version, revision: row.revision });
+  if (!iv || !ct || sig === null) return null;
+  return parseContentEnvelope({ v: 1, iv, ct, sig, keyVersion: row.key_version, revision: row.revision }, true);
 }
 
 export function rowToGrant(row: ContentGrantRow): ContentGrant | null {
@@ -205,32 +213,44 @@ const contentGrantWire: Parser<ContentGrant> = obj({
   wrappedKey: str,
 });
 
-export const contentRecordWire: Parser<ContentRecord> = obj({
-  id: str,
-  campaignId: str,
-  kind: narrowed(toCampaignContentKind),
-  visibility: narrowed(toCampaignContentVisibility),
-  envelope: envelopeWire,
-  author: nullable(characterPersonWire),
-  creatorId: nullable(str),
-  rekeyRequired: bool,
-  createdAt: str,
-  updatedAt: str,
-  grants: arr(contentGrantWire),
-});
+/** Rows one question before a deletion names */
+export const DELETABLE_IDS = 400;
+
+export const contentRecordWire: Parser<ContentRecord> = obj(
+  {
+    id: str,
+    campaignId: str,
+    kind: narrowed(toCampaignContentKind),
+    visibility: narrowed(toCampaignContentVisibility),
+    envelope: envelopeWire,
+    author: nullable(characterPersonWire),
+    creatorId: nullable(str),
+    rekeyRequired: bool,
+    createdAt: str,
+    updatedAt: str,
+    grants: arr(contentGrantWire),
+  },
+  { origin: originWire, withheld: bool },
+);
 
 /** A row of `?outline=1` */
-export const contentOutlineWire: Parser<Pick<ContentRecord, 'id' | 'kind' | 'visibility' | 'rekeyRequired'>> = obj({
-  id: str,
-  kind: narrowed(toCampaignContentKind),
-  visibility: narrowed(toCampaignContentVisibility),
-  rekeyRequired: bool,
-});
+export const contentOutlineWire: Parser<Pick<ContentRecord, 'id' | 'kind' | 'visibility' | 'rekeyRequired' | 'withheld'>> = obj(
+  {
+    id: str,
+    kind: narrowed(toCampaignContentKind),
+    visibility: narrowed(toCampaignContentVisibility),
+    rekeyRequired: bool,
+  },
+  { withheld: bool },
+);
 
-export const contentRevisionWire: Parser<ContentRevisionRecord> = obj({
-  revision: int,
-  visibility: narrowed(toCampaignContentVisibility),
-  envelope: envelopeWire,
-  author: nullable(characterPersonWire),
-  savedAt: str,
-});
+export const contentRevisionWire: Parser<ContentRevisionRecord> = obj(
+  {
+    revision: int,
+    visibility: narrowed(toCampaignContentVisibility),
+    envelope: envelopeWire,
+    author: nullable(characterPersonWire),
+    savedAt: str,
+  },
+  { origin: originWire },
+);
