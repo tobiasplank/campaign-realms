@@ -3,11 +3,14 @@
  * The roadmap of the start page (redesign, stage 1): a way upon parchment.
  * Wide screens draw it as one winding way (src/lib/home/road.ts), narrow ones
  * as a list; the script at the end draws the way beside it, through the marks
- * of the steps, wherever their texts put them. Steps: src/lib/home/roadmap.ts.
+ * of the steps, wherever their texts put them. It also leaves only the newest
+ * done steps and the next coming ones, until a press shows more; without it all
+ * of them stand there. Steps: src/lib/home/roadmap.ts.
  */
 import BrandSeal from '../base/BrandSeal.astro';
+import Button from '../base/Button.astro';
 import Heading from '../base/Heading.astro';
-import { deckle, HERE, roadPlan, type Point } from '../../lib/home/road';
+import { deckle, roadPlan, type Point } from '../../lib/home/road';
 import { ROAD_DONE, ROAD_NOW, ROAD_PLANNED, type RoadItemPicture } from '../../lib/home/roadmap';
 import backpack from './pictures/item-backpack.webp?url';
 import tent from './pictures/item-tent.webp?url';
@@ -23,19 +26,19 @@ const PICTURES: Record<RoadItemPicture, string> = {
   map,
   dice,
 };
-const plan = roadPlan(ROAD_DONE.length, ROAD_NOW.length, ROAD_PLANNED.length);
+const plan = roadPlan({ done: ROAD_DONE.length, now: ROAD_NOW.length, planned: ROAD_PLANNED.length });
 const coming = [
-  { part: 'now', steps: ROAD_NOW, points: plan.nowPoints },
-  { part: 'planned', steps: ROAD_PLANNED, points: plan.plannedPoints },
+  { part: 'now', steps: ROAD_NOW, points: plan.now },
+  { part: 'planned', steps: ROAD_PLANNED, points: plan.planned },
 ] as const;
-const at = (point: Point | undefined) => (point ? `--x:${point[0]}%;--y:${point[1]}%` : undefined);
+const at = (point: Point | undefined) => (point ? `--x:${point[0]}%;--y:${point[1]}` : undefined);
 const day = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const month = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const months = [...new Set(ROAD_DONE.map(({ date }) => month.format(new Date(date))))];
 ---
 
-<div class="realm-road" style={`--deckle:${deckle(7, 70, 60, 5)}`}>
-  <svg class="realm-road__way" data-wide viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+<div class="realm-road" style={`--deckle:${deckle(7, 70, 60, 5)};--h:${plan.height}`}>
+  <svg class="realm-road__way" data-wide viewBox={`0 0 100 ${plan.height}`} preserveAspectRatio="none" aria-hidden="true">
     <path data-walked d={plan.walked}></path>
     <path d={plan.ahead}></path>
   </svg>
@@ -45,23 +48,24 @@ const months = [...new Set(ROAD_DONE.map(({ date }) => month.format(new Date(dat
   </svg>
 
   <Heading tagName="h3" class="realm-road__heading" data-part="done">{t('home.road.done')} <small>{months.join(' · ')}</small></Heading>
-  <ol data-part="done" style={`--w:${plan.doneWidth}%`}>
+  <Button variant="secondary" size="sm" hidden data-more="done">{t('home.road.earlier')}</Button>
+  <ol data-part="done">
     {ROAD_DONE.map(({ id, date }, i) => (
-      <li style={at(plan.donePoints[i])}>
+      <li style={at(plan.done[i])}>
         <time datetime={date}>{day.format(new Date(date))}</time>
         <b>{t(`home.road.steps.${id}.title`)}</b>
       </li>
     ))}
   </ol>
 
-  <p class="realm-road__here" style={at(HERE)}>
+  <p class="realm-road__here" style={at(plan.here)}>
     <b>{t('home.road.here')}</b>
     <span><BrandSeal size={60} class="block" /></span>
   </p>
 
   {coming.map(({ part, steps, points }) => (
     <Fragment>
-      <Heading tagName="h3" class="realm-road__heading" data-part={part}>{t(`home.road.${part}`)}</Heading>
+      <Heading tagName="h3" class="realm-road__heading" data-part={part} style={`--y:${plan.heads[part]}`}>{t(`home.road.${part}`)}</Heading>
       <ol data-part={part}>
         {steps.map(({ id, picture }, i) => (
           <li style={at(points[i])}>
@@ -73,31 +77,83 @@ const months = [...new Set(ROAD_DONE.map(({ date }) => month.format(new Date(dat
           </li>
         ))}
       </ol>
+      <Button variant="secondary" size="sm" hidden data-more={part} style={`--y:${plan.heads[part]}`}>{t('home.road.more')}</Button>
     </Fragment>
   ))}
 </div>
 
 <script>
-  import { listPlan, type Point } from '../../lib/home/road';
+  import { listPlan, roadPlan, ROW_MAX, type Point, type RoadSteps } from '../../lib/home/road';
 
+  const PARTS = ['done', 'now', 'planned'] as const;
   const road = document.querySelector<HTMLElement>('.realm-road');
-  const way = road?.querySelector<SVGElement>('[data-narrow]');
+  const wide = road?.querySelector<SVGElement>('[data-wide]');
+  const narrow = road?.querySelector<SVGElement>('[data-narrow]');
   const here = road?.querySelector<HTMLElement>('.realm-road__here');
   const seal = here?.querySelector('span');
-  if (road && way && here && seal) {
-    const [walked, ahead] = way.querySelectorAll('path');
+  if (road && wide && narrow && here && seal) {
+    const stepsOf = (part: string) => [...road.querySelectorAll<HTMLElement>(`ol[data-part="${part}"] > li`)];
+    const steps = { done: stepsOf('done'), now: stepsOf('now'), planned: stepsOf('planned') };
+    const shown: RoadSteps = { done: ROW_MAX, now: ROW_MAX, planned: ROW_MAX };
+    const inSight = (part: (typeof PARTS)[number]) => steps[part].filter((step) => !step.hidden);
+    const moreOf = (part: string) => road.querySelector<HTMLElement>(`[data-more="${part}"]`);
+
+    const drawPaths = (way: SVGElement, plan: { walked: string; ahead: string }) => {
+      const [walked, ahead] = way.querySelectorAll('path');
+      walked.setAttribute('d', plan.walked);
+      ahead.setAttribute('d', plan.ahead);
+    };
     /** Where the mark of a step stands, on the parchment */
     const mark = (step: HTMLElement): Point => {
       const { left, top } = getComputedStyle(step, '::after');
       return [step.offsetLeft + parseFloat(left), step.offsetTop + parseFloat(top)];
     };
-    const marks = (part: string) => [...road.querySelectorAll<HTMLElement>(`ol[data-part="${part}"] > li`)].map(mark);
-    const draw = () => {
-      if (getComputedStyle(way).display === 'none') return;
-      const plan = listPlan(marks('done'), [here.offsetLeft + seal.offsetLeft + seal.offsetWidth / 2, here.offsetTop + seal.offsetTop + seal.offsetHeight / 2], [...marks('now'), ...marks('planned')], road.offsetHeight);
-      walked.setAttribute('d', plan.walked);
-      ahead.setAttribute('d', plan.ahead);
+    const drawList = () => {
+      if (getComputedStyle(narrow).display === 'none') return;
+      drawPaths(narrow, listPlan(inSight('done').map(mark), [here.offsetLeft + seal.offsetLeft + seal.offsetWidth / 2, here.offsetTop + seal.offsetTop + seal.offsetHeight / 2], [...inSight('now'), ...inSight('planned')].map(mark), road.offsetHeight));
     };
-    new ResizeObserver(draw).observe(road);
+    /** The newest done steps and the next coming ones, each in its place */
+    const arrange = () => {
+      for (const part of PARTS) {
+        const { length } = steps[part];
+        shown[part] = Math.min(shown[part], length);
+        steps[part].forEach((step, i) => (step.hidden = part === 'done' ? i < length - shown.done : i >= shown[part]));
+        const more = moreOf(part);
+        if (more) more.hidden = shown[part] === length;
+      }
+      const plan = roadPlan(shown);
+      const put = (element: HTMLElement | null, [x, y]: Point) => {
+        element?.style.setProperty('--x', `${x}%`);
+        element?.style.setProperty('--y', String(y));
+      };
+      for (const part of PARTS) inSight(part).forEach((step, i) => put(step, plan[part][i] ?? [0, 0]));
+      put(here, plan.here);
+      for (const part of ['now', 'planned'] as const) {
+        for (const element of [road.querySelector<HTMLElement>(`.realm-road__heading[data-part="${part}"]`), moreOf(part)]) element?.style.setProperty('--y', String(plan.heads[part]));
+      }
+      road.style.setProperty('--h', String(plan.height));
+      wide.setAttribute('viewBox', `0 0 100 ${plan.height}`);
+      drawPaths(wide, plan);
+      drawList();
+    };
+    for (const part of PARTS) {
+      const more = moreOf(part);
+      more?.addEventListener('click', () => {
+        const [first] = inSight(part);
+        const before = first?.getBoundingClientRect().top ?? 0;
+        const known = new Set(inSight(part));
+        shown[part] += ROW_MAX;
+        arrange();
+        // Older steps come in above: what was being read stays where it is
+        if (first) window.scrollBy({ top: first.getBoundingClientRect().top - before, behavior: 'instant' });
+        const added = inSight(part).find((step) => !known.has(step));
+        if (!more.hidden || !added) return;
+        // The button is gone, so the keyboard goes on from what it brought
+        added.tabIndex = -1;
+        added.focus({ preventScroll: true });
+      });
+    }
+    arrange();
+    new ResizeObserver(drawList).observe(road);
   }
 </script>

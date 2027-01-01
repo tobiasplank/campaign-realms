@@ -634,8 +634,10 @@ export const texts = {
       here: "We are here",
       now: "In progress",
       planned: "Planned",
+      earlier: "Show earlier steps",
+      more: "Show more steps",
       steps: {
-        first: { title: "First version online" },
+        first: { title: "Alpha version online" },
         fightPage: { title: "A page of its own for fights, and the assistant" },
         paintings: { title: "Painted pictures, documents and pursuits" },
         mapFights: { title: "Drawing maps, fog and fights on the map" },

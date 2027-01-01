@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deckle, HERE, listPlan, roadPlan, rowPoints, smoothPath } from '../road';
+import { deckle, listPlan, roadPlan, ROW_MAX, rowPoints, smoothPath } from '../road';
 import { ROAD_DONE, ROAD_NOW, ROAD_PLANNED } from '../roadmap';
 
 describe('the way of the roadmap', () => {
@@ -14,26 +14,45 @@ describe('the way of the roadmap', () => {
     expect(smoothPath([])).toBe('');
     expect(smoothPath([[1, 2]])).toBe('M1 2');
     expect(smoothPath([[0, 0], [10, 5], [20, 0]])).toMatch(/^M0 0C.* 10 5C.* 20 0$/);
+    // A short stretch after a long one never runs past its end and back
+    expect(smoothPath([[50, 0], [11, 0], [5, 0], [3, 6]])).toContain(' 11 0C8.6 0 ');
   });
 
   it('ends the walked part where we are and goes on from there, inside the parchment', () => {
-    const plan = roadPlan(ROAD_DONE.length, ROAD_NOW.length, ROAD_PLANNED.length);
-    expect(plan.walked.endsWith(`${HERE[0]} ${HERE[1]}`)).toBe(true);
-    expect(plan.ahead.startsWith(`M${HERE[0]} ${HERE[1]}`)).toBe(true);
-    for (const [x, y] of [...plan.donePoints, ...plan.nowPoints, ...plan.plannedPoints]) {
-      expect(x).toBeGreaterThan(5);
-      expect(x).toBeLessThan(95);
-      expect(y).toBeGreaterThan(5);
-      expect(y).toBeLessThan(95);
+    for (const steps of [{ done: ROAD_DONE.length, now: ROAD_NOW.length, planned: ROAD_PLANNED.length }, { done: 20, now: 7, planned: 13 }]) {
+      const plan = roadPlan(steps);
+      expect(plan.walked.endsWith(plan.here.join(' '))).toBe(true);
+      expect(plan.ahead.startsWith(`M${plan.here.join(' ')}`)).toBe(true);
+      expect([plan.done.length, plan.now.length, plan.planned.length]).toEqual([steps.done, steps.now, steps.planned]);
+      for (const [x, y] of [...plan.done, ...plan.now, ...plan.planned]) {
+        expect(x).toBeGreaterThan(5);
+        expect(x).toBeLessThan(95);
+        expect(y).toBeGreaterThan(5);
+        expect(y).toBeLessThan(plan.height - 5);
+      }
     }
   });
 
-  it('leaves room between the texts of the done steps, however many there are', () => {
-    for (const count of [1, 5, 9, 12]) {
-      const { donePoints, doneWidth } = roadPlan(count, 1, 1);
-      donePoints.slice(1).forEach(([x], i) => expect(x - (donePoints[i]?.[0] ?? 0)).toBeGreaterThan(doneWidth));
-      expect(doneWidth).toBeLessThanOrEqual(9.75);
-    }
+  it('never sets more than six steps beside each other, and keeps the newest row full', () => {
+    const { done, planned } = roadPlan({ done: 9, now: 1, planned: 8 });
+    const rows = (points: readonly (readonly [number, number])[]) => points.reduce<number[][]>((all, [x, y], i) => {
+      const before = points[i - 1];
+      if (before && y - before[1] < 5) all.at(-1)?.push(x);
+      else all.push([x]);
+      return all;
+    }, []);
+    expect(rows(done).map((row) => row.length)).toEqual([3, ROW_MAX]);
+    expect(rows(planned).map((row) => row.length)).toEqual([ROW_MAX, 2]);
+    for (const row of [...rows(done), ...rows(planned)]) row.slice(1).forEach((x, i) => expect(Math.abs(x - (row[i] ?? 0))).toBeGreaterThan(13));
+  });
+
+  it('only pushes the newest steps down when older ones come in', () => {
+    const few = roadPlan({ done: 6, now: 1, planned: 4 });
+    const all = roadPlan({ done: 15, now: 1, planned: 4 });
+    expect(all.done.slice(-6).map(([x]) => x)).toEqual(few.done.map(([x]) => x));
+    const moved = all.here[1] - few.here[1];
+    expect(all.planned.map(([x, y]) => [x, Math.round((y - moved) * 10)])).toEqual(few.planned.map(([x, y]) => [x, Math.round(y * 10)]));
+    expect(all.height - few.height).toBeCloseTo(moved);
   });
 
   it('runs without a break beside the list: through every mark to the seal and on to the end', () => {
