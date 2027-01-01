@@ -3,7 +3,7 @@ import { createRulesContent } from '../../rules/srd521/content';
 import { loadSrdSources, makeBuild, ref } from '../../rules/srd521/__tests__/fixtures';
 import { deriveCharacterSheet } from '../../rules/srd521/derive';
 import { emptyPlayState, playLimits, parsePlayState } from '../state';
-import { castableNow, castChoices, castOptions, castWayOf, castWith, castingStats, distinctStats, itemChargesKey, itemSpellGrants, mainChoice, optionFor, parseCastWay, slotLevels, spellbookEntries } from '../spellbook';
+import { castableNow, castChoices, castOptions, castWayOf, castWith, castingStats, distinctStats, itemChargesKey, itemSpellGrants, isUnprepared, mainChoice, optionFor, parseCastWay, slotLevels, spellbookEntries, usesSlots } from '../spellbook';
 
 const staff = {
   kind: 'item' as const,
@@ -80,6 +80,43 @@ describe('spellbook model', () => {
     // An item's spell is not prepared
     const grant = [{ item: staff.ref, spell: ref('spell', 'alarm'), atWill: false, charges: 1, level: null }];
     expect(spellbookEntries(sheet, content, grant).find((entry) => entry.ref === ref('spell', 'alarm'))?.ritual).toBe(false);
+  });
+
+  it('casts a spell of the spellbook through an item for its charges only, until it is prepared', () => {
+    const wand = ref('item', 'wand-of-magic-missiles');
+    const at = (level: number, charges: number) => ({ level, cost: charges });
+    const waysOf = (build: Parameters<typeof makeBuild>[0], slug: string, item = wand) => {
+      const carried = [{ item, quantity: 1 }];
+      const held = { ...deriveCharacterSheet(makeBuild({ abilities, ...build }), content), carried };
+      const grants = [...itemSpellGrants(carried, { mainHand: { ref: item } }, content), ...(slug === 'detect-magic' ? [{ item, spell: ref('spell', slug), atWill: false, charges: 1, level: null }] : [])];
+      const entry = spellbookEntries(held, content, grants).find(({ ref: own }) => own === ref('spell', slug))!;
+      return { entry, kinds: castChoices(entry, emptyPlayState(), playLimits(held, content, null)).map(({ option }) => option) };
+    };
+    const book = ['magic-missile', 'shield', 'detect-magic', 'mage-armor', 'fireball'].map((slug) => ref('spell', slug));
+    const wizardWith = (...prepared: string[]) => ({ level: 5, class: ref('class', 'wizard'), choices: { 'class.spellbook': book, 'class.spells': prepared.map((slug) => ref('spell', slug)) } });
+
+    const missile = waysOf(wizardWith('shield'), 'magic-missile');
+    expect(missile.entry).toMatchObject({ prepared: false, always: false, bookOnly: false });
+    expect(missile.kinds.map(({ kind }) => kind)).toEqual(missile.kinds.map(() => 'item'));
+    expect(missile.kinds[0]).toMatchObject(at(1, 1));
+    expect(isUnprepared(missile.entry)).toBe(true);
+    expect(usesSlots(missile.entry)).toBe(false);
+    // Prepared: slots too, and nothing left to prepare
+    const ready = waysOf(wizardWith('magic-missile'), 'magic-missile');
+    expect(ready.kinds.filter(({ kind }) => kind === 'slot').map(({ level }) => level)).toEqual([1, 2, 3]);
+    expect(isUnprepared(ready.entry)).toBe(false);
+    expect(usesSlots(ready.entry)).toBe(true);
+
+    // Another item, at the level of its own
+    const fireball = waysOf(wizardWith('shield'), 'fireball', staff.ref);
+    expect(fireball.kinds).toEqual([{ kind: 'item', key: itemChargesKey(staff.ref), item: staff.ref, cost: 3, left: 10, level: 3 }]);
+    // A Ritual of the spellbook needs no preparation, with the item or without
+    expect(waysOf(wizardWith('shield'), 'detect-magic').kinds.map(({ kind }) => kind)).toEqual(['ritual', 'item']);
+
+    // What another class has prepared is cast with the shared slots
+    const both = (sorcerer: string[]) => ({ ...wizardWith('shield'), multiclass: [{ class: ref('class', 'sorcerer'), level: 2 }], choices: { ...wizardWith('shield').choices, 'mc.sorcerer.spells': sorcerer.map((slug) => ref('spell', slug)) } });
+    expect(waysOf(both(['magic-missile']), 'magic-missile').kinds.some(({ kind }) => kind === 'slot')).toBe(true);
+    expect(waysOf(both(['burning-hands']), 'magic-missile').kinds.some(({ kind }) => kind === 'slot')).toBe(false);
   });
 
   it('finds exactly the chosen way, never a higher level in its place', () => {

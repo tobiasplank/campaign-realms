@@ -50,6 +50,19 @@ describe('character sheets for the assistant', () => {
     expect(text).toContain('[srd:spell:');
   });
 
+  it('says when a spell of the spellbook is not prepared, also beside an item that casts it', async () => {
+    const labels = createRulesLabels(await loadTranslations('en'), 'en', srd);
+    const wand = 'srd:item:wand-of-magic-missiles';
+    const build = { ...fighterBuild(), class: 'srd:class:wizard', choices: { 'class.spellbook': ['srd:spell:magic-missile', 'srd:spell:shield'], 'class.spells': ['srd:spell:shield'] } };
+    const sheet = { ...deriveCharacterSheet(build, srd), carried: [{ item: wand, quantity: 1 }] };
+    const play = { ...emptyPlayState(), equipped: { mainHand: { ref: wand } } };
+    const lines = sheetText({ name: 'Ila', classLabel: 'Wizard 1', speciesLabel: 'Human', build, sheet, content: srd, labels, play, sheetRevision: 1, own: null }).split('\n');
+    const missile = lines.find((line) => line.startsWith('- Level 1') && line.includes('magic-missile'));
+    expect(missile).toContain('Wand of Magic Missiles');
+    expect(missile).toContain('; not prepared');
+    expect(lines.find((line) => line.startsWith('- Level 1') && line.includes('spell:shield]'))).not.toContain('not prepared');
+  });
+
   it('names the version of campaign content whose values it shows (FB-17)', async () => {
     const id = '0190f5f4-1c2b-7cde-8f00-0123456789ab';
     const soldier = srd.get('background', 'soldier')!;
