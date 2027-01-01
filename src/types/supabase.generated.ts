@@ -4848,6 +4848,13 @@ export type Database = {
           ref_id: string
         }[]
       }
+      npc_inventory_to_take: {
+        Args: { p_campaign_id: string }
+        Returns: {
+          character_id: string
+          entry_id: string
+        }[]
+      }
       npc_inventory_missing: {
         Args: { p_character_id: string }
         Returns: {

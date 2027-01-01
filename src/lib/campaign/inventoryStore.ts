@@ -8,11 +8,13 @@ import { ServerMessageError } from '../ui/serverMessage';
 import { generateRawAesKey } from '../crypto/aes';
 import { uuidV7 } from '../crypto/campaignContent';
 import { InventoryCryptoError, inventoryHolder, sealInventoryChange, unwrapInventoryKey, wrapInventoryKeyFor, type InventoryContext } from '../crypto/inventory';
-import type { Identity } from '../crypto/identity';
+import { loadIdentityState, type Identity } from '../crypto/identity';
 import { PaddingError } from '../crypto/padding';
 import type { HybridPublicKeys } from '../crypto/types';
 import { base64ByteLength } from '../characters/wire';
-import type { CampaignKeys } from './keys';
+import { deriveDmKeypair, type DmKeypair } from '../crypto/campaignKeys';
+import { cryptoMemoryStore } from '../crypto/memoryStore';
+import { loadOlderCampaignKeys, type CampaignKeys } from './keys';
 import type { PaperStep } from '../documents/handover';
 import {
   INVENTORY_VERSION,
@@ -36,7 +38,7 @@ import {
 import type { CurrencyBook } from './currency';
 import type { CharacterSheet } from '../rules/srd521/types';
 import { activeStages, defaultStage, type ConditionSettings } from '../items/conditions';
-import { inventoryResponseWire, LOOT_DISTRIBUTED, MAX_FLAGGED_WRAPS, missingChestWrapsWire, missingWrapsWire, staleEntriesWire, STORAGE_CHANGED, TRADE_REFUSALS } from './inventoryWire';
+import { inventoryResponseWire, LOOT_DISTRIBUTED, MAX_FLAGGED_WRAPS, missingChestWrapsWire, missingWrapsWire, npcTakeWire, staleEntriesWire, STORAGE_CHANGED, TRADE_REFUSALS } from './inventoryWire';
 import type { OpenProblem, OpenResult, OpenTask } from './inventoryOpen';
 import { openTasks } from './inventoryWorkers';
 import { fetchWire } from '../api/client';
@@ -180,8 +182,32 @@ function taskOf(campaignId: string, response: InventoryResponse, entry: StoredIn
   return wrap instanceof InventoryError ? wrap : { ...wrap, ctx: contextOf(campaignId, entry), sealed: entry.sealed, author };
 }
 
-/** The key of an entry, to wrap it for someone else */
+const olderDmKeypairs = new WeakMap<CampaignKeys, Map<number, Promise<DmKeypair | null>>>();
+
+/** The DM keypair of an earlier version, from this member's own copy; null without one */
+function olderDmKeypair(keys: CampaignKeys, version: number): Promise<DmKeypair | null> {
+  const known = olderDmKeypairs.get(keys) ?? new Map<number, Promise<DmKeypair | null>>();
+  olderDmKeypairs.set(keys, known);
+  const open = async () => {
+    const state = await loadIdentityState(cryptoMemoryStore.getUserId() ?? '');
+    const key = state.state === 'unlocked' ? (await loadOlderCampaignKeys(keys.campaignId, state.identity)).get(`dm:${version}`) : undefined;
+    return key ? deriveDmKeypair(key, keys.campaignId, version) : null;
+  };
+  const pair = known.get(version) ?? open();
+  known.set(version, pair);
+  return pair;
+}
+
+/**
+ * The key of an entry, to wrap it for someone else. A DM role also opens what
+ * is still wrapped for an earlier DM key: its reader may be gone and never
+ * wrap it for the current one.
+ */
 async function entryKey(campaignId: string, entry: StoredInventoryEntry, reader: InventoryReader): Promise<Uint8Array> {
+  if (reader.kind === 'dm' && reader.keys.dmKeypair && entry.dmKeyVersion < (reader.keys.keys.dm?.version ?? 0)) {
+    const older = await olderDmKeypair(reader.keys, entry.dmKeyVersion);
+    if (older) return unwrapInventoryKey(entry.dmWrappedKey, contextOf(campaignId, entry), 'dm', entry.dmKeyVersion, older.privateKeys);
+  }
   const wrap = wrapOf(entry, reader);
   const privateKeys = openingKeys(reader);
   if (wrap instanceof InventoryError) throw wrap;
@@ -952,6 +978,20 @@ export async function shareCharacterEntriesWith(
 }
 
 /**
+ * DM roles: an NPC whose DM left or deleted their account belongs to this
+ * member now, and what it carries was wrapped for whoever had it before.
+ */
+async function takeNpcEntries(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<void> {
+  // A part at a time; stops when nothing is left or a round makes no progress
+  for (let round = 0; round < 20; round++) {
+    const { missing } = await get(`${url(campaignId)}?npcTake=1`, npcTakeWire);
+    let shared = 0;
+    for (const characterId of new Set(missing.map((row) => row.characterId))) shared += await shareNpcEntries(campaignId, characterId, keys, identity.publicKeys);
+    if (shared === 0 || missing.length < 500) return;
+  }
+}
+
+/**
  * After a DM key rotation, wraps the entries this member reads for the
  * current DM key, so DM roles can open them again. Runs in every member's
  * browser; the readers' own wraps stay as they are. Returns the number of
@@ -961,6 +1001,8 @@ export async function rewrapInventoryForDm(campaignId: string, keys: CampaignKey
   const dmVersion = keys.state.versions.dm;
   const dmPublicKeys = keys.state.dmPublicKeys;
   if (!dmVersion || !dmPublicKeys) return 0;
+  // First, so these are wrapped for the DM key below as well
+  if (keys.dmKeypair) await takeNpcEntries(campaignId, keys, identity).catch((err: unknown) => console.warn('[inventory] Taking over the goods of NPCs failed:', err));
   let total = 0;
   // Up to 200 per round; stops when nothing is left or a round makes no progress
   for (let round = 0; round < 50; round++) {

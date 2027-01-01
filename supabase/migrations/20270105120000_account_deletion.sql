@@ -487,6 +487,50 @@ begin
 end;
 $$;
 
+-- The same for every NPC whose goods the caller reads now, because its DM is gone
+create function public.npc_inventory_to_take(p_campaign_id uuid)
+returns table(entry_id uuid, character_id uuid)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p.entry_id, p.character_id
+    from public.campaign_npcs n
+    join public.campaign_inventory_parties p on p.character_id = n.character_id
+   where n.campaign_id = p_campaign_id
+     and p.campaign_id = p_campaign_id
+     and private.has_campaign_role(p_campaign_id, array['owner', 'co_owner', 'dm'])
+     and (p.wrap_anew or p.recipient_id <> (select auth.uid()))
+     and private.character_reader(n.character_id) = (select auth.uid())
+   order by p.entry_id
+   limit 500;
+$$;
+revoke all on function public.npc_inventory_to_take(uuid) from public, anon;
+grant execute on function public.npc_inventory_to_take(uuid) to authenticated;
+
+-- Nobody can open those yet, so their reader is not asked to wrap them for the DM key
+create or replace function public.inventory_dm_stale(p_campaign_id uuid)
+returns table (entry_id uuid, character_id uuid, party_id uuid, wrapped_key text, reader_key_version integer)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select e.id, p.character_id, p.party_id, encode(p.wrapped_key, 'base64'), e.reader_key_version
+    from public.campaign_inventory_parties p
+    join public.campaign_inventory_entries e on e.id = p.entry_id
+    join public.campaigns c on c.id = e.campaign_id
+   where p.campaign_id = p_campaign_id
+     and p.recipient_id = (select auth.uid())
+     and not p.wrap_anew
+     and private.is_campaign_member(p_campaign_id)
+     and c.dm_key_version > 0
+     and (e.dm_key_version < c.dm_key_version or e.dm_wrap_broken)
+   order by e.created_at
+   limit 200;
+$$;
+
 -- ------------------------------------------------------------------------------
 -- 4. Closing
 -- ------------------------------------------------------------------------------
