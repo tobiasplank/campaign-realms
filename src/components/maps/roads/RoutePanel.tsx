@@ -190,7 +190,7 @@ export default function RoutePanel({ lang, roads: tool, own: ownMeans, scale, on
               </dl>
               {hoursADay < 24 && <p className="mt-1.5 text-2xs text-fg-muted">{formatMessage(t.dayHint, { hours: new Intl.NumberFormat(lang).format(hoursADay) })}</p>}
               <p className="sr-only" role="status">
-                {`${detailOf(now.route)}. ${daysOf(now.route)}`}
+                {`${detailOf(now.route)}, ${daysOf(now.route)}`}
               </p>
               {detour && (
                 <div className="mt-3">
