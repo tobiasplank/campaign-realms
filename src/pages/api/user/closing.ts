@@ -4,17 +4,26 @@
  *
  * GET   the own campaigns with their members, for the warning: who could
  *       carry them on, and who can open what only DMs read
- * POST  `{ password, check? }`: suspends the account at once. About an hour
- *       later the database deletes it; until then the platform can take it
- *       back. With `check` it only says whether it would, before the
- *       Co-Owners of the campaigns change.
+ * POST  `{ password, code?, check? }`: suspends the account at once. About an
+ *       hour later the database deletes it; until then the platform can take
+ *       it back. Beside the password it asks for a code, as a new password
+ *       does (`requiresMfa`, lib/auth/settingsCode.ts). With `check` it only
+ *       says whether it would, before the Co-Owners of the campaigns change;
+ *       the code shown then counts for ten minutes.
  */
 import type { APIContext, APIRoute } from 'astro';
+import { artSrcSet, campaignBanner } from '../../../lib/art';
+import { toAssetProxyUrl } from '../../../lib/assets';
+import { smallCover } from '../../../lib/images/coverFiles';
 import { json, readJsonObject } from '../../../lib/http';
 import { apiError, logApiError } from '../../../lib/api/errors';
 import { allPages, idChunks } from '../../../lib/api/paging';
 import { createSupabaseAnonClient, createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import { readProfileFlags } from '../../../lib/auth/profileFlags';
+import { confirmSession, hasFreshCode } from '../../../lib/auth/confirmedSessions';
+import { secondFactorOf, showAppCode, showMailCode } from '../../../lib/auth/settingsCode';
+import { wantsToStay } from '../../../lib/auth/staySignedIn';
+import { noteEvent } from '../../../lib/auth/accountEvents';
 import { IN_SETTINGS, takeGuess } from '../../../lib/auth/guessLimit';
 import { isUnclear } from '../../../lib/auth/sessionEnd';
 import { closeStreamsOf } from '../../../lib/realtime/openStreams';
@@ -23,6 +32,7 @@ import { toCampaignRole } from '../../../lib/campaign/roles';
 import type { OwnCampaign } from '../../../lib/closing/client';
 
 const PASSWORD_MAX = 1_000;
+const CODE_MAX = 32;
 
 async function signedIn(context: APIContext) {
   const supabase = createSupabaseServerClient(context);
@@ -41,7 +51,7 @@ export const GET: APIRoute = async (context) => {
   if (!service) return apiError(locale, 'closing.errors.loadFailed', 503);
   const { supabase, user } = session;
 
-  const { data: campaigns, error } = await supabase.from('campaigns').select('id, public_id, title, deputy_owner_id, dm_key_version').eq('owner_id', user.id).order('created_at');
+  const { data: campaigns, error } = await supabase.from('campaigns').select('id, public_id, title, deputy_owner_id, dm_key_version, thumbnail_url, fallback_banner').eq('owner_id', user.id).order('created_at');
   if (error) {
     logApiError('closing', 'Reading the own campaigns failed', error);
     return apiError(locale, 'closing.errors.loadFailed', 500);
@@ -66,6 +76,8 @@ export const GET: APIRoute = async (context) => {
     publicId: campaign.public_id,
     title: campaign.title,
     deputyId: campaign.deputy_owner_id,
+    // The painting in its smallest size
+    picture: smallCover(toAssetProxyUrl(campaign.thumbnail_url)) ?? (artSrcSet(campaignBanner(campaign.fallback_banner), 'webp').split(' ')[0] || null),
     others: members.flatMap((row) => {
       const role = toCampaignRole(row.role);
       return row.campaign_id === campaign.id && row.user_id !== user.id && role && role !== 'owner' ? [{ id: row.user_id, name: names.get(row.user_id) ?? '', role, readsSecrets: campaign.dm_key_version === 0 || keys.has(`${campaign.id}|${row.user_id}|${campaign.dm_key_version}`) }] : [];
@@ -75,22 +87,32 @@ export const GET: APIRoute = async (context) => {
 };
 
 export const POST: APIRoute = async (context) => {
-  const { locale } = context.locals;
+  const { locale, t } = context.locals;
   const session = await signedIn(context);
   if (!session) return apiError(locale, 'api.unauthenticated', 401);
-  const { user } = session;
-  const body = await readJsonObject(context.request, ['password', 'check']);
+  const { supabase, user } = session;
+  const body = await readJsonObject(context.request, ['password', 'code', 'check']);
   const password = body.ok ? body.value.password : null;
+  const code = body.ok ? (body.value.code ?? '') : null;
   const check = body.ok ? (body.value.check ?? false) : null;
-  if (typeof password !== 'string' || password.length > PASSWORD_MAX || typeof check !== 'boolean') return apiError(locale, 'api.invalidRequest', body.ok ? 400 : body.status);
+  if (typeof password !== 'string' || password.length > PASSWORD_MAX || typeof code !== 'string' || code.length > CODE_MAX || typeof check !== 'boolean') return apiError(locale, 'api.invalidRequest', body.ok ? 400 : body.status);
 
   const service = createSupabaseServiceClient();
   const flags = await readProfileFlags(service, user.id);
   if (!service || !flags) return apiError(locale, 'closing.errors.failed', 503);
+  const factor = await secondFactorOf('closing', service, user.id, flags.mfaEnabled);
+  if (!factor) return apiError(locale, 'api.serverError', 503);
+  const { data: stored } = await supabase.auth.getSession();
+  const token = stored.session?.access_token;
+  // The app's code was shown with `check`, and the same one counts only once
+  const shownBefore = factor.active && !check ? await hasFreshCode(service, user.id, token, 'appOrRecovery') : false;
+  if (shownBefore === undefined) return apiError(locale, 'api.serverError', 503);
+  const needsCode = factor.active && !shownBefore;
+  if (needsCode && !code.trim()) return json({ success: false, requiresMfa: true, error: t('closing.errors.codeRequired') }, 400);
 
+  // Checked on a client that keeps nothing, so this session and its second factor stay ([SEC-3])
+  const anon = hasPassword(user.identities) ? createSupabaseAnonClient() : null;
   if (hasPassword(user.identities)) {
-    // Checked on a client that keeps nothing, so this session and its second factor stay ([SEC-3])
-    const anon = createSupabaseAnonClient();
     if (!anon || !user.email) return apiError(locale, 'closing.errors.failed', 503);
     // One count with the other settings that ask for the password ([SEC-10])
     const guess = takeGuess('password', user.id, IN_SETTINGS);
@@ -108,6 +130,22 @@ export const POST: APIRoute = async (context) => {
     const { count, error } = await service.from('profiles').select('id', { count: 'exact', head: true }).eq('is_admin', true).eq('is_banned', false);
     if (error || count === null) return apiError(locale, 'closing.errors.failed', 500);
     if (count <= 1) return apiError(locale, 'closing.errors.lastAdmin', 409);
+  }
+
+  if (needsCode) {
+    const shown = await showAppCode('closing', context, { service, userId: user.id, appId: factor.appId, code: code.trim(), on: anon ?? supabase, raises: false });
+    if (shown.refusal) return shown.refusal;
+    if (!(await confirmSession(service, user.id, token, shown.by, wantsToStay(context)))) {
+      await shown.claim?.giveBack();
+      return apiError(locale, 'api.serverError', 503);
+    }
+    if (shown.claim) {
+      await noteEvent(context, user.id, 'recoveryCodeUsed');
+      void sendSecurityMail(user, 'recoveryCodeUsed', { origin: context.url.origin });
+    }
+  } else if (!factor.active) {
+    const shown = await showMailCode('closing', context, { service, supabase, user, code: code.trim(), sent: t('closing.errors.codeSent') });
+    if (shown.refusal) return shown.refusal;
   }
 
   if (check) return json({ success: true });

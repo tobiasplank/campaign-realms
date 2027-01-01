@@ -5,6 +5,7 @@
 import { fetchWire } from '../api/client';
 import { arr, bool, looseObject, nullable, num, obj, oneOf, str, type Parser } from '../api/wire';
 import { ServerMessageError } from '../ui/serverMessage';
+import { isObject } from '../validate';
 import type { ClosingAlarm } from './watch';
 
 /** The last traces go this many days after the deletion (the database keeps the deadline) */
@@ -16,6 +17,8 @@ export interface OwnCampaign {
   publicId: string;
   title: string;
   deputyId: string | null;
+  /** Its cover, or the painting it has instead */
+  picture: string | null;
   others: {
     id: string;
     name: string;
@@ -34,15 +37,29 @@ const ownCampaignWire: Parser<OwnCampaign> = obj({
   publicId: str,
   title: str,
   deputyId: nullable(str),
+  picture: nullable(str),
   others: arr(obj({ id: str, name: str, role: oneOf(['dm', 'player', 'guest'] as const), readsSecrets: bool })),
 });
 
 export const fetchOwnCampaigns = (): Promise<{ campaigns: OwnCampaign[]; needsPassword: boolean }> =>
   fetchWire(URL_USER, undefined, looseObject({ campaigns: arr(ownCampaignWire), needsPassword: bool }), failure);
 
-/** With `check`, only asks whether the account may be deleted with this password */
-export const deleteAccount = async (password: string, check = false): Promise<void> => {
-  await fetchWire(URL_USER, { method: 'POST', body: JSON.stringify({ password, check }) }, looseObject({}), failure);
+/** The server wants a code: of the app, or the one it just sent by mail */
+export class CodeAskedError extends ServerMessageError {
+  constructor(
+    message: string,
+    status: number,
+    readonly factor: 'app' | 'mail',
+  ) {
+    super(message, status);
+  }
+}
+
+/** With `check`, only asks whether the account may be deleted with this password and code */
+export const deleteAccount = async (password: string, code: string, check = false): Promise<void> => {
+  await fetchWire(URL_USER, { method: 'POST', body: JSON.stringify({ password, code, check }) }, looseObject({}), (status, message, body) =>
+    isObject(body) && body.requiresMfa === true ? new CodeAskedError(message ?? '', status, body.factor === 'mail' ? 'mail' : 'app') : failure(status, message),
+  );
 };
 
 export interface ClosingList {

@@ -5,12 +5,16 @@
  * changes before the last button. Then the password is checked, the chosen
  * members become Co-Owner and this browser hands them the key to the secret
  * notes. Where that isn't done yet, a second press deletes all the same: the
- * right to erasure comes first.
+ * right to erasure comes first. Who closes the dialog then keeps the account,
+ * and the Co-Owners and DMs go back to what they were. The code beside the
+ * password is asked for as on the page of a new password.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import '../../styles/settings.css';
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
+import CodeField from '../base/CodeField';
 import Dialog from '../base/Dialog';
 import Icon from '../base/Icon';
 import SelectField from '../base/SelectField';
@@ -22,13 +26,15 @@ import '../../i18n/parts/identity';
 import { changeMemberRole, setDeputy } from '../../lib/campaign/crowns';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { endMenuUse } from '../../lib/campaign/menuUseStore';
-import { deleteAccount, fetchOwnCampaigns, type OwnCampaign } from '../../lib/closing/client';
-import { candidatesOf, heirChanges, missingKeys, outcomeOf, type Heirs } from '../../lib/closing/heirs';
+import { CodeAskedError, deleteAccount, fetchOwnCampaigns, type OwnCampaign } from '../../lib/closing/client';
+import { candidatesOf, heirChanges, missingKeys, outcomeOf, undoOf, type HeirUndo, type Heirs } from '../../lib/closing/heirs';
 import { loadIdentityState } from '../../lib/crypto/identity';
 import { clearIdentitySession } from '../../lib/crypto/identitySession';
+import { refuseCode } from '../../lib/ui/codeField';
+import { fieldText } from '../../lib/ui/fieldText';
 import { formatCount, formatMessage } from '../../lib/ui/format';
 import { shownMessage } from '../../lib/ui/serverMessage';
-import { queueToast } from '../../lib/ui/toast';
+import { queueToast, showToast } from '../../lib/ui/toast';
 import { openUnlockStep } from '../../lib/ui/unlockStep';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 
@@ -61,13 +67,33 @@ async function leave(message: string): Promise<void> {
   form.submit();
 }
 
-export default function AccountClosingDialog({ lang, userId, onClose }: { lang: Locale; userId: string; onClose: () => void }) {
+/** Nobody deletes anything now: whoever was chosen in the dialog gives back what they got for it */
+async function takeBack(undos: readonly HeirUndo[]): Promise<void> {
+  for (const { campaignId, deputyId, playerId } of undos) {
+    await setDeputy(campaignId, deputyId);
+    if (playerId) await changeMemberRole(campaignId, playerId, 'player');
+  }
+}
+
+interface AccountClosingDialogProps {
+  lang: Locale;
+  userId: string;
+  /** The account has an authenticator app; the others get a code by mail */
+  hasApp: boolean;
+  codeLabels: ComponentProps<typeof CodeField>['labels'];
+  onClose: () => void;
+}
+
+export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels, onClose }: AccountClosingDialogProps) {
   const dictionary = getTranslations(lang);
   const t = dictionary.closing.dialog;
   const errors = dictionary.closing.errors;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [heirs, setHeirs] = useState<Heirs>({});
   const [password, setPassword] = useState('');
+  /** The code that is asked for; null when none is, or it was right already */
+  const [asked, setAsked] = useState<'app' | 'mail' | null>(hasApp ? 'app' : null);
+  const [proved, setProved] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [locked, setLocked] = useState(false);
@@ -75,6 +101,8 @@ export default function AccountClosingDialog({ lang, userId, onClose }: { lang: 
   const [told, setTold] = useState<readonly string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const active = useRef(true);
+  const fields = useRef<HTMLDivElement>(null);
+  const undos = useRef<HeirUndo[]>([]);
   const loading = useDelayedFlag(loaded === null && error === null);
 
   const load = useCallback(async () => {
@@ -127,8 +155,15 @@ export default function AccountClosingDialog({ lang, userId, onClose }: { lang: 
     const changes = heirChanges(campaigns, heirs);
     try {
       for (const { campaignId, heirId, becomesDm } of changes) {
+        const undo = undoOf(campaigns, { campaignId, heirId, becomesDm });
+        const before = undos.current.find((entry) => entry.campaignId === campaignId);
+        // What was there when the dialog opened, also after a second choice
+        if (!before) undos.current.push(undo);
         if (heirId && becomesDm) await changeMemberRole(campaignId, heirId, 'dm');
         await setDeputy(campaignId, heirId);
+        // Chosen first and then not: back to playing
+        if (before?.playerId) await changeMemberRole(campaignId, before.playerId, 'player');
+        if (before) before.playerId = undo.playerId;
       }
     } catch (err) {
       console.error('[closing] Changing a Co-Owner failed:', err);
@@ -139,16 +174,30 @@ export default function AccountClosingDialog({ lang, userId, onClose }: { lang: 
     return changes.length > 0 ? (await load()).campaigns : campaigns;
   };
 
+  /** Says what went wrong, and asks for the code the server wants */
+  const refuse = (err: unknown, sentCode: boolean) => {
+    setError(shownMessage(err, errors.failed));
+    setBusy(false);
+    if (!(err instanceof CodeAskedError)) return;
+    setProved(false);
+    setAsked(err.factor);
+    const input = fields.current?.querySelector('[data-code-input]');
+    if (sentCode && input) refuseCode(input.id);
+  };
+
   const confirm = async () => {
     if (!loaded) return;
+    const code = asked && !proved && fields.current ? fieldText(fields.current, 'code') : '';
+    if (asked && !proved && !code) return setError(asked === 'mail' ? errors.codeSent : errors.codeRequired);
     setBusy(true);
     setError(null);
-    try {
-      await deleteAccount(password, true);
-    } catch (err) {
-      setError(shownMessage(err, errors.failed));
-      setBusy(false);
-      return;
+    if (!proved) {
+      try {
+        await deleteAccount(password, code, true);
+        setProved(true);
+      } catch (err) {
+        return refuse(err, code !== '');
+      }
     }
     try {
       let campaigns = await settleHeirs(loaded.campaigns);
@@ -168,13 +217,29 @@ export default function AccountClosingDialog({ lang, userId, onClose }: { lang: 
         setBusy(false);
         return;
       }
-      await deleteAccount(password);
+      await deleteAccount(password, '');
+      undos.current = [];
       await leave(dictionary.closing.done);
     } catch (err) {
       console.error('[closing] Deleting the account failed:', err);
-      setError(shownMessage(err, errors.failed));
-      setBusy(false);
+      refuse(err, false);
     }
+  };
+
+  const close = () => {
+    if (busy) return;
+    const open = undos.current;
+    undos.current = [];
+    if (open.length > 0) {
+      takeBack(open).then(
+        () => showToast(t.takenBack),
+        (err: unknown) => {
+          console.error('[closing] Taking a Co-Owner back failed:', err);
+          showToast(t.notTakenBack, 'danger');
+        },
+      );
+    }
+    onClose();
   };
 
   const campaignCard = (campaign: OwnCampaign) => {
@@ -182,10 +247,13 @@ export default function AccountClosingDialog({ lang, userId, onClose }: { lang: 
     const candidates = candidatesOf(campaign);
     const nameOf = (name: string) => name || dictionary.crowns.unnamed;
     return (
-      <li key={campaign.id} className="space-y-2 rounded-xl border border-line-subtle p-3">
-        <div>
-          <p className="wrap-break-word font-semibold text-fg">{campaign.title}</p>
-          <p className="text-xs text-fg-muted">{campaign.others.length === 0 ? t.onlyYou : formatCount(t.members, campaign.others.length + 1, lang)}</p>
+      <li key={campaign.id} className="realm-surface space-y-3 p-4">
+        <div className="flex items-center gap-3">
+          {campaign.picture && <img src={campaign.picture} alt="" className="realm-picture-rows__picture object-cover" />}
+          <div className="min-w-0">
+            <p className="wrap-break-word font-serif text-xl font-medium leading-tight text-heading">{campaign.title}</p>
+            <p className="text-xs text-fg-muted">{campaign.others.length === 0 ? t.onlyYou : formatCount(t.members, campaign.others.length + 1, lang)}</p>
+          </div>
         </div>
         {outcome.kind === 'alone' ? (
           <p className="text-sm text-fg-secondary">{t.aloneText}</p>
@@ -203,7 +271,7 @@ export default function AccountClosingDialog({ lang, userId, onClose }: { lang: 
             ) : outcome.missing ? (
               <Alert tone="warning">{formatMessage(locked ? t.keyLocked : t.keyMissing, { name: nameOf(outcome.heir.name) })}</Alert>
             ) : (
-              <Alert>{formatMessage(outcome.becomesDm ? t.playerText : t.dmText, { name: nameOf(outcome.heir.name) })}</Alert>
+              <p className="text-xs text-fg-secondary">{formatMessage(outcome.becomesDm ? t.playerText : t.dmText, { name: nameOf(outcome.heir.name) })}</p>
             )}
             {outcome.kind === 'heir' && outcome.missing && locked && (
               <Button size="sm" variant="secondary" icon="lock-open" onClick={openUnlockStep} data-unlock-step>
@@ -222,13 +290,11 @@ export default function AccountClosingDialog({ lang, userId, onClose }: { lang: 
       open
       size="lg"
       title={t.title}
-      icon="trash"
-      iconClassName="text-danger"
-      onClose={() => !busy && onClose()}
+      onClose={close}
       closeLabel={t.cancel}
       footer={
         <>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={onClose}>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={close}>
             {t.cancel}
           </Button>
           <Button size="sm" variant="danger" icon="trash" busy={busy} disabled={!ready} onClick={() => void confirm()}>
@@ -237,9 +303,11 @@ export default function AccountClosingDialog({ lang, userId, onClose }: { lang: 
         </>
       }
     >
-      <div className="space-y-4">
-        <Alert tone="warning">{t.warning}</Alert>
-        <p className="text-sm text-fg-secondary">{t.what}</p>
+      <div ref={fields} className="realm-closing">
+        <div className="realm-closing__what space-y-3">
+          <p className="font-semibold text-fg">{t.warning}</p>
+          <p>{t.what}</p>
+        </div>
         {loading && (
           <p className="flex items-center gap-2 text-sm text-fg-muted" role="status">
             <Icon name="loader" className="animate-spin" />
@@ -247,20 +315,23 @@ export default function AccountClosingDialog({ lang, userId, onClose }: { lang: 
           </p>
         )}
         {loaded && loaded.campaigns.length > 0 && (
-          <>
-            <h3 className="font-serif text-base font-bold text-heading">{t.campaigns}</h3>
+          <section className="realm-closing__campaigns space-y-3">
+            <h3 className="font-serif text-xl font-medium text-heading">{t.campaigns}</h3>
             <ul className="space-y-3">{loaded.campaigns.map(campaignCard)}</ul>
-            <p className="text-sm text-fg-secondary">{t.invites}</p>
-          </>
+            <p className="text-xs text-fg-secondary">{t.invites}</p>
+          </section>
         )}
-        {loaded && (
-          <>
-            {loaded.needsPassword && <TextField label={t.password} type="password" autoComplete="current-password" value={password} onChange={setPassword} disabled={busy} required />}
-            <Checkbox checked={agreed} onChange={setAgreed} label={t.agree} disabled={busy} />
-          </>
-        )}
-        {missing.some((id) => told.includes(id)) && <Alert tone="warning">{t.waiting}</Alert>}
-        {error && <Alert tone="danger">{error}</Alert>}
+        <div className="realm-closing__proof space-y-4">
+          {loaded && (
+            <>
+              {loaded.needsPassword && <TextField label={t.password} type="password" autoComplete="current-password" value={password} onChange={setPassword} disabled={busy} required />}
+              {asked && !proved && <CodeField key={asked} field="code" shape={asked} labels={codeLabels} hint={asked === 'mail' ? t.mailHint : undefined} />}
+              <Checkbox checked={agreed} onChange={setAgreed} label={t.agree} disabled={busy} />
+            </>
+          )}
+          {missing.some((id) => told.includes(id)) && <Alert tone="warning">{t.waiting}</Alert>}
+          {error && <Alert tone="danger">{error}</Alert>}
+        </div>
       </div>
     </Dialog>
   );

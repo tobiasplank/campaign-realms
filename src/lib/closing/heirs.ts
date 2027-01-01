@@ -40,6 +40,20 @@ export function heirChanges(campaigns: readonly OwnCampaign[], heirs: Heirs): { 
   });
 }
 
+/** What `heirChanges` changed, so it can be taken back when the account stays after all */
+export interface HeirUndo {
+  campaignId: string;
+  deputyId: string | null;
+  /** Was no DM before */
+  playerId: string | null;
+}
+
+export const undoOf = (campaigns: readonly OwnCampaign[], change: ReturnType<typeof heirChanges>[number]): HeirUndo => ({
+  campaignId: change.campaignId,
+  deputyId: campaigns.find((campaign) => campaign.id === change.campaignId)?.deputyId ?? null,
+  playerId: change.becomesDm ? change.heirId : null,
+});
+
 /** Campaigns whose Co-Owner can't open the secret notes yet */
 export const missingKeys = (campaigns: readonly OwnCampaign[], heirs: Heirs): string[] =>
   campaigns.flatMap((campaign) => {

@@ -302,6 +302,31 @@
   gap: 0;
 }
 
+/* --- Deleting the account: what it means and the proof on the left, the campaigns beside them --- */
+.realm-closing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem 2rem;
+}
+
+@media (min-width: 50rem) {
+  .realm-closing:has(> .realm-closing__campaigns) {
+    grid-template: "what campaigns" auto "proof campaigns" 1fr / minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .realm-closing:has(> .realm-closing__campaigns) > .realm-closing__what {
+    grid-area: what;
+  }
+
+  .realm-closing__campaigns {
+    grid-area: campaigns;
+  }
+
+  .realm-closing:has(> .realm-closing__campaigns) > .realm-closing__proof {
+    grid-area: proof;
+  }
+}
+
 /* Phones by day: the desk stays a picture, as at night, and gets quiet where the lists begin */
 @media (max-width: 799.98px) {
   :root[data-mode="light"] .realm-page:has(.realm-settings) > [data-head-picture] img {
