@@ -16,7 +16,9 @@
     "assistant": "patch",
     "dashboard": "patch",
     "world": "patch",
-    "character-wizard": "patch"
+    "character-wizard": "patch",
+    "maps": "patch",
+    "design-system": "patch"
   },
   "summary": "Delete your own account in the settings: campaigns go to a Co-Owner or whoever takes them over, and what you wrote for others stays readable without your name"
 }
