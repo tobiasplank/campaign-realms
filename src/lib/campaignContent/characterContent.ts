@@ -58,6 +58,21 @@ function toSource(row: OpenEntry, kind: CharacterOptionKind, original?: ContentS
 }
 
 /**
+ * The variants in use, by the SRD key they stand in for. One that not everybody
+ * reads leaves the original in place. The sheet and the shops both ask here,
+ * so they name the same values (`src/lib/shops/index.ts`).
+ */
+export function variantsInUse(manifest: Pick<RulesetManifest, 'overrides'>, rows: readonly OpenEntry[]): ReadonlyMap<string, OpenEntry> {
+  const party = new Map(rows.filter((row) => row.visibility === 'party').map((row) => [row.id, row]));
+  return new Map(
+    Object.entries(manifest.overrides).flatMap(([key, id]) => {
+      const row = party.get(id);
+      return row && isCharacterOptionKind(row.kind) && key.startsWith(`srd:${row.kind}:`) ? [[key, row] as const] : [];
+    }),
+  );
+}
+
+/**
  * Sources for `createRulesContent`. `revisions` maps content ids to their
  * current revision (from the content handles).
  */
@@ -69,7 +84,7 @@ export function characterContentSources(
   scope: CharacterScope,
 ): ContentSource[] {
   const excluded = new Set(manifest.excluded);
-  const party = new Map(rows.filter((row) => row.visibility === 'party').map((row) => [row.id, row]));
+  const variants = variantsInUse(manifest, rows);
   const unlockable = new Map(rows.filter((row) => row.visibility === 'party' || row.visibility === 'selected').map((row) => [row.id, row]));
   const result: ContentSource[] = [];
 
@@ -80,10 +95,9 @@ export function characterContentSources(
       continue;
     }
     const overrideId = manifest.overrides[key];
-    const variant = overrideId ? party.get(overrideId) : undefined;
+    const variant = variants.get(key);
     const off = excluded.has(key) || (overrideId !== undefined && excluded.has(ownKey(overrideId)));
-    // A variant the party can't read leaves the original in place
-    const used = variant && variant.kind === source.kind && isCharacterOptionKind(variant.kind) ? { ...toSource(variant, variant.kind, source), slug: source.slug } : source;
+    const used = variant && isCharacterOptionKind(variant.kind) ? { ...toSource(variant, variant.kind, source), slug: source.slug } : source;
     result.push(off ? { ...used, disabled: true } : used);
   }
 

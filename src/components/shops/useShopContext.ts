@@ -38,7 +38,8 @@ interface ShopContextInput {
 /** An item the reader can't open shows the sign of its kind */
 const CATEGORY_ICONS: Record<ShopCategory, ItemLook['icon']> = { weapon: KIND_ICONS.weapon, armor: KIND_ICONS.armor, tool: KIND_ICONS.tool, magic: KIND_ICONS.focus, gear: KIND_ICONS.gear };
 
-async function openContext({ campaignId, identity, records, sources, lang, dictionary }: ShopContextInput, keys: CampaignKeys): Promise<ShopContext> {
+/** Only for `useShopContext` and its tests */
+export async function openContext({ campaignId, identity, records, sources, lang, dictionary }: ShopContextInput, keys: CampaignKeys): Promise<ShopContext> {
   const byName = (a: NamedOption, b: NamedOption) => a.name.localeCompare(b.name, lang);
   const [parties, names, campaign, conditions, currencies, memberships] = await Promise.all([
     loadParties(campaignId, keys, identity, (text) => localize(text, lang, ['en'])).catch(() => []),
@@ -50,7 +51,6 @@ async function openContext({ campaignId, identity, records, sources, lang, dicti
     loadCurrencyBook(campaignId, keys, identity).catch(() => null),
     fetchMemberships(campaignId).catch(() => [] as PartyMembership[]),
   ]);
-  const srd = createRulesContent(sources);
   const content = createRulesContent(campaign ? characterContentSources(sources, campaign.library.ruleset.manifest, campaign.library.entries, campaign.revisions, { characterId: null, partyIds: [] }) : sources);
   const { entry: nameOf } = createEntryNames(dictionary, lang, content);
   // Campaign items by id, so a newer revision still prices the same line
@@ -64,7 +64,8 @@ async function openContext({ campaignId, identity, records, sources, lang, dicti
   }
   const infoOf = (ref: string): ItemInfo | null => {
     if (ref.startsWith('campaign:')) return campaignInfo.get(contentKey(ref)) ?? null;
-    const item = srd.get('item', ref);
+    // A variant of the campaign counts with its own price, as on the sheet and when the order is booked
+    const item = content.get('item', ref);
     return item ? itemInfoOf(item.data, ref) : null;
   };
   return {

@@ -1,0 +1,6 @@
+{
+  "parts": {
+    "shops": "patch"
+  },
+  "summary": "Shops buy and sell a campaign's variant of an SRD item at the price of the variant"
+}
