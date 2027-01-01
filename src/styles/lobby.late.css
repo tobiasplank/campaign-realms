@@ -60,6 +60,11 @@
   align-content: start;
 }
 
+.realm-lobby__coming {
+  display: grid;
+  gap: 0.75rem;
+}
+
 .realm-lobby__scene:empty {
   display: none;
 }
@@ -85,7 +90,8 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .realm-lobby__sides {
+  .realm-lobby__sides,
+  .realm-lobby__coming {
     grid-column: 1 / -1;
   }
 }

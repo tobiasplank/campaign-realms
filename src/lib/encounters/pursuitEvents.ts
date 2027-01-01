@@ -143,7 +143,12 @@ export interface ChaseOffEvent {
   fight?: true;
   /** Only with `fight`: new initiative, as short as it gets so everyone fits into one event */
   rolls?: InitiativeDie[];
+  /** Only with `fight`: whoever fights on but gets there in a later round (arrivals.ts) */
+  arrives?: LateRunner[];
 }
+
+/** Who comes later, and in which round */
+export type LateRunner = [pid: string, round: number];
 
 /** Who rolled, the d20 and the modifier */
 export type InitiativeDie = [pid: string, die: number, mod: number];

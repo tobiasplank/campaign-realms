@@ -28,12 +28,16 @@ import {
 import { sourceKey, type SourceOption } from '../../lib/encounters/sources';
 import { formatMessage } from '../../lib/ui/format';
 import { useWide } from '../../lib/ui/useWide';
+import { isLate, moveSome } from '../../lib/encounters/latecomers';
+import { later as loadLater } from '../base/Later';
 import FactionBoard, { type FactionPatch } from './FactionBoard';
 import ParticipantGroup from './ParticipantGroup';
 import ParticipantPicker from './ParticipantPicker';
 import ParticipantTile from './ParticipantTile';
 import { useSourceImages, type PictureSources } from './SourcePicture';
 import '../../styles/fight.css';
+
+const ArrivalDialog = loadLater(() => import('./ArrivalDialog'));
 
 type Place = (item: PreparedParticipant) => PreparedParticipant;
 
@@ -44,6 +48,9 @@ interface ParticipantBoardProps extends PictureSources {
   onChange: (next: PreparedParticipant[]) => void;
   nameOf: (participant: Pick<PreparedParticipant, 'source' | 'ref' | 'label'>) => string;
   partyMembers: (partyId: string) => string[];
+  /** How fast a participant is, in feet; null when that isn't known */
+  speedOf: (item: PreparedParticipant) => Promise<number | null>;
+  lang: string;
   details: (option: Pick<SourceOption, 'source' | 'ref' | 'name'>) => ReactNode;
   /** Fights stand by faction; null for a pursuit, which has two sides */
   factions: { draft: FactionPatch; onChange: (patch: FactionPatch) => void; sources: ComponentProps<typeof FactionBoard>['sources'] } | null;
@@ -51,12 +58,14 @@ interface ParticipantBoardProps extends PictureSources {
   aside?: ReactNode;
 }
 
-export default function ParticipantBoard({ dictionary, options, participants, onChange, nameOf, partyMembers, details, factions, aside, ...pictures }: ParticipantBoardProps) {
+export default function ParticipantBoard({ dictionary, options, participants, onChange, nameOf, partyMembers, speedOf, lang, details, factions, aside, ...pictures }: ParticipantBoardProps) {
   const t = dictionary.encounters;
   const w = t.wizard;
   const beside = useWide('75rem');
   const [adding, setAdding] = useState<{ name: string; place: Place } | null>(null);
   const [open, setOpen] = useState<Pick<SourceOption, 'source' | 'ref' | 'name'> | null>(null);
+  /** The participant whose arrival is chosen */
+  const [lateKey, setLateKey] = useState<string | null>(null);
   const full = participants.length >= ENCOUNTER_PARTICIPANTS_MAX;
   const images = useSourceImages(participants, pictures.imagesFor);
   // Single participants already in the encounter are left out of the search
@@ -71,7 +80,7 @@ export default function ParticipantBoard({ dictionary, options, participants, on
   const sameAs = (option: SourceOption, place?: Place) => {
     if (!isCountable(option.source)) return undefined;
     const target = place ? placed(option, place) : null;
-    return participants.find((item) => item.source === option.source && item.ref === option.ref && !item.label && (!target || (item.side === target.side && item.faction === target.faction)));
+    return participants.find((item) => item.source === option.source && item.ref === option.ref && !item.label && !isLate(item) && (!target || (item.side === target.side && item.faction === target.faction)));
   };
   const add = (option: SourceOption, place?: Place) => {
     if (full) return;
@@ -79,6 +88,7 @@ export default function ParticipantBoard({ dictionary, options, participants, on
     if (same) onChange(participants.map((item) => (item === same ? { ...item, count: Math.min(PARTICIPANT_COUNT_MAX, item.count + 1) } : item)));
     else onChange([...participants, placed(option, place)]);
   };
+  const later = lateKey === null ? undefined : participants.find((item) => item.key === lateKey);
   const update = (key: string, change: Partial<PreparedParticipant>) => onChange(participants.map((item) => (item.key === key ? { ...item, ...change } : item)));
   const remove = (key: string) => onChange(participants.filter((item) => item.key !== key));
 
@@ -98,6 +108,7 @@ export default function ParticipantBoard({ dictionary, options, participants, on
         moves={moves}
         onCount={(count) => update(item.key, { count })}
         onRemove={() => remove(item.key)}
+        onLater={factions ? () => setLateKey(item.key) : undefined}
         onOpen={() => setOpen({ source: item.source, ref: item.ref, name })}
       />
     );
@@ -179,6 +190,19 @@ export default function ParticipantBoard({ dictionary, options, participants, on
         >
           {picker(adding.place)}
         </Dialog>
+      )}
+      {later && (
+        <ArrivalDialog
+          key={later.key}
+          dictionary={dictionary}
+          lang={lang}
+          item={later}
+          whole={full}
+          name={nameOf(later)}
+          speedOf={speedOf}
+          onClose={() => setLateKey(null)}
+          onSet={(count, arrival) => onChange(moveSome(participants, later.key, count, arrival))}
+        />
       )}
       <DetailDrawer open={open !== null} title={open?.name ?? ''} onClose={() => setOpen(null)} closeLabel={dictionary.ui.close}>
         {open && details(open)}

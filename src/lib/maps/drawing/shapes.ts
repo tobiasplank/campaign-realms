@@ -271,7 +271,7 @@ export function gripsOf(part: DrawingPart, pixel: number): Grip[] {
 }
 
 /** Doors stay at their share of the wall, moved off its ends; those it has become too short for are gone */
-const refitted = (room: RoomPart): RoomPart => ({
+export const refitted = (room: RoomPart): RoomPart => ({
   ...room,
   openings: room.openings.flatMap((opening) => {
     const at = openingSpot({ room, wall: opening.wall, at: opening.at }, opening.width, null);

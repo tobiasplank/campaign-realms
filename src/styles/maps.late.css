@@ -579,7 +579,7 @@
   }
 
   .realm-workspace:has(.realm-map-page) [data-live]:has(.realm-live) {
-    top: 4.25rem;
+    top: calc(4.25rem + var(--realm-map-top, 0px));
     bottom: auto;
   }
 

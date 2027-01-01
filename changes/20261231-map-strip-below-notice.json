@@ -1,0 +1,4 @@
+{
+  "parts": { "maps": "patch" },
+  "summary": "On phones the strip of a running fight no longer covers the title of a map while a notice stands above it"
+}

@@ -479,5 +479,10 @@
   {"name": "ideaanswer, without a check", "value": {"v": 1, "event": {"t": "ideaanswer", "round": 5, "pid": "a1", "free": true}}},
   {"name": "ideaanswer, not this time", "value": {"v": 1, "event": {"t": "ideaanswer", "round": 5, "pid": "a2"}}},
   {"name": "obstruct", "value": {"v": 1, "event": {"t": "obstruct", "pid": "a1"}}},
-  {"name": "run past two hurdles", "value": {"v": 1, "event": {"t": "run", "round": 5, "runs": [{"pid": "b1", "feet": 15, "past": [{"hurdle": "scene", "way": 0, "mode": "normal", "dice": [4], "mod": 3, "harm": {"formula": "1d4", "dice": [2], "mod": 0}}, {"hurdle": "thrown", "way": 0, "mode": "advantage", "dice": [9, 16], "mod": 3}]}]}}}
+  {"name": "run past two hurdles", "value": {"v": 1, "event": {"t": "run", "round": 5, "runs": [{"pid": "b1", "feet": 15, "past": [{"hurdle": "scene", "way": 0, "mode": "normal", "dice": [4], "mod": 3, "harm": {"formula": "1d4", "dice": [2], "mod": 0}}, {"hurdle": "thrown", "way": 0, "mode": "advantage", "dice": [9, 16], "mod": 3}]}]}}},
+  {"name": "join, on the way", "value": {"v": 1, "event": {"t": "join", "combatants": [{"pid": "e9", "name": "Wolf 3", "side": "enemies", "kind": "monster", "arrives": 3}]}}},
+  {"name": "arrive in a later round", "value": {"v": 1, "event": {"t": "arrive", "pids": ["a1", "e9"], "round": 4}}},
+  {"name": "arrive, not for now", "value": {"v": 1, "event": {"t": "arrive", "pids": ["e9"], "round": null}}},
+  {"name": "join, on the way with its initiative", "value": {"v": 1, "event": {"t": "join", "combatants": [{"pid": "e10", "name": "Wolf 4", "side": "enemies", "kind": "monster", "arrives": 5, "init": {"value": 14, "dice": [12], "mod": 2}}]}}},
+  {"name": "chaseoff back into the fight, one gets there later", "value": {"v": 1, "event": {"t": "chaseoff", "fates": [{"pid": "a2", "fate": "open"}], "fight": true, "arrives": [["b1", 5]]}}}
 ]

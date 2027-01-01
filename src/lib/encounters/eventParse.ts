@@ -32,8 +32,10 @@ import {
   REROLL_KEEPS_IN_EVENTS,
   ROLL_LABEL_MAX,
   ROLL_MODES,
+  ROUND_MAX,
   TITLE_MAX,
   type ActEvent,
+  type ArriveEvent,
   type AttackEvent,
   type AttackMode,
   type AttackOutcome,
@@ -49,6 +51,7 @@ import {
   type PcHpChange,
   type PublicEvent,
   type RerollEvent,
+  type ReservedCombatant,
   type RollEvent,
   type SaveActionEvent,
   type StatsEntry,
@@ -56,6 +59,12 @@ import {
 
 /** Highest event number an event may name (`pcundo`, `applied`) */
 const SEQ_MAX = 1_000_000;
+
+function parseArrive(value: Unknown): ArriveEvent | null {
+  if (!only(value, ['t', 'pids', 'round']) || !Array.isArray(value.pids) || value.pids.length === 0 || value.pids.length > COMBATANTS_MAX || !value.pids.every(isPid)) return null;
+  if (new Set(value.pids).size !== value.pids.length || (value.round !== null && !isInt(value.round, 1, ROUND_MAX))) return null;
+  return { t: 'arrive', pids: value.pids, round: value.round };
+}
 
 const isLevel = (value: unknown) => value === undefined || isInt(value, 1, 9);
 const isConc = (value: unknown) => value === undefined || value === true;
@@ -211,7 +220,7 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
       return new Set(value.pids).size === value.pids.length ? { t: 'order', pids: value.pids as string[] } : null;
     }
     case 'turn':
-      return only(value, ['t', 'pid', 'round', 'ends']) && isPid(value.pid) && isInt(value.round, 1, 10_000) && (value.ends === undefined || isInt(value.ends, 0, Number.MAX_SAFE_INTEGER))
+      return only(value, ['t', 'pid', 'round', 'ends']) && isPid(value.pid) && isInt(value.round, 1, ROUND_MAX) && (value.ends === undefined || isInt(value.ends, 0, Number.MAX_SAFE_INTEGER))
         ? { t: 'turn', pid: value.pid, round: value.round, ...(value.ends !== undefined ? { ends: value.ends } : {}) }
         : null;
     case 'health':
@@ -358,6 +367,8 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
       const entry = isObject(value.init) && value.init.pid === undefined && !value.on ? parseInitEntry({ ...value.init, pid: value.pid }) : null;
       return entry ? { t: 'away', pid: value.pid, on: false, init: { value: entry.value, dice: entry.dice, mod: entry.mod } } : null;
     }
+    case 'arrive':
+      return parseArrive(value);
     case 'flee':
       return only(value, ['t', 'pid', 'on']) && isPid(value.pid) && typeof value.on === 'boolean' ? { t: value.t, pid: value.pid, on: value.on } : null;
     case 'lobbymode': {
@@ -376,6 +387,13 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
 
 export function parseDmEvent(value: unknown): DmEvent | null {
   if (!isObject(value)) return null;
+  if (value.t === 'arrive') return parseArrive(value);
+  if (value.t === 'reserve') {
+    if (!only(value, ['t', 'combatants']) || !Array.isArray(value.combatants) || value.combatants.length === 0 || value.combatants.length > COMBATANTS_MAX) return null;
+    // Each with its round; player characters roll themselves, so their players always know
+    const combatants = value.combatants.map(parseCombatant).filter((item): item is ReservedCombatant => item?.arrives !== undefined && item.kind !== 'pc');
+    return combatants.length === value.combatants.length && new Set(combatants.map((item) => item.pid)).size === combatants.length ? { t: 'reserve', combatants } : null;
+  }
   if (value.t === 'stats') {
     if (!only(value, ['t', 'entries']) || !Array.isArray(value.entries) || value.entries.length === 0 || value.entries.length > COMBATANTS_MAX) return null;
     const entries = value.entries.map(parseStatsEntry);

@@ -1,0 +1,12 @@
+{
+  "parts": {
+    "maps": "minor",
+    "planning": "none",
+    "codex": "none",
+    "accounts": "none",
+    "design-system": "none"
+  },
+  "summary": "See who else draws a map and what they draw while they draw it",
+  "note": "20261228-draw-together",
+  "reason": "Planning and codex only share the pictures of the other editors and their styles with the maps now; the privacy policy says what we see when several draw together"
+}

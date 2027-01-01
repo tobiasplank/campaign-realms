@@ -6,16 +6,26 @@
  * goes on. Unsaved changes stay in memory and are never written to the
  * device; the page asks `unsaved` before it lets someone leave.
  *
+ * What others send over the live channel (together.ts) shows at once, but the
+ * browser that made it saves it: `hear`. Only when they leave before it is
+ * stored, or the server still doesn't know it after a while, it is saved
+ * here too, at once: several may do so, whoever comes second finds it stored.
+ * Otherwise all who draw would save everything and refuse each other. Until
+ * then it counts as unsaved here as well.
+ *
  * One request at a time, so numbers and revisions of the pieces always
  * belong to the state they were made from.
  */
 import { DrawingDamagedError, DrawingRequestError, type LoadedPiece, type PieceStore } from './client';
-import { joinEntries, mergeEntries, type Drawing, type DrawingEntry } from './merge';
-import { DrawingFullError, NO_PIECES, packChanges, roomLeft, type Pieces, type RoomLeft } from './pieces';
+import { joinEntries, mergeEntries, newWriter, type Drawing, type DrawingEntry } from './merge';
+import { trackPending, type FieldStamps } from './pending';
+import { DrawingFullError, NO_PIECES, packChanges, roomLeft, SETTINGS_SLOT, type Pieces, type RoomLeft } from './pieces';
 import { joinSettings, type StampedSettings } from './settings';
 
 export const SAVE_AFTER_MS = 5000;
 export const SAVE_AT_LATEST_MS = 30_000;
+/** Later than anyone saves by themselves, so nobody saves a part while its author is still at it */
+export const HEARD_FOR_MS = 45_000;
 const RETRY_WAITS_MS = [5000, 10_000, 20_000, 40_000, 60_000] as const;
 /** Others who save in the same moment; more in a row means something else is wrong */
 const CONFLICTS_MAX = 5;
@@ -36,6 +46,7 @@ export interface OpenDrawing {
 export interface SaveState {
   /** A request runs; shown only when it takes long ([UI-6]) */
   saving: boolean;
+  /** Something that shows here isn't stored yet, also what others have made */
   unsaved: boolean;
   problem: SaveProblem | null;
   /** The server's text for the problem, or empty */
@@ -58,6 +69,16 @@ export interface DrawingSaver {
   state: () => SaveState;
   /** Takes over changes made here, from `setPart` and its kin */
   change: (entries: Iterable<DrawingEntry>, settings?: StampedSettings) => void;
+  /** Shows changes the editor `from` has made and will save; `stamps` tell of its parts which field was changed when */
+  hear: (entries: Iterable<DrawingEntry>, settings: StampedSettings | null, from: string, stamps?: ReadonlyMap<string, FieldStamps>) => void;
+  /** When the fields of a part as it stands were changed */
+  stampsOf: (entry: DrawingEntry) => FieldStamps;
+  /** Hears of parts that got changes of others and of this editor put together here (pending.ts); gives back how to stop */
+  onCarried: (listener: (ids: readonly string[]) => void) => () => void;
+  /** Saves here at once what was heard and isn't stored: from an editor that left, or all of it */
+  adopt: (from?: string) => void;
+  /** Made here and not stored yet */
+  unsaved: () => { entries: DrawingEntry[]; settings: StampedSettings | null };
   /** Loads what others saved, e.g. after a signal */
   refresh: () => Promise<void>;
   /** Saves at once; true when everything is stored */
@@ -70,6 +91,8 @@ export interface SaverOptions {
   onOthers?: (changed: readonly string[]) => void;
   onState?: (state: SaveState) => void;
   now?: () => number;
+  /** Who changes are by that put states of others together (pending.ts) */
+  writer?: string;
   /** Runs `work` later and gives back how to call it off */
   later?: (work: () => void, ms: number) => () => void;
 }
@@ -88,12 +111,16 @@ function problemOf(err: unknown): SaveProblem {
 }
 
 /** Loads a drawing and keeps it saved. Throws when it can't be loaded or read. */
-export async function openDrawing(store: PieceStore, { onOthers, onState, now = Date.now, later = byTimer }: SaverOptions = {}): Promise<DrawingSaver> {
+export async function openDrawing(store: PieceStore, { onOthers, onState, now = Date.now, later = byTimer, writer = newWriter() }: SaverOptions = {}): Promise<DrawingSaver> {
   let open: OpenDrawing = { drawing: new Map(), settings: null };
   let pieces: Pieces = NO_PIECES;
   const revisions = new Map<number, number>();
   /** Part ids, and `null` for the settings */
   const dirty = new Set<string | null>();
+  /** Heard and not known to be stored; who sent it and when. Never something that is dirty too. */
+  const heard = new Map<string | null, { from: string; at: number }>();
+  const pending = trackPending(writer);
+  const carriers = new Set<(ids: readonly string[]) => void>();
   let dirtySince = 0;
   let problem: SaveProblem | null = null;
   let message = '';
@@ -102,10 +129,11 @@ export async function openDrawing(store: PieceStore, { onOthers, onState, now = 
   let started = false;
   let closed = false;
   let callOff = () => {};
+  let callOffHeard = () => {};
   /** The request that runs, and everything that waits behind it */
   let line: Promise<unknown> = Promise.resolve();
 
-  const state = (): SaveState => ({ saving, unsaved: dirty.size > 0, problem, message, room: roomLeft(pieces) });
+  const state = (): SaveState => ({ saving, unsaved: dirty.size + heard.size > 0, problem, message, room: roomLeft(pieces) });
   const tell = () => {
     if (!closed) onState?.(state());
   };
@@ -115,6 +143,34 @@ export async function openDrawing(store: PieceStore, { onOthers, onState, now = 
     return next;
   };
 
+  const mine = (id: string | null) => {
+    dirty.add(id);
+    heard.delete(id);
+  };
+  const stored = (id: string | null) => {
+    dirty.delete(id);
+    heard.delete(id);
+  };
+  /** Takes over parts from somewhere else, with what was changed here and they don't know */
+  const arrive = (entries: Iterable<DrawingEntry>, stamps?: ReadonlyMap<string, FieldStamps>): { changed: string[]; carried: string[] } => {
+    const next = new Map(open.drawing);
+    const [changed, carried] = [new Set<string>(), new Set<string>()];
+    for (const one of entries) {
+      const current = next.get(one.id);
+      const { entry, carried: anew } = pending.arrived(current, one, stamps?.get(one.id));
+      if (entry === current) continue;
+      next.set(one.id, entry);
+      changed.add(one.id);
+      if (anew) carried.add(one.id);
+    }
+    if (changed.size > 0) open = { ...open, drawing: next };
+    carried.forEach(mine);
+    return { changed: [...changed], carried: [...carried] };
+  };
+  const tellCarried = (ids: readonly string[]) => {
+    if (ids.length > 0) carriers.forEach((listener) => listener(ids));
+  };
+
   /** Takes over loaded pieces: what they hold, where it stands and what still has to be saved */
   const take = (loaded: readonly LoadedPiece[]): void => {
     if (loaded.some(({ slot, revision }) => revision <= (revisions.get(slot) ?? 0))) throw new DrawingDamagedError();
@@ -122,32 +178,33 @@ export async function openDrawing(store: PieceStore, { onOthers, onState, now = 
     const sizes = new Map(pieces.sizes);
     const seen = new Set<string>();
     const slots = new Set(loaded.map(({ slot }) => slot));
-    const changed = new Set<string>();
+    const [changed, carried] = [new Set<string>(), new Set<string>()];
     const settingsBefore = open.settings;
-    for (const { slot, revision, size, entries, settings } of loaded) {
+    for (const { slot, revision, size, entries, stamps, settings } of loaded) {
       revisions.set(slot, revision);
       sizes.set(slot, size);
       if (settings) {
         const joined = joinSettings(open.settings, settings);
-        if (joinSettings(settings, joined) === settings) dirty.delete(null);
+        if (joinSettings(settings, joined) === settings) stored(null);
         open = { ...open, settings: joined };
       }
-      const merged = mergeEntries(open.drawing, entries);
-      open = { ...open, drawing: merged.drawing };
-      for (const id of merged.changed) changed.add(id);
+      const arrived = arrive(entries, stamps);
+      for (const id of arrived.changed) changed.add(id);
+      for (const id of arrived.carried) carried.add(id);
       for (const entry of entries) {
         const before = slotOf.get(entry.id);
         const twice = seen.has(entry.id) || (before !== undefined && before !== slot && !slots.has(before));
         slotOf.set(entry.id, slot);
         seen.add(entry.id);
         // In two pieces, the one that counts from now on gets the newest state
-        if (twice) dirty.add(entry.id);
+        if (twice) mine(entry.id);
         // The piece knows all there is to know here: nothing left to save
-        else if (joinEntries(entry, merged.drawing.get(entry.id) ?? entry) === entry) dirty.delete(entry.id);
+        else if (joinEntries(entry, open.drawing.get(entry.id) ?? entry) === entry) stored(entry.id);
       }
     }
     pieces = { slotOf, sizes };
     if (started && (changed.size > 0 || open.settings !== settingsBefore)) onOthers?.([...changed]);
+    tellCarried([...carried]);
   };
 
   const load = async (): Promise<void> => take(await store.load(revisions));
@@ -173,12 +230,17 @@ export async function openDrawing(store: PieceStore, { onOthers, onState, now = 
   const saveOnce = async (): Promise<void> => {
     const now = open;
     const ids = [...dirty];
-    const { pieces: after, contents } = await packChanges(now.drawing, pieces, ids, now.settings);
+    const { pieces: after, contents } = await packChanges(now.drawing, pieces, ids, now.settings, pending.stampsOf);
     if (contents.size > 0) await store.save([...contents].map(([slot, content]) => ({ slot, revision: (revisions.get(slot) ?? 0) + 1, content })));
     for (const slot of contents.keys()) revisions.set(slot, (revisions.get(slot) ?? 0) + 1);
     pieces = after;
     for (const id of ids) {
-      if (id === null ? open.settings === now.settings : open.drawing.get(id) === now.drawing.get(id)) dirty.delete(id);
+      if (id === null ? open.settings === now.settings : open.drawing.get(id) === now.drawing.get(id)) stored(id);
+    }
+    // A piece is stored with everything in it, also what was only heard
+    for (const id of [...heard.keys()]) {
+      const slot = id === null ? SETTINGS_SLOT : after.slotOf.get(id);
+      if (slot !== undefined && contents.has(slot) && (id === null ? open.settings === now.settings : open.drawing.get(id) === now.drawing.get(id))) heard.delete(id);
     }
   };
 
@@ -222,6 +284,31 @@ export async function openDrawing(store: PieceStore, { onOthers, onState, now = 
     if (!closed) callOff = later(() => void flush(), ms);
   }
 
+  /** A failed save keeps its own time; what was too large may fit after this change */
+  const saveSoon = () => {
+    if (problem !== 'waiting' && problem !== 'stopped') wait(Math.max(0, Math.min(SAVE_AFTER_MS, dirtySince + SAVE_AT_LATEST_MS - now())));
+  };
+  /** Takes heard changes over as if they were made here */
+  const adoptThose = (due: (one: { from: string; at: number }) => boolean) => {
+    const ids = [...heard].flatMap(([id, one]) => (due(one) ? [id] : []));
+    if (closed || ids.length === 0) return;
+    if (dirty.size === 0) dirtySince = now();
+    ids.forEach(mine);
+    // Nobody else may do it
+    if (problem !== 'waiting' && problem !== 'stopped') wait(0);
+    tell();
+  };
+  /** Looks again when the oldest of them is due */
+  function watchHeard(): void {
+    callOffHeard();
+    if (closed || heard.size === 0) return;
+    const oldest = Math.min(...[...heard.values()].map(({ at }) => at));
+    callOffHeard = later(() => {
+      adoptThose(({ at }) => at + HEARD_FOR_MS <= now());
+      watchHeard();
+    }, Math.max(0, oldest + HEARD_FOR_MS - now()));
+  }
+
   await loadAlone();
   started = true;
 
@@ -233,13 +320,43 @@ export async function openDrawing(store: PieceStore, { onOthers, onState, now = 
       const joined = joinSettings(open.settings, settings ?? null);
       if (merged.changed.length === 0 && joined === open.settings) return;
       if (dirty.size === 0) dirtySince = now();
-      for (const id of merged.changed) dirty.add(id);
-      if (joined !== open.settings) dirty.add(null);
+      for (const id of merged.changed) {
+        const after = merged.drawing.get(id);
+        if (after) pending.made(open.drawing.get(id), after);
+        mine(id);
+      }
+      if (joined !== open.settings) mine(null);
       open = { drawing: merged.drawing, settings: joined };
-      // A failed save keeps its own time; what was too large may fit after this change
-      if (problem !== 'waiting' && problem !== 'stopped') wait(Math.max(0, Math.min(SAVE_AFTER_MS, dirtySince + SAVE_AT_LATEST_MS - now())));
+      saveSoon();
       tell();
     },
+    hear: (entries, settings, from, stamps) => {
+      if (closed) return;
+      const before = dirty.size;
+      const arrived = arrive(entries, stamps);
+      const joined = joinSettings(open.settings, settings);
+      const changed: (string | null)[] = joined === open.settings ? arrived.changed : [...arrived.changed, null];
+      if (changed.length === 0) return;
+      // Changed here as well: what is saved then holds both
+      for (const id of changed) if (!dirty.has(id)) heard.set(id, { from, at: now() });
+      open = { ...open, settings: joined };
+      watchHeard();
+      // Put together here, so nobody else may ever store it
+      if (arrived.carried.length > 0) {
+        if (before === 0) dirtySince = now();
+        saveSoon();
+      }
+      tell();
+      onOthers?.(arrived.changed);
+      tellCarried(arrived.carried);
+    },
+    stampsOf: pending.stampsOf,
+    onCarried: (listener) => {
+      carriers.add(listener);
+      return () => void carriers.delete(listener);
+    },
+    adopt: (from) => adoptThose((one) => from === undefined || one.from === from),
+    unsaved: () => ({ entries: [...dirty].flatMap((id) => (id === null ? [] : (open.drawing.get(id) ?? []))), settings: dirty.has(null) ? open.settings : null }),
     refresh: () =>
       inLine(async () => {
         if (closed || problem === 'stopped') return;
@@ -256,6 +373,7 @@ export async function openDrawing(store: PieceStore, { onOthers, onState, now = 
     close: () => {
       closed = true;
       callOff();
+      callOffHeard();
     },
   };
 }

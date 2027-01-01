@@ -11,15 +11,20 @@ import '../../i18n/parts/base';
 import '../../i18n/parts/chase';
 import { rollInitiative } from '../../lib/encounters/events';
 import { chaseEnding, quarryFate, type EndChoice } from '../../lib/encounters/pursuitState';
-import { fightersAfter, returnToFight, unopposed } from '../../lib/encounters/returnToFight';
+import { fightersAfter, returnToFight, roundAfter, roundsLater, unopposed } from '../../lib/encounters/returnToFight';
 import { formatMessage } from '../../lib/ui/format';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Dialog from '../base/Dialog';
+import NumberStepper from '../base/NumberStepper';
 import SegmentedControl from '../base/SegmentedControl';
+import Tag from '../base/Tag';
 import CombatantAvatar from './CombatantAvatar';
 import type { Fight } from './fightActions';
 import '../../styles/fight.css';
+
+/** Rounds from the start of the fight */
+const LATEST = 20;
 
 const CHOICES: readonly EndChoice[] = ['escaped', 'caught', 'open'];
 
@@ -29,6 +34,8 @@ export default function PursuitEnd({ fight, toFight, onClose }: { fight: Fight; 
   const { track, holds } = full;
   const [chosen, setChosen] = useState<ReadonlyMap<string, EndChoice>>(new Map());
   const [reroll, setReroll] = useState(false);
+  /** Rounds until someone gets there, where a DM role set it by hand */
+  const [ownRounds, setRounds] = useState<ReadonlyMap<string, number>>(new Map());
   if (!track) return null;
   const quarry = full.combatants.filter((item) => track.pursuits.some((pursuit) => pursuit.quarry.includes(item.pid)));
   /** With what the way here already says */
@@ -42,10 +49,15 @@ export default function PursuitEnd({ fight, toFight, onClose }: { fight: Fight; 
   const list = (items: readonly { name: string }[]) => new Intl.ListFormat(lang, { type: 'conjunction' }).format(items.map((item) => item.name));
   const fights = quarry.some((item) => outcomeOf(item.pid) === 'open');
   const fighters = fightersAfter(full, choices);
+  const suggested = roundsLater(full, choices);
+  const later = new Map(fighters.map((item) => [item.pid, ownRounds.get(item.pid) ?? suggested.get(item.pid) ?? 0]));
+  const runners = fighters.filter((item) => track.runners.some((runner) => runner.pid === item.pid));
+  const from = roundAfter(full, reroll);
+  const nobodyThere = [...later.values()].every((rounds) => rounds > 0);
   const outside = full.combatants.filter((item) => !fighters.includes(item));
   const undecided = quarry.filter((item) => outcomeOf(item.pid) === null);
   const back = async () => {
-    if (await endPursuit(returnToFight(full, choices, reroll ? (item) => rollInitiative(sheetMod(item) ?? item.initMod) : null))) onClose();
+    if (await endPursuit(returnToFight(full, choices, reroll ? (item) => rollInitiative(sheetMod(item) ?? item.initMod) : null, later))) onClose();
   };
   const finish = async () => {
     if (await endPursuit(chaseEnding(full, choices), 'end')) onClose();
@@ -62,7 +74,7 @@ export default function PursuitEnd({ fight, toFight, onClose }: { fight: Fight; 
         <>
           <Button onClick={onClose}>{t.goOn}</Button>
           {fights ? (
-            <Button variant="primary" disabled={busy !== null} onClick={() => void back()}>
+            <Button variant="primary" disabled={busy !== null || nobodyThere} onClick={() => void back()}>
               {t.fight}
             </Button>
           ) : (
@@ -84,7 +96,7 @@ export default function PursuitEnd({ fight, toFight, onClose }: { fight: Fight; 
                   <span className="realm-picture-rows__detail">{statusOf(item.pid)}</span>
                 </span>
               </span>
-              <SegmentedControl<EndChoice | null> className="ms-auto" label={formatMessage(t.outcome, { name: item.name })} value={outcomeOf(item.pid)} options={CHOICES.map((value) => ({ value, label: t.fates[value] }))} onChange={(fate) => fate && setChosen((all) => new Map(all).set(item.pid, fate))} />
+              <SegmentedControl<EndChoice | null> className="realm-end-fates ms-auto" label={formatMessage(t.outcome, { name: item.name })} value={outcomeOf(item.pid)} options={CHOICES.map((value) => ({ value, label: t.fates[value] }))} onChange={(fate) => fate && setChosen((all) => new Map(all).set(item.pid, fate))} />
             </li>
           ))}
         </ul>
@@ -94,6 +106,36 @@ export default function PursuitEnd({ fight, toFight, onClose }: { fight: Fight; 
             <SegmentedControl label={t.initiative} value={reroll ? 'reroll' : 'keep'} options={[{ value: 'keep', label: t.keep }, { value: 'reroll', label: t.reroll }]} onChange={(value) => setReroll(value === 'reroll')} />
             {reroll && <span className="text-xs text-fg-secondary">{t.rerollHint}</span>}
           </div>
+        )}
+        {fights && runners.length > 1 && (
+          <section className="space-y-2" aria-labelledby="pursuit-end-when">
+            <h3 id="pursuit-end-when" className="realm-fight-heading">
+              {t.when} <Tag variant="gold">{dictionary.ui.houseRule}</Tag>
+            </h3>
+            <p className="text-xs text-fg-secondary">{t.whenHint}</p>
+            <ul className="realm-surface realm-list-rule realm-picture-rows realm-count-rows">
+              {runners.map((item) => (
+                <li key={item.pid}>
+                  <span className="realm-picture-rows__link">
+                    <CombatantAvatar combatant={item} portraits={portraits} size="sm" plain className="realm-fight-portrait" />
+                    <span className="realm-picture-rows__name min-w-0 flex-1">{item.name}</span>
+                  </span>
+                  <NumberStepper
+                    className="ms-auto"
+                    value={later.get(item.pid) ?? 0}
+                    min={0}
+                    max={LATEST}
+                    onChange={(rounds) => setRounds((all) => new Map(all).set(item.pid, rounds))}
+                    label={formatMessage(t.whenOf, { name: item.name })}
+                    decreaseLabel={t.sooner}
+                    increaseLabel={t.later}
+                    format={(rounds) => (rounds === 0 ? t.atOnce : formatMessage(t.inRound, { round: from + rounds }))}
+                  />
+                </li>
+              ))}
+            </ul>
+            {nobodyThere && <Alert tone="warning">{t.nobodyThere}</Alert>}
+          </section>
         )}
         <div className="space-y-1 text-sm text-fg-secondary" role="status">
           {fights ? (

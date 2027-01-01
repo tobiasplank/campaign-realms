@@ -12,6 +12,7 @@ import { mayClose } from './foldEscape';
 import { isFreeWay, mayComplicate, mayStrike } from './foldComplications';
 import { mayGiveUp, mayPlace, mayRun, mayStartPursuit } from './foldTrack';
 import { undoablePcEffect } from './stateTypes';
+import { mayArrive } from './foldArrivals';
 import { lastPause, nextTurn, turnAfter } from './turns';
 
 /** Whether an event takes effect: its author may send it and it fits the state */
@@ -67,6 +68,8 @@ export function applies(fold: Fold, event: PublicEvent, authorId: string | null,
       return mayBreak(fold, event);
     case 'giveup':
       return mayGiveUp(fold, event);
+    case 'arrive':
+      return mayArrive(fold, event);
     // Somebody else ended that turn first: it neither jumps back nor begins the next one twice
     case 'turn':
       return event.ends === undefined || event.ends === state.turnSeq;

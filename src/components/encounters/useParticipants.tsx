@@ -6,6 +6,9 @@
  */
 import { useCallback, useMemo } from 'react';
 import '../../i18n/parts/encounters';
+import { loadStatBlock } from '../../lib/companions/creatures';
+import { monsterChase } from '../../lib/encounters/pursuit';
+import { recordOf } from '../../lib/validate';
 import { campOf, type ParticipantSource, type PreparedParticipant } from '../../lib/encounters/prepared';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
 import { surpriseSeats } from '../../lib/encounters/surprise';
@@ -57,6 +60,20 @@ export function useParticipants({ campaignBase, dictionary, lang, records }: Ope
     ),
     [options, partyMembers, campaignBase, dictionary, lang],
   );
+  /** Walking Speed of a participant, of a party its slowest member's; null for whoever has none here */
+  const speedOf = useCallback(
+    async ({ source, ref }: PreparedParticipant): Promise<number | null> => {
+      if (source === 'srd' || source === 'creature') {
+        const data = source === 'srd' ? (await loadStatBlock(ref))?.data : options.creature.find((option) => option.ref === ref)?.statBlock?.data;
+        return (data && monsterChase(recordOf(data))?.speed) ?? null;
+      }
+      if (source === 'npc') return null;
+      const members = source === 'pc' ? [ref] : parties.memberships.filter((member) => member.partyId === ref && member.status === 'active').map((member) => member.characterId);
+      const speeds = members.flatMap((id) => sheets.get(id)?.sheet.speed ?? []);
+      return speeds.length > 0 ? Math.min(...speeds) : null;
+    },
+    [options, parties.memberships, sheets],
+  );
   /** The characters on our side, parties as their members */
   const characterIdsOf = useCallback(
     (participants: readonly PreparedParticipant[]) => {
@@ -92,5 +109,5 @@ export function useParticipants({ campaignBase, dictionary, lang, records }: Ope
     [records, nameOf, parties.memberships, characterNames, t.unknownParticipant],
   );
 
-  return { options, names, nameOf, partyMembers, faceOf, details, levelsOf, seatsOf };
+  return { options, names, nameOf, partyMembers, faceOf, details, speedOf, levelsOf, seatsOf };
 }

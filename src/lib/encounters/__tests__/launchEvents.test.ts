@@ -16,6 +16,7 @@ const built: Launch = {
   ],
   stats: [{ pid: 'w1', ac: 13, hpMax: 11, initMod: 2 }],
   initiatives: [{ pid: 'w1', value: 14, dice: [12], mod: 2 }],
+  late: [],
   members: [{ key: 'wolf', pids: ['w1'] }],
   groups: [{ key: 'wolf', pids: ['w1'] }],
 };
@@ -56,7 +57,7 @@ describe('the events of someone who joins later', () => {
 
   it('number monsters of the same kind on', () => {
     const { combatants } = deriveState([{ seq: 1, authorId: 'dm', scope: 'all', createdAt: '2026-12-29T10:00:00Z', event: { t: 'join', combatants: built.combatants } }], { dmIds: new Set(['dm']), owners: new Map() });
-    expect(joiningEvents(wolf, 'enemies', { combatants, factions: [] })).toEqual([{ scope: 'all', event: { t: 'join', combatants: [{ ...wolf.combatants[0], name: 'Wolf 2' }] } }]);
-    expect(joiningEvents(wolf, 'enemies', { combatants: [], factions: [] })[0].event).toMatchObject({ combatants: [{ name: 'Wolf' }] });
+    expect(joiningEvents(wolf, 'enemies', { combatants, factions: [], reserve: [] })).toEqual([{ scope: 'all', event: { t: 'join', combatants: [{ ...wolf.combatants[0], name: 'Wolf 2' }] } }]);
+    expect(joiningEvents(wolf, 'enemies', { combatants: [], factions: [], reserve: [] })[0].event).toMatchObject({ combatants: [{ name: 'Wolf' }] });
   });
 });

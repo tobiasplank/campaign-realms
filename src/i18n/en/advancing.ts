@@ -130,6 +130,8 @@ export const texts = {
       another: "Replace another one",
       addTitle: "In comes",
       shared: "Only one replacement per level together with: {slots}.",
+      used: "There is only one replacement per level here, and it is already taken: {add} instead of {remove} ({slot}). Choose \"Keep everything\" there if you would rather replace something here.",
+      usedOpen: "There is only one replacement per level here, and it is already taken: {remove} shall go ({slot}). Choose \"Keep everything\" there if you would rather replace something here.",
     },
     summaryStep: {
       title: "{name}, level {level}",

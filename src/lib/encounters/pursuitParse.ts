@@ -20,6 +20,7 @@ import {
   SURROUNDINGS,
   type BreakEvent,
   type ChaseOffEvent,
+  type LateRunner,
   type InitiativeDie,
   type GrabEvent,
   type PlaceEntry,
@@ -157,12 +158,19 @@ function parseInitiativeDie(value: unknown): { pid: string; die: number; mod: nu
   return isPid(pid) && isInt(die, 1, 20) && isInt(mod, -10, 40) ? { pid, die, mod } : null;
 }
 
+function parseLateRunner(value: unknown): { pid: string; round: number } | null {
+  if (!Array.isArray(value) || value.length !== 2) return null;
+  const [pid, round]: unknown[] = value;
+  return isPid(pid) && isRound(round) ? { pid, round } : null;
+}
+
 export function parseChaseOff(value: Unknown): ChaseOffEvent | null {
   const { fight } = value;
-  if (!only(value, ['t', 'fates', 'fight', 'rolls']) || (fight !== undefined && fight !== true) || (value.rolls !== undefined && !fight)) return null;
+  if (!only(value, ['t', 'fates', 'fight', 'rolls', 'arrives']) || (fight !== undefined && fight !== true) || ((value.rolls !== undefined || value.arrives !== undefined) && !fight)) return null;
   const rolls = value.rolls === undefined ? [] : eachOnce(value.rolls, parseInitiativeDie);
-  if (!rolls) return null;
-  const goesOn: Pick<ChaseOffEvent, 'fight' | 'rolls'> = { ...(fight ? { fight } : {}), ...(rolls.length > 0 ? { rolls: rolls.map(({ pid, die, mod }): InitiativeDie => [pid, die, mod]) } : {}) };
+  const late = value.arrives === undefined ? [] : eachOnce(value.arrives, parseLateRunner);
+  if (!rolls || !late) return null;
+  const goesOn: Pick<ChaseOffEvent, 'fight' | 'rolls' | 'arrives'> = { ...(fight ? { fight } : {}), ...(rolls.length > 0 ? { rolls: rolls.map(({ pid, die, mod }): InitiativeDie => [pid, die, mod]) } : {}), ...(late.length > 0 ? { arrives: late.map(({ pid, round }): LateRunner => [pid, round]) } : {}) };
   if (value.fates === undefined) return { t: 'chaseoff', ...goesOn };
   const fates = eachOnce(value.fates, (item) => {
     if (!isObject(item) || !only(item, ['pid', 'fate']) || !isPid(item.pid)) return null;

@@ -6,6 +6,7 @@
 import { fetchWire } from '../../api/client';
 import { arr, int, looseObject, narrowed, nullable, obj, str } from '../../api/wire';
 import type { DrawingEntry } from './merge';
+import type { FieldStamps } from './pending';
 import { unpackPiece } from './pieces';
 import { openPiece, sealPiece } from './seal';
 import type { StampedSettings } from './settings';
@@ -34,6 +35,7 @@ export interface LoadedPiece {
   /** Packed bytes, for `roomLeft` */
   size: number;
   entries: DrawingEntry[];
+  stamps: ReadonlyMap<string, FieldStamps>;
   settings: StampedSettings | null;
 }
 
@@ -53,7 +55,13 @@ export interface PieceStore {
 
 const toError = (status: number, message: string | undefined) => new DrawingRequestError(status, message ?? '');
 const urlOf = (campaignId: string) => `/api/campaigns/${campaignId}/map-drawings`;
-const send = (campaignId: string, method: 'PUT' | 'POST', body: object) => fetchWire(urlOf(campaignId), { method, body: JSON.stringify(body) }, looseObject({}), toError, { requireSuccess: true });
+/** Browsers take at most 64 KiB of such requests at once */
+const KEPT_MAX = 48 * 1024;
+const send = (campaignId: string, method: 'PUT' | 'POST', content: object) => {
+  const body = JSON.stringify(content);
+  // A small save still arrives when the page is closed over it
+  return fetchWire(urlOf(campaignId), { method, body, keepalive: body.length <= KEPT_MAX }, looseObject({}), toError, { requireSuccess: true });
+};
 
 const parseList = looseObject({ drawings: arr(obj({ id: str, mapId: nullable(str) })) });
 const parsePieces = looseObject({ pieces: arr(narrowed(parseSealedPiece)) });
@@ -77,7 +85,7 @@ async function fetchPieces(campaignId: string, drawingId: string, key: string, w
       const content = await openPiece(key, { campaignId, drawingId, slot: piece.slot, revision: piece.revision }, piece);
       const payload = content && (await unpackPiece(content));
       if (!payload) throw new DrawingDamagedError();
-      return { slot: piece.slot, revision: piece.revision, size: content.length, entries: payload.entries, settings: payload.settings ?? null };
+      return { slot: piece.slot, revision: piece.revision, size: content.length, ...payload };
     }),
   );
 }

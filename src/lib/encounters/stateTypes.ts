@@ -13,7 +13,7 @@ import type { ToggleCondition } from '../play/conditions';
 import type { ActionPaid } from '../play/paid';
 import type { ActAction } from '../play/standardActions';
 import type { Ability, CreatureType } from '../srd/schema';
-import type { ActionCost, AttackMode, AttackOption, AttackOutcome, CombatantImage, CombatantKind, EncounterResult, HealthState, HitPoints, PcHitPoints, ResourceEntry, Revealed, RewardPlan, RolledDice, GrabAbility, GrabWay, PlaceEntry, PlannedPursuit, RunnerFate, SightEntry, SprintCost, Surroundings } from './events';
+import type { ActionCost, AttackMode, AttackOption, AttackOutcome, CombatantImage, CombatantKind, EncounterResult, HealthState, HitPoints, PcHitPoints, ReservedCombatant, ResourceEntry, Revealed, RewardPlan, RolledDice, GrabAbility, GrabWay, PlaceEntry, PlannedPursuit, RunnerFate, SightEntry, SprintCost, Surroundings } from './events';
 
 /** A faction of the fight; `hidden` ones only DM roles know */
 export interface FightFaction extends Faction {
@@ -29,6 +29,12 @@ export interface PcReport {
   pc: PcHitPoints;
   /** The changes booked into them, as they stood then; null when one was corrected before the report came */
   effects: readonly PcEffect[] | null;
+}
+
+/** A secret reinforcement: its values for DM roles, and how it joins for everyone (arrivals.ts) */
+export interface Reserve {
+  join: ReservedCombatant;
+  item: Combatant & { arrives: number | null };
 }
 
 export interface Combatant {
@@ -93,6 +99,10 @@ export interface Combatant {
   gaveUp: boolean;
   /** Escaped from a pursuit: no longer in the fight, without being defeated */
   away: boolean;
+  /** On the way: the round it comes into the fight with; null for everyone else */
+  arrives: number | null;
+  /** It has been in the fight; false for one that was only announced so far */
+  there: boolean;
   /** The round it had its turn in although its place in the order is still to come: it ran with others, or came back with a new roll; 0 without one */
   acted: number;
   /** What a player's character wants before the first turn (lobby); null without a wish */
@@ -571,6 +581,15 @@ export interface EncounterState {
   /** The distance track, while pursuits run on it (plan 20261221/05, phase 2) */
   track: TrackState | null;
   chaseMarks: ChaseMark[];
+  /**
+   * DM roles only: reinforcements players don't know of. Never among the
+   * combatants, so nothing that reads or changes those can tell of them
+   */
+  reserve: Reserve[];
+  /** DM roles only: another round was set for these while another DM role announced them; everyone has yet to be told (arrivals.ts) */
+  moved: { pid: string; round: number | null }[];
+  /** Who came into the fight in a later round (arrivals.ts), for the log */
+  arrivals: { seq: number; pid: string; round: number }[];
   grabs: GrabRecord[];
   /** Who holds whom now */
   holds: Hold[];
@@ -610,4 +629,4 @@ export interface Authority extends Roles {
   pauses?: readonly EncounterPause[];
 }
 
-export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, lobbyMode: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, planned: null, ground: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], selfEffects: [], turns: [], rolls: [], actionMarks: [], pcEffects: [], left: [], conditionMarks: [], npcEffects: [], pursuit: null, track: null, chaseMarks: [], grabs: [], holds: [], breaks: [], pauses: [], factions: [], relations: [], factionMarks: [] });
+export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, lobbyMode: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, planned: null, ground: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], selfEffects: [], turns: [], rolls: [], actionMarks: [], pcEffects: [], left: [], conditionMarks: [], npcEffects: [], pursuit: null, track: null, chaseMarks: [], reserve: [], moved: [], arrivals: [], grabs: [], holds: [], breaks: [], pauses: [], factions: [], relations: [], factionMarks: [] });

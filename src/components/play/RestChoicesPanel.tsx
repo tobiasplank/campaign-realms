@@ -20,7 +20,7 @@ import '../../i18n/parts/base';
 import '../../i18n/parts/restChoices';
 import { resolveBuild } from '../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../lib/rules/srd521/content';
-import { draftPicks, filledPicks, picksToKeep, restChanges, restOverride, restSwapSlots, withRestChoices, type PickDraft, type RestSwap } from '../../lib/rules/srd521/restChoices';
+import { changedAtRest, draftPicks, filledPicks, picksAtRest, picksToKeep, restChanges, restOverride, restSwapSlots, withRestChoices, type PickDraft, type RestSwap } from '../../lib/rules/srd521/restChoices';
 import type { CharacterBuild } from '../../lib/rules/srd521/types';
 import type { RestKind } from '../../lib/srd/schema';
 import { resetRestChoices, setRestChoice, type CharacterPlayState, type RestWindow } from '../../lib/play/state';
@@ -55,7 +55,7 @@ export default function RestChoicesPanel({ rest, since, build, state, onChange, 
   const resolved = useMemo(() => resolveBuild(withRestChoices(build, state.restChoices, content), content), [build, state.restChoices, content]);
   const swaps = useMemo(() => restSwapSlots(resolved, content, rest), [resolved, content, rest]);
   // Picks at the rest, or when the panel opened: the changes of this rest count against them
-  const [start] = useState(() => new Map((since ? restSwapSlots(resolveBuild(withRestChoices(build, since.before, content), content), content, rest) : swaps).map((swap) => [swap.slot.id, swap.picks])));
+  const [start] = useState(() => picksAtRest(since ? restSwapSlots(resolveBuild(withRestChoices(build, since.before, content), content), content, rest) : swaps));
   const basePicks = useMemo(() => new Map(restSwapSlots(base, content, rest).map((swap) => [swap.slot.id, swap.picks])), [base, content, rest]);
 
   // A slot with a pick removed and no replacement yet stays a draft here; stored with it is an earlier pick
@@ -66,7 +66,7 @@ export default function RestChoicesPanel({ rest, since, build, state, onChange, 
   const setPicks = (swap: RestSwap, picks: string[]) => {
     const id = swap.slot.id;
     const before = start.get(id) ?? [];
-    if (swap.limit !== null && restChanges(before, picks) > swap.limit) return;
+    if (swap.limit !== null && restChanges(before, picks, swap.slot.count) > swap.limit) return;
     const own = basePicks.get(id) ?? [];
     const count = Math.min(swap.slot.count, Math.max(own.length, swap.picks.length));
     const complete = picks.length >= count;
@@ -80,11 +80,12 @@ export default function RestChoicesPanel({ rest, since, build, state, onChange, 
     onChange(setRestChoice(state, id, restOverride(own, stored)));
   };
 
-  const changed = state.restChoices !== undefined;
+  // Only what this rest changed can be taken back here: choices of earlier rests, and those of the other kind of rest, stay
+  const changed = swaps.some((swap) => draftOf(swap) !== null) || changedAtRest(start, swaps);
   const [open, setOpen] = useState<string | null>(swaps.length === 1 ? swaps[0].slot.id : null);
   const reset = () => {
     setDrafts(new Map());
-    onChange(resetRestChoices(state));
+    onChange(resetRestChoices(state, swaps.map(({ slot }) => [slot.id, restOverride(basePicks.get(slot.id) ?? [], start.get(slot.id) ?? [])] as const)));
     showToast(t.resetDone);
   };
   const close = () => {
@@ -102,7 +103,7 @@ export default function RestChoicesPanel({ rest, since, build, state, onChange, 
         const title = labels.slotTitle(slot);
         const names = picks.map((value) => labels.pick(slot, value, resolved));
         const before = start.get(slot.id) ?? [];
-        const used = restChanges(before, picks);
+        const used = restChanges(before, picks, slot.count);
         const atLimit = limit !== null && used >= limit;
         // At the limit only the picks from before the rest can come back
         const locked = new Map((slot.options ?? []).filter((value) => atLimit && !picks.includes(value) && !before.includes(value)).map((value) => [value, t.limitReached] as const));

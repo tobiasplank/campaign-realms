@@ -281,6 +281,29 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr);
 }
 
+/* Three columns that just fit: the names of the order get what the rest of their rows can spare */
+@media (max-width: 84rem) {
+  .realm-stage__columns[data-order] {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.2fr) minmax(0, 1fr);
+    column-gap: 1.5rem;
+  }
+
+  .realm-stage__columns[data-order] > :first-child {
+    & .realm-picture-rows > *,
+    & .realm-picture-rows__link {
+      gap: 0.5rem;
+    }
+
+    & .realm-picture-rows__name {
+      font-size: 1.1875rem;
+    }
+
+    & .realm-fight-hp {
+      width: 5.25rem;
+    }
+  }
+}
+
 .realm-action-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -375,7 +398,21 @@
 
   .realm-fight-head__words > .realm-fight-head__title {
     grid-column: 1 / -1;
-    padding-inline-end: 3.5rem;
+    /* Both symbols of the header */
+    padding-inline-end: 5.25rem;
+    hyphens: auto;
+  }
+
+  /* What became of someone: the three ways share one line below the name */
+  .realm-end-fates {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    width: 100%;
+    padding-inline: 0;
+
+    > .realm-segmented__option {
+      padding-inline: 0.25rem;
+    }
   }
 
   /* Only the menu shares the line with the words; the way to a map and to everyone have the next one, or they would leave them no width */
@@ -446,8 +483,27 @@
   grid-area: 1 / 2;
 }
 
+/* A DM role's ways are written out here: they go below the title when it would have less than a few words' room beside them */
 .realm-fight-head[data-wide]:not(:has(> .realm-fight-strip)) {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
   min-height: 9rem;
+
+  > .realm-fight-head__words {
+    flex: 99 1 16rem;
+  }
+
+  /* Their words begin where the title does; in a line of their own the quiet of the painting reaches its end */
+  > .realm-fight-head__ways {
+    flex-grow: 1;
+    justify-content: flex-start;
+    margin-inline-start: -0.75rem;
+  }
+
+  > :is(.realm-fight-head__quit, .realm-fight-head__everyone) {
+    flex-basis: 100%;
+  }
 }
 
 .realm-fight-head__words {
@@ -470,6 +526,13 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.25rem 1.25rem;
+}
+
+/* Closer on tablets, so that the usual five have one line */
+@media (max-width: 68.74rem) {
+  .realm-fight-head[data-wide] > .realm-fight-head__ways {
+    column-gap: 0;
+  }
 }
 
 .realm-fight-head__map:empty {
@@ -1004,7 +1067,7 @@
   color: var(--realm-ink-soft);
 }
 
-:is(.realm-fights, .realm-fight-row) .realm-picture-rows__name {
+:is(.realm-fights, .realm-fight-row, .realm-stage) .realm-picture-rows__name {
   hyphens: auto;
   /* "Handschuh-macher", never "Handschuhma-cher" */
   hyphenate-limit-chars: 10 4 5;
@@ -1175,15 +1238,13 @@
 }
 
 /* A quiet ground across the page, so that rows run out below the buttons instead of showing between them */
-@media (max-width: 39.99rem) {
-  .realm-turn-bar::before {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    inset: -1.5rem -0.75rem calc(-0.75rem - var(--realm-live-inset, 0px)) calc(-0.75rem - var(--realm-turn-lead, 0%));
-    background: linear-gradient(transparent, var(--realm-ground) 1.25rem);
-    pointer-events: none;
-  }
+.realm-turn-bar::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -1.5rem -0.75rem calc(-0.75rem - var(--realm-live-inset, 0px)) calc(-0.75rem - var(--realm-turn-lead, 0%));
+  background: linear-gradient(transparent, var(--realm-ground) 1.25rem);
+  pointer-events: none;
 }
 
 /* What takes the action and what ends the turn stay in view below a long list of targets */

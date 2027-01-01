@@ -24,7 +24,7 @@ import { useUnsaved } from '../base/useUnsaved';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
 import IdentityGate from '../identity/IdentityGate';
 import { useWorldGraph } from '../world/useWorldGraph';
-import type { PlanEditor } from './LivePlanText';
+import type { LiveEditor } from '../../lib/realtime/live';
 import PlanEntryView from './PlanEntryView';
 import PlanFolders, { PlanFound } from './PlanFolders';
 import PlanFolderView from './PlanFolderView';
@@ -63,7 +63,7 @@ interface PlanningAppProps {
   codexHref: string | null;
   journalHref: string | null;
   /** DM roles of the campaign, for the avatars of live co-editing */
-  editors: PlanEditor[];
+  editors: LiveEditor[];
 }
 
 type Dictionary = TranslationDictionary;

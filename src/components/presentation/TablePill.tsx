@@ -88,6 +88,7 @@ export default function TablePill({ lang, userId, campaignId, tableHref }: Props
         <span className="min-w-0 truncate">
           <span className="realm-live__long">{t.text}</span>
           <span className="realm-live__short">{t.look}</span>
+          <span className="realm-live__name">{t.label}</span>
         </span>
         <span className="realm-live__go">{t.open}</span>
       </a>

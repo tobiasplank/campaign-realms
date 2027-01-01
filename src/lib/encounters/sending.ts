@@ -6,8 +6,10 @@
 import type { CampaignKeys } from '../campaign/keys';
 import { int, looseObject, str } from '../api/wire';
 import { encryptCampaignMessage } from '../crypto/campaignCrypto';
+import { tellsOfReserve } from './arrivals';
 import { done, EncounterError, request, type OutgoingEvent } from './client';
 import { COMBATANTS_MAX, EVENT_VERSION, eventProblem, type DmEvent, type EncounterEvent, type EncounterResult, type PublicEvent } from './events';
+import type { EncounterState } from './stateTypes';
 
 /** An outgoing event that readers would reject, found before anything was sent (audit WP-16) */
 export class EventCheckError extends Error {
@@ -20,16 +22,17 @@ export class EventCheckError extends Error {
 /**
  * Checks every event before one is sent: it must parse as its readers parse
  * it and fit the size cap, and the encounter may hold at most
- * `COMBATANTS_MAX` combatants (`present`: those already in it).
+ * `COMBATANTS_MAX` combatants (`present`: those already in it, a secret
+ * reserve too; one of them that joins for everyone counts once).
  */
-export function checkEvents(events: readonly OutgoingEvent[], present = 0): void {
-  let joining = 0;
+export function checkEvents(events: readonly OutgoingEvent[], present: ReadonlySet<string> = new Set()): void {
+  const all = new Set(present);
   for (const { scope, event } of events) {
     const problem = eventProblem(event, scope);
     if (problem) throw new EventCheckError(problem);
-    if (event.t === 'join') joining += event.combatants.length;
+    if (event.t === 'join' || event.t === 'reserve') for (const { pid } of event.combatants) all.add(pid);
   }
-  if (present + joining > COMBATANTS_MAX) throw new EventCheckError('too-many');
+  if (all.size > COMBATANTS_MAX) throw new EventCheckError('too-many');
 }
 
 /** Player characters that join with these events */
@@ -38,8 +41,10 @@ export const joiningCharacters = (events: readonly Pick<EncounterEvent, 'event'>
 ];
 
 /** Appends events in the given order, after checking all of them; resolves to the number of the last one */
-export async function appendEvents(campaignId: string, encounterId: string, keys: CampaignKeys, events: readonly OutgoingEvent[], present = 0): Promise<number> {
-  checkEvents(events, present);
+export async function appendEvents(campaignId: string, encounterId: string, keys: CampaignKeys, events: readonly OutgoingEvent[], state?: Pick<EncounterState, 'combatants' | 'reserve'>): Promise<number> {
+  checkEvents(events, new Set([...(state?.combatants ?? []), ...(state?.reserve ?? []).map(({ item }) => item)].map((item) => item.pid)));
+  // The last guard behind the views, which never offer them
+  if (state && tellsOfReserve(events, state)) throw new EventCheckError('invalid');
   // The server can't read who joins, and everyone who does must take over the result later (phase 3)
   const characterIds = joiningCharacters(events);
   if (characterIds.length > 0) await request(campaignId, { method: 'POST', body: JSON.stringify({ action: 'register', encounterId, characterIds }) }, done);
@@ -107,5 +112,5 @@ export async function resumeEncounter(campaignId: string, encounterId: string): 
 }
 
 /** What moves the fight on for everyone and is worked out from its course so far */
-const COURSE_EVENTS: ReadonlySet<string> = new Set<PublicEvent['t'] | DmEvent['t']>(['turn', 'inits', 'order', 'lobbymode', 'pursuit', 'roundend', 'tabledie']);
+const COURSE_EVENTS: ReadonlySet<string> = new Set<PublicEvent['t'] | DmEvent['t']>(['turn', 'join', 'arrive', 'inits', 'order', 'lobbymode', 'pursuit', 'roundend', 'tabledie']);
 export const movesCourse = (events: readonly OutgoingEvent[]): boolean => events.some(({ event }) => COURSE_EVENTS.has(event.t));

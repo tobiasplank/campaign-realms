@@ -9,11 +9,12 @@
 import { clip, recordOf } from '../validate';
 import { loadStatBlock } from '../companions/creatures';
 import { newPid, REWARD_GROUPS_MAX, REWARD_LINES_MAX, rollInitiative, type CombatantImage, type InitEntry, type JoinedCombatant, type RewardPlan, type StatsEntry } from './events';
-import { DEFAULT_LOOT_MODE, type LootMode, type EncounterPayload, type EncounterSide, type PreparedParticipant } from './prepared';
+import { DEFAULT_LOOT_MODE, type LootMode, type EncounterPayload, type PreparedParticipant } from './prepared';
 import { attackOptionsOf, resourcesOf, sourceKey, type CombatStats } from './sources';
 import { savesOf } from './actions';
 import { monsterChase } from './pursuit';
-import { characterSeat, numberedName, participantSeat } from './surprise';
+import { isLate, isSecretlyLate } from './latecomers';
+import { characterSeat, numberedNames, participantSeat } from './surprise';
 
 export interface LaunchContext {
   /** Names by `source:ref` */
@@ -43,6 +44,8 @@ export interface Launch {
   combatants: JoinedCombatant[];
   stats: StatsEntry[];
   initiatives: InitEntry[];
+  /** Whoever comes in a later round, and whether players know nothing of it (arrivals.ts) */
+  late: { pid: string; arrives: number; secret: boolean }[];
   /** Combatants of every participant, by participant key (for the factions) */
   members: { key: string; pids: string[] }[];
   /** Combatants of each monster or NPC participant, by participant key (for the reward plan) */
@@ -70,10 +73,11 @@ async function loadSrdStats(slug: string, locale: string): Promise<CombatStats |
 
 export async function buildLaunch(participants: readonly PreparedParticipant[], ctx: LaunchContext, existingCharacters: ReadonlySet<string> = new Set()): Promise<Launch> {
   const srdStats = ctx.srdStats ?? loadSrdStats;
-  const launch: Launch = { combatants: [], stats: [], initiatives: [], members: [], groups: [] };
+  const launch: Launch = { combatants: [], stats: [], initiatives: [], late: [], members: [], groups: [] };
   const seen = new Set(existingCharacters);
 
-  const addCharacter = (characterId: string, side: EncounterSide, members: string[]) => {
+  const addCharacter = (characterId: string, { side, arrives }: PreparedParticipant, members: string[]) => {
+    const late = arrives !== undefined;
     if (seen.has(characterId) || !ctx.characters.has(characterId)) return;
     seen.add(characterId);
     const pid = newPid();
@@ -86,22 +90,28 @@ export async function buildLaunch(participants: readonly PreparedParticipant[], 
       side,
       kind: 'pc',
       characterId,
-      ...(ctx.surprised.has(characterSeat(characterId)) ? { surprised: true } : {}),
+      ...(!late && ctx.surprised.has(characterSeat(characterId)) ? { surprised: true } : {}),
     });
+  };
+  const baseOf = (participant: PreparedParticipant) => clip(participant.label ?? ctx.names.get(sourceKey(participant.source, participant.ref)) ?? ctx.unknownName, 70) || ctx.unknownName;
+  const numbered = numberedNames(participants, baseOf);
+  const comesLater = ({ source, arrives, announced }: PreparedParticipant, pids: readonly string[]) => {
+    if (arrives !== undefined) launch.late.push(...pids.map((pid) => ({ pid, arrives, secret: isSecretlyLate({ source, arrives, announced }) })));
   };
 
   for (const participant of participants) {
     const pids: string[] = [];
     launch.members.push({ key: participant.key, pids });
     if (participant.source === 'pc') {
-      addCharacter(participant.ref, participant.side, pids);
+      addCharacter(participant.ref, participant, pids);
+      comesLater(participant, pids);
       continue;
     }
     if (participant.source === 'party') {
-      for (const characterId of ctx.partyMembers.get(participant.ref) ?? []) addCharacter(characterId, participant.side, pids);
+      for (const characterId of ctx.partyMembers.get(participant.ref) ?? []) addCharacter(characterId, participant, pids);
+      comesLater(participant, pids);
       continue;
     }
-    const base = clip(participant.label ?? ctx.names.get(sourceKey(participant.source, participant.ref)) ?? ctx.unknownName, 70) || ctx.unknownName;
     const stats =
       participant.source === 'srd'
         ? await srdStats(participant.ref, ctx.locale ?? 'en')
@@ -112,11 +122,11 @@ export async function buildLaunch(participants: readonly PreparedParticipant[], 
     launch.groups.push({ key: participant.key, pids });
     for (let index = 1; index <= participant.count; index++) {
       const pid = newPid();
-      const surprised = ctx.surprised.has(participantSeat(participant.key, index));
+      const surprised = !isLate(participant) && ctx.surprised.has(participantSeat(participant.key, index));
       pids.push(pid);
       launch.combatants.push({
         pid,
-        name: numberedName(base, participant.count, index),
+        name: numbered(participant, index),
         side: participant.side,
         kind: participant.source === 'npc' ? 'npc' : 'monster',
         ...(surprised ? { surprised: true } : {}),
@@ -141,6 +151,7 @@ export async function buildLaunch(participants: readonly PreparedParticipant[], 
       });
       launch.initiatives.push({ pid, ...rollInitiative(initMod, surprised) });
     }
+    comesLater(participant, pids);
   }
   return launch;
 }

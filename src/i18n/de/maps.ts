@@ -21,6 +21,10 @@ export const texts: typeof english = {
       openMap: "Karte „{title}“ öffnen",
       lockedOne: "Eine Karte lässt sich nicht öffnen. Sie ist vielleicht beschädigt, oder deine Schlüssel passen nicht mehr.",
       lockedMany: "{count} Karten lassen sich nicht öffnen. Sie sind vielleicht beschädigt, oder deine Schlüssel passen nicht mehr.",
+      keylessOne: "Eine Karte öffnet sich noch nicht, weil dir ein Schlüssel fehlt. Was hilft, steht oben auf der Seite.",
+      keylessMany: "{count} Karten öffnen sich noch nicht, weil dir ein Schlüssel fehlt. Was hilft, steht oben auf der Seite.",
+      drawingWaits: "Diese Zeichnung öffnet sich noch nicht, weil dir der Schlüssel der DMs fehlt. Du bekommst ihn von selbst, sobald ein anderer DM die Kampagne öffnet. Du musst nichts neu laden. Dauert es zu lange, bitte einen anderen DM, die Kampagne zu öffnen.",
+      drawingKeyless: "Diese Zeichnung öffnet sich nicht, weil dir der Schlüssel der DMs fehlt. Was hilft, steht oben auf der Seite.",
       drawingLocked: "Diese Zeichnung lässt sich nicht öffnen. Sie ist vielleicht beschädigt, oder deine Schlüssel passen nicht mehr.",
       empty: {
         title: "Noch keine Karte",

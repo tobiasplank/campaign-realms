@@ -10,6 +10,7 @@ import type { ComplicationEvents } from './complicationEvents';
 import type { EncounterSide, LootLine, LootMode, Slide } from './prepared';
 import type { Faction, FactionRelation, RelationEntry } from './factions';
 import type { Difficulty } from './difficulty';
+import type { InitiativeRoll } from './eventRules';
 import type { ToggleCondition } from '../play/conditions';
 import type { Ability, CreatureType, WeaponMastery } from '../srd/schema';
 import type { ImageCrop } from '../images/crop';
@@ -57,6 +58,23 @@ export interface JoinedCombatant {
    * `image` (`monster-<type>`, the only picture a hidden combatant carries)
    */
   creatureType?: CreatureType;
+  /** On the way: it is out of the fight until this round begins (arrivals.ts) */
+  arrives?: number;
+  /** With `arrives`: its initiative, so one that comes later never stands there without a place in the order */
+  init?: InitiativeRoll;
+}
+
+/** Reinforcements only DM roles know of; player characters are never among them */
+export type ReservedCombatant = Omit<JoinedCombatant, 'characterId' | 'arrives'> & { arrives: number };
+
+/** Rounds an event may name */
+export const ROUND_MAX = 10_000;
+
+/** DM roles say when combatants arrive: with their round, at once when it has begun; null: they stay out until a DM role brings them. In `gm` scope for a secret reserve */
+export interface ArriveEvent {
+  t: 'arrive';
+  pids: string[];
+  round: number | null;
 }
 
 /**
@@ -196,6 +214,7 @@ export type PublicEvent =
   | { t: 'letgo'; by: string; target: string }
   /** Away from the fight without being defeated (escaped from a pursuit), or back again */
   | { t: 'away'; pid: string; on: boolean; init?: Omit<InitEntry, 'pid'> }
+  | ArriveEvent
   | FactionEvent
   /** `result`: how the fight ended, when the DM chose it (phase E4) */
   /** `xp`: Experience Points of the defeated opponents, computed by the ending DM's browser for the end screen (plan G7) */
@@ -504,6 +523,9 @@ export const HP_MAX = 10_000;
 
 export type DmEvent =
   | { t: 'stats'; entries: StatsEntry[] }
+  /** Reinforcements players don't know of, each with its round; they join for everyone when it is near (arrivals.ts) */
+  | { t: 'reserve'; combatants: ReservedCombatant[] }
+  | ArriveEvent
   | { t: 'notes'; text: string }
   /** A prepared pursuit: what the set-up in the lobby opens with (plan 20261221/05, phase 4) */
   | ({ t: 'planned' } & PlannedPursuit)

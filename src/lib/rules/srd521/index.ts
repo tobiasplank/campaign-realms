@@ -26,6 +26,7 @@ export {
   XP_THRESHOLDS,
   addClassLevel,
   applyLevelUp,
+  appliedSwaps,
   levelUpHitPointsDone,
   earnedLevel,
   levelForXp,

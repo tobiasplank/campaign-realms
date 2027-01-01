@@ -748,8 +748,9 @@ export function setAttuned(state: CharacterPlayState, ref: string, attuned: bool
   return compact({ ...state, attuned: next.length > 0 ? next : undefined });
 }
 
-/** The state without any Long Rest overrides */
-export const resetRestChoices = (state: CharacterPlayState): CharacterPlayState => compact({ ...state, restChoices: undefined });
+/** The state with the choices of one rest taken back: `before` holds each slot this rest may change with its override from before (null for none), all others stay */
+export const resetRestChoices = (state: CharacterPlayState, before: Iterable<readonly [string, readonly string[] | null]>): CharacterPlayState =>
+  [...before].reduce((next, [slotId, picks]) => setRestChoice(next, slotId, picks), state);
 
 export function setCondition(state: CharacterPlayState, condition: ToggleCondition, on: boolean): CharacterPlayState {
   const current = new Set(state.conditions ?? []);

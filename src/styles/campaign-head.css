@@ -28,6 +28,8 @@ html:has(> .realm-workspace) {
   --realm-bar-room-top: 0px;
   /* What else lies over the page's end */
   --realm-end-room: 0px;
+  /* Room for messages that stay (toastHost.ts), here only where the page scrolls anyway */
+  --realm-toast-end: var(--realm-toast-room-long, 0px);
   --realm-clear-over: calc(var(--realm-head-over) + var(--realm-bar-room-top) + 1rem);
   --realm-clear-under: calc(max(var(--realm-foot-fade), var(--realm-live-inset, 0px)) + var(--realm-bar-room) + 0.75rem);
 }
@@ -85,7 +87,6 @@ html:has(> .realm-workspace) {
 @media (max-width: 68.74rem) {
   .realm-workspace {
     --realm-foot-fade: 2rem;
-    /* Room for messages that stay (toastHost.ts) */
     --realm-toast-end: var(--realm-toast-room, 0px);
   }
 
@@ -567,7 +568,8 @@ html:has(> .realm-workspace) {
   white-space: nowrap;
 }
 
-.realm-live__short {
+.realm-live__short,
+.realm-live__name {
   display: none;
 }
 
@@ -796,6 +798,17 @@ html:has(> .realm-workspace) {
 
   .realm-live__short {
     display: inline;
+  }
+
+  /* Alone, the strip names what runs: its short text is the word of its button already */
+  .realm-live[data-table]:only-of-type {
+    .realm-live__short {
+      display: none;
+    }
+
+    .realm-live__name {
+      display: inline;
+    }
   }
 
   .realm-menu .realm-menu__areas {

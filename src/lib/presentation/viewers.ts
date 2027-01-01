@@ -4,7 +4,7 @@
  * memory of the server process and forgotten in less than a minute, as the
  * privacy policy says, also when nobody asks again; nothing is stored.
  */
-import type { WindowLimiter } from '../planning/live';
+import type { WindowLimiter } from '../realtime/live';
 
 export const VIEWER_BEAT_MS = 20_000;
 /** Two beats may be late before somebody counts as gone */

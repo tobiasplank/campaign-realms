@@ -1,0 +1,4 @@
+{
+  "parts": { "planning": "patch" },
+  "summary": "Whoever lost the role of a Dungeon Master is no longer shown as writing along, and the others keep their names in the text when the key changes"
+}
