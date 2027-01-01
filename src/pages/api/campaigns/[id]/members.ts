@@ -16,7 +16,7 @@ import type { APIContext, APIRoute } from 'astro';
 import { json, readJsonObject } from '../../../../lib/http';
 import { isUuid } from '../../../../lib/validate';
 import { limitErrorResponse } from '../../../../lib/storage/media';
-import { apiError, dbErrorResponse, logApiError, type DbError } from '../../../../lib/api/errors';
+import { againAfterDeadlock, apiError, dbErrorResponse, logApiError, type DbError } from '../../../../lib/api/errors';
 import { contentRequest, type ContentRequest } from '../../../../lib/campaignContent/server';
 import { campaignRoleOf } from '../../../../lib/campaign/roles';
 import { assignableRoles, isAssignableRole, mayRemoveMember } from '../../../../lib/campaign/memberRoles';
@@ -97,7 +97,7 @@ export const PATCH: APIRoute = async (context) => {
   if (!assignableRoles(pair.actor, pair.target).includes(role)) return failure('forbidden', 403, locale);
   if (pair.target.role === role) return json({ success: true, role });
 
-  const { data, error } = await supabase.from('campaign_members').update({ role }).eq('campaign_id', campaignId).eq('user_id', targetId).select('role');
+  const { data, error } = await againAfterDeadlock(() => supabase.from('campaign_members').update({ role }).eq('campaign_id', campaignId).eq('user_id', targetId).select('role'));
   if (error) return writeError(error, locale);
   // RLS hides rows the caller may not update: nothing changed
   return data.length === 0 ? failure('forbidden', 403, locale) : json({ success: true, role });
@@ -110,13 +110,13 @@ export const DELETE: APIRoute = async (context) => {
   const { supabase, campaignId, userId, locale } = request;
   if (targetId === userId) {
     // The owner's crown moves to the silver crown in the same transaction
-    const { error } = await supabase.rpc('leave_campaign', { p_campaign_id: campaignId });
+    const { error } = await againAfterDeadlock(() => supabase.rpc('leave_campaign', { p_campaign_id: campaignId }));
     return error ? writeError(error, locale) : json({ success: true });
   }
   const pair = await loadPair(request, targetId);
   if (pair instanceof Response) return pair;
   if (!mayRemoveMember(pair.actor, pair.target)) return failure('forbidden', 403, locale);
-  const { data, error } = await supabase.from('campaign_members').delete().eq('campaign_id', campaignId).eq('user_id', targetId).select('user_id');
+  const { data, error } = await againAfterDeadlock(() => supabase.from('campaign_members').delete().eq('campaign_id', campaignId).eq('user_id', targetId).select('user_id'));
   if (error) return writeError(error, locale);
   return data.length === 0 ? failure('forbidden', 403, locale) : json({ success: true });
 };

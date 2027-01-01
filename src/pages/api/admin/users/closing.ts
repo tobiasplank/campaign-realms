@@ -8,7 +8,7 @@
  */
 import type { APIRoute } from 'astro';
 import { adminRequest } from '../../../../lib/auth/admin';
-import { apiError, logApiError } from '../../../../lib/api/errors';
+import { againAfterDeadlock, apiError, logApiError } from '../../../../lib/api/errors';
 import { getClientIp, logAdminAction } from '../../../../lib/audit';
 import { deletionListFile } from '../../../../lib/closing/list';
 import { closingAlarms, listAlarms, readClosing } from '../../../../lib/closing/watch';
@@ -39,7 +39,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const body = await readJsonObject(request, ['userId']);
   const userId = body.ok ? body.value.userId : null;
   if (!isUuid(userId)) return apiError(gate.locale, 'api.invalidRequest', body.ok ? 400 : body.status);
-  const { error } = await gate.db.rpc('reopen_account', { p_user_id: userId });
+  const { error } = await againAfterDeadlock(() => gate.db.rpc('reopen_account', { p_user_id: userId }));
   if (error?.details === 'no_account') return apiError(gate.locale, 'closing.errors.tooLate', 409);
   if (error) {
     logApiError('closing', 'Taking a deletion back failed', error);

@@ -679,6 +679,8 @@ as $$
 declare
   v_banned boolean;
 begin
+  -- Campaigns first, then the profile, as everywhere here
+  perform 1 from public.campaigns c where c.owner_id = p_user_id order by c.id for update;
   update public.profiles p set is_banned = p.banned_before_closing, closing_since = null, banned_before_closing = false
    where p.id = p_user_id and p.closing_since is not null and p.deleted_at is null
   returning p.is_banned into v_banned;
@@ -2201,13 +2203,14 @@ declare
   v_done integer := 0;
 begin
   for v_id in select p.id from public.profiles p where p.closing_since < now() - interval '70 minutes' and p.deleted_at is null order by p.closing_tried_at nulls first, p.closing_since limit 20 loop
-    update public.profiles p set closing_tried_at = clock_timestamp() where p.id = v_id;
     begin
       perform private.close_account(v_id);
       v_done := v_done + 1;
     exception when others then
       raise warning 'closing an account failed: %', sqlstate;
     end;
+    -- Afterwards, because closing holds the campaigns before the profile
+    update public.profiles p set closing_tried_at = clock_timestamp() where p.id = v_id;
   end loop;
   return v_done;
 end;
