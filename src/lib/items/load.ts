@@ -4,6 +4,7 @@
  *
  * - Every item has a weight: the SRD weight, or for items the SRD lists
  *   without one ("—") a small estimate below, so totals add up.
+ * - Ammunition weighs by the piece, a twentieth of a bundle of 20.
  * - Coins weigh 1 pound per 50.
  * - Carrying capacity is Strength score x 15 pounds, x0.5 for Tiny, x2
  *   Large, x4 Huge, x8 Gargantuan. A creature can't carry more; it can only
@@ -46,6 +47,13 @@ export const NEGLIGIBLE_WEIGHTS: Record<string, number> = {
   'spell-scroll-level-1': 0.05,
 };
 
+/**
+ * Ammunition: the SRD weight is that of the bundle it is sold in
+ * (`data.bundle`), while sheets, shops, chests and loot count single pieces.
+ * Any other weight was set by hand and counts per piece as it stands.
+ */
+export const BUNDLE_WEIGHTS: Record<string, number> = { arrows: 1, bolts: 1.5, 'firearm-bullets': 2, needles: 1, 'sling-bullets': 1.5 };
+
 /** Items measured by length: feet per item */
 export const ITEM_LENGTHS: Record<string, number> = { rope: 50, chain: 10, string: 10, pole: 10 };
 
@@ -77,11 +85,13 @@ export const POUNDS_PER_PINT = 1;
 export const COINS_PER_POUND = 50;
 export const PINTS_PER_GALLON = 8;
 
-/** Weight of one item in pounds (empty, for liquid containers) */
+/** Weight of one piece in pounds (empty, for liquid containers) */
 export function itemWeight(item: ItemLike): number {
   const slug = slugOf(item);
   const liquid = slug ? ITEM_LIQUIDS[slug] : undefined;
   if (liquid?.empty !== undefined) return liquid.empty;
+  const bundle = item?.data.bundle;
+  if (slug && bundle && item.data.weight === BUNDLE_WEIGHTS[slug]) return item.data.weight / bundle.quantity;
   return item?.data.weight ?? (slug ? NEGLIGIBLE_WEIGHTS[slug] : undefined) ?? 0;
 }
 

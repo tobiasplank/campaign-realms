@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "patch", "character-sheet": "patch" },
+  "summary": "Weigh arrows, bolts, bullets and needles by the piece instead of by the bundle"
+}
