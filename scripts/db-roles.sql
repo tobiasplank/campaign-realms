@@ -4204,7 +4204,7 @@ begin
   perform pg_temp.expect('their browser learns it', pg_temp.try_as('goeshost', format('select 1 from public.npc_inventory_to_take(%L) where entry_id = %L', v_camp, v_entry)), 'ok');
   update public.campaign_inventory_entries set dm_wrap_broken = true where id = v_entry;
   perform pg_temp.expect('nobody asks it to open them before', pg_temp.try_as('goeshost', format('select 1 from public.inventory_dm_stale(%L) where entry_id = %L', v_camp, v_entry)), 'nothing');
-  perform pg_temp.expect('it wraps them', pg_temp.try_as('goeshost', format('select public.share_npc_inventory(%L, %L)', v_npc, jsonb_build_array(jsonb_build_object('entryId', v_entry, 'wrappedKey', encode(decode(repeat('00', 1181), 'hex'), 'base64'))))), 'ok');
+  perform pg_temp.expect('it wraps them', pg_temp.try_as('goeshost', format('select public.share_npc_inventory(%L, %L)', v_played, jsonb_build_array(jsonb_build_object('entryId', v_entry, 'wrappedKey', encode(decode(repeat('00', 1181), 'hex'), 'base64'))))), 'ok');
   perform pg_temp.expect('and then for the DM key', pg_temp.try_as('goeshost', format('select 1 from public.inventory_dm_stale(%L) where entry_id = %L', v_camp, v_entry)), 'ok');
   perform pg_temp.expect('and is done', pg_temp.try_as('goeshost', format('select 1 from public.npc_inventory_to_take(%L)', v_camp)), 'nothing');
   perform pg_temp.expect('without a signer', (select count(s.signed_by)::text from public.character_sections s where s.character_id in (v_npc, v_played)), '0');
