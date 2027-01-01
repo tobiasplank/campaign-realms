@@ -328,7 +328,7 @@ export const texts = {
       noLead: "Only the leader or the deputy of a party can accept it.",
       byCharacter: "Accepted by {character}",
       byParty: "Accepted for {party} by {character}",
-      dm: "a DM",
+      forParty: "Accepted for {party}",
       accepted: "Quest accepted.",
       taken: "Someone accepted this quest already.",
       notLeader: "Only the leader or the deputy accepts for the party.",

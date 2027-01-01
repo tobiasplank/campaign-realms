@@ -7,7 +7,7 @@
 -- party's chest; and the keys of a full campaign; and the last copy of a
 -- campaign key; and the vaults of an account; and fog and figures on maps; and copies of fight events; and what
 -- became of a play request; and edits of DM roles on characters of players; and what they allow on a sheet; and answers to proposals; and the loot of fights; and rows
--- that follow what a member can open; and the second factor; and rests of the group; and new addresses nobody confirmed. Works on accounts and campaigns of its own and rolls
+-- that follow what a member can open; and the second factor; and rests of the group; and new addresses nobody confirmed; and what an account that goes takes along. Works on accounts and campaigns of its own and rolls
 -- everything back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
@@ -56,6 +56,16 @@ begin
   if p_got is distinct from p_want then
     raise exception '%: expected %, got %', p_what, p_want, p_got;
   end if;
+end;
+$$;
+
+-- Deletes an account as the sign-in service does; the code when it is refused
+create function pg_temp.drop_account(p_id uuid) returns text language plpgsql as $$
+begin
+  delete from auth.users where id = p_id;
+  return 'ok';
+exception when others then
+  return sqlstate;
 end;
 $$;
 
@@ -370,8 +380,11 @@ begin
   perform pg_temp.expect('the holder inherits', pg_temp.owner(), 'owner');
   perform pg_temp.expect('the leaver is gone', pg_temp.role_of('dm'), null);
   perform pg_temp.expect('silver beyond the limit', pg_temp.try_as('owner', format('select public.set_campaign_deputy(%L, %L)', v_camp, pg_temp.uid('dm2'))), 'ok');
+  perform pg_temp.expect('an owner others play with stays', pg_temp.drop_account(pg_temp.uid('owner')), '55000');
+  perform set_config('realm.losses_accepted_for', pg_temp.uid('owner')::text, true);
   delete from auth.users where id = pg_temp.uid('owner');
   perform pg_temp.expect('a deleted account passes its crown on', pg_temp.owner(), 'dm2');
+  perform set_config('realm.losses_accepted_for', pg_temp.uid('dm2')::text, true);
   delete from auth.users where id = pg_temp.uid('dm2');
   if exists (select 1 from public.campaigns where id = v_camp) then
     raise exception 'without a silver crown the campaign goes with its owner';
@@ -3038,6 +3051,7 @@ begin
   perform pg_temp.expect('delete the campaign as its owner', pg_temp.try_as('stranger', format('delete from public.campaigns where id = %L', v_camp)), 'ok');
   v_camp := pg_temp.fresh();
   update public.campaigns set deputy_owner_id = pg_temp.uid('dm') where id = v_camp;
+  perform set_config('realm.losses_accepted_for', pg_temp.uid('stranger')::text, true);
   delete from auth.users where id = pg_temp.uid('stranger');
   perform pg_temp.expect('the crown moved', (select count(*)::text from public.campaigns where id = v_camp and owner_id = pg_temp.uid('dm')), '1');
   perform pg_temp.expect('an account takes its copies', (select count(*)::text from public.campaign_keys where campaign_id = v_camp), '0');
@@ -3709,6 +3723,7 @@ begin
   insert into public.trusted_devices (user_id, kind, factor, secret_hash) values (v_other, 'browser', 'mail', pg_temp.dig('a'));
   insert into public.confirmed_sessions (session_id, user_id, method) values (gen_random_uuid(), v_other, 'mail');
   perform public.open_sign_in_attempt(v_other, v_session, false, pg_temp.dig('d'), pg_temp.dig('1'), 'sealed');
+  perform set_config('realm.losses_accepted_for', v_other::text, true);
   delete from auth.users where id = v_other;
   perform pg_temp.expect('nothing of a deleted account', ((select count(*) from public.trusted_devices where user_id = v_other) + (select count(*) from public.confirmed_sessions where user_id = v_other) + (select count(*) from public.sign_in_attempts where user_id = v_other) + (select count(*) from public.account_events where user_id = v_other))::text, '0');
   raise notice 'A second factor for every account: codes, devices, their ends and the pause.';
@@ -4143,5 +4158,270 @@ begin
   delete from public.campaigns where id = v_camp;
 end;
 $means$;
+-- Feedback goes with the account that sent it; anonymous feedback stays (20270101130000)
+do $feedback$
+declare
+  v_leaves uuid := gen_random_uuid();
+  v_stays uuid := gen_random_uuid();
+begin
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at)
+  select u.id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-feedback-' || u.name || '@example.test',
+         jsonb_build_object('username', 'rolesfeedback' || u.name), now()
+    from (values (v_leaves, 'leaves'), (v_stays, 'stays')) u (id, name);
+  insert into public.feedback_reports (kind, message, contact, user_id) values
+    ('idea', 'roles-feedback with contact', 'a word', v_leaves),
+    ('idea', 'roles-feedback without contact', null, v_leaves),
+    ('idea', 'roles-feedback anonymous', null, null),
+    ('idea', 'roles-feedback of another', 'a word', v_stays);
+
+  delete from auth.users where id = v_leaves;
+  perform pg_temp.expect('the account is gone', (select count(*)::text from auth.users where id = v_leaves), '0');
+  perform pg_temp.expect('its feedback too, the rest stays',
+    (select string_agg(message, ', ' order by message) from public.feedback_reports where message like 'roles-feedback %'),
+    'roles-feedback anonymous, roles-feedback of another');
+end;
+$feedback$;
+
+-- An account that goes leaves the campaigns of others in order (20270101130100)
+do $goes$
+declare
+  v_goes uuid := gen_random_uuid();
+  v_host uuid := gen_random_uuid();
+  v_camp uuid;
+  v_own uuid;
+  v_npc uuid;
+  v_played uuid;
+  v_given uuid;
+  v_taken uuid;
+  v_entry uuid;
+  v_quest uuid := gen_random_uuid();
+  v_ours uuid := gen_random_uuid();
+  v_party uuid := gen_random_uuid();
+  v_before text;
+begin
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at)
+  select u.id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-' || u.name || '@example.test',
+         jsonb_build_object('username', 'roles' || u.name), now()
+    from (values (v_goes, 'goes'), (v_host, 'goeshost')) u (id, name);
+  insert into t_users (name, id) values ('goeshost', v_host);
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+  select v_host, 'Goes test', 1, c.campaign_key_check, 1, c.dm_key_check, c.dm_public_key_x25519, c.dm_public_key_mlkem
+    from public.campaigns c where c.campaign_key_version > 0 and c.owner_id in (select id from t_users) limit 1
+  returning id into strict v_camp;
+  insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, v_goes, 'dm');
+
+  insert into public.characters (owner_id, campaign_id) values (v_goes, v_camp) returning id into v_own;
+  insert into public.characters (owner_id, campaign_id, kind) values (v_goes, v_camp, 'npc') returning id into v_npc;
+  insert into public.characters (owner_id, campaign_id, kind) values (v_host, v_camp, 'npc') returning id into v_played;
+  insert into public.campaign_npcs (character_id, campaign_id, controller_id, controller_can_play) values
+    (v_npc, v_camp, null, false), (v_played, v_camp, v_goes, true);
+  insert into public.character_sections (character_id, owner_id, section, key_version, revision, iv, ciphertext, owner_signature, signed_by)
+  select c.id, c.owner_id, 'card', c.key_version, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode(repeat('00', 3500), 'hex'), v_goes
+    from public.characters c where c.id in (v_own, v_npc, v_played);
+  insert into public.character_key_grants (character_id, owner_id, section, key_version, recipient_kind, recipient_id, campaign_key_version, wrapped_key)
+  select c.id, c.owner_id, 'card', c.key_version, 'campaign_gm', v_camp, 1, decode(repeat('00', 1181), 'hex') from public.characters c where c.id = v_npc;
+  -- The picture of an NPC is a file of the campaign
+  insert into public.media_objects (bucket_id, object_path, subject_type, subject_id, byte_size, uploaded_by) values ('character-avatars', v_npc || '/goes.webp', 'campaign', v_camp, 1000, v_goes);
+  -- Handovers under way, to them and from them
+  insert into public.characters (owner_id, campaign_id, handover_from, rekey_required) values (v_goes, v_camp, v_host, true) returning id into v_taken;
+  insert into public.characters (owner_id, campaign_id, handover_from, rekey_required) values (v_host, v_camp, v_goes, true) returning id into v_given;
+  -- An entry they decided and checked
+  perform set_config('app.inventory_check', 'on', true);
+  insert into public.campaign_inventory_entries (campaign_id, author_id, author_role, status, dm_key_version, dm_wrapped_key, iv, ciphertext, signature, decided_by, decided_at, check_state, checked_by, checked_at)
+  values (v_camp, v_host, 'owner', 'applied', 1, decode(repeat('00', 1181), 'hex'), decode(repeat('00', 12), 'hex'), decode(repeat('00', 256), 'hex'), decode(repeat('00', 3375), 'hex'), v_goes, now(), 'confirmed', v_goes, now())
+  returning id into v_entry;
+  perform set_config('app.inventory_check', 'off', true);
+  select string_agg(md5(s.ciphertext) || md5(s.owner_signature) || s.revision || s.updated_at, ' ' order by s.character_id) into v_before
+    from public.character_sections s where s.character_id in (v_npc, v_played);
+  perform pg_temp.expect('nobody empties the signer by hand', (pg_temp.try_as('goeshost', format('update public.character_sections set signed_by = null where character_id = %L', v_played)) = 'ok')::text, 'false');
+
+  -- Quests accepted alone and for a party, by the owner of the campaign
+  insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+  select q.id, v_camp, v_host, q.kind, 'party', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode('00', 'hex')
+    from (values (v_quest, 'quest'), (v_ours, 'quest'), (v_party, 'party')) q (id, kind);
+  insert into public.campaign_quest_acceptances (quest_id, campaign_id, character_id, party_id, accepted_by) values
+    (v_quest, v_camp, v_own, null, v_host), (v_ours, v_camp, v_own, v_party, v_host);
+
+  update public.campaign_inventory_entries set check_state = null, checked_by = null where id = v_entry;
+  perform pg_temp.expect('a check stays while its account does', (select concat_ws(' ', e.check_state, e.checked_by) from public.campaign_inventory_entries e where e.id = v_entry), 'confirmed ' || v_goes);
+
+  perform pg_temp.expect('a DM others play with stays', pg_temp.drop_account(v_goes), '55000');
+  perform pg_temp.expect('with everything', (select count(*)::text from public.characters where id in (v_own, v_npc)), '2');
+  -- What accounts leave behind for others is accepted here, to see what deleting does
+  perform set_config('realm.losses_accepted_for', v_goes::text, true);
+  delete from auth.users where id = v_goes;
+  perform pg_temp.expect('the account is gone', (select count(*)::text from auth.users where id = v_goes), '0');
+  perform pg_temp.expect('with its own character', (select count(*)::text from public.characters where id = v_own), '0');
+  perform pg_temp.expect('its NPC stays with the owner', (select string_agg(c.owner_id::text, ',') from public.characters c where c.id = v_npc), v_host::text);
+  perform pg_temp.expect('with the key for DM roles', (select string_agg(g.recipient_kind, ',') from public.character_key_grants g where g.character_id = v_npc), 'campaign_gm');
+  perform pg_temp.expect('and its picture', (select count(*)::text from public.media_objects m where m.object_path = v_npc || '/goes.webp' and m.uploaded_by is null), '1');
+  perform pg_temp.expect('nobody controls the other', (select concat_ws(' ', coalesce(n.controller_id::text, 'nobody'), n.controller_can_play) from public.campaign_npcs n where n.character_id = v_played), 'nobody f');
+  perform pg_temp.expect('their sections are as they were',
+    (select string_agg(md5(s.ciphertext) || md5(s.owner_signature) || s.revision || s.updated_at, ' ' order by s.character_id) from public.character_sections s where s.character_id in (v_npc, v_played)), v_before);
+  perform pg_temp.expect('without a signer', (select count(s.signed_by)::text from public.character_sections s where s.character_id in (v_npc, v_played)), '0');
+  perform pg_temp.expect('the quest of the character is open again, the one of the party is not', (select string_agg(a.quest_id::text, ',') from public.campaign_quest_acceptances a where a.campaign_id = v_camp), v_ours::text);
+  perform pg_temp.expect('a character just handed to them goes', (select count(*)::text from public.characters where id = v_taken), '0');
+  perform pg_temp.expect('one they gave stays', (select concat_ws(' ', c.owner_id, coalesce(c.handover_from::text, 'nobody')) from public.characters c where c.id = v_given), v_host || ' nobody');
+  perform pg_temp.expect('the entry stays confirmed, by nobody', (select concat_ws(' ', e.status, e.check_state, coalesce(e.checked_by, e.decided_by)::text) from public.campaign_inventory_entries e where e.id = v_entry), 'applied confirmed');
+  -- A character is removed by its player, quest and all
+  update public.characters set handover_from = null, rekey_required = false where id = v_given;
+  insert into public.campaign_quest_acceptances (quest_id, campaign_id, character_id, accepted_by) values (v_quest, v_camp, v_given, v_host);
+  perform pg_temp.expect('a player deletes a character with a quest', pg_temp.try_as('goeshost', format('delete from public.characters where id = %L', v_given)), 'ok');
+  perform pg_temp.expect('which is open again', (select count(*)::text from public.campaign_quest_acceptances a where a.quest_id = v_quest), '0');
+  -- The owner reads it and stores the next revision, signed by them
+  set local session_replication_role = replica;
+  update public.character_sections set updated_at = now() - interval '1 minute' where character_id = v_npc;
+  set local session_replication_role = origin;
+  perform pg_temp.expect('the owner reads it', pg_temp.try_as('goeshost', format('select 1 from public.character_sections where character_id = %L', v_npc)), 'ok');
+  perform pg_temp.expect('and its key', pg_temp.try_as('goeshost', format('select 1 from public.character_key_grants where character_id = %L', v_npc)), 'ok');
+  perform pg_temp.expect('and stores it anew', pg_temp.try_as('goeshost', format('update public.character_sections set revision = 2 where character_id = %L', v_npc)), 'ok');
+  perform pg_temp.expect('as its signer', (select s.signed_by::text from public.character_sections s where s.character_id = v_npc), v_host::text);
+  delete from public.campaigns where id = v_camp;
+end;
+$goes$;
+
+-- Accounts others need stay (20270101130200_accounts_others_need.sql)
+do $need$
+declare
+  v_player uuid := gen_random_uuid();
+  v_host uuid := gen_random_uuid();
+  v_camp uuid;
+  v_alone uuid;
+  v_own uuid;
+  v_other uuid;
+  v_npc uuid;
+  v_party uuid := gen_random_uuid();
+  v_quest uuid := gen_random_uuid();
+  v_entry uuid;
+  v_fight uuid;
+  v_text text;
+  v_text_id uuid;
+  v_given uuid;
+begin
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at)
+  select u.id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-' || u.name || '@example.test',
+         jsonb_build_object('username', 'roles' || u.name), now()
+    from (values (v_player, 'needplayer'), (v_host, 'needhost')) u (id, name);
+  insert into public.campaigns (owner_id, title) values (v_host, 'Need test') returning id into v_camp;
+  insert into public.campaigns (owner_id, title) values (v_player, 'Need alone') returning id into v_alone;
+  insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, v_player, 'player');
+  insert into public.characters (owner_id, campaign_id) values (v_player, v_camp) returning id into v_own;
+  insert into public.characters (owner_id, campaign_id) values (v_host, v_camp) returning id into v_other;
+  insert into public.characters (owner_id, campaign_id, kind) values (v_host, v_camp, 'npc') returning id into v_npc;
+  insert into public.campaign_npcs (character_id, campaign_id, controller_id, controller_can_play) values (v_npc, v_camp, v_player, true);
+  insert into public.campaign_content (id, campaign_id, creator_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+  select q.id, v_camp, v_host, v_host, q.kind, 'party', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode('00', 'hex')
+    from (values (v_quest, 'quest'), (v_party, 'party')) q (id, kind);
+  insert into public.campaign_inventory_entries (campaign_id, author_id, author_role, status, dm_key_version, dm_wrapped_key, iv, ciphertext, signature)
+  values (v_camp, v_player, 'owner', 'applied', 1, decode(repeat('00', 1181), 'hex'), decode(repeat('00', 12), 'hex'), decode(repeat('00', 256), 'hex'), decode(repeat('00', 3375), 'hex'))
+  returning id into v_entry;
+  insert into public.campaign_inventory_parties (entry_id, campaign_id, character_id, recipient_id, wrapped_key) values (v_entry, v_camp, v_own, v_player, decode(repeat('00', 1181), 'hex'));
+  insert into public.campaign_quest_acceptances (quest_id, campaign_id, character_id, accepted_by) values (v_quest, v_camp, v_own, v_player);
+
+  create function pg_temp.losses(p_id uuid) returns text language sql as $f$ select string_agg(l.loss, ', ' order by l.loss) from private.losses_with_account(p_id) l $f$;
+  perform pg_temp.expect('nobody needs a player with own things', pg_temp.losses(v_player), null);
+  perform pg_temp.expect('but an owner with a player', pg_temp.losses(v_host), 'owner of a campaign with other members');
+  perform pg_temp.expect('who stays', pg_temp.drop_account(v_host), '55000');
+  begin
+    delete from auth.users where id = v_host;
+  exception when others then
+    get stacked diagnostics v_text = pg_exception_detail;
+  end;
+  perform pg_temp.expect('and why is said', (v_text like 'campaign %: owner of a campaign with other members (1)')::text, 'true');
+  perform set_config('realm.losses_accepted_for', v_player::text, true);
+  perform pg_temp.expect('accepting it for one account says nothing about another', pg_temp.drop_account(v_host), '55000');
+  perform set_config('realm.losses_accepted_for', '', true);
+
+  -- Each thing others would lose, one at a time
+  update public.campaign_inventory_parties set character_id = v_other, recipient_id = v_host where entry_id = v_entry;
+  perform pg_temp.expect('something given to someone', pg_temp.losses(v_player), 'inventory entries of others');
+  perform pg_temp.expect('keeps the giver', pg_temp.drop_account(v_player), '55000');
+  update public.campaign_inventory_entries set status = 'withdrawn' where id = v_entry;
+  perform pg_temp.expect('not what came to nothing', pg_temp.losses(v_player), null);
+  update public.campaign_inventory_entries set status = 'applied' where id = v_entry;
+  update public.campaign_inventory_parties set character_id = null, party_id = v_party where entry_id = v_entry;
+  perform pg_temp.expect('or put into a chest', pg_temp.losses(v_player), 'inventory entries of others');
+  update public.campaign_inventory_parties set character_id = v_own, party_id = null, recipient_id = v_player where entry_id = v_entry;
+
+  update public.campaign_quest_acceptances set party_id = v_party where quest_id = v_quest;
+  perform pg_temp.expect('a quest for the party', pg_temp.losses(v_player), 'quests accepted for others');
+  update public.campaign_quest_acceptances set party_id = null where quest_id = v_quest;
+
+  set local session_replication_role = replica;
+  update public.campaign_content set author_id = v_player where id = v_quest;
+  set local session_replication_role = origin;
+  perform pg_temp.expect('a text of someone else', pg_temp.losses(v_player), 'content of others they saved last');
+  set local session_replication_role = replica;
+  update public.campaign_content set author_id = v_host where id = v_quest;
+  set local session_replication_role = origin;
+
+  insert into public.character_sections (character_id, owner_id, section, key_version, revision, iv, ciphertext, owner_signature, signed_by)
+  select c.id, c.owner_id, 'card', c.key_version, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode(repeat('00', 3500), 'hex'), v_player
+    from public.characters c where c.id in (v_own, v_npc);
+  perform pg_temp.expect('an NPC they played', pg_temp.losses(v_player), 'NPC sheets they saved last');
+  delete from public.character_sections where character_id = v_npc;
+
+  -- What they wrote as a DM counts after they left the role, and the campaign
+  update public.campaigns set campaign_key_version = 1, dm_key_version = 1, campaign_key_check = decode(repeat('00', 32), 'hex'), dm_key_check = decode(repeat('00', 32), 'hex'),
+         dm_public_key_x25519 = rpad('x', 43, 'x') || '=', dm_public_key_mlkem = rpad('y', 1579, 'y') || '='
+   where id = v_camp;
+  foreach v_text in array array['quest', 'wiki', 'journal', 'wiki_comment', 'journal_comment', 'document'] loop
+    insert into public.campaign_content (campaign_id, creator_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+    values (v_camp, v_player, v_player, v_text, case v_text when 'document' then 'selected' else 'party' end, 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode('00', 'hex'))
+    returning id into v_text_id;
+    perform pg_temp.expect('their own ' || v_text, pg_temp.losses(v_player), case when v_text in ('quest', 'wiki') then 'content they wrote for the campaign' end);
+    if v_text = 'document' then
+      insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, wrapped_key) values (v_text_id, v_camp, 1, 'user', v_player, decode(repeat('00', 1181), 'hex'));
+      insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, campaign_key_version, wrapped_key) values (v_text_id, v_camp, 1, 'campaign_gm', v_camp, 1, decode(repeat('00', 1181), 'hex'));
+      perform pg_temp.expect('a document only they have', pg_temp.losses(v_player), null);
+      insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, wrapped_key) values (v_text_id, v_camp, 1, 'user', v_host, decode(repeat('00', 1181), 'hex'));
+      perform pg_temp.expect('a document somebody else has', pg_temp.losses(v_player), 'content they wrote for the campaign');
+      -- Kept among the DM roles, by somebody who was one
+      delete from public.campaign_content_key_grants where content_id = v_text_id and recipient_kind = 'user';
+      perform pg_temp.expect('a document for the DM roles', pg_temp.losses(v_player), 'content they wrote for the campaign');
+    elsif v_text = 'quest' then
+      delete from public.campaign_members where campaign_id = v_camp and user_id = v_player;
+      perform pg_temp.expect('also after leaving', pg_temp.losses(v_player), 'content they wrote for the campaign');
+      perform pg_temp.expect('who left stays', pg_temp.drop_account(v_player), '55000');
+      insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, v_player, 'player');
+    end if;
+    delete from public.campaign_content where id = v_text_id;
+  end loop;
+
+  -- Handed over, not taken over yet
+  insert into public.characters (owner_id, campaign_id, handover_from, rekey_required) values (v_host, v_camp, v_player, true) returning id into v_given;
+  perform pg_temp.expect('a character somebody has not opened yet', pg_temp.losses(v_player), 'characters they handed over and nobody took over yet');
+  perform pg_temp.expect('keeps who gave it', pg_temp.drop_account(v_player), '55000');
+  update public.characters set handover_from = null, rekey_required = false where id = v_given;
+  perform pg_temp.expect('not once it was opened', pg_temp.losses(v_player), null);
+  delete from public.characters where id = v_given;
+
+  -- Goods the owner booked, wrapped for this account alone
+  insert into public.campaign_inventory_entries (campaign_id, author_id, author_role, status, dm_key_version, dm_wrapped_key, iv, ciphertext, signature)
+  values (v_camp, v_host, 'owner', 'applied', 1, decode(repeat('00', 1181), 'hex'), decode(repeat('00', 12), 'hex'), decode(repeat('00', 256), 'hex'), decode(repeat('00', 3375), 'hex'))
+  returning id into v_text_id;
+  insert into public.campaign_inventory_parties (entry_id, campaign_id, character_id, recipient_id, wrapped_key) values (v_text_id, v_camp, v_own, v_player, decode(repeat('00', 1181), 'hex'));
+  perform pg_temp.expect('what their own character has goes along', pg_temp.losses(v_player), null);
+  update public.campaign_inventory_parties set character_id = v_npc where entry_id = v_text_id;
+  perform pg_temp.expect('what the NPC they play has', pg_temp.losses(v_player), 'inventory only they can reach');
+  perform pg_temp.expect('keeps who plays it', pg_temp.drop_account(v_player), '55000');
+  update public.campaign_inventory_parties set character_id = null, party_id = v_party where entry_id = v_text_id;
+  perform pg_temp.expect('a chest only they can open', pg_temp.losses(v_player), 'inventory only they can reach');
+  insert into public.campaign_inventory_parties (entry_id, campaign_id, party_id, recipient_id, wrapped_key) values (v_text_id, v_camp, v_party, v_host, decode(repeat('00', 1181), 'hex'));
+  perform pg_temp.expect('not with somebody else', pg_temp.losses(v_player), null);
+  delete from public.campaign_inventory_entries where id = v_text_id;
+
+  update public.campaign_members set role = 'dm' where campaign_id = v_camp and user_id = v_player;
+  perform pg_temp.expect('a DM role', pg_temp.losses(v_player), 'Dungeon Master of the campaign');
+  update public.campaign_members set role = 'player' where campaign_id = v_camp and user_id = v_player;
+
+  -- Characters go as before, and so does the player with a campaign nobody else is in
+  delete from public.characters where id = v_other;
+  perform pg_temp.expect('a player goes', pg_temp.drop_account(v_player), 'ok');
+  perform pg_temp.expect('with their own campaign', (select count(*)::text from public.campaigns where id = v_alone), '0');
+  perform pg_temp.expect('then the owner may, too', pg_temp.drop_account(v_host), 'ok');
+  raise notice 'Accounts others need stay.';
+end;
+$need$;
 
 rollback;

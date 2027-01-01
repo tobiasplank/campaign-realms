@@ -1,0 +1,4 @@
+{
+  "parts": { "accounts": "patch" },
+  "summary": "Delete the feedback a member did not send anonymously together with their account"
+}

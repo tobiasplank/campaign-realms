@@ -330,7 +330,7 @@ export const texts: typeof english = {
       noLead: "Nur die Anführung oder die Stellvertretung einer Gruppe kann sie annehmen.",
       byCharacter: "Angenommen von {character}",
       byParty: "Angenommen für {party} von {character}",
-      dm: "einem DM",
+      forParty: "Angenommen für {party}",
       accepted: "Quest angenommen.",
       taken: "Jemand hat diese Quest schon angenommen.",
       notLeader: "Nur die Anführung oder die Stellvertretung nimmt für die Gruppe an.",

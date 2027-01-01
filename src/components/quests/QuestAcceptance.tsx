@@ -52,9 +52,11 @@ export default function QuestAcceptance(props: {
   const [party, setParty] = useState(partyChoices[0]?.partyId ?? '');
 
   if (acceptance) {
-    const who = acceptance.partyId
-      ? formatMessage(a.byParty, { party: props.nameOfParty(acceptance.partyId), character: acceptance.characterId ? props.nameOfCharacter(acceptance.characterId) : a.dm })
-      : formatMessage(a.byCharacter, { character: acceptance.characterId ? props.nameOfCharacter(acceptance.characterId) : a.dm });
+    const character = acceptance.characterId ? props.nameOfCharacter(acceptance.characterId) : null;
+    // Without a character a DM accepted for the party, or the character is gone: only the party is certain
+    const who = !acceptance.partyId
+      ? formatMessage(a.byCharacter, { character: character ?? t.unknown })
+      : formatMessage(character ? a.byParty : a.forParty, { party: props.nameOfParty(acceptance.partyId), character: character ?? '' });
     return (
       <div className={`space-y-3 ${box}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
