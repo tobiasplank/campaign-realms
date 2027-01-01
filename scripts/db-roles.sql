@@ -4386,7 +4386,7 @@ declare
   v_npc uuid; v_given uuid; v_pia uuid; v_hero uuid; v_fight uuid; v_old uuid;
   d1 uuid := gen_random_uuid(); d2 uuid := gen_random_uuid(); d3 uuid := gen_random_uuid();
   a1 uuid; b1 uuid; a2 uuid; b2 uuid; a3 uuid; b3 uuid; v_goods uuid; v_chest uuid;
-  v_approval uuid; v_used bigint; v_stored bigint; v_bad text; v_n bigint; v_ids uuid[];
+  v_approval uuid; v_used bigint; v_stored bigint; v_bad text; v_n bigint; v_ids uuid[]; v_shown jsonb;
   r record;
 begin
   alter table public.campaign_content disable trigger limit_campaign_content_inserts;
@@ -4447,6 +4447,22 @@ begin
   -- Step 1, taken back, and again
   insert into public.campaign_crown_requests (campaign_id, requester_id, kind, absent_days, asked_at, due_at, mailed_at)
   values (v_camp, pg_temp.uid('max'), 'dm', 30, now() - interval '8 days', now() - interval '1 minute', now() - interval '7 days');
+  -- Only as the person was shown it
+  update public.campaign_members set role = 'dm' where campaign_id = v_camp and user_id = pg_temp.uid('ben');
+  update public.campaigns set deputy_owner_id = pg_temp.uid('ben') where id = v_camp;
+  select jsonb_object_agg(c.id, c.deputy_owner_id) into v_shown from public.campaigns c where c.owner_id = v_lea;
+  perform pg_temp.expect('a heir who is none', pg_temp.fails(format('select public.begin_closing_account(%L, null, %L)', v_lea, v_shown || jsonb_build_object(v_camp, null))), '23514 heirs_changed');
+  perform pg_temp.expect('a campaign that was not shown', pg_temp.fails(format('select public.begin_closing_account(%L, null, %L)', v_lea, v_shown - v_camp::text)), '23514 heirs_changed');
+  update public.profiles set is_banned = true where id = pg_temp.uid('ben');
+  perform pg_temp.expect('a heir who is suspended', pg_temp.fails(format('select public.begin_closing_account(%L, null, %L)', v_lea, v_shown)), '23514 heirs_changed');
+  update public.profiles set is_banned = false where id = pg_temp.uid('ben');
+  perform pg_temp.expect('nothing happened', (select (closing_since is null)::text from public.profiles where id = v_lea), 'true');
+  perform public.begin_closing_account(v_lea, null, v_shown);
+  perform pg_temp.expect('the crown stays', pg_temp.try_as('lea', format('select public.set_campaign_deputy(%L, null)', v_camp)), '42501 forbidden');
+  perform pg_temp.expect('and the role', pg_temp.try_as('lea', format('update public.campaign_members set role = ''player'' where campaign_id = %L and user_id = %L', v_camp, pg_temp.uid('ben'))), '42501 members_protected');
+  perform public.reopen_account(v_lea);
+  update public.campaigns set deputy_owner_id = null where id = v_camp;
+  update public.campaign_members set role = 'player' where campaign_id = v_camp and user_id = pg_temp.uid('ben');
   perform public.begin_closing_account(v_lea);
   perform private.settle_crown_requests();
   perform pg_temp.expect('no crown by an earlier request', (select (owner_id = v_lea)::text from public.campaigns where id = v_camp), 'true');

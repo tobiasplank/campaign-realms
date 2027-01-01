@@ -10,8 +10,8 @@ type Member = OwnCampaign['others'][number];
 /** Chosen Co-Owner by campaign; null: nobody. Campaigns without an entry keep theirs. */
 export type Heirs = Readonly<Record<string, string | null>>;
 
-/** DMs first; guests can't become Co-Owner */
-export const candidatesOf = (campaign: OwnCampaign): Member[] => [...campaign.others.filter((member) => member.role === 'dm'), ...campaign.others.filter((member) => member.role === 'player')];
+/** DMs first; guests can't become Co-Owner, nor who can't carry a campaign */
+export const candidatesOf = (campaign: OwnCampaign): Member[] => (['dm', 'player'] as const).flatMap((role) => campaign.others.filter((member) => member.role === role && member.mayOwn));
 
 export type Outcome =
   /** Nobody else is in it: it goes with the account */
@@ -99,6 +99,15 @@ export async function takeBack(undos: readonly HeirUndo[], { changeRole, setDepu
   if (unloading) await Promise.all(steps.map((step) => step()));
   else for (const step of steps) await step();
 }
+
+/** Who takes over each campaign, as the page shows it; the server compares it before it deletes anything */
+export const heirsShown = (campaigns: readonly OwnCampaign[], heirs: Heirs): Record<string, string | null> =>
+  Object.fromEntries(
+    campaigns.map((campaign) => {
+      const outcome = outcomeOf(campaign, heirs);
+      return [campaign.id, outcome.kind === 'heir' ? outcome.heir.id : null];
+    }),
+  );
 
 /** Campaigns whose Co-Owner can't open the secret notes yet */
 export const missingKeys = (campaigns: readonly OwnCampaign[], heirs: Heirs): string[] =>

@@ -19,6 +19,8 @@ const server = vi.hoisted(() => ({
   shown: null as string | null,
   recovery: 'claimed' as 'claimed' | 'refused',
   mailed: 0,
+  refusal: null as { details: string; code: string } | null,
+  heirs: null as unknown,
 }));
 
 vi.mock('../../auth/confirmedSessions', async (original) => ({
@@ -54,7 +56,9 @@ vi.mock('../../supabase', () => ({
   }),
   createSupabaseServiceClient: () => ({
     auth: { admin: { mfa: { listFactors: async () => ({ data: { factors: server.factors }, error: null }) } } },
-    rpc: async () => {
+    rpc: async (_name: string, args: { p_heirs: unknown }) => {
+      server.heirs = args.p_heirs;
+      if (server.refusal) return { data: null, error: server.refusal };
       server.begun += 1;
       return { data: null, error: null };
     },
@@ -64,10 +68,12 @@ vi.mock('../../supabase', () => ({
 const WRONG = { status: 400, code: 'invalid_credentials' };
 const DOWN = { status: 503, code: 'unavailable' };
 
-async function send(answer: typeof WRONG | null, check = false, code = '') {
+const HEIRS = { '01a240e4-26d7-79b3-b850-bfdd13a7bc1d': '2d834a32-df03-447e-9e1b-435f9c273ab4', '01a24f67-bae7-77a8-bb61-c224b3b185b8': null };
+
+async function send(answer: typeof WRONG | null, check = false, code = '', heirs: unknown = check ? undefined : HEIRS) {
   server.answer = answer;
   const url = new URL('https://realm.example/api/user/closing');
-  const request = new Request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'a password', code, check }) });
+  const request = new Request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'a password', code, check, heirs }) });
   const response = await POST({ request, url, cookies: { get: () => undefined, has: () => false, set: () => undefined, delete: () => undefined }, locals: { locale: 'en', t: (key: Parameters<typeof translate>[1]) => translate('en', key) } } as unknown as APIContext);
   const { error, factor } = (await response.json()) as { error?: string; factor?: string };
   return { status: response.status, error, ...(factor ? { factor } : {}) };
@@ -78,7 +84,7 @@ const NOT_RIGHT = { status: 403, error: translate('en', 'closing.errors.password
 const LATER = { status: 503, error: translate('en', 'api.serverError') };
 
 beforeEach(() => {
-  Object.assign(server, { account: server.account + 1, answer: null, asked: 0, begun: 0, factors: [], shown: 'mail', recovery: 'claimed', mailed: 0 });
+  Object.assign(server, { account: server.account + 1, answer: null, asked: 0, begun: 0, factors: [], shown: 'mail', recovery: 'claimed', mailed: 0, refusal: null, heirs: null });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => vi.restoreAllMocks());
@@ -110,6 +116,33 @@ describe('the password asked before an account closes', () => {
     expect(server.begun).toBe(0);
     expect((await send(null)).status).toBe(200);
   });
+});
+
+describe('who takes the campaigns over', () => {
+  it('goes to the database as the page showed it', async () => {
+    expect((await send(null)).status).toBe(200);
+    expect(server.heirs).toEqual(HEIRS);
+  });
+
+  it('stops the deletion when it has changed', async () => {
+    server.refusal = { details: 'heirs_changed', code: '23514' };
+    expect(await send(null)).toEqual({ status: 409, error: translate('en', 'closing.errors.heirsChanged') });
+    expect(server.begun).toBe(0);
+  });
+
+  it('says so when nobody knows whether the deletion began', async () => {
+    server.refusal = { details: '', code: '40P01' };
+    expect(await send(null)).toEqual({ status: 500, error: translate('en', 'closing.errors.failed') });
+    server.refusal = { details: 'TypeError: fetch failed', code: '' };
+    expect(await send(null)).toEqual({ status: 504, error: translate('en', 'closing.errors.unclear') });
+  });
+
+  it.each([null, 'nobody', { campaign: null }, { '01a240e4-26d7-79b3-b850-bfdd13a7bc1d': 'somebody' }])('is never left open: %j', async (heirs) => {
+    expect((await send(null, false, '', heirs)).status).toBe(400);
+    expect(server.asked).toBe(0);
+  });
+
+  it('is said before anything begins, so not with check', async () => expect((await send(null, true, '', HEIRS)).status).toBe(400));
 });
 
 describe('the code asked beside it', () => {

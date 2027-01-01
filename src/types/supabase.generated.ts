@@ -4384,7 +4384,7 @@ export type Database = {
         Returns: string
       }
       begin_closing_account: {
-        Args: { p_since?: string; p_user_id: string }
+        Args: { p_heirs?: Json; p_since?: string; p_user_id: string }
         Returns: string
       }
       break_campaign_document_seal: {

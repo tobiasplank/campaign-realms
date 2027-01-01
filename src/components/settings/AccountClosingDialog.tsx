@@ -26,14 +26,14 @@ import '../../i18n/parts/identity';
 import { changeMemberRole, setDeputy } from '../../lib/campaign/crowns';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { endMenuUse } from '../../lib/campaign/menuUseStore';
-import { CodeAskedError, deleteAccount, fetchOwnCampaigns, type OwnCampaign } from '../../lib/closing/client';
-import { candidatesOf, missingKeys, outcomeOf, settleHeirs, takeBack, type HeirActions, type HeirUndo, type Heirs } from '../../lib/closing/heirs';
+import { CodeAskedError, deleteAccount, fetchOwnCampaigns, wasRefused, type OwnCampaign } from '../../lib/closing/client';
+import { candidatesOf, heirsShown, missingKeys, outcomeOf, settleHeirs, takeBack, type HeirActions, type HeirUndo, type Heirs } from '../../lib/closing/heirs';
 import { loadIdentityState } from '../../lib/crypto/identity';
 import { clearIdentitySession } from '../../lib/crypto/identitySession';
 import { refuseCode } from '../../lib/ui/codeField';
 import { fieldText } from '../../lib/ui/fieldText';
 import { formatCount, formatMessage } from '../../lib/ui/format';
-import { shownMessage } from '../../lib/ui/serverMessage';
+import { ServerMessageError, shownMessage } from '../../lib/ui/serverMessage';
 import { scrollBehavior } from '../../lib/ui/motion';
 import { queueToast, showToast } from '../../lib/ui/toast';
 import { openUnlockStep } from '../../lib/ui/unlockStep';
@@ -100,6 +100,8 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
   const active = useRef(true);
   const fields = useRef<HTMLDivElement>(null);
   const undos = useRef<HeirUndo[]>([]);
+  /** The deletion was sent, and the server has not said no: it may have begun */
+  const unclear = useRef(false);
   const loading = useDelayedFlag(loaded === null && error === null);
 
   const load = useCallback(async () => {
@@ -186,12 +188,14 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
     if (!loaded) return;
     const code = asked && !proved && fields.current ? fieldText(fields.current, 'code') : '';
     if (asked && !proved && !code) return setError(asked === 'mail' ? errors.codeSent : errors.codeRequired);
+    // What stood on the page at the press, not what a later load says
+    const shown = heirsShown(loaded.campaigns, heirs);
     setBusy(true);
     setError(null);
     setSent(null);
     if (!proved) {
       try {
-        await deleteAccount(password, code, true);
+        await deleteAccount(password, code);
         setProved(true);
       } catch (err) {
         return refuse(err, code !== '');
@@ -215,28 +219,49 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
         setBusy(false);
         return;
       }
-      await deleteAccount(password, '');
+      const before = unclear.current;
+      unclear.current = true;
+      try {
+        await deleteAccount(password, '', shown);
+      } catch (err) {
+        unclear.current = !wasRefused(err, before);
+        // The campaigns are not as shown: read them anew, and agree to that
+        if (!unclear.current && err instanceof ServerMessageError && err.status === 409) {
+          setAgreed(false);
+          setTold([]);
+          await load().catch(() => undefined);
+        }
+        throw err;
+      }
+      unclear.current = false;
       undos.current = [];
       await leave(dictionary.closing.done);
     } catch (err) {
       console.error('[closing] Deleting the account failed:', err);
-      refuse(err, false);
+      if (!unclear.current) return refuse(err, false);
+      setError(errors.unclear);
+      setBusy(false);
     }
   };
 
   const close = (unloading = false) => {
-    if (busy) return;
+    // A page that closes on a deletion that may have begun says nothing against it
+    if (busy || (unloading && unclear.current)) return;
     const open = undos.current;
     undos.current = [];
+    const mayBeDeleted = unclear.current;
+    unclear.current = false;
+    // The server takes a role back only while nothing was deleted, and deletes only with the heirs it was told
     if (open.length > 0) {
       takeBack(open, ACTIONS, unloading).then(
-        () => unloading || showToast(t.takenBack),
+        () => unloading || mayBeDeleted || showToast(t.takenBack),
         (err: unknown) => {
           console.error('[closing] Taking a Co-Owner back failed:', err);
-          if (!unloading) showToast(t.notTakenBack, 'danger');
+          if (!unloading && !mayBeDeleted) showToast(t.notTakenBack, 'danger');
         },
       );
     }
+    if (mayBeDeleted) showToast(errors.unclear, 'danger');
     onClose();
   };
   // Closing the page is a no as well. A page that comes back from the browser's memory starts again without the dialog.

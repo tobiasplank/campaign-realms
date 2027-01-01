@@ -624,7 +624,11 @@ $$;
 -- Step 1, a transaction of its own: suspended and signed out everywhere. An
 -- access token already handed out works in the database for up to an hour more,
 -- because only our server asks for the suspension.
-create function public.begin_closing_account(p_user_id uuid, p_since timestamptz default null)
+-- p_heirs: { "<campaign>": "<member>" or null }, who takes over each own
+-- campaign as the person was shown it. When that is no longer so, nothing
+-- happens. The campaigns are held first: a role or a crown that changes at the
+-- same moment is either seen here, or finds a campaign without its owner.
+create function public.begin_closing_account(p_user_id uuid, p_since timestamptz default null, p_heirs jsonb default null)
 returns timestamptz
 language plpgsql
 security definer
@@ -633,6 +637,13 @@ as $$
 declare
   v_since timestamptz;
 begin
+  perform 1 from public.campaigns c where c.owner_id = p_user_id order by c.id for update;
+  if p_heirs is not null and p_heirs is distinct from (
+    select coalesce(jsonb_object_agg(c.id, case when private.may_own(c.deputy_owner_id) then c.deputy_owner_id end), '{}'::jsonb)
+      from public.campaigns c where c.owner_id = p_user_id
+  ) then
+    raise exception 'Somebody else takes a campaign over by now' using errcode = '23514', detail = 'heirs_changed';
+  end if;
   -- Said again it keeps the first moment; after a backup was put back the server names the old one
   update public.profiles p set is_banned = true, closing_since = coalesce(p.closing_since, least(p_since, now())),
          banned_before_closing = case when p.closing_since is null then coalesce(p.is_banned, false) else p.banned_before_closing end
@@ -655,8 +666,8 @@ begin
   return v_since;
 end;
 $$;
-revoke all on function public.begin_closing_account(uuid, timestamptz) from public, anon, authenticated;
-grant execute on function public.begin_closing_account(uuid, timestamptz) to service_role;
+revoke all on function public.begin_closing_account(uuid, timestamptz, jsonb) from public, anon, authenticated;
+grant execute on function public.begin_closing_account(uuid, timestamptz, jsonb) to service_role;
 
 -- Taken back before step 2. A suspension by the platform stays.
 create function public.reopen_account(p_user_id uuid)
@@ -739,6 +750,10 @@ begin
   if (new.owner_id is distinct from old.owner_id and not private.may_own(new.owner_id))
      or (new.deputy_owner_id is distinct from old.deputy_owner_id and new.deputy_owner_id is not null and not private.may_own(new.deputy_owner_id)) then
     raise exception 'This account can''t carry a campaign' using errcode = '23514', detail = 'invalid_target';
+  end if;
+  -- Who takes over was settled when the owner's account began to close
+  if old.ownerless_since is not null and old.owner_id = (select auth.uid()) and new.deputy_owner_id is distinct from old.deputy_owner_id then
+    raise exception 'The account of the owner is closing' using errcode = '42501', detail = 'forbidden';
   end if;
   return new;
 end;
@@ -1151,6 +1166,18 @@ $$;
 revoke all on function private.campaign_ownerless(uuid), private.campaign_protected(uuid) from public, anon;
 grant execute on function private.campaign_ownerless(uuid), private.campaign_protected(uuid) to authenticated;
 
+-- A role waits for an account that begins to close at the same moment, and then sees it
+create function private.hold_campaign(p_campaign_id uuid)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  select 1 from public.campaigns c where c.id = p_campaign_id and private.is_campaign_member(p_campaign_id) for update
+$$;
+revoke all on function private.hold_campaign(uuid) from public, anon;
+grant execute on function private.hold_campaign(uuid) to authenticated;
+
 -- As in 20261223090000_roles_and_crowns.sql, with the time without an owner and after a take-over
 create or replace function private.protect_owner_membership()
 returns trigger
@@ -1175,6 +1202,7 @@ begin
   v_owner := private.campaign_owner_id(old.campaign_id);
   -- Without an owner, and for a while after a take-over, nobody shuts others out
   if old.user_id is distinct from (select auth.uid()) then
+    perform private.hold_campaign(old.campaign_id);
     v_ownerless := private.campaign_ownerless(old.campaign_id);
     if (tg_op = 'DELETE' or new.role is distinct from old.role) and v_ownerless
        or (tg_op = 'DELETE' or (old.role = 'dm' and new.role <> 'dm')) and private.campaign_protected(old.campaign_id) then

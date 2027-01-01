@@ -1,12 +1,12 @@
 /** Who carries on the campaigns of a deleted account (plan 20261225_plan_account_deletion.md). */
 import { describe, expect, it } from 'vitest';
 import type { OwnCampaign } from '../client';
-import { candidatesOf, heirChanges, missingKeys, outcomeOf, settleHeirs, takeBack, type HeirUndo } from '../heirs';
+import { candidatesOf, heirChanges, heirsShown, missingKeys, outcomeOf, settleHeirs, takeBack, type HeirUndo } from '../heirs';
 
-const DM = { id: 'dm', name: 'Dana', role: 'dm', readsSecrets: true } as const;
-const NEW_DM = { id: 'new', name: 'Nele', role: 'dm', readsSecrets: false } as const;
-const PLAYER = { id: 'player', name: 'Piet', role: 'player', readsSecrets: false } as const;
-const GUEST = { id: 'guest', name: 'Gil', role: 'guest', readsSecrets: false } as const;
+const DM = { id: 'dm', name: 'Dana', role: 'dm', mayOwn: true, readsSecrets: true } as const;
+const NEW_DM = { id: 'new', name: 'Nele', role: 'dm', mayOwn: true, readsSecrets: false } as const;
+const PLAYER = { id: 'player', name: 'Piet', role: 'player', mayOwn: true, readsSecrets: false } as const;
+const GUEST = { id: 'guest', name: 'Gil', role: 'guest', mayOwn: true, readsSecrets: false } as const;
 const campaign = (others: OwnCampaign['others'], deputyId: string | null = null): OwnCampaign => ({ id: 'c', publicId: 'P', title: 'T', deputyId, picture: null, others });
 
 describe('the heirs of a campaign', () => {
@@ -18,6 +18,17 @@ describe('the heirs of a campaign', () => {
     expect(outcomeOf(campaign([DM], 'dm'), { c: null })).toEqual({ kind: 'nobody' });
     // Somebody who left meanwhile inherits nothing
     expect(outcomeOf(campaign([PLAYER], 'gone'), {})).toEqual({ kind: 'nobody' });
+  });
+
+  it('passes by who is suspended or going as well', () => {
+    const gone = campaign([{ ...DM, mayOwn: false }, PLAYER], 'dm');
+    expect(candidatesOf(gone).map((member) => member.id)).toEqual(['player']);
+    expect(outcomeOf(gone, {})).toEqual({ kind: 'nobody' });
+    expect(heirsShown([gone], {})).toEqual({ c: null });
+  });
+
+  it('tells the server who was shown, also where nothing was chosen', () => {
+    expect(heirsShown([campaign([DM], 'dm'), { ...campaign([PLAYER]), id: 'd' }, { ...campaign([]), id: 'e' }], { d: 'player' })).toEqual({ c: 'dm', d: 'player', e: null });
   });
 
   it('knows who becomes a DM and who lacks the key', () => {

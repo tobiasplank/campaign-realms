@@ -101,6 +101,8 @@ export const texts = {
       password: "The password is not correct.",
       codeRequired: "Enter the code from your authenticator app to confirm the deletion.",
       codeSent: "To be safe, we sent you a code by email. Enter it to confirm the deletion.",
+      heirsChanged: "Something has just changed in your campaigns, for example who takes them over. Your account is still there. Please look at the list again and confirm it anew.",
+      unclear: "The connection broke off, so we don't know whether the deletion has begun. If it has, you will get an email shortly and can't sign in any more. If not, please try again.",
       lastAdmin: "You are the only platform admin. Make somebody else an admin first.",
       tooLate: "It is too late to take this deletion back.",
       takeoverForbidden: "You can't take this campaign over.",

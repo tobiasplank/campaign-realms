@@ -23,6 +23,8 @@ export interface OwnCampaign {
     id: string;
     name: string;
     role: 'dm' | 'player' | 'guest';
+    /** Neither suspended nor deleting their account as well */
+    mayOwn: boolean;
     /** Holds the current key for what only DMs read, or there is none */
     readsSecrets: boolean;
   }[];
@@ -38,7 +40,7 @@ const ownCampaignWire: Parser<OwnCampaign> = obj({
   title: str,
   deputyId: nullable(str),
   picture: nullable(str),
-  others: arr(obj({ id: str, name: str, role: oneOf(['dm', 'player', 'guest'] as const), readsSecrets: bool })),
+  others: arr(obj({ id: str, name: str, role: oneOf(['dm', 'player', 'guest'] as const), mayOwn: bool, readsSecrets: bool })),
 });
 
 export const fetchOwnCampaigns = (): Promise<{ campaigns: OwnCampaign[]; needsPassword: boolean }> =>
@@ -55,12 +57,28 @@ export class CodeAskedError extends ServerMessageError {
   }
 }
 
-/** With `check`, only asks whether the account may be deleted with this password and code */
-export const deleteAccount = async (password: string, code: string, check = false): Promise<void> => {
-  await fetchWire(URL_USER, { method: 'POST', body: JSON.stringify({ password, code, check }) }, looseObject({}), (status, message, body) =>
+/**
+ * Deletes the account, as long as the campaigns go to `heirs` (by campaign,
+ * null: nobody). Without them it only asks whether the account may be deleted
+ * with this password and code.
+ */
+export const deleteAccount = async (password: string, code: string, heirs?: Readonly<Record<string, string | null>>): Promise<void> => {
+  await fetchWire(URL_USER, { method: 'POST', body: JSON.stringify(heirs ? { password, code, heirs } : { password, code, check: true }) }, looseObject({}), (status, message, body) =>
     isObject(body) && body.requiresMfa === true ? new CodeAskedError(message ?? '', status, body.factor === 'mail' ? 'mail' : 'app') : failure(status, message),
   );
 };
+
+/** Our server could not learn from the database whether the deletion began */
+export const UNCLEAR_STATUS = 504;
+
+/**
+ * Our server said no to the deletion, in its own words. Anything else, a
+ * broken connection or an answer from in between, leaves open whether it
+ * began; so does a session that is gone after such a try (`unclear`), because
+ * a deletion ends it.
+ */
+export const wasRefused = (err: unknown, unclear: boolean): boolean =>
+  err instanceof ServerMessageError && err.message !== '' && err.status !== UNCLEAR_STATUS && !(unclear && (err.status === 401 || err.status === 403));
 
 export interface ClosingList {
   accounts: { id: string; name: string | null; since: string; deletedAt: string | null; unchecked: number; unconfirmed: number }[];

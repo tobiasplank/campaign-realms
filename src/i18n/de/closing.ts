@@ -103,6 +103,8 @@ export const texts: typeof english = {
       password: "Das Passwort stimmt nicht.",
       codeRequired: "Gib den Code aus deiner Authenticator-App ein, um die Löschung zu bestätigen.",
       codeSent: "Zur Sicherheit haben wir dir einen Code per E-Mail geschickt. Gib ihn ein, um die Löschung zu bestätigen.",
+      heirsChanged: "Bei deinen Kampagnen hat sich gerade etwas geändert, zum Beispiel wer sie übernimmt. Dein Konto ist noch da. Sieh dir die Liste noch einmal an und bestätige sie neu.",
+      unclear: "Die Verbindung ist abgebrochen, deshalb wissen wir nicht, ob die Löschung begonnen hat. Wenn ja, bekommst du gleich eine E-Mail und kannst dich nicht mehr anmelden. Wenn nicht, versuche es noch einmal.",
       lastAdmin: "Du verwaltest CampaignRealms als Einzige oder Einziger. Gib zuerst jemand anderem Admin-Rechte.",
       tooLate: "Diese Löschung lässt sich nicht mehr zurücknehmen.",
       takeoverForbidden: "Du kannst diese Kampagne nicht übernehmen.",
