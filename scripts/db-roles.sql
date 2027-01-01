@@ -938,7 +938,7 @@ begin
     execute format(v_row, v_char) into v_name;
     perform pg_temp.expect('gone: ' || v_left, v_name, '0');
     if v_left = 'out of the campaign' then
-      update public.characters set campaign_id = v_camp where id = v_char;
+      update public.characters set campaign_id = v_camp, rekey_required = false where id = v_char;
     end if;
   end loop;
   delete from public.campaigns where id = v_camp;
@@ -1300,7 +1300,7 @@ begin
     update public.characters set campaign_id = null where id = v_b;
     perform pg_temp.expect('off the table when the other side leaves', (select count(*)::text from private.trade_papers where id = v_paper), '0');
     -- Between both words and the check: goods and paper stay where they are
-    update public.characters set campaign_id = v_camp where id = v_b;
+    update public.characters set campaign_id = v_camp, rekey_required = false where id = v_b;
     v_paper := gen_random_uuid();
     perform pg_temp.expect('a third time', pg_temp.try_as('player', format('select public.open_character_trade(%L,%L,%L,%L,%L)', v_camp, v_a, v_b, v_entries, pg_temp.lab(v_paper, v_doc, v_text))), 'ok');
     select t.id, t.distribution_id into v_trade, v_dist from public.campaign_trades t join private.trade_papers p on p.trade_id = t.id where p.id = v_paper;
@@ -1311,7 +1311,7 @@ begin
     perform pg_temp.expect('it goes back', pg_temp.try_as('dm', format('select public.check_inventory_transfer(%L,false)', v_dist)), 'ok');
     perform pg_temp.expect('still with its giver', pg_temp.holders(v_doc), 'player');
     -- The trade itself is gone, with its papers: a page that names them books nothing
-    update public.characters set campaign_id = v_camp where id = v_b;
+    update public.characters set campaign_id = v_camp, rekey_required = false where id = v_b;
     v_paper := gen_random_uuid();
     perform pg_temp.expect('a fourth time', pg_temp.try_as('player', format('select public.open_character_trade(%L,%L,%L,%L,%L)', v_camp, v_a, v_b, v_entries, pg_temp.lab(v_paper, v_doc, v_text))), 'ok');
     select t.id, t.distribution_id into v_trade, v_dist from public.campaign_trades t join private.trade_papers p on p.trade_id = t.id where p.id = v_paper;
@@ -3751,7 +3751,7 @@ begin
     (v_camp, pg_temp.uid('another'), 'player'), (v_camp, pg_temp.uid('anguest'), 'guest');
   insert into public.characters (owner_id, status) values (pg_temp.uid('anplayer'), 'complete') returning id into v_char;
   set local session_replication_role = replica;
-  update public.characters set campaign_id = v_camp where id = v_char;
+  update public.characters set campaign_id = v_camp, rekey_required = false where id = v_char;
   set local session_replication_role = origin;
   perform pg_temp.expect('a DM proposes', pg_temp.try_as('andm', format(
     'insert into public.character_proposals (campaign_id, character_id, author_id, status, dm_key_version, dm_wrapped_key, owner_wrapped_key, dm_iv, dm_ciphertext, dm_signature) values (%L, %L, %L, ''sent'', 1, %L, %L, %L, %L, %L)',
@@ -4719,6 +4719,34 @@ begin
   perform public.reopen_account(pg_temp.uid('pia'));
   perform pg_temp.expect('given once it is taken back', pg_temp.try_as('ada', format('select public.set_campaign_deputy(%L, %L)', v_camp, pg_temp.uid('pia'))), 'ok');
   delete from public.campaigns where id = v_camp;
+
+  -- A character handed over and not opened: the giver is forgotten, then the campaign ends
+  v_camp := pg_temp.table_of('ada', null);
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at)
+  values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-gone-giver@example.test', jsonb_build_object('username', 'rolesgonegiver'), now()) returning id into v_given;
+  insert into public.characters (owner_id, campaign_id) values (pg_temp.uid('pia'), v_camp) returning id into v_old;
+  insert into public.character_sections (character_id, owner_id, section, key_version, revision, iv, ciphertext, owner_signature)
+  values (v_old, pg_temp.uid('pia'), 'sheet', 1, 1, pg_temp.closing_zeros(12), pg_temp.closing_zeros(1024), pg_temp.closing_zeros(3374));
+  set local session_replication_role = replica;
+  update public.character_sections set signed_by = v_given, updated_at = now() - interval '1 minute' where character_id = v_old;
+  set local session_replication_role = origin;
+  update public.characters set rekey_required = true, handover_from = v_given where id = v_old;
+  perform pg_temp.close_account(v_given, interval '32 days');
+  insert into public.former_member_origins (campaign_id, character_id, section, revision, state, message_hash, confirmed_by, confirmed_at, signature)
+  values (v_camp, v_old, 'sheet', 1, 'confirmed', pg_temp.closing_zeros(32), pg_temp.uid('ada'), now(), pg_temp.closing_zeros(3374));
+  perform private.forget_account(v_given);
+  perform pg_temp.expect('it still waits for its new owner', (select (handover_from is null)::text || rekey_required from public.characters where id = v_old), 'truetrue');
+  v_sql := format('select public.rekey_character(%L, %L, %L)', v_old,
+    jsonb_build_array(jsonb_build_object('section', 'sheet', 'revision', 2, 'iv', encode(pg_temp.closing_zeros(12), 'base64'), 'ciphertext', encode(pg_temp.closing_zeros(1024), 'base64'), 'signature', encode(pg_temp.closing_zeros(3374), 'base64'))),
+    jsonb_build_array(jsonb_build_object('section', 'sheet', 'wrappedKey', encode(pg_temp.closing_zeros(1181), 'base64'))));
+  perform pg_temp.expect('it doesn''t drop out of its campaign', pg_temp.try_as('pia', v_sql), '23514 rekey_required');
+  perform pg_temp.expect('nor into the reserve', pg_temp.try_as('pia', format('select public.set_character_reserve(%L, null)', v_old)), '23514 rekey_required');
+  perform pg_temp.expect('the way in the campaign is open', pg_temp.try_as('pia', format('select public.finish_character_handover(%L, ''[]'', ''[]'')', v_old)), '23514 sections_incomplete');
+  delete from public.campaigns where id = v_camp;
+  perform pg_temp.expect('the check of it outlives the campaign', (select state || (campaign_id is null) || (signature is null) from public.former_member_origins where character_id = v_old), 'unconfirmedtruetrue');
+  perform pg_temp.expect('taken over outside of it', pg_temp.try_as('pia', v_sql), 'ok');
+  perform pg_temp.expect('now it is hers', (select rekey_required::text || (handover_from is null) from public.characters where id = v_old) || (select signed_by = pg_temp.uid('pia') from public.character_sections where character_id = v_old), 'falsetruetrue');
+  delete from public.characters where id = v_old;
 
   -- Accounts that fail go to the end of the line and keep nobody else waiting
   insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at)

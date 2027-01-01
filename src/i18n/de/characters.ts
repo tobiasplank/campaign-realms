@@ -326,6 +326,7 @@ export const texts: typeof english = {
       finishing: "{name} hat dir diesen Charakter übergeben. Er wird mit deinen Schlüsseln neu verschlüsselt...",
       notKept: "Der Charakter gehört jetzt dir, aber ohne Sicherungspunkt: Dein Textspeicher ist voll. Lösche ältere Sicherungspunkte oder andere Inhalte und lege danach selbst einen Sicherungspunkt an.",
       finishFailed: "Der Charakter konnte nicht mit deinen Schlüsseln neu verschlüsselt werden. Lade die Seite neu, um es erneut zu versuchen.",
+      unconfirmed: "Wer dir diesen Charakter übergeben hat, hat kein Konto mehr. Bitte einen DM der Kampagne, den Charakterbogen zu öffnen und zu bestätigen. Danach gehört er ganz dir.",
       someone: "Ein DM",
       wizardToggle: "In Reserve für einen späteren Spieler parken",
       wizardHint: "Zählt nicht zu deinem Charakterlimit. Übergib ihn unter „Charaktere“ oder in der Übersicht der Kampagne an einen Spieler, sobald er fertig ist.",

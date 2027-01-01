@@ -392,7 +392,8 @@ export interface QuestAcceptance {
   questId: string;
   characterId: string | null;
   partyId: string | null;
-  acceptedBy: string;
+  /** Null once that account is gone */
+  acceptedBy: string | null;
   createdAt: string;
 }
 
@@ -411,7 +412,7 @@ const acceptUrl = (campaignId: string) => `/api/campaigns/${campaignId}/quest-ac
 const acceptError: ErrorFactory = (status, message, body) =>
   new QuestRequestError(status, message ?? '', isObject(body) && typeof body.code === 'string' ? body.code : undefined);
 
-const acceptanceWire: Parser<QuestAcceptance> = obj({ questId: str, characterId: nullable(str), partyId: nullable(str), acceptedBy: str, createdAt: str });
+const acceptanceWire: Parser<QuestAcceptance> = obj({ questId: str, characterId: nullable(str), partyId: nullable(str), acceptedBy: nullable(str), createdAt: str });
 
 export async function fetchAcceptances(campaignId: string): Promise<QuestAcceptance[]> {
   return (await fetchWire(acceptUrl(campaignId), undefined, looseObject({ acceptances: arr(acceptanceWire) }), acceptError)).acceptances;

@@ -14,13 +14,13 @@ import { vouchFor } from '../../../lib/closing/confirm';
 import type { FormerMark } from '../../../lib/crypto/formerMembers';
 import { resyncCampaign } from '../../../lib/realtime/client';
 import { formatCount, formatMessage } from '../../../lib/ui/format';
-import { showFailure, showToast } from '../../../lib/ui/toast';
+import { queueToast, showFailure, showToast } from '../../../lib/ui/toast';
 import type { FormerRowMark } from './FormerNote';
 
 /** The weakest one speaks for all rows shown together */
 const ORDER: readonly FormerMark['state'][] = ['unconfirmed', 'vouched', 'confirmed'];
 
-export default function FormerNoteText({ rows, withheld, isDm, ledger, className }: { rows: readonly (FormerRowMark & { former: FormerMark })[]; withheld: boolean; isDm: boolean; ledger?: ReactNode; className?: string }) {
+export default function FormerNoteText({ rows, withheld, isDm, ledger, className, onVouched }: { rows: readonly (FormerRowMark & { former: FormerMark })[]; withheld: boolean; isDm: boolean; ledger?: ReactNode; className?: string; onVouched?: () => void }) {
   const dictionary = getTranslations(pageLocale());
   const t = dictionary.closing.former;
   const [asking, setAsking] = useState(false);
@@ -43,9 +43,12 @@ export default function FormerNoteText({ rows, withheld, isDm, ledger, className
     try {
       const { campaignId } = weakest;
       const left = await vouchFor(campaignId, rows.flatMap(({ id, former }) => (former.state === 'unconfirmed' ? [{ id, seen: former.seen }] : [])));
-      if (left > 0) showToast(formatCount(t.vouchLeft, left, pageLocale()), 'warning');
-      else showToast(t.vouchDone);
-      resyncCampaign(campaignId);
+      // A view that loads anew shows it afterwards
+      const say = onVouched ? queueToast : showToast;
+      if (left > 0) say(formatCount(t.vouchLeft, left, pageLocale()), 'warning');
+      else say(t.vouchDone);
+      if (onVouched) onVouched();
+      else resyncCampaign(campaignId);
     } catch (err) {
       showFailure(err, dictionary.closing.errors.failed);
     } finally {

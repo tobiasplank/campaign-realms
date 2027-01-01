@@ -86,6 +86,7 @@ import type { SheetChange } from '../../lib/rules/srd521/diff';
 import DetailDrawer from '../base/DetailDrawer';
 import { useCreatureNames } from './sheet/useCreatureNames';
 import { later } from '../base/Later';
+import FormerNote from '../campaign/former/FormerNote';
 import '../../styles/sheet.css';
 
 // Loaded when they are shown (fix plan S8); most sheets have no open points
@@ -485,6 +486,7 @@ function Review({
 
       {message && !reviewing && <Alert tone={message.tone}>{message.text}</Alert>}
       {standingWaits && <StandingWaits why={standingWaits} />}
+      <FormerNote rows={[opened.card, opened.sheet, opened.story, opened.state].map((part) => ({ id: record.id, campaignId: record.campaignId, former: part.ok ? part.former : undefined }))} isDm={isDm} onVouched={() => window.location.reload()} />
       {(opened.card.ok ? opened.card.rollback : false) || (opened.sheet.ok && opened.sheet.rollback) ? (
         <Alert tone="warning" title={dictionary.characters.card.rollbackTitle}>
           {dictionary.characters.card.rollbackReview}

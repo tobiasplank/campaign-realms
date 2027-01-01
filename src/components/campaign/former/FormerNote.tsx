@@ -26,11 +26,13 @@ interface Props {
   /** Entries of the inventory that don't count: what they say, because no other place shows it */
   ledger?: ReactNode;
   className?: string;
+  /** Instead of the live signal, where the view doesn't load its rows again with it */
+  onVouched?: () => void;
 }
 
-export default function FormerNote({ rows, isDm, ledger, className }: Props) {
+export default function FormerNote({ rows, isDm, ledger, className, onVouched }: Props) {
   const marked = rows.flatMap((row) => (row?.former ? [{ ...row, former: row.former }] : []));
   // The row players read may be by somebody who is still here, while only its hidden part waits
   const withheld = rows.some((row) => row?.withheld);
-  return marked.length > 0 ? <FormerNoteText rows={marked} withheld={withheld} isDm={isDm} ledger={ledger} className={className} /> : null;
+  return marked.length > 0 ? <FormerNoteText rows={marked} withheld={withheld} isDm={isDm} ledger={ledger} className={className} onVouched={onVouched} /> : null;
 }

@@ -100,6 +100,7 @@ export interface CharacterRecord {
    * browser re-encrypted it (`finishHandover`). The sections are signed by
    * that person until then.
    */
+  /** Empty id and no keys when that account is gone: then the origins of the sections say what is right */
   handoverFrom?: CharacterPerson;
   /** On the character's own pages: a DM role edited it, and this browser takes the edit over first (editStore.ts) */
   editWaits?: true;

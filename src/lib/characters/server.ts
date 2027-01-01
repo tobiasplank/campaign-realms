@@ -212,7 +212,7 @@ export async function loadOwnCharacters(
       shares: [],
       ...(edits?.data?.some((edit) => edit.character_id === character.id) ? { editWaits: true as const } : {}),
       ...(character.reserve_campaign_id ? { reserveCampaignId: character.reserve_campaign_id } : {}),
-      ...(character.handover_from ? { handoverFrom: givers.get(character.handover_from) ?? unknownPerson(character.handover_from) } : {}),
+      ...(handoverWaits(character) ? { handoverFrom: givers.get(character.handover_from ?? '') ?? unknownPerson(character.handover_from ?? '') } : {}),
     };
     for (const grant of grants ?? []) {
       const section = toCharacterSection(grant.section);
@@ -280,6 +280,10 @@ export async function loadPeople(supabase: ServerClient, ids: string[]): Promise
   return people;
 }
 
+/** Handed over and not opened since. In a campaign only that asks for new keys, also once the giver's account is gone */
+const handoverWaits = (character: { handover_from: string | null; rekey_required: boolean; campaign_id: string | null }): boolean =>
+  character.handover_from !== null || (character.rekey_required && character.campaign_id !== null);
+
 export const unknownPerson = (id: string): CharacterPerson => ({ id, name: '', signingKeys: null });
 
 /**
@@ -336,7 +340,7 @@ export async function loadCampaignCharacters(
 ): Promise<CampaignCharacterRecord[]> {
   let query = supabase
     .from('characters')
-    .select('id, public_id, owner_id, status, key_version, ruleset, updated_at, reserve_campaign_id, handover_from')
+    .select('id, public_id, owner_id, status, key_version, campaign_id, rekey_required, ruleset, updated_at, reserve_campaign_id, handover_from')
     .eq('campaign_id', campaignId)
     .eq('kind', options.kind ?? 'pc')
     .order('created_at', { ascending: true });
@@ -370,7 +374,7 @@ export async function loadCampaignCharacters(
     if (!status) return [];
     const owner = people.get(character.owner_id) ?? unknownPerson(character.owner_id);
     // Until the new owner re-encrypted a handed-over character, the former owner's signatures are on it
-    const signer = character.handover_from ? (people.get(character.handover_from) ?? unknownPerson(character.handover_from)) : null;
+    const signer = handoverWaits(character) ? (people.get(character.handover_from ?? '') ?? unknownPerson(character.handover_from ?? '')) : null;
     const record: CampaignCharacterRecord = {
       id: character.id,
       publicId: character.public_id,

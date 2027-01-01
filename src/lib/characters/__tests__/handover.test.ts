@@ -1,16 +1,17 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { generateRawAesKey } from '../../crypto/aes';
-import { openSection, sealSection, type CharacterSectionName, type SectionEnvelope } from '../../crypto/characterSections';
+import { openSection, sealSection, sectionMessage, type CharacterSectionName, type SectionEnvelope } from '../../crypto/characterSections';
 import { deriveDmKeypair, generateCampaignKey } from '../../crypto/campaignKeys';
 import { generateHybridKeypair, serializePrivateKeys, serializePublicKeys } from '../../crypto/hybridKem';
 import { generateSigningKeypair, serializeSigningPrivateKeys, serializeSigningPublicKeys } from '../../crypto/signing';
 import { encryptPortrait, unwrapKeyForOwner, wrapKeyForOwner } from '../../crypto/keyWrap';
 import { bytesToBase64 } from '../../crypto/encoding';
+import { hashMessage, sectionRow, signOrigin } from '../../crypto/formerMembers';
 import type { Identity } from '../../crypto/identity';
 import type { CampaignKeys } from '../../campaign/keys';
 import { fighterBuild } from '../../rules/srd521/__tests__/fixtures';
 import { ownerContext, openOwnSection } from '../client';
-import { finishHandover, handOverCharacter } from '../handover';
+import { finishHandover, handOverCharacter, UnconfirmedHandoverError } from '../handover';
 import type { CharacterRecord } from '../wire';
 
 const CHARACTER = '0193a1b2-0000-7000-8000-00000000c0de';
@@ -127,6 +128,62 @@ describe('character handover', () => {
     };
     await expect(finishHandover(received, player, keys)).rejects.toThrow('damaged');
     expect(bodies.has(`/api/characters/${CHARACTER}/handover-finish`)).toBe(false);
+  });
+
+  describe('once the account that gave it is gone', () => {
+    /** The signature went with the account; the server had found it right */
+    async function orphaned(shares: CharacterRecord['shares'], campaignId: string | null = CAMPAIGN): Promise<CharacterRecord> {
+      const key = generateRawAesKey();
+      const ctx = { characterId: CHARACTER, section: 'sheet' as const, keyVersion: 1, revision: 2 };
+      const envelope = await sealSection(key, ctx, sheet, dm.signingKeys);
+      return {
+        ...(await dmRecord()),
+        campaignId,
+        rekeyRequired: true,
+        handoverFrom: { id: '', name: '', signingKeys: null },
+        sections: {
+          sheet: {
+            envelope: { ...envelope, sig: '' },
+            wrappedKey: await wrapKeyForOwner(key, ownerContext(CHARACTER, 'sheet', 1, player), player.publicKeys),
+            origin: { state: 'unconfirmed', campaignId: campaignId ?? '', messageHash: await hashMessage(sectionMessage(ctx, envelope)), signature: null, by: null },
+          },
+        },
+        shares,
+      };
+    }
+
+    it('waits for a DM, and is taken over after that', async () => {
+      const bodies = stubApi();
+      const keys = await campaignKeys();
+      const record = await orphaned([{ section: 'sheet', recipientKind: 'campaign_gm' }]);
+      await expect(finishHandover(record, player, keys)).rejects.toThrow(UnconfirmedHandoverError);
+      expect(bodies.size).toBe(0);
+
+      const stored = record.sections.sheet!;
+      const messageHash = stored.origin!.messageHash!;
+      const row = { ...sectionRow(CHARACTER, 'sheet', stored.envelope), campaignId: CAMPAIGN };
+      const origin = { ...stored.origin!, state: 'vouched' as const, signature: signOrigin(row, 'vouched', messageHash, dm.signingKeys), by: { id: dm.userId, name: 'DM', signingKeys: dm.publicKeys } };
+      expect(await finishHandover({ ...record, sections: { sheet: { ...stored, origin } } }, player, keys)).toBe(true);
+      expect(bodies.has(`/api/characters/${CHARACTER}/handover-finish`)).toBe(true);
+    });
+
+    it('never takes what was changed since the check, or what nobody knows', async () => {
+      stubApi();
+      const keys = await campaignKeys();
+      const record = await orphaned([]);
+      const stored = record.sections.sheet!;
+      const other = await hashMessage(new Uint8Array([1]));
+      await expect(finishHandover({ ...record, sections: { sheet: { ...stored, origin: { ...stored.origin!, messageHash: other } } } }, player, keys)).rejects.toThrow('damaged');
+      await expect(finishHandover({ ...record, sections: { sheet: { envelope: stored.envelope, wrappedKey: stored.wrappedKey } } }, player, keys)).rejects.toThrow('damaged');
+    });
+
+    it('goes on without its campaign when that ended', async () => {
+      const bodies = stubApi();
+      expect(await finishHandover(await orphaned([], null), player, null)).toBe(true);
+      const sent = bodies.get(`/api/characters/${CHARACTER}/rekey`) as { sections: { envelope: SectionEnvelope }[]; ownerGrants: Record<string, unknown>[] };
+      expect(sent.sections[0].envelope).toMatchObject({ keyVersion: 2, revision: 3 });
+      expect(Object.keys(sent.ownerGrants[0]).sort()).toEqual(['section', 'wrappedKey']);
+    });
   });
 
   describe('with a portrait of the former owner', () => {

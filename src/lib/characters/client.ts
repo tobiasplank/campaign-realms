@@ -116,8 +116,8 @@ export async function openOwnSection<S extends CharacterSectionName>(
   identity: Identity,
   /** False for older revisions (checkpoints): they must not trip the rollback warning */
   guard = true,
-  /** Who signed the sections: the owner, or the former owner of a handed-over character until it is re-encrypted */
-  signer: SigningPublicKeys = identity.publicKeys,
+  /** Who signed the sections: the owner, or the former owner of a handed-over character until it is re-encrypted (null when that account is gone) */
+  signer: SigningPublicKeys | null = identity.publicKeys,
 ): Promise<OpenResult<S>> {
   if (!stored) return { ok: false, reason: 'missing' };
   if (!stored.wrappedKey) return { ok: false, reason: 'damaged' };

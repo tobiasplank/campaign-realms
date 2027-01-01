@@ -1859,7 +1859,234 @@ revoke all on function public.save_former_origins(jsonb, uuid) from public, anon
 grant execute on function public.save_former_origins(jsonb, uuid) to service_role;
 
 -- ------------------------------------------------------------------------------
--- 7. Day 30: every column forgets the account
+-- 7. Characters handed over and not opened since. The giver may be forgotten
+--    meanwhile: what still waits is told by rekey_required in a campaign, no
+--    longer by handover_from.
+-- ------------------------------------------------------------------------------
+-- As in 20261214180000_character_handover.sql. A campaign that ends lets such a
+-- character go: its new owner takes it over outside of it (rekey_character)
+create or replace function private.block_rekey_during_handover()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if old.rekey_required and old.campaign_id is not null and new.campaign_id is null
+     and exists (select 1 from public.campaigns c where c.id = old.campaign_id) then
+    raise exception 'The new owner takes the character over first' using errcode = '23514', detail = 'rekey_required';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.block_rekey_during_handover() from public, anon, authenticated;
+
+-- As in 20261214180000_character_handover.sql
+create or replace function public.set_character_reserve(p_character_id uuid, p_campaign_id uuid default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := (select auth.uid());
+  v_character public.characters;
+begin
+  select c.* into v_character from public.characters c where c.id = p_character_id for update;
+  if v_user is null or not found or v_character.owner_id <> v_user or v_character.kind <> 'pc' then
+    raise exception 'Character not found' using errcode = '42501';
+  end if;
+  if v_character.handover_from is not null or (v_character.rekey_required and v_character.campaign_id is not null) then
+    raise exception 'The character must be re-encrypted first' using errcode = '23514', detail = 'rekey_required';
+  end if;
+  if p_campaign_id is not null then
+    if not private.user_has_campaign_role(p_campaign_id, v_user, array['owner', 'co_owner', 'dm'])
+       or (v_character.campaign_id is not null and v_character.campaign_id <> p_campaign_id) then
+      raise exception 'Only DM roles of the character''s campaign park it in reserve' using errcode = '42501';
+    end if;
+  end if;
+  update public.characters set reserve_campaign_id = p_campaign_id where id = p_character_id;
+end;
+$$;
+
+-- As in 20261228090000_checkpoints_at_every_change.sql
+create or replace function public.finish_character_handover(p_character_id uuid, p_sections jsonb, p_grants jsonb)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := (select auth.uid());
+  v_character public.characters;
+  v_next integer;
+  v_section jsonb;
+  v_grant jsonb;
+  v_existing text[];
+  v_supplied text[];
+  v_owned text[];
+begin
+  select c.* into v_character from public.characters c where c.id = p_character_id for update;
+  if v_user is null or not found or v_character.owner_id <> v_user then
+    raise exception 'Character not found' using errcode = '42501';
+  end if;
+  if not v_character.rekey_required or v_character.campaign_id is null then
+    raise exception 'Nothing to take over' using errcode = '23514', detail = 'not_assigned';
+  end if;
+  if jsonb_typeof(p_sections) <> 'array' or jsonb_typeof(p_grants) <> 'array' or jsonb_array_length(p_grants) > 16 then
+    raise exception 'Malformed request' using errcode = '22023';
+  end if;
+
+  select coalesce(array_agg(s.section order by s.section), '{}') into v_existing
+    from public.character_sections s where s.character_id = p_character_id;
+  select coalesce(array_agg(e->>'section' order by e->>'section'), '{}') into v_supplied
+    from jsonb_array_elements(p_sections) e;
+  select coalesce(array_agg(e->>'section' order by e->>'section'), '{}') into v_owned
+    from jsonb_array_elements(p_grants) e where e->>'recipientKind' = 'owner';
+  if v_supplied <> v_existing or v_owned <> v_existing then
+    raise exception 'Every section must be re-encrypted' using errcode = '23514', detail = 'sections_incomplete';
+  end if;
+
+  v_next := v_character.key_version + 1;
+  update public.characters
+     set key_version = v_next, rekey_required = false, handover_from = null
+   where id = p_character_id;
+
+  for v_section in select * from jsonb_array_elements(p_sections) loop
+    update public.character_sections
+       set key_version = v_next,
+           revision = (v_section->>'revision')::integer,
+           iv = decode(v_section->>'iv', 'base64'),
+           ciphertext = decode(v_section->>'ciphertext', 'base64'),
+           owner_signature = decode(v_section->>'signature', 'base64')
+     where character_id = p_character_id
+       and section = v_section->>'section';
+  end loop;
+
+  delete from public.character_key_grants g where g.character_id = p_character_id and g.key_version < v_next;
+
+  for v_grant in select * from jsonb_array_elements(p_grants) loop
+    if v_grant->>'recipientKind' = 'owner' then
+      insert into public.character_key_grants
+        (character_id, owner_id, section, key_version, recipient_kind, recipient_id, wrapped_key)
+      values
+        (p_character_id, v_user, v_grant->>'section', v_next, 'owner', v_user, decode(v_grant->>'wrappedKey', 'base64'));
+    else
+      insert into public.character_key_grants
+        (character_id, owner_id, section, key_version, recipient_kind, recipient_id, campaign_key_version, wrapped_key)
+      values
+        (p_character_id, v_user, v_grant->>'section', v_next, v_grant->>'recipientKind', v_character.campaign_id,
+         (v_grant->>'campaignKeyVersion')::integer, decode(v_grant->>'wrappedKey', 'base64'));
+    end if;
+  end loop;
+
+  if not exists (
+       select 1 from public.character_key_grants g
+        where g.character_id = p_character_id and g.section = 'card' and g.recipient_kind = 'campaign' and g.key_version = v_next)
+     or not exists (
+       select 1 from public.character_key_grants g
+        where g.character_id = p_character_id and g.section = 'sheet' and g.recipient_kind = 'campaign_gm' and g.key_version = v_next) then
+    raise exception 'Card and sheet must be granted to the campaign' using errcode = '23514', detail = 'grants_missing';
+  end if;
+
+  -- The new owner starts with a state to go back to; the former checkpoints went with the former keys
+  perform private.try_character_checkpoint(p_character_id, 'handover');
+
+  return v_next;
+end;
+$$;
+
+-- As in 20261203130000_character_assignment.sql
+create or replace function public.rekey_character(p_character_id uuid, p_sections jsonb, p_owner_grants jsonb)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := (select auth.uid());
+  v_character public.characters;
+  v_next integer;
+  v_section jsonb;
+  v_grant jsonb;
+  v_existing text[];
+  v_supplied text[];
+  v_granted text[];
+begin
+  if v_user is null then
+    raise exception 'Not signed in' using errcode = '42501';
+  end if;
+
+  select c.* into v_character from public.characters c where c.id = p_character_id for update;
+  if not found or v_character.owner_id <> v_user then
+    raise exception 'Character not found' using errcode = '42501';
+  end if;
+  if v_character.campaign_id is null and not v_character.rekey_required then
+    raise exception 'Nothing to re-encrypt' using errcode = '23514', detail = 'not_assigned';
+  end if;
+  if jsonb_typeof(p_sections) <> 'array' or jsonb_typeof(p_owner_grants) <> 'array' then
+    raise exception 'Malformed request' using errcode = '22023';
+  end if;
+
+  select coalesce(array_agg(s.section order by s.section), '{}') into v_existing
+    from public.character_sections s where s.character_id = p_character_id;
+  select coalesce(array_agg(e->>'section' order by e->>'section'), '{}') into v_supplied
+    from jsonb_array_elements(p_sections) e;
+  select coalesce(array_agg(e->>'section' order by e->>'section'), '{}') into v_granted
+    from jsonb_array_elements(p_owner_grants) e;
+  if v_supplied <> v_existing or v_granted <> v_existing then
+    raise exception 'Every section must be re-encrypted' using errcode = '23514', detail = 'sections_incomplete';
+  end if;
+
+  v_next := v_character.key_version + 1;
+  update public.characters
+     set campaign_id = null, key_version = v_next, rekey_required = false, handover_from = null
+   where id = p_character_id;
+
+  for v_section in select * from jsonb_array_elements(p_sections) loop
+    update public.character_sections
+       set key_version = v_next,
+           revision = (v_section->>'revision')::integer,
+           iv = decode(v_section->>'iv', 'base64'),
+           ciphertext = decode(v_section->>'ciphertext', 'base64'),
+           owner_signature = decode(v_section->>'signature', 'base64')
+     where character_id = p_character_id
+       and section = v_section->>'section';
+  end loop;
+
+  for v_grant in select * from jsonb_array_elements(p_owner_grants) loop
+    insert into public.character_key_grants
+      (character_id, owner_id, section, key_version, recipient_kind, recipient_id, wrapped_key)
+    values
+      (p_character_id, v_user, v_grant->>'section', v_next, 'owner', v_user, decode(v_grant->>'wrappedKey', 'base64'));
+  end loop;
+
+  return v_next;
+end;
+$$;
+
+-- What a DM confirmed of such a character names a campaign that is gone then; that the server checked it stays
+create function private.keep_section_origins()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.former_member_origins o
+     set campaign_id = null, state = case o.state when 'damaged' then o.state else 'unconfirmed' end,
+         signature = null, confirmed_by = null, confirmed_at = null
+   where o.campaign_id = old.id and o.character_id is not null;
+  return old;
+end;
+$$;
+revoke all on function private.keep_section_origins() from public, anon, authenticated;
+create trigger keep_section_origins
+  before delete on public.campaigns
+  for each row execute function private.keep_section_origins();
+
+-- ------------------------------------------------------------------------------
+-- 8. Day 30: every column forgets the account
 -- ------------------------------------------------------------------------------
 create function private.forget_account(p_user_id uuid)
 returns void
@@ -1958,7 +2185,7 @@ $$;
 revoke all on function private.forget_account(uuid) from public, anon, authenticated;
 
 -- ------------------------------------------------------------------------------
--- 8. The deadlines. One that fails holds up none of the others, is tried again
+-- 9. The deadlines. One that fails holds up none of the others, is tried again
 --    after all that wait and shows in closing_overview.
 -- ------------------------------------------------------------------------------
 create function private.close_due_accounts()

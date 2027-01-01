@@ -13,7 +13,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import type { CharacterRecord } from '../../lib/characters/wire';
 import { rekeyCharacter } from '../../lib/characters/client';
 import { queueToast } from '../../lib/ui/toast';
-import { finishHandover } from '../../lib/characters/handover';
+import { finishHandover, UnconfirmedHandoverError } from '../../lib/characters/handover';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { formatMessage } from '../../lib/ui/format';
 
@@ -33,17 +33,24 @@ export default function RekeyNotice({
   handoverLabels: TranslationDictionary['characters']['handover'];
 }) {
   const [failed, setFailed] = useState(false);
+  const [waits, setWaits] = useState(false);
 
   useEffect(() => {
     if (!record.rekeyRequired || running.has(record.id)) return;
     running.add(record.id);
     const campaignId = record.campaignId;
-    const run = record.handoverFrom && campaignId ? ensureCampaignKeys(campaignId, identity).then(async (keys) => {
+    const takeOver = async () => {
+      const keys = campaignId ? await ensureCampaignKeys(campaignId, identity) : null;
       if (!(await finishHandover(record, identity, keys))) queueToast(handoverLabels.notKept, 'warning', 15_000);
-    }) : rekeyCharacter(record, identity);
+    };
+    const run = record.handoverFrom ? takeOver() : rekeyCharacter(record, identity);
     run
       .then(() => window.location.reload())
       .catch((err) => {
+        if (err instanceof UnconfirmedHandoverError) {
+          running.delete(record.id);
+          return setWaits(true);
+        }
         console.error('[characters] Re-encryption failed:', err);
         running.delete(record.id);
         setFailed(true);
@@ -51,6 +58,7 @@ export default function RekeyNotice({
   }, [record, identity, handoverLabels]);
 
   if (!record.rekeyRequired) return null;
+  if (waits) return <Alert tone="warning">{handoverLabels.unconfirmed}</Alert>;
   if (record.handoverFrom) {
     return failed ? (
       <Alert tone="danger">{handoverLabels.finishFailed}</Alert>

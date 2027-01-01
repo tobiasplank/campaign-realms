@@ -180,11 +180,11 @@ export async function loadOrigins(service: ServiceClient | null, column: OriginC
   for (const row of rows) {
     const state = ORIGIN_STATES.find((entry) => entry === row.state);
     const id = row[column];
-    // Without a campaign no DM can have spoken for the row
-    if (!state || !id || !row.campaign_id) continue;
+    // Without a campaign no DM can have spoken for the row; what the server found right still opens for its owner
+    if (!state || !id || (!row.campaign_id && state !== 'unconfirmed')) continue;
     origins.set(originKey(id, row.section, row.revision), {
       state,
-      campaignId: row.campaign_id,
+      campaignId: row.campaign_id ?? '',
       messageHash: byteaToBase64(row.message_hash),
       signature: byteaToBase64(row.signature),
       by: row.confirmed_by ? (people.get(row.confirmed_by) ?? null) : null,
