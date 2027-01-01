@@ -14,6 +14,7 @@ import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
 import { later } from '../base/Later';
+import type { RestAbout } from './RestQuestion';
 import type { RestKind } from '../../lib/srd/schema';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
@@ -68,7 +69,7 @@ interface PlayPanelProps {
   /** Called after a short rest (Memorize Spell) */
   onShortRest?: () => void;
   /** What the rules let change after a rest, for its window; `close` closes that window first */
-  restChoices?: (rest: RestKind, close: () => void) => { about: 'spells' | 'choices'; open: () => void } | null;
+  restChoices?: (rest: RestKind, close: () => void) => { about: RestAbout; open: () => void } | null;
   /** The reader may correct a death (no Dungeon Master above them; S0, B1) */
   correctsDeath?: boolean;
   /** Food and water a day needs and the Constitution save bonus: the Long Rest ends the day (plan 20261220, 4.3) */

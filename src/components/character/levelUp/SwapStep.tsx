@@ -22,6 +22,7 @@ import type { RulesLabels } from '../labels';
 import { inOrder, isSpellSlot, SwapDetails, useSwapOptions } from '../swap/options';
 import { SwapCount, SwapFrame, SwapList, SwapRow, type SwapQuestion } from '../swap/SwapParts';
 import { ChoiceHead } from '../wizard/choice';
+import { classOption } from '../wizard/ChoiceSlots';
 import { sharedSwap, swapSlotsOf, withSwap, type LevelInfo } from './plan';
 import '../../../styles/swap.css';
 
@@ -67,6 +68,9 @@ export default function SwapStep({ levels, plan, onChange, content, labels, dict
     const reasonOf = (value: string): string | null => {
       if (value === add) return null;
       if (current.includes(value)) return s.have;
+      // What it needs has to stay: neither the pick that goes nor the one chosen before counts
+      const needs = slot.kind === 'class-option' ? classOption(resolvedAfter, slot, value)?.prerequisite : undefined;
+      if (needs?.option && !current.some((held) => held === needs.option && held !== asked.remove && held !== add)) return formatMessage(choices.prerequisite, { text: labels.text(needs.text) });
       const source = blockingSource(taken, slot, value);
       return source && labels.takenSource(source, resolvedAfter);
     };

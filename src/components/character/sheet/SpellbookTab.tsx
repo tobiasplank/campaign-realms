@@ -8,14 +8,14 @@
  * window with every spell the character may prepare (rest choices of the play
  * state). Spells the player marks as favorites also stand in the first tab.
  */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Button from '../../base/Button';
 import SplitButton from '../../base/SplitButton';
 import Icon from '../../base/Icon';
 import DetailDrawer from '../../base/DetailDrawer';
 import { later } from '../../base/Later';
 import { useElementWide } from '../../../lib/ui/useElementWide';
-import type { SwapAsk } from '../swap/SwapDialog';
+import type { SwapAsk, SwapBring } from '../swap/SwapDialog';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
@@ -111,7 +111,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
   const { ref: root, wide } = useElementWide(BESIDE_REM);
   const [filter, setFilter] = useState<SpellFilter>(emptySpellFilter());
   /** "Prepare spells" is open: what counted then, and what it asks first */
-  const [panel, setPanel] = useState<{ start: ReadonlyMap<string, string[]>; ask: SwapAsk | null } | null>(null);
+  const [panel, setPanel] = useState<{ start: ReadonlyMap<string, string[]>; ask: SwapAsk | null; bring: SwapBring | null } | null>(null);
   // Repair dialog of a repair spell (Mending, campaign spells with a repair power); the sheet's item care does the repair (phases P4, R)
   const [repairing, setRepairing] = useState<{ spell: RepairSpell; entry: SpellbookEntry; option: CastOption | null } | null>(null);
   const care = useItemCareContext();
@@ -262,14 +262,27 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
   const counts = prepareSlots.length > 0 ? prepareSlots.map((slot) => ({ key: slot.slot.id, title: slot.title, count: slot.picks.length, max: slot.max })) : preparedCounts(sheet).map((entry) => ({ key: entry.key, title: labels.entry('class', entry.ref), count: entry.count, max: entry.max }));
   const free = prepareSlots.reduce((sum, slot) => sum + Math.max(0, slot.max - slot.picks.length), 0);
 
-  const openPanel = (ask: SwapAsk | null = null) => setPanel({ start: picksAtRest(swaps), ask });
+  const openPanel = ({ ask = null, bring = null }: { ask?: SwapAsk | null; bring?: SwapBring | null } = {}) => setPanel({ start: picksAtRest(swaps), ask, bring });
+  // The button that opened the window may be gone with the spell it stood at: the focus goes to what is open, or to "Prepare"
+  const prepareButton = useRef<HTMLDivElement>(null);
+  const hadPanel = useRef(false);
+  useEffect(() => {
+    const closed = hadPanel.current && !panel;
+    hadPanel.current = panel !== null;
+    if (!closed) return;
+    const gone = opened !== null && !entries.some((entry) => entry.ref === opened);
+    if (gone) close();
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const open = gone ? null : document.querySelector<HTMLElement>('.realm-drawer__panel');
+    (open ?? prepareButton.current?.querySelector<HTMLElement>('[aria-haspopup="dialog"]'))?.focus();
+  }, [panel, opened, entries, close]);
   const slotFor = (ref: string) => prepareSlots.find((slot) => slot.slot.options?.includes(ref));
-  /** Takes a free place at once; without one the window shows what it could be swapped for */
+  /** Takes a free place at once; without one the window asks which spell goes for it */
   const prepareRef = (ref: string) => {
     const slot = slotFor(ref);
     if (!slot) return;
     if (slot.picks.length < slot.max) setPicks([[slot.slot.id, [...slot.picks, ref]]]);
-    else openPanel();
+    else openPanel({ bring: { slot: slot.slot.id, value: ref } });
   };
   const learnedCount = groups.learned.reduce((sum, [, items]) => sum + items.length, 0);
   const always = useMemo(() => entries.filter((entry) => entry.always).map((entry) => entry.ref), [entries]);
@@ -376,7 +389,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
         }}
         favorite={favorites.has(entry.ref)}
         onFavorite={onFavorite?.(entry.ref)}
-        onSwap={prepared && !restOnly ? () => openPanel({ slot: prepared.slot.id, value: entry.ref }) : undefined}
+        onSwap={prepared && !restOnly ? () => openPanel({ ask: { slot: prepared.slot.id, value: entry.ref } }) : undefined}
         onPrepare={slot && !restOnly ? () => prepareRef(entry.ref) : undefined}
         repair={entry.bookOnly ? undefined : repairOf(entry)}
       />
@@ -396,7 +409,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
           <header>
             <div className="flex flex-wrap items-center justify-between gap-x-4">
               <h3 className="realm-sheet-title">{dictionary.characters.sheet.tabs.spells}</h3>
-              <div className="flex flex-wrap items-center">
+              <div ref={prepareButton} className="flex flex-wrap items-center">
                 {spellbookEdit && <CopySpell edit={spellbookEdit} content={content} labels={labels} dictionary={dictionary} />}
                 {prepareSlots.length > 0 && (
                   <Button size="sm" icon={restOnly && !restOnly.open ? 'lock' : 'book-open'} aria-haspopup={restOnly ? undefined : 'dialog'} aria-describedby={restOnly ? 'spells-only-after-rest' : undefined} disabled={restOnly ? !restOnly.open : false} onClick={restOnly ? (restOnly.open ?? undefined) : () => openPanel()}>
@@ -494,6 +507,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
             return { slot, title, picks, start, limit: null, unsaid: limit !== null, always, onSheet: restOverride(own, picks) && restOverride(own, start) ? own : undefined };
           })}
           ask={panel.ask}
+          bring={panel.bring}
           buttons={{ goOn: t.panelDone, done: t.panelDone }}
           hint={t.panelHint}
           onDone={() => setPanel(null)}

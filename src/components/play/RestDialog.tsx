@@ -12,6 +12,7 @@ import Button from '../base/Button';
 import Dialog from '../base/Dialog';
 import Icon from '../base/Icon';
 import NumberStepper from '../base/NumberStepper';
+import type { RestAbout } from './RestQuestion';
 import type { RulesLabels } from '../character/labels';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
@@ -47,7 +48,7 @@ interface RestDialogProps {
   /** Another Hit Die after it */
   onChange: (next: CharacterPlayState) => void;
   /** What the rules let change after this rest, and the way there */
-  choices?: { about: 'spells' | 'choices'; open: () => void } | null;
+  choices?: { about: RestAbout; open: () => void } | null;
   onClose: () => void;
   labels: RulesLabels;
   dictionary: TranslationDictionary;

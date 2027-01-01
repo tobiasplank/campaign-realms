@@ -18,8 +18,22 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+/* Stays in sight beside a long list and scrolls by itself. On a page it keeps
+   clear of the bar above and the buttons below; the torn rims reach outside */
 .realm-swap__side {
+  position: sticky;
+  top: calc(5.5rem + var(--realm-top-inset));
+  max-height: calc(100dvh - 11.5rem - var(--realm-top-inset));
+  padding: 0.25rem 0.75rem 1rem;
+  margin: -0.25rem -0.75rem 0;
+  overflow-y: auto;
   outline: none;
+  mask: linear-gradient(#000 calc(100% - 1.25rem), transparent);
+}
+
+.realm-dialog .realm-swap__side {
+  top: 0;
+  max-height: calc(94dvh - 12rem);
 }
 
 .realm-swap__side > * + * {

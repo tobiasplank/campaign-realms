@@ -31,9 +31,10 @@ export const texts: typeof english = {
     nothing: "Es gab nichts aufzufüllen.",
     newDay: "Ein neuer Tag beginnt: Essen und Wasser zählen von vorn.",
     exhausted: "Der Tag hat {levels} Erschöpfungsstufe(n) gebracht, die diese Rast nicht entfernt. {notes}",
+    cantrips: "Zaubertrick tauschen",
     spells: "Zauber vorbereiten",
     choices: "Auswahl ändern",
-    mayChange: { spells: "Du darfst jetzt vorbereitete Zauber ändern.", choices: "Du darfst jetzt einige Wahlen ändern, zum Beispiel vorbereitete Zauber oder Waffen." },
+    mayChange: { cantrips: "Du darfst jetzt einen Zaubertrick tauschen.", spells: "Du darfst jetzt vorbereitete Zauber ändern.", choices: "Du darfst jetzt einige Wahlen ändern, zum Beispiel vorbereitete Zauber oder Waffen." },
     close: "Fertig",
   },
 };

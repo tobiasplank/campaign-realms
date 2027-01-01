@@ -4,6 +4,9 @@
  * what it replaced. Something goes only when something else comes, so there
  * are no half swaps. Pure.
  */
+import { blockingSource, SPELL_SLOT_KINDS, type TakenSource } from './sources';
+import type { ChoiceSlot } from './types';
+
 export interface SwapPlace {
   /** What stands there now */
   value: string;
@@ -48,3 +51,15 @@ export const swapCount = (start: readonly string[], picks: readonly string[]): n
 
 /** Whether the rules allow these picks: no more swaps than `limit` since the start (null = any number) */
 export const allowsPicks = (start: readonly string[], picks: readonly string[], count: number, limit: number | null): boolean => picks.length <= count && (limit === null || swapCount(start, picks) <= limit);
+
+/**
+ * Where the character has `value` from already, so that choosing it in `slot`
+ * too would waste the place: another slot that is swapped beside this one
+ * (the High Elf cantrip is no slot of the build), always prepared spells, or
+ * any other pick of the build.
+ */
+export function heldBeside(taken: Map<string, TakenSource[]>, slot: ChoiceSlot, value: string, all: readonly { slot: ChoiceSlot; picks: readonly string[] }[]): TakenSource | 'beside' | null {
+  const spells = SPELL_SLOT_KINDS.includes(slot.kind);
+  if (spells && all.some((other) => other.slot.id !== slot.id && SPELL_SLOT_KINDS.includes(other.slot.kind) && other.picks.includes(value))) return 'beside';
+  return blockingSource(taken, slot, value);
+}

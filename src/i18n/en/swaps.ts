@@ -25,6 +25,8 @@ export const texts = {
     free: { one: "Free place", some: "{count} free places" },
     fill: { spell: "Choose a new spell", other: "Choose something new" },
     forFree: { text: "For the {name}", place: "free place" },
+    bring: "Prepare {name}: which spell should go for it?",
+    bringOf: "Replace {remove} with {add}",
     count: "{count} prepared",
     countOf: "{count} of {max} prepared",
     always: "Always prepared, doesn't count",

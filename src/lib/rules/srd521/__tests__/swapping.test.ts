@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { allowsPicks, replacePick, swapCount, swapPlaces, takeBack } from '../swapping';
+import { resolveBuild } from '../choices';
+import { restSwapSlots, speciesCantripId, withRestChoices } from '../restChoices';
+import { takenOptions } from '../sources';
+import { allowsPicks, heldBeside, replacePick, swapCount, swapPlaces, takeBack } from '../swapping';
+import { makeBuild, ref, srd } from './fixtures';
 
 const start = ['a', 'b', 'c'];
 const place = (value: string, before: string | null = null, added = false) => ({ value, before, added });
@@ -64,5 +68,58 @@ describe('swapping picks one for one', () => {
       }
       expect([...picks].sort()).toEqual(start);
     }
+  });
+});
+
+describe('what the character has through something else', () => {
+  const spells = (...slugs: string[]) => slugs.map((slug) => ref('spell', slug));
+  const elf = speciesCantripId('elven-lineage');
+  const wizard = makeBuild({
+    level: 3,
+    class: ref('class', 'wizard'),
+    species: ref('species', 'elf'),
+    choices: {
+      'species.option.elven-lineage': ['high-elf'],
+      'class.cantrips': spells('fire-bolt', 'light', 'mage-hand'),
+      'class.spellbook': spells('shield', 'sleep', 'magic-missile', 'mage-armor', 'feather-fall', 'thunderwave'),
+      'class.spells': spells('shield', 'sleep'),
+    },
+  });
+  const held = (build: typeof wizard, slot: string, value: string) => {
+    const resolved = resolveBuild(build, srd);
+    const swaps = restSwapSlots(resolved, srd, 'long');
+    return heldBeside(takenOptions(resolved, srd), swaps.find((swap) => swap.slot.id === slot)!.slot, ref('spell', value), swaps);
+  };
+
+  it('finds the same cantrip in the other slot, both ways', () => {
+    expect(held(wizard, elf, 'fire-bolt')).toBe('beside');
+    expect(held(wizard, 'class.cantrips', 'prestidigitation')).toBe('beside');
+    expect(held(wizard, elf, 'ray-of-frost')).toBeNull();
+    expect(held(wizard, 'class.cantrips', 'ray-of-frost')).toBeNull();
+  });
+
+  it('never stands in the way of the cantrip the species brings once it was replaced', () => {
+    const swapped = withRestChoices(wizard, { [elf]: spells('ray-of-frost') }, srd);
+    expect(held(swapped, elf, 'prestidigitation')).toBeNull();
+    expect(held(swapped, 'class.cantrips', 'prestidigitation')).toBeNull();
+    expect(held(swapped, 'class.cantrips', 'ray-of-frost')).toBe('beside');
+  });
+
+  it('finds spells of a feat, which are always prepared', () => {
+    const cleric = makeBuild({
+      level: 1,
+      class: ref('class', 'cleric'),
+      species: ref('species', 'human'),
+      choices: {
+        'class.spells': spells('bless'),
+        'species.trait.versatile.feat': [ref('feat', 'magic-initiate')],
+        'species.trait.versatile.feat.magic-initiate.variant': ['cleric'],
+        'species.trait.versatile.feat.magic-initiate.cantrips': spells('light', 'guidance'),
+        'species.trait.versatile.feat.magic-initiate.spell': spells('healing-word'),
+      },
+    });
+    expect(held(cleric, 'class.spells', 'healing-word')).toMatchObject({ kind: 'slot' });
+    expect(held(cleric, 'class.spells', 'bless')).toBeNull();
+    expect(held(cleric, 'class.spells', 'command')).toBeNull();
   });
 });

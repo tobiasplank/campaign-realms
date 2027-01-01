@@ -29,9 +29,10 @@ export const texts = {
     nothing: "There was nothing to restore.",
     newDay: "A new day begins: food and water count from the start.",
     exhausted: "The day brought {levels} Exhaustion level(s) this rest doesn't remove. {notes}",
+    cantrips: "Swap a cantrip",
     spells: "Prepare spells",
     choices: "Change choices",
-    mayChange: { spells: "You may change prepared spells now.", choices: "You may change some choices now, for example prepared spells or weapons." },
+    mayChange: { cantrips: "You may swap a cantrip now.", spells: "You may change prepared spells now.", choices: "You may change some choices now, for example prepared spells or weapons." },
     close: "Done",
   },
 };

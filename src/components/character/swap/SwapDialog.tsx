@@ -4,9 +4,10 @@
  * (SpellbookTab.tsx). It shows what the character has; a press on it chooses
  * what comes instead. Every finished swap counts at once.
  */
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { changedAtRest } from '../../../lib/rules/srd521/restChoices';
-import { allowsPicks, replacePick, swapCount, swapPlaces, takeBack, type SwapPlace } from '../../../lib/rules/srd521/swapping';
+import { takenOptions } from '../../../lib/rules/srd521/sources';
+import { allowsPicks, heldBeside, replacePick, swapCount, swapPlaces, takeBack, type SwapPlace } from '../../../lib/rules/srd521/swapping';
 import type { ChoiceSlot } from '../../../lib/rules/srd521/types';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characterWizard';
@@ -17,7 +18,7 @@ import Button from '../../base/Button';
 import Dialog from '../../base/Dialog';
 import { ChoiceHead } from '../wizard/choice';
 import { filterOptions, inOrder, NO_FILTER, SwapDetails, useSwapOptions, type SwapContext, type SwapOption } from './options';
-import { FreeRow, SwapCount, SwapFilters, SwapFrame, SwapList, SwapRow, type SwapQuestion } from './SwapParts';
+import { BringNote, FreeRow, SwapCount, SwapFilters, SwapFrame, SwapList, SwapRow, type SwapQuestion } from './SwapParts';
 import '../../../styles/swap.css';
 
 export interface SwapSection {
@@ -43,14 +44,22 @@ export interface SwapAsk {
   value: string | null;
 }
 
+/** A spell that waits for a place: the next press on a pick makes room for it */
+export interface SwapBring {
+  slot: string;
+  value: string;
+}
+
 interface SwapDialogProps {
   title: string;
   sections: readonly SwapSection[];
   /** The window opens with this question */
   ask?: SwapAsk | null;
+  /** The window opens with a spell that has no place yet, and asks which one goes for it */
+  bring?: SwapBring | null;
   /** Name of the main button before and after changes */
   buttons: { goOn: string; done: string };
-  hint: string;
+  hint?: string;
   onDone: () => void;
   /** Closes the window only */
   onHide: () => void;
@@ -61,11 +70,16 @@ interface SwapDialogProps {
   context: SwapContext;
 }
 
-export default function SwapDialog({ title, sections, ask = null, buttons, hint, onDone, onHide, onPicks, resetDone, context }: SwapDialogProps) {
+export default function SwapDialog({ title, sections, ask = null, bring = null, buttons, hint, onDone, onHide, onPicks, resetDone, context }: SwapDialogProps) {
   const { dictionary } = context;
   const t = dictionary.swaps;
   const optionsOf = useSwapOptions(context);
-  const [asked, setAsked] = useState<SwapAsk | null>(ask);
+  const [asked, setAsked] = useState<SwapAsk | null>(null);
+  // Only once the window stands: on phones the choice is a drawer and would open behind it
+  useEffect(() => setAsked(ask), [ask]);
+  const [brought, setBrought] = useState<SwapBring | null>(bring);
+  const foot = useRef<HTMLDivElement>(null);
+  const taken = useMemo(() => takenOptions(context.resolved, context.content), [context.resolved, context.content]);
   const [detail, setDetail] = useState<{ slot: ChoiceSlot; value: string } | null>(null);
   const changed = changedAtRest(new Map(sections.map(({ slot, start }) => [slot.id, start])), sections);
 
@@ -76,28 +90,44 @@ export default function SwapDialog({ title, sections, ask = null, buttons, hint,
     const section = sections.find((entry) => entry.slot.id === slot);
     // Changed meanwhile elsewhere: the question is over
     if (!section || (value === null ? section.picks.length >= section.slot.count : !section.picks.includes(value))) return null;
-    const { slot: of, picks, start, limit } = section;
+    const { slot: of, picks, start, limit, always = [] } = section;
+    /** Had through something else: choosing it here would waste the place */
+    const heldOf = (option: string): string | null => {
+      const source = heldBeside(taken, of, option, sections);
+      if (source) return source === 'beside' ? t.have : context.labels.takenSource(source, context.resolved);
+      return always.includes(option) ? dictionary.characterWizard.choices.takenAlwaysPrepared : null;
+    };
+    const lockedOf = (values: readonly string[], reasonOf: (option: string) => string | null) =>
+      new Map(values.flatMap((option) => { const reason = reasonOf(option); return reason ? [[option, reason] as const] : []; }));
     const choose = (next: string[]) => {
       onPicks([[slot, next]]);
       setAsked(null);
     };
     if (value === null) {
       const options = inOrder(of, optionsOf(of, of.options ?? []));
-      return { slot: of, known: null, options, locked: new Map(picks.map((pick) => [pick, t.have])), onChoose: (option) => choose([...picks, option]) };
+      return { slot: of, known: null, options, locked: lockedOf(of.options ?? [], (option) => (picks.includes(option) ? t.have : heldOf(option))), onChoose: (option) => choose([...picks, option]) };
     }
     const [known] = optionsOf(of, [value]);
     const place = swapPlaces(start, picks).find((entry) => entry.value === value);
     const others = (of.options ?? []).filter((option) => option !== value && option !== place?.before);
-    const reasonOf = (option: string): string | null => (picks.includes(option) ? t.have : allowsPicks(start, replacePick(picks, value, option), of.count, limit) ? null : t.limitReached);
+    const reasonOf = (option: string): string | null => (picks.includes(option) ? t.have : heldOf(option) ?? (allowsPicks(start, replacePick(picks, value, option), of.count, limit) ? null : t.limitReached));
     return {
       slot: of,
       // A swapped place names what stood there before
       known: place?.before ? optionsOf(of, [place.before])[0] : known,
       options: inOrder(of, optionsOf(of, place?.before ? [value, ...others] : others)),
-      locked: new Map(others.flatMap((option) => { const reason = reasonOf(option); return reason ? [[option, reason] as const] : []; })),
+      locked: lockedOf(others, reasonOf),
       chosen: place?.before ? value : undefined,
       onChoose: (option) => choose(option === value ? [...picks] : replacePick(picks, value, option)),
     };
+  };
+
+  /** The button that was pressed goes with what it took back: the main one takes the focus */
+  const takeBackTo = (picks: readonly (readonly [string, readonly string[]])[]) => {
+    setAsked(null);
+    setBrought(null);
+    onPicks(picks);
+    foot.current?.querySelector('button')?.focus();
   };
 
   return (
@@ -109,7 +139,7 @@ export default function SwapDialog({ title, sections, ask = null, buttons, hint,
       onClose={onHide}
       closeLabel={dictionary.ui.close}
       footer={
-        <div className="realm-swap-foot">
+        <div ref={foot} className="realm-swap-foot">
           <Button variant="primary" onClick={onDone}>
             {changed ? buttons.done : buttons.goOn}
           </Button>
@@ -117,8 +147,7 @@ export default function SwapDialog({ title, sections, ask = null, buttons, hint,
             <Button
               icon="rotate-ccw"
               onClick={() => {
-                setAsked(null);
-                onPicks(sections.map(({ slot, start }) => [slot.id, start]));
+                takeBackTo(sections.map(({ slot, start }) => [slot.id, start]));
                 if (resetDone) showToast(resetDone);
               }}
             >
@@ -126,14 +155,7 @@ export default function SwapDialog({ title, sections, ask = null, buttons, hint,
             </Button>
           )}
           {toSheet.length > 0 && (
-            <Button
-              onClick={() => {
-                setAsked(null);
-                onPicks(toSheet);
-              }}
-            >
-              {t.toSheet}
-            </Button>
+            <Button onClick={() => takeBackTo(toSheet)}>{t.toSheet}</Button>
           )}
         </div>
       }
@@ -142,9 +164,9 @@ export default function SwapDialog({ title, sections, ask = null, buttons, hint,
         {() => (
           <div className="space-y-8">
             {sections.map((section) => (
-              <Section key={section.slot.id} section={section} alone={sections.length === 1} optionsOf={optionsOf} asked={asked?.slot === section.slot.id ? asked : null} onAsk={setAsked} onPicks={(picks) => onPicks([[section.slot.id, picks]])} onInfo={(value) => setDetail({ slot: section.slot, value })} context={context} />
+              <Section key={section.slot.id} section={section} alone={sections.length === 1} optionsOf={optionsOf} asked={asked?.slot === section.slot.id ? asked : null} bring={brought?.slot === section.slot.id ? brought.value : null} onAsk={setAsked} onPicks={(picks) => { setBrought(null); onPicks([[section.slot.id, picks]]); }} onInfo={(value) => setDetail({ slot: section.slot, value })} context={context} />
             ))}
-            <p className="text-xs text-fg-secondary">{hint}</p>
+            {hint && <p className="text-xs text-fg-secondary">{hint}</p>}
           </div>
         )}
       </SwapFrame>
@@ -162,13 +184,15 @@ interface SectionProps {
   alone: boolean;
   optionsOf: ReturnType<typeof useSwapOptions>;
   asked: SwapAsk | null;
+  /** What waits for the place of the next pick that is pressed */
+  bring: string | null;
   onAsk: (ask: SwapAsk) => void;
   onPicks: (picks: string[]) => void;
   onInfo: (value: string) => void;
   context: SwapContext;
 }
 
-function Section({ section, alone, optionsOf, asked, onAsk, onPicks, onInfo, context }: SectionProps) {
+function Section({ section, alone, optionsOf, asked, bring, onAsk, onPicks, onInfo, context }: SectionProps) {
   const { slot, title, picks, start, limit, unsaid, always = [] } = section;
   const { content, dictionary } = context;
   const t = dictionary.swaps;
@@ -187,6 +211,7 @@ function Section({ section, alone, optionsOf, asked, onAsk, onPicks, onInfo, con
   const rank = ({ value, before }: SwapPlace) => order.indexOf(before ?? value);
   const own = [...places].sort((a, b) => rank(a) - rank(b)).map((place) => ({ ...optionsOf(slot, [place.value])[0], place }));
   const fixed = inOrder(slot, optionsOf(slot, always.filter((value) => !picks.includes(value) && content.get('spell', value)?.data.level)));
+  const [coming] = bring ? optionsOf(slot, [bring]) : [];
   const long = own.length + fixed.length >= SEARCH_FROM;
   const shown = long ? filterOptions(own, filter) : own;
   const shownFixed = long ? filterOptions(fixed, filter) : fixed;
@@ -203,7 +228,7 @@ function Section({ section, alone, optionsOf, asked, onAsk, onPicks, onInfo, con
         option={option}
         line={changed ? <span className="realm-swap-lead">{old === null ? t.added : formatMessage(t.insteadShort, { name: old })}</span> : option.line}
         marked={changed || asked?.value === value}
-        action={open ? { label: old === null ? formatMessage(t.swapOf, { name: option.name }) : formatMessage(t.changeOf, { add: option.name, remove: old }), icon: 'swap', onSelect: () => onAsk({ slot: slot.id, value }) } : undefined}
+        action={coming ? { label: formatMessage(t.bringOf, { add: coming.name, remove: option.name }), icon: 'swap', onSelect: () => onPicks(replacePick(picks, value, coming.value)) } : open ? { label: old === null ? formatMessage(t.swapOf, { name: option.name }) : formatMessage(t.changeOf, { add: option.name, remove: old }), icon: 'swap', onSelect: () => onAsk({ slot: slot.id, value }) } : undefined}
         undo={changed ? { text: t.undo, label: old === null ? formatMessage(t.undoAdded, { name: option.name }) : formatMessage(t.undoOf, { add: option.name, remove: old }), onUndo: () => onPicks(takeBack(picks, place)) } : undefined}
         info={infoOf(option)}
       />
@@ -227,6 +252,7 @@ function Section({ section, alone, optionsOf, asked, onAsk, onPicks, onInfo, con
           {count}
         </ChoiceHead>
       )}
+      {coming && <BringNote option={coming} dictionary={dictionary} />}
       {long && <SwapFilters slot={slot} options={[...own, ...fixed]} filter={filter} onChange={setFilter} dictionary={dictionary} />}
       {long && shown.length + shownFixed.length === 0 && <p className="text-sm text-fg-secondary">{spells ? spellPicker.noResults : t.none}</p>}
       {(shown.length + shownFixed.length > 0 || free > 0) && (

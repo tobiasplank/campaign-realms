@@ -7,7 +7,6 @@ export const texts = {
     done: "Done",
     goOn: "Play on like this",
     resetDone: "What you had chosen before the rest counts again.",
-    ask: { spells: "Do you want to change your prepared spells?", choices: "Do you want to change some of your choices, such as prepared spells or weapons?", others: { spells: "Do you want to change the prepared spells?", choices: "Do you want to change some of the character's choices, such as prepared spells or weapons?" }, change: "Change", keep: "Keep them" },
-    hint: "Your DM and the campaign see the choices stored on the sheet.",
+    ask: { cantrips: "Do you want to swap a cantrip?", spells: "Do you want to change your prepared spells?", choices: "Do you want to change some of your choices, such as prepared spells or weapons?", others: { cantrips: "Do you want to swap one of the character's cantrips?", spells: "Do you want to change the prepared spells?", choices: "Do you want to change some of the character's choices, such as prepared spells or weapons?" }, change: "Change", keep: "Keep them" },
   },
 };

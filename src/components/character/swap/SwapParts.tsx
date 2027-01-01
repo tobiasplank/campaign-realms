@@ -5,7 +5,7 @@
  * there is room, otherwise from the bottom (redesign, drawing "stil-tauschen").
  * Nothing is stored before both sides are chosen.
  */
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
@@ -132,6 +132,16 @@ export const FreeRow = ({ name, text, marked, onSelect }: { name: string; text: 
       </span>
     </button>
   </li>
+);
+
+/** A spell that has no place yet, and the question which one goes for it */
+export const BringNote = ({ option, dictionary }: { option: SwapOption; dictionary: TranslationDictionary }) => (
+  <p className="realm-swap-known" role="status">
+    {option.picture && <span className="realm-choice-row__picture">{option.picture}</span>}
+    <span>
+      <Named text={dictionary.swaps.bring} name={option.name} />
+    </span>
+  </p>
 );
 
 /** The search and the filters of spells, the same for what the character has and for what may come */
@@ -266,11 +276,27 @@ export function SwapFrame({ children, question, onClose, onInfo, dictionary }: S
   const id = question ? `${question.slot.id}|${question.known?.value ?? ''}` : null;
   const beside = wide && id !== null;
 
+  // With the choice beside it the list takes one column: the row that was pressed stays where it was
+  const pressed = useRef<{ row: Element; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const press = pressed.current;
+    pressed.current = null;
+    if (!beside) return;
+    if (!press?.row.isConnected) {
+      // Asked from outside: the row may lie further down
+      ref.current?.querySelector('.realm-swap__list .realm-chosen')?.closest('li')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      return;
+    }
+    let scroller = ref.current?.parentElement ?? null;
+    while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+    (scroller ?? document.scrollingElement)?.scrollBy({ top: press.row.getBoundingClientRect().top - press.top, behavior: 'instant' });
+  }, [beside, id, ref]);
+
   // Beside the list the choice takes the focus and gives it back, as the drawer does
   useEffect(() => {
     if (!beside) return;
     opener.current = document.activeElement;
-    side.current?.focus();
+    side.current?.focus({ preventScroll: true });
     const root = ref.current;
     return () => {
       // Whoever pressed something else meanwhile keeps the focus there
@@ -292,7 +318,16 @@ export function SwapFrame({ children, question, onClose, onInfo, dictionary }: S
   const choice = question && <SwapChoice key={id} question={question} onInfo={(value) => onInfo(question.slot, value)} dictionary={dictionary} />;
   return (
     <div ref={ref} tabIndex={-1} className="realm-swap" data-beside={beside || undefined}>
-      <div className="realm-swap__list">{children(wide)}</div>
+      {/* eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions -- only notes where the pressed row stands; the rows are real buttons */}
+      <div
+        className="realm-swap__list"
+        onClickCapture={(event) => {
+          const row = event.target instanceof Element ? event.target.closest('li') : null;
+          pressed.current = row && { row, top: row.getBoundingClientRect().top };
+        }}
+      >
+        {children(wide)}
+      </div>
       {question && wide && (
         // eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions -- Escape closes the choice from every control in it, its close button does the same
         <section

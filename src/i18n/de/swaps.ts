@@ -27,6 +27,8 @@ export const texts: typeof english = {
     free: { one: "Freier Platz", some: "{count} freie Plätze" },
     fill: { spell: "Neuen Zauber wählen", other: "Etwas Neues wählen" },
     forFree: { text: "Für den {name}", place: "freien Platz" },
+    bring: "{name} vorbereiten: Welcher Zauber soll dafür weg?",
+    bringOf: "{remove} durch {add} ersetzen",
     count: "{count} vorbereitet",
     countOf: "{count} von {max} vorbereitet",
     always: "Immer vorbereitet, zählt nicht mit",

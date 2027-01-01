@@ -78,7 +78,6 @@ export default function RestChoicesPanel({ rest, since, build, sheetRevision, st
       title={rest === 'short' ? t.titleShort : t.title}
       sections={sections}
       buttons={{ goOn: t.goOn, done: t.done }}
-      hint={t.hint}
       onDone={onClose}
       onHide={onHide}
       onPicks={setPicks}

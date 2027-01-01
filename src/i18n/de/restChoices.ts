@@ -9,7 +9,6 @@ export const texts: typeof english = {
     done: "Fertig",
     goOn: "So weiterspielen",
     resetDone: "Es gilt wieder, was du vor der Rast gewählt hattest.",
-    ask: { spells: "Möchtest du deine vorbereiteten Zauber ändern?", choices: "Möchtest du etwas an deinen Wahlen ändern, zum Beispiel vorbereitete Zauber oder Waffen?", others: { spells: "Möchtest du die vorbereiteten Zauber ändern?", choices: "Möchtest du etwas an den Wahlen des Charakters ändern, zum Beispiel vorbereitete Zauber oder Waffen?" }, change: "Ändern", keep: "So lassen" },
-    hint: "Dein DM und die Kampagne sehen die Wahlen, die auf dem Bogen gespeichert sind.",
+    ask: { cantrips: "Möchtest du einen Zaubertrick tauschen?", spells: "Möchtest du deine vorbereiteten Zauber ändern?", choices: "Möchtest du etwas an deinen Wahlen ändern, zum Beispiel vorbereitete Zauber oder Waffen?", others: { cantrips: "Möchtest du einen Zaubertrick des Charakters tauschen?", spells: "Möchtest du die vorbereiteten Zauber ändern?", choices: "Möchtest du etwas an den Wahlen des Charakters ändern, zum Beispiel vorbereitete Zauber oder Waffen?" }, change: "Ändern", keep: "So lassen" },
   },
 };
