@@ -16,13 +16,13 @@
       "de": "Überlegst du es dir anders, melde dich sofort bei uns. Etwa eine Stunde lang können wir dein Konto zurückholen, danach nicht mehr."
     },
     {
-      "en": "Your characters are deleted too. For each of your campaigns with other members you choose who takes it over.",
-      "de": "Deine Charaktere werden mit gelöscht. Für jede deiner Kampagnen mit anderen Mitgliedern wählst du, wer sie übernimmt."
+      "en": "Your characters and chat messages are deleted too. For each of your campaigns with other members you choose who takes it over.",
+      "de": "Deine Charaktere und Chatnachrichten werden mit gelöscht. Für jede deiner Kampagnen mit anderen Mitgliedern wählst du, wer sie übernimmt."
     }
   ],
   "details": {
-    "en": "You also get an email once the deletion has begun. You find our address in the imprint.\n\nIf you choose nobody, the other members can still take the campaign over themselves. If nobody does, it is deleted for everyone after 14 days. Your secret notes are lost in any case. A campaign that only you are in is deleted together with your account.\n\nWhat you wrote in other people's campaigns stays there, but without your name. The same goes for your NPCs.",
-    "de": "Sobald die Löschung beginnt, bekommst du auch eine E-Mail. Unsere Adresse steht im Impressum.\n\nWählst du niemanden, können die anderen Mitglieder die Kampagne noch selbst übernehmen. Tut es niemand, wird sie nach 14 Tagen für alle gelöscht. Deine geheimen Notizen sind dann auf jeden Fall verloren. Eine Kampagne, in der nur du bist, wird mit deinem Konto gelöscht.\n\nWas du in Kampagnen anderer geschrieben hast, bleibt dort, aber ohne deinen Namen. Das gilt auch für deine NPCs."
+    "en": "You also get an email once the deletion has begun. You find our address in the imprint.\n\nIf you choose nobody, the other members can still take the campaign over themselves. If nobody does, it is deleted for everyone after 14 days. If no other DM can open your secret notes, they are lost then. A campaign that only you are in is deleted together with your account.\n\nWhat you wrote in other people's campaigns stays there, but without your name. The same goes for your NPCs.",
+    "de": "Sobald die Löschung beginnt, bekommst du auch eine E-Mail. Unsere Adresse steht im Impressum.\n\nWählst du niemanden, können die anderen Mitglieder die Kampagne noch selbst übernehmen. Tut es niemand, wird sie nach 14 Tagen für alle gelöscht. Kann kein anderer DM deine geheimen Notizen öffnen, sind sie dann verloren. Eine Kampagne, in der nur du bist, wird mit deinem Konto gelöscht.\n\nWas du in Kampagnen anderer geschrieben hast, bleibt dort, aber ohne deinen Namen. Das gilt auch für deine NPCs."
   },
   "image": {
     "en": "/releases/20270105-delete-account/delete-en.webp",

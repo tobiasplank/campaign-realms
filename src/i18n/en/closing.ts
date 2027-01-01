@@ -16,7 +16,7 @@ export const texts = {
       nobody: "Nobody",
       optionDm: "{name}, DM",
       optionPlayer: "{name}, plays",
-      nobodyText: "If nobody takes it over, it is deleted for everyone in 14 days. Your secret notes are lost in any case.",
+      nobodyText: "If nobody takes it over, it is deleted for everyone in 14 days. If no other DM can open your secret notes, they are lost then.",
       dmText: "{name} takes over the campaign and keeps access to all secret notes.",
       playerText: "{name} becomes a DM, takes over the campaign and sees all secret notes.",
       keyMissing: "{name} can't open the secret notes yet. Keep this page open for a moment. If you delete your account before that, the notes are lost.",

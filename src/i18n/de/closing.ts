@@ -18,7 +18,7 @@ export const texts: typeof english = {
       nobody: "Niemand",
       optionDm: "{name}, DM",
       optionPlayer: "{name}, spielt mit",
-      nobodyText: "Übernimmt sie niemand, wird sie in 14 Tagen für alle gelöscht. Deine geheimen Notizen sind auf jeden Fall verloren.",
+      nobodyText: "Übernimmt sie niemand, wird sie in 14 Tagen für alle gelöscht. Kann kein anderer DM deine geheimen Notizen öffnen, sind sie dann verloren.",
       dmText: "{name} übernimmt die Kampagne und behält Zugriff auf alle geheimen Notizen.",
       playerText: "{name} wird DM, übernimmt die Kampagne und sieht alle geheimen Notizen.",
       keyMissing: "{name} kann die geheimen Notizen noch nicht öffnen. Lass diese Seite kurz offen. Löschst du dein Konto vorher, sind die Notizen verloren.",
