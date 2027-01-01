@@ -47,7 +47,7 @@ import { panelAfterTurn } from '../../lib/encounters/panelTurn';
 import { opensSecond, weaponFacts, type WeaponFacts } from '../../lib/encounters/weaponFacts';
 import { activeConditions } from '../../lib/play/conditions';
 import { SKILL_ABILITY } from '../../lib/srd/vocabulary';
-import { castOptions, castWith, type CastOption } from '../../lib/play/spellbook';
+import { castOptions, castWith, usesSlots, type CastOption } from '../../lib/play/spellbook';
 import { refundPaid, spendUses, spentUses } from '../../lib/play/state';
 import { poolHealing, type FeatureAction } from '../../lib/encounters/features';
 import { actionEvents, damageRoll } from '../../lib/encounters/actions';
@@ -584,7 +584,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
             picture={item.image}
             label={item.name}
             detail={detailOf(at)}
-            {...(locked ? { reason: t.castBlocked.short } : none ? { reason: t.noSlots } : {})}
+            {...(locked ? { reason: t.castBlocked.short } : none ? { reason: usesSlots(item.entry) ? t.noSlots : t.noCharges } : {})}
             marks={[
               ...(free ? [{ text: formatMessage(field.marks.free, { left: gratis }), gold: true as const }] : []),
               { text: level === 0 ? field.marks.cantrip : formatMessage(field.marks.level, { level }) },

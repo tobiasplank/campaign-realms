@@ -198,6 +198,9 @@ export function spellbookEntries(sheet: CharacterSheet, content: RulesContent, i
 /** Stands in the spellbook without being prepared, also when an item casts it meanwhile */
 export const isUnprepared = (entry: SpellbookEntry): boolean => !entry.prepared && !entry.always && entry.sources.some(({ origin }) => origin === 'book');
 
+/** Whether it takes spell slots: through an item, a spell that only stands in the spellbook beside it still costs the item's charges */
+export const usesSlots = (entry: SpellbookEntry): boolean => entry.sources.some(({ kind, origin }) => kind !== 'item' && origin !== 'book');
+
 /** Prepared spells against the limit, per class that prepares from its list */
 export function preparedCounts(sheet: CharacterSheet): { key: string; ref: string; count: number; max: number }[] {
   return sheet.spellcastingClasses.filter((casting) => casting.preparedSpells > 0).map((casting) => ({ key: casting.prefix, ref: casting.class, count: casting.preparedList.length, max: casting.preparedSpells }));
@@ -237,10 +240,8 @@ export function castChoices(entry: SpellbookEntry, state: CharacterPlayState, li
   const choices: CastChoice[] = [];
   for (const source of entry.sources) if (source.item?.atWill) choices.push({ option: { kind: 'at-will', item: source.ref, level: source.item.level }, usable: true });
   choices.push(...ritual);
-  // Held in an item, a spell that only stands in the spellbook still costs the item's charges, no slot
-  const viaSlots = entry.sources.some((source) => source.kind !== 'item' && source.origin !== 'book');
   // Without slots a spell may still have a free cast from the sheet
-  const slots = slotChoices(state, limits, entry.level, entry.ref).filter((option) => viaSlots || option.kind === 'free');
+  const slots = slotChoices(state, limits, entry.level, entry.ref).filter((option) => usesSlots(entry) || option.kind === 'free');
   choices.push(...slots.filter((option) => option.kind === 'free').map((option) => ({ option, usable: option.left > 0 })));
   for (const source of entry.sources) {
     if (!source.item || source.item.atWill || source.item.charges <= 0) continue;

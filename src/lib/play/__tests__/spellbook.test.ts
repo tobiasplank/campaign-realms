@@ -3,7 +3,7 @@ import { createRulesContent } from '../../rules/srd521/content';
 import { loadSrdSources, makeBuild, ref } from '../../rules/srd521/__tests__/fixtures';
 import { deriveCharacterSheet } from '../../rules/srd521/derive';
 import { emptyPlayState, playLimits, parsePlayState } from '../state';
-import { castableNow, castChoices, castOptions, castWayOf, castWith, castingStats, distinctStats, itemChargesKey, itemSpellGrants, isUnprepared, mainChoice, optionFor, parseCastWay, slotLevels, spellbookEntries } from '../spellbook';
+import { castableNow, castChoices, castOptions, castWayOf, castWith, castingStats, distinctStats, itemChargesKey, itemSpellGrants, isUnprepared, mainChoice, optionFor, parseCastWay, slotLevels, spellbookEntries, usesSlots } from '../spellbook';
 
 const staff = {
   kind: 'item' as const,
@@ -100,10 +100,12 @@ describe('spellbook model', () => {
     expect(missile.kinds.map(({ kind }) => kind)).toEqual(missile.kinds.map(() => 'item'));
     expect(missile.kinds[0]).toMatchObject(at(1, 1));
     expect(isUnprepared(missile.entry)).toBe(true);
+    expect(usesSlots(missile.entry)).toBe(false);
     // Prepared: slots too, and nothing left to prepare
     const ready = waysOf(wizardWith('magic-missile'), 'magic-missile');
     expect(ready.kinds.filter(({ kind }) => kind === 'slot').map(({ level }) => level)).toEqual([1, 2, 3]);
     expect(isUnprepared(ready.entry)).toBe(false);
+    expect(usesSlots(ready.entry)).toBe(true);
 
     // Another item, at the level of its own
     const fireball = waysOf(wizardWith('shield'), 'fireball', staff.ref);

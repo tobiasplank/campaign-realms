@@ -619,6 +619,7 @@ export const texts = {
       actions: "Actions",
       spells: "Spells",
       noSlots: "No spell slot left",
+      noCharges: "Not enough charges left",
       castBlocked: {
         short: "Cast on the player's device",
         owner: "Only the character's player can cast spells that use spell slots, because their device keeps the slots. Cantrips work from here.",

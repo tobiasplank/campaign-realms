@@ -69,6 +69,7 @@ export const texts: typeof english = {
       optionLeft: "{left} übrig",
       none: "Keine",
       noCast: "Kein Platz frei",
+      noCharges: "Nicht genug Ladungen übrig",
     },
     area: { sphere: "Kugel {size}", cone: "Kegel {size}", cube: "Würfel {size}", line: "Linie {size}", lineWide: "Linie {size} × {width}", cylinder: "Zylinder {size}", emanation: "Ausstrahlung {size}" },
     sources: {
