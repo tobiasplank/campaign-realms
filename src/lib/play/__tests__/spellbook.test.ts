@@ -37,7 +37,8 @@ describe('spellbook model', () => {
     const limits = playLimits(withItems, content, null);
     expect(limits.uses.find((use) => use.key === itemChargesKey(staff.ref))).toMatchObject({ max: 10, recharge: 'long' });
     const fireball = spellbookEntries(withItems, content, grants).find((entry) => entry.ref === ref('spell', 'fireball'))!;
-    expect(fireball.always).toBe(true);
+    // It costs charges, so it is no prepared spell
+    expect(fireball.always).toBe(false);
     const options = castOptions(fireball, emptyPlayState(), limits);
     // Level 3 Wizards have no level 3 slots: only the staff's charges
     expect(options).toEqual([{ kind: 'item', key: itemChargesKey(staff.ref), item: staff.ref, cost: 3, left: 10, level: 3 }]);

@@ -85,6 +85,9 @@ export const spellSlotsOf = (classes: readonly SpellcastingInfo[]): SpellSlots =
 export const alwaysReady = ({ spellcastingClasses, spellGroups }: Pick<CharacterSheet, 'spellcastingClasses' | 'spellGroups'>): ReadonlySet<string> =>
   new Set([...spellcastingClasses.flatMap(({ alwaysPrepared, featureSpells }) => [...alwaysPrepared, ...featureSpells]), ...spellGroups.flatMap(({ spells }) => spells)]);
 
+/** A spell among those a class prepares that is ready without it, through the species or a feat: its place is free for another one */
+export const readyAnyway = ({ id }: Pick<ChoiceSlot, 'id'>, value: string, always: ReadonlySet<string>): boolean => id.endsWith('.spells') && always.has(value);
+
 /** Spells by level. `slots`: levels with slots stand there without a spell too, so a gap shows; not above `highest`, where nothing could fill it */
 export function byLevel<T extends { level: number }>(options: readonly T[], slots: readonly number[] = [], highest = Infinity): { level: number; options: T[] }[] {
   const levels = new Set([...options.map(({ level }) => level), ...slots.flatMap((count, index) => (count > 0 && index < highest ? [index + 1] : []))]);

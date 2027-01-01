@@ -15,6 +15,7 @@ import '../../../i18n/parts/swaps';
 import type { LevelUpPlan, LevelUpSwapSlot } from '../../../lib/rules/srd521/advancement';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import { blockingSource, takenOptions } from '../../../lib/rules/srd521/sources';
+import { readyAnyway } from '../../../lib/rules/srd521/swapping';
 import type { ChoiceSlot } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
@@ -130,6 +131,7 @@ export default function SwapStep({ levels, plan, onChange, content, labels, dict
                   marked={swapped || (openSlot && asked?.level === info.index && asked.slot === slot.id && asked.remove === before.value)}
                   action={swapped ? { label: formatMessage(s.changeOf, names), onSelect: ask } : free ? { label: formatMessage(s.swapOf, { name: option.name }), icon: 'swap', onSelect: ask } : undefined}
                   undo={swapped ? { text: s.undo, label: formatMessage(s.undoOf, names), onUndo: () => onChange(withSwap(plan, all, info.index, slot.id, null)) } : undefined}
+                  note={readyAnyway(slot, option.value, frames.get(info.index)?.always ?? new Set()) && choices.alwaysAnyway}
                   info={infoOf(slot, option)}
                 />
               );

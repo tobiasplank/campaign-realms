@@ -7,7 +7,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { changedAtRest } from '../../../lib/rules/srd521/restChoices';
 import { takenOptions } from '../../../lib/rules/srd521/sources';
-import { allowsPicks, heldBeside, replacePick, swapCount, swapPlaces, takeBack, type SwapPlace } from '../../../lib/rules/srd521/swapping';
+import { allowsPicks, heldBeside, readyAnyway, replacePick, swapCount, swapPlaces, takeBack, type SwapPlace } from '../../../lib/rules/srd521/swapping';
 import type { ChoiceSlot } from '../../../lib/rules/srd521/types';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characterWizard';
@@ -165,7 +165,7 @@ export default function SwapDialog({ title, sections, ask = null, bring = null, 
         {() => (
           <div className="space-y-8">
             {sections.map((section) => (
-              <Section key={section.slot.id} section={section} levels={levelsOf(section)} alone={sections.length === 1} optionsOf={optionsOf} asked={asked?.slot === section.slot.id ? asked : null} bring={brought?.slot === section.slot.id ? brought.value : null} onAsk={setAsked} onPicks={(picks) => { setBrought(null); onPicks([[section.slot.id, picks]]); }} onInfo={(value) => setDetail({ slot: section.slot, value })} context={context} />
+              <Section key={section.slot.id} section={section} levels={levelsOf(section)} always={always} alone={sections.length === 1} optionsOf={optionsOf} asked={asked?.slot === section.slot.id ? asked : null} bring={brought?.slot === section.slot.id ? brought.value : null} onAsk={setAsked} onPicks={(picks) => { setBrought(null); onPicks([[section.slot.id, picks]]); }} onInfo={(value) => setDetail({ slot: section.slot, value })} context={context} />
             ))}
             {always.size > 0 && sections.some(({ slot }) => standsByLevel(slot)) && <p className="text-xs text-fg-secondary">{t.always}</p>}
           </div>
@@ -183,6 +183,8 @@ interface SectionProps {
   section: SwapSection;
   /** Leveled spells stand by level */
   levels?: SwapLevels;
+  /** Ready without being chosen */
+  always: ReadonlySet<string>;
   /** The only one of the window: the window's title says what it is */
   alone: boolean;
   optionsOf: ReturnType<typeof useSwapOptions>;
@@ -195,7 +197,7 @@ interface SectionProps {
   context: SwapContext;
 }
 
-function Section({ section, levels, alone, optionsOf, asked, bring, onAsk, onPicks, onInfo, context }: SectionProps) {
+function Section({ section, levels, always, alone, optionsOf, asked, bring, onAsk, onPicks, onInfo, context }: SectionProps) {
   const { slot, title, picks, start, limit, unsaid } = section;
   const { dictionary } = context;
   const t = dictionary.swaps;
@@ -232,6 +234,7 @@ function Section({ section, levels, alone, optionsOf, asked, bring, onAsk, onPic
         marked={changed || asked?.value === value}
         action={coming ? { label: formatMessage(t.bringOf, { add: coming.name, remove: option.name }), icon: 'swap', onSelect: () => onPicks(replacePick(picks, value, coming.value)) } : open ? { label: old === null ? formatMessage(t.swapOf, { name: option.name }) : formatMessage(t.changeOf, { add: option.name, remove: old }), icon: 'swap', onSelect: () => onAsk({ slot: slot.id, value }) } : undefined}
         undo={changed ? { text: t.undo, label: old === null ? formatMessage(t.undoAdded, { name: option.name }) : formatMessage(t.undoOf, { add: option.name, remove: old }), onUndo: () => onPicks(takeBack(picks, place)) } : undefined}
+        note={readyAnyway(slot, value, always) && choices.alwaysAnyway}
         info={infoOf(option)}
       />
     );
