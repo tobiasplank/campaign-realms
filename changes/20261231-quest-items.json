@@ -1,0 +1,6 @@
+{
+  "parts": { "quests": "major", "shops": "minor", "inventory": "minor", "design-system": "patch" },
+  "summary": "A quest names the items it is about, counts them, takes them at its end and lets the DM protect them, so the shop asks before too few would be left",
+  "minClient": true,
+  "note": "20261231-quest-items"
+}

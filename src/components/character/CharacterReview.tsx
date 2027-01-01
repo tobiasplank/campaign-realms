@@ -19,6 +19,7 @@ import BackLink from '../base/BackLink';
 import IdentityGate from '../identity/IdentityGate';
 import CharacterSheetTabs from './sheet/CharacterSheetTabs';
 import { SheetPapersProvider } from '../documents/SheetPapers';
+import { SheetQuestsProvider } from '../quests/SheetQuests';
 import type { CampaignModules } from '../../types/database.types';
 import { stillHead } from './sheet/CoreStats';
 import { useInventoryLedger } from './useInventoryLedger';
@@ -688,7 +689,9 @@ function CharacterReview({ lang, userId, sources, ...initialProps }: CharacterRe
         <CampaignRulesGate sources={sources} campaignId={props.record.campaignId} characterId={props.record.id} identity={identity} dictionary={dictionary}>
           {(content) => (
             <SheetPapersProvider campaign={papers} characterId={props.record.id} identity={identity} isDm={props.isDm}>
-              <Review {...props} outcomes={outcomes} confirmed={confirmed} reloadFailed={failed} openChanges={open} reload={reload} lang={lang} identity={identity} content={content} dictionary={dictionary} />
+              <SheetQuestsProvider campaignId={papers && modules.quests ? papers.id : null} identity={identity}>
+                <Review {...props} outcomes={outcomes} confirmed={confirmed} reloadFailed={failed} openChanges={open} reload={reload} lang={lang} identity={identity} content={content} dictionary={dictionary} />
+              </SheetQuestsProvider>
             </SheetPapersProvider>
           )}
         </CampaignRulesGate>

@@ -12,7 +12,6 @@ import Button from '../base/Button.astro';
 import Heading from '../base/Heading.astro';
 import { deckle, roadPlan, type Point } from '../../lib/home/road';
 import { ROAD_DONE, ROAD_NOW, ROAD_PLANNED, type RoadItemPicture } from '../../lib/home/roadmap';
-import backpack from './pictures/item-backpack.webp?url';
 import tent from './pictures/item-tent.webp?url';
 import lantern from './pictures/item-hooded-lantern.webp?url';
 import map from './pictures/item-map.webp?url';
@@ -20,7 +19,6 @@ import dice from './pictures/item-dice.webp?url';
 const { t, locale } = Astro.locals;
 
 const PICTURES: Record<RoadItemPicture, string> = {
-  backpack,
   tent,
   'hooded-lantern': lantern,
   map,

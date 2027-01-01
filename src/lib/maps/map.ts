@@ -10,6 +10,7 @@ import { BASE64, hasOnly, isInt, isObject, isOneOf, isText, isUuid, objectWith }
 import { isAudienceKey } from '../wiki/doc';
 import { GRID_SHAPES, SIZE_MIN, STRETCH_MAX, STRETCH_MIN, type MapGrid } from './grid';
 import { LOCK_BYTES } from './tileKeys';
+import { hasRoads, parseRoads, type RoadsPart } from './network/roads';
 import { MAP_EDGE_MAX, packPlan, type MapSize } from './tiles';
 
 export const MAP_LIMITS = { title: 120, folder: 60, linkLabel: 80, links: 200, places: 300, tileBytes: 2 * 1024 * 1024 } as const;
@@ -87,6 +88,8 @@ export interface MapPayload {
   links: MapLink[];
   /** Places players know; missing when there are none */
   places?: MapPlace[];
+  /** Roads and waterways players know (plan 10); missing when there are none */
+  roads?: RoadsPart;
   /** Audience key of the parties and characters who see it, when not everyone does */
   audience?: string;
   /** Fog lies on it: only DM roles read this map, every group sees a view of its own (fog/) */
@@ -116,6 +119,8 @@ export interface MapSecretPayload {
   placeId: string | null;
   places: MapPlace[];
   links: MapLink[];
+  /** Roads and waterways only DM roles know, and bridges at them; missing when there are none */
+  roads?: RoadsPart;
 }
 
 const PATH = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.bin$/;
@@ -206,7 +211,7 @@ function parseFog(value: unknown): MapFog | null {
   return { key: raw.key, sheet: raw.sheet.toLowerCase(), shift: { x: shift.x, y: shift.y }, ...(raw.title === undefined ? {} : { title: raw.title.trim() }), look: raw.look };
 }
 
-const KEYS = ['v', 'title', 'folder', 'placeId', 'picture', 'grid', 'cell', 'north', 'links', 'places', 'audience', 'fog'];
+const KEYS = ['v', 'title', 'folder', 'placeId', 'picture', 'grid', 'cell', 'north', 'links', 'places', 'roads', 'audience', 'fog'];
 
 export function parseMap(value: unknown): MapPayload | null {
   if (!isObject(value) || value.v !== 1 || !hasOnly(value, KEYS)) return null;
@@ -221,20 +226,23 @@ export function parseMap(value: unknown): MapPayload | null {
   const links = parseLinks(value.links, picture);
   const places = value.places === undefined ? [] : parsePlaces(value.places, picture);
   if (!links || !places || (value.audience !== undefined && !isAudienceKey(value.audience))) return null;
+  const roads = value.roads === undefined ? undefined : parseRoads(value.roads, 'map');
+  if (roads === null) return null;
   const fog = value.fog === undefined ? null : parseFog(value.fog);
   // With an audience the automat would show the whole map to its group
   if (value.fog !== undefined && (!fog || value.audience !== undefined)) return null;
-  return { v: 1, title: value.title.trim(), folder: value.folder.trim(), placeId: value.placeId === null ? null : value.placeId.toLowerCase(), picture, grid, cell, north: value.north, links, ...(places.length > 0 ? { places } : {}), ...(isAudienceKey(value.audience) ? { audience: value.audience } : {}), ...(fog ? { fog } : {}) };
+  return { v: 1, title: value.title.trim(), folder: value.folder.trim(), placeId: value.placeId === null ? null : value.placeId.toLowerCase(), picture, grid, cell, north: value.north, links, ...(places.length > 0 ? { places } : {}), ...(hasRoads(roads) ? { roads } : {}), ...(isAudienceKey(value.audience) ? { audience: value.audience } : {}), ...(fog ? { fog } : {}) };
 }
 
 /** Its marks may lie anywhere a map can reach: the size stands in the map only */
 const ANYWHERE: MapSize = { width: MAP_EDGE_MAX, height: MAP_EDGE_MAX };
 
 export function parseMapSecret(value: unknown): MapSecretPayload | null {
-  const raw = objectWith(value, ['v', 'mapId', 'placeId', 'places', 'links']);
+  const raw = objectWith(value, ['v', 'mapId', 'placeId', 'places', 'links', 'roads']);
   if (!raw || raw.v !== 1 || !isUuid(raw.mapId) || (raw.placeId !== null && !isUuid(raw.placeId))) return null;
   const places = parsePlaces(raw.places, ANYWHERE, HIDDEN_LIMITS.places);
   const links = parseLinks(raw.links, ANYWHERE, HIDDEN_LIMITS.links);
-  if (!places || !links) return null;
-  return { v: 1, mapId: raw.mapId.toLowerCase(), placeId: raw.placeId === null ? null : raw.placeId.toLowerCase(), places, links };
+  const roads = raw.roads === undefined ? undefined : parseRoads(raw.roads, 'secret');
+  if (!places || !links || roads === null) return null;
+  return { v: 1, mapId: raw.mapId.toLowerCase(), placeId: raw.placeId === null ? null : raw.placeId.toLowerCase(), places, links, ...(hasRoads(roads) ? { roads } : {}) };
 }

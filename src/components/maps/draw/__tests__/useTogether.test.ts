@@ -9,6 +9,7 @@ import { openDrawing, type DrawingSaver } from '../../../../lib/maps/drawing/sav
 import { partsOf, setPart } from '../../../../lib/maps/drawing/merge';
 import { barrel, idOf } from '../../../../lib/maps/drawing/__tests__/examples';
 import { server } from '../../../../lib/maps/drawing/__tests__/pieceServer';
+import { turn } from '../../../../lib/crypto/__tests__/packingInStep';
 import type { MapAccess } from '../../OpenMapPage';
 import type { TogetherInHand } from '../useTogether';
 
@@ -21,6 +22,7 @@ vi.mock('react', async (original) => {
   const names = ['useCallback', 'useRef', 'useState', 'useEffect'];
   return { ...real, ...Object.fromEntries(names.map((name) => [name, (...args: never[]) => current.page!.hooks[name](...args)])) };
 });
+vi.mock('../../../../lib/crypto/packing', () => import('../../../../lib/crypto/__tests__/packingInStep'));
 vi.mock('../../../../lib/api/request', () => ({
   apiFetch: async (_url: string, init: { body: string }) => {
     for (const stream of streams) if (stream.readyState === 1) stream.tell('live', JSON.stringify({ ...JSON.parse(init.body), from: USER }));
@@ -95,11 +97,11 @@ async function openWindow(store: Parameters<typeof openDrawing>[0], letter: stri
 async function pass(ms: number) {
   for (let gone = 0; gone < ms; gone += 20) {
     await vi.advanceTimersByTimeAsync(20);
-    await new Promise((resolve) => setImmediate(resolve));
+    await turn();
   }
 }
 
-/** Packing uses real streams, which take longer than the clock of the test on a busy computer */
+/** At most some seconds on the clock of the test */
 async function until<T>(read: () => T, wanted: T) {
   for (let tries = 0; tries < 200 && JSON.stringify(read()) !== JSON.stringify(wanted); tries += 1) await pass(20);
   expect(read()).toEqual(wanted);

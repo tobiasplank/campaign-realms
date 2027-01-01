@@ -111,7 +111,7 @@ export async function loadCharacterSheets(input: InitiativeInput): Promise<Map<s
       }
       const ledger = ledgers?.(characterId);
       const play = plays.get(characterId);
-      result.set(characterId, { sheet: campaignPlaySheet(build, content, { ledger, play }), content, revision, build, ...(ledger ? { ledger } : {}), ...(play ? { play } : {}) });
+      result.set(characterId, { sheet: campaignPlaySheet(build, content, { ledger, play, revision }), content, revision, build, ...(ledger ? { ledger } : {}), ...(play ? { play } : {}) });
     } catch (err) {
       console.error('[encounters] Deriving a sheet failed:', err);
     }

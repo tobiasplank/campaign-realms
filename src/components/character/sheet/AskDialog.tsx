@@ -29,6 +29,7 @@ import type { ChangeDraft } from '../../../lib/campaign/inventoryStore';
 import { askDraft, type Wish } from '../../../lib/campaign/itemRequests';
 import type { TextItem } from '../../../lib/campaign/textReplace';
 import { uuidV7 } from '../../../lib/crypto/campaignContent';
+import { pieceCost } from '../../../lib/items/bundles';
 import { cardKind } from '../../../lib/items/cards';
 import { itemWeight } from '../../../lib/items/load';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
@@ -130,7 +131,7 @@ export default function AskDialog({ characterId, from, openCount, content, label
               {shown.map(({ entry, label }) => (
                 <ItemOption key={entry.ref} chosen={picked === entry.ref} onChoose={() => setPicked(entry.ref)} picture={<ItemSymbol image={entryImage(entry)} icon={KIND_ICONS[cardKind(entry.ref, entry.data)]} className="realm-text-item-icon" />} name={label}>
                   <span className="realm-picture-rows__detail">
-                    {[entry.data.cost ? formatPurse(copperToCoins(entry.data.cost, book), book, dictionary.currencies, lang) : null, formatMeasure(itemWeight(entry), 'pound', lang)].filter(Boolean).join(' · ')}
+                    {[pieceCost(entry) ? formatPurse(copperToCoins(pieceCost(entry) ?? 0, book), book, dictionary.currencies, lang) : null, formatMeasure(itemWeight(entry), 'pound', lang)].filter(Boolean).join(' · ')}
                   </span>
                 </ItemOption>
               ))}

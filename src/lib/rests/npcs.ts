@@ -7,6 +7,8 @@
 import { restOfLength } from '../calendar/time';
 import type { CampaignKeys } from '../campaign/keys';
 import type { OpenParty, PartyMembership } from '../campaign/parties';
+import type { SupplyRules } from '../campaign/supplyRules';
+import { loadSupplies } from '../campaign/supplyRulesPage';
 import { CharacterApiError } from '../characters/client';
 import type { Identity } from '../crypto/identity';
 import { npcRulesContent } from '../encounters/npcCombat';
@@ -62,6 +64,9 @@ export async function restNpcs(campaignId: string, npcIds: readonly string[], re
   let rules: Promise<RulesContent> | null = null;
   const content = () => (rules ??= loadWizardSources().then((sources) => npcRulesContent(campaignId, keys, identity, sources)));
 
+  let rulesOfSupplies: Promise<SupplyRules> | null = null;
+  const supplies = () => (rulesOfSupplies ??= loadSupplies(campaignId));
+
   const restOne = async (npcId: string): Promise<void> => {
     const list = await fetchNpcs(campaignId);
     const record = list.records.find(({ id }) => id === npcId);
@@ -77,7 +82,7 @@ export async function restNpcs(campaignId: string, npcIds: readonly string[], re
       const { build } = sheet.value;
       const derived = deriveCharacterSheet(build, known);
       // Nobody is asked anything on behalf of an NPC
-      const facts = { ...restFacts({ sheet: derived, build, content: known }), chooses: { short: false, long: false } };
+      const facts = { ...restFacts({ sheet: derived, build, content: known }, await supplies()), chooses: { short: false, long: false } };
       const taken = bookRest(play.value, playLimits(derived, known, null), rest, facts, npcId);
       if (taken) await saveNpcSection(campaignId, npcId, 'state', endRestDice(taken.state), play.handle, keys, identity);
     }

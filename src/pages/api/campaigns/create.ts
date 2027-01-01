@@ -21,6 +21,7 @@ import { resolveLocale, translate } from '../../../i18n';
 import { apiError, logApiError } from '../../../lib/api/errors';
 import { parseUnitChoice, withUnitChoice } from '../../../lib/campaign/units';
 import { withSpellsAfterRest } from '../../../lib/campaign/spellRule';
+import { ALL_SUPPLIES, parseSupplyRules, withSupplyRules } from '../../../lib/campaign/supplyRules';
 import { DEFAULT_ENCOUNTER_OPTIONS, parseEncounterOptionsInput, withEncounterOptions } from '../../../lib/encounters/settings';
 import { DEFAULT_JOURNAL_AUTHOR_MODE, parseJournalSettingsInput, withJournalSettings } from '../../../lib/journal/entry';
 
@@ -36,6 +37,7 @@ const CREATE_KEYS = [
   'character_rules',
   'units',
   'spells_after_rest',
+  'supplies',
   'approval',
   'encounters',
   'journal',
@@ -77,7 +79,7 @@ export const POST: APIRoute = async (context) => {
     const locale = context.locals.locale || resolveLocale(context);
     const body = await readJsonOrNull(context.request);
     if (!isObject(body) || !hasOnly(body, CREATE_KEYS)) return apiError(locale, 'api.invalidRequest', 400);
-    const { title, description, languages, thumbnail_url, thumbnail_crops, modules, message_retention, log_retention, character_rules, units, spells_after_rest, approval, encounters, journal } = body;
+    const { title, description, languages, thumbnail_url, thumbnail_crops, modules, message_retention, log_retention, character_rules, units, spells_after_rest, supplies, approval, encounters, journal } = body;
 
     // 2. Validate title (3 - 60 chars)
     const trimmedTitle = typeof title === 'string' ? title.trim() : '';
@@ -150,6 +152,8 @@ export const POST: APIRoute = async (context) => {
     const unitChoice = units === undefined ? 'language' : parseUnitChoice(units);
     if (!unitChoice) return apiError(locale, 'api.invalidRequest', 400);
     if (spells_after_rest !== undefined && typeof spells_after_rest !== 'boolean') return apiError(locale, 'api.invalidRequest', 400);
+    const supplyChoice = supplies === undefined ? ALL_SUPPLIES : parseSupplyRules(supplies);
+    if (!supplyChoice) return apiError(locale, 'api.invalidRequest', 400);
     const approvalMode = approval === undefined ? DEFAULT_APPROVAL_MODE : parseApprovalMode(approval);
     if (!approvalMode) return apiError(locale, 'api.invalidRequest', 400);
     const encounterOptions = encounters === undefined ? DEFAULT_ENCOUNTER_OPTIONS : parseEncounterOptionsInput(encounters);
@@ -183,7 +187,7 @@ export const POST: APIRoute = async (context) => {
       log_retention_days: logRetention.days,
       log_retention_sessions: logRetention.sessions,
       character_rules: { ...characterRules },
-      module_settings: withJournalSettings(withEncounterOptions(withApprovalMode(withSpellsAfterRest(withUnitChoice({}, unitChoice), spells_after_rest === true), approvalMode), encounterOptions), journalSettings),
+      module_settings: withJournalSettings(withEncounterOptions(withApprovalMode(withSupplyRules(withSpellsAfterRest(withUnitChoice({}, unitChoice), spells_after_rest === true), supplyChoice), approvalMode), encounterOptions), journalSettings),
       is_suspended: false,
       is_archived: false,
     };

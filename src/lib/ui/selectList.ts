@@ -97,6 +97,7 @@ export function selectList(button: HTMLButtonElement, read: () => Choices, choos
       list.replaceChildren(none);
       return;
     }
+    const icons = [...(button.parentElement?.querySelectorAll<HTMLElement>('[data-option-icons] > *') ?? [])];
     list.replaceChildren(
       ...hits.map((option, index) => {
         const entry = document.createElement('li');
@@ -107,7 +108,8 @@ export function selectList(button: HTMLButtonElement, read: () => Choices, choos
         const text = document.createElement('span');
         text.textContent = option.label;
         if (option === chosen) text.className = 'realm-chosen';
-        entry.append(text);
+        const icon = icons.find(({ dataset }) => dataset.value === option.value)?.cloneNode(true);
+        entry.append(...(icon ? [icon] : []), text);
         return entry;
       }),
     );

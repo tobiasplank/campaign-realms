@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { resolveBuild } from '../choices.ts';
 import { deriveCharacterSheet } from '../derive.ts';
-import { changedAtRest, draftPicks, filledPicks, picksAtRest, picksToKeep, restChanges, restOverride, restSwapSlots, speciesCantripId, withRestChoices } from '../restChoices.ts';
+import { buildAtTable } from '../tableBuild.ts';
+import { changedAtRest, picksAtRest, restOverride, restSwapSlots, speciesCantripId, withRestChoices } from '../restChoices.ts';
 import { makeBuild, ref, srd } from './fixtures.ts';
 
 const spell = (slug: string) => ref('spell', slug);
@@ -102,6 +103,82 @@ describe('withRestChoices', () => {
     expect(withRestChoices(leveled, override, srd).choices['class.spells']).toEqual([...override['class.spells'], spell('healing-word')]);
   });
 
+  describe('with what the sheet said when they were chosen', () => {
+    const id = 'class.spells';
+    const names = (...slugs: string[]) => slugs.map(spell);
+    /** Level 1 has four places, level 2 five */
+    const sheetOf = (picks: string[], level = 1) => makeBuild({ level, class: ref('class', 'cleric'), abilities, choices: { [id]: picks } });
+    const four = names('bless', 'cure-wounds', 'command', 'sanctuary');
+    const table = names('bless', 'cure-wounds', 'command', 'guiding-bolt');
+    const shown = (own: string[], base: string[] | null = four, { level = 1, chosen = table, noted = 5, sheet = 6 } = {}) =>
+      withRestChoices(sheetOf(own, level), { [id]: chosen }, srd, base ? { [id]: { picks: base, sheet: noted } } : undefined, sheet).choices[id];
+
+    it('keeps the choice of the table while the sheet stays as it was', () => {
+      expect(shown(four)).toEqual(table);
+    });
+
+    it('lets a later edit win, spell by spell', () => {
+      // Command by Healing Word on the sheet: that one changes, the choice of the table stays
+      expect(shown(names('bless', 'cure-wounds', 'healing-word', 'sanctuary'))).toEqual(names('bless', 'cure-wounds', 'guiding-bolt', 'healing-word'));
+      // Sanctuary, which gave way at the table, by Healing Word: no place is left, so the choice of the table yields
+      expect(shown(names('bless', 'cure-wounds', 'command', 'healing-word'))).toEqual(names('bless', 'cure-wounds', 'command', 'healing-word'));
+      expect(shown(names('bless', 'cure-wounds', 'command'))).toEqual(table);
+      expect(shown(names('cure-wounds', 'command', 'sanctuary'))).toEqual(names('cure-wounds', 'command', 'guiding-bolt'));
+    });
+
+    it('takes in what a new level brings, and brings nothing back that was replaced', () => {
+      expect(shown([...four, spell('healing-word')], four, { level: 2 })).toEqual([...table, spell('healing-word')]);
+      // The new level brings what the table had already: the place stays free, Sanctuary stays away
+      expect(shown([...four, spell('guiding-bolt')], four, { level: 2 })).toEqual(table);
+      // A place filled at the table
+      const three = four.slice(0, 3);
+      expect(shown([...three, spell('sanctuary')], three, { level: 2, chosen: [...three, spell('guiding-bolt')] })).toEqual([...three, spell('guiding-bolt'), spell('sanctuary')]);
+    });
+
+    it('takes no edit back on a page that still has an older sheet', () => {
+      expect(shown(names('bless', 'cure-wounds', 'command', 'healing-word'), four, { noted: 7 })).toEqual(table);
+    });
+
+    it('says nothing about edits without knowing what the sheet said', () => {
+      expect(shown(names('bless', 'cure-wounds', 'command', 'healing-word'), null)).toEqual(table);
+    });
+
+    it('frees the place of a spell that is always prepared now, also of one chosen at the table', () => {
+      // Life Domain at level 3 always prepares Bless and Cure Wounds
+      const life = makeBuild({ level: 3, class: ref('class', 'cleric'), abilities, choices: { 'class.subclass': [ref('subclass', 'life-domain')], [id]: four } });
+      const effective = withRestChoices(life, { [id]: table }, srd, { [id]: { picks: four, sheet: 5 } }, 6);
+      expect(resolveBuild(effective, srd).picks.get(id)).toEqual(names('command', 'guiding-bolt'));
+      const swap = restSwapSlots(resolveBuild(life, srd), srd).find(({ slot }) => slot.id === id)!;
+      expect(swap).toMatchObject({ picks: names('command', 'sanctuary'), stored: four });
+      expect(swap.slot.options).not.toContain(spell('bless'));
+      expect(swap.slot.count).toBe(6);
+    });
+
+    it('keeps what a level up brought together with spells that are always prepared from then on, also without a base', () => {
+      const level3 = (picks: string[]) => makeBuild({ level: 3, class: ref('class', 'cleric'), abilities, choices: { 'class.subclass': [ref('subclass', 'life-domain')], [id]: picks } });
+      const picksOf = (sheet: string[], chosen: string[]) => resolveBuild(withRestChoices(level3(sheet), { [id]: chosen }, srd), srd).picks.get(id);
+      const news = names('healing-word', 'detect-evil-and-good');
+      // Bless by Bane at the table before the level up; Life Domain always prepares Bless and Cure Wounds
+      expect(picksOf([...four, ...news], names('bane', 'cure-wounds', 'command', 'sanctuary'))).toEqual(names('bane', 'command', 'sanctuary', 'healing-word', 'detect-evil-and-good'));
+      // Sanctuary, replaced at the table, stays away
+      expect(picksOf([...four, ...news], table)).toEqual([...names('command', 'guiding-bolt'), ...news]);
+      // A level up that brought nothing new
+      expect(picksOf(four, table)).toEqual(names('command', 'guiding-bolt'));
+      // An always prepared spell chosen at the table counts as the place it took
+      expect(picksOf([...names('command', 'sanctuary', 'guiding-bolt', 'shield-of-faith'), ...news], names('bless', 'sanctuary', 'guiding-bolt', 'shield-of-faith'))).toEqual([...names('sanctuary', 'guiding-bolt', 'shield-of-faith'), ...news]);
+    });
+
+    it('starts a level up from the choices at the table', () => {
+      const chosen = { [id]: table, [speciesCantripId('elven-lineage')]: [spell('fire-bolt')] };
+      const bases = { [id]: { picks: four, sheet: 5 } };
+      expect(buildAtTable(sheetOf(four), { restChoices: chosen, restBase: bases }, srd, 5).choices).toEqual({ [id]: table });
+      expect(buildAtTable(sheetOf(four), {}, srd, 5)).toEqual(sheetOf(four));
+      // What the level up stores and what was chosen at the table come to the same
+      const stored = [...table, spell('healing-word')];
+      expect(shown(stored, four, { level: 2 })).toEqual(expect.arrayContaining(stored));
+    });
+  });
+
   it('returns the build itself without overrides', () => {
     expect(withRestChoices(cleric, undefined, srd)).toBe(cleric);
     expect(withRestChoices(cleric, {}, srd)).toBe(cleric);
@@ -142,58 +219,9 @@ describe('changedAtRest', () => {
   });
 });
 
-describe('restChanges and restOverride', () => {
-  it('counts new picks', () => {
-    expect(restChanges(['a', 'b'], ['b', 'c'])).toBe(1);
-    expect(restChanges(['a', 'b'], ['a'])).toBe(0);
-    // Filling a place that was free replaces nothing
-    expect(restChanges(['a', 'b'], ['a', 'b', 'c'], 3)).toBe(0);
-    expect(restChanges(['a', 'b'], ['a', 'c', 'd'], 3)).toBe(1);
-  });
-
+describe('restOverride', () => {
   it('stores nothing for the build picks in another order', () => {
     expect(restOverride(['a', 'b'], ['b', 'a'])).toBeNull();
     expect(restOverride(['a', 'b'], ['a', 'c'])).toEqual(['a', 'c']);
-  });
-});
-
-describe('filledPicks', () => {
-  it('keeps an earlier pick in every free place, so what is chosen already counts', () => {
-    expect(filledPicks(['c', 'd', 'x'], ['a', 'b', 'c', 'd'], 4)).toEqual(['c', 'd', 'x', 'a']);
-    expect(filledPicks([], ['a', 'b'], 2)).toEqual(['a', 'b']);
-  });
-
-  it('changes nothing in a full slot and never goes past what was there', () => {
-    expect(filledPicks(['x', 'b'], ['a', 'b'], 2)).toEqual(['x', 'b']);
-    expect(filledPicks(['x'], ['a'], 4)).toEqual(['x']);
-    expect(filledPicks(['b', 'x', 'y'], ['a', 'b'], 4)).toEqual(['b', 'x', 'y']);
-  });
-});
-
-describe('draftPicks', () => {
-  const draft = { picks: ['b'], stored: ['b', 'a'] };
-
-  it('goes on while what it stored counts, in any order', () => {
-    expect(draftPicks(draft, ['a', 'b'])).toEqual(['b']);
-    expect(draftPicks(undefined, ['a', 'b'])).toBeNull();
-  });
-
-  it('is over once the list changed elsewhere, so the next pick starts from there', () => {
-    expect(draftPicks(draft, ['b', 'x'])).toBeNull();
-  });
-});
-
-describe('picksToKeep', () => {
-  it('keeps what counts now, also when it was changed elsewhere since the rest', () => {
-    // a was replaced by x elsewhere; b is taken out here and must come back, not a
-    expect(filledPicks(['x'], picksToKeep(['x', 'b'], ['a', 'b'], null), 2)).toEqual(['x', 'b']);
-  });
-
-  it('never adds a change beyond the limit of the rest', () => {
-    const before = ['a', 'b', 'c'];
-    // One change allowed: a became d; then d and b are taken out and e chosen
-    const stored = filledPicks(['c', 'e'], picksToKeep(['d', 'b', 'c'], before, 1), 3);
-    expect(stored).toEqual(['c', 'e', 'b']);
-    expect(restChanges(before, stored)).toBe(1);
   });
 });

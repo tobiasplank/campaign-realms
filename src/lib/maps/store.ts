@@ -13,6 +13,7 @@ import { deleteMapFiles } from './client';
 import { MAP_CONTENT } from './kinds';
 import type { MapPayload } from './map';
 import { deleteSecrets, knownFrom, saveMarks, type OpenMap } from './marksStore';
+import { NO_ROADS, roadsField, splitRoads, type MapRoads } from './network/roads';
 import { MapUploadError, uploadMapPicture, type MapSource, type MapUploadOptions } from './upload';
 
 /** After a day files no map names are deleted: by the nightly check (private.reconcile_media) and by other browsers (drawing/leftovers.ts). Half of it is left for saving. */
@@ -33,10 +34,12 @@ export interface NewMap {
   /** A drawing knows them */
   grid?: MapPayload['grid'];
   cell?: MapPayload['cell'];
+  /** Nobody plans journeys on it, as its drawing says */
+  noTravel?: boolean;
 }
 
 /** `placed` is false when the map was stored without its place, which can be chosen again */
-export async function createMap({ campaignId, id = uuidV7(), title, folder, placeId, picture, grid = null, cell = null }: NewMap, keys: CampaignKeys, identity: Identity, options?: MapUploadOptions): Promise<{ map: MapPayload; handle: ContentHandle; placed: boolean }> {
+export async function createMap({ campaignId, id = uuidV7(), title, folder, placeId, picture, grid = null, cell = null, noTravel = false }: NewMap, keys: CampaignKeys, identity: Identity, options?: MapUploadOptions): Promise<{ map: MapPayload; handle: ContentHandle; placed: boolean }> {
   const started = Date.now();
   const stored = await uploadMapPicture({ campaignId, mapId: id }, picture, options);
   const takeBack = () => deleteMapFiles(campaignId, stored.files.map((file) => file.path)).catch(() => undefined);
@@ -44,7 +47,8 @@ export async function createMap({ campaignId, id = uuidV7(), title, folder, plac
     await takeBack();
     throw new MapUploadError('failed');
   }
-  const map: MapPayload = { v: 1, title, folder, placeId: null, picture: stored, grid, cell, north: 0, links: [] };
+  const roads: MapRoads = { ...NO_ROADS, ...(noTravel ? { off: true as const } : {}) };
+  const map: MapPayload = { v: 1, title, folder, placeId: null, picture: stored, grid, cell, north: 0, links: [], ...roadsField(splitRoads(roads).open) };
   let handle: ContentHandle;
   try {
     handle = await saveCampaignContent(MAP_CONTENT, { campaignId, kind: 'map', visibility: 'gm', payload: map, id }, keys, identity);
@@ -57,7 +61,7 @@ export async function createMap({ campaignId, id = uuidV7(), title, folder, plac
   try {
     const known = knownFrom(await requestContentOutline(campaignId));
     const open = { id, map: { payload: map, handle, rekeyRequired: false, savedAt: new Date().toISOString() }, secret: null, secretIds: [] };
-    await saveMarks(campaignId, open, { placeId, places: [], links: [] }, known, keys, identity);
+    await saveMarks(campaignId, open, { placeId, places: [], links: [], roads }, known, keys, identity);
     return { map, handle, placed: true };
   } catch (err) {
     console.error('[maps] Storing the place of a new map failed:', err instanceof Error ? err.name : 'unknown');

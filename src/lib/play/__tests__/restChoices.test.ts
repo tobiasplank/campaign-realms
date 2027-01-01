@@ -4,23 +4,25 @@ import { closeRestWindow, emptyPlayState, openRestWindow, parsePlayState, resetR
 
 const bless = 'srd:spell:bless';
 const bolt = 'srd:spell:guiding-bolt';
+/** What the sheet said when the choice was made */
+const base = { picks: [bless], sheet: 3 };
 
 describe('rest choices in the play state', () => {
   it('stores, replaces and drops the picks of a slot', () => {
-    const state = setRestChoice(emptyPlayState(), 'class.spells', [bless, bolt]);
+    const state = setRestChoice(emptyPlayState(), 'class.spells', [bless, bolt], base);
     expect(state.restChoices).toEqual({ 'class.spells': [bless, bolt] });
-    expect(setRestChoice(state, 'class.spells', [bolt]).restChoices).toEqual({ 'class.spells': [bolt] });
-    expect(setRestChoice(state, 'class.spells', null)).not.toHaveProperty('restChoices');
+    expect(setRestChoice(state, 'class.spells', [bolt], base).restChoices).toEqual({ 'class.spells': [bolt] });
+    expect(setRestChoice(state, 'class.spells', null, base)).not.toHaveProperty('restChoices');
   });
 
   it('deduplicates picks and refuses malformed ids', () => {
-    expect(setRestChoice(emptyPlayState(), 'class.spells', [bless, bless]).restChoices).toEqual({ 'class.spells': [bless] });
+    expect(setRestChoice(emptyPlayState(), 'class.spells', [bless, bless], base).restChoices).toEqual({ 'class.spells': [bless] });
     const state = emptyPlayState();
-    expect(setRestChoice(state, 'Class Spells', [bless])).toBe(state);
+    expect(setRestChoice(state, 'Class Spells', [bless], base)).toBe(state);
   });
 
   it('parses stored rest choices strictly', () => {
-    const state = setRestChoice(emptyPlayState(), 'subclass.feature.circle-of-the-land-spells.spells', ['arid']);
+    const state = setRestChoice(emptyPlayState(), 'subclass.feature.circle-of-the-land-spells.spells', ['arid'], base);
     expect(parsePlayState(JSON.parse(JSON.stringify(state)))).toEqual(state);
     expect(parsePlayState({ ...emptyPlayState(), restChoices: {} })).toBeNull();
     expect(parsePlayState({ ...emptyPlayState(), restChoices: { 'class.spells': [] } })).toBeNull();
@@ -35,9 +37,9 @@ describe('choices that wait after a rest', () => {
   const read = (state: unknown) => parsePlayState(JSON.parse(JSON.stringify(state)));
 
   it('keep the picks at the rest until the player has answered, also after loading again', () => {
-    const rested = openRestWindow(setRestChoice(emptyPlayState(), 'class.spells', [bless]), 'long');
-    const changed = setRestChoice(rested, 'class.spells', [bolt]);
-    expect(read(changed)?.restWindow).toEqual({ rest: 'long', before: { 'class.spells': [bless] } });
+    const rested = openRestWindow(setRestChoice(emptyPlayState(), 'class.spells', [bless], base), 'long');
+    const changed = setRestChoice(rested, 'class.spells', [bolt], base);
+    expect(read(changed)?.restWindow).toEqual({ rest: 'long', before: { 'class.spells': [bless] }, base: { 'class.spells': base } });
     expect(closeRestWindow(changed)).not.toHaveProperty('restWindow');
     expect(closeRestWindow(changed).restChoices).toEqual({ 'class.spells': [bolt] });
   });
@@ -45,7 +47,7 @@ describe('choices that wait after a rest', () => {
   it('stay those of a Long Rest when a Short Rest follows, and start over with the next Long Rest', () => {
     const long = openRestWindow(emptyPlayState(), 'long');
     expect(openRestWindow(long, 'short')).toBe(long);
-    expect(openRestWindow(setRestChoice(long, 'class.spells', [bolt]), 'long').restWindow).toEqual({ rest: 'long', before: { 'class.spells': [bolt] } });
+    expect(openRestWindow(setRestChoice(long, 'class.spells', [bolt], base), 'long').restWindow).toEqual({ rest: 'long', before: { 'class.spells': [bolt] }, base: { 'class.spells': base } });
     expect(openRestWindow(openRestWindow(emptyPlayState(), 'short'), 'long').restWindow).toEqual({ rest: 'long' });
   });
 
@@ -61,9 +63,9 @@ describe('choices that wait after a rest', () => {
 
 describe('taking back the choices of a rest', () => {
   it('goes back to before this rest and leaves the slots it did not offer alone', () => {
-    const earlier = setRestChoice(setRestChoice(emptyPlayState(), 'class.spells', ['srd:spell:a', 'srd:spell:b']), 'class.feature.weapon-mastery.weapons', ['srd:item:mace']);
-    const changed = setRestChoice(earlier, 'class.spells', ['srd:spell:a', 'srd:spell:c']);
-    expect(resetRestChoices(changed, [['class.spells', ['srd:spell:a', 'srd:spell:b']]])).toEqual(earlier);
-    expect(resetRestChoices(changed, [['class.spells', null]]).restChoices).toEqual({ 'class.feature.weapon-mastery.weapons': ['srd:item:mace'] });
+    const earlier = setRestChoice(setRestChoice(emptyPlayState(), 'class.spells', ['srd:spell:a', 'srd:spell:b'], base), 'class.feature.weapon-mastery.weapons', ['srd:item:mace'], base);
+    const changed = setRestChoice(earlier, 'class.spells', ['srd:spell:a', 'srd:spell:c'], base);
+    expect(resetRestChoices(changed, [['class.spells', ['srd:spell:a', 'srd:spell:b'], base]])).toEqual(earlier);
+    expect(resetRestChoices(changed, [['class.spells', null, base]]).restChoices).toEqual({ 'class.feature.weapon-mastery.weapons': ['srd:item:mace'] });
   });
 });

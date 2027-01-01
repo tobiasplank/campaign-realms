@@ -51,6 +51,7 @@ export const texts: typeof english = {
       all: "Karten",
       tools: {
         places: "Orte",
+        roads: "Wege",
         measure: "Messen",
         fog: "Nebel",
         map: "Karte",
@@ -71,9 +72,11 @@ export const texts: typeof english = {
       draw: "Zeichnung ändern",
       seenBy: "Wer diese Karte sieht",
       openFailed: "Diese Karte konnte nicht geöffnet werden.",
+      roadsFull: "Auf dieser Karte ist kein Platz für weitere Wege.",
+      roadStored: "Weg gespeichert.",
       changeFailed: "Die Änderung konnte nicht gespeichert werden. Versuch es noch einmal.",
       conflict: "Jemand anderes hat diese Karte gerade geändert. Sieh sie dir noch einmal an und wiederhole deine Änderung.",
-      marksLocked: "Der verborgene Teil dieser Karte lässt sich nicht öffnen. Verborgene Orte lassen sich deshalb nicht ändern.",
+      marksLocked: "Der verborgene Teil dieser Karte lässt sich nicht öffnen. Verborgene Orte und Wege lassen sich deshalb nicht ändern.",
       tooMany: "Die Karte ist voll: Es passen höchstens {max} Orte darauf.",
     },
     place: {

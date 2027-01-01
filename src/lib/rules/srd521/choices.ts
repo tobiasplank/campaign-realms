@@ -128,6 +128,8 @@ export interface ResolvedBuild {
   slots: ChoiceSlot[];
   /** Usable picks per slot: deduplicated, limited to the options and the count */
   picks: Map<string, string[]>;
+  /** Class slots of prepared spells with spells their class always prepares: these take no place there and are no picks */
+  placeless: ReadonlyMap<string, Placeless>;
   grants: ActiveGrant[];
   feats: ActiveFeat[];
   /** Gift grants at any level (the engine never applies them; see gifts.ts) */
@@ -540,6 +542,7 @@ export function resolveBuild(stored: CharacterBuild, given: RulesContent): Resol
     speciesOptions,
     slots: resolver.slots,
     picks: resolver.picks,
+    placeless: new Map(),
     grants: resolver.grants,
     feats: resolver.feats,
     gifts: resolver.gifts,
@@ -548,7 +551,7 @@ export function resolveBuild(stored: CharacterBuild, given: RulesContent): Resol
     equipment,
   };
   narrowByProficiency(resolved, resolver, content);
-  return resolved;
+  return { ...resolved, placeless: freePlaces(resolved, resolver, content) };
 }
 
 /**
@@ -758,6 +761,44 @@ export function alwaysPreparedSpells(resolved: ResolvedBuild, content: RulesCont
     }
   }
   return [...refs];
+}
+
+/**
+ * What a class counts as always prepared. Grants of other sources (feats,
+ * species) go to the first spellcasting class; what another spellcasting
+ * class prepares stays that one's, with its ability.
+ */
+export function classAlwaysPrepared(resolved: ResolvedBuild, content: RulesContent, cls: ResolvedClass): string[] {
+  const casters = resolved.classes.filter((entry) => entry.entry.data.spellcasting && entry.row);
+  const refsOf = (entries: readonly ResolvedClass[]) => new Set(entries.flatMap(({ entry, subclass }) => [entry.ref, ...(subclass ? [subclass.ref] : [])]));
+  if (casters[0]?.prefix !== cls.prefix) return alwaysPreparedSpells(resolved, content, refsOf([cls]));
+  const others = new Set(alwaysPreparedSpells(resolved, content, refsOf(resolved.classes.filter((entry) => entry.entry.data.spellcasting && entry.prefix !== cls.prefix))));
+  return alwaysPreparedSpells(resolved, content).filter((ref) => !others.has(ref));
+}
+
+/** The spells of a slot that take no place there, and the picks as they are stored */
+export interface Placeless {
+  spells: ReadonlySet<string>;
+  stored: string[];
+}
+
+/**
+ * A spell that became always prepared after it was picked, through a
+ * subclass for example, leaves its place free: it counts no longer against
+ * the number of prepared spells. The stored picks stay, so it comes back
+ * when the grant goes.
+ */
+function freePlaces(resolved: ResolvedBuild, resolver: Resolver, content: RulesContent): Map<string, Placeless> {
+  const placeless = new Map<string, Placeless>();
+  for (const cls of resolved.classes) {
+    const id = `${cls.prefix}.spells`;
+    const stored = resolver.picks.get(id);
+    const spells = new Set(stored ? classAlwaysPrepared(resolved, content, cls) : []);
+    if (!stored || spells.size === 0) continue;
+    placeless.set(id, { spells, stored });
+    resolver.picks.set(id, stored.filter((ref) => !spells.has(ref)));
+  }
+  return placeless;
 }
 
 /**

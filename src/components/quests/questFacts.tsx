@@ -8,6 +8,7 @@ import { later } from '../base/Later';
 import { formatPurse } from '../campaign/currency/labels';
 import type { useWorldGraph } from '../world/useWorldGraph';
 import type { NamedOption, QuestContext } from './QuestsApp';
+import type { HoldingsReader } from './useQuestHoldings';
 import { originName } from './QuestBoards';
 import type { Locale } from '../../i18n';
 import '../../i18n/parts/campaign';
@@ -22,6 +23,7 @@ import { playersUnread } from '../../lib/campaign/playersUnread';
 import { stageName } from '../../lib/items/conditions';
 import { passagesOf } from '../../lib/textFragments';
 import { formatMessage } from '../../lib/ui/format';
+import type { QuestItemEntry } from '../../lib/quests/questItems';
 import { audienceLabel } from '../../lib/wiki/audience';
 import { parseWorldRef } from '../../lib/world';
 import type { OpenQuest, QuestAcceptance, QuestRecipients } from '../../lib/quests';
@@ -48,9 +50,15 @@ export interface DetailsProps {
   onEdit: () => void;
   /** DM roles: stores the quest without its AI mark */
   onRemoveAi: () => Promise<boolean>;
-  onPatch: (change: { payload?: Partial<QuestPayload>; hiddenObjectives?: QuestObjective[] }) => void;
-  /** Ends the quest; `completed` hands out what is still owed first */
-  onEnd: (ending: QuestEnding, note: string, withoutReward?: boolean) => void;
+  onPatch: (change: { payload?: Partial<QuestPayload>; hiddenObjectives?: QuestObjective[]; items?: QuestItemEntry[] }) => void;
+  /** Ends the quest; `completed` hands out what is still owed first, `handed` leaves the inventories afterwards */
+  onEnd: (ending: QuestEnding, note: string, options?: { withoutReward?: boolean; handed?: QuestItemEntry[] }) => void;
+  /** Asks on the page of the quest how it ends, where its items have their place */
+  onAskEnd: (ending: QuestEnding) => void;
+  /** Whose inventories are counted for its items */
+  reader: HoldingsReader;
+  /** Null for a shop that is gone or can't be read */
+  shopName: (id: string) => string | null;
   onReopen: () => void;
   onExtend: (deadline: GameDate) => void;
   onIgnoreDeadline: () => void;

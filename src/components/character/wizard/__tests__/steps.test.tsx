@@ -18,7 +18,8 @@ import PortraitGallery from '../PortraitGallery';
 import { artFor } from '../../../../lib/art';
 import { artPicturePath } from '../../../../lib/srd/pictureKinds';
 import { STORY_FIELDS } from '../../../../lib/rules/srd521/parse';
-import { formatMessage } from '../../../../lib/ui/format';
+import { wizardSearch } from '../../../base/wizard/WizardSearch';
+import ChoiceSlots from '../ChoiceSlots';
 import SpellDetails from '../SpellDetails';
 import type { CharacterDraft, StepProps } from '../types';
 
@@ -70,11 +71,33 @@ describe('wizard steps', () => {
     // The chosen spells come first, the long rest of the list waits behind a button
     expect(html).toContain(labels.entry('spell', ref('spell', 'shield-of-faith')));
     expect(html).toMatch(/Alle \d+ Zauber zeigen/);
-    // Bless is always prepared already: choosing it as well is pointed out
-    expect(html).toContain(formatMessage(dictionary.characterWizard.choices.takenConflict, { reason: dictionary.characterWizard.choices.takenAlwaysPrepared }));
+    // Bless is always prepared already: it takes no place
+    expect(p.resolved.picks.get('class.spells')).not.toContain(ref('spell', 'bless'));
     // Spell texts open in the detail drawer, not inline (phase F4).
-    expect(html).toContain('aria-label="Mehr zu Segnen"');
+    expect(html).toContain('aria-label="Mehr zu Schild des Glaubens"');
     expect(html).not.toContain('<details');
+  });
+
+  it('spells step leaves out what is always prepared, and says when a chosen spell is', () => {
+    const { choices } = dictionary.characterWizard;
+    const sorcerer = (species: string, spells: string[], more: Record<string, string[]> = {}) =>
+      makeBuild({ level: 5, class: ref('class', 'sorcerer'), species: ref('species', species), choices: { 'class.subclass': [ref('subclass', 'draconic-sorcery')], 'class.spells': spells.map((slug) => ref('spell', slug)), ...more } });
+    // A search shows every spell it finds, not only the first ones
+    const { Provider } = wizardSearch({ label: '', placeholder: '', clearLabel: '' });
+    const shownIn = (build: CharacterBuild, query: string) => {
+      const p = props(build);
+      return renderToStaticMarkup(<Provider query={query}><ChoiceSlots {...p} slots={p.resolved.slots.filter(({ id }) => id === 'class.spells')} /></Provider>);
+    };
+    const draconic = shownIn(sorcerer('human', ['shield', 'chromatic-orb']), 'ma');
+    expect(shownIn(sorcerer('human', [], { 'class.subclass': [] }), 'chromatic')).toContain(labels.entry('spell', ref('spell', 'chromatic-orb')));
+    expect(draconic).not.toContain(labels.entry('spell', ref('spell', 'chromatic-orb')));
+    expect(draconic).toContain(choices.alwaysComes);
+    expect(draconic).not.toContain(choices.alwaysAnyway);
+    // The species brings it too: it stays in sight, for it takes a place
+    const elf = shownIn(sorcerer('elf', ['shield', 'misty-step'], { 'species.option.elven-lineage': ['high-elf'] }), 'misty');
+    expect(elf).toContain(labels.entry('spell', ref('spell', 'misty-step')));
+    expect(elf).toContain(choices.alwaysAnyway);
+    expect(shownIn(sorcerer('elf', ['shield'], { 'species.option.elven-lineage': ['high-elf'] }), 'misty')).not.toContain(labels.entry('spell', ref('spell', 'misty-step')));
   });
 
   it('spell details render the full text with tables', () => {

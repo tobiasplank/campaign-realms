@@ -43,17 +43,15 @@ interface SpellCastingProps {
   onDone: () => void;
   favorite: boolean;
   onFavorite?: (favorite: boolean) => void;
-  /** Put back (counted prepared spells) */
-  onUnprepare?: () => void;
+  /** Choose another one instead (counted prepared spells) */
+  onSwap?: () => void;
   /** Prepare (learned, not prepared) */
   onPrepare?: () => void;
-  /** Why preparing is not possible now (every prepared spell chosen) */
-  prepareBlocked?: string;
   /** Repairs with this spell (Mending) */
   repair?: ReactNode;
 }
 
-export default function SpellCasting({ entry, content, labels, dictionary, locale, characterLevel, stats, choices, optionText, roller, onCast, onDone, favorite, onFavorite, onUnprepare, onPrepare, prepareBlocked, repair }: SpellCastingProps) {
+export default function SpellCasting({ entry, content, labels, dictionary, locale, characterLevel, stats, choices, optionText, roller, onCast, onDone, favorite, onFavorite, onSwap, onPrepare, repair }: SpellCastingProps) {
   const t = dictionary.spellbook;
   const play = dictionary.characters.play;
   const heading = useId();
@@ -120,20 +118,20 @@ export default function SpellCasting({ entry, content, labels, dictionary, local
   const castable = entry.level === 0 ? !!roller && !roller.asks : choices !== null && !!onCast && (!entry.bookOnly || ways.length > 0);
   const level = chosen?.option.level ?? entry.level;
   const castLabel = facts.attack && roller ? formatMessage(t.card.castAttack, { bonus: labels.modifier(stats.attackBonus) }) : roller && !roller.asks && diceAt(level) ? t.card.castRoll : t.card.cast;
-  const rest = (onFavorite || onUnprepare || onPrepare || repair) && (
+  const rest = (onFavorite || onSwap || onPrepare || repair) && (
     <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
       {onFavorite && (
         <Button size="sm" icon="star" className="realm-fav" aria-pressed={favorite} aria-label={formatMessage(favorite ? t.unfavorite : t.favorite, { spell: name })} onClick={() => onFavorite(!favorite)}>
           {t.favoriteShort}
         </Button>
       )}
-      {onUnprepare && (
-        <Button size="sm" icon="book-open" aria-label={formatMessage(t.unprepareSpell, { spell: name })} onClick={onUnprepare}>
-          {t.putBack}
+      {onSwap && (
+        <Button size="sm" icon="swap" aria-label={formatMessage(t.swapSpell, { spell: name })} onClick={onSwap}>
+          {t.swap}
         </Button>
       )}
       {onPrepare && (
-        <Button size="sm" icon="book-open" disabled={!!prepareBlocked} aria-label={formatMessage(t.prepareSpell, { spell: name })} onClick={onPrepare}>
+        <Button size="sm" icon="book-open" aria-label={formatMessage(t.prepareSpell, { spell: name })} onClick={onPrepare}>
           {t.prepareOne}
         </Button>
       )}

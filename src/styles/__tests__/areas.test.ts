@@ -15,7 +15,6 @@ const AREAS = ['play', 'sheet', 'sheet-phone', 'spellbook.late', 'inventory.late
 const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | readonly (typeof AREAS)[number][]; by: readonly string[]; /** Parts that stand only inside those of `by` */ inside?: readonly string[] }>> = {
   'components/character/IncreaseQuestions.tsx': { area: 'increase.late', by: ['components/character/ProposalPanel.tsx', 'components/character/SheetFixes.tsx'] },
   'components/character/sheet/SpellCards.tsx': { area: 'spellbook.late', by: ['components/character/sheet/SpellbookTab.tsx'] },
-  'components/character/sheet/SpellPreparePanel.tsx': { area: 'spellbook.late', by: ['components/character/sheet/SpellbookTab.tsx'] },
   'components/releases/FullPicture.tsx': { area: 'releases', by: ['components/releases/WhatsNewDialog.tsx'], inside: ['components/releases/NoteView.tsx'] },
   'components/feedback/reportParts.tsx': { area: 'releases', by: ['components/feedback/BugDialog.tsx', 'components/feedback/FeedbackDialog.tsx'] },
   'components/releases/NotePicture.tsx': { area: 'releases', by: ['components/releases/NoteCard.tsx', 'components/releases/NoteViewer.tsx', 'components/releases/WhatsNewDialog.tsx'], inside: ['components/releases/NoteRow.tsx'] },
@@ -43,7 +42,7 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   'components/maps/MapPage.tsx': {
     area: 'maps.late',
     by: ['components/maps/OpenMapPage.tsx', 'components/maps/draw/DrawPage.tsx', 'components/maps/fog/FogPage.tsx'],
-    inside: ['GridPanel', 'PlaceWindow', 'PlacesPanel', 'ThisMapPanel', 'figures/FigurePanel', 'figures/FigureWindow'].map((name) => `components/maps/${name}.tsx`),
+    inside: ['GridPanel', 'PlaceWindow', 'PlacesPanel', 'ThisMapPanel', 'figures/FigurePanel', 'figures/FigureWindow', 'roads/MeansForm', 'roads/MeansPanel', 'roads/RoadList', 'roads/RoadPanel', 'roads/RoutePanel'].map((name) => `components/maps/${name}.tsx`),
   },
   'components/maps/MapView.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx', 'components/maps/fog/FogPage.tsx'], inside: ['components/maps/PlacesPanel.tsx'] },
   'components/maps/PlaceWindow.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
@@ -55,6 +54,8 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   'components/maps/figures/FiguresNote.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/figures/FigureWindow.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/figures/FightBar.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
+  'components/maps/roads/RoadBar.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
+  'components/maps/roads/RoadLayer.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/fog/FogDialog.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx', 'components/maps/fog/FogPage.tsx'] },
   'components/maps/figures/FigureLayer.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx', 'components/maps/fog/FogPage.tsx'], inside: ['components/maps/figures/FightBar.tsx', 'components/maps/figures/FigurePanel.tsx', 'components/maps/figures/FigureWindow.tsx', 'components/maps/figures/useFigures.ts'] },
   'components/maps/figures/FigureFace.tsx': { area: 'maps.late', by: ['components/maps/figures/PutOnMapDialog.tsx'], inside: ['components/maps/figures/FightBar.tsx', 'components/maps/figures/FigureLayer.tsx', 'components/maps/figures/FigurePanel.tsx', 'components/maps/figures/FigureWindow.tsx'] },
@@ -89,7 +90,7 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   },
   // Parts of the spells tab, which loads its styles with itself
   'components/character/sheet/SpellCasting.tsx': { area: 'spellbook.late', by: ['components/character/sheet/SpellbookTab.tsx'] },
-  'components/character/sheet/SpellFilterBar.tsx': { area: 'spellbook.late', by: ['components/character/sheet/SpellbookTab.tsx'], inside: ['components/character/sheet/SpellPreparePanel.tsx'] },
+  'components/character/sheet/SpellFilterBar.tsx': { area: 'spellbook.late', by: ['components/character/sheet/SpellbookTab.tsx'] },
   'components/character/sheet/ConsumablesDialog.tsx': { area: 'inventory.late', by: ['components/character/sheet/InventoryTab.tsx'] },
   'components/character/sheet/ItemCards.tsx': { area: 'inventory.late', by: ['components/character/sheet/InventoryTab.tsx'], inside: ['components/character/sheet/ItemWindow.tsx', 'components/character/sheet/PaperDoll.tsx'] },
   'components/character/sheet/ItemWindow.tsx': { area: 'inventory.late', by: ['components/character/sheet/InventoryTab.tsx'] },

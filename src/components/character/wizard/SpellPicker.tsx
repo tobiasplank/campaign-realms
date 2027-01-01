@@ -40,6 +40,8 @@ interface SpellPickerProps {
   takenBy?: ReadonlyMap<string, string>;
   /** Spells chosen at an earlier level: stay chosen (level up) */
   kept?: ReadonlySet<string>;
+  /** Chosen spells that are ready without it: their place is free for another one */
+  anyway?: ReadonlySet<string>;
 }
 
 type Property = 'chosen' | 'ritual' | 'concentration';
@@ -47,7 +49,7 @@ type Property = 'chosen' | 'ritual' | 'concentration';
 /** As many of a long list show at first */
 const FIRST = 8;
 
-export default function SpellPicker({ slot, picks, onChange, content, labels, dictionary, takenBy, kept }: SpellPickerProps) {
+export default function SpellPicker({ slot, picks, onChange, content, labels, dictionary, takenBy, kept, anyway }: SpellPickerProps) {
   const t = dictionary.characterWizard.spellPicker;
   const { choices } = dictionary.characterWizard;
   const [query, setQuery] = useState('');
@@ -134,7 +136,7 @@ export default function SpellPicker({ slot, picks, onChange, content, labels, di
                   checked={checked}
                   locked={locked}
                   disabled={locked || (!checked && full && slot.count !== 1)}
-                  hint={fixed ? choices.kept : reason && checked ? formatMessage(choices.takenConflict, { reason }) : (reason ?? (spell.requiresApproval ? choices.needsApproval : undefined))}
+                  hint={fixed ? choices.kept : reason && checked ? formatMessage(choices.takenConflict, { reason }) : (reason ?? (checked && anyway?.has(spell.ref) ? choices.alwaysAnyway : spell.requiresApproval ? choices.needsApproval : undefined))}
                   hintTone={reason && checked ? 'warning' : undefined}
                   onSelect={() => toggle(spell.ref)}
                   info={{ label: formatMessage(choices.detailsOf, { name }), open: () => setDetailRef(spell.ref) }}

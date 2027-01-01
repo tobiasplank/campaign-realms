@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildWorldGraph, type WorldNode } from '../../world';
 import type { WorldType } from '../../world/node';
 import type { MapMarks } from '../marks';
+import { NO_ROADS } from '../network/roads';
 import { hasWords, isMapGone, keepScenes, mapFolders, mapOfPlace, mapsAbove, personsAt, shortText, withoutPlace, withPlace } from '../overview';
 
 const node = (id: string, type: WorldType, parentId: string | null = null): WorldNode => ({ id, visibility: 'party', updatedAt: '', payload: { v: 1, title: id, type, parentId, summary: '', wikiId: null } });
@@ -10,7 +11,7 @@ const map = (id: string, placeId: string | null, on: string[] = [], folder = '')
   id,
   title: id,
   folder,
-  marks: { placeId, places: on.map((nodeId) => ({ id: `${id}-${nodeId}`, nodeId, x: 1, y: 2 })), links: [] } satisfies MapMarks,
+  marks: { placeId, places: on.map((nodeId) => ({ id: `${id}-${nodeId}`, nodeId, x: 1, y: 2 })), links: [], roads: NO_ROADS } satisfies MapMarks,
 });
 
 describe('mapFolders', () => {

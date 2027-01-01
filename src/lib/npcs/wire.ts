@@ -5,8 +5,7 @@
  * DM key ('campaign_gm'), the campaign key (the card, while revealed) or the
  * grant of the member it is assigned to ('controller'), never through the
  * owner grant, so the owner may change. Each section names who sealed it
- * (`signedBy`); clients accept DM roles and a controller with play
- * permission.
+ * (`signedBy`): someone who was allowed to write it then (client.ts).
  */
 import type { SectionEnvelope, CharacterSectionName } from '../crypto/characterSections';
 import type { HybridPublicKeys, SigningPublicKeys } from '../crypto/types';

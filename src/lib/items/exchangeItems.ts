@@ -13,6 +13,7 @@ import { reconcileUnlocks } from '../campaignContent/unlocks';
 import type { CampaignContext } from '../characters/campaignContext';
 import { createRulesContent, type ContentSource, type RulesContent } from '../rules/srd521/content';
 import { parseContentRef } from '../srd/content';
+import { pieceCost } from './bundles';
 import { CARD_RARITIES, cardRarity } from './cards';
 import type { SuggestCandidate } from './suggest';
 
@@ -68,12 +69,13 @@ export function suggestCandidates(items: ExchangeItems, carried: ReadonlySet<str
   );
   return items.content.list('item').map((entry) => {
     const parsed = parseContentRef(entry.ref);
+    const cost = pieceCost(entry);
     return {
       ref: entry.ref,
       names: textsOf(entry.name),
       texts: textsOf(entry.description),
       rarity: CARD_RARITIES.indexOf(cardRarity(entry.data)),
-      ...(entry.data.cost !== undefined && { cost: entry.data.cost }),
+      ...(cost !== undefined && { cost }),
       unused: parsed?.source === 'campaign' && !carriedIds.has(parsed.contentId),
     };
   });

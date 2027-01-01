@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LiveType } from '../../../realtime/live';
+import { turn } from '../../../crypto/__tests__/packingInStep';
 import { packText } from '../../../crypto/packing';
 import { partsOf, removePart, setPart } from '../merge';
 import { openDrawing, SAVE_AFTER_MS, type DrawingSaver } from '../saving';
@@ -8,6 +9,8 @@ import { ASK_AGAIN_MS, GONE_AFTER_MS, HOLD_FOR_MS, openTogether, packShared, par
 import { inDrawingOrder, type RoomPart } from '../parts';
 import { barrel, idOf, room } from './examples';
 import { server } from './pieceServer';
+
+vi.mock('../../../crypto/packing', () => import('../../../crypto/__tests__/packingInStep'));
 
 const CELLAR: DrawingSettings = { title: 'Old cellar', x: 0, y: 0, width: 40, height: 30, ground: 'meadow@1', cell: null, grid: null };
 
@@ -97,7 +100,6 @@ function relay(store: Parameters<typeof openDrawing>[0]) {
 }
 
 describe('drawing together', () => {
-  // Packing uses real streams
   beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }));
   afterEach(() => {
     vi.useRealTimers();
@@ -107,7 +109,7 @@ describe('drawing together', () => {
   const pass = async (ms: number, step = 50) => {
     for (let gone = 0; gone < ms; gone += step) {
       await vi.advanceTimersByTimeAsync(step);
-      await new Promise((resolve) => setImmediate(resolve));
+      await turn();
     }
   };
 
@@ -124,8 +126,8 @@ describe('drawing together', () => {
     expect([ben.parts(), ben.saver.current().settings?.title]).toEqual([[barrel(1)], 'Old cellar']);
     expect(rows.size).toBe(0);
     await pass(SAVE_AFTER_MS + 1000);
-    // Packing runs beside the clock of the test; the signal to load comes only once it is stored
-    while (rows.size === 0) await new Promise((resolve) => setImmediate(resolve));
+    // The signal to load comes only once it is stored
+    expect(rows.size).toBeGreaterThan(0);
     await ben.saver.refresh();
     // Long after the time a browser would take it over
     for (let minute = 0; minute < 2; minute += 1) await pass(60_000, 1000);

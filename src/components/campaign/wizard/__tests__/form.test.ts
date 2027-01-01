@@ -6,7 +6,7 @@ const defaults = toInitialData('de');
 
 describe('the draft of a new campaign', () => {
   it('comes back as it was written', () => {
-    const data = { ...defaults, title: 'Grey Harbour', description: 'A light went out.', languages: ['de', 'en'], thumbnail: { url: '/art/banner-coast.webp', crops: {} }, spellsAfterRest: true };
+    const data = { ...defaults, title: 'Grey Harbour', description: 'A light went out.', languages: ['de', 'en'], thumbnail: { url: '/art/banner-coast.webp', crops: {} }, spellsAfterRest: true, supplies: { ammunition: false, food: true } };
     expect(parseDraft(JSON.stringify(data), defaults)).toEqual(data);
   });
 
@@ -15,7 +15,7 @@ describe('the draft of a new campaign', () => {
   });
 
   it('falls back part by part', () => {
-    const draft = parseDraft(JSON.stringify({ title: 'Kept', languages: [1], rules: { unknown: true }, units: 'cubits', approval: 'never', spellsAfterRest: 'yes', thumbnail: 'x' }), defaults);
+    const draft = parseDraft(JSON.stringify({ title: 'Kept', languages: [1], rules: { unknown: true }, units: 'cubits', approval: 'never', spellsAfterRest: 'yes', supplies: { ammunition: false }, thumbnail: 'x' }), defaults);
     expect(draft).toEqual({ ...defaults, title: 'Kept' });
   });
 });

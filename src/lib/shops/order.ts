@@ -24,6 +24,7 @@
  * Papers (plan 20261221_plan_next_stage/07): own price x shop factor
  *   x (100 + customer adjustments) x (100 + haggle shift).
  */
+import { pieceCost } from '../items/bundles';
 import { defaultStage, stageOf, type ConditionStage, activeStages, STANDARD_STAGES, type ConditionSettings } from '../items/conditions';
 import { itemUse } from '../items/use';
 import { contentKey } from '../srd/content';
@@ -74,7 +75,7 @@ export function serviceCategory(ref: string | undefined, data: ItemData): Servic
   return 'gear';
 }
 
-export const itemInfoOf = (data: ItemData, ref?: string): ItemInfo => ({ cost: data.cost ?? null, category: itemCategory(data), service: serviceCategory(ref, data) });
+export const itemInfoOf = (data: ItemData, ref?: string): ItemInfo => ({ cost: pieceCost({ ...(ref ? { ref } : {}), data }) ?? null, category: itemCategory(data), service: serviceCategory(ref, data) });
 
 /** Whether the merchant buys an item of this kind; items it can't judge count as gear */
 export const shopBuys = (shop: Pick<ShopPayload, 'buyback' | 'services'>, info: ItemInfo | null): boolean => shop.buyback > 0 && shopServices(shop).buys.includes(info?.service ?? 'gear');
@@ -432,6 +433,18 @@ export function plunderShop(shop: ShopPayload, secret: ShopSecretPayload): ShopP
   if (sp > 0) coins.sp = sp;
   if (cp > 0) coins.cp = cp;
   return { shop: { ...shop, stock }, secret: secret.cash === null ? secret : { ...secret, cash: 0 }, items, coins, papers: shelfPapers(shop, secret).map((paper) => paper.id) };
+}
+
+/** Coins of a shop's cash in copper; other currencies never lie in it */
+const CASH_COINS: Readonly<Record<string, number>> = { gp: 100, sp: 10, cp: 1 };
+
+/** Whether the shop still holds the goods and coins that were offered for handing out */
+export function stillInShop(shop: ShopPayload, secret: ShopSecretPayload, { items, coins }: Pick<ShopPlunder, 'items' | 'coins'>): boolean {
+  const left = new Map<string, number>();
+  for (const line of shop.stock) left.set(baseStockKey(line), (left.get(baseStockKey(line)) ?? 0) + (line.quantity ?? Infinity));
+  for (const item of items) left.set(baseStockKey(item), (left.get(baseStockKey(item)) ?? 0) - item.quantity);
+  const cash = Object.entries(coins).reduce((sum, [coin, count]) => sum + (CASH_COINS[coin] ?? 0) * count, 0);
+  return (secret.cash === null || cash <= secret.cash) && [...left.values()].every((count) => count >= 0);
 }
 
 /** Every stage old repairs may name, also of a mode of the item conditions no longer in force */

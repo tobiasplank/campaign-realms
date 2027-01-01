@@ -76,7 +76,7 @@ export function startView(size: CameraSize, screen: Screen): MapView {
 /** An area in the middle of the screen, as large as all of it fits */
 export function framed(size: CameraSize, view: MapView, area: MapSize & Point): MapView {
   // All of it with its rim is the start of every map
-  if (area.width >= size.width && area.height >= size.height) return fitView(size, view);
+  if (area.width >= size.width && area.height >= size.height) return holdView(size, { ...fitView(size, view), below: view.below });
   const scale = Math.min(most(size), Math.max(fitScale(size, view), Math.min(view.width / area.width, view.height / area.height)));
   return holdView(size, { ...view, scale, x: area.x + area.width / 2 - view.width / scale / 2, y: area.y + area.height / 2 - view.height / scale / 2 });
 }

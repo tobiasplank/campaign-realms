@@ -32,7 +32,9 @@ import { texts as sheetSearchWords } from './de/sheetSearchWords';
 import { texts as levelUpMoment } from './de/levelUpMoment';
 import { texts as rest } from './de/rest';
 import { texts as restChoices } from './de/restChoices';
+import { texts as swaps } from './de/swaps';
 import { texts as rests } from './de/rests';
+import { texts as questMarks } from './de/questMarks';
 import { texts as wearers } from './de/wearers';
 import { texts as handover } from './de/handover';
 import { texts as supplies } from './de/supplies';
@@ -59,6 +61,7 @@ import { texts as worldEdit } from './de/worldEdit';
 import { texts as worldPairs } from './de/worldPairs';
 import { texts as maps } from './de/maps';
 import { texts as mapDrawing } from './de/mapDrawing';
+import { texts as mapRoads } from './de/mapRoads';
 import { texts as unnamed } from './de/unnamed';
 import { texts as mapFog } from './de/mapFog';
 import { texts as mapFigures } from './de/mapFigures';
@@ -109,7 +112,9 @@ export const de: TranslationDictionary = {
   ...levelUpMoment,
   ...rest,
   ...restChoices,
+  ...swaps,
   ...rests,
+  ...questMarks,
   ...wearers,
   ...handover,
   ...supplies,
@@ -136,6 +141,7 @@ export const de: TranslationDictionary = {
   ...worldPairs,
   ...maps,
   ...mapDrawing,
+  ...mapRoads,
   ...mapFog,
   ...mapFigures,
   ...unnamed,

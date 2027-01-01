@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "patch", "quests": "patch" },
+  "summary": "Saving a distribution again after the connection broke off hands out coins, items and rewards only once"
+}

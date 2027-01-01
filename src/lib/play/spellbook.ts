@@ -35,7 +35,7 @@ export interface SpellbookEntry {
   ref: string;
   level: number;
   sources: SpellSource[];
-  /** Prepared by a feature, feat, species or item: can't be swapped in the spellbook */
+  /** Prepared by a feature, feat or species, not by an item, whose spells cost its charges: can't be swapped in the spellbook */
   always: boolean;
   /** Prepared through the class's own list (can be swapped) */
   prepared: boolean;
@@ -166,7 +166,7 @@ export function spellbookEntries(sheet: CharacterSheet, content: RulesContent, i
     // An item may cast one spell at several levels for more charges (Wand of Fireballs): each is its own way
     const same = (other: SpellSource) => other.key === source.key && other.origin === source.origin && other.ref === source.ref && other.item?.level === source.item?.level && other.item?.charges === source.item?.charges;
     if (!entry.sources.some(same)) entry.sources.push(source);
-    if (source.origin === 'always' || source.origin === 'feature' || source.origin === 'item') entry.always = level > 0 || entry.always;
+    if (source.origin === 'always' || source.origin === 'feature') entry.always = level > 0 || entry.always;
     if (source.origin === 'prepared') entry.prepared = true;
     if (source.origin !== 'book') entry.bookOnly = false;
     if (spell?.ritual && level > 0 && RITUAL_ORIGINS.includes(source.origin)) entry.ritual = true;

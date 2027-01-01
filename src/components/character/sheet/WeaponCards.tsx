@@ -7,7 +7,8 @@
  * - A click on the attack rolls it, then the damage can be rolled (critical
  *   after a natural 20).
  * - Ammunition has rows of its own with how much is left; each attack takes a
- *   piece (useShots.ts). Without any they still shoot, after a hint.
+ *   piece (useShots.ts). Without any they still shoot, after a hint. Where the
+ *   campaign keeps no track of it (supplyRules.ts), nothing of this shows.
  * - With item conditions, a stroke below the picture shows the condition; a
  *   broken weapon is greyed out and can't be held.
  * - The row opens the weapon's rules (properties, mastery, range, description).
@@ -45,6 +46,7 @@ import SpentAmmo from './SpentAmmo';
 import { ammoText, useShots, type Ammo } from './useShots';
 import type { RulesLabels } from '../labels';
 import { useItemCareContext, type ItemCare } from '../useItemCare';
+import { useSupplies } from '../useSupplies';
 import { useWearerCheck } from '../wearer';
 import RollValue from './RollValue';
 import SearchAlias from './SearchAlias';
@@ -84,7 +86,9 @@ export default function WeaponCards({ sheet, content, labels, dictionary, roller
   const heldOf = (ref: string, condition?: string) =>
     carried.filter((line) => line.item === ref && (condition === undefined || (line.condition ?? null) === (condition ?? null))).reduce((sum, line) => sum + line.quantity, 0);
   const shots = useShots(carried, ledger, dictionary.ammunition);
+  const supplies = useSupplies();
   const ammoOf = (ref: string): Ammo | null => {
+    if (!supplies.ammunition) return null;
     const weapon = ref === UNARMED_STRIKE ? undefined : itemOf(ref)?.data.weapon;
     const slug = weapon?.properties.includes('ammunition') ? weapon.ammunition : undefined;
     const ammo = slug && content.resolve('item', slug);

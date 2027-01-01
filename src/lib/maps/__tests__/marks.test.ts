@@ -21,7 +21,7 @@ const run = (known: KnownTargets, marks: MapMarks = mergeMarks(map, secret), sto
 /** The stored rows after the first `count` steps */
 const after = (steps: ReturnType<typeof run>['steps'], count: number) =>
   steps.slice(0, count).reduce<{ map: MapPayload; secret: MapSecretPayload | null }>((stored, step) => ({ ...stored, ...step }), { map, secret });
-const nodesOf = (marks: MapMarks) => marks.places.map(({ nodeId }) => nodeId).sort();
+const nodesOf = (marks: Pick<MapMarks, 'places'>) => marks.places.map(({ nodeId }) => nodeId).sort();
 
 describe('marks of a map', () => {
   it('stores nothing when nothing changed', () => {
@@ -54,7 +54,7 @@ describe('marks of a map', () => {
     const { shared, hidden } = run(knowing({ mill: 'gone', lair: 'gone', tunnel: 'gone', valley: 'gone' }));
     expect(nodesOf(shared)).toEqual(['inn']);
     expect(shared.placeId).toBeNull();
-    expect(hidden).toEqual({ placeId: null, places: [], links: [] });
+    expect(hidden).toEqual({ placeId: null, places: [], links: [], roads: { lines: [], bridges: [] } });
   });
 
   it('loses no mark when storing stops after any step', () => {

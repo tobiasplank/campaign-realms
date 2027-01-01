@@ -26,6 +26,7 @@ import {
   sumLines,
   toStoredChange,
   type GiftRef,
+  type HeldItem,
   type Holdings,
   type CountedChange,
   type InventoryChange,
@@ -34,7 +35,7 @@ import {
 import type { CurrencyBook } from './currency';
 import type { CharacterSheet } from '../rules/srd521/types';
 import { activeStages, defaultStage, type ConditionSettings } from '../items/conditions';
-import { inventoryResponseWire, LOOT_DISTRIBUTED, MAX_FLAGGED_WRAPS, missingChestWrapsWire, missingWrapsWire, staleEntriesWire, STORAGE_CHANGED, TRADE_REFUSALS } from './inventoryWire';
+import { inventoryResponseWire, LOOT_DISTRIBUTED, MAX_FLAGGED_WRAPS, missingChestWrapsWire, missingWrapsWire, STORAGE_CHANGED, TRADE_REFUSALS } from './inventoryWire';
 import type { OpenProblem, OpenResult, OpenTask } from './inventoryOpen';
 import { openTasks } from './inventoryWorkers';
 import { fetchWire } from '../api/client';
@@ -178,8 +179,16 @@ function taskOf(campaignId: string, response: InventoryResponse, entry: StoredIn
   return wrap instanceof InventoryError ? wrap : { ...wrap, ctx: contextOf(campaignId, entry), sealed: entry.sealed, author };
 }
 
-/** The key of an entry, to wrap it for someone else */
+/**
+ * The key of an entry, to wrap it for someone else. A DM role also opens what
+ * is still wrapped for an earlier DM key: its reader may be gone and never
+ * wrap it for the current one.
+ */
 async function entryKey(campaignId: string, entry: StoredInventoryEntry, reader: InventoryReader): Promise<Uint8Array> {
+  if (reader.kind === 'dm' && reader.keys.dmKeypair && entry.dmKeyVersion < (reader.keys.keys.dm?.version ?? 0)) {
+    const older = await (await import('./inventoryRewrap')).olderDmKeypair(reader.keys, entry.dmKeyVersion);
+    if (older) return unwrapInventoryKey(entry.dmWrappedKey, contextOf(campaignId, entry), 'dm', entry.dmKeyVersion, older.privateKeys);
+  }
   const wrap = wrapOf(entry, reader);
   const privateKeys = openingKeys(reader);
   if (wrap instanceof InventoryError) throw wrap;
@@ -693,6 +702,10 @@ export async function decideShopRequest(campaignId: string, distributionId: stri
 export const openShopRequests = (entries: readonly OpenedEntry[], book: CurrencyBook): OpenedEntry[] =>
   entries.filter((opened) => opened.entry.status === 'pending' && opened.change.kind === 'shop' && opened.entry.distributionId !== null && entryValid(opened, entries, book));
 
+/** What a character sells in orders that wait: still in its inventory, but on its way out */
+export const orderedItems = (entries: readonly OpenedEntry[], characterId: string, book: CurrencyBook): HeldItem[] =>
+  openShopRequests(entries, book).flatMap(({ entry, change }) => (entry.characterId === characterId ? (change.shop?.order.sell ?? []) : []));
+
 /** Open repair requests among opened entries (owner entries of kind `condition` waiting for a DM role) */
 export const openConditionRequests = (entries: readonly OpenedEntry[], book: CurrencyBook): OpenedEntry[] =>
   entries.filter((opened) => opened.entry.status === 'pending' && opened.change.kind === 'condition' && opened.entry.distributionId !== null && entryValid(opened, entries, book));
@@ -709,7 +722,8 @@ export interface TransferPart {
  * deposit or withdrawal request, or the leader handing out. The storage
  * side moves the opposite and lists the characters' lines. A leader hands
  * out only on top of the storage as `recipients` was read, and never without
- * its number: then keys are missing and the storage isn't known. Returns the
+ * its number: then keys are missing and the storage isn't known. `idOf` names
+ * each holder's change, so one sent again counts once. Returns the
  * distribution id.
  */
 export async function recordPartyTransfer(
@@ -721,12 +735,13 @@ export async function recordPartyTransfer(
   kind: TransferKind,
   parts: readonly TransferPart[],
   reason: string,
+  idOf: (holder: string) => string = () => uuidV7(),
 ): Promise<string> {
   const seen = kind === 'leader' ? recipients.storageChanges?.[partyId] : undefined;
   if (kind === 'leader' && seen === undefined) throw new InventoryError(409, 'storage-incomplete');
   const total = sumLines(parts);
   const storage: ChangeDraft = {
-    id: uuidV7(),
+    id: idOf(partyHolder(partyId)),
     partyId,
     coins: Object.fromEntries(Object.entries(total.coins).map(([coin, count]) => [coin, -count])),
     items: total.items.map((item) => ({ ...item, quantity: -item.quantity })),
@@ -734,7 +749,7 @@ export async function recordPartyTransfer(
     kind,
     transfer: Object.fromEntries(parts.map((part) => [part.characterId, { coins: part.coins, items: part.items }])),
   };
-  const characters: ChangeDraft[] = parts.map((part) => ({ id: uuidV7(), characterId: part.characterId, coins: part.coins, items: part.items, reason, kind }));
+  const characters: ChangeDraft[] = parts.map((part) => ({ id: idOf(part.characterId), characterId: part.characterId, coins: part.coins, items: part.items, reason, kind }));
   const entries = await Promise.all([storage, ...characters].map((draft) => sealDraft(campaignId, keys, identity, recipients, draft)));
   const body: InventoryWrite = { transfer: { partyId, kind, entries, ...(seen !== undefined ? { seen } : {}) } };
   const result = await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({ distributionId: str }));
@@ -811,6 +826,9 @@ export async function decideCharacterTrade(campaignId: string, distributionId: s
   await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, done);
 }
 
+// For work in the background, which loads on its own (inventoryRewrap.ts)
+export { contextOf as inventoryContextOf, get as getInventory, request as requestInventory, url as inventoryUrl };
+
 /** So many missing keys the server lists at most per party */
 const MISSING_LISTED = 500;
 
@@ -884,9 +902,11 @@ export async function shareNpcEntries(
   campaignId: string,
   characterId: string,
   keys: CampaignKeys,
-  readerKeys: HybridPublicKeys,
+  reader: { userId: string; publicKeys: HybridPublicKeys },
 ): Promise<number> {
-  const { missing } = await get(`${url(campaignId)}?npcMissing=${characterId}`, missingWrapsWire);
+  const listed = await get(`${url(campaignId)}?npcMissing=${characterId}`, missingWrapsWire);
+  // The NPC may have gone to someone else by now: a wrap for this reader would be of no use to them
+  const missing = listed.missing.filter((row) => row.userId === reader.userId);
   if (missing.length === 0) return 0;
   const response = await fetchInventory(campaignId, [characterId]);
   const rows: { entryId: string; wrappedKey: string }[] = [];
@@ -895,13 +915,13 @@ export async function shareNpcEntries(
     if (!entry) continue;
     try {
       const key = await entryKey(campaignId, entry, { kind: 'dm', keys });
-      rows.push({ entryId, wrappedKey: await wrapInventoryKeyFor(key, contextOf(campaignId, entry), 'owner', entry.readerKeyVersion, readerKeys) });
+      rows.push({ entryId, wrappedKey: await wrapInventoryKeyFor(key, contextOf(campaignId, entry), 'owner', entry.readerKeyVersion, reader.publicKeys) });
     } catch (err) {
       console.warn('[inventory] Sharing an NPC entry failed:', entryId, err);
     }
   }
   if (rows.length === 0) return 0;
-  const body: InventoryWrite = { shareNpc: { characterId, rows } };
+  const body: InventoryWrite = { shareNpc: { characterId, userId: reader.userId, rows } };
   const result = await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({ shared: int }));
   return result.shared;
 }
@@ -925,41 +945,6 @@ export async function shareCharacterEntriesWith(
     rows.push({ entryId: entry.id, wrappedKey: await wrapInventoryKeyFor(key, contextOf(campaignId, entry), 'owner', entry.readerKeyVersion, readerKeys) });
   }
   return rows;
-}
-
-/**
- * After a DM key rotation, wraps the entries this member reads for the
- * current DM key, so DM roles can open them again. Runs in every member's
- * browser; the readers' own wraps stay as they are. Returns the number of
- * entries re-wrapped.
- */
-export async function rewrapInventoryForDm(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<number> {
-  const dmVersion = keys.state.versions.dm;
-  const dmPublicKeys = keys.state.dmPublicKeys;
-  if (!dmVersion || !dmPublicKeys) return 0;
-  let total = 0;
-  // Up to 200 per round; stops when nothing is left or a round makes no progress
-  for (let round = 0; round < 50; round++) {
-    const { stale } = await get(`${url(campaignId)}?dmStale=1`, staleEntriesWire);
-    if (stale.length === 0) break;
-    const rows: { entryId: string; wrappedKey: string }[] = [];
-    for (const item of stale) {
-      const ctx = contextOf(campaignId, item);
-      try {
-        const recipient = item.partyId ? { member: identity.userId } : ('owner' as const);
-        const key = await unwrapInventoryKey(item.wrappedKey, ctx, recipient, item.readerKeyVersion, identity.privateKeys);
-        rows.push({ entryId: item.entryId, wrappedKey: await wrapInventoryKeyFor(key, ctx, 'dm', dmVersion, dmPublicKeys) });
-      } catch (err) {
-        console.warn('[inventory] Re-wrapping an entry for the DM key failed:', item.entryId, err);
-      }
-    }
-    if (rows.length === 0) break;
-    const body: InventoryWrite = { rewrapDm: { dmKeyVersion: dmVersion, rows } };
-    const result = await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({ rewrapped: int }));
-    total += result.rewrapped;
-    if (result.rewrapped === 0 || stale.length < 200) break;
-  }
-  return total;
 }
 
 /** DM roles: how many requests for items are open in the campaign */

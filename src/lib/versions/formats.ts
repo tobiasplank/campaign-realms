@@ -52,6 +52,7 @@ import type { DrawingHead } from '../maps/drawing/head';
 import type { DrawingEntry } from '../maps/drawing/merge';
 import type { Corner } from '../maps/drawing/outline';
 import type { DrawingPart, RoomOpening } from '../maps/drawing/parts';
+import type { RoadTrace } from '../maps/drawing/traces';
 import type { PiecePayload } from '../maps/drawing/pieces';
 import type { FogPayload } from '../maps/fog/state';
 import type { Figure, SeenFigure } from '../maps/figures/figure';
@@ -59,6 +60,8 @@ import type { BoardHead } from '../maps/figures/head';
 import type { MapViewPayload, ViewFile, ViewHead } from '../maps/fog/view';
 import type { StampedSettings } from '../maps/drawing/settings';
 import type { NpcBase, NpcSecretPayload } from '../npcs/secret';
+import type { RoadLine, RoadsPart } from '../maps/network/roads';
+import type { TravelMeans } from '../maps/travel/means';
 import type { MapFog, MapGridSettings, MapLink, MapPayload, MapPlace, MapSecretPayload } from '../maps/map';
 import type { CockpitNotesPayload, JournalCommentPayload, JournalEntryPayload, JournalPrivatePayload } from '../journal/entry';
 import type { NpcStatBlockPlay, NpcStatBlockSheet } from '../npcs/statBlock';
@@ -79,8 +82,10 @@ import type { MapPiece } from '../presentation/mapPiece';
 import type { StagePayload, StageQueuePayload } from '../presentation/stage';
 import type { QuestBoardPayload } from '../quests/board';
 import type { BoardPlacePayload } from '../quests/boardPlace';
+import type { QuestItem } from '../quests/questItems';
 import type { QuestObjective, QuestPayload, QuestReward, QuestSecretPayload, QuestSettingsPayload, QuestVeilPayload } from '../quests/quest';
 import type { CharacterCardSection, CharacterSheetSection, CharacterStorySection, PortraitRef } from '../rules/srd521/parse';
+import type { RestBase } from '../rules/srd521/parse';
 import type { BuildChange, DmProposal, PlayerAnswers, ProposalItem } from '../rules/srd521/proposals';
 import type { CharacterBuild } from '../rules/srd521/types';
 import type { NoteContent } from '../releases/notes';
@@ -152,21 +157,22 @@ interface OptionalFields {
   calendar: OptionalKeys<CalendarPayload> | Inside<'longRest', LongRestEnd> | Inside<'months[]', CalendarMonth>;
   plan_folder: OptionalKeys<PlanFolderPayload>;
   plan_entry: OptionalKeys<PlanEntryPayload>;
-  map: OptionalKeys<MapPayload> | Inside<'fog', MapFog> | Inside<'grid', MapGridSettings> | Inside<'links[]', MapLink> | Inside<'places[]', MapPlace>;
-  map_secret: OptionalKeys<MapSecretPayload>;
+  map: OptionalKeys<MapPayload> | Inside<'fog', MapFog> | Inside<'grid', MapGridSettings> | Inside<'links[]', MapLink> | Inside<'places[]', MapPlace> | Inside<'roads', RoadsPart> | Inside<'roads.lines[]', Omit<RoadLine, 'shownAs'>>;
+  map_secret: OptionalKeys<MapSecretPayload> | Inside<'roads.lines[]', RoadLine>;
   map_drawing: OptionalKeys<DrawingHead>;
-  map_piece: OptionalKeys<PiecePayload> | Inside<'settings', StampedSettings> | Inside<'settings.finished', NonNullable<StampedSettings['finished']>> | Inside<'entries[]', DrawingEntry> | Inside<'entries[].part', DrawingPart> | Inside<'entries[].part.openings[]', RoomOpening> | Inside<'entries[].part.outline.corners[]', Corner>;
+  map_piece: OptionalKeys<PiecePayload> | Inside<'settings', StampedSettings> | Inside<'settings.finished', NonNullable<StampedSettings['finished']>> | Inside<'settings.finished.roads[]', RoadTrace> | Inside<'entries[]', DrawingEntry> | Inside<'entries[].part', DrawingPart> | Inside<'entries[].part.openings[]', RoomOpening> | Inside<'entries[].part.outline.corners[]', Corner>;
   map_view: OptionalKeys<ViewHead>;
   map_fog: OptionalKeys<FogPayload>;
   map_board: OptionalKeys<BoardHead>;
+  travel_means: OptionalKeys<TravelMeans>;
   map_figures: Inside<'figures[]', Figure>;
   map_figures_seen: Inside<'figures[]', SeenFigure>;
   map_figure_move: never;
   map_view_state: OptionalKeys<MapViewPayload> | Inside<'grid', MapGridSettings> | Inside<'files[]', ViewFile> | Inside<'places[]', MapPlace>;
   text_item_notes: OptionalKeys<TextItemNotes> | Inside<'prepared[]', PreparedText> | Inside<'left[]', LeftText>;
   item_conditions: OptionalKeys<ConditionSettings> | Inside<'stages[]', ConditionStage> | Inside<'repair', RepairRules>;
-  quest: OptionalKeys<QuestPayload> | Inside<'objectives[]', QuestObjective> | RewardFields<'reward'>;
-  quest_secret: OptionalKeys<QuestSecretPayload | BoardPlacePayload>;
+  quest: OptionalKeys<QuestPayload> | Inside<'objectives[]', QuestObjective> | RewardFields<'reward'> | Inside<'items[]', QuestItem>;
+  quest_secret: OptionalKeys<QuestSecretPayload | BoardPlacePayload> | Inside<'items[]', QuestItem>;
   quest_veil: OptionalKeys<QuestVeilPayload>;
   quest_settings: OptionalKeys<QuestSettingsPayload>;
   quest_board: OptionalKeys<QuestBoardPayload>;
@@ -194,6 +200,7 @@ interface OptionalFields {
     | Inside<'companions.*', CompanionPlay>
     | Inside<'encounter', EncounterMarker>
     | Inside<'restWindow', RestWindow>
+    | Inside<'restBase.*', RestBase>
     | Inside<'groupRest', GroupRest>
     | Inside<'encounter.track.own[]', OwnChange>
     | Inside<'equipped.*', WornItem>
@@ -298,17 +305,18 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   encounter_event_gm: { ...v1('encounters', 'src/lib/encounters/eventParse.ts', '0.30.0-alpha'), changed: { entry: '20261231-later-arrivals' }, optional: { 'reserve.combatants[].init': true, 'reserve.combatants[].surprised': true, 'reserve.combatants[].image': true, 'reserve.combatants[].hidden': true, 'reserve.combatants[].creatureType': true, 'stats.entries[].chase.mods': true, 'stats.entries[].chase.skills': true, 'planned.distance': true, 'planned.surroundings': true, 'stats.entries[].chase.grab': true, 'stats.entries[].attacks[].reach': true, 'stats.entries[].attacks[].range': true, 'factions.relations': true, 'factions.factions[].image': true, 'roll.pid': true, 'reward.xp': true, 'reward.items': true, 'reward.coins': true, 'stats.entries[].name': true, 'stats.entries[].source': true, 'stats.entries[].image': true, 'stats.entries[].npcId': true, 'stats.entries[].temp': true, 'stats.entries[].saves': true, 'stats.entries[].hp': true, 'stats.entries[].chase': true, 'stats.entries[].chase.exhaustion': true, 'stats.entries[].chase.breath': true, 'stats.entries[].attacks': true, 'stats.entries[].conSave': true, 'stats.entries[].multi': true, 'stats.entries[].resources': true, 'stats.entries[].attacks[].concentration': true, 'stats.entries[].attacks[].cost': true, 'stats.entries[].attacks[].condition': true, 'stats.entries[].attacks[].save': true, 'stats.entries[].attacks[].ranged': true, 'stats.entries[].attacks[].effect': true, 'stats.entries[].attacks[].heal': true, 'stats.entries[].attacks[].mastery': true, 'stats.entries[].resources[].name': true, 'stats.entries[].resources[].min': true, 'stats.entries[].resources[].spent': true, 'reward.groups[].xp': true, 'reward.groups[].loot': true } },
 
   // Maps
-  map: { part: 'maps', file: 'src/lib/maps/map.ts', writes: 1, reads: [1], changed: { entry: '20261227-map-grid' }, optional: { places: true, audience: true, 'grid.stretch': true, 'grid.dashed': true, 'grid.exact': true, 'places[].ownMap': true, fog: true, 'fog.title': true } },
-  map_secret: { part: 'maps', file: 'src/lib/maps/map.ts', writes: 1, reads: [1], changed: { entry: '20261224-map-foundation' }, optional: {} },
+  map: { part: 'maps', file: 'src/lib/maps/map.ts', writes: 1, reads: [1], changed: { entry: '20261231-map-roads' }, optional: { places: true, roads: true, 'roads.off': true, 'roads.lines[].terrain': true, 'roads.lines[].name': true, 'roads.lines[].miles': true, 'roads.lines[].current': true, 'roads.lines[].always': true, 'roads.lines[].source': true, 'roads.lines[].own': true, audience: true, 'grid.stretch': true, 'grid.dashed': true, 'grid.exact': true, 'places[].ownMap': true, fog: true, 'fog.title': true } },
+  map_secret: { part: 'maps', file: 'src/lib/maps/map.ts', writes: 1, reads: [1], changed: { entry: '20261231-map-roads' }, optional: { roads: true, 'roads.lines[].terrain': true, 'roads.lines[].name': true, 'roads.lines[].miles': true, 'roads.lines[].current': true, 'roads.lines[].always': true, 'roads.lines[].source': true, 'roads.lines[].own': true, 'roads.lines[].shownAs': true } },
   map_drawing: { part: 'maps', file: 'src/lib/maps/drawing/head.ts', writes: 1, reads: [1], changed: { entry: '20261225-map-drawing-store' }, optional: {} },
   // Unpacked; stored as deflated JSON (pieces.ts)
-  map_piece: { part: 'maps', file: 'src/lib/maps/drawing/pieces.ts', writes: 1, reads: [1], changed: { entry: '20270101-draw-keeps-later-change' }, optional: { settings: true, stamps: true, 'settings.placeId': true, 'settings.folder': true, 'settings.finished': true, 'settings.finished.places': true, 'entries[].secrets': true, 'entries[].part.secret': true, 'entries[].part.group': true, 'entries[].part.locked': true, 'entries[].part.ai': true, 'entries[].part.cuts': true, 'entries[].part.mirrored': true, 'entries[].part.shownIn': true, 'entries[].part.openings[].secret': true, 'entries[].part.outline.corners[].bend': true } },
+  map_piece: { part: 'maps', file: 'src/lib/maps/drawing/pieces.ts', writes: 1, reads: [1], changed: { entry: '20270101-draw-keeps-later-change' }, optional: { settings: true, stamps: true, 'settings.placeId': true, 'settings.folder': true, 'settings.finished': true, 'settings.finished.places': true, 'settings.finished.roads': true, 'settings.finished.roads[].hid': true, 'settings.travel': true, 'entries[].secrets': true, 'entries[].part.secret': true, 'entries[].part.group': true, 'entries[].part.locked': true, 'entries[].part.ai': true, 'entries[].part.cuts': true, 'entries[].part.mirrored': true, 'entries[].part.shownIn': true, 'entries[].part.openings[].secret': true, 'entries[].part.outline.corners[].bend': true } },
   map_view: { part: 'maps', file: 'src/lib/maps/fog/view.ts', writes: 1, reads: [1], changed: { entry: '20261225-map-fog-store' }, optional: {} },
   // What DM roles want a group to see, in campaign_map_fogs
   map_fog: { part: 'maps', file: 'src/lib/maps/fog/state.ts', writes: 1, reads: [1], changed: { entry: '20261226-map-fog-browser' }, optional: {} },
   // What a group's players see, in campaign_map_views
   map_view_state: { part: 'maps', file: 'src/lib/maps/fog/view.ts', writes: 1, reads: [1], changed: { entry: '20261227-map-grid' }, optional: { 'places[].ownMap': true, 'grid.stretch': true, 'grid.dashed': true, 'grid.exact': true } },
   map_board: { part: 'maps', file: 'src/lib/maps/figures/head.ts', writes: 1, reads: [1], changed: { entry: '20261227-map-figures' }, optional: {} },
+  travel_means: { part: 'maps', file: 'src/lib/maps/travel/means.ts', writes: 1, reads: [1], changed: { entry: '20270101-own-means-of-travel' }, optional: { slowed: true } },
   // All figures of a map, in campaign_map_boards
   map_figures: { part: 'maps', file: 'src/lib/maps/figures/board.ts', writes: 1, reads: [1], changed: { entry: '20261228-map-fight' }, optional: { 'figures[].kept': true, 'figures[].lost': true, 'figures[].npc': true } },
   // What a group's players see of them, in campaign_map_figures
@@ -317,8 +325,8 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   map_figure_move: { part: 'maps', file: 'src/lib/maps/figures/copy.ts', writes: 1, reads: [1], changed: { entry: '20261227-map-figures' }, optional: {} },
 
   // Quests
-  quest: { ...v1('quests', 'src/lib/quests/quest.ts', '0.30.0-alpha'), changed: { entry: '20261222-quest-papers' }, optional: { ai: true, category: true, kind: true, audience: true, veil: true, image: true, veils: true, share: true, advance: true, paper: true, board: true, place: true, endNote: true, 'objectives[].reward': true, 'reward.share': true, 'reward.items[].condition': true } },
-  quest_secret: { ...v1('quests', 'src/lib/quests/quest.ts', '0.17.0-alpha'), changed: { entry: '20261225-hidden-quest-links' }, optional: { paid: true, ignoredDeadline: true, links: true, worldId: true } },
+  quest: { ...v1('quests', 'src/lib/quests/quest.ts', '0.30.0-alpha'), changed: { entry: '20261231-quest-items' }, optional: { items: true, 'items[].need': true, 'items[].objective': true, 'items[].keep': true, ai: true, category: true, kind: true, audience: true, veil: true, image: true, veils: true, share: true, advance: true, paper: true, board: true, place: true, endNote: true, 'objectives[].reward': true, 'reward.share': true, 'reward.items[].condition': true } },
+  quest_secret: { ...v1('quests', 'src/lib/quests/quest.ts', '0.17.0-alpha'), changed: { entry: '20261231-quest-items' }, optional: { items: true, needs: true, 'items[].need': true, 'items[].objective': true, 'items[].keep': true, paid: true, paying: true, ignoredDeadline: true, links: true, worldId: true } },
   quest_veil: { ...v1('quests', 'src/lib/quests/quest.ts', '0.14.0-alpha'), changed: { entry: '20261222-quest-papers' }, optional: { paper: true } },
   quest_settings: { ...v1('quests', 'src/lib/quests/quest.ts', '0.14.0-alpha'), optional: {} },
   quest_board: { ...v1('quests', 'src/lib/quests/board.ts', '0.30.0-alpha'), changed: { entry: '20261224-boards-without-shops' }, optional: { audience: true, shopId: true } },
@@ -343,7 +351,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   // `trackers` was the list of the player's own counters until they were removed. Pages from before 2026-12-29 refuse
   // keys they don't know but still read and drop this one, so it now carries what the damage was counted on (`DamageOn`).
   // Once a release with `minClient` shuts those pages out, a key with a name of its own can take over
-  character_state: { ...v1('character-sheet', 'src/lib/play/state.ts', '0.27.0-alpha'), changed: { entry: '20261230-shared-rest' }, optional: { trackers: true, groupRest: true, 'groupRest.dice': true, restWindow: true, 'restWindow.before': true, fights: true, repairs: true, xp: true, wear: true, notes: true, companions: true, tempMax: true, conditions: true, exhaustion: true, chased: true, turnNote: true, summons: true, restChoices: true, favoriteSpells: true, attuned: true, encounter: true, equipped: true, packs: true, sustenance: true, liquids: true, stowedFuel: true, doses: true, 'companions.*.notes': true, 'companions.*.conditions': true, 'encounter.track': true, 'encounter.track.own[].damage': true, 'encounter.track.own[].exhaustion': true, 'encounter.track.own[].chased': true, 'encounter.track.own[].temp': true, 'encounter.track.own[].saves': true, 'encounter.track.own[].on': true, 'encounter.track.own[].off': true, 'equipped.*.condition': true, 'equipped.*.grip': true, 'equipped.*.fuel': true, 'packs.*.name': true, 'packs.*.companion': true } },
+  character_state: { ...v1('character-sheet', 'src/lib/play/state.ts', '0.27.0-alpha'), changed: { entry: '20261231-edits-after-a-rest' }, optional: { restBase: true, 'restBase.*.sheet': true, 'restWindow.base': true, trackers: true, groupRest: true, 'groupRest.dice': true, restWindow: true, 'restWindow.before': true, fights: true, repairs: true, xp: true, wear: true, notes: true, companions: true, tempMax: true, conditions: true, exhaustion: true, chased: true, turnNote: true, summons: true, restChoices: true, favoriteSpells: true, attuned: true, encounter: true, equipped: true, packs: true, sustenance: true, liquids: true, stowedFuel: true, doses: true, 'companions.*.notes': true, 'companions.*.conditions': true, 'encounter.track': true, 'encounter.track.own[].damage': true, 'encounter.track.own[].exhaustion': true, 'encounter.track.own[].chased': true, 'encounter.track.own[].temp': true, 'encounter.track.own[].saves': true, 'encounter.track.own[].on': true, 'encounter.track.own[].off': true, 'equipped.*.condition': true, 'equipped.*.grip': true, 'equipped.*.fuel': true, 'packs.*.name': true, 'packs.*.companion': true } },
   npc_secret: { part: 'players', file: 'src/lib/npcs/secret.ts', writes: 1, reads: [1], changed: { entry: '20261229-npc-fields' }, optional: { base: true, 'base.print': true } },
   npc_sheet: { ...v1('players', 'src/lib/npcs/statBlock.ts', '0.26.0-alpha'), changed: { entry: '20261230-npc-weapons' }, optional: { assigned: true, 'statBlock.sections.*.entries[].use': true, 'statBlock.sections.*.entries[].item': true, 'statBlock.sections.*.entries[].crumbles': true } },
   npc_play: { ...v1('players', 'src/lib/npcs/statBlock.ts', '0.24.0-alpha'), changed: { entry: '20261229-npc-fields' }, optional: { fights: true, notes: true, conditions: true, encounter: true, legendaryActions: true, legendaryResistances: true, inLair: true, used: true, attuned: true, wear: true, repairs: true, equipped: true, packs: true, liquids: true, stowedFuel: true, doses: true } },
@@ -380,7 +388,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
 
   // Shops and inventory
   shop: { ...v1('shops', 'src/lib/shops/shop.ts', '0.30.0-alpha'), changed: { entry: '20261226-shop-papers' }, optional: { papers: true, ai: true, type: true, audience: true, show: true, services: true, smith: true, 'stock[].name': true, 'stock[].category': true, 'stock[].condition': true, 'stock[].price': true, 'adjustments[].note': true } },
-  shop_secret: { ...v1('shops', 'src/lib/shops/shop.ts', '0.27.0-alpha'), changed: { entry: '20261226-shop-papers' }, optional: { papers: true, plundered: true, 'journal[].papers': true, baseStock: true, adjustmentNotes: true, boards: true, links: true, 'journal[].reason': true, 'journal[].repaired': true, 'journal[].returnId': true, 'journal[].returned': true, 'journal[].sold[].condition': true, 'journal[].sold[].stockId': true, 'journal[].repaired[].roll': true, 'journal[].repaired[].from': true, 'journal[].repaired[].to': true } },
+  shop_secret: { ...v1('shops', 'src/lib/shops/shop.ts', '0.27.0-alpha'), changed: { entry: '20261231-plunder-once' }, optional: { papers: true, plundered: true, plundering: true, 'journal[].papers': true, baseStock: true, adjustmentNotes: true, boards: true, links: true, 'journal[].reason': true, 'journal[].repaired': true, 'journal[].returnId': true, 'journal[].returned': true, 'journal[].sold[].condition': true, 'journal[].sold[].stockId': true, 'journal[].repaired[].roll': true, 'journal[].repaired[].from': true, 'journal[].repaired[].to': true } },
   shop_paper: { part: 'shops', file: 'src/lib/shops/shelfCopy.ts', writes: 1, reads: [1], changed: { entry: '20261226-shop-papers' }, optional: { picture: true } },
   // Version 1 counted coins as one copper value
   inventory_change: { part: 'inventory', file: 'src/lib/campaign/inventory.ts', writes: 2, reads: [1, 2], changed: { entry: '20261230-ammunition' }, optional: { from: true, request: true, kind: true, characterId: true, transfer: true, offers: true, shop: true, gift: true, partyId: true, 'items[].condition': true, 'items[].text': true, 'items[].image': true, 'items[].mark': true, 'shop.order.repair': true, 'shop.order.papers': true } },

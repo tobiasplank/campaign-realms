@@ -1,0 +1,7 @@
+{
+  "parts": {
+    "accounts": "patch",
+    "quests": "patch"
+  },
+  "summary": "Keep an account from being deleted while others would lose something with it, and name only the party of a quest whose character is gone"
+}

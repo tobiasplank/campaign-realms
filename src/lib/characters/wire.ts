@@ -9,6 +9,8 @@
  * The functions here convert between both and are shared by the API routes
  * and the server-side page loaders. They never see plaintext.
  */
+import type { SupplyRules } from '../campaign/supplyRules';
+import type { UnitSystem } from '../ui/units';
 import type { CampaignCharacterRules } from '../campaign/rules';
 import { CHARACTER_SECTIONS, parseSectionEnvelope, type CharacterSectionName, type SectionEnvelope } from '../crypto/characterSections';
 import { signingKeysWire } from '../crypto/keysWire';
@@ -281,6 +283,9 @@ export interface WizardCampaignLink {
 /** Campaign context of the character wizard, with the campaign's rules */
 export interface WizardCampaign extends WizardCampaignLink {
   rules: CampaignCharacterRules;
+  supplies: SupplyRules;
+  /** The campaign's unit system; the language's when unset */
+  units?: UnitSystem;
   /** The user holds a DM role here and may park new characters in reserve for a later player */
   dm?: true;
 }

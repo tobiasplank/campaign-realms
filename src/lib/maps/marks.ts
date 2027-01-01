@@ -11,13 +11,27 @@
  * window at it can show the map as not unlocked yet.
  */
 import { HIDDEN_LIMITS, MAP_LIMITS, type MapLink, type MapPayload, type MapPlace, type MapSecretPayload } from './map';
+import { hasRoads, joinRoads, mergeRoads, roadsField, splitRoads, tooManyRoads, waitingRoads, type MapRoads, type RoadsPart } from './network/roads';
 
-/** Everything DM roles see on a map */
-export interface MapMarks {
+/** The marks of one part */
+interface MarksPart {
   /** Place the whole map shows */
   placeId: string | null;
   places: MapPlace[];
   links: MapLink[];
+}
+
+/** Everything DM roles see on a map. Whether a place or link is hidden follows from its target; a road is hidden because a DM role says so. */
+export interface MapMarks extends MarksPart {
+  roads: MapRoads;
+}
+/** A part with its roads, as it is stored */
+type StoredPart = MarksPart & { roads: RoadsPart };
+export interface MarkParts {
+  shared: StoredPart;
+  hidden: StoredPart;
+  /** Roads just shown: old id to new one */
+  shownRoads: MapRoads['shown'];
 }
 
 /** What players know of a place or a map: all of them may read it, not all of them, or it is deleted */
@@ -27,8 +41,9 @@ export interface KnownTargets {
   map: (id: string) => Known;
 }
 
-const EMPTY: MapMarks = { placeId: null, places: [], links: [] };
-const sharedOf = (map: MapPayload): MapMarks => ({ placeId: map.placeId, places: map.places ?? [], links: map.links });
+const NOTHING: RoadsPart = { lines: [], bridges: [] };
+const EMPTY: MarksPart = { placeId: null, places: [], links: [] };
+const sharedOf = (map: MapPayload): StoredPart => ({ placeId: map.placeId, places: map.places ?? [], links: map.links, roads: map.roads ?? NOTHING });
 const linkKey = (link: MapLink) => `${link.mapId} ${link.x} ${link.y}`;
 
 const keysOfPlace = (place: MapPlace) => [place.id, place.nodeId];
@@ -44,20 +59,20 @@ function join<T>(first: readonly T[], second: readonly T[], keysOf: (mark: T) =>
 export function mergeMarks(map: MapPayload, secret: MapSecretPayload | null): MapMarks {
   const shared = sharedOf(map);
   const hidden = secret ?? EMPTY;
-  return { placeId: shared.placeId ?? hidden.placeId, places: join(shared.places, hidden.places, keysOfPlace), links: join(shared.links, hidden.links, keysOfLink) };
+  return { placeId: shared.placeId ?? hidden.placeId, places: join(shared.places, hidden.places, keysOfPlace), links: join(shared.links, hidden.links, keysOfLink), roads: mergeRoads(map.roads, secret?.roads) };
 }
 
 /** Several DM parts of one map put together, the newest first: of a mark that stands in more than one the newest counts */
 export const gatherSecrets = ([first, ...older]: readonly [MapSecretPayload, ...MapSecretPayload[]]): MapSecretPayload =>
-  older.reduce((all, part) => ({ ...all, placeId: all.placeId ?? part.placeId, places: join(all.places, part.places, keysOfPlace), links: join(all.links, part.links, keysOfLink) }), first);
+  older.reduce((all, part) => ({ ...all, placeId: all.placeId ?? part.placeId, places: join(all.places, part.places, keysOfPlace), links: join(all.links, part.links, keysOfLink), ...roadsField(joinRoads(all.roads, part.roads)) }), first);
 
 /** A DM part that holds nothing (any more) */
-export const isEmptySecret = (secret: MapSecretPayload): boolean => secret.placeId === null && secret.places.length === 0 && secret.links.length === 0;
+export const isEmptySecret = (secret: MapSecretPayload): boolean => secret.placeId === null && secret.places.length === 0 && secret.links.length === 0 && !hasRoads(secret.roads);
 export const emptySecret = (mapId: string): MapSecretPayload => ({ v: 1, mapId, ...EMPTY });
 
 /** True when someone adds marks past the limit; a map that is past it already can still be changed, and hiding is never refused */
 export const tooManyMarks = (before: MapMarks, after: MapMarks): boolean =>
-  (after.places.length > MAP_LIMITS.places && after.places.length > before.places.length) || (after.links.length > MAP_LIMITS.links && after.links.length > before.links.length);
+  (after.places.length > MAP_LIMITS.places && after.places.length > before.places.length) || (after.links.length > MAP_LIMITS.links && after.links.length > before.links.length) || tooManyRoads(before.roads, after.roads);
 
 /** The marks, each place telling whether it has a map of its own. `complete` is false while a map can't be opened: then nothing is taken back. */
 export function withOwnMaps(marks: MapMarks, mapped: ReadonlySet<string>, complete: boolean): MapMarks {
@@ -73,7 +88,7 @@ const byId = <T extends { id: string }>(list: readonly T[]): T[] => [...list].so
  * can't be shown because the map is full stays hidden, so uncovering one mark
  * never stops another from being hidden.
  */
-export function splitMarks(marks: MapMarks, previous: MapPayload, known: KnownTargets, newId: () => string): { shared: MapMarks; hidden: MapMarks } {
+export function splitMarks(marks: MapMarks, previous: MapPayload, known: KnownTargets, newId: () => string): MarkParts {
   const seen = new Set([...sharedOf(previous).places, ...previous.links].map((mark) => mark.id));
   const part = <T extends { id: string }>(list: readonly T[], knownOf: (mark: T) => Known, room: number, hiddenRoom: number) => {
     const open = list.filter((mark) => knownOf(mark) === 'shared');
@@ -87,15 +102,17 @@ export function splitMarks(marks: MapMarks, previous: MapPayload, known: KnownTa
   };
   const places = part(marks.places, (place) => known.place(place.nodeId), MAP_LIMITS.places, HIDDEN_LIMITS.places);
   const links = part(marks.links, (link) => known.map(link.mapId), MAP_LIMITS.links, HIDDEN_LIMITS.links);
+  const roads = splitRoads(marks.roads);
   const own = marks.placeId === null ? 'gone' : known.place(marks.placeId);
   return {
-    shared: { placeId: own === 'shared' ? marks.placeId : null, places: places.shared, links: links.shared },
-    hidden: { placeId: own === 'hidden' ? marks.placeId : null, places: places.hidden, links: links.hidden },
+    shared: { placeId: own === 'shared' ? marks.placeId : null, places: places.shared, links: links.shared, roads: roads.open },
+    hidden: { placeId: own === 'hidden' ? marks.placeId : null, places: places.hidden, links: links.hidden, roads: roads.secret },
+    shownRoads: marks.roads.shown,
   };
 }
 
-const same = (a: MapMarks, b: MapMarks) =>
-  JSON.stringify([a.placeId, byId(a.places), byId(a.links)]) === JSON.stringify([b.placeId, byId(b.places), byId(b.links)]);
+const spell = ({ placeId, places, links, roads }: StoredPart) => JSON.stringify([placeId, byId(places), byId(links), roads]);
+const same = (a: StoredPart, b: StoredPart) => spell(a) === spell(b);
 
 /** One step of storing: the map as players read it, or the DM part */
 export type MarkStep = { map: MapPayload } | { secret: MapSecretPayload };
@@ -105,9 +122,9 @@ export type MarkStep = { map: MapPayload } | { secret: MapSecretPayload };
  * a mark stands in its new part before it leaves the old one. The map is
  * stored only when something players see changed.
  */
-export function markSteps(mapId: string, stored: { map: MapPayload; secret: MapSecretPayload | null }, next: { shared: MapMarks; hidden: MapMarks }): MarkStep[] {
-  const before = stored.secret ?? EMPTY;
-  const secretOf = (marks: MapMarks): MapSecretPayload => ({ v: 1, mapId, ...marks });
+export function markSteps(mapId: string, stored: { map: MapPayload; secret: MapSecretPayload | null }, next: MarkParts): MarkStep[] {
+  const before: StoredPart = { ...(stored.secret ?? EMPTY), roads: stored.secret?.roads ?? NOTHING };
+  const secretOf = ({ placeId, places, links, roads }: StoredPart): MapSecretPayload => ({ v: 1, mapId, placeId, places, links, ...roadsField(roads) });
   const steps: MarkStep[] = [];
   if (same(sharedOf(stored.map), next.shared)) return same(before, next.hidden) ? [] : [{ secret: secretOf(next.hidden) }];
 
@@ -116,15 +133,16 @@ export function markSteps(mapId: string, stored: { map: MapPayload; secret: MapS
     const uncovered = new Set(shown.flatMap(keysOf));
     return byId(join(hidden, old.filter((mark) => keysOf(mark).some((key) => uncovered.has(key))), keysOf).slice(0, room));
   };
-  const both: MapMarks = {
+  const both: StoredPart = {
     placeId: next.hidden.placeId ?? (before.placeId === next.shared.placeId ? before.placeId : null),
     places: withWaiting(next.hidden.places, before.places, next.shared.places, keysOfPlace, HIDDEN_LIMITS.places),
     links: withWaiting(next.hidden.links, before.links, next.shared.links, keysOfLink, HIDDEN_LIMITS.links),
+    roads: joinRoads(next.hidden.roads, waitingRoads(stored.secret?.roads, next.shownRoads)),
   };
   if (!same(before, both)) steps.push({ secret: secretOf(both) });
   const { placeId, places: shared, links: sharedLinks } = next.shared;
-  const { places: _before, ...rest } = stored.map;
-  steps.push({ map: { ...rest, placeId, links: sharedLinks, ...(shared.length > 0 ? { places: shared } : {}) } });
+  const { places: _places, roads: _roads, ...rest } = stored.map;
+  steps.push({ map: { ...rest, placeId, links: sharedLinks, ...(shared.length > 0 ? { places: shared } : {}), ...roadsField(next.shared.roads) } });
   if (!same(both, next.hidden)) steps.push({ secret: secretOf(next.hidden) });
   return steps;
 }

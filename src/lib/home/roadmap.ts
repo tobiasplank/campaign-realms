@@ -5,7 +5,7 @@
  */
 
 /** Pictures of the steps to come, files in src/components/home/pictures/ */
-export type RoadItemPicture = 'backpack' | 'tent' | 'hooded-lantern' | 'map' | 'dice';
+export type RoadItemPicture = 'tent' | 'hooded-lantern' | 'map' | 'dice';
 
 /** Released, oldest first, with the day it came online */
 export const ROAD_DONE = [
@@ -18,17 +18,17 @@ export const ROAD_DONE = [
   { id: 'together', date: '2026-12-31' },
   { id: 'places', date: '2026-12-31' },
   { id: 'drawTogether', date: '2027-01-01' },
+  { id: 'questItems', date: '2027-01-01' },
 ] as const;
 
 type RoadItem = { id: string; picture: RoadItemPicture };
 
 export const ROAD_NOW = [
-  { id: 'questItems', picture: 'backpack' },
+  { id: 'travel', picture: 'tent' },
 ] as const satisfies readonly RoadItem[];
 
 /** In the order they are to be built */
 export const ROAD_PLANNED = [
-  { id: 'travel', picture: 'tent' },
   { id: 'light', picture: 'hooded-lantern' },
   { id: 'generated', picture: 'map' },
   { id: 'oneShots', picture: 'dice' },

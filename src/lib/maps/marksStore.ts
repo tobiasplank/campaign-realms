@@ -218,8 +218,8 @@ function lostSecrets(rows: readonly SecretRow[], outline: readonly ContentOutlin
 /** A place, or the map a link leads to */
 export interface MarkedTarget {
   id: string;
-  kind: 'place' | 'map';
-  /** Name of a link or its map; places have theirs in the world register */
+  kind: 'place' | 'map' | 'road';
+  /** Name of a link, its map or a road; places have theirs in the world register */
   name: string | null;
 }
 
@@ -243,9 +243,14 @@ export interface MapProblem {
 const mayPass = (err: unknown): boolean => !(err instanceof MapMarksError) && !(err instanceof ContentSaveError) && !(err instanceof ContentRequestError && err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 409 && err.status !== 429);
 
 const sharedMarks = ({ map }: OpenMap): MapMarks => mergeMarks(map.payload, null);
+/** Roads that belong into the DM part, but still stand on the map */
+function seenRoads(open: OpenMap): MarkedTarget[] {
+  const { roads } = marksOf(open);
+  return (open.map.payload.roads?.lines ?? []).filter((line) => roads.hidden.has(line.id)).map(({ id, name }) => ({ id, kind: 'road' as const, name: name ?? null }));
+}
 
 /** Marks of one kind of audience, each target once */
-function targetsOf(marks: MapMarks, known: KnownTargets, wanted: Known, titles: ReadonlyMap<string, string>): MarkedTarget[] {
+function targetsOf(marks: Omit<MapMarks, 'roads'>, known: KnownTargets, wanted: Known, titles: ReadonlyMap<string, string>): MarkedTarget[] {
   const places = [...(marks.placeId === null ? [] : [marks.placeId]), ...marks.places.map((place) => place.nodeId)].filter((id) => known.place(id) === wanted);
   const links = marks.links.filter((link) => known.map(link.mapId) === wanted);
   const all: MarkedTarget[] = [
@@ -298,7 +303,7 @@ export async function reconcileMapMarks(campaignId: string, keys: CampaignKeys, 
       title: open.map.payload.title,
       savedAt: open.map.savedAt,
       secretLocked: open.secret === 'locked',
-      seen: failure ? targetsOf(sharedMarks(open), known, 'hidden', titles) : [],
+      seen: failure ? [...targetsOf(sharedMarks(open), known, 'hidden', titles), ...seenRoads(open)] : [],
       waiting: targetsOf(splitMarks(marksOf(open), open.map.payload, known, () => '').hidden, known, 'shared', titles),
       retry: failure !== null && mayPass(failure),
     };
@@ -317,10 +322,12 @@ export async function removeHiddenMarks(campaignId: string, mapId: string, keys:
   if (!open) throw new Error('map');
   const known = knownFrom(await requestContentOutline(campaignId));
   const marks = sharedMarks(open);
+  const { hidden } = marksOf(open).roads;
   const left: MapMarks = {
     placeId: marks.placeId !== null && known.place(marks.placeId) === 'hidden' ? null : marks.placeId,
     places: marks.places.filter((place) => known.place(place.nodeId) !== 'hidden'),
     links: marks.links.filter((link) => known.map(link.mapId) !== 'hidden'),
+    roads: { ...marks.roads, lines: marks.roads.lines.filter((line) => !hidden.has(line.id)) },
   };
   // As if the map had no DM part: nothing goes there, so nothing there is touched
   await saveMarks(campaignId, { ...open, secret: null, secretIds: [] }, left, known, keys, identity);

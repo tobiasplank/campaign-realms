@@ -17,6 +17,7 @@
 import { keyedRowId } from '../crypto/rowId';
 import { parseWorldRef } from '../world';
 import { HIDDEN_LINK, knownLink, splitByReaders, type VisibilityOf } from '../world/links';
+import { itemSecretsOf, joinItemSecrets, type QuestItem } from './questItems';
 import { parseQuestSecret, type HiddenQuestLinks, type QuestInvolved, type QuestPayload, type QuestSecretPayload } from './quest';
 
 export type LinkedQuest = Pick<QuestPayload, 'origin' | 'involved'>;
@@ -83,7 +84,7 @@ export const questSecretRowId = (campaignId: string, questId: string, dmKey: Uin
 
 export const emptySecret = (questId: string): QuestSecretPayload => ({ v: 1, questId, notes: '', objectives: [] });
 
-export const isEmptySecret = ({ notes, objectives, paid, ignoredDeadline, links }: QuestSecretPayload): boolean => !notes && objectives.length === 0 && !paid?.length && !ignoredDeadline && !links;
+export const isEmptySecret = ({ notes, objectives, paid, paying, ignoredDeadline, links, items, needs }: QuestSecretPayload): boolean => !notes && objectives.length === 0 && !paid?.length && !paying && !ignoredDeadline && !links && !items?.length && !needs;
 
 /** The row without objectives the quest itself shows by now */
 export const withoutShown = (secret: QuestSecretPayload, shown: ReadonlySet<string>): QuestSecretPayload =>
@@ -106,8 +107,10 @@ function joinSecrets(first: QuestSecretPayload, second: QuestSecretPayload): Que
     notes: joinNotes(first.notes, second.notes),
     objectives: [...first.objectives, ...second.objectives.filter((objective) => !known.has(objective.id))],
     ...(paid.length > 0 ? { paid } : {}),
+    ...(first.paying || second.paying ? { paying: { ...second.paying, ...first.paying } } : {}),
     ...(ignoredDeadline ? { ignoredDeadline } : {}),
     ...(links ? { links } : {}),
+    ...joinItemSecrets(itemSecretsOf(second), itemSecretsOf(first)),
   };
 }
 
@@ -134,5 +137,8 @@ function joinAll<R extends { payload: QuestSecretPayload }>(questId: string, row
   return { payload, kept };
 }
 
+/** What the quest row itself names, where DM roles know more */
+export type StoredParts = LinkedQuest & { items?: QuestItem[] };
+
 /** The quest row as it stands on the server, for writers that change nothing else of it than its readers */
-export const storedQuest = (quest: { payload: QuestPayload; stored: LinkedQuest }): QuestPayload => ({ ...quest.payload, ...quest.stored });
+export const storedQuest = (quest: { payload: QuestPayload; stored: StoredParts }): QuestPayload => ({ ...quest.payload, ...quest.stored });

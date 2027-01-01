@@ -28,6 +28,8 @@ import type { ChoiceSlot } from '../../../lib/rules/srd521/types';
 import { ChoiceHead, ChoiceList, ChoiceRow, ChoiceTile, ChoiceTiles, ChoiceWords } from './choice';
 import { optionPictures, pictureKindOf, thingPicture, useOptionPictures } from './optionPictures';
 import SpellPicker from './SpellPicker';
+import { deriveFromResolved } from '../../../lib/rules/srd521/derive';
+import { alwaysReady, readyAnyway } from '../../../lib/rules/srd521/swapping';
 import { blockingSource, takenOptions } from '../../../lib/rules/srd521/sources';
 import { isSlotOpen, slotAnchorId } from '../../../lib/characters/wizardChecklist';
 import type { StepProps } from './types';
@@ -88,6 +90,13 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
   const [settled, setSettled] = useState<ReadonlyMap<string, readonly string[]>>(() => new Map(slots.filter((slot) => !isSlotOpen(slot, resolved.picks)).map(({ id }) => [id, resolved.picks.get(id) ?? []])));
   const unfold = (id: string) => setSettled((before) => new Map([...before].filter(([other]) => other !== id)));
   const taken = useMemo(() => takenOptions(resolved, content), [resolved, content]);
+  // Always prepared spells have no place to take: only one chosen before they were stays in sight
+  const spellSlots = slots.some(({ kind }) => kind === 'spell');
+  const always = useMemo(() => (spellSlots ? alwaysReady(deriveFromResolved(resolved, content)) : new Set<string>()), [spellSlots, resolved, content]);
+  const offered = (slot: ChoiceSlot): string[] => {
+    const picks = resolved.picks.get(slot.id) ?? [];
+    return slot.kind === 'spell' ? (slot.options ?? []).filter((value) => picks.includes(value) || !always.has(value)) : (slot.options ?? []);
+  };
   const detailText = detail ? details(detail.slot, detail.value) : undefined;
   const detailKind = detail ? (detail.slot.kind === 'feat' ? 'feat' : detail.slot.kind === 'subclass' ? 'subclass' : detail.slot.kind === 'cantrip' || detail.slot.kind === 'spell' ? 'spell' : null) : null;
   const detailModified = detail && detailKind ? content.get(detailKind, detail.value)?.modified === true : false;
@@ -111,7 +120,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
         const picks = resolved.picks.get(slot.id) ?? [];
         const title = labels.slotTitle(slot);
         const titleHit = !filter.active || filter.matches([title]);
-        const matching = titleHit ? (slot.options ?? []) : (slot.options ?? []).filter((value) => filter.matches(optionTexts(slot, value)));
+        const matching = titleHit ? offered(slot) : offered(slot).filter((value) => filter.matches(optionTexts(slot, value)));
         const shownOptions = BY_NAME.has(slot.kind) ? [...matching].sort((a, b) => compareLabels(labels.pick(slot, a, resolved), labels.pick(slot, b, resolved))) : matching;
         if (!titleHit && shownOptions.length === 0) return null;
         if (slot.options === null) {
@@ -126,6 +135,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
         const header = <ChoiceHead title={parts.title} hint={parts.source ?? undefined} picked={picks.length} count={slot.count} progress={formatMessage(t.choices.progress, { picked: picks.length, count: slot.count })} />;
 
         if (slot.kind === 'cantrip' || slot.kind === 'spell' || slot.kind === 'spellbook' || slot.kind === 'spellbook-copy') {
+          const options = offered(slot);
           const takenBy = new Map<string, string>();
           for (const option of slot.options ?? []) {
             const source = blockingSource(taken, slot, option);
@@ -133,7 +143,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
           }
           const picker = (
             <SpellPicker
-              slot={slot}
+              slot={{ ...slot, options }}
               picks={picks}
               onChange={(next) => setPicks(slot, next)}
               content={content}
@@ -141,6 +151,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
               dictionary={dictionary}
               takenBy={takenBy}
               kept={kept?.get(slot.id)}
+              anyway={new Set(picks.filter((value) => readyAnyway(slot, value, always)))}
             />
           );
           return (
@@ -148,6 +159,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
               {header}
               {/* A matching slot title shows every spell; otherwise the picker filters by the step search */}
               {titleHit && filter.active ? <WizardSearchAll>{picker}</WizardSearchAll> : picker}
+              {options.length < (slot.options?.length ?? 0) && <p className="text-xs text-fg-secondary">{t.choices.alwaysComes}</p>}
             </section>
           );
         }

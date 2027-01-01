@@ -10,6 +10,7 @@ import '../../i18n/parts/vocabulary';
 import { ownTerm, type OwnTermInput } from '../../lib/terms/ownTerms';
 import { termName, termParts, termText, type TermId } from '../../lib/terms/terms';
 import { formatMessage } from '../../lib/ui/format';
+import { useSupplies } from '../character/useSupplies';
 
 export interface TermExplainProps {
   id: TermId;
@@ -20,13 +21,16 @@ export interface TermExplainProps {
 }
 
 export default function TermExplain({ id, dictionary, locale, own }: TermExplainProps) {
+  const supplies = useSupplies();
   const [open, setOpen] = useState<TermId | null>(null);
   const range = own?.weapons.find((entry) => entry.attack.distance)?.attack.distance;
-  const mine = own && ownTerm(id, { ...own, dictionary, locale });
+  // Where ammunition isn't used up, neither the text nor the count holds
+  const uncounted = id === 'ammunition' && !supplies.ammunition;
+  const mine = own && !uncounted && ownTerm(id, { ...own, dictionary, locale });
   return (
     <div className="space-y-1.5 text-sm text-fg">
       <p>
-        {termParts(termText(id, dictionary, range, locale), dictionary).map((part, index) =>
+        {termParts(uncounted ? dictionary.terms.uncounted : termText(id, dictionary, range, locale), dictionary).map((part, index) =>
           typeof part === 'string' ? (
             part
           ) : (

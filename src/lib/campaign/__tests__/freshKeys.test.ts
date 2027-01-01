@@ -39,6 +39,7 @@ const EVERY_LOAD = [
   'journal/JournalApp.tsx',
   'planning/PlanningApp.tsx',
   'play/useAdvancement.ts',
+  'quests/useQuestMarks.ts',
 ];
 
 /** Fetches them for one step the member takes, or for a form that says it could not load */

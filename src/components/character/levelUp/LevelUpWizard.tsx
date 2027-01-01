@@ -51,12 +51,13 @@ import type { CharacterRecord } from '../../../lib/characters/wire';
 import { CharacterApiError, openOwnSection, type SectionHandle, type SectionValues } from '../../../lib/characters/client';
 import { reportSheetSave } from '../logReport';
 import { characterPath } from '../../../lib/characters/paths';
-import { appliedSwaps, changesBetween, earnedLevel, levelUpHitPointsDone, netSwaps, withoutSwaps, type Advancement, type LevelUpPlan } from '../../../lib/rules/srd521/advancement';
+import { appliedSwaps, changesBetween, earnedLevel, levelUpHitPointsDone, netSwaps, type Advancement, type LevelUpPlan } from '../../../lib/rules/srd521/advancement';
 import { resolveBuild } from '../../../lib/rules/srd521/choices';
 import { withCurrentRefs, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
 import { collectReferences } from '../../../lib/rules/srd521/references';
 import { freePlacesAsHints, slotOfPath } from '../../../lib/rules/srd521/problems';
 import { preparedSpellSlots } from '../../../lib/rules/srd521/restChoices';
+import { buildAtTable, type TableChoices } from '../../../lib/rules/srd521/tableBuild';
 import { isComplete, MAX_LEVEL, validateResolved, type RulesOptions } from '../../../lib/rules/srd521/validate';
 import { formatMessage } from '../../../lib/ui/format';
 import { queueToast } from '../../../lib/ui/toast';
@@ -66,7 +67,7 @@ import { GainRows, ValueRows } from './GainList';
 import { newGains, valueChanges } from './gains';
 import HitPointsStep from './HitPointsStep';
 import LevelStep from './LevelStep';
-import { fitPlan, levelsOf, loadStoredData, storageKey, swapIncomplete, swapSlotsOf, type LevelUpData } from './plan';
+import { fitPlan, levelsOf, loadStoredData, storageKey, swapSlotsOf, withPicks, type LevelUpData } from './plan';
 import { levelUpSaving } from './saving';
 import SwapStep from './SwapStep';
 import { strokesOf } from './strokes';
@@ -100,6 +101,8 @@ interface LevelUpWizardProps {
 interface Opened {
   card: { value: SectionValues['card']; handle: SectionHandle };
   sheet: { value: SectionValues['sheet']; handle: SectionHandle };
+  /** Choices made at the table after a rest: the level up starts from them */
+  table: TableChoices;
 }
 
 const sameList = (a: readonly string[] | undefined, b: readonly string[] | undefined) => JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
@@ -124,14 +127,14 @@ function Editor({
   opened: Opened;
 }) {
   const t = dictionary.levelUp;
-  const base = useMemo(() => withCurrentRefs(opened.sheet.value.build, content), [opened, content]);
+  const base = useMemo(() => buildAtTable(withCurrentRefs(opened.sheet.value.build, content), opened.table, content, opened.sheet.handle.revision), [opened, content]);
   const references = opened.sheet.value.references;
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content, references), [dictionary, lang, content, references]);
   // XP and granted levels from the campaign's ledger (none outside a campaign: free)
   const earned = earnedLevel({ advancement: campaign?.advancement ?? 'free', xp: standing?.xp, grantedLevel: standing?.level ?? null, floor: base.level });
   const available = Math.max(0, Math.min(MAX_LEVEL, earned) - base.level);
   const multiclass = campaign ? campaign.multiclass : true;
-  const key = storageKey(record, opened.sheet.handle.revision);
+  const key = storageKey(record, opened.sheet.handle.revision, opened.table.restChoices);
 
   const [data, setData] = useState<LevelUpData>(() => {
     const stored = loadStoredData(key);
@@ -210,13 +213,12 @@ function Editor({
     data: draft,
     update: (patch) => {
       if (!patch.build) return;
-      const ids = new Set(finalResolved.slots.map((slot) => slot.id));
-      const choices = Object.fromEntries(Object.entries(data.plan.choices).filter(([id]) => !ids.has(id)));
-      for (const [id, shown] of Object.entries(patch.build.choices)) {
-        const picks = withoutSwaps(applied, id, shown);
-        if (ids.has(id) && !sameList(picks, base.choices[id])) choices[id] = picks;
+      let { plan } = data;
+      for (const { id } of finalResolved.slots) {
+        const shown = patch.build.choices[id];
+        if (!sameList(shown, final.choices[id])) plan = withPicks(base, { count: data.count, plan }, id, shown ?? [], content);
       }
-      setPlan({ ...data.plan, choices });
+      setPlan(plan);
     },
     content,
     resolved: finalResolved,
@@ -276,7 +278,6 @@ function Editor({
       key: 'swap',
       label: t.steps.swap,
       noSearch: true,
-      validate: ({ plan }) => (swapIncomplete(levels, plan) ? t.validation.swapIncomplete : null),
       render: () => <SwapStep levels={levels} plan={data.plan} onChange={setPlan} content={content} labels={labels} dictionary={dictionary} />,
     });
   }
@@ -453,8 +454,10 @@ function Loader({ record, identity, ...rest }: Omit<Parameters<typeof Editor>[0]
     void Promise.all([
       openOwnSection(record.id, 'card', record.sections.card, identity),
       openOwnSection(record.id, 'sheet', record.sections.sheet, identity),
-    ]).then(([card, sheet]) =>
-      setOpened(card.ok && sheet.ok ? { card: { value: card.value, handle: card.handle }, sheet: { value: sheet.value, handle: sheet.handle } } : 'failed'),
+      openOwnSection(record.id, 'state', record.sections.state, identity),
+    ]).then(([card, sheet, state]) =>
+      // Without a readable play state the sheet's own choices count, as they do at the table then
+      setOpened(card.ok && sheet.ok ? { card: { value: card.value, handle: card.handle }, sheet: { value: sheet.value, handle: sheet.handle }, table: state.ok ? { restChoices: state.value.restChoices, restBase: state.value.restBase } : {} } : 'failed'),
     );
   }, [record, identity]);
   if (opened === 'failed' || (advancement.failed && !standing)) {

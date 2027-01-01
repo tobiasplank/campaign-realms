@@ -261,6 +261,7 @@ export const texts: typeof english = {
         homebrewOn: "eigene Inhalte erlaubt",
         homebrewOff: "keine eigenen Inhalte",
         rest: "Zauber nur nach einer Rast",
+        uncounted: { ammunition: "ohne Munitionsverbrauch", food: "ohne Proviantverbrauch" },
         units: { language: "Maßeinheiten nach Sprache", metric: "Maßeinheiten metrisch", imperial: "Maßeinheiten imperial" },
       },
       methodsLabel: "Attributswerte",
@@ -306,6 +307,10 @@ export const texts: typeof english = {
       itemRequestsHint: "Spieler bitten im Inventar um einen Gegenstand. Ein DM entscheidet, vorher zählt nichts.",
       spellsAfterRestLabel: "Zauber nur nach einer Rast ändern",
       spellsAfterRestHint: "Spieler ändern vorbereitete Zauber nur direkt nach einer Rast. Du kannst sie immer anpassen.",
+      supplies: {
+        ammunition: { label: "Munition verbrauchen", hint: "Jeder Schuss nimmt ein Stück aus dem Inventar. Ausgeschaltet reicht die Munition immer." },
+        food: { label: "Proviant verbrauchen", hint: "Charaktere brauchen jeden Tag Essen und Wasser, sonst droht Erschöpfung. Ausgeschaltet sind alle immer satt." },
+      },
       unitsLabel: "Maßeinheiten",
       units: { language: "Nach Sprache", metric: "Metrisch", imperial: "Imperial" },
       unitHints: { language: "Auf Deutsch metrisch, auf Englisch imperial", metric: "m, kg, l", imperial: "Fuß, Pfd., Gallonen" },

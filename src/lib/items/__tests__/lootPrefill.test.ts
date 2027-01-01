@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { sendingOf } from '../../campaign/distributionLoot';
 import { lootByHand, sourceToBook, storeLootPrefill } from '../lootPrefill';
 import { takeLootPrefill } from '../lootPrefillRead';
 
@@ -37,6 +36,9 @@ describe('loot prefill', () => {
     const quest = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
     storeLootPrefill(C, { v: 1, title: 'Reward', characters: [], xp: 0, gear: [], booking: { kind: 'quest', questId: quest, parts: ['advance', 'o1'], status: 'completed' } });
     expect(takeLootPrefill(C)?.booking).toEqual({ kind: 'quest', questId: quest, parts: ['advance', 'o1'], status: 'completed' });
+    const rope = { ref: 'srd:item:rope', need: 2, reason: 'Quest' };
+    sessionStorage.setItem(`realm-loot:${C}`, JSON.stringify({ v: 1, title: 'x', characters: [], xp: 0, gear: [], booking: { kind: 'quest', questId: quest, parts: ['final'], handOver: [rope, { ...rope, need: 0 }, { ...rope, ref: 'rope' }, { ...rope, extra: 1 }, null] } }));
+    expect(takeLootPrefill(C)?.booking).toEqual({ kind: 'quest', questId: quest, parts: ['final'], handOver: [rope] });
     storeLootPrefill(C, { v: 1, title: 'Plunder', characters: [], xp: 0, gear: [], booking: { kind: 'shop', shopId: quest } });
     expect(takeLootPrefill(C)?.booking).toEqual({ kind: 'shop', shopId: quest });
     const ids = Array.from({ length: 21 }, (_none, index) => `01a240e4-26d7-79b3-b850-bfdd13a7b${String(100 + index)}`);
@@ -93,15 +95,5 @@ describe('loot prefill', () => {
     };
     for (const known of [null, last]) expect(read({ id: fight, known })).toEqual({ id: fight, known });
     for (const wrong of [{ id: fight }, { id: 'x', known: null }, { id: fight, known: 'x' }, { id: fight, known: null, more: 1 }, fight]) expect(read(wrong)).toBeUndefined();
-  });
-});
-
-describe('a distribution on its way', () => {
-  it('keeps its id for the same plan only', () => {
-    let count = 0;
-    const next = () => `id-${++count}`;
-    const first = sendingOf(null, 'a', next);
-    expect(sendingOf(first, 'a', next)).toBe(first);
-    expect(sendingOf(first, 'b', next)).toEqual({ id: 'id-2', plan: 'b' });
   });
 });

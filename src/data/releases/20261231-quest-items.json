@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "quests",
+  "title": {
+    "de": "Gegenstände, die zu einer Quest gehören",
+    "en": "Items that belong to a quest"
+  },
+  "points": [
+    {
+      "de": "In einer Quest steht unter „Gegenstände“, was ihr mitbringen sollt und wie viel davon bei dir und in eurer Gruppentruhe ist.",
+      "en": "A quest lists under “Items” what you are to bring, and how much of it is with you and in your party chest."
+    },
+    {
+      "de": "Schützt der DM einen Gegenstand, fragt die App vor dem Verkaufen und Wegwerfen nach, wenn danach welche für die Quest fehlen würden.",
+      "en": "When the DM protects an item, the app asks before you sell it or throw it away if too few would be left for the quest."
+    },
+    {
+      "de": "Als DM fügst du beim Bearbeiten im Schritt „Ziele“ Gegenstände hinzu und legst fest, was Spieler davon sehen.",
+      "en": "As DM you add items in the step “Objectives” of the quest form and decide what players see of them."
+    },
+    {
+      "de": "Beendest du als DM die Quest, wählst du je Gegenstand „Abgeben“ oder „Bleibt“. Abgegebenes verlässt das Inventar.",
+      "en": "When you end a quest as DM, you choose “Hand over” or “Stays” per item. What is handed over leaves the inventory."
+    }
+  ],
+  "details": {
+    "de": "Als DM siehst du auf der Seite der Quest, wer die Gegenstände gerade hat, auch bei NPCs. Sind genug davon da, fragt die App, ob das Ziel erledigt ist. Von allein hakt sie nichts ab und nimmt niemandem etwas weg.\n\nUnter „Was Spieler sehen“ wählst du den Gegenstand mit der Anzahl oder nur den Gegenstand. Gehört er zu einem versteckten Ziel, erscheint er bei den Spielern erst, wenn du das Ziel aufdeckst.\n\n„Schützen“ ist am Anfang aus. Schaltest du es ein, steht im Inventar und in der Gruppentruhe „Wird für die Quest benötigt“. Es zählt jedes Stück, zum Beispiel jedes Brot. Von 10 Broten kannst du also 5 ohne Rückfrage verkaufen, wenn die Quest 3 braucht. Verkaufen und Wegwerfen bleiben immer möglich.\n\nSpieler sehen nur, was sie selbst tragen und was in der Truhe ihrer Gruppe liegt.",
+    "en": "As DM you see on the page of the quest who has the items right now, NPCs included. When there are enough, the app asks whether the objective is done. It never ticks anything off or takes anything away by itself.\n\nUnder “What players see” you choose the item with its number or only the item. If it belongs to a hidden objective, players see it only once you reveal the objective.\n\n“Protect” is off at first. Once you switch it on, the inventory and the party chest say “Needed for the quest”. Every piece counts, every loaf of bread for example. So out of 10 loaves you can sell 5 without a question when the quest needs 3. Selling and throwing away always stay possible.\n\nPlayers only see what they carry themselves and what lies in the chest of their party."
+  },
+  "image": {
+    "en": "/releases/20261231-quest-items/items-en.webp",
+    "de": "/releases/20261231-quest-items/items-de.webp"
+  },
+  "alt": {
+    "de": "Das Papier einer Quest mit zwei Gegenständen und wie viele davon schon da sind, einer gehört zu einem versteckten Ziel",
+    "en": "The paper of a quest with two items and how many of them are there, one belongs to a hidden objective"
+  }
+}

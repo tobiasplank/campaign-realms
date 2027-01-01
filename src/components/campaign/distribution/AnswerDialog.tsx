@@ -29,6 +29,7 @@ import type { Purse } from '../../../lib/campaign/currency';
 import { copperToCoins, INVENTORY_LIMITS, type ItemChange } from '../../../lib/campaign/inventory';
 import { holdingsOf } from '../../../lib/campaign/inventoryStore';
 import { freeCoins, paymentOf, type ItemRequest } from '../../../lib/campaign/itemRequests';
+import { pieceCost } from '../../../lib/items/bundles';
 import { cardKind } from '../../../lib/items/cards';
 import { closedState } from '../../../lib/items/exchangeItems';
 import { certainSuggestion } from '../../../lib/items/suggest';
@@ -73,7 +74,7 @@ export default function AnswerDialog({ request, ledger, holder, labelOf, working
   const chosen = mode === 'asked' ? wished : mode === 'other' && picked ? content.current(picked) : null;
   const entry = chosen ? content.get('item', chosen) : null;
   const purse = holdingsOf(ledger.entries, request.characterId, book, ledger.equipment.get(request.characterId), ledger.conditions).coins;
-  const copper = Math.round((entry?.data.cost ?? 0) * quantity);
+  const copper = Math.round((pieceCost(entry) ?? 0) * quantity);
   const payment = copper > 0 ? paymentOf(freeCoins(purse, ledger.entries, request.characterId), copper, book) : null;
   const amounts = {
     holder,

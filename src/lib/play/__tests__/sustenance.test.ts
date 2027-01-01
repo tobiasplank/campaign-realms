@@ -63,6 +63,13 @@ describe('the Long Rest ends the day', () => {
     expect(longRestEndingDay(thirsty, limits, needs)).toMatchObject({ state: { exhaustion: 3 }, day: { gained: 1 } });
   });
 
+  it('ends no day and forgets the meters where the campaign keeps no track of provisions', () => {
+    const { state, day } = longRestEndingDay({ ...base, sustenance: { food: 0, water: 0, fasting: 9 } }, limits, null);
+    expect(day).toBeNull();
+    expect(state).toMatchObject({ damage: 0, exhaustion: 1 });
+    expect(state).not.toHaveProperty('sustenance');
+  });
+
   it('can end in death by Exhaustion, and a dead character neither rests nor ends a day', () => {
     const { state } = longRestEndingDay({ ...base, exhaustion: 5, sustenance: { food: 0, water: 0, fasting: 4 } }, limits, needs);
     expect(state.exhaustion).toBe(6);

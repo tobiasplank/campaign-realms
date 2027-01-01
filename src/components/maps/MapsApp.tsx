@@ -17,6 +17,7 @@ import { useCampaignKeys } from '../campaign/workspace/useCampaignKeys';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import type { Identity } from '../../lib/crypto/identity';
 import type { MapGridSettings, MapPayload } from '../../lib/maps/map';
+import { NO_ROADS } from '../../lib/maps/network/roads';
 import { loadMaps, marksOf, type OpenMap } from '../../lib/maps/marksStore';
 import { loadSeenMaps, type SeenMap } from '../../lib/maps/fog/views';
 import { isMapGone, keepScenes, type ListedMap } from '../../lib/maps/overview';
@@ -131,7 +132,7 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
     try {
       // DM roles have every map whole
       const [{ maps, locked }, seen] = await Promise.all([loadMaps(campaignId, keys, identity), isDm ? { maps: [], locked: 0 } : loadSeenMaps(campaignId, keys, identity)]);
-      const items = [...maps.map(wholeItem), ...seen.maps.map(({ places, ...map }): MapItem => ({ ...map, folder: '', marks: { placeId: null, places, links: [] }, open: null }))];
+      const items = [...maps.map(wholeItem), ...seen.maps.map(({ places, ...map }): MapItem => ({ ...map, folder: '', marks: { placeId: null, places, links: [], roads: NO_ROADS }, open: null }))];
       setLoaded((before) => ({ items: keepScenes(before?.items ?? [], items), locked: locked.length + seen.locked, lockedIds: locked.map(({ id }) => id), keyless: keys.waiting.length > 0 }));
       setFailed(false);
     } catch (err) {

@@ -11,6 +11,7 @@ import { CELL_UNITS, GRID_COLORS, HIDDEN_LIMITS, MAP_LIMITS, type MapPayload, ty
 import { isWriter, STEP_MAX } from './merge';
 import { CELLS_MAX, isAsset } from './parts';
 import type { PlaceSpot } from './places';
+import { parseTraces, type RoadTrace } from './traces';
 
 export interface DrawingSettings {
   title: string;
@@ -27,8 +28,10 @@ export interface DrawingSettings {
   placeId?: string;
   /** Folder its finished map goes into; that keeps its own afterwards */
   folder?: string;
-  /** What the finished map was painted from: its pixels for one cell, a digest of what is seen on it, and where its places stood when drawing and map last agreed (places.ts) */
-  finished?: { pixels: number; digest: string; places?: PlaceSpot[] };
+  /** What the finished map was painted from: its pixels for one cell, a digest of what is seen on it, and where its places stood when drawing and map last agreed (places.ts), and which roads of the map it made (roads.ts) */
+  finished?: { pixels: number; digest: string; places?: PlaceSpot[]; roads?: RoadTrace[] };
+  /** Whether its roads, paths and rivers are for travelling; missing: as its scale suggests (`isForTravel`) */
+  travel?: boolean;
   /** Lines at whole cells */
   grid: Pick<MapGridSettings, 'shape' | 'color' | 'opacity' | 'shown'> | null;
 }
@@ -38,7 +41,7 @@ export interface StampedSettings extends DrawingSettings {
   writer: string;
 }
 
-const FIELDS = ['title', 'x', 'y', 'width', 'height', 'ground', 'cell', 'grid', 'placeId', 'folder', 'finished', 'step', 'writer'] as const;
+const FIELDS = ['title', 'x', 'y', 'width', 'height', 'ground', 'cell', 'grid', 'placeId', 'folder', 'finished', 'travel', 'step', 'writer'] as const;
 
 function parseCell(value: unknown): DrawingSettings['cell'] {
   const raw = objectWith(value, ['value', 'unit']);
@@ -60,11 +63,11 @@ function parseSpots(value: unknown): PlaceSpot[] | null {
 
 const DIGEST = /^[A-Za-z0-9+/]{43}=$/;
 function parseFinished(value: unknown): DrawingSettings['finished'] | null {
-  const raw = objectWith(value, ['pixels', 'digest', 'places']);
+  const raw = objectWith(value, ['pixels', 'digest', 'places', 'roads']);
   if (!raw || !isInt(raw.pixels, 1, 1024) || typeof raw.digest !== 'string' || !DIGEST.test(raw.digest)) return null;
-  if (raw.places === undefined) return { pixels: raw.pixels, digest: raw.digest };
-  const places = parseSpots(raw.places);
-  return places && { pixels: raw.pixels, digest: raw.digest, places };
+  const places = raw.places === undefined ? undefined : parseSpots(raw.places);
+  const roads = raw.roads === undefined ? undefined : parseTraces(raw.roads);
+  return places === null || roads === null ? null : { pixels: raw.pixels, digest: raw.digest, ...(places ? { places } : {}), ...(roads ? { roads } : {}) };
 }
 
 function parseGrid(value: unknown): DrawingSettings['grid'] {
@@ -80,11 +83,12 @@ export function parseSettings(value: unknown): StampedSettings | null {
   if (!isInt(raw.step, 1, STEP_MAX) || !isWriter(raw.writer)) return null;
   if (raw.placeId !== undefined && !isUuid(raw.placeId)) return null;
   if (raw.folder !== undefined && !isText(raw.folder, MAP_LIMITS.folder)) return null;
+  if (raw.travel !== undefined && typeof raw.travel !== 'boolean') return null;
   const finished = raw.finished === undefined ? undefined : parseFinished(raw.finished);
   if (finished === null) return null;
   const [cell, grid] = [parseCell(raw.cell), parseGrid(raw.grid)];
   if ((cell === null && raw.cell !== null) || (grid === null && raw.grid !== null)) return null;
-  return { title: raw.title.trim(), x: raw.x, y: raw.y, width: raw.width, height: raw.height, ground: raw.ground, cell, grid, ...(raw.placeId ? { placeId: raw.placeId.toLowerCase() } : {}), ...(raw.folder?.trim() ? { folder: raw.folder.trim() } : {}), ...(finished ? { finished } : {}), step: raw.step, writer: raw.writer };
+  return { title: raw.title.trim(), x: raw.x, y: raw.y, width: raw.width, height: raw.height, ground: raw.ground, cell, grid, ...(raw.placeId ? { placeId: raw.placeId.toLowerCase() } : {}), ...(raw.folder?.trim() ? { folder: raw.folder.trim() } : {}), ...(finished ? { finished } : {}), ...(raw.travel === undefined ? {} : { travel: raw.travel }), step: raw.step, writer: raw.writer };
 }
 
 /** Changed settings with the next counter, checked like received ones */
