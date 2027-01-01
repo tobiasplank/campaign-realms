@@ -15,6 +15,7 @@ import type { RulesContent } from './content.ts';
 import { resolveBuild, spellRefs, type ResolvedBuild } from './choices.ts';
 import { subclassFeaturePrefix } from './multiclass.ts';
 import type { RestKind, RestSwapRule } from '../../srd/schema.ts';
+import type { RestBase } from './parse.ts';
 import type { CharacterBuild, ChoiceSlot } from './types.ts';
 
 /** A slot the character may change after a Long Rest */
@@ -24,6 +25,10 @@ export interface RestSwap {
   limit: number | null;
   /** Current picks (with the overrides applied) */
   picks: string[];
+  /** The picks as the build stores them, also those that take no place now (`ResolvedBuild.placeless`) */
+  stored: string[];
+  /** Spells of the slot that are always prepared and take no place */
+  always: ReadonlySet<string>;
 }
 
 /** Id of the High Elf cantrip override: `species.option.<trait>.cantrip` */
@@ -107,12 +112,17 @@ export function restSwapSlots(resolved: ResolvedBuild, content: RulesContent, re
   const result: RestSwap[] = [];
   for (const slot of resolved.slots) {
     if (!rules.has(slot.id) || !slot.options || slot.options.length === 0) continue;
-    result.push({ slot, limit: rules.get(slot.id) ?? null, picks: resolved.picks.get(slot.id) ?? [] });
+    const picks = resolved.picks.get(slot.id) ?? [];
+    const placeless = resolved.placeless.get(slot.id);
+    // A spell that is always prepared anyway is nothing to choose
+    const open = placeless ? { ...slot, options: slot.options.filter((value) => !placeless.spells.has(value)) } : slot;
+    result.push({ slot: open, limit: rules.get(slot.id) ?? null, picks, stored: placeless?.stored ?? picks, always: placeless?.spells ?? new Set() });
   }
   for (const { slot } of rest === 'long' ? speciesCantripSlots(resolved, content) : []) {
     const trait = slot.id.split('.')[2];
     const current = speciesCantrip(resolved, content, trait);
-    result.push({ slot, limit: 1, picks: current ? [current] : [] });
+    const picks = current ? [current] : [];
+    result.push({ slot, limit: 1, picks, stored: picks, always: new Set() });
   }
   return result;
 }
@@ -122,78 +132,67 @@ export const preparedSpellSlots = (resolved: ResolvedBuild, content: RulesConten
   new Set(restSwapSlots(resolved, content, 'long').flatMap(({ slot }) => (slot.kind === 'spell' ? [slot.id] : [])));
 
 /**
- * The build with the overrides from the play state applied. Only slots the
- * rules let change after a Long Rest take an override, and only options of
- * the slot. When the build has more picks than the override (a new level
- * brought one), the newest picks of the build join it, so a level up never
- * leaves the slot short; places the build leaves free too stay free, or a
- * spell put back would return at once.
+ * The picks of a slot that count at the table. `override` was chosen at the
+ * table when the sheet said `base`; what was edited on the sheet since then
+ * came later and wins, pick by pick: what is new there joins, what is gone
+ * there goes. Without a place left the picks give way that come from the
+ * table alone. An override of a sheet newer than this page has (`sheet`)
+ * already knows every edit seen here. One without a base says nothing about
+ * edits: it only gains the newest picks where the sheet has more, spells
+ * that take no place any more counted on both sides, as they did take one
+ * when it was chosen.
  */
-export function withRestChoices(build: CharacterBuild, overrides: Readonly<Record<string, readonly string[]>> | undefined, content: RulesContent): CharacterBuild {
+export function restPicks({ slot, picks: own, stored, always }: RestSwap, override: readonly string[], base?: RestBase, sheet?: number): string[] {
+  const chosen = [...new Set(override)].filter((value) => slot.options?.includes(value));
+  const knows = base?.sheet !== undefined && sheet !== undefined && base.sheet > sheet;
+  const added = base && !knows ? own.filter((value) => !base.picks.includes(value)) : [];
+  const gone = base && !knows ? base.picks.filter((value) => !stored.includes(value)) : [];
+  const picks = [...new Set([...chosen, ...added])].filter((value) => !gone.includes(value));
+  const held = [...new Set(override)].filter((value) => slot.options?.includes(value) || always.has(value)).length;
+  const missing = base ? 0 : Math.min(stored.length, slot.count) - held;
+  if (missing > 0) picks.push(...own.filter((value) => !picks.includes(value)).slice(-missing));
+  const tooMany = picks.length - slot.count;
+  const yielding = new Set(tooMany > 0 ? picks.filter((value) => !own.includes(value)).slice(-tooMany) : []);
+  return picks.filter((value) => !yielding.has(value)).slice(0, slot.count);
+}
+
+/**
+ * The build with the overrides from the play state applied (`restPicks`).
+ * Only slots the rules let change after a rest take an override, and only
+ * options of the slot. Places the build leaves free too stay free, or a
+ * spell put back would return at once. `bases` and `sheet`: what the sheet
+ * said when they were chosen, and the revision of the sheet `build` is from.
+ */
+export function withRestChoices(
+  build: CharacterBuild,
+  overrides: Readonly<Record<string, readonly string[]>> | undefined,
+  content: RulesContent,
+  bases?: Readonly<Record<string, RestBase>>,
+  sheet?: number,
+): CharacterBuild {
   if (!overrides || Object.keys(overrides).length === 0) return build;
   const resolved = resolveBuild(build, content);
   const choices = { ...build.choices };
   let changed = false;
-  for (const { slot } of restSwapSlots(resolved, content)) {
-    const override = overrides[slot.id];
-    if (!override) continue;
-    const valid = [...new Set(override)].filter((value) => slot.options?.includes(value));
-    const own = slot.source === 'species' ? [] : (resolved.picks.get(slot.id) ?? []);
-    const missing = Math.min(own.length, slot.count) - valid.length;
-    const merged = [...valid, ...(missing > 0 ? own.filter((value) => !valid.includes(value)).slice(-missing) : [])].slice(0, slot.count);
-    if (merged.length === 0) continue;
-    choices[slot.id] = merged;
+  for (const swap of restSwapSlots(resolved, content)) {
+    const { id } = swap.slot;
+    if (!overrides[id]) continue;
+    const picks = restPicks(swap, overrides[id], bases?.[id], sheet);
+    if (picks.length === 0) continue;
+    choices[id] = picks;
     changed = true;
   }
   return changed ? { ...build, choices } : build;
 }
 
-/**
- * Picks of `after` that `before` didn't have: the changes one Long Rest made.
- * The first ones fill the places that were free before (`count` places in
- * all), which replaces nothing.
- */
-export const restChanges = (before: readonly string[], after: readonly string[], count = before.length): number =>
-  Math.max(0, after.filter((value) => !before.includes(value)).length - Math.max(0, count - before.length));
-
-/**
- * The picks to store while a slot is short: a place left free keeps one of
- * the `previous` picks, so nothing chosen so far is lost when the player
- * stops here
- */
-export function filledPicks(picks: readonly string[], previous: readonly string[], count: number): string[] {
-  const full = Math.max(picks.length, Math.min(count, previous.length));
-  return [...new Set([...picks, ...previous])].slice(0, full);
-}
-
 /** Whether two lists hold the same picks, in any order */
-const samePicks = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((value) => b.includes(value));
+export const samePicks = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((value) => b.includes(value));
 
 /** The picks of each slot at the rest: the changes of this rest count against them */
 export const picksAtRest = (swaps: readonly RestSwap[]): ReadonlyMap<string, string[]> => new Map(swaps.map(({ slot, picks }) => [slot.id, picks]));
 
 /** Whether this rest changed anything that can be taken back: changes of earlier rests don't count, nor what was changed there and back */
-export const changedAtRest = (atRest: ReadonlyMap<string, readonly string[]>, swaps: readonly RestSwap[]): boolean => swaps.some(({ slot, picks }) => !samePicks(atRest.get(slot.id) ?? [], picks));
-
-/** Picks of a slot with a free place, and what counts meanwhile (`filledPicks`) */
-export interface PickDraft {
-  picks: string[];
-  stored: string[];
-}
-
-/**
- * The picks of a draft while what it stored still counts. Once other picks
- * count (changed in another view, on another device or by a DM role) the
- * draft is over: going on with it would overwrite them.
- */
-export const draftPicks = (draft: PickDraft | undefined, current: readonly string[]): string[] | null => (draft && samePicks(draft.stored, current) ? draft.picks : null);
-
-/**
- * What fills the free places of a slot: the picks that count now, or with a
- * limit per rest first those from before it, so filling never adds a change
- */
-export const picksToKeep = (current: readonly string[], before: readonly string[], limit: number | null): string[] =>
-  limit === null ? [...current] : [...new Set([...current.filter((value) => before.includes(value)), ...before])];
+export const changedAtRest = (atRest: ReadonlyMap<string, readonly string[]>, swaps: readonly { slot: Pick<ChoiceSlot, 'id'>; picks: readonly string[] }[]): boolean => swaps.some(({ slot, picks }) => !samePicks(atRest.get(slot.id) ?? [], picks));
 
 /**
  * The override to store for a slot: null when the picks equal the build's
@@ -202,3 +201,6 @@ export const picksToKeep = (current: readonly string[], before: readonly string[
 export function restOverride(base: readonly string[], picks: readonly string[]): string[] | null {
   return samePicks(base, picks) ? null : [...picks];
 }
+
+/** What the sheet says of a slot now, kept with an override of it */
+export const restBaseOf = (picks: readonly string[], sheet: number | undefined): RestBase => ({ picks: [...picks], ...(sheet === undefined ? {} : { sheet }) });

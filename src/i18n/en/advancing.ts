@@ -122,16 +122,8 @@ export const texts = {
     },
     swapStep: {
       title: "Replace something?",
-      text: "You may replace an earlier choice now. You don't have to.",
+      text: { spells: { press: "Tap a spell you want to replace. Otherwise everything stays.", click: "Click a spell you want to replace. Otherwise everything stays." }, choices: { press: "Tap what you want to replace. Otherwise everything stays.", click: "Click what you want to replace. Otherwise everything stays." } },
       level: "With level {level}",
-      keep: "Keep everything",
-      replace: "Replace one",
-      removeTitle: "Out goes",
-      another: "Replace another one",
-      addTitle: "In comes",
-      shared: "Only one replacement per level together with: {slots}.",
-      used: "There is only one replacement per level here, and it is already taken: {add} instead of {remove} ({slot}). Choose \"Keep everything\" there if you would rather replace something here.",
-      usedOpen: "There is only one replacement per level here, and it is already taken: {remove} shall go ({slot}). Choose \"Keep everything\" there if you would rather replace something here.",
     },
     summaryStep: {
       title: "{name}, level {level}",
@@ -159,7 +151,6 @@ export const texts = {
     validation: {
       hitPointsRequired: "Choose the fixed value or roll for the hit points.",
       choicesOpen: "Some choices are still open.",
-      swapIncomplete: "Choose the replacement or keep everything.",
       incomplete: "Some points are still open. See the list above.",
     },
   },

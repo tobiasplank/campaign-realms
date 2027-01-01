@@ -1,0 +1,39 @@
+{
+  "audience": "player",
+  "highlight": false,
+  "area": "character-sheet",
+  "title": {
+    "en": "Swapping spells made easier",
+    "de": "Zauber einfacher tauschen"
+  },
+  "points": [
+    {
+      "en": "After a rest, under “Prepare” in your sheet and on a level up, you swap a spell the same way: choose it in the list and pick the new one.",
+      "de": "Nach einer Rast, über „Vorbereiten“ im Bogen und beim Stufenaufstieg tauschst du gleich: Wähle einen Zauber und dann den neuen dafür."
+    },
+    {
+      "en": "Spells stand by level. Beside each level you see how many spell slots you have for it and how many spells you have chosen.",
+      "de": "Zauber stehen nach Grad sortiert. Neben jedem Grad siehst du, wie viele Zauberplätze du dafür hast und wie viele Zauber du gewählt hast."
+    },
+    {
+      "en": "You can search for a new spell or filter by level and school. You can undo every swap, one by one or all at once.",
+      "de": "Neue Zauber kannst du suchen oder nach Grad und Schule filtern. Jeden Tausch kannst du einzeln oder alle zusammen zurücknehmen."
+    },
+    {
+      "en": "Spells your subclass always prepares no longer count against your prepared spells. You can choose other spells instead.",
+      "de": "Zauber, die durch deine Unterklasse immer vorbereitet sind, zählen nicht mehr mit. Du kannst dafür weitere Zauber vorbereiten."
+    }
+  ],
+  "details": {
+    "en": "Classes that change their spells after a rest, such as Clerics, Druids and Wizards, see at the end of the list under “Prepare” how many more spells are possible. Sorcerers and Warlocks choose them through “Edit” on the sheet or on their next level up.\n\nThe search also finds “Ritual” and “Concentration”.\n\nWeapon Mastery and other choices you may change after a rest or on a level up are swapped in the same way.",
+    "de": "Klassen, die ihre Zauber nach einer Rast ändern, etwa Kleriker, Druiden und Magier, sehen unter „Vorbereiten“ am Ende der Liste, wie viele Zauber noch möglich sind. Zauberer und Hexenmeister wählen sie über „Bearbeiten“ am Bogen oder beim nächsten Stufenaufstieg.\n\nDie Suche findet auch „Ritual“ und „Konzentration“.\n\nWaffenbeherrschung und andere Wahlen, die du nach einer Rast oder beim Aufstieg ändern darfst, tauschst du genauso."
+  },
+  "image": {
+    "en": "/releases/20270101-swap-spells/swap-en.webp",
+    "de": "/releases/20270101-swap-spells/swap-de.webp"
+  },
+  "alt": {
+    "en": "The window “Prepare spells”: the prepared spells on the left, the choice of a new spell instead of Guiding Bolt on the right",
+    "de": "Das Fenster „Zauber vorbereiten“: links die vorbereiteten Zauber, rechts die Auswahl eines neuen Zaubers statt Lenkendes Geschoss"
+  }
+}

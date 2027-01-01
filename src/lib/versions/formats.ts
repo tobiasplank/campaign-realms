@@ -81,6 +81,7 @@ import type { QuestBoardPayload } from '../quests/board';
 import type { BoardPlacePayload } from '../quests/boardPlace';
 import type { QuestObjective, QuestPayload, QuestReward, QuestSecretPayload, QuestSettingsPayload, QuestVeilPayload } from '../quests/quest';
 import type { CharacterCardSection, CharacterSheetSection, CharacterStorySection, PortraitRef } from '../rules/srd521/parse';
+import type { RestBase } from '../rules/srd521/parse';
 import type { BuildChange, DmProposal, PlayerAnswers, ProposalItem } from '../rules/srd521/proposals';
 import type { CharacterBuild } from '../rules/srd521/types';
 import type { NoteContent } from '../releases/notes';
@@ -194,6 +195,7 @@ interface OptionalFields {
     | Inside<'companions.*', CompanionPlay>
     | Inside<'encounter', EncounterMarker>
     | Inside<'restWindow', RestWindow>
+    | Inside<'restBase.*', RestBase>
     | Inside<'groupRest', GroupRest>
     | Inside<'encounter.track.own[]', OwnChange>
     | Inside<'equipped.*', WornItem>
@@ -343,7 +345,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   // `trackers` was the list of the player's own counters until they were removed. Pages from before 2026-12-29 refuse
   // keys they don't know but still read and drop this one, so it now carries what the damage was counted on (`DamageOn`).
   // Once a release with `minClient` shuts those pages out, a key with a name of its own can take over
-  character_state: { ...v1('character-sheet', 'src/lib/play/state.ts', '0.27.0-alpha'), changed: { entry: '20261230-shared-rest' }, optional: { trackers: true, groupRest: true, 'groupRest.dice': true, restWindow: true, 'restWindow.before': true, fights: true, repairs: true, xp: true, wear: true, notes: true, companions: true, tempMax: true, conditions: true, exhaustion: true, chased: true, turnNote: true, summons: true, restChoices: true, favoriteSpells: true, attuned: true, encounter: true, equipped: true, packs: true, sustenance: true, liquids: true, stowedFuel: true, doses: true, 'companions.*.notes': true, 'companions.*.conditions': true, 'encounter.track': true, 'encounter.track.own[].damage': true, 'encounter.track.own[].exhaustion': true, 'encounter.track.own[].chased': true, 'encounter.track.own[].temp': true, 'encounter.track.own[].saves': true, 'encounter.track.own[].on': true, 'encounter.track.own[].off': true, 'equipped.*.condition': true, 'equipped.*.grip': true, 'equipped.*.fuel': true, 'packs.*.name': true, 'packs.*.companion': true } },
+  character_state: { ...v1('character-sheet', 'src/lib/play/state.ts', '0.27.0-alpha'), changed: { entry: '20261231-edits-after-a-rest' }, optional: { restBase: true, 'restBase.*.sheet': true, 'restWindow.base': true, trackers: true, groupRest: true, 'groupRest.dice': true, restWindow: true, 'restWindow.before': true, fights: true, repairs: true, xp: true, wear: true, notes: true, companions: true, tempMax: true, conditions: true, exhaustion: true, chased: true, turnNote: true, summons: true, restChoices: true, favoriteSpells: true, attuned: true, encounter: true, equipped: true, packs: true, sustenance: true, liquids: true, stowedFuel: true, doses: true, 'companions.*.notes': true, 'companions.*.conditions': true, 'encounter.track': true, 'encounter.track.own[].damage': true, 'encounter.track.own[].exhaustion': true, 'encounter.track.own[].chased': true, 'encounter.track.own[].temp': true, 'encounter.track.own[].saves': true, 'encounter.track.own[].on': true, 'encounter.track.own[].off': true, 'equipped.*.condition': true, 'equipped.*.grip': true, 'equipped.*.fuel': true, 'packs.*.name': true, 'packs.*.companion': true } },
   npc_secret: { part: 'players', file: 'src/lib/npcs/secret.ts', writes: 1, reads: [1], changed: { entry: '20261229-npc-fields' }, optional: { base: true, 'base.print': true } },
   npc_sheet: { ...v1('players', 'src/lib/npcs/statBlock.ts', '0.26.0-alpha'), changed: { entry: '20261230-npc-weapons' }, optional: { assigned: true, 'statBlock.sections.*.entries[].use': true, 'statBlock.sections.*.entries[].item': true, 'statBlock.sections.*.entries[].crumbles': true } },
   npc_play: { ...v1('players', 'src/lib/npcs/statBlock.ts', '0.24.0-alpha'), changed: { entry: '20261229-npc-fields' }, optional: { fights: true, notes: true, conditions: true, encounter: true, legendaryActions: true, legendaryResistances: true, inLair: true, used: true, attuned: true, wear: true, repairs: true, equipped: true, packs: true, liquids: true, stowedFuel: true, doses: true } },

@@ -40,13 +40,16 @@ function reducePacks(packs: Packs): Packs | undefined {
 
 /** Removes every reference to campaign content, the markers of fights and rests of the group and choices a rule of the campaign kept open */
 export function reducePlayState(state: CharacterPlayState): CharacterPlayState {
-  const { encounter: _encounter, fights: _fights, restWindow: _restWindow, groupRest: _groupRest, restChoices, favoriteSpells, wear, repairs, equipped, packs, liquids, stowedFuel, ...rest } = state;
+  const { encounter: _encounter, fights: _fights, restWindow: _restWindow, groupRest: _groupRest, restChoices, restBase, favoriteSpells, wear, repairs, equipped, packs, liquids, stowedFuel, ...rest } = state;
   const next: CharacterPlayState = { ...rest, spentUses: withoutKeys(state.spentUses) ?? {} };
   if (restChoices) {
     const picks = Object.entries(restChoices)
       .map(([slot, refs]) => [slot, refs.filter((ref) => !isCampaign(ref))] as const)
       .filter(([, refs]) => refs.length > 0);
     if (picks.length > 0) next.restChoices = Object.fromEntries(picks);
+    // The sheet loses the same references, so what it said without them still fits
+    const bases = picks.flatMap(([slot]) => (restBase?.[slot] ? [[slot, { ...restBase[slot], picks: restBase[slot].picks.filter((ref) => !isCampaign(ref)) }] as const] : []));
+    if (bases.length > 0) next.restBase = Object.fromEntries(bases);
   }
   const favorites = favoriteSpells?.filter((ref) => !isCampaign(ref));
   if (favorites && favorites.length > 0) next.favoriteSpells = favorites;

@@ -48,8 +48,10 @@ export function sheetContextOf(sheet: CharacterSheet): SheetContext {
 export interface PlaySheetInput {
   /** Changes of the inventory ledger; absent when the reader can't read it */
   ledger?: CarriedSource | null;
+  /** Revision of the stored sheet the build is from (`restPicks`) */
+  revision?: number;
   /** Worn items, attunement and rest choices from the play state */
-  play?: Pick<CharacterPlayState, 'equipped' | 'restChoices' | 'attuned'> | null;
+  play?: Pick<CharacterPlayState, 'equipped' | 'restChoices' | 'restBase' | 'attuned'> | null;
 }
 
 /**
@@ -65,7 +67,7 @@ export function campaignPlaySheet(build: CharacterBuild, content: RulesContent, 
   const play = input.play;
   const worn = play ? wornFromState(play.equipped, sheet.carried ?? sheet.equipment.items, !!sheet.itemConditions, (ref) => content.get('item', ref)) : null;
   if (!play) return sheet;
-  const effective = play.restChoices ? withRestChoices(build, play.restChoices, content) : build;
+  const effective = play.restChoices ? withRestChoices(build, play.restChoices, content, play.restBase, input.revision) : build;
   // With a play state attunement is tracked: items that require it work only while attuned
   return deriveCharacterSheet(effective, content, { ...sheetContextOf(sheet), ...(worn ? { worn } : {}), attuned: play.attuned ?? [] });
 }

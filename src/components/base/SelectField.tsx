@@ -7,11 +7,13 @@ import { getTranslations } from '../../i18n';
 import { pageLocale } from '../../i18n/load';
 import '../../i18n/parts/base';
 import { chosenIndex, SEARCH_FROM, selectList, type SelectList } from '../../lib/ui/selectList';
-import Icon from './Icon';
+import Icon, { type IconName } from './Icon';
 
 interface SelectOption<T extends string> {
   value: T;
   label: string;
+  /** Stands before the name in the open list; names without one line up with the others */
+  icon?: IconName;
 }
 
 interface SelectFieldProps<T extends string> {
@@ -72,6 +74,16 @@ export default function SelectField<T extends string>({ label, value, options, o
           <span>{options[chosenIndex({ options, value })]?.label}</span>
           <span aria-hidden="true">{widest}</span>
         </button>
+        {options.some(({ icon }) => icon) && (
+          // Taken over by the list as well
+          <span hidden data-option-icons="">
+            {options.map(({ value, icon }) => (
+              <span key={value} className="realm-select-list__icon" data-value={value}>
+                {icon && <Icon name={icon} />}
+              </span>
+            ))}
+          </span>
+        )}
         {options.length >= SEARCH_FROM && (
           // Taken over by the list, which is built without React
           <span hidden>
