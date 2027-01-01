@@ -1281,13 +1281,16 @@
 }
 
 /* Reaction prompt (G5): an own character is attacked and may react in time. It
-   stays in view while the page scrolls (the scroll area's bottom padding keeps
-   it above the phone's bar) */
+   stays in view while the page scrolls, below the header (campaign-head.css) and
+   above the phone's bar (the scroll area's bottom padding). Where the window is
+   too low for it, it scrolls by itself, so every answer can be reached */
 .realm-reaction-prompt {
   position: sticky;
   z-index: 31;
-  top: 0.75rem;
+  top: var(--realm-clear-over);
   bottom: 0.75rem;
+  max-height: calc(100dvh - var(--realm-head-height) - var(--realm-bottom-inset, 0px) - 2rem);
+  overflow-y: auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
