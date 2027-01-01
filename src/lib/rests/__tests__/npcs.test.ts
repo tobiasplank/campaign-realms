@@ -59,4 +59,12 @@ describe('booking on the sheets', () => {
     expect(await restNpcs('c', ['wolf', 'horse'], rest, keys, identity)).toBe(1);
     expect(remote.save).toHaveBeenCalledTimes(2);
   });
+  it('leaves a sheet alone whose author is gone and nobody confirmed', async () => {
+    const opened = remote.open.getMockImplementation()!;
+    for (const part of ['sheet', 'state']) {
+      remote.open.mockImplementation(async (record: unknown, section: string) => ({ ...(await opened(record, section)), ...(section === part && { former: { state: 'unconfirmed', by: 'Ole' } }) }));
+      expect(await restNpcs('c', ['wolf'], rest, keys, identity)).toBe(1);
+    }
+    expect(remote.save).not.toHaveBeenCalled();
+  });
 });

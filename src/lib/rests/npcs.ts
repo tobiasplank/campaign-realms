@@ -10,6 +10,7 @@ import type { OpenParty, PartyMembership } from '../campaign/parties';
 import type { SupplyRules } from '../campaign/supplyRules';
 import { loadSupplies } from '../campaign/supplyRulesPage';
 import { CharacterApiError } from '../characters/client';
+import { mayUse } from '../crypto/formerMembers';
 import type { Identity } from '../crypto/identity';
 import { npcRulesContent } from '../encounters/npcCombat';
 import { shortRestStatBlock } from '../npcs/blockSheet';
@@ -73,12 +74,12 @@ export async function restNpcs(campaignId: string, npcIds: readonly string[], re
     if (!record) return;
     if (record.settings.combat === 'statblock') {
       const [sheet, play] = await Promise.all([openNpcSectionWith(record, 'sheet', parseNpcStatBlockSheet, list, keys, identity), openNpcSectionWith(record, 'state', parseNpcStatBlockPlay, list, keys, identity)]);
-      if (!sheet.ok || !play.ok) throw new Error('sheet not readable');
+      if (!sheet.ok || !play.ok || !mayUse(sheet) || !mayUse(play)) throw new Error('sheet not readable');
       const rested = restCreature(play.value, sheet.value.statBlock, rest.minutes);
       if (rested) await saveNpcSection(campaignId, npcId, 'state', rested, play.handle, keys, identity);
     } else if (record.settings.combat === 'build') {
       const [sheet, play, known] = await Promise.all([openNpcSection(record, 'sheet', list, keys, identity), openNpcSection(record, 'state', list, keys, identity), content()]);
-      if (!sheet.ok || !play.ok) throw new Error('sheet not readable');
+      if (!sheet.ok || !play.ok || !mayUse(sheet) || !mayUse(play)) throw new Error('sheet not readable');
       const { build } = sheet.value;
       const derived = deriveCharacterSheet(build, known);
       // Nobody is asked anything on behalf of an NPC

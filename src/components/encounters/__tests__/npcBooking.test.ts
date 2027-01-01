@@ -10,12 +10,12 @@ import { emptyStatBlockPlay, type NpcStatBlockPlay } from '../../../lib/npcs/sta
 const NPC = '01a24f67-bae7-77a8-bb61-c224b3b18500';
 const ENCOUNTER = '01a2425b-785b-7000-8000-0000000000e1';
 const DM = 'dm-user';
-const world = vi.hoisted(() => ({ play: null as unknown, saves: 0, conflicts: 0 }));
+const world = vi.hoisted(() => ({ play: null as unknown, saves: 0, conflicts: 0, former: undefined as unknown }));
 
 vi.mock('../../../lib/npcs/client', () => ({
   fetchNpcs: async () => ({ records: [{ id: NPC, settings: { combat: 'statblock' } }] }),
   openNpcSection: async () => ({ ok: false }),
-  openNpcSectionWith: async (_record: unknown, section: string) => ({ ok: true, value: section === 'sheet' ? { statBlock: { hitPoints: { average: 20 } } } : world.play, handle: {} }),
+  openNpcSectionWith: async (_record: unknown, section: string) => ({ ok: true, value: section === 'sheet' ? { statBlock: { hitPoints: { average: 20 } } } : world.play, handle: {}, ...(section === 'state' && world.former ? { former: world.former } : {}) }),
 }));
 vi.mock('../../../lib/npcs/saving', () => ({
   saveNpcSection: async (_campaign: string, _npc: string, _section: string, next: unknown) => {
@@ -52,6 +52,7 @@ const damage = () => (world.play as NpcStatBlockPlay).damage;
 beforeEach(() => {
   world.play = emptyStatBlockPlay();
   world.saves = 0;
+  world.former = undefined;
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => vi.restoreAllMocks());
@@ -98,5 +99,15 @@ describe('booking changes to NPCs', () => {
     show(fight([...join, hit(5), hit(3)]));
     await vi.waitFor(() => expect(damage()).toBe(8));
     expect(told).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves an NPC alone whose author is gone and nobody confirmed', async () => {
+    world.former = { state: 'unconfirmed', by: 'Ole' };
+    const { npcBooker } = await real();
+    await npcBooker()(work(fight([...join, hit(5)])));
+    expect(world.saves).toBe(0);
+    world.former = { state: 'confirmed', by: 'Ole' };
+    await npcBooker()(work(fight([...join, hit(5)])));
+    expect(damage()).toBe(5);
   });
 });
