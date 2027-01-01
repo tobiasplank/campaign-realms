@@ -440,7 +440,7 @@ export const texts: typeof english = {
       createAndStart: "Encounter starten",
       saving: "Wird gespeichert...",
       detailsMissing: "Keine Details verfügbar.",
-      openNpc: "NSC-Bogen öffnen",
+      openNpc: "NPC-Bogen öffnen",
       openCharacter: "Charakterbogen öffnen",
       sceneTitle: "Die Szene",
       sceneIntro: "Was alle lesen, wenn es losgeht.",
