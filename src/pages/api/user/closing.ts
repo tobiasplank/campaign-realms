@@ -15,6 +15,8 @@ import { apiError, logApiError } from '../../../lib/api/errors';
 import { allPages, idChunks } from '../../../lib/api/paging';
 import { createSupabaseAnonClient, createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import { readProfileFlags } from '../../../lib/auth/profileFlags';
+import { IN_SETTINGS, takeGuess } from '../../../lib/auth/guessLimit';
+import { isUnclear } from '../../../lib/auth/sessionEnd';
 import { closeStreamsOf } from '../../../lib/realtime/openStreams';
 import { sendSecurityMail } from '../../../lib/mail/security';
 import { toCampaignRole } from '../../../lib/campaign/roles';
@@ -90,8 +92,17 @@ export const POST: APIRoute = async (context) => {
     // Checked on a client that keeps nothing, so this session and its second factor stay ([SEC-3])
     const anon = createSupabaseAnonClient();
     if (!anon || !user.email) return apiError(locale, 'closing.errors.failed', 503);
+    // One count with the other settings that ask for the password ([SEC-10])
+    const guess = takeGuess('password', user.id, IN_SETTINGS);
+    if (guess.refused) return apiError(locale, 'auth.guard.tooManyPasswords', 429);
     const { error } = await anon.auth.signInWithPassword({ email: user.email, password });
+    if (isUnclear(error)) {
+      guess.unchecked();
+      logApiError('closing', 'Checking the password failed', error);
+      return apiError(locale, 'api.serverError', 503);
+    }
     if (error) return apiError(locale, 'closing.errors.password', 403);
+    guess.right();
   }
   if (flags.isAdmin) {
     const { count, error } = await service.from('profiles').select('id', { count: 'exact', head: true }).eq('is_admin', true).eq('is_banned', false);
