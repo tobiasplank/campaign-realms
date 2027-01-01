@@ -5,7 +5,8 @@
  */
 import { arr, int, obj, parseWire, record, str, type Parser } from '../../../lib/api/wire';
 import type { CharacterRecord } from '../../../lib/characters/wire';
-import { applyLevelUp, changesBetween, type LevelUpChanges, type LevelUpHitPoints, type LevelUpPlan } from '../../../lib/rules/srd521/advancement';
+import type { TableChoices } from '../../../lib/rules/srd521/tableBuild';
+import { applyLevelUp, changesBetween, levelUpSwapSlots, type LevelUpChanges, type LevelUpHitPoints, type LevelUpPlan, type LevelUpSwap, type LevelUpSwapSlot } from '../../../lib/rules/srd521/advancement';
 import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterBuild } from '../../../lib/rules/srd521/types';
@@ -26,7 +27,8 @@ export interface LevelInfo {
   changes: LevelUpChanges;
 }
 
-export const storageKey = (character: CharacterRecord, revision: number) => `realm-level-plan:${character.id}:${revision}`;
+/** `table`: choices that count at the table instead of the sheet's; a plan made on others is no longer right */
+export const storageKey = (character: CharacterRecord, revision: number, table: TableChoices['restChoices']) => `realm-level-plan:${character.id}:${revision}${table ? `:${JSON.stringify(Object.entries(table).sort())}` : ''}`;
 
 const hitPointChoice: Parser<LevelUpHitPoints> = (value, path) => (value === null || value === 'fixed' ? value : int(value, path));
 
@@ -76,4 +78,41 @@ export function levelsOf(base: CharacterBuild, { count, plan }: LevelUpData, con
     resolvedBefore = resolvedAfter;
   }
   return result;
+}
+
+/** The slots a new level allows a replacement in */
+export const swapSlotsOf = (info: LevelInfo, plan: LevelUpPlan): LevelUpSwapSlot[] => levelUpSwapSlots(info.resolvedBefore, info.resolvedAfter, plan.classes[info.index]);
+
+/** True when a pick shall go and nothing takes its place yet, in a slot the step shows */
+export const swapIncomplete = (levels: readonly LevelInfo[], plan: LevelUpPlan): boolean =>
+  levels.some((info) => {
+    const waiting = (plan.swaps ?? []).filter((swap) => swap.level === info.index && !swap.add);
+    return waiting.length > 0 && swapSlotsOf(info, plan).some(({ slot }) => waiting.some((swap) => swap.slot === slot.id));
+  });
+
+/** The replacement another slot of the same group already takes at this level: there is only one for all of them */
+export const sharedSwap = (plan: LevelUpPlan, slots: readonly LevelUpSwapSlot[], level: number, slot: string): LevelUpSwap | null => {
+  const group = slots.find((entry) => entry.slot.id === slot)?.group;
+  return plan.swaps?.find((swap) => swap.level === level && swap.slot !== slot && slots.some((entry) => entry.slot.id === swap.slot && entry.group === group)) ?? null;
+};
+
+/**
+ * The plan with the replacement of one slot at one level set, or taken back
+ * (`next` null). The replacements of other slots stay as they are, so a slot
+ * whose group has used its one replacement elsewhere takes none. A later
+ * level that replaces what this one brings goes on from the new pick.
+ */
+export function withSwap(plan: LevelUpPlan, slots: readonly LevelUpSwapSlot[], level: number, slot: string, next: Omit<LevelUpSwap, 'level' | 'slot'> | null): LevelUpPlan {
+  if (next && sharedSwap(plan, slots, level, slot)) return plan;
+  const all = plan.swaps ?? [];
+  const previous = all.find((swap) => swap.level === level && swap.slot === slot);
+  const before = previous ? previous.add || previous.remove : next?.remove;
+  const after = next ? next.add || next.remove : previous?.remove;
+  const later = all.filter((swap) => swap.slot === slot && swap.level > level && swap.remove === before).sort((a, b) => a.level - b.level)[0];
+  const swaps = all.flatMap((swap) => {
+    if (swap === previous) return [];
+    if (swap !== later || after === undefined) return [swap];
+    return after === swap.add ? [] : [{ ...swap, remove: after }];
+  });
+  return { ...plan, swaps: next ? [...swaps, { level, slot, ...next }] : swaps };
 }

@@ -5,6 +5,7 @@
  * for one combatant to be, before the start gives it its own id; the start
  * (launch.ts) names and numbers its combatants with the same helpers.
  */
+import { isLate, isSecretlyLate } from './latecomers';
 import { ENCOUNTER_SIDES, type EncounterSide } from './sides';
 import type { ParticipantSource, PreparedParticipant } from './prepared';
 
@@ -21,7 +22,25 @@ export const characterSeat = (characterId: string): string => `pc:${characterId}
 /** The n-th combatant (from 1) of a participant that is no character */
 export const participantSeat = (key: string, index: number): string => `${key}#${index}`;
 /** "Goblin 2" of several, "Ogre" of one */
-export const numberedName = (base: string, count: number, index: number): string => (count > 1 ? `${base} ${index}` : base);
+const numberedName = (base: string, count: number, index: number): string => (count > 1 ? `${base} ${index}` : base);
+
+/**
+ * Names the n-th combatant of a participant. Those of one name on one side
+ * are numbered on, also when some of them come later; secret reinforcements
+ * count apart, so the numbers of the others don't tell of them.
+ */
+export function numberedNames(participants: readonly PreparedParticipant[], baseOf: (participant: PreparedParticipant) => string): (participant: PreparedParticipant, index: number) => string {
+  const kindOf = (item: PreparedParticipant) => JSON.stringify([baseOf(item), item.side, item.faction ?? null, isSecretlyLate(item)]);
+  const totals = new Map<string, number>();
+  const before = new Map<string, number>();
+  for (const item of participants) {
+    if (item.source === 'pc' || item.source === 'party') continue;
+    const total = totals.get(kindOf(item)) ?? 0;
+    before.set(item.key, total);
+    totals.set(kindOf(item), total + item.count);
+  }
+  return (item, index) => numberedName(baseOf(item), totals.get(kindOf(item)) ?? item.count, (before.get(item.key) ?? 0) + index);
+}
 
 interface SeatNames {
   nameOf: (participant: Pick<PreparedParticipant, 'source' | 'ref' | 'label'>) => string;
@@ -31,22 +50,27 @@ interface SeatNames {
   characterName: (id: string) => string | null;
 }
 
-/** Everyone the start would bring in, in its order; a character stands once, on the side it was named first */
+/** Everyone the start would bring in, in its order; a character stands once, on the side it was named first. Whoever comes later is never surprised by it. */
 export function surpriseSeats(participants: readonly PreparedParticipant[], { nameOf, membersOf, characterName }: SeatNames): SurpriseSeat[] {
   const seats = new Map<string, SurpriseSeat>();
-  for (const { key, source, ref, side, count, label } of participants) {
+  const numbered = numberedNames(participants, (item) => nameOf({ source: item.source, ref: item.ref, ...(item.label ? { label: item.label } : {}) }));
+  const taken = new Set<string>();
+  for (const participant of participants) {
+    const { key, source, ref, side, count } = participant;
     if (source === 'pc' || source === 'party') {
       for (const id of source === 'pc' ? [ref] : membersOf(ref)) {
         const name = characterName(id);
         const seat = characterSeat(id);
-        if (name !== null && !seats.has(seat)) seats.set(seat, { id: seat, name, side, source: 'pc', ref: id });
+        if (taken.has(seat)) continue;
+        taken.add(seat);
+        if (name !== null && !isLate(participant)) seats.set(seat, { id: seat, name, side, source: 'pc', ref: id });
       }
       continue;
     }
-    const base = nameOf({ source, ref, ...(label ? { label } : {}) });
+    if (isLate(participant)) continue;
     for (let index = 1; index <= count; index++) {
       const id = participantSeat(key, index);
-      seats.set(id, { id, name: numberedName(base, count, index), side, source, ref });
+      seats.set(id, { id, name: numbered(participant, index), side, source, ref });
     }
   }
   return [...seats.values()];

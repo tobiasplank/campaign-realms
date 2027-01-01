@@ -10,8 +10,9 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { encounterErrorText, encounterErrorTone, readsCourse, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
-import { isFightStale } from '../../lib/encounters/liveFight';
+import { fightSnapshot, isFightStale, reloadedFight } from '../../lib/encounters/liveFight';
 import { appendEvents, movesCourse } from '../../lib/encounters/sending';
+import { stateOf } from '../../lib/encounters/openedFights';
 import { loadFightSettings } from '../../lib/encounters/settings';
 import type { EncounterState } from '../../lib/encounters/state';
 import { turnEndEvents } from '../../lib/encounters/turnEnd';
@@ -55,8 +56,33 @@ export function useFightSend({ dictionary, campaignId, userId, keys, loaded, sta
     }
     setBusy(label);
     try {
-      await appendEvents(campaignId, loaded.encounter.id, keys, events);
+      await appendEvents(campaignId, loaded.encounter.id, keys, events, stateOf(loaded));
       onChanged();
+      return true;
+    } catch (err) {
+      console.error('[encounters] Sending failed:', err);
+      showToast(encounterErrorText(err, t.sendFailed), encounterErrorTone(err));
+      onChanged();
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /** Reads the newest state first and sends what follows from that one: for what another DM role may have changed meanwhile. True also when nothing is left to say */
+  const sendNewest = async (label: string, eventsOf: (newest: EncounterState) => OutgoingEvent[]): Promise<boolean> => {
+    setBusy(label);
+    try {
+      await reloadedFight(campaignId, userId);
+      if (!mayAct()) return false;
+      const newest = fightSnapshot(campaignId, userId).loaded;
+      if (!newest || newest.encounter?.id !== loaded.encounter.id || !readsCourse(newest)) return false;
+      const state = stateOf(newest);
+      const events = state.ended ? [] : eventsOf(state);
+      if (events.length === 0) return true;
+      await appendEvents(campaignId, loaded.encounter.id, keys, events, state);
+      // Nothing else is sent before this browser has read it
+      await reloadedFight(campaignId, userId);
       return true;
     } catch (err) {
       console.error('[encounters] Sending failed:', err);
@@ -85,5 +111,5 @@ export function useFightSend({ dictionary, campaignId, userId, keys, loaded, sta
     if (events.length > 0) await send('turn', events);
   };
 
-  return { busy, setBusy, mayAct, course, send, endTurn };
+  return { busy, setBusy, mayAct, course, send, sendNewest, endTurn };
 }

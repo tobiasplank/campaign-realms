@@ -27,6 +27,7 @@ import {
   REWARD_GROUPS_MAX,
   REWARD_LINES_MAX,
   ROLL_MODES,
+  ROUND_MAX,
   type AttackOption,
   type CombatantImage,
   type CombatantKind,
@@ -76,8 +77,11 @@ export function parseCombatantImage(value: unknown): CombatantImage | null {
 }
 
 export function parseCombatant(value: unknown): JoinedCombatant | null {
-  if (!isObject(value) || !only(value, ['pid', 'name', 'side', 'kind', 'characterId', 'surprised', 'image', 'hidden', 'creatureType'])) return null;
-  const { pid, name, side, kind, characterId, surprised, hidden, creatureType } = value;
+  if (!isObject(value) || !only(value, ['pid', 'name', 'side', 'kind', 'characterId', 'surprised', 'image', 'hidden', 'creatureType', 'arrives', 'init'])) return null;
+  const { pid, name, side, kind, characterId, surprised, hidden, creatureType, arrives } = value;
+  const init = isObject(value.init) && value.init.pid === undefined && arrives !== undefined ? parseInitEntry({ ...value.init, pid }) : null;
+  if (value.init !== undefined && !init) return null;
+  if (arrives !== undefined && !isInt(arrives, 1, ROUND_MAX)) return null;
   if (hidden !== undefined && (hidden !== true || kind === 'pc' || name !== '')) return null;
   // Only hidden opponents carry a creature type, and then at most its own fog picture
   if (creatureType !== undefined && (!hidden || !(CREATURE_TYPES as readonly unknown[]).includes(creatureType))) return null;
@@ -99,6 +103,8 @@ export function parseCombatant(value: unknown): JoinedCombatant | null {
     ...(image ? { image } : {}),
     ...(hidden ? { hidden: true as const } : {}),
     ...(creatureType !== undefined ? { creatureType: creatureType as CreatureType } : {}),
+    ...(arrives !== undefined ? { arrives: arrives as number } : {}),
+    ...(init ? { init: { value: init.value, dice: init.dice, mod: init.mod } } : {}),
   };
 }
 

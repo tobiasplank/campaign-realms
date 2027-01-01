@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseDmEvent, parsePublicEvent, type EncounterEvent, type PublicEvent } from '../events';
+import { parseDmEvent, parsePublicEvent, type DmEvent, type EncounterEvent, type PublicEvent } from '../events';
 import { monsterChase, type ChaseValues } from '../pursuit';
 import { DEFAULT_PURSUIT_RULES as rules } from '../pursuitRules';
 import { defaultRoles, pursuitEvent, runnerBody, speedGap, type PursuitPlan, type PursuitRole } from '../pursuitSetup';
@@ -41,6 +41,39 @@ describe('setting up a pursuit', () => {
     expect(rolesAfter(ev({ t: 'flee', pid: 'bram', on: false }, PLAYER)).bram).toBe('quarry');
     expect(rolesAfter(ev({ t: 'flee', pid: 'mira', on: true }, PLAYER), ev({ t: 'flee', pid: 'bram', on: false }, PLAYER)).bram).toBe('out');
     expect(rolesAfter(ev({ t: 'health', pid: 'dog', state: 'defeated' })).dog).toBe('out');
+  });
+
+  it('leaves out who is not in the fight: announced, still secret or called off', () => {
+    const wolf = { name: 'Wolf', side: 'enemies' as const, kind: 'monster' as const };
+    const reserve: DmEvent = { t: 'reserve', combatants: [{ ...wolf, pid: 'secret', arrives: 3 }] };
+    const events = [
+      ...joined,
+      ev({ t: 'join', combatants: [{ ...wolf, pid: 'announced', arrives: 3 }, { ...wolf, pid: 'called-off', arrives: 3 }] }),
+      ev({ t: 'arrive', pids: ['called-off'], round: null }),
+      { seq: ++seq, authorId: DM, scope: 'gm' as const, createdAt: '2026-12-24T10:00:00Z', event: reserve },
+    ];
+    const state = deriveState(events, authority);
+    expect(state.reserve.map(({ item }) => item.pid)).toEqual(['secret']);
+    for (const planned of ['players', 'opponents'] as const) {
+      const roles = defaultRoles(state, planned);
+      expect([roles.get('announced'), roles.get('called-off')]).toEqual(['out', 'out']);
+      // Only DM roles know of it, so it is not even offered, and nothing everyone reads names it
+      expect(roles.has('secret')).toBe(false);
+      const event = pursuitEvent(plan({ roles }))!;
+      expect(event.runners.map((runner) => runner.pid).sort()).toEqual(['bram', 'dog', 'guard', 'mira']);
+      expect(JSON.stringify(event)).not.toContain('secret');
+    }
+    // Their wish counts for nobody who is there
+    const late = deriveState([...joined, ev({ t: 'flee', pid: 'mira', on: true }, PLAYER), ev({ t: 'flee', pid: 'bram', on: false }, PLAYER), ev({ t: 'arrive', pids: ['mira'], round: 3 })], authority);
+    expect(defaultRoles(late).get('bram')).toBe('quarry');
+  });
+
+  it('takes along who has come by then, and whom a DM role takes along', () => {
+    const come = [ev({ t: 'join', combatants: [{ pid: 'wolf', name: 'Wolf', side: 'enemies', kind: 'monster', arrives: 2 }] }), ev({ t: 'turn', pid: 'guard', round: 1 })];
+    expect(rolesAfter(...come).wolf).toBe('out');
+    expect(rolesAfter(...come, ev({ t: 'turn', pid: 'guard', round: 2 })).wolf).toBe('pursuer');
+    const start = pursuitEvent(plan({ roles: new Map<string, PursuitRole>([['mira', 'quarry'], ['wolf', 'pursuer']]) }))!;
+    expect(rolesAfter(...come, ev(start)).wolf).toBe('pursuer');
   });
 
   it('keeps the roles of a pursuit that runs', () => {

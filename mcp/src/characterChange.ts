@@ -14,9 +14,10 @@ import { pruneChoices, resolveBuild, type ResolvedBuild } from '../../src/lib/ru
 import type { RulesContent } from '../../src/lib/rules/srd521/content';
 import type { CharacterStorySection, StoryField } from '../../src/lib/rules/srd521/parse';
 import { applyChange, type BuildChange, type ProfilePatch } from '../../src/lib/rules/srd521/proposals';
-import { restSwapSlots, withRestChoices } from '../../src/lib/rules/srd521/restChoices';
+import type { RestBase } from '../../src/lib/rules/srd521/parse';
+import { restBaseOf, restSwapSlots, withRestChoices } from '../../src/lib/rules/srd521/restChoices';
 import { isTrainingRefKind, TRAINING_KINDS, TRAINING_REF_KINDS, TRAINING_WORDS, type AbilityScores, type Alignment, type CharacterBuild, type ChoiceSlot, type ExtraTraining, type Issue, type TrainingListKind, type TrainingRefKind } from '../../src/lib/rules/srd521/types';
-import type { PlayResource } from '../../src/lib/play/state';
+import type { CharacterPlayState, PlayResource } from '../../src/lib/play/state';
 import { validateCharacterBuild, type RulesOptions } from '../../src/lib/rules/srd521/validate';
 import type { RulesLabels } from '../../src/components/character/labels';
 import { InputError } from './input';
@@ -81,6 +82,7 @@ function matchPicks(slot: ChoiceSlot, values: readonly string[], resolved: Resol
   return values.map((value) => {
     const pick = findPick(slot, slot.options ?? [], value, resolved, labels);
     if (!pick) throw new InputError(`"${value}" is not an option of the choice "${slot.id}".${spellHint(slot)} Options: ${optionList(slot, resolved, labels[0])}`);
+    if (resolved.placeless.get(slot.id)?.spells.has(pick)) throw new InputError(`"${value}" is always prepared for this character already and takes no place in "${slot.id}". Choose another spell.`);
     return pick;
   });
 }
@@ -173,6 +175,8 @@ export interface RestStep {
   after: string[];
   /** What the play state stores; null when the species' own pick is back */
   override: string[] | null;
+  /** What the sheet says of it now */
+  base: RestBase;
 }
 
 const SPECIES_CANTRIP = /^species\.option\.[^.]+\.cantrip$/;
@@ -182,10 +186,10 @@ const SPECIES_CANTRIP = /^species\.option\.[^.]+\.cantrip$/;
  * live in the play state and are no choice of the build, so they can't be
  * part of the proposal.
  */
-export function planRestChoices(build: CharacterBuild, overrides: Readonly<Record<string, readonly string[]>> | undefined, content: RulesContent, choices: Readonly<Record<string, string[]>>, labels: readonly RulesLabels[]): { steps: RestStep[]; others: Record<string, string[]> } {
+export function planRestChoices(build: CharacterBuild, play: Partial<Pick<CharacterPlayState, 'restChoices' | 'restBase'>> | null, content: RulesContent, choices: Readonly<Record<string, string[]>>, labels: readonly RulesLabels[], sheet?: number): { steps: RestStep[]; others: Record<string, string[]> } {
   const others: Record<string, string[]> = {};
   const steps: RestStep[] = [];
-  const resolved = resolveBuild(withRestChoices(build, overrides, content), content);
+  const resolved = resolveBuild(withRestChoices(build, play?.restChoices, content, play?.restBase, sheet), content);
   const own = resolveBuild(build, content);
   const swaps = restSwapSlots(resolved, content, 'long').filter((swap) => SPECIES_CANTRIP.test(swap.slot.id));
   for (const [id, values] of Object.entries(choices)) {
@@ -198,7 +202,7 @@ export function planRestChoices(build: CharacterBuild, overrides: Readonly<Recor
     const fallback = restSwapSlots(own, content, 'long').find((candidate) => candidate.slot.id === id)?.picks ?? [];
     const picks = matchPicks(swap.slot, values, resolved, labels);
     const after = picks.length > 0 ? picks : fallback;
-    if (!same(after, swap.picks)) steps.push({ slot: swap.slot, before: swap.picks, after, override: same(after, fallback) ? null : after });
+    if (!same(after, swap.picks)) steps.push({ slot: swap.slot, before: swap.picks, after, override: same(after, fallback) ? null : after, base: restBaseOf(fallback, sheet) });
   }
   return { steps, others };
 }

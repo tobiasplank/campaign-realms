@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "encounters",
+  "title": {
+    "en": "Reinforcements join a fight later",
+    "de": "Verstärkung kommt später in den Kampf"
+  },
+  "points": [
+    {
+      "en": "As a DM you decide in which round somebody joins, while you prepare an encounter or in the running fight.",
+      "de": "Als DM legst du fest, in welcher Runde jemand dazukommt, beim Vorbereiten eines Encounters oder im laufenden Kampf."
+    },
+    {
+      "en": "Opponents can stay secret until then. Players see them one turn before their round begins.",
+      "de": "Gegner können bis dahin geheim bleiben. Spieler sehen sie erst einen Zug, bevor ihre Runde beginnt."
+    },
+    {
+      "en": "Whoever is announced already stands for everyone in the fight under “Still to come”, with the round.",
+      "de": "Wer schon angekündigt ist, steht für alle im Kampf unter „Kommt noch dazu“, mit der Runde."
+    },
+    {
+      "en": "When a pursuit turns into a fight, the app suggests who is there when, from distance and Speed.",
+      "de": "Wird aus einer Verfolgung ein Kampf, schlägt die App aus Abstand und Bewegungsrate vor, wer wann da ist."
+    }
+  ],
+  "details": {
+    "en": "For DMs: while you prepare an encounter, open the three dots beside a participant and choose “Comes later”. From a group you can also let only some come later. In the running fight choose “In a later round” under “Add”, or open somebody and choose “Comes later”. If you only know how far away they are, choose “Work out from distance”.\n\nIn the fight, those still to come stand below the order. Open one of them to change the round, to announce them, to bring them in now or to call them off. When their round comes, they join by themselves.\n\nCharacters are always announced. That somebody joins in a fixed round is a house rule; the SRD has no rule for it.",
+    "de": "Für DMs: Öffne beim Vorbereiten eines Encounters die drei Punkte neben jemandem und wähle „Kommt später“. Aus einer Gruppe kannst du auch nur einige später kommen lassen. Im laufenden Kampf wählst du unter „Hinzufügen“ „In einer späteren Runde“, oder du öffnest jemanden und wählst „Kommt später“. Weißt du nur, wie weit weg jemand ist, wähle „Aus Entfernung berechnen“.\n\nIm Kampf stehen alle, die noch kommen, unter der Reihenfolge. Öffne jemanden davon, um die Runde zu ändern, anzukündigen, jetzt dazuzuholen oder abzusagen. Ist die Runde da, kommen sie von selbst dazu.\n\nCharaktere sind immer angekündigt. Dass jemand in einer festen Runde dazukommt, ist Homebrew, das SRD hat dafür keine Regel."
+  },
+  "image": {
+    "en": "/releases/20261231-reinforcements/fight-en.webp",
+    "de": "/releases/20261231-reinforcements/fight-de.webp"
+  },
+  "alt": {
+    "en": "A running fight as the DM sees it: below the order stand a goblin warrior and a troll that join in round 3, the troll is still secret",
+    "de": "Ein laufender Kampf aus Sicht des DMs: Unter der Reihenfolge stehen ein Goblinkrieger und ein Troll, die in Runde 3 dazukommen, der Troll ist noch geheim"
+  }
+}

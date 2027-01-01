@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveBuild } from '../choices.ts';
 import { abilityScoresBefore } from '../abilities.ts';
 import { deriveCharacterSheet } from '../derive.ts';
+import { refKey } from '../content.ts';
 import { validateCharacterBuild } from '../validate.ts';
 import type { CharacterBuild, Issue } from '../types.ts';
 import { fighterBuild, makeBuild, ref, srd } from './fixtures.ts';
@@ -211,8 +212,43 @@ describe('spells', () => {
       ['aid', 'bless', 'cure-wounds', 'lesser-restoration', 'mass-healing-word', 'revivify'].map((slug) => ref('spell', slug)),
     );
     expect(sheet.spellcasting?.preparedList).toEqual([ref('spell', 'shield-of-faith')]);
-    const issues = summary(validateCharacterBuild(cleric(5, { 'class.spells': [ref('spell', 'bless')] }), srd));
-    expect(issues).toContain('warning:spell.always-prepared@class.spells');
+  });
+
+  it('gives the place of a spell back that a class or subclass always prepares, for every class', () => {
+    const checked = new Set<string>();
+    for (const subclass of srd.list('subclass')) {
+      const cls = srd.resolve('class', subclass.data.class)!;
+      const build = (choices = {}) => makeBuild({ level: 20, class: cls, choices: { 'class.subclass': [subclass.ref], ...(refKey(subclass.ref) === 'circle-of-the-land' ? { 'subclass.feature.circle-of-the-land-spells.spells': ['polar'] } : {}), ...choices } });
+      const always = deriveCharacterSheet(build(), srd).spellcasting?.alwaysPrepared ?? [];
+      const slot = resolveBuild(build(), srd).slots.find(({ id }) => id === 'class.spells');
+      const both = always.filter((spell) => slot?.options?.includes(spell));
+      if (!slot || both.length === 0) continue;
+      const other = slot.options!.find((spell) => !always.includes(spell))!;
+      // Both were prepared before the subclass brought them
+      const stored = [...both.slice(0, 2), other];
+      const resolved = resolveBuild(build({ 'class.spells': stored }), srd);
+      expect(resolved.picks.get('class.spells'), subclass.ref).toEqual([other]);
+      expect(resolved.placeless.get('class.spells')?.stored).toEqual(stored);
+      const sheet = deriveCharacterSheet(build({ 'class.spells': stored }), srd).spellcasting!;
+      expect(sheet.alwaysPrepared).toEqual(expect.arrayContaining(both));
+      expect(sheet.preparedList).toEqual([other]);
+      checked.add(refKey(cls));
+    }
+    expect([...checked].sort()).toEqual(['bard', 'cleric', 'druid', 'paladin', 'ranger', 'sorcerer', 'warlock']);
+  });
+
+  it('leaves a spell its place that another class always prepares', () => {
+    // Sleet Storm through the druid's circle, and prepared by the wizard with Intelligence
+    const storm = ref('spell', 'sleet-storm');
+    const build = makeBuild({
+      level: 10,
+      class: ref('class', 'druid'),
+      multiclass: [{ class: ref('class', 'wizard'), level: 5 }],
+      choices: { 'class.subclass': [ref('subclass', 'circle-of-the-land')], 'subclass.feature.circle-of-the-land-spells.spells': ['polar'], 'class.spells': [storm], 'mc.wizard.spellbook': [storm], 'mc.wizard.spells': [storm] },
+    });
+    const { picks } = resolveBuild(build, srd);
+    expect(picks.get('class.spells')).toEqual([]);
+    expect(picks.get('mc.wizard.spells')).toEqual([storm]);
   });
 
   it('takes the circle spells from the chosen land, next to Speak with Animals from Druidic', () => {

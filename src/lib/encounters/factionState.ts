@@ -21,7 +21,7 @@ export const isUnknown = (item: Pick<Combatant, 'faction' | 'hidden' | 'side'>):
 /** Settles every combatant's camp after a change of factions or relations */
 export function campsOf(state: EncounterState): void {
   const ours = ownFaction(state);
-  for (const item of state.combatants) item.camp = ours && item.faction ? campFor(relationOf(state.relations, ours, item.faction)) : campOf(item.side);
+  for (const item of [...state.combatants, ...state.reserve.map((entry) => entry.item)]) item.camp = ours && item.faction ? campFor(relationOf(state.relations, ours, item.faction)) : campOf(item.side);
 }
 
 /** How two combatants stand to each other */

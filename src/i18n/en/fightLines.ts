@@ -14,6 +14,16 @@ export const texts = {
       name: "You leave the encounter.",
     },
     unveil: "{name} shows up.",
+    arrives: {
+      other: "Arriving in round {round}: {names}.",
+      names: "You arrive in round {round}.",
+      namesAlso: "You arrive in round {round}, and so do {names}.",
+    },
+    arrived: {
+      other: "Now in the fight: {names}.",
+      names: "You are now in the fight.",
+      namesAlso: "You are now in the fight, and so are {names}.",
+    },
     init: {
       other: "{name} rolls initiative {value}.",
       name: "You roll initiative {value}.",

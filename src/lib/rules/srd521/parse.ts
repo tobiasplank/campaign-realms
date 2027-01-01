@@ -159,6 +159,29 @@ export function parseRestChoices(value: unknown): CharacterBuild['choices'] | nu
   return choices;
 }
 
+/** What the sheet said of a slot when its override was chosen, and which revision of the sheet that was (absent for NPCs) */
+export interface RestBase {
+  picks: string[];
+  sheet?: number;
+}
+
+/** Strict parser of the sheet's own picks behind the overrides; a slot the sheet left empty has none */
+export function parseRestBase(value: unknown): Record<string, RestBase> | null {
+  if (!isObject(value)) return null;
+  const picks: Record<string, unknown> = {};
+  const sheets: Record<string, number> = {};
+  for (const [slot, entry] of Object.entries(value)) {
+    if (!isObject(entry) || !Object.keys(entry).every((key) => key === 'picks' || key === 'sheet')) return null;
+    picks[slot] = entry.picks;
+    if (entry.sheet === undefined) continue;
+    if (!isInt(entry.sheet, 1, Number.MAX_SAFE_INTEGER)) return null;
+    sheets[slot] = entry.sheet;
+  }
+  const choices = parseChoices(picks, REST_CHOICES_MAX);
+  if (!choices || Object.keys(choices).length === 0) return null;
+  return Object.fromEntries(Object.entries(choices).map(([slot, list]) => [slot, { picks: list, ...(sheets[slot] === undefined ? {} : { sheet: sheets[slot] }) }]));
+}
+
 function parseHitPoints(value: unknown): CharacterBuild['hitPoints'] | null {
   if (!isObject(value) || !hasKeys(value, ['method', 'rolls'])) return null;
   if (!oneOf(HIT_POINT_METHODS, value.method)) return null;

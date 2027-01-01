@@ -38,13 +38,14 @@ import { restSwapSlots, withRestChoices } from '../../lib/rules/srd521/restChoic
 import type { RestKind } from '../../lib/srd/schema';
 import { dailyNeeds } from '../../lib/items/load';
 import { endRestDice } from '../../lib/rests/take';
-import { closeRestWindow, currentHp, emptyPlayState, heal, isDead, keepCompanions, openRestWindow, openedPlayState, parsePlayState, playLimits, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState, type PlayLimits, type RestWindow } from '../../lib/play/state';
+import { closeRestWindow, currentHp, emptyPlayState, heal, isDead, keepCompanions, openRestWindow, openedPlayState, parsePlayState, playLimits, restWindowOf, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState, type PlayLimits, type RestWindow } from '../../lib/play/state';
 import { speedWithConditions } from '../../lib/play/conditions';
 import PlayPanel from './PlayPanel';
 import { RollModeSwitch } from './playParts';
 import ConditionsBar from './ConditionsBar';
 import { showSheetConflict } from './ownPlayState';
 import { useFittedPlay } from './useFittedPlay';
+import { useSettledChoices } from './useSettledChoices';
 import { useExternal, type ExternalState } from './useExternal';
 import { usePlayState, type HeardRevision, type PlayStateRebase, type PlayStateStore, type PlayStateWriter } from './usePlayState';
 import type { EncounterLinkTarget } from '../encounters/useEncounterLink';
@@ -216,6 +217,7 @@ export function PlaySession({
   // Every window shows them, not only the one that stores
   const asked = useAskedRolls({ link: requestLink, stateKey: play.sectionKey, enabled: !opened.stateDamaged && writable });
   const build = opened.sheet?.build ?? null;
+  useSettledChoices(stored, build, content, own.sheet, !opened.stateDamaged && writable && !askRoll);
   const { rested } = useOwnerPlayRequests({
     link: requestLink,
     stateKey: play.sectionKey,
@@ -252,10 +254,10 @@ export function PlaySession({
   );
   const playSheet = useMemo(() => {
     if (!build) return sheet;
-    const effective = state.restChoices ? withRestChoices(build, state.restChoices, content) : build;
+    const effective = state.restChoices ? withRestChoices(build, state.restChoices, content, state.restBase, own.sheet) : build;
     // Items that require Attunement work only while attuned (play state)
     return deriveCharacterSheet(effective, content, { ...sheetContextOf(sheet), ...(worn ? { worn } : {}), attuned: state.attuned ?? [] });
-  }, [build, state.restChoices, state.attuned, content, sheet, worn]);
+  }, [build, state.restChoices, state.restBase, own.sheet, state.attuned, content, sheet, worn]);
   const restSwaps = useMemo(() => {
     const resolved = build ? resolveBuild(build, content) : null;
     const of = (rest: RestKind): PlaySessionValue['restSwaps'][RestKind] => {
@@ -353,7 +355,7 @@ export function PlayableSheet({
   const askRest = (rest: RestKind) => {
     setRestOpen(null);
     setRestAsk(rest);
-    setRestSince({ rest, ...(play.state.restChoices ? { before: play.state.restChoices } : {}) });
+    setRestSince(restWindowOf(play.state, rest));
   };
   const hideRest = (rest: RestKind) => {
     setRestOpen(null);
@@ -469,7 +471,7 @@ export function PlayableSheet({
       )}
       {shown && build && (
         // A new rest starts a new panel: its limits count from the picks at that rest
-        <RestChoicesPanel key={`${shown}-${restCount}-${JSON.stringify(waits)}`} rest={shown} since={waits ?? restSince} build={build} state={play.state} onChange={play.update} onClose={answered} onHide={() => hideRest(shown)} content={content} labels={labels} dictionary={dictionary} />
+        <RestChoicesPanel key={`${shown}-${restCount}-${JSON.stringify(waits)}`} rest={shown} since={waits ?? restSince} build={build} sheetRevision={limits.sheet} state={play.state} onChange={play.update} onClose={answered} onHide={() => hideRest(shown)} content={content} labels={labels} dictionary={dictionary} />
       )}
       <CharacterSheetTabs
         sheet={sheet}

@@ -22,6 +22,7 @@ import { texts as dashboards } from './en/dashboards';
 import { texts as campaignWizard } from './en/campaignWizard';
 import { texts as characters } from './en/characters';
 import { texts as vocabulary } from './en/vocabulary';
+import { texts as arrivals } from './en/arrivals';
 import { texts as fightField } from './en/fightField';
 import { texts as terms } from './en/terms';
 import { texts as characterEdits } from './en/characterEdits';
@@ -101,6 +102,7 @@ export const en = {
   ...campaignWizard,
   ...characters,
   ...vocabulary,
+  ...arrivals,
   ...fightField,
   ...terms,
   ...characterEdits,

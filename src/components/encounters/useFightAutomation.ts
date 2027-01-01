@@ -4,7 +4,7 @@
  * settles attacks against a known Armor Class and rolled saves, keeps the
  * health description in line, rolls Recharge abilities, the concentration
  * saves of creatures and their saves against Grapple and Shove, and compares
- * attempts to escape a pursuit. Several DM browsers may do it at once; an
+ * attempts to escape a pursuit; reinforcements stand in useArrivals.ts. Several DM browsers may do it at once; an
  * outcome counts only once. A browser that lacks a key of the fight does none
  * of it.
  */
@@ -20,9 +20,12 @@ import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { resourceName } from './CombatantResources';
 import type { Fight } from './fightActions';
+import { useArrivals } from './useArrivals';
 import { combatantOf } from './useFight';
 
-export function useFightAutomation({ dictionary, isDm: dmRole, whole, busy, state, loaded, pcArmor, pcChase, bodyOf, send, resolve, followHp, concentrationSave, exhaustionNow, hasDmKey }: Fight): void {
+export function useFightAutomation(fight: Fight): void {
+  const { dictionary, isDm: dmRole, whole, busy, state, loaded, pcArmor, pcChase, bodyOf, send, resolve, followHp, concentrationSave, exhaustionNow, hasDmKey } = fight;
+  useArrivals(fight);
   const isDm = dmRole && whole;
   // DM roles resolve attacks against a known armor class right away
   const resolving = useRef(new Set<string>());

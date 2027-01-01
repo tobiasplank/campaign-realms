@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "design-system": "patch",
+    "encounters": "patch",
+    "presentation": "patch"
+  },
+  "summary": "The last lines of long pages scroll free of lasting messages on computers, rows end below \"End turn\" on tablets, and the narrow strip names the presentation."
+}

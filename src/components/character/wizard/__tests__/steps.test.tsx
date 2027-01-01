@@ -18,7 +18,6 @@ import PortraitGallery from '../PortraitGallery';
 import { artFor } from '../../../../lib/art';
 import { artPicturePath } from '../../../../lib/srd/pictureKinds';
 import { STORY_FIELDS } from '../../../../lib/rules/srd521/parse';
-import { formatMessage } from '../../../../lib/ui/format';
 import SpellDetails from '../SpellDetails';
 import type { CharacterDraft, StepProps } from '../types';
 
@@ -70,10 +69,10 @@ describe('wizard steps', () => {
     // The chosen spells come first, the long rest of the list waits behind a button
     expect(html).toContain(labels.entry('spell', ref('spell', 'shield-of-faith')));
     expect(html).toMatch(/Alle \d+ Zauber zeigen/);
-    // Bless is always prepared already: choosing it as well is pointed out
-    expect(html).toContain(formatMessage(dictionary.characterWizard.choices.takenConflict, { reason: dictionary.characterWizard.choices.takenAlwaysPrepared }));
+    // Bless is always prepared already: it takes no place
+    expect(p.resolved.picks.get('class.spells')).not.toContain(ref('spell', 'bless'));
     // Spell texts open in the detail drawer, not inline (phase F4).
-    expect(html).toContain('aria-label="Mehr zu Segnen"');
+    expect(html).toContain('aria-label="Mehr zu Schild des Glaubens"');
     expect(html).not.toContain('<details');
   });
 

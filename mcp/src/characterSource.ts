@@ -154,7 +154,7 @@ export async function loadOwnCharacter(session: Session, record: CharacterRecord
     return { ...base, ...parts, play: fitted(play, parts.sheet, parts.content, base.sheetRevision), approval, labels: await labelsFor(lang, parts.content, sheet.value) };
   }
   const content = await srdContent();
-  const derived = campaignPlaySheet(sheet.value.build, content, { play: play ?? undefined });
+  const derived = campaignPlaySheet(sheet.value.build, content, { play: play ?? undefined, revision: base.sheetRevision });
   return {
     ...base,
     sheet: derived,

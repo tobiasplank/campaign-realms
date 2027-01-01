@@ -34,7 +34,7 @@ import SearchAlias from './SearchAlias';
 import CopySpell, { type SpellbookEdit } from './CopySpell';
 import { searchId, useSearchFilter, useSearchModule } from './searchContext';
 import { resolveBuild } from '../../../lib/rules/srd521/choices';
-import { draftPicks, filledPicks, restOverride, restSwapSlots, withRestChoices, type PickDraft, type RestSwap } from '../../../lib/rules/srd521/restChoices';
+import { draftPicks, filledPicks, restBaseOf, restOverride, restSwapSlots, withRestChoices, type PickDraft, type RestSwap } from '../../../lib/rules/srd521/restChoices';
 import { castChoices, castOptions, castWayOf, castWith, castingStats, distinctStats, itemSpellGrants, optionFor, RITUAL_ORIGINS, preparedCounts, spellbookEntries, statsFor, type CastChoice, type SheetCast, type CastOption, type CastingStats, type SpellbookEntry } from '../../../lib/play/spellbook';
 import { useSrdPictures } from '../../../lib/srd/useSrdPicture';
 import { SpellRow } from './SpellCards';
@@ -162,9 +162,9 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
 
   // Prepared spells as rest choices on top of the approved build
   const base = useMemo(() => (build ? resolveBuild(build, content) : null), [build, content]);
-  const current = useMemo(() => (build && play ? resolveBuild(withRestChoices(build, play.state.restChoices, content), content) : null), [build, play, content]);
+  const current = useMemo(() => (build && play ? resolveBuild(withRestChoices(build, play.state.restChoices, content, play.state.restBase, play.limits.sheet), content) : null), [build, play, content]);
   const swaps = useMemo(() => (current ? restSwapSlots(current, content, 'long').filter((swap) => swap.slot.kind === 'spell') : []), [current, content]);
-  const basePicks = useMemo(() => new Map((base ? restSwapSlots(base, content, 'long') : []).map((swap) => [swap.slot.id, swap.picks])), [base, content]);
+  const onSheet = useMemo(() => new Map((base ? restSwapSlots(base, content, 'long') : []).map((swap) => [swap.slot.id, swap])), [base, content]);
   const prepareSlots: PrepareSlot[] = swaps.map((swap) => {
     const casting = sheet.spellcastingClasses.find((entry) => swap.slot.id.startsWith(`${entry.prefix}.`));
     return { slot: swap.slot, title: casting ? labels.entry('class', casting.class) : labels.slotTitle(swap.slot), picks: draftOf(swap) ?? swap.picks, max: swap.slot.count };
@@ -172,7 +172,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
   const setPicks = (slotId: string, picks: string[]) => {
     const swap = swaps.find((entry) => entry.slot.id === slotId);
     if (!swap || !play) return;
-    const own = basePicks.get(slotId) ?? [];
+    const { picks: own, stored: written } = onSheet.get(slotId) ?? { picks: [], stored: [] };
     // Fewer picks than before stay a draft; what counts keeps an earlier pick in every free place
     const count = Math.min(swap.slot.count, Math.max(own.length, swap.picks.length));
     const complete = picks.length >= count;
@@ -183,7 +183,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
       else next.set(slotId, { picks, stored });
       return next;
     });
-    play.onChange(setRestChoice(play.state, slotId, restOverride(own, stored)));
+    play.onChange(setRestChoice(play.state, slotId, restOverride(own, stored), restBaseOf(written, play.limits.sheet)));
   };
   const prepare = (slotId: string, ref: string) => {
     const slot = prepareSlots.find((entry) => entry.slot.id === slotId);

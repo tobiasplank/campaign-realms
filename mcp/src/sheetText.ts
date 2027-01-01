@@ -20,6 +20,7 @@ import { resolvedAbilityScores, startingIncreases } from '../../src/lib/rules/sr
 import { isComplete, validateResolved } from '../../src/lib/rules/srd521/validate';
 import { STORY_FIELDS, type CharacterStorySection } from '../../src/lib/rules/srd521/parse';
 import type { RulesContent } from '../../src/lib/rules/srd521/content';
+import { withRestChoices } from '../../src/lib/rules/srd521/restChoices';
 import type { CharacterBuild, CharacterSheet, ChoiceSlot } from '../../src/lib/rules/srd521/types';
 import { ABILITIES, SKILLS } from '../../src/lib/srd/schema';
 import { featureName, type RulesLabels } from '../../src/components/character/labels';
@@ -249,7 +250,10 @@ export function sheetText(view: SheetView): string {
   const swapped = Object.entries(play?.restChoices ?? {});
   if (swapped.length) {
     lines.push('Changed after a rest, in force instead of the picks above:');
-    for (const [slotId, picks] of swapped) {
+    // Edits of the sheet since then count as well
+    const effective = withRestChoices(build, play?.restChoices, content, play?.restBase, view.sheetRevision);
+    for (const [slotId, chosen] of swapped) {
+      const picks = effective.choices[slotId] ?? chosen;
       const slot = resolved.slots.find((entry) => entry.id === slotId);
       lines.push(`- ${slotId}: ${list(picks.map((pick) => (slot ? pickText(slot, pick, resolved, labels) : pick)))}`);
     }

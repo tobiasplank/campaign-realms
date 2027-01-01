@@ -18,7 +18,7 @@ import type { CounterRecharge } from '../srd/schema';
 import { EXHAUSTION_MAX, TOGGLE_CONDITIONS, type ToggleCondition } from './conditions';
 import { emptyCompanionPlay, isUntouched, parseCompanionPlay, restCompanion, type CompanionPlay } from './companions';
 import { COMPANION_LIMITS, isCompanionId } from '../rules/srd521/companions';
-import { parseRestChoices } from '../rules/srd521/parse';
+import { parseRestBase, parseRestChoices, type RestBase } from '../rules/srd521/parse';
 import { SPELL_LEVELS, type ActionPaid } from './paid';
 import { parseEquipped, stowFuel, type Equipped } from './equipment';
 import { parsePacks, type Packs } from './packs';
@@ -51,6 +51,8 @@ export const FIGHTS_MAX = 10;
 export interface RestWindow {
   rest: 'short' | 'long';
   before?: Record<string, string[]>;
+  /** What the sheet said of them then (`restBase`) */
+  base?: Record<string, RestBase>;
 }
 
 /** The newest rest of the whole group this state holds (src/lib/rests/take.ts); `dice`: its Hit Point Dice still wait for the player */
@@ -107,6 +109,12 @@ export interface CharacterPlayState {
    * the rules allow the change. Absent when none.
    */
   restChoices?: Record<string, string[]>;
+  /**
+   * What the sheet said of each of these slots when it was chosen: an edit of
+   * the sheet since then came later and wins (`restPicks`). Absent for slots
+   * chosen before it existed, until the owner opens the sheet.
+   */
+  restBase?: Record<string, RestBase>;
   /**
    * A rest whose choices are not answered yet. Kept only where the campaign
    * lets players change prepared spells after a rest alone
@@ -615,7 +623,7 @@ const exhaustionField = (level: number) => (level > 0 ? { exhaustion: Math.min(l
 /** Drops optional fields that are undefined, so the stored JSON stays minimal */
 function compact(state: CharacterPlayState): CharacterPlayState {
   const result = { ...state };
-  for (const key of ['conditions', 'exhaustion', 'chased', 'notes', 'turnNote', 'xp', 'companions', 'summons', 'restChoices', 'restWindow', 'favoriteSpells', 'attuned', 'doses'] as const) if (result[key] === undefined) delete result[key];
+  for (const key of ['conditions', 'exhaustion', 'chased', 'notes', 'turnNote', 'xp', 'companions', 'summons', 'restChoices', 'restBase', 'restWindow', 'favoriteSpells', 'attuned', 'doses'] as const) if (result[key] === undefined) delete result[key];
   return result;
 }
 
@@ -682,16 +690,20 @@ export function dismissSummon(state: CharacterPlayState, id: string): CharacterP
 
 /**
  * The state with the picks of one slot changed after a Long Rest; `picks`
- * null drops the override, so the build's picks count again. The rules
- * engine checks the picks against the slot when it applies them.
+ * null drops the override, so the build's picks count again. `base` is what
+ * the sheet says of the slot now. The rules engine checks the picks against
+ * the slot when it applies them.
  */
-export function setRestChoice(state: CharacterPlayState, slotId: string, picks: readonly string[] | null): CharacterPlayState {
+export function setRestChoice(state: CharacterPlayState, slotId: string, picks: readonly string[] | null, base: RestBase): CharacterPlayState {
   const next = { ...(state.restChoices ?? {}) };
   if (picks && picks.length > 0) next[slotId] = [...new Set(picks)];
   else delete next[slotId];
   const parsed = Object.keys(next).length > 0 ? parseRestChoices(next) : null;
   if (Object.keys(next).length > 0 && !parsed) return state;
-  return compact({ ...state, restChoices: parsed ?? undefined });
+  const bases = { ...(state.restBase ?? {}) };
+  if (parsed?.[slotId]) bases[slotId] = base;
+  else delete bases[slotId];
+  return compact({ ...state, restChoices: parsed ?? undefined, restBase: Object.keys(bases).length > 0 ? bases : undefined });
 }
 
 /**
@@ -700,17 +712,21 @@ export function setRestChoice(state: CharacterPlayState, slotId: string, picks: 
  */
 export function openRestWindow(state: CharacterPlayState, rest: RestWindow['rest']): CharacterPlayState {
   if (rest === 'short' && state.restWindow?.rest === 'long') return state;
-  return { ...state, restWindow: { rest, ...(state.restChoices ? { before: state.restChoices } : {}) } };
+  return { ...state, restWindow: restWindowOf(state, rest) };
 }
+
+/** A rest with the picks it began with */
+export const restWindowOf = ({ restChoices, restBase }: CharacterPlayState, rest: RestWindow['rest']): RestWindow => ({ rest, ...(restChoices ? { before: restChoices, ...(restBase ? { base: restBase } : {}) } : {}) });
 
 /** The state once the player has answered the choices after a rest */
 export const closeRestWindow = (state: CharacterPlayState): CharacterPlayState => compact({ ...state, restWindow: undefined });
 
 function parseRestWindow(value: unknown): RestWindow | null {
-  if (!isObject(value) || !hasOnly(value, ['rest', 'before']) || (value.rest !== 'short' && value.rest !== 'long')) return null;
-  if (value.before === undefined) return { rest: value.rest };
+  if (!isObject(value) || !hasOnly(value, ['rest', 'before', 'base']) || (value.rest !== 'short' && value.rest !== 'long')) return null;
+  if (value.before === undefined) return value.base === undefined ? { rest: value.rest } : null;
   const before = parseRestChoices(value.before);
-  return before ? { rest: value.rest, before } : null;
+  const base = value.base === undefined ? undefined : parseRestBase(value.base);
+  return before && base !== null ? { rest: value.rest, before, ...(base ? { base } : {}) } : null;
 }
 
 function parseGroupRest(value: unknown): GroupRest | null {
@@ -748,8 +764,9 @@ export function setAttuned(state: CharacterPlayState, ref: string, attuned: bool
   return compact({ ...state, attuned: next.length > 0 ? next : undefined });
 }
 
-/** The state without any Long Rest overrides */
-export const resetRestChoices = (state: CharacterPlayState): CharacterPlayState => compact({ ...state, restChoices: undefined });
+/** The state with the choices of one rest taken back: `before` holds each slot this rest may change with its override from before (null for none) and what the sheet says of it, all others stay */
+export const resetRestChoices = (state: CharacterPlayState, before: Iterable<readonly [string, readonly string[] | null, RestBase]>): CharacterPlayState =>
+  [...before].reduce((next, [slotId, picks, base]) => setRestChoice(next, slotId, picks, base), state);
 
 export function setCondition(state: CharacterPlayState, condition: ToggleCondition, on: boolean): CharacterPlayState {
   const current = new Set(state.conditions ?? []);
@@ -798,7 +815,7 @@ const COUNT_KEY = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*|(?:item|grant):[a-z0-9:@._-]{1,2
  * `tempMax` came later; states stored before it are still read. `trackers`
  * once held a list of the player's own counters; any such list is dropped.
  */
-const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'chased', 'notes', 'turnNote', 'companions', 'summons', 'restChoices', 'restWindow', 'groupRest', 'favoriteSpells', 'attuned', 'encounter', 'fights', 'wear', 'repairs', 'equipped', 'packs', 'sustenance', 'liquids', 'stowedFuel', 'doses'];
+const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'chased', 'notes', 'turnNote', 'companions', 'summons', 'restChoices', 'restBase', 'restWindow', 'groupRest', 'favoriteSpells', 'attuned', 'encounter', 'fights', 'wear', 'repairs', 'equipped', 'packs', 'sustenance', 'liquids', 'stowedFuel', 'doses'];
 /** Highest Experience Point total a play state keeps */
 export const PLAY_XP_MAX = 1_000_000;
 const STATE_KEYS = ['version', 'damage', 'tempHp', 'deathSaves', 'spentSlots', 'spentPact', 'spentHitDice', 'spentUses', 'inspiration'];
@@ -874,6 +891,14 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     if (!parsed) return null;
     restChoices = parsed;
   }
+  let restBase: Record<string, RestBase> | undefined;
+  if (value.restBase !== undefined) {
+    const parsed = parseRestBase(value.restBase);
+    if (!parsed) return null;
+    // Two changes put together may leave one behind whose choice is gone: it says nothing any more
+    const used = Object.entries(parsed).filter(([slot]) => restChoices?.[slot]);
+    if (used.length > 0) restBase = Object.fromEntries(used);
+  }
   const restWindow = value.restWindow === undefined ? undefined : parseRestWindow(value.restWindow);
   if (restWindow === null) return null;
   const groupRest = value.groupRest === undefined ? undefined : parseGroupRest(value.groupRest);
@@ -914,6 +939,7 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     ...(companions ? { companions } : {}),
     ...(summons ? { summons } : {}),
     ...(restChoices ? { restChoices } : {}),
+    ...(restBase ? { restBase } : {}),
     ...(restWindow ? { restWindow } : {}),
     ...(groupRest ? { groupRest } : {}),
     ...(favoriteSpells ? { favoriteSpells } : {}),

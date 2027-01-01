@@ -18,7 +18,7 @@ export interface SentEnd {
   seq: number | null;
 }
 
-const decision = ({ fates = [], fight }: ChaseOffEvent): string => JSON.stringify([fight ?? false, fates.map(({ pid, fate }) => `${pid} ${fate}`).sort()]);
+const decision = ({ fates = [], fight, arrives = [] }: ChaseOffEvent): string => JSON.stringify([fight ?? false, fates.map(({ pid, fate }) => `${pid} ${fate}`).sort(), arrives.map((entry) => entry.join(' ')).sort()]);
 
 /**
  * `waiting` until the end was read; `counts` with what follows; `late` when

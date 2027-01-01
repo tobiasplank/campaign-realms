@@ -193,7 +193,7 @@ export function planUpdate(character: LoadedCharacter, request: UpdateRequest, l
   const { content, holdings, rules, section, standing } = character;
   const touchesBuild = Object.keys(request.sheet).some((key) => key !== 'story' && key !== 'details') || Object.keys(request.uses).length > 0;
   if (touchesBuild && character.missing.includes('content')) throw new Error('The campaign\'s own content could not be loaded, so the sheet cannot be changed safely. Try again later.');
-  const { steps: rest, others } = planRestChoices(section.build, character.play?.restChoices, content, request.sheet.choices ?? {}, labels);
+  const { steps: rest, others } = planRestChoices(section.build, character.play, content, request.sheet.choices ?? {}, labels, character.sheetRevision);
   const sheet = planSheet(section.build, content, { ...request.sheet, ...(request.sheet.choices ? { choices: others } : {}) }, labels, character.story, rules ? wizardRulesOptions(rules) : {});
 
   let xp: UpdatePlan['xp'] = null;
@@ -288,13 +288,13 @@ export function planText(plan: UpdatePlan, character: LoadedCharacter, words: Wo
       const now = change.kind === 'story' ? change.text || '(empty)' : describeChange(change, stepBuilds(step, character.content), changeTexts(words));
       const field = change.kind === 'story' ? ` (${change.field})` : '';
       lines.push(`- ${changeTitle(step, character.content, labels, words.dictionary)}${slot}${field}`, `  before: ${formerText(change, step, character, words)}`, `  after: ${now}`);
-      if (change.kind === 'choice' && character.play?.restChoices?.[change.slotId]) lines.push('  note: the player replaced this choice after a Long Rest; the new picks show once that ends.');
+      if (change.kind === 'choice' && character.play?.restChoices?.[change.slotId]) lines.push('  note: the player changed this choice after a rest. What is new here counts once the player accepts; the other changes after the rest stay while there is room.');
     }
     const effects = sheetDifferences(deriveCharacterSheet(sheet.before, character.content), deriveCharacterSheet(sheet.after, character.content), labels, words.dictionary);
     if (effects.length > 0) lines.push('', '## What this does to the sheet (without worn items)', ...effects.map((row) => `- ${row.label}: ${row.before} -> ${row.after}`));
     if (sheet.open.length > 0) {
       const resolved = resolveBuild(sheet.after, character.content);
-      lines.push('', '## Choices still open afterwards (name them in "choices" or leave them to the player)', ...sheet.open.map((slot) => `- ${slot.id} (${labels.slotTitle(slot)}), ${slot.count - (sheet.after.choices[slot.id]?.length ?? 0)} of ${slot.count} open: ${optionList(slot, resolved, labels)}`));
+      lines.push('', '## Choices still open afterwards (name them in "choices" or leave them to the player)', ...sheet.open.map((slot) => `- ${slot.id} (${labels.slotTitle(slot)}), ${slot.count - (resolved.picks.get(slot.id)?.length ?? 0)} of ${slot.count} open: ${optionList(slot, resolved, labels)}`));
     }
   }
   const direct: string[] = [];
@@ -323,7 +323,7 @@ export function playAfter(play: CharacterPlayState, plan: Pick<UpdatePlan, 'hp' 
   const limits = playLimits(character.sheet, character.content, character.sheetRevision);
   let next = plan.hp ? setHitPointsByDm(play, limits, { hp: plan.hp.to }) : play;
   for (const step of plan.uses) next = setSpentUses(next, limits, step.key, step.max - step.after);
-  for (const step of plan.rest) next = setRestChoice(next, step.slot.id, step.override);
+  for (const step of plan.rest) next = setRestChoice(next, step.slot.id, step.override, step.base);
   return next;
 }
 

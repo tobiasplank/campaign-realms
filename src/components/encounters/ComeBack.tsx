@@ -20,6 +20,9 @@ import type { Fight } from './fightActions';
 
 /** Why someone is out of the fight */
 export function outLabel({ encounters: { run } }: TranslationDictionary, state: EncounterState, pid: string): string {
+  const item = state.combatants.find((other) => other.pid === pid);
+  if (item && item.arrives !== null) return formatMessage(run.arrivesIn, { round: item.arrives });
+  if (item && !item.there) return run.notComing;
   const fate = chaseEnds(state).get(pid)?.fate;
   return fate ? run.summary.outcome[fate] : run.out;
 }

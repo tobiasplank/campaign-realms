@@ -65,7 +65,7 @@ import '../../styles/fight.css';
 // Loaded when they are shown (fix plan S8)
 const EncounterWizard = later(() => import('./EncounterWizard'), { spinner: true });
 const StartDialog = later(() => import('./StartDialog'));
-const ParticipantPicker = later(() => import('./ParticipantPicker'), { spinner: true });
+const AddToFight = later(() => import('./AddToFight'), { spinner: true });
 // The seams with the maps (plan 20261227_plan_map_figures.md, 4.1); both ask by themselves whether there is something to do
 const PutOnMap = later(() => import('../maps/figures/PutOnMap'), { start: 'idle' });
 const TakeFoesOff = later(() => import('../maps/figures/TakeFoesOff'), { start: 'idle' });
@@ -137,7 +137,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   const { hiddenRolls, reactionSeconds, pursuitRules, changeHiddenRolls } = useFightSettings(props.campaignId, props, t.settings.failed);
   const { countXp, prepareLoot } = useFightLoot(allProps, keys, loot.load);
   const participants = useParticipants(allProps, sources, parties, sheets);
-  const { options, nameOf, partyMembers, faceOf, details, levelsOf, seatsOf } = participants;
+  const { options, nameOf, partyMembers, faceOf, details, speedOf, levelsOf, seatsOf } = participants;
   const { start, addToRunning, adding, imagesFor, creatures } = useEncounterStart(allProps, { keys, prepared, sources, parties, running, graph, sheets, loadSheets, participants, setBusy, onStarted: () => setStarting(null) });
 
   // `?start=<id>` (from the planning module) opens the start dialog of a prepared encounter once
@@ -170,7 +170,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
       showToast(t.fightMissing, 'warning');
       return;
     }
-    if (running.loaded.encounter) void addToRunning(option, fight.label || undefined, true);
+    if (running.loaded.encounter) void addToRunning(option, { label: fight.label || undefined, fromLink: true });
     else {
       setEditing({ quick: true, extra: { key: participantKey(), source: fight.source, ref: fight.ref, count: 1, side: 'enemies', ...(fight.label ? { label: fight.label } : {}) } });
     }
@@ -375,7 +375,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
       const state = stateOf(live);
       // Characters and NPCs are single persons: once in the encounter, they can't be added again
       const taken = new Set(
-        state.combatants.flatMap((item) => (item.characterId ? [sourceKey('pc', item.characterId)] : item.npcId ? [sourceKey('npc', item.npcId)] : [])),
+        [...state.combatants, ...state.reserve.map(({ item }) => item)].flatMap((item) => (item.characterId ? [sourceKey('pc', item.characterId)] : item.npcId ? [sourceKey('npc', item.npcId)] : [])),
       );
       return (
         <>
@@ -410,7 +410,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           onLoot={(state, result) => openLoot(withTitle(state, notes?.get(live.encounter.id)?.note), { id: live.encounter.id, known: null }, result)}
           countXp={countXp}
           mapButton={props.maps && <PutOnMap lang={props.lang} campaignId={props.campaignId} publicId={props.campaignPublicId} userId={props.userId} identity={identity} />}
-          addPanel={<ParticipantPicker dictionary={dictionary} imagesFor={imagesFor} portraits={portraits} faceOf={faceOf} options={options} taken={taken} locked={running.failed || adding} onAdd={(option) => void addToRunning(option)} />}
+          addPanel={<AddToFight lang={props.lang} round={state.track || state.pursuit ? null : state.round} dictionary={dictionary} imagesFor={imagesFor} portraits={portraits} faceOf={faceOf} options={options} taken={taken} locked={running.failed || adding} onAdd={(option, arrival) => void addToRunning(option, { arrival })} />}
         />
         </>
       );
@@ -450,6 +450,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           partyMembers={partyMembers}
           world={{ graph, create: worldCreate }}
           details={details}
+          speedOf={speedOf}
           loot={loot}
           defaultLootMode={props.lootMode}
           xpUsed={props.xpUsed}

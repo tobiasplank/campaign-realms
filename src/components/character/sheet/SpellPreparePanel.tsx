@@ -66,14 +66,15 @@ export default function SpellPreparePanel({ slots, active, onActive, onPrepare, 
   const current = slots.find((entry) => entry.slot.id === active) ?? slots[0];
   const name = (ref: string) => labels.entry('spell', ref);
   const levelOf = (ref: string) => content.get('spell', ref)?.data.level ?? 0;
-  const options = useMemo(() => [...new Set([...(current?.slot.options ?? []), ...(current?.picks ?? [])])].filter((ref) => !always.includes(ref)), [current, always]);
+  const options = useMemo(() => [...new Set([...(current?.slot.options ?? []).filter((ref) => !always.includes(ref)), ...(current?.picks ?? [])])], [current, always]);
   const levels = useMemo(() => [...new Set(options.map((ref) => content.get('spell', ref)?.data.level ?? 0))].sort((a, b) => a - b), [options, content]);
   if (!current) return null;
   const find = (refs: readonly string[]) =>
     refs
       .filter((ref) => matchesSpell({ ref, favorite: favorites.has(ref), always: always.includes(ref) }, filter, content, name(ref)))
       .sort((a, b) => levelOf(a) - levelOf(b) || compareSpells(a, b, filter.sort, content, name, locale));
-  const fixed = find(always.filter((ref) => levelOf(ref) > 0));
+  // One that another class always prepares may still take a place here, and can be put back
+  const fixed = find(always.filter((ref) => levelOf(ref) > 0 && !current.picks.includes(ref)));
   const shown = find(options);
   const count = current.picks.length;
   const full = count >= current.max;

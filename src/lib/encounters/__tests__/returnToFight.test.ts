@@ -4,7 +4,8 @@ import { describeEncounter } from '../describe';
 import { eventProblem, type EncounterEvent, type PublicEvent } from '../events';
 import { DEFAULT_PURSUIT_RULES as rules, roundRules } from '../pursuitRules';
 import { chaseEnds, type EndChoice } from '../pursuitState';
-import { comeBack, fightersAfter, returnToFight, unopposed } from '../returnToFight';
+import { parsePublicEvent } from '../eventParse';
+import { comeBack, fightersAfter, returnToFight, roundsLater, unopposed } from '../returnToFight';
 import { decidedResult, deriveState, nextTurn } from '../state';
 
 const DM = 'dm-user';
@@ -221,5 +222,47 @@ describe('the lines of the chat', () => {
     const mira = state(...events).combatants.find((item) => item.pid === 'mira')!;
     expect(lines(...events, comeBack(mira, roll)).at(-1)).toMatchObject({ symbol: 'initiative', actor: 'mira', badge: { value: '3' } });
     expect(lines(...events, comeBack(mira, null))).toHaveLength(lines(...events).length);
+  });
+});
+
+describe('those who are still behind when the fight goes on', () => {
+  /** The guard is at 0 feet, a dog with Speed 40 at 0 and a scout at 60 */
+  const hunt: PublicEvent[] = [
+    { t: 'join', combatants: [{ pid: 'mira', name: 'Mira', side: 'players', kind: 'npc' }, { pid: 'guard', name: 'Guard', side: 'enemies', kind: 'monster' }, { pid: 'dog', name: 'Dog', side: 'enemies', kind: 'monster' }, { pid: 'scout', name: 'Scout', side: 'enemies', kind: 'monster' }] },
+    { t: 'inits', rolls: ['guard', 'mira', 'dog', 'scout'].map((pid, index) => ({ pid, value: 18 - index, dice: [18 - index], mod: 0 })) },
+    { t: 'pursuit', id: 'h1', quarry: ['mira'], pursuers: ['guard', 'dog', 'scout'], runners: [runner('mira', 90), runner('guard', 0), { ...runner('dog', 0), speed: 45 }, runner('scout', 60)], rules: roundRules(rules) },
+    { t: 'turn', pid: 'guard', round: 1 },
+  ];
+  const open = picks(['mira', 'open']);
+
+  it('get there after the first one, by their distance and Speed', () => {
+    expect(roundsLater(state(...hunt), open)).toEqual(new Map([['guard', 2], ['dog', 1]]));
+    expect(roundsLater(state(...hunt), picks())).toEqual(new Map());
+    // Nobody is nearer: the fight begins when the first one is there
+    expect(roundsLater(state(...chase), picks(['mira', 'open']))).toEqual(new Map());
+  });
+
+  it('come in their round, and the turn passes to someone who is there', () => {
+    const event = returnToFight(state(...hunt), open, null, new Map([['guard', 2], ['dog', 1]]));
+    expect(parsePublicEvent(event)).toEqual(event);
+    const after = state(...hunt, event);
+    expect([after.turn, after.round]).toEqual(['mira', 1]);
+    expect(after.combatants.map((item) => [item.pid, item.arrives])).toEqual([['guard', 3], ['mira', null], ['dog', 2], ['scout', null]]);
+    const second = state(...hunt, event, { t: 'turn', pid: 'mira', round: 2 });
+    expect(away(second)).toEqual(['guard']);
+  });
+
+  it('count from the new round after new initiative', () => {
+    const event = returnToFight(state(...hunt), open, () => ({ value: 10, dice: [10], mod: 0 }), new Map([['guard', 1]]));
+    expect(event.arrives).toEqual([['guard', 3]]);
+    const after = state(...hunt, event);
+    expect([after.round, away(after)]).toEqual([2, ['guard']]);
+  });
+
+  it('never are everyone, and only those who fight on', () => {
+    const all = state(...hunt, returnToFight(state(...hunt), open, null, new Map(['mira', 'guard', 'dog', 'scout'].map((pid) => [pid, 2]))));
+    expect(away(all)).toEqual([]);
+    expect(parsePublicEvent({ t: 'chaseoff', arrives: [['guard', 3]] })).toBeNull();
+    for (const arrives of [[['guard', 0]], [['guard']], [['guard', 2], ['guard', 3]], 'guard']) expect(parsePublicEvent({ t: 'chaseoff', fight: true, arrives })).toBeNull();
   });
 });

@@ -26,6 +26,7 @@ import '../../i18n/parts/encounters';
 import '../../i18n/parts/fightField';
 import '../../i18n/parts/vocabulary';
 import { trayRollEvent } from '../../lib/encounters/actions';
+import { reservedCombatants } from '../../lib/encounters/arrivals';
 import type { EncounterResult } from '../../lib/encounters/events';
 import { factionMarkText, factionNews, revealFaction } from '../../lib/encounters/factionState';
 import { logCount } from '../../lib/encounters/fightLog';
@@ -52,7 +53,6 @@ import FightNews from './FightNews';
 import InitiativeTrack from './InitiativeTrack';
 import OwedSaves from './OwedSaves';
 import OwnFighters, { DyingFighters, hasThrown } from './OwnFighters';
-import ReactionPrompt from './ReactionPrompt';
 import { useUpNext } from './UpNext';
 import { useInitiativeCall } from './useInitiativeCall';
 import { combatantOf, useFightState, type EncounterRunProps } from './useFight';
@@ -73,6 +73,8 @@ const PursuitView = later(() => import('./PursuitView'), { spinner: true });
 // Only before the first turn
 const EncounterLobby = later(() => import('./EncounterLobby'), { spinner: true });
 const PursuitSetup = later(() => import('./PursuitSetup'));
+// A reaction runs against the clock: fetched once the page is quiet, before anyone is asked
+const ReactionPrompt = later(() => import('./ReactionPrompt'), { ahead: true });
 const SlipDialog = later(() => import('./SlipDialog'));
 const GrabSaves = later(() => import('./GrabSaves'));
 const InitiativeDialog = later(() => import('./InitiativeDialog'));
@@ -164,7 +166,7 @@ export default function EncounterRun(props: EncounterRunProps) {
           return text ? [{ mark, text }] : [];
         });
   const row = { fight, correcting: correcting || (isDm && tracking), edit: { editing, setEditing, manual, setManual } };
-  const detailItem = detail ? combatantOf(state, detail) : undefined;
+  const detailItem = detail ? (combatantOf(state, detail) ?? (isDm ? reservedCombatants(full).find((item) => item.pid === detail) : undefined)) : undefined;
 
   /** Windows over the fight, on the track of a pursuit as well */
   const dialogs = (
@@ -394,7 +396,7 @@ export default function EncounterRun(props: EncounterRunProps) {
           idle: now(turnLines),
           foot: wide && fight.mayEnd ? endTurn : undefined,
         })}
-      {out && !state.ended && !partly && <p className="text-sm text-fg-secondary">{dictionary.fightField.own.out}</p>}
+      {out && !state.ended && !partly && <p className="text-sm text-fg-secondary">{ownInFight[0]?.arrives != null ? formatMessage(t.youArrive, { round: ownInFight[0].arrives }) : dictionary.fightField.own.out}</p>}
       {hiddenToggle}
       {wide && !fights && fight.mayEnd && endTurn(true)}
       {!wide && fight.mayEnd && <div className="realm-turn-bar">{endTurn(true)}</div>}

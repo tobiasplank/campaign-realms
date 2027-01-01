@@ -43,6 +43,8 @@ export const ENCOUNTER_TAGS_MAX = 8;
 export const ENCOUNTER_TAG_MAX = 40;
 export const ENCOUNTER_PARTICIPANTS_MAX = 60;
 export const PARTICIPANT_COUNT_MAX = 20;
+/** Rounds a participant may come in later; the first is the start */
+export const ARRIVAL_ROUNDS = { min: 2, max: 99 } as const;
 export const LOOT_LINES_MAX = 40;
 export const SLIDES_MAX = 10;
 export const SLIDE_TEXT_MAX = 400;
@@ -93,6 +95,10 @@ export interface PreparedParticipant {
   xp?: number;
   /** Id of its faction, whose side it has; absent without factions */
   faction?: string;
+  /** The round it comes into the fight (latecomers.ts); absent: there from the start */
+  arrives?: number;
+  /** Players know from the start that it comes; characters and parties are never a secret */
+  announced?: true;
 }
 
 export interface EncounterPayload extends AiMarked {
@@ -156,6 +162,7 @@ export function parseSlides(value: unknown): Slide[] | null {
   return slides;
 }
 
+const isArrivalRound = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= ARRIVAL_ROUNDS.min && Number(value) <= ARRIVAL_ROUNDS.max;
 const isXp = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= XP_MAX;
 
 function parseLootLine(value: unknown): LootLine | null {
@@ -204,7 +211,7 @@ export const defaultSide = (source: ParticipantSource): EncounterSide => (source
 
 export function parseParticipant(value: unknown): PreparedParticipant | null {
   if (!isObject(value)) return null;
-  const { key, source, ref, count, side, label, loot, xp, faction, ...rest } = value;
+  const { key, source, ref, count, side, label, loot, xp, faction, arrives, announced, ...rest } = value;
   if (Object.keys(rest).length > 0) return null;
   if (typeof key !== 'string' || !KEY.test(key)) return null;
   if (!(PARTICIPANT_SOURCES as readonly unknown[]).includes(source)) return null;
@@ -218,6 +225,8 @@ export function parseParticipant(value: unknown): PreparedParticipant | null {
   const fights = typedSource !== 'pc' && typedSource !== 'party';
   const parsedLoot = loot === undefined ? undefined : fights ? parseLootLines(loot) : null;
   if (parsedLoot === null || (xp !== undefined && (!fights || !isXp(xp)))) return null;
+  if (arrives !== undefined && !isArrivalRound(arrives)) return null;
+  if (announced !== undefined && (announced !== true || !fights || arrives === undefined)) return null;
   return {
     key,
     source: typedSource,
@@ -228,6 +237,8 @@ export function parseParticipant(value: unknown): PreparedParticipant | null {
     ...(parsedLoot ? { loot: parsedLoot } : {}),
     ...(xp !== undefined ? { xp: xp as number } : {}),
     ...(faction !== undefined ? { faction } : {}),
+    ...(arrives !== undefined ? { arrives } : {}),
+    ...(announced ? { announced: true as const } : {}),
   };
 }
 
@@ -389,6 +400,8 @@ export function buildEncounterPayload(input: EncounterDraft): EncounterPayload |
       ...(fights && participant.loot ? { loot: cleanLines(participant.loot) } : {}),
       ...(fights && participant.xp !== undefined ? { xp: clampXp(participant.xp) } : {}),
       ...(own && participant.faction ? { faction: participant.faction } : {}),
+      // On the track of a pursuit it is the distance that counts, not the round
+      ...(participant.arrives !== undefined && !input.pursuit ? { arrives: participant.arrives, ...(fights && participant.announced ? { announced: true as const } : {}) } : {}),
     };
   });
   const slides = input.slides.slice(0, SLIDES_MAX).map((slide) => {

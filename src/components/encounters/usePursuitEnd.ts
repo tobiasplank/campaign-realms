@@ -40,7 +40,7 @@ export function usePursuitEnd({ dictionary, campaignId, userId, keys, loaded, fu
     const remember = (seq: number | null) => setSent((earlier) => ({ from: earlier?.from ?? read, ends: [...(earlier?.ends ?? []), { event, after, seq }] }));
     setBusy('chaseoff');
     try {
-      remember(await appendEvents(campaignId, loaded.encounter.id, keys, [{ scope: 'all', event }]));
+      remember(await appendEvents(campaignId, loaded.encounter.id, keys, [{ scope: 'all', event }], full));
       return true;
     } catch (err) {
       console.error('[encounters] Ending the pursuit failed:', err);
