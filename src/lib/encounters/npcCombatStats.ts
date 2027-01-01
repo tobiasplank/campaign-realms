@@ -12,7 +12,8 @@ import { sheetChase } from './pursuit';
 import type { CampaignKeys } from '../campaign/keys';
 import { mayUse } from '../crypto/formerMembers';
 import type { Identity } from '../crypto/identity';
-import { fetchNpcs, openNpcSection, openNpcSectionWith } from '../npcs/client';
+import { openNpcSection, openNpcSectionWith } from '../npcs/client';
+import { fetchCheckedNpcs } from '../npcs/formerValues';
 import { parseNpcStatBlockPlay, parseNpcStatBlockSheet } from '../npcs/statBlock';
 import { activeBlock, blockWeapons, type BlockWeapons } from '../npcs/blockUses';
 import { blockSheet } from '../npcs/blockSheet';
@@ -117,7 +118,7 @@ export interface NpcCombatInput {
 /** Combat values by NPC id */
 export async function loadNpcCombatStats(input: NpcCombatInput): Promise<Map<string, CombatStats>> {
   const { campaignId, keys, identity, locale } = input;
-  const list = await fetchNpcs(campaignId);
+  const list = await fetchCheckedNpcs(campaignId, keys, identity, input.npcIds);
   const unconfirmed = (npcId: string) => {
     if (input.npcIds.includes(npcId)) input.onUnconfirmed?.(npcId);
   };

@@ -15,6 +15,7 @@ import type { Identity } from '../crypto/identity';
 import { npcRulesContent } from '../encounters/npcCombat';
 import { shortRestStatBlock } from '../npcs/blockSheet';
 import { fetchNpcs, openNpcSection, openNpcSectionWith } from '../npcs/client';
+import { fetchCheckedNpcs } from '../npcs/formerValues';
 import { saveNpcSection } from '../npcs/saving';
 import { parseNpcStatBlockPlay, parseNpcStatBlockSheet, restStatBlock, type NpcStatBlockPlay } from '../npcs/statBlock';
 import { creatureMaxHp } from '../play/companions';
@@ -63,7 +64,7 @@ export function restCreature(play: NpcStatBlockPlay, data: MonsterData, minutes:
 /** NPCs a rest was not booked on */
 export interface RestedNpcs {
   failed: string[];
-  /** A former member wrote them, and no DM confirmed it yet */
+  /** A former member wrote them, their values can't be right, and no DM confirmed them yet */
   unconfirmed: string[];
 }
 
@@ -77,7 +78,7 @@ export async function restNpcs(campaignId: string, npcIds: readonly string[], re
 
   /** false: it waits for a DM's confirmation */
   const restOne = async (npcId: string): Promise<boolean> => {
-    const list = await fetchNpcs(campaignId);
+    const list = await fetchCheckedNpcs(campaignId, keys, identity, [npcId]);
     const record = list.records.find(({ id }) => id === npcId);
     if (!record) return true;
     if (record.settings.combat === 'statblock') {

@@ -13,10 +13,20 @@ export function challengeDefaults(cr: number): { xp: number; proficiencyBonus: n
   return { xp: XP_BY_CR[cr] ?? 0, proficiencyBonus: cr < 5 ? 2 : Math.min(9, Math.floor((cr - 1) / 4) + 2) };
 }
 
+/** Count, sides and modifier of hit dice ("18d12+126"); null if not hit dice */
+function hitDiceOf(formula: string): { count: number; sides: number; modifier: number } | null {
+  const match = formula.replace(/\s+/g, '').match(/^([1-9][0-9]?)d(4|6|8|10|12|20)([+-][0-9]{1,3})?$/);
+  return match && { count: Number(match[1]), sides: Number(match[2]), modifier: Number(match[3] ?? 0) };
+}
+
+/** Least and most hit points a roll of these hit dice gives */
+export function rangeOfDice(formula: string): { min: number; max: number } | null {
+  const dice = hitDiceOf(formula);
+  return dice && { min: Math.max(1, dice.count + dice.modifier), max: Math.max(1, dice.count * dice.sides + dice.modifier) };
+}
+
 /** "18d12+126": average of the dice plus the modifier, rounded down; null if not hit dice */
 export function averageOfDice(formula: string): number | null {
-  const match = formula.replace(/\s+/g, '').match(/^([1-9][0-9]?)d(4|6|8|10|12|20)([+-][0-9]{1,3})?$/);
-  if (!match) return null;
-  const [, count, sides, modifier] = match;
-  return Math.max(1, Math.floor((Number(count) * (Number(sides) + 1)) / 2) + Number(modifier ?? 0));
+  const dice = hitDiceOf(formula);
+  return dice && Math.max(1, Math.floor((dice.count * (dice.sides + 1)) / 2) + dice.modifier);
 }

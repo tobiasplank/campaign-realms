@@ -10,7 +10,6 @@ import Icon from '../../base/Icon';
 import { getTranslations } from '../../../i18n';
 import '../../../i18n/parts/closing';
 import { pageLocale } from '../../../i18n/load';
-import { vouchFor } from '../../../lib/closing/confirm';
 import type { FormerMark } from '../../../lib/crypto/formerMembers';
 import { resyncCampaign } from '../../../lib/realtime/client';
 import { formatCount, formatMessage } from '../../../lib/ui/format';
@@ -20,7 +19,7 @@ import type { FormerRowMark } from './FormerNote';
 /** The weakest one speaks for all rows shown together */
 const ORDER: readonly FormerMark['state'][] = ['unconfirmed', 'vouched', 'confirmed'];
 
-export default function FormerNoteText({ rows, withheld, isDm, ledger, className, onVouched }: { rows: readonly (FormerRowMark & { former: FormerMark })[]; withheld: boolean; isDm: boolean; ledger?: ReactNode; className?: string; onVouched?: () => void }) {
+export default function FormerNoteText({ rows, withheld, isDm, ledger, className, onVouched, doubts = [] }: { rows: readonly (FormerRowMark & { former: FormerMark })[]; withheld: boolean; isDm: boolean; ledger?: ReactNode; className?: string; onVouched?: () => void; doubts?: readonly string[] }) {
   const dictionary = getTranslations(pageLocale());
   const t = dictionary.closing.former;
   const [asking, setAsking] = useState(false);
@@ -29,7 +28,9 @@ export default function FormerNoteText({ rows, withheld, isDm, ledger, className
   const { state, by } = weakest.former;
 
   if (state !== 'unconfirmed') {
-    const text = state === 'confirmed' ? (by ? formatMessage(t.confirmedBy, { name: by }) : t.confirmed) : by ? formatMessage(t.vouchedBy, { name: by }) : t.vouched;
+    // Possible values are taken without the DM looking at them (`formerCheck.ts`), so the note doesn't claim it
+    const checked = state === 'vouched' && rows.every((row) => row.former.state !== 'vouched' || row.npcValues);
+    const text = checked ? (by ? formatMessage(t.npcCheckedBy, { name: by }) : t.npcChecked) : state === 'confirmed' ? (by ? formatMessage(t.confirmedBy, { name: by }) : t.confirmed) : by ? formatMessage(t.vouchedBy, { name: by }) : t.vouched;
     return (
       <p className={`flex clear-both items-center gap-1.5 text-2xs text-fg-muted ${className ?? ''}`}>
         <Icon name="history" className="shrink-0" />
@@ -42,6 +43,7 @@ export default function FormerNoteText({ rows, withheld, isDm, ledger, className
     setBusy(true);
     try {
       const { campaignId } = weakest;
+      const { vouchFor } = await import('../../../lib/closing/confirm');
       const left = await vouchFor(campaignId, rows.flatMap(({ id, former }) => (former.state === 'unconfirmed' ? [{ id, seen: former.seen }] : [])));
       // A view that loads anew shows it afterwards
       const say = onVouched ? queueToast : showToast;
@@ -57,14 +59,38 @@ export default function FormerNoteText({ rows, withheld, isDm, ledger, className
     }
   };
 
-  const hint = rows.some(({ npcValues, former }) => npcValues && former.state === 'unconfirmed') ? t.npcHint : t.unconfirmedHint;
+  const wrong = doubts.length > 0;
+  const hint = rows.some(({ npcValues, former }) => npcValues && former.state === 'unconfirmed') ? (wrong ? t.npcValuesHint : t.npcHint) : t.unconfirmedHint;
+
+  // Only texts of an NPC are left: they are there to be read, and nothing waits for a DM
+  const quiet = !asking && rows.every(({ npcText, former }) => npcText || former.state !== 'unconfirmed');
+  if (quiet) {
+    return (
+      <p className={`flex clear-both flex-wrap items-center gap-x-1.5 text-2xs text-fg-muted ${className ?? ''}`}>
+        <Icon name="history" className="shrink-0" />
+        {t.npcText}
+        {isDm && (
+          <Button size="sm" variant="ghost" onClick={() => setAsking(true)}>
+            {t.vouch}
+          </Button>
+        )}
+      </p>
+    );
+  }
 
   return (
     // Below a large initial of a short text, never beside it
     <div className={`clear-both space-y-2 ${className ?? ''}`}>
       <Alert tone="warning">
-        <strong className="block">{ledger ? formatCount(t.ledgerOpen, rows.length, pageLocale()) : t.unconfirmed}</strong>
+        <strong className="block">{ledger ? formatCount(t.ledgerOpen, rows.length, pageLocale()) : wrong ? t.npcValues : t.unconfirmed}</strong>
         {ledger}
+        {wrong && (
+          <ul className="my-1 list-disc space-y-0.5 pl-5">
+            {doubts.map((doubt) => (
+              <li key={doubt}>{doubt}</li>
+            ))}
+          </ul>
+        )}
         {asking ? t.vouchQuestion : !ledger && hint}
         {isDm && withheld && <span className="block">{t.withheld}</span>}
       </Alert>

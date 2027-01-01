@@ -78,6 +78,7 @@ export const texts: typeof english = {
       one: "{name} (NPC)",
       failed: "Die Rast zählt, aber nicht alle NPCs konnten sich erholen. Prüf ihre Bögen und lass sie dort rasten.",
       unconfirmed: "Die Rast zählt, aber nicht für {names}. Die Werte stammen von einem ehemaligen Mitglied und sind noch nicht bestätigt. Öffne den Bogen, bestätige sie und lass den NPC dort rasten.",
+      doubted: "Die Rast zählt, aber nicht für {names}. Diese Werte eines ehemaligen Mitglieds passen nicht zu den Regeln. Öffne den Bogen, bestätige sie und lass den NPC dort rasten.",
     },
     start: "Rast beginnen, {ready} von {count} bereit",
     startNobody: "Rast beginnen",

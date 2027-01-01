@@ -16,7 +16,8 @@ import { loadCharacterBases, type StartingEquipment } from '../campaign/starting
 import { loadCampaignContext } from '../characters/campaignContext';
 import { fetchOwnCharacters } from '../characters/client';
 import type { CampaignCharacterRecord } from '../characters/wire';
-import { fetchNpcs, openNpcSection } from '../npcs/client';
+import { openNpcSection } from '../npcs/client';
+import { fetchCheckedNpcs } from '../npcs/formerValues';
 import { commonerContentSources } from '../campaignContent/characterContent';
 import { npcEquipment } from '../npcs/carry';
 import { createRulesContent } from '../rules/srd521/content';
@@ -90,7 +91,7 @@ const settingsOf = async (campaignId: string, keys: CampaignKeys, identity: Iden
 
 /** Of player characters and NPCs; one whose card stays closed is counted without a name */
 async function openCards(campaignId: string, records: readonly CampaignCharacterRecord[], keys: CampaignKeys, identity: Identity) {
-  const [cards, list] = await Promise.all([openCharacterCards(campaignId, records, identity), fetchNpcs(campaignId)]);
+  const [cards, list] = await Promise.all([openCharacterCards(campaignId, records, identity), fetchCheckedNpcs(campaignId, keys, identity)]);
   const all = new Map<string, HolderCard>(cards);
   await Promise.all(
     list.records.map(async (record) => {

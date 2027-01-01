@@ -1,0 +1,5 @@
+{
+  "parts": { "players": "patch", "encounters": "patch", "quests": "patch", "content": "patch", "rules-engine": "patch" },
+  "summary": "Count the NPC values of a former member without asking a DM as long as they keep to the rules, and name the value where they don't",
+  "reason": "Only the values of NPCs: everything else of a former member still needs a DM's word"
+}

@@ -90,7 +90,12 @@ export default function RestPreparing({ lang, campaignId, keys, identity, isDm, 
     if (at === null) throw new Error('the rest did not begin');
     const { failed, unconfirmed } = await restNpcs(campaignId, along.map(({ id }) => id), { id: rest.id, at, minutes: plan.minutes }, keys, identity);
     // Stays until it is closed: it says what to do
-    if (unconfirmed.length > 0) showToast(formatMessage(t.npcs.unconfirmed, { names: namesOf(along.filter(({ id }) => unconfirmed.includes(id))) }), 'warning', 0);
+    if (unconfirmed.length > 0) {
+      const left = along.filter(({ id }) => unconfirmed.includes(id));
+      const { namedWithDoubts } = await import('../campaign/former/npcDoubts');
+      const doubted = await namedWithDoubts(campaignId, left.map(({ id, name }) => ({ id, name: name ?? t.unnamed })), keys, identity, dictionary, lang);
+      showToast(doubted ? formatMessage(t.npcs.doubted, { names: doubted }) : formatMessage(t.npcs.unconfirmed, { names: namesOf(left) }), 'warning', 0);
+    }
     if (failed.length > 0) throw new Error(`${failed.length} not stored`);
   };
 

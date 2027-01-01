@@ -90,6 +90,7 @@ import { createRulesContent, type ContentSource, type RulesContent } from '../..
 import { xpForLevel } from '../../../lib/rules/srd521/advancement';
 import { npcEquipment } from '../../../lib/npcs/carry';
 import { fetchNpcs, openNpcSection } from '../../../lib/npcs/client';
+import { fetchCheckedNpcs } from '../../../lib/npcs/formerValues';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { codeFile } from '../../../lib/ui/codeFile';
 import { focusTarget } from '../../../lib/ui/focusTarget';
@@ -382,7 +383,7 @@ function Loader(props: Inner) {
         const npcLoot = hasLoot() ? codeFile(() => import('../../../lib/items/npcLoot')) : null;
         npcLoot?.catch(() => undefined);
         const partyIds = roster.settings.map((entry) => entry.partyId);
-        const npcList = await fetchNpcs(campaignId);
+        const npcList = await fetchCheckedNpcs(campaignId, keys, identity);
         const npcs = (
           await Promise.all(
             npcList.records.map(async (record) => {

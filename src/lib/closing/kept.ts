@@ -13,7 +13,6 @@ import { sendSecurityMail } from '../mail/security';
 import { createSupabaseServiceClient } from '../supabase';
 import { KEPT_COOKIE } from './keptNote';
 
-
 const KEPT_COOKIE_SECONDS = 24 * 60 * 60;
 
 export async function keepAccount(context: { cookies: AstroCookies; url: URL }, user: Pick<User, 'id' | 'email' | 'user_metadata'>): Promise<void> {

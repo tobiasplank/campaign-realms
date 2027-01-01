@@ -12,7 +12,8 @@ import { mayUse } from '../crypto/formerMembers';
 import type { Identity } from '../crypto/identity';
 import type { RulesContent } from '../rules/srd521/content';
 import { deriveCharacterSheet } from '../rules/srd521/derive';
-import { fetchNpcs, openNpcSection, openNpcSectionWith } from './client';
+import { openNpcSection, openNpcSectionWith } from './client';
+import { fetchCheckedNpcs } from './formerValues';
 import { blockGear, gearChangeId, gearStep, missingGear } from './gearFill';
 import { parseNpcStatBlockSheet } from './statBlock';
 import type { NpcListResponse } from './wire';
@@ -38,7 +39,7 @@ export async function npcEquipment(list: NpcListResponse, keys: CampaignKeys, id
 
 /** DM roles: gives NPCs the gear of new values that nobody has looked at yet; one that fails leaves the others alone */
 export async function fillGear(campaignId: string, keys: CampaignKeys, identity: Identity, npcIds: readonly string[], loadContent: () => Promise<RulesContent>, reason: string): Promise<void> {
-  const list = await fetchNpcs(campaignId);
+  const list = await fetchCheckedNpcs(campaignId, keys, identity, npcIds);
   const records = list.records.filter((record) => record.settings.combat === 'statblock' && npcIds.includes(record.id));
   const opened = await Promise.all(records.map(async (record) => ({ id: record.id, sheet: await openNpcSectionWith(record, 'sheet', parseNpcStatBlockSheet, list, keys, identity).catch(() => null) })));
   // Values from before `assigned` only get an offer on the NPC's page

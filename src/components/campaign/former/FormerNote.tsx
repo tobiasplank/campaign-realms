@@ -17,6 +17,8 @@ export interface FormerRowMark {
   withheld?: true;
   /** Values of an NPC: its own page goes on, a fight and a shared rest wait */
   npcValues?: boolean;
+  /** Texts of an NPC: nothing waits for them, so nobody is asked to do anything */
+  npcText?: boolean;
 }
 
 const FormerNoteText = later(() => import('./FormerNoteText'));
@@ -30,11 +32,13 @@ interface Props {
   className?: string;
   /** Instead of the live signal, where the view doesn't load its rows again with it */
   onVouched?: () => void;
+  /** The NPC values that can't be right, each with the rule */
+  doubts?: readonly string[];
 }
 
-export default function FormerNote({ rows, isDm, ledger, className, onVouched }: Props) {
+export default function FormerNote({ rows, isDm, ledger, className, onVouched, doubts }: Props) {
   const marked = rows.flatMap((row) => (row?.former ? [{ ...row, former: row.former }] : []));
   // The row players read may be by somebody who is still here, while only its hidden part waits
   const withheld = rows.some((row) => row?.withheld);
-  return marked.length > 0 ? <FormerNoteText rows={marked} withheld={withheld} isDm={isDm} ledger={ledger} className={className} onVouched={onVouched} /> : null;
+  return marked.length > 0 ? <FormerNoteText rows={marked} withheld={withheld} isDm={isDm} ledger={ledger} className={className} onVouched={onVouched} doubts={doubts} /> : null;
 }

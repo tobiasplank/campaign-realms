@@ -19,7 +19,7 @@ import { formatMessage } from '../../lib/ui/format';
 
 export interface NpcFightStats {
   stats: ReadonlyMap<string, CombatStats>;
-  /** What to tell about NPCs that count only once a DM confirmed them */
+  /** What to tell about NPCs whose values can't be right, so they count only once a DM confirmed them */
   unconfirmed?: string;
 }
 
@@ -27,8 +27,12 @@ export async function loadFightStats(dictionary: TranslationDictionary, names: R
   const waiting = new Set<string>();
   const stats = await loadNpcCombatStats({ ...input, onUnconfirmed: (npcId) => waiting.add(npcId) });
   if (waiting.size === 0) return { stats };
-  const shown = [...waiting].map((npcId) => names.get(sourceKey('npc', npcId)) ?? dictionary.encounters.unknownParticipant);
-  return { stats, unconfirmed: formatMessage(dictionary.closing.former.npcFight, { names: new Intl.ListFormat(input.locale, { type: 'conjunction' }).format(shown) }) };
+  const npcs = [...waiting].map((id) => ({ id, name: names.get(sourceKey('npc', id)) ?? dictionary.encounters.unknownParticipant }));
+  const { namedWithDoubts } = await import('../campaign/former/npcDoubts');
+  const doubted = await namedWithDoubts(input.campaignId, npcs, input.keys, input.identity, dictionary, input.locale);
+  const { former } = dictionary.closing;
+  if (doubted) return { stats, unconfirmed: formatMessage(former.npcFightValues, { names: doubted }) };
+  return { stats, unconfirmed: formatMessage(former.npcFight, { names: new Intl.ListFormat(input.locale, { type: 'conjunction' }).format(npcs.map(({ name }) => name)) }) };
 }
 
 export const fillFightGear = (campaignId: string, keys: CampaignKeys, identity: Identity, sources: readonly ContentSource[], dictionary: TranslationDictionary, npcIds: readonly string[]): Promise<void> =>

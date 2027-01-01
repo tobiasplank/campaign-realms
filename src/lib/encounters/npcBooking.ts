@@ -6,8 +6,8 @@
  * revision conflict (someone else saved first) is retried on fresh data.
  * Paused fights are booked first, in the order they were paused. A fight this
  * browser lacks a key of is left to others or to the moment the key arrives.
- * Changes to an NPC nobody confirmed (a former member wrote it) wait until a
- * DM does, as long as the fight runs.
+ * Changes to an NPC of a former member whose values can't be right wait until
+ * a DM confirms it, as long as the fight runs.
  * Loads on its own once a fight has NPCs (`lateBooker`,
  * `src/components/encounters/useNpcBooking.ts`).
  */
@@ -15,7 +15,8 @@ import type { CampaignKeys } from '../campaign/keys';
 import { CharacterApiError } from '../characters/client';
 import { mayUse } from '../crypto/formerMembers';
 import type { Identity } from '../crypto/identity';
-import { fetchNpcs, openNpcSection, openNpcSectionWith } from '../npcs/client';
+import { openNpcSection, openNpcSectionWith } from '../npcs/client';
+import { fetchCheckedNpcs } from '../npcs/formerValues';
 import { saveNpcSection } from '../npcs/saving';
 import { parseNpcStatBlockPlay, parseNpcStatBlockSheet } from '../npcs/statBlock';
 import { creatureMaxHp } from '../play/companions';
@@ -61,7 +62,7 @@ export function npcBooker(): NpcBooker {
 
     /** Books one NPC; 'waits' until a DM confirms it, 'conflict' when someone else saved first */
     const bookOne = async (encounterId: string, npcId: string, state: EncounterState): Promise<'done' | 'waits' | 'conflict'> => {
-      const list = await fetchNpcs(campaignId);
+      const list = await fetchCheckedNpcs(campaignId, keys, identity, [npcId]);
       const record = list.records.find((item) => item.id === npcId);
       if (!record) return 'done';
       try {
