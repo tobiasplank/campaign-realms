@@ -129,6 +129,30 @@ describe('character handover', () => {
     expect(bodies.has(`/api/characters/${CHARACTER}/handover-finish`)).toBe(false);
   });
 
+  it('takes a character over outside of a campaign when it left that meanwhile', async () => {
+    const bodies = stubApi();
+    const keys = await campaignKeys();
+    const record = await dmRecord();
+    await handOverCharacter(record, dm, keys, { userId: player.userId, publicKeys: player.publicKeys });
+    const handover = bodies.get(`/api/characters/${CHARACTER}/handover`) as { grants: { wrappedKey: string }[] };
+    const received: CharacterRecord = {
+      ...record,
+      campaignId: null,
+      rekeyRequired: true,
+      shares: [],
+      sections: { sheet: { envelope: record.sections.sheet!.envelope, wrappedKey: handover.grants[0].wrappedKey } },
+      handoverFrom: { id: dm.userId, name: 'DM', signingKeys: dm.publicKeys },
+    };
+    await expect(finishHandover(received, player, keys)).rejects.toThrow('no handover');
+    await expect(finishHandover({ ...received, handoverFrom: { id: player.userId, name: 'X', signingKeys: player.publicKeys } }, player, null)).rejects.toThrow('damaged');
+    expect(await finishHandover(received, player, null)).toBe(true);
+    expect(bodies.has(`/api/characters/${CHARACTER}/handover-finish`)).toBe(false);
+    const sent = bodies.get(`/api/characters/${CHARACTER}/rekey`) as { sections: { envelope: SectionEnvelope }[]; ownerGrants: { section: string; wrappedKey: string }[] };
+    expect(Object.keys(sent.ownerGrants[0]).sort()).toEqual(['section', 'wrappedKey']);
+    const opened = await openOwnSection(CHARACTER, 'sheet', { envelope: sent.sections[0].envelope, wrappedKey: sent.ownerGrants[0].wrappedKey }, player, false);
+    expect(opened.ok && opened.value.build.level).toBe(3);
+  });
+
   describe('with a portrait of the former owner', () => {
     const fileKey = generateRawAesKey();
     const card = { version: 1, name: 'Ash', portrait: { path: '0193a1b2-0000-7000-8000-0000000000aa/old.bin', key: bytesToBase64(fileKey), crop: { x: 0, y: 0, width: 0.5, height: 0.5 } }, art: 'species-human', classLabel: 'Fighter', speciesLabel: 'Human', level: 3 };

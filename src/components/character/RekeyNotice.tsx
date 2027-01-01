@@ -2,7 +2,7 @@
  * Re-encrypts a character that left its campaign without a new key version
  * (released by a DM, owner left the campaign, campaign deleted), or that a
  * DM role just handed to this user (`finishHandover`, the character stays in
- * its campaign). The owner's client does it as soon as it opens the
+ * its campaign unless it left that meanwhile). The owner's client does it as soon as it opens the
  * character; the page reloads afterwards so every view works with the new
  * keys.
  */
@@ -38,9 +38,11 @@ export default function RekeyNotice({
     if (!record.rekeyRequired || running.has(record.id)) return;
     running.add(record.id);
     const campaignId = record.campaignId;
-    const run = record.handoverFrom && campaignId ? ensureCampaignKeys(campaignId, identity).then(async (keys) => {
+    const takeOver = async () => {
+      const keys = campaignId ? await ensureCampaignKeys(campaignId, identity) : null;
       if (!(await finishHandover(record, identity, keys))) queueToast(handoverLabels.notKept, 'warning', 15_000);
-    }) : rekeyCharacter(record, identity);
+    };
+    const run = record.handoverFrom ? takeOver() : rekeyCharacter(record, identity);
     run
       .then(() => window.location.reload())
       .catch((err) => {
