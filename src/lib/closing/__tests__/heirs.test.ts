@@ -1,7 +1,7 @@
 /** Who carries on the campaigns of a deleted account (plan 20261225_plan_account_deletion.md). */
 import { describe, expect, it } from 'vitest';
 import type { OwnCampaign } from '../client';
-import { candidatesOf, heirChanges, missingKeys, outcomeOf, settleHeirs, type HeirUndo } from '../heirs';
+import { candidatesOf, heirChanges, missingKeys, outcomeOf, settleHeirs, takeBack, type HeirUndo } from '../heirs';
 
 const DM = { id: 'dm', name: 'Dana', role: 'dm', readsSecrets: true } as const;
 const NEW_DM = { id: 'new', name: 'Nele', role: 'dm', readsSecrets: false } as const;
@@ -51,7 +51,7 @@ describe('the heirs of a campaign', () => {
         setDeputy: (_id: string, userId: string | null) => act(`deputy ${userId}`, () => void (now = { ...now, deputyId: userId })),
       };
       const roles = () => Object.fromEntries(now.others.map((member) => [member.id, member.role]));
-      return { list: () => [now], roles, undos, settle: (heirs: Record<string, string | null>, list = [now]) => settleHeirs(list, heirs, undos, actions) };
+      return { list: () => [now], roles, undos, actions, settle: (heirs: Record<string, string | null>, list = [now]) => settleHeirs(list, heirs, undos, actions) };
     }
     const SECOND = { ...PLAYER, id: 'second' };
 
@@ -71,6 +71,20 @@ describe('the heirs of a campaign', () => {
       expect(at.roles()).toEqual({ player: 'dm' });
       expect(at.list()[0].deputyId).toBe('player');
       expect(at.undos).toEqual([{ campaignId: 'c', deputyId: null, playerIds: ['player'] }]);
+    });
+
+    it.each([false, true])('is taken back (while the page unloads: %s)', async (unloading) => {
+      const at = server([DM, PLAYER], 'dm');
+      await at.settle({ c: 'player' });
+      const sent: unknown[] = [];
+      const note = (action: (...args: never[]) => Promise<unknown>) => async (...args: unknown[]) => {
+        sent.push(args.at(-1));
+        return action(...(args as never[]));
+      };
+      await takeBack(at.undos, { changeRole: note(at.actions.changeRole), setDeputy: note(at.actions.setDeputy) }, unloading);
+      expect(at.roles()).toEqual({ dm: 'dm', player: 'player' });
+      expect(at.list()[0].deputyId).toBe('dm');
+      expect(sent).toEqual([unloading, unloading]);
     });
 
     it('lets an earlier choice play again', async () => {

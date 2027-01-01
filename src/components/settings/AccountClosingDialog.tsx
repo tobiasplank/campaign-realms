@@ -27,7 +27,7 @@ import { changeMemberRole, setDeputy } from '../../lib/campaign/crowns';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { endMenuUse } from '../../lib/campaign/menuUseStore';
 import { CodeAskedError, deleteAccount, fetchOwnCampaigns, type OwnCampaign } from '../../lib/closing/client';
-import { candidatesOf, missingKeys, outcomeOf, settleHeirs, type HeirUndo, type Heirs } from '../../lib/closing/heirs';
+import { candidatesOf, missingKeys, outcomeOf, settleHeirs, takeBack, type HeirActions, type HeirUndo, type Heirs } from '../../lib/closing/heirs';
 import { loadIdentityState } from '../../lib/crypto/identity';
 import { clearIdentitySession } from '../../lib/crypto/identitySession';
 import { refuseCode } from '../../lib/ui/codeField';
@@ -68,13 +68,7 @@ async function leave(message: string): Promise<void> {
   form.submit();
 }
 
-/** Nobody deletes anything now: whoever was chosen in the dialog gives back what they got for it */
-async function takeBack(undos: readonly HeirUndo[]): Promise<void> {
-  for (const { campaignId, deputyId, playerIds } of undos) {
-    await setDeputy(campaignId, deputyId);
-    for (const playerId of playerIds) await changeMemberRole(campaignId, playerId, 'player');
-  }
-}
+const ACTIONS: HeirActions = { changeRole: changeMemberRole, setDeputy };
 
 interface AccountClosingDialogProps {
   lang: Locale;
@@ -165,7 +159,7 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
   const settle = async (campaigns: OwnCampaign[]): Promise<OwnCampaign[] | null> => {
     let changed: boolean;
     try {
-      changed = await settleHeirs(campaigns, heirs, undos.current, { changeRole: changeMemberRole, setDeputy });
+      changed = await settleHeirs(campaigns, heirs, undos.current, ACTIONS);
     } catch (err) {
       console.error('[closing] Changing a Co-Owner failed:', err);
       // Some may be changed already, so the list shows how things stand now
@@ -230,21 +224,31 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
     }
   };
 
-  const close = () => {
+  const close = (unloading = false) => {
     if (busy) return;
     const open = undos.current;
     undos.current = [];
     if (open.length > 0) {
-      takeBack(open).then(
-        () => showToast(t.takenBack),
+      takeBack(open, ACTIONS, unloading).then(
+        () => unloading || showToast(t.takenBack),
         (err: unknown) => {
           console.error('[closing] Taking a Co-Owner back failed:', err);
-          showToast(t.notTakenBack, 'danger');
+          if (!unloading) showToast(t.notTakenBack, 'danger');
         },
       );
     }
     onClose();
   };
+  // Closing the page is a no as well. A page that comes back from the browser's memory starts again without the dialog.
+  const closeNow = useRef(close);
+  useEffect(() => {
+    closeNow.current = close;
+  });
+  useEffect(() => {
+    const unload = () => closeNow.current(true);
+    window.addEventListener('pagehide', unload);
+    return () => window.removeEventListener('pagehide', unload);
+  }, []);
 
   const campaignCard = (campaign: OwnCampaign) => {
     const outcome = outcomeOf(campaign, heirs);
@@ -294,11 +298,11 @@ export default function AccountClosingDialog({ lang, userId, hasApp, codeLabels,
       open
       size="lg"
       title={t.title}
-      onClose={close}
+      onClose={() => close()}
       closeLabel={t.cancel}
       footer={
         <>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={close}>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => close()}>
             {t.cancel}
           </Button>
           <Button size="sm" variant="danger" icon="trash" busy={busy} disabled={!ready} onClick={() => void confirm()}>

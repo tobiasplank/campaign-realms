@@ -49,8 +49,8 @@ export interface HeirUndo {
 }
 
 export interface HeirActions {
-  changeRole: (campaignId: string, userId: string, role: 'dm' | 'player') => Promise<unknown>;
-  setDeputy: (campaignId: string, userId: string | null) => Promise<unknown>;
+  changeRole: (campaignId: string, userId: string, role: 'dm' | 'player', keepalive?: boolean) => Promise<unknown>;
+  setDeputy: (campaignId: string, userId: string | null, keepalive?: boolean) => Promise<unknown>;
 }
 
 /**
@@ -84,6 +84,20 @@ export async function settleHeirs(campaigns: readonly OwnCampaign[], heirs: Heir
     }
   }
   return changed;
+}
+
+/**
+ * Nobody deletes anything now: whoever was chosen gives back what they got
+ * for it. While the page unloads nothing comes after an answer, so all is
+ * sent at once; the server comes to the same end in either order.
+ */
+export async function takeBack(undos: readonly HeirUndo[], { changeRole, setDeputy }: HeirActions, unloading = false): Promise<void> {
+  const steps = undos.flatMap(({ campaignId, deputyId, playerIds }) => [
+    () => setDeputy(campaignId, deputyId, unloading),
+    ...playerIds.map((playerId) => () => changeRole(campaignId, playerId, 'player', unloading)),
+  ]);
+  if (unloading) await Promise.all(steps.map((step) => step()));
+  else for (const step of steps) await step();
 }
 
 /** Campaigns whose Co-Owner can't open the secret notes yet */

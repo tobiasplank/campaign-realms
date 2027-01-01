@@ -76,8 +76,8 @@ export interface OwnerCrownRequest {
 }
 
 const done = looseObject({});
-const send = <T>(url: string, method: string, body: unknown, parser: Parser<T>): Promise<T> =>
-  fetchWire(url, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }, parser, (status, message) => new ServerMessageError(message ?? '', status), { requireSuccess: true });
+const send = <T>(url: string, method: string, body: unknown, parser: Parser<T>, keepalive = false): Promise<T> =>
+  fetchWire(url, { method, keepalive, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }, parser, (status, message) => new ServerMessageError(message ?? '', status), { requireSuccess: true });
 
 export const fetchCrowns = async (campaignId: string): Promise<Crowns> => (await send(`/api/campaigns/${campaignId}/crowns`, 'GET', undefined, looseObject({ crowns: crownsWire }))).crowns;
 
@@ -87,14 +87,14 @@ export const requestCrown = (campaignId: string) => send(`/api/campaigns/${campa
 /** Withdraws the own request, or refuses it as the owner */
 export const endCrownRequest = (campaignId: string) => send(`/api/campaigns/${campaignId}/crowns`, 'POST', { action: 'end' }, done);
 
-/** Gives the silver crown to a DM, or takes it back with null */
-export const setDeputy = (campaignId: string, userId: string | null) => send(`/api/campaigns/${campaignId}/crowns`, 'POST', { action: 'deputy', userId }, done);
+/** Gives the silver crown to a DM, or takes it back with null; `keepalive` lets it finish while the page unloads */
+export const setDeputy = (campaignId: string, userId: string | null, keepalive = false) => send(`/api/campaigns/${campaignId}/crowns`, 'POST', { action: 'deputy', userId }, done, keepalive);
 
 /** Passes the gold crown on */
 export const passCrown = (campaignId: string, newOwnerId: string, previousRole: TransferPreviousRole, becomeDeputy: boolean) =>
   givingUpAccess(() => send(`/api/campaigns/${campaignId}/owner`, 'POST', { newOwnerId, previousRole, becomeDeputy }, done));
 
-export const changeMemberRole = (campaignId: string, userId: string, role: AssignableRole) => send(`/api/campaigns/${campaignId}/members`, 'PATCH', { userId, role }, done);
+export const changeMemberRole = (campaignId: string, userId: string, role: AssignableRole, keepalive = false) => send(`/api/campaigns/${campaignId}/members`, 'PATCH', { userId, role }, done, keepalive);
 
 export const removeMember = (campaignId: string, userId: string) => send(`/api/campaigns/${campaignId}/members`, 'DELETE', { userId }, done);
 
