@@ -478,6 +478,7 @@ begin
     raise exception 'At most 500 rows' using errcode = '22023', detail = 'rows';
   end if;
   for v_row in select r from jsonb_array_elements(p_rows) r loop
+    continue when v_row ->> 'userId' is not null and (v_row ->> 'userId')::uuid is distinct from v_reader;
     update public.campaign_inventory_parties p
        set recipient_id = v_reader, wrap_anew = false, wrapped_key = decode(v_row ->> 'wrappedKey', 'base64')
      where p.entry_id = (v_row ->> 'entryId')::uuid and p.character_id = p_character_id;
@@ -488,22 +489,23 @@ end;
 $$;
 
 -- The same for every NPC whose goods the caller reads now, because its DM is gone
-create function public.npc_inventory_to_take(p_campaign_id uuid)
-returns table(entry_id uuid, character_id uuid)
+create or replace function public.npc_inventory_to_take(p_campaign_id uuid)
+returns table(entry_id uuid, character_id uuid, dm_key_version integer)
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select p.entry_id, p.character_id
+  select p.entry_id, p.character_id, e.dm_key_version
     from public.campaign_npcs n
     join public.campaign_inventory_parties p on p.character_id = n.character_id
+    join public.campaign_inventory_entries e on e.id = p.entry_id
    where n.campaign_id = p_campaign_id
      and p.campaign_id = p_campaign_id
      and private.has_campaign_role(p_campaign_id, array['owner', 'co_owner', 'dm'])
      and (p.wrap_anew or p.recipient_id <> (select auth.uid()))
      and private.character_reader(n.character_id) = (select auth.uid())
-   order by p.entry_id
+   order by e.dm_key_version desc, p.entry_id
    limit 500;
 $$;
 revoke all on function public.npc_inventory_to_take(uuid) from public, anon;

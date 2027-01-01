@@ -4859,6 +4859,7 @@ export type Database = {
         Args: { p_campaign_id: string }
         Returns: {
           character_id: string
+          dm_key_version: number
           entry_id: string
         }[]
       }
