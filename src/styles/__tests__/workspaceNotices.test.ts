@@ -35,4 +35,9 @@ describe('notices above a campaign page', () => {
     expect(css).toContain('.realm-workspace:has([data-head-picture]):not(:has([data-workspace-notice]:not([hidden]))) {\n  --realm-head-over: var(--realm-head-height);');
     expect(css).toMatch(/\[data-workspace-stage\] \{\s*margin-top: calc\(-1 \* var\(--realm-head-over\)\);/);
   });
+
+  it('gives the header full ground while a bar stands right below it, so nothing shows between the two', () => {
+    const css = read('styles/campaign-head.css');
+    expect(css).toMatch(/:has\(:is\(\.realm-form-top, \.realm-sheet-bar\)\[data-stuck\]\)[^{]*\.realm-head::before \{\s*bottom: 0;\s*background: var\(--realm-ground\);/);
+  });
 });
