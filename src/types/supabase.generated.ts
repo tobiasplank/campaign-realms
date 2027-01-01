@@ -2288,6 +2288,7 @@ export type Database = {
           dm_key_version: number
           dm_public_key_mlkem: string | null
           dm_public_key_x25519: string | null
+          ending_tried_at: string | null
           fallback_banner: string
           id: string
           is_archived: boolean
@@ -2325,6 +2326,7 @@ export type Database = {
           dm_key_version?: number
           dm_public_key_mlkem?: string | null
           dm_public_key_x25519?: string | null
+          ending_tried_at?: string | null
           fallback_banner?: string
           id?: string
           is_archived?: boolean
@@ -2361,6 +2363,7 @@ export type Database = {
           dm_key_version?: number
           dm_public_key_mlkem?: string | null
           dm_public_key_x25519?: string | null
+          ending_tried_at?: string | null
           fallback_banner?: string
           id?: string
           is_archived?: boolean
@@ -3610,6 +3613,7 @@ export type Database = {
           avatar_url: string | null
           banned_before_closing: boolean
           closing_since: string | null
+          closing_tried_at: string | null
           created_at: string
           deleted_at: string | null
           display_name: string | null
@@ -3631,6 +3635,7 @@ export type Database = {
           avatar_url?: string | null
           banned_before_closing?: boolean
           closing_since?: string | null
+          closing_tried_at?: string | null
           created_at?: string
           deleted_at?: string | null
           display_name?: string | null
@@ -3651,6 +3656,7 @@ export type Database = {
           avatar_url?: string | null
           banned_before_closing?: boolean
           closing_since?: string | null
+          closing_tried_at?: string | null
           created_at?: string
           deleted_at?: string | null
           display_name?: string | null

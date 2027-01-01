@@ -23,9 +23,11 @@ begin;
 -- ------------------------------------------------------------------------------
 alter table public.profiles
   add column closing_since timestamptz null,
+  add column closing_tried_at timestamptz null,
   add column banned_before_closing boolean not null default false,
   add column deleted_at timestamptz null;
-comment on column public.profiles.closing_since is 'The deletion of the account was asked for; every deadline counts from here';
+comment on column public.profiles.closing_since is 'The deletion of the account was asked for; the hour to take it back and day 30 count from here';
+comment on column public.profiles.closing_tried_at is 'When a deadline last tried this account: one that fails goes to the end of the line';
 comment on column public.profiles.banned_before_closing is 'The platform had suspended the account, or does while it is closing: taking the deletion back keeps the suspension';
 comment on column public.profiles.deleted_at is 'The account is deleted; until day 30 the row keeps the signing keys of what stays in campaigns';
 grant select (deleted_at) on public.profiles to authenticated;
@@ -33,8 +35,10 @@ create index idx_profiles_closing on public.profiles (closing_since) where closi
 
 alter table public.campaigns
   add column ownerless_since timestamptz null,
+  add column ending_tried_at timestamptz null,
   add column protected_until timestamptz null;
-comment on column public.campaigns.ownerless_since is 'The owner deletes their account; 14 days later the campaign goes unless somebody takes it over';
+comment on column public.campaigns.ownerless_since is 'The owner is deleting their account: first when that was asked for, then when it was done; 14 days after that the campaign goes unless somebody takes it over';
+comment on column public.campaigns.ending_tried_at is 'When the deadline last tried to end this campaign, as closing_tried_at';
 comment on column public.campaigns.protected_until is 'After a take-over: until then nobody is removed and nothing of others deleted';
 create index idx_campaigns_ownerless on public.campaigns (ownerless_since) where ownerless_since is not null;
 
@@ -676,6 +680,102 @@ as $$
 $$;
 revoke all on function private.may_own(uuid) from public, anon, authenticated;
 
+-- Neither crown goes to somebody who couldn't carry it, on whatever way it moves.
+-- The functions that move one hold the campaign's row, as close_account does:
+-- whoever comes second sees what the first one did.
+create function private.refuse_closing_crowns()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if (new.owner_id is distinct from old.owner_id and not private.may_own(new.owner_id))
+     or (new.deputy_owner_id is distinct from old.deputy_owner_id and new.deputy_owner_id is not null and not private.may_own(new.deputy_owner_id)) then
+    raise exception 'This account can''t carry a campaign' using errcode = '23514', detail = 'invalid_target';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.refuse_closing_crowns() from public, anon, authenticated;
+create trigger a_refuse_closing_crowns
+  before update of owner_id, deputy_owner_id on public.campaigns
+  for each row execute function private.refuse_closing_crowns();
+
+-- As in 20261223090000_roles_and_crowns.sql; a silver crown on such an account doesn't turn gold
+create or replace function public.leave_campaign(p_campaign_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_caller uuid := (select auth.uid());
+  v_owner uuid;
+  v_deputy uuid;
+begin
+  if v_caller is null or not private.is_campaign_member(p_campaign_id) then
+    raise exception 'Not a member of this campaign' using errcode = '42501', detail = 'forbidden';
+  end if;
+  select c.owner_id, c.deputy_owner_id into v_owner, v_deputy from public.campaigns c where c.id = p_campaign_id for update;
+  if v_owner = v_caller then
+    if v_deputy is null or not private.may_own(v_deputy) then
+      raise exception 'Pass the crown on first' using errcode = '23514', detail = 'owner_must_pass';
+    end if;
+    perform private.move_crown(p_campaign_id, v_deputy, null, 'dropped');
+    perform private.write_crown_log(p_campaign_id, 'crown.inherited', null, v_deputy);
+  end if;
+  delete from public.campaign_members m where m.campaign_id = p_campaign_id and m.user_id = v_caller;
+end;
+$$;
+
+-- As there; a request of such an account ends, and holds up no other one
+create or replace function private.settle_crown_requests(p_campaign_id uuid default null)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_due record;
+  v_owner uuid;
+  v_request public.campaign_crown_requests;
+  v_moved integer := 0;
+begin
+  for v_due in
+    select r.id, r.campaign_id
+      from public.campaign_crown_requests r
+      join public.campaigns c on c.id = r.campaign_id and not c.is_suspended
+     where r.ended_at is null and r.mailed_at is not null and r.due_at <= now()
+       and (p_campaign_id is null or r.campaign_id = p_campaign_id)
+     order by r.due_at
+  loop
+    select c.owner_id into v_owner from public.campaigns c where c.id = v_due.campaign_id for update;
+    -- Refused or withdrawn while this waited for the lock
+    select r.* into v_request from public.campaign_crown_requests r where r.id = v_due.id and r.ended_at is null for update;
+    continue when v_owner is null or v_request.id is null;
+    if not private.may_own(v_request.requester_id) then
+      update public.campaign_crown_requests r set ended_at = now(), outcome = 'dropped' where r.id = v_request.id;
+      perform private.write_crown_log(v_due.campaign_id, 'crown.request_ended', null, v_request.requester_id);
+      continue;
+    end if;
+    begin
+      perform private.move_crown(v_due.campaign_id, v_request.requester_id, null, 'taken_over');
+      perform private.write_crown_log(v_due.campaign_id, 'crown.taken_over', v_request.requester_id, v_owner);
+      v_moved := v_moved + 1;
+    exception when sqlstate 'PT413' then
+      -- Owns too many campaigns by now
+      update public.campaign_crown_requests r set ended_at = now(), outcome = 'dropped' where r.id = v_request.id;
+      perform private.write_crown_log(v_due.campaign_id, 'crown.request_ended', null, v_request.requester_id);
+    end;
+  end loop;
+  if p_campaign_id is null then
+    delete from public.campaign_crown_requests r where r.ended_at < now() - interval '90 days';
+  end if;
+  return v_moved;
+end;
+$$;
+
 -- Rows about the person and nothing else. Some are still written afterwards, when
 -- somebody finishes what the account had sent, so the last step asks again.
 create function private.drop_rows_of_account(p_user_id uuid)
@@ -777,7 +877,9 @@ begin
               where k.campaign_id = v_campaign.id and k.key_kind = 'campaign' and k.user_id <> p_user_id)) then
       delete from public.campaigns c where c.id = v_campaign.id;
     else
-      update public.campaigns c set deputy_owner_id = null where c.id = v_campaign.id;
+      -- The 14 days to take it over count from now, however long the closing was held up. After a backup
+      -- was put back as well: somebody may have taken it over since then, and only this brings it back to them.
+      update public.campaigns c set deputy_owner_id = null, ownerless_since = now() where c.id = v_campaign.id;
     end if;
   end loop;
   perform set_config('realm.campaign_ends', '', true);
@@ -1090,7 +1192,7 @@ declare
 begin
   select c.owner_id, c.deputy_owner_id into v_owner, v_deputy
     from public.campaigns c where c.id = p_campaign_id and not c.is_suspended and c.ownerless_since is null;
-  if v_owner is null or v_owner = p_user_id or not private.user_has_campaign_role(p_campaign_id, p_user_id, array['dm']) then
+  if v_owner is null or v_owner = p_user_id or not private.may_own(p_user_id) or not private.user_has_campaign_role(p_campaign_id, p_user_id, array['dm']) then
     return null;
   end if;
   v_absent := private.absent_days(v_owner);
@@ -1174,6 +1276,66 @@ grant execute on function private.keep_protected_revisions() to authenticated;
 create trigger a_keep_protected_revisions
   before delete on public.campaign_content_revisions
   for each row execute function private.keep_protected_revisions();
+
+-- A text without its key is as good as deleted. Keys go with a new one, which a
+-- save makes: directly only those of other versions than the one in force.
+-- Taking a text from somebody (withhold_content, leaving) leaves the DM roles' key.
+create function private.keep_protected_grants()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if current_user in ('authenticated', 'anon') and private.campaign_protected(old.campaign_id)
+     and private.key_in_force(old.content_id, old.key_version) then
+    raise exception 'Keys of texts stay for now' using errcode = '42501', detail = 'campaign_protected';
+  end if;
+  return old;
+end;
+$$;
+create function private.key_in_force(p_content_id uuid, p_key_version integer)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from public.campaign_content c where c.id = p_content_id and c.key_version = p_key_version)
+$$;
+revoke all on function private.key_in_force(uuid, integer) from public, anon;
+grant execute on function private.key_in_force(uuid, integer) to authenticated;
+revoke all on function private.keep_protected_grants() from public, anon;
+grant execute on function private.keep_protected_grants() to authenticated;
+create trigger a_keep_protected_grants
+  before delete on public.campaign_content_key_grants
+  for each row execute function private.keep_protected_grants();
+
+-- An NPC's sheet likewise. Saving one replaces its keys one after the other, so
+-- this looks at the end of the transaction: the DM roles still have a key of every section
+create function private.keep_protected_npc_grants()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if exists (
+    select 1 from public.characters c join public.character_sections s on s.character_id = c.id and s.section = old.section
+     where c.id = old.character_id and c.kind = 'npc' and private.campaign_protected(c.campaign_id)
+       and not exists (
+         select 1 from public.character_key_grants g
+          where g.character_id = s.character_id and g.section = s.section and g.key_version = s.key_version and g.recipient_kind = 'campaign_gm')
+  ) then
+    raise exception 'Keys of NPCs stay for now' using errcode = '42501', detail = 'campaign_protected';
+  end if;
+  return null;
+end;
+$$;
+revoke all on function private.keep_protected_npc_grants() from public, anon, authenticated;
+create constraint trigger z_keep_protected_npc_grants
+  after delete on public.character_key_grants
+  deferrable initially deferred
+  for each row when (old.recipient_kind = 'campaign_gm') execute function private.keep_protected_npc_grants();
 
 -- Files of others stay as well. As in 20261224230000_maps.sql, with the protection
 create or replace function public.can_delete_media(p_user_id uuid, p_bucket_id text, p_object_path text)
@@ -1797,7 +1959,7 @@ revoke all on function private.forget_account(uuid) from public, anon, authentic
 
 -- ------------------------------------------------------------------------------
 -- 8. The deadlines. One that fails holds up none of the others, is tried again
---    and shows in closing_overview.
+--    after all that wait and shows in closing_overview.
 -- ------------------------------------------------------------------------------
 create function private.close_due_accounts()
 returns integer
@@ -1809,7 +1971,8 @@ declare
   v_id uuid;
   v_done integer := 0;
 begin
-  for v_id in select p.id from public.profiles p where p.closing_since < now() - interval '70 minutes' and p.deleted_at is null order by p.closing_since limit 20 loop
+  for v_id in select p.id from public.profiles p where p.closing_since < now() - interval '70 minutes' and p.deleted_at is null order by p.closing_tried_at nulls first, p.closing_since limit 20 loop
+    update public.profiles p set closing_tried_at = clock_timestamp() where p.id = v_id;
     begin
       perform private.close_account(v_id);
       v_done := v_done + 1;
@@ -1835,8 +1998,9 @@ begin
   perform set_config('realm.campaign_ends', 'on', true);
   for v_id in
     select c.id from public.campaigns c join public.profiles o on o.id = c.owner_id and o.deleted_at is not null
-     where c.ownerless_since < now() - interval '14 days' order by c.ownerless_since limit 20
+     where c.ownerless_since < now() - interval '14 days' order by c.ending_tried_at nulls first, c.ownerless_since limit 20
   loop
+    update public.campaigns c set ending_tried_at = clock_timestamp() where c.id = v_id;
     begin
       -- Somebody may have taken it over a moment ago
       delete from public.campaigns c where c.id = v_id and c.ownerless_since < now() - interval '14 days';
@@ -1861,7 +2025,16 @@ declare
   v_id uuid;
   v_done integer := 0;
 begin
-  for v_id in select p.id from public.profiles p where p.deleted_at is not null and p.closing_since < now() - interval '30 days' order by p.closing_since limit 20 loop
+  for v_id in
+    select p.id from public.profiles p
+     where p.closing_since < now() - interval '30 days'
+       -- Closed late, or again after a backup was put back: the hourly check of the signatures comes first,
+       -- or everything they wrote would count as damaged; and a campaign of theirs has its 14 days
+       and p.deleted_at < now() - interval '2 days'
+       and not exists (select 1 from public.campaigns c where c.owner_id = p.id)
+     order by p.closing_tried_at nulls first, p.closing_since limit 20
+  loop
+    update public.profiles p set closing_tried_at = clock_timestamp() where p.id = v_id;
     begin
       perform private.forget_account(v_id);
       v_done := v_done + 1;

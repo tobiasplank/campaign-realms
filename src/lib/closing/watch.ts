@@ -67,8 +67,9 @@ export function closingAlarms(accounts: readonly ClosingAccount[], checkedAt: st
     const age = now - Date.parse(since);
     if (!deletedAt && age > 6 * HOUR_MS) found.add('notClosed');
     if (unchecked > 0 && age > 7 * DAY_MS) found.add('unchecked');
-    if (age > 31 * DAY_MS) found.add('notForgotten');
     const waiting = deletedAt ? now - Date.parse(deletedAt) : 0;
+    // Closed late, or again after a backup: a campaign of theirs still has its 14 days from then
+    if (age > 31 * DAY_MS && (!deletedAt || waiting > 15 * DAY_MS)) found.add('notForgotten');
     if (unchecked > 0 && waiting > 2 * DAY_MS && (!checkedAt || now - Date.parse(checkedAt) > 2 * DAY_MS)) found.add('checkStopped');
   }
   return [...found].sort();

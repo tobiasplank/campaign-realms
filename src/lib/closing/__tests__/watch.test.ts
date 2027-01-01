@@ -24,6 +24,9 @@ describe('the alarm', () => {
     expect(closingAlarms([account(4, { unchecked: 1 })], ago(3), NOW)).toEqual(['checkStopped']);
     expect(closingAlarms([account(4, { unchecked: 1 })], null, NOW)).toEqual(['checkStopped']);
     expect(closingAlarms([account(32)], ago(0), NOW)).toEqual(['notForgotten']);
+    // Closed again after a backup was put back: its campaign has 14 days from then
+    expect(closingAlarms([account(40, { deletedAt: ago(14) })], ago(0), NOW)).toEqual([]);
+    expect(closingAlarms([account(40, { deletedAt: ago(16) })], ago(0), NOW)).toEqual(['notForgotten']);
     expect(closingAlarms([account(2)], ago(0), NOW, false)).toEqual(['notListed']);
   });
 

@@ -4522,6 +4522,23 @@ begin
   perform pg_temp.expect('what nobody can open goes', (select count(*)::text from public.campaign_content where id = v_secret), '0');
 
   -- Protection for 14 days
+  perform pg_temp.expect('the key of a text', pg_temp.try_as('pia', format('delete from public.campaign_content_key_grants where content_id = %L', v_wiki)), '42501 campaign_protected');
+  perform pg_temp.expect('also of an own one', pg_temp.try_as('max', format('delete from public.campaign_content_key_grants where content_id = %L', v_own)), '42501 campaign_protected');
+  insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, campaign_key_version, wrapped_key)
+  values (v_wiki, v_camp, 2, 'campaign', v_camp, 1, pg_temp.closing_zeros(61));
+  perform pg_temp.expect('what a broken off change left behind', pg_temp.try_as('pia', format('delete from public.campaign_content_key_grants where content_id = %L and key_version = 2', v_wiki)), 'ok');
+  v_old := pg_temp.closing_content(v_camp, 'max', 'wiki', 'party');
+  update public.campaign_content set updated_at = now() - interval '1 minute' where id = v_old;
+  perform pg_temp.expect('a real new key', pg_temp.try_as('pia', format('select public.save_campaign_content(%L, %L, ''wiki'', ''party'', 2, 2, pg_temp.closing_zeros(12), pg_temp.closing_zeros(1024), pg_temp.closing_zeros(3374), %L)', v_camp, v_old,
+    jsonb_build_array(jsonb_build_object('recipientKind', 'campaign', 'recipientId', v_camp, 'campaignKeyVersion', 1, 'wrappedKey', encode(pg_temp.closing_zeros(61), 'base64'))))), 'ok');
+  perform pg_temp.expect('the old one went with it', (select string_agg(key_version::text, ' ') from public.campaign_content_key_grants where content_id = v_old), '2');
+  delete from public.campaign_content where id = v_old;
+  insert into public.character_key_grants (character_id, owner_id, section, key_version, recipient_kind, recipient_id, campaign_key_version, wrapped_key)
+  values (v_npc, pg_temp.uid('pia'), 'sheet', 1, 'campaign_gm', v_camp, 1, pg_temp.closing_zeros(1181));
+  perform pg_temp.expect('the key of an NPC', pg_temp.try_as('pia', format('do $q$ begin delete from public.character_key_grants where character_id = %L; set constraints all immediate; end $q$', v_npc)), '42501 campaign_protected');
+  perform pg_temp.expect('a new copy of it', pg_temp.try_as('pia', format('do $q$ begin perform public.replace_npc_grants(%L, %L); set constraints all immediate; end $q$', v_npc,
+    jsonb_build_array(jsonb_build_object('section', 'sheet', 'recipientKind', 'campaign_gm', 'campaignKeyVersion', 1, 'wrappedKey', encode(pg_temp.closing_zeros(1181), 'base64'))))), 'nothing');
+  set constraints all deferred;
   perform pg_temp.expect('delete the campaign', pg_temp.try_as('pia', format('delete from public.campaigns where id = %L', v_camp)), '42501 campaign_protected');
   perform pg_temp.expect('also by the server', pg_temp.fails(format('delete from public.campaigns where id = %L', v_camp)), '42501 campaign_protected');
   perform pg_temp.expect('remove somebody', pg_temp.try_as('pia', format('delete from public.campaign_members where campaign_id = %L and user_id = %L', v_camp, pg_temp.uid('ben'))), '42501 members_protected');
@@ -4671,13 +4688,52 @@ begin
   delete from t_users where name = 'gus';
   v_camp := pg_temp.table_of('ben', null);
   insert into public.characters (owner_id, campaign_id) values (pg_temp.uid('pia'), v_camp) returning id into v_old;
-  perform pg_temp.close_account('ben', interval '13 days');
+  perform pg_temp.close_account('ben', interval '40 days');
+  perform private.end_ownerless_campaigns();
+  perform pg_temp.expect('fourteen days from the closing, not from the request', (select count(*)::text from public.campaigns where id = v_camp), '1');
+  perform pg_temp.expect('the account waits for its campaign', private.forget_due_accounts()::text, '0');
+  perform pg_temp.expect('told the real end', pg_temp.try_as('pia', format('select 1 from public.campaign_takeover(%L) where ends_at > now() + interval ''13 days''', v_camp)), 'ok');
+  update public.campaigns set ownerless_since = now() - interval '13 days' where id = v_camp;
   perform private.end_ownerless_campaigns();
   perform pg_temp.expect('a day before', (select count(*)::text from public.campaigns where id = v_camp), '1');
   update public.campaigns set ownerless_since = now() - interval '15 days' where id = v_camp;
   perform private.end_ownerless_campaigns();
   perform pg_temp.expect('gone', (select count(*)::text from public.campaigns where id = v_camp), '0');
   perform pg_temp.expect('the character stays', (select (campaign_id is null)::text from public.characters where id = v_old), 'true');
+  perform pg_temp.expect('closed a moment ago, not checked yet', private.forget_due_accounts()::text, '0');
+  -- Nobody gives a crown to an account on its way out, or to a suspended one; an old one on it stays silver
+  v_camp := pg_temp.table_of('ada', null);
+  update public.campaign_members set role = 'dm' where campaign_id = v_camp and user_id = pg_temp.uid('pia');
+  perform pg_temp.expect('a silver crown', pg_temp.try_as('ada', format('select public.set_campaign_deputy(%L, %L)', v_camp, pg_temp.uid('pia'))), 'ok');
+  insert into public.campaign_crown_requests (campaign_id, requester_id, kind, absent_days, asked_at, due_at, mailed_at)
+  values (v_camp, pg_temp.uid('pia'), 'deputy', 30, now() - interval '8 days', now() - interval '1 minute', now() - interval '7 days');
+  update public.profiles set is_banned = true where id = pg_temp.uid('pia');
+  perform private.settle_crown_requests();
+  perform pg_temp.expect('a request of a suspended DM ends', (select (c.owner_id = pg_temp.uid('ada'))::text || q.outcome from public.campaigns c join public.campaign_crown_requests q on q.campaign_id = c.id where c.id = v_camp), 'truedropped');
+  update public.profiles set is_banned = false where id = pg_temp.uid('pia');
+  perform public.begin_closing_account(pg_temp.uid('pia'));
+  perform pg_temp.expect('it is not inherited', pg_temp.try_as('ada', format('select public.leave_campaign(%L)', v_camp)), '23514 owner_must_pass');
+  perform pg_temp.expect('the crown isn''t passed', pg_temp.try_as('ada', format('select public.transfer_campaign_ownership(%L, %L, ''dm'')', v_camp, pg_temp.uid('pia'))), '23514 invalid_target');
+  perform pg_temp.expect('the silver one goes back', pg_temp.try_as('ada', format('select public.set_campaign_deputy(%L, null)', v_camp)), 'ok');
+  perform pg_temp.expect('and isn''t given again', pg_temp.try_as('ada', format('select public.set_campaign_deputy(%L, %L)', v_camp, pg_temp.uid('pia'))), '23514 invalid_target');
+  perform public.reopen_account(pg_temp.uid('pia'));
+  perform pg_temp.expect('given once it is taken back', pg_temp.try_as('ada', format('select public.set_campaign_deputy(%L, %L)', v_camp, pg_temp.uid('pia'))), 'ok');
+  delete from public.campaigns where id = v_camp;
+
+  -- Accounts that fail go to the end of the line and keep nobody else waiting
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at)
+  select gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-line' || n || '@example.test', jsonb_build_object('username', 'rolesline' || n), now() from generate_series(1, 21) n;
+  select array_agg(p.id order by p.username = 'rolesline21', p.id) into v_ids from public.profiles p where p.username like 'rolesline%';
+  for v_n in 1 .. 21 loop
+    perform public.begin_closing_account(v_ids[v_n], now() - interval '3 days');
+    -- Somebody signed in again stands for whatever makes the closing fail
+    if v_n < 21 then insert into auth.sessions (id, user_id) values (gen_random_uuid(), v_ids[v_n]); end if;
+  end loop;
+  update public.profiles set closing_since = now() - interval '2 days' where id = v_ids[21];
+  perform pg_temp.expect('twenty that fail', private.close_due_accounts()::text, '0');
+  perform pg_temp.expect('the next one has its turn', private.close_due_accounts()::text, '1');
+  perform pg_temp.expect('and is closed', (select (deleted_at is not null)::text from public.profiles where id = v_ids[21]), 'true');
+
   -- A campaign whose key nobody else has goes at once
   v_camp := pg_temp.table_of('ada', null);
   delete from public.campaign_keys where campaign_id = v_camp;
