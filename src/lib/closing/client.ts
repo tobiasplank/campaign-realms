@@ -6,7 +6,7 @@ import { fetchWire } from '../api/client';
 import { arr, bool, looseObject, nullable, num, obj, oneOf, str, type Parser } from '../api/wire';
 import { ServerMessageError } from '../ui/serverMessage';
 import { isObject } from '../validate';
-import type { ClosingAlarm } from './watch';
+import { CLOSING_ALARMS, type ClosingAlarm } from './alarms';
 
 /** The last traces go this many days after the deletion (the database keeps the deadline) */
 export const FORGET_DAYS = 30;
@@ -93,7 +93,7 @@ export const fetchClosingAccounts = (): Promise<ClosingList> =>
     looseObject({
       accounts: arr(obj({ id: str, name: nullable(str), since: str, deletedAt: nullable(str), unchecked: num, unconfirmed: num })),
       checkedAt: nullable(str),
-      alarms: arr(oneOf(['notClosed', 'unchecked', 'checkStopped', 'notForgotten', 'notListed'] as const)),
+      alarms: arr(oneOf(CLOSING_ALARMS)),
     }),
     failure,
   );

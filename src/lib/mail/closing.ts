@@ -4,7 +4,7 @@
  * It says what kind of trouble there is and names nobody.
  */
 import { translate, type Locale } from '../../i18n';
-import type { ClosingAlarm } from '../closing/watch';
+import type { ClosingAlarm } from '../closing/alarms';
 import type { MailLook } from './colors';
 import { mailDocument } from './layout';
 import type { Mail } from './send';

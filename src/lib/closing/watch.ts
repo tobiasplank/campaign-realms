@@ -14,6 +14,7 @@ import { closingAlarmMail } from '../mail/closing';
 import { sendMail } from '../mail/send';
 import type { ServiceClient } from '../storage/media';
 import { createSupabaseServiceClient } from '../supabase';
+import type { ClosingAlarm } from './alarms';
 import { checkFormerRows } from './origins';
 import { deletionListFile, mergeDeletionList, readDeletionList, writeDeletionList } from './list';
 
@@ -48,20 +49,6 @@ export async function readClosing(service: ServiceClient): Promise<{ accounts: C
   const accounts = overviewWire(overview.data).map((row) => ({ id: row.user_id, since: row.closing_since, deletedAt: row.deleted_at, unchecked: row.unchecked, unconfirmed: row.unconfirmed }));
   return { accounts, checkedAt: run.data?.finished_at ?? null };
 }
-
-export type ClosingAlarm =
-  /** The hour and a bit is long over, and the account is still there */
-  | 'notClosed'
-  /** Day 7 and signatures nobody checked */
-  | 'unchecked'
-  /** The check has not finished for two days */
-  | 'checkStopped'
-  /** Day 30 is over, and the last traces are still there */
-  | 'notForgotten'
-  /** A deleted account is not on the list outside the database: a backup would bring it back for good */
-  | 'notListed'
-  /** Lines of that list can't be read: after a backup nobody would know whose they are */
-  | 'listBroken';
 
 /** What is wrong, by account and for the check itself. Rows no DM confirmed are normal and no alarm. */
 export function closingAlarms(accounts: readonly ClosingAccount[], checkedAt: string | null, now: number, list: readonly ClosingAlarm[] = []): ClosingAlarm[] {
