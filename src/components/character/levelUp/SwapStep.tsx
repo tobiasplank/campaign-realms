@@ -14,13 +14,15 @@ import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/swaps';
 import type { LevelUpPlan, LevelUpSwapSlot } from '../../../lib/rules/srd521/advancement';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
+import { deriveCharacterSheet } from '../../../lib/rules/srd521/derive';
 import { blockingSource, takenOptions } from '../../../lib/rules/srd521/sources';
+import { spellSlotsOf } from '../../../lib/rules/srd521/swapping';
 import type { ChoiceSlot } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { RulesLabels } from '../labels';
-import { inOrder, isSpellSlot, SwapDetails, useSwapOptions } from '../swap/options';
-import { SwapCount, SwapFrame, SwapList, SwapRow, type SwapQuestion } from '../swap/SwapParts';
+import { inOrder, isSpellSlot, standsByLevel, SwapDetails, useSwapOptions, type SwapOption } from '../swap/options';
+import { LevelRows, PactNote, SwapCount, SwapFrame, SwapList, SwapRow, type SwapLevels, type SwapQuestion } from '../swap/SwapParts';
 import { ChoiceHead } from '../wizard/choice';
 import { classOption } from '../wizard/ChoiceSlots';
 import { sharedSwap, swapSlotsOf, withSwap, type LevelInfo } from './plan';
@@ -53,6 +55,13 @@ export default function SwapStep({ levels, plan, onChange, content, labels, dict
   const steps = levels.map((info) => ({ info, slots: swapSlotsOf(info, plan) })).filter(({ slots }) => slots.length > 0);
   const onlySpells = steps.every(({ slots }) => slots.every(({ slot }) => isSpellSlot(slot)));
 
+  /** Spells stand by level with the slots of the new level; its new picks count too */
+  const slotsAt = useMemo(() => new Map(levels.map(({ index, resolvedAfter }) => [index, spellSlotsOf(deriveCharacterSheet(resolvedAfter.build, content).spellcastingClasses)])), [levels, content]);
+  const levelsOf = ({ index, resolvedAfter }: LevelInfo, slot: ChoiceSlot): SwapLevels | undefined => {
+    const slots = standsByLevel(slot) && slotsAt.get(index);
+    return slots ? { slots, chosen: optionsOf(slot, resolvedAfter.picks.get(slot.id) ?? []).map(({ level }) => level) } : undefined;
+  };
+
   const swapAt = (level: number, slot: string) => plan.swaps?.find((swap) => swap.level === level && swap.slot === slot);
   const open = asked && steps.find(({ info }) => info.index === asked.level);
   const openSlot = open?.slots.find(({ slot, picks }) => slot.id === asked?.slot && picks.includes(asked.remove));
@@ -76,6 +85,7 @@ export default function SwapStep({ levels, plan, onChange, content, labels, dict
     };
     return {
       slot,
+      levels: levelsOf(open.info, slot),
       known: optionsOf(slot, [asked.remove])[0],
       options: inOrder(slot, optionsOf(slot, options)),
       locked: new Map(options.flatMap((value) => { const reason = reasonOf(value); return reason ? [[value, reason] as const] : []; })),
@@ -86,6 +96,8 @@ export default function SwapStep({ levels, plan, onChange, content, labels, dict
       },
     };
   };
+
+  const infoOf = (slot: ChoiceSlot, option: SwapOption) => (option.info ? { label: formatMessage(choices.detailsOf, { name: option.name }), onOpen: () => setDetail({ slot, value: option.value }) } : undefined);
 
   /** Slots that share one replacement, with their picks in one list */
   const group = (info: LevelInfo, slots: readonly LevelUpSwapSlot[], all: readonly LevelUpSwapSlot[]) => {
@@ -100,13 +112,14 @@ export default function SwapStep({ levels, plan, onChange, content, labels, dict
         <ChoiceHead title={title} hint={hint || undefined}>
           <SwapCount used={used ? 1 : 0} limit={1} dictionary={dictionary} />
         </ChoiceHead>
+        {levelsOf(info, first) && <PactNote slots={levelsOf(info, first)!.slots} dictionary={dictionary} />}
         <SwapList label={title}>
           {slots.flatMap(({ slot, picks }) => {
             const swap = swapAt(info.index, slot.id);
             const free = !swap && !sharedSwap(plan, all, info.index, slot.id);
-            return inOrder(slot, optionsOf(slot, picks)).map((before) => {
-              const swapped = swap?.remove === before.value;
-              const option = swapped ? optionsOf(slot, [swap.add])[0] : before;
+            const rows = inOrder(slot, optionsOf(slot, picks)).map((before) => ({ ...(swap?.remove === before.value ? optionsOf(slot, [swap.add])[0] : before), before }));
+            const row = ({ before, ...option }: (typeof rows)[number]) => {
+              const swapped = option.value !== before.value;
               const names = { add: option.name, remove: before.name };
               const ask = () => setAsked({ level: info.index, slot: slot.id, remove: before.value });
               return (
@@ -117,10 +130,25 @@ export default function SwapStep({ levels, plan, onChange, content, labels, dict
                   marked={swapped || (openSlot && asked?.level === info.index && asked.slot === slot.id && asked.remove === before.value)}
                   action={swapped ? { label: formatMessage(s.changeOf, names), onSelect: ask } : free ? { label: formatMessage(s.swapOf, { name: option.name }), icon: 'swap', onSelect: ask } : undefined}
                   undo={swapped ? { text: s.undo, label: formatMessage(s.undoOf, names), onUndo: () => onChange(withSwap(plan, all, info.index, slot.id, null)) } : undefined}
-                  info={option.info ? { label: formatMessage(choices.detailsOf, { name: option.name }), onOpen: () => setDetail({ slot, value: option.value }) } : undefined}
+                  info={infoOf(slot, option)}
                 />
               );
-            });
+            };
+            const byLevels = levelsOf(info, slot);
+            if (!byLevels) return rows.map(row);
+            // What the level brings stands there too, or the numbers would not add up
+            const fresh = (info.resolvedAfter.picks.get(slot.id) ?? []).filter((value) => !picks.includes(value) && value !== swap?.add);
+            const news = optionsOf(slot, fresh).map((option) => ({ ...option, before: null }));
+            return [
+              <LevelRows
+                key={slot.id}
+                options={[...rows, ...news]}
+                levels={byLevels}
+                gaps
+                row={({ before, ...option }) => (before ? row({ before, ...option }) : <SwapRow key={`${slot.id}|${option.value}`} option={option} line={s.newHere} info={infoOf(slot, option)} />)}
+                dictionary={dictionary}
+              />,
+            ];
           })}
         </SwapList>
       </section>

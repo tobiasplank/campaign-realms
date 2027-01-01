@@ -5,7 +5,7 @@
  * are no half swaps. Pure.
  */
 import { blockingSource, SPELL_SLOT_KINDS, type TakenSource } from './sources';
-import type { ChoiceSlot } from './types';
+import type { ChoiceSlot, SpellcastingInfo } from './types';
 
 export interface SwapPlace {
   /** What stands there now */
@@ -62,4 +62,21 @@ export function heldBeside(taken: Map<string, TakenSource[]>, slot: ChoiceSlot, 
   const spells = SPELL_SLOT_KINDS.includes(slot.kind);
   if (spells && all.some((other) => other.slot.id !== slot.id && SPELL_SLOT_KINDS.includes(other.slot.kind) && other.picks.includes(value))) return 'beside';
   return blockingSource(taken, slot, value);
+}
+
+/** The spell slots of a character when rested: shared ones by level (index 0 = level 1), and the Warlock's, which are all of one level */
+export interface SpellSlots {
+  shared: readonly number[];
+  pact: { count: number; level: number } | null;
+}
+
+export const spellSlotsOf = (classes: readonly SpellcastingInfo[]): SpellSlots => ({
+  shared: classes.find(({ kind }) => kind === 'prepared')?.spellSlots ?? [],
+  pact: classes.find(({ pactSlots }) => pactSlots)?.pactSlots ?? null,
+});
+
+/** Spells by level. `slots`: levels with slots stand there without a spell too, so a gap shows */
+export function byLevel<T extends { level: number }>(options: readonly T[], slots: readonly number[] = []): { level: number; options: T[] }[] {
+  const levels = new Set([...options.map(({ level }) => level), ...slots.flatMap((count, index) => (count > 0 ? [index + 1] : []))]);
+  return [...levels].sort((a, b) => a - b).map((level) => ({ level, options: options.filter((option) => option.level === level) }));
 }

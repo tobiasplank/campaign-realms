@@ -3,7 +3,7 @@
  * name and one short line, the same in the level up, after a rest and in
  * "Prepare spells"; and what its info button opens.
  */
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characterWizard';
@@ -14,6 +14,8 @@ import '../../../i18n/parts/vocabulary';
 import { withoutMarks } from '../../../lib/campaignContent/shownText';
 import type { ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
+import { deriveCharacterSheet } from '../../../lib/rules/srd521/derive';
+import { spellSlotsOf, type SpellSlots } from '../../../lib/rules/srd521/swapping';
 import type { ChoiceSlot, ContentEntry } from '../../../lib/rules/srd521/types';
 import type { LocalizedText, SpellSchool } from '../../../lib/srd/content';
 import { teaser } from '../../../lib/srd/teaser';
@@ -50,6 +52,8 @@ export interface SwapOption {
   school?: SpellSchool;
   /** Below the name: the level of a spell and the one thing that matters most, or the start of the rules */
   line?: string;
+  /** The line without the level, where the spell stands under its level anyway */
+  fact?: string;
   origin?: string;
   picture?: ReactNode;
   /** Further words the search finds it by: "Ritual", "Concentration" */
@@ -98,6 +102,7 @@ export function useSwapOptions(context: SwapContext): (slot: ChoiceSlot, values:
         level,
         school: spell?.data.school,
         line: level > 0 ? [spellLevelLabel(level, dictionary), fact].filter(Boolean).join(', ') : fact,
+        fact,
         origin: labels.origin(value),
         picture: spell ? thingPicture('spell', spell, SCHOOL_ICONS[spell.data.school]) : weapon ? thingPicture('item', weapon, 'slot-weapon') : picture?.(value),
         words: spell ? [spell.data.ritual && spellPicker.ritual, spell.data.concentration && spellPicker.concentration].filter(Boolean).join(' ') : '',
@@ -106,6 +111,12 @@ export function useSwapOptions(context: SwapContext): (slot: ChoiceSlot, values:
     });
   };
 }
+
+/** Lists of leveled spells stand by level, with the slots to cast them; a feat's one spell needs no heads */
+export const standsByLevel = ({ kind, count }: ChoiceSlot): boolean => kind === 'spell' && count > 1;
+
+/** The slots the character has when rested, with homebrew ones */
+export const useSpellSlots = ({ build }: ResolvedBuild, content: RulesContent): SpellSlots => useMemo(() => spellSlotsOf(deriveCharacterSheet(build, content).spellcastingClasses), [build, content]);
 
 /** By level and name; options of the rules keep their order */
 export const inOrder = (slot: ChoiceSlot, options: SwapOption[]): SwapOption[] =>

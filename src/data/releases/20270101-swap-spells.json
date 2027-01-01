@@ -12,21 +12,21 @@
       "de": "Nach einer Rast, über „Vorbereiten“ im Bogen und beim Stufenaufstieg tauschst du gleich: Wähle einen Zauber und dann den neuen dafür."
     },
     {
-      "en": "When you pick the new spell, you can search and filter by level and school. The search also finds “Ritual” and “Concentration”.",
-      "de": "Bei der Auswahl des neuen Zaubers kannst du suchen und nach Grad und Schule filtern. Die Suche findet auch „Ritual“ und „Konzentration“."
+      "en": "Spells stand by level. Beside each level you see how many spell slots you have for it and how many spells you have chosen.",
+      "de": "Zauber stehen nach Grad sortiert. Neben jedem Grad siehst du, wie viele Zauberplätze du dafür hast und wie viele Zauber du gewählt hast."
     },
     {
-      "en": "You can undo each swap on its own, or take back all of them at once.",
-      "de": "Jeden Tausch kannst du einzeln rückgängig machen oder alle zusammen zurücknehmen."
+      "en": "You can search for a new spell or filter by level and school. You can undo every swap, one by one or all at once.",
+      "de": "Neue Zauber kannst du suchen oder nach Grad und Schule filtern. Jeden Tausch kannst du einzeln oder alle zusammen zurücknehmen."
     },
     {
-      "en": "Spells your subclass always prepares no longer take up a place. You can choose another spell for each place this leaves free.",
-      "de": "Zauber, die durch deine Unterklasse immer vorbereitet sind, belegen keinen Platz mehr. Für freie Plätze kannst du weitere Zauber wählen."
+      "en": "Spells your subclass always prepares no longer count against your prepared spells. You can choose other spells instead.",
+      "de": "Zauber, die durch deine Unterklasse immer vorbereitet sind, zählen nicht mehr mit. Du kannst dafür weitere Zauber vorbereiten."
     }
   ],
   "details": {
-    "en": "Classes that change their spells after a rest, such as Clerics, Druids and Wizards, find the free place at the end of the list under “Prepare”. Sorcerers and Warlocks fill it through “Edit” on the sheet or on their next level up.\n\nWeapon Mastery and other choices you may change after a rest or on a level up are swapped in the same way.",
-    "de": "Klassen, die ihre Zauber nach einer Rast ändern, etwa Kleriker, Druiden und Magier, finden den freien Platz unter „Vorbereiten“ am Ende der Liste. Zauberer und Hexenmeister füllen ihn über „Bearbeiten“ am Bogen oder beim nächsten Stufenaufstieg.\n\nWaffenbeherrschung und andere Wahlen, die du nach einer Rast oder beim Aufstieg ändern darfst, tauschst du genauso."
+    "en": "Classes that change their spells after a rest, such as Clerics, Druids and Wizards, see at the end of the list under “Prepare” how many more spells are possible. Sorcerers and Warlocks choose them through “Edit” on the sheet or on their next level up.\n\nThe search also finds “Ritual” and “Concentration”.\n\nWeapon Mastery and other choices you may change after a rest or on a level up are swapped in the same way.",
+    "de": "Klassen, die ihre Zauber nach einer Rast ändern, etwa Kleriker, Druiden und Magier, sehen unter „Vorbereiten“ am Ende der Liste, wie viele Zauber noch möglich sind. Zauberer und Hexenmeister wählen sie über „Bearbeiten“ am Bogen oder beim nächsten Stufenaufstieg.\n\nDie Suche findet auch „Ritual“ und „Konzentration“.\n\nWaffenbeherrschung und andere Wahlen, die du nach einer Rast oder beim Aufstieg ändern darfst, tauschst du genauso."
   },
   "image": {
     "en": "/releases/20270101-swap-spells/swap-en.webp",

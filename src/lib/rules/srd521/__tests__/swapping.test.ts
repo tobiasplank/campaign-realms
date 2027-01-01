@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { resolveBuild } from '../choices';
+import { deriveCharacterSheet } from '../derive';
 import { restSwapSlots, speciesCantripId, withRestChoices } from '../restChoices';
 import { takenOptions } from '../sources';
-import { allowsPicks, heldBeside, replacePick, swapCount, swapPlaces, takeBack } from '../swapping';
+import { allowsPicks, byLevel, heldBeside, replacePick, spellSlotsOf, swapCount, swapPlaces, takeBack } from '../swapping';
 import { makeBuild, ref, srd } from './fixtures';
 
 const start = ['a', 'b', 'c'];
@@ -121,5 +122,22 @@ describe('what the character has through something else', () => {
     expect(held(cleric, 'class.spells', 'healing-word')).toMatchObject({ kind: 'slot' });
     expect(held(cleric, 'class.spells', 'bless')).toBeNull();
     expect(held(cleric, 'class.spells', 'command')).toBeNull();
+  });
+});
+
+describe('spells by level', () => {
+  it('shows the gap where a level has slots and no spell', () => {
+    const [one, three] = [{ level: 1 }, { level: 3 }];
+    expect(byLevel([three, one])).toEqual([{ level: 1, options: [one] }, { level: 3, options: [three] }]);
+    expect(byLevel([three, one], [4, 3, 2])).toEqual([{ level: 1, options: [one] }, { level: 2, options: [] }, { level: 3, options: [three] }]);
+    expect(byLevel([], [2, 0])).toEqual([{ level: 1, options: [] }]);
+  });
+
+  it('knows the slots of the rules, shared ones and those of a Warlock', () => {
+    const slots = (build: ReturnType<typeof makeBuild>) => spellSlotsOf(deriveCharacterSheet(build, srd).spellcastingClasses);
+    expect(slots(makeBuild({ level: 5, class: ref('class', 'wizard') }))).toMatchObject({ pact: null });
+    expect(slots(makeBuild({ level: 5, class: ref('class', 'wizard') })).shared.slice(0, 3)).toEqual([4, 3, 2]);
+    expect(slots(makeBuild({ level: 5, class: ref('class', 'warlock') }))).toEqual({ shared: [], pact: { count: 2, level: 3 } });
+    expect(slots(makeBuild({ level: 5, class: ref('class', 'fighter') }))).toEqual({ shared: [], pact: null });
   });
 });

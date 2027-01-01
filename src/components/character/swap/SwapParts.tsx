@@ -13,6 +13,7 @@ import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/swaps';
 import type { ChoiceSlot } from '../../../lib/rules/srd521/types';
 import { compareLabels } from '../../../lib/ui/collate';
+import { byLevel, type SpellSlots } from '../../../lib/rules/srd521/swapping';
 import { formatMessage } from '../../../lib/ui/format';
 import { useElementWide } from '../../../lib/ui/useElementWide';
 import Button from '../../base/Button';
@@ -31,6 +32,8 @@ import '../../../styles/swap.css';
 const BESIDE_REM = 44;
 /** As many of a long list show at first; longer ones have a search */
 export const FIRST = 8;
+/** By level as many of each, so every level is in sight */
+const FIRST_OF_LEVEL = 3;
 
 /** A sentence whose name stands out: "Instead of **Fire Bolt**" */
 function Named({ text, name }: { text: string; name: string }) {
@@ -62,6 +65,35 @@ export const SwapList = ({ label, children }: { label: string; children: ReactNo
     {children}
   </ul>
 );
+
+/** What the heads of the levels say: the slots, and how many spells of each level are chosen now */
+export interface SwapLevels {
+  slots: SpellSlots;
+  chosen: readonly number[];
+}
+
+/** Spells in a `SwapList`, by level: "Level 2", beside it "3 spell slots, 2 chosen" */
+export function LevelRows<T extends SwapOption>({ options, levels, gaps, row, dictionary }: { options: readonly T[]; levels: SwapLevels; gaps: boolean; row: (option: T) => ReactNode; dictionary: TranslationDictionary }) {
+  const t = dictionary.swaps;
+  const { slots, chosen } = levels;
+  return byLevel(options, gaps ? slots.shared : []).flatMap(({ level, options: spells }) => {
+    const count = slots.shared[level - 1] ?? 0;
+    const picked = chosen.filter((of) => of === level).length;
+    return [
+      <li key={`level-${level}`} className="realm-swap-level">
+        <h4>{spellLevelLabel(level, dictionary)}</h4>
+        <span>{[count > 0 && (count === 1 ? t.slots.one : formatMessage(t.slots.some, { count })), picked > 0 ? formatMessage(t.chosen.some, { count: picked }) : t.chosen.none].filter(Boolean).join(', ')}</span>
+      </li>,
+      ...spells.map((option) => row({ ...option, line: option.fact })),
+    ];
+  });
+}
+
+/** A Warlock casts every spell with the same few slots */
+export function PactNote({ slots: { pact }, dictionary }: { slots: SpellSlots; dictionary: TranslationDictionary }) {
+  const t = dictionary.swaps.pact;
+  return pact && <p className="text-xs text-fg-secondary">{formatMessage(pact.count === 1 ? t.one : t.some, { count: pact.count, level: pact.level })}</p>;
+}
 
 interface SwapRowProps {
   option: SwapOption;
@@ -123,7 +155,7 @@ const FreePlace = () => (
 
 /** Places nothing stands in yet: a press fills one, without anything going */
 export const FreeRow = ({ name, text, marked, onSelect }: { name: string; text: string; marked: boolean; onSelect: () => void }) => (
-  <li className="realm-choice-row">
+  <li className="realm-choice-row realm-swap-more">
     <button type="button" className="realm-choice-row__main" onClick={onSelect}>
       <FreePlace />
       <span className="min-w-0 flex-1">
@@ -192,6 +224,8 @@ export interface SwapQuestion {
   options: readonly SwapOption[];
   /** Options that can't be chosen, with the reason */
   locked: ReadonlyMap<string, string>;
+  /** Leveled spells stand by level */
+  levels?: SwapLevels;
   /** Chosen before */
   chosen?: string;
   onChoose: (value: string) => void;
@@ -203,14 +237,28 @@ const titleOf = ({ slot }: SwapQuestion, { swaps: t }: TranslationDictionary): s
 function SwapChoice({ question, onInfo, dictionary }: { question: SwapQuestion; onInfo: (value: string) => void; dictionary: TranslationDictionary }) {
   const t = dictionary.swaps;
   const { choices, spellPicker } = dictionary.characterWizard;
-  const { slot, known, options, locked, chosen, onChoose } = question;
+  const { slot, known, options, locked, levels, chosen, onChoose } = question;
   const [filter, setFilter] = useState(NO_FILTER);
   const [all, setAll] = useState(false);
   const spells = isSpellSlot(slot);
   const found = filterOptions(options, filter);
   // What can't be chosen stands at the end
   const sorted = [...found.filter(({ value }) => !locked.has(value)), ...found.filter(({ value }) => locked.has(value))];
-  const shown = all || filter.query.trim() || sorted.length <= FIRST + 2 ? sorted : sorted.slice(0, FIRST);
+  const first = () => (levels ? byLevel(sorted).flatMap((group) => group.options.slice(0, FIRST_OF_LEVEL)) : sorted.slice(0, FIRST));
+  const shown = all || filter.query.trim() || filter.level !== 'all' || sorted.length <= FIRST + 2 ? sorted : first();
+  const row = (option: SwapOption) => {
+    const reason = locked.get(option.value);
+    return (
+      <SwapRow
+        key={option.value}
+        option={option}
+        marked={option.value === chosen}
+        locked={reason}
+        action={reason === undefined ? { label: formatMessage(t.chooseOf, { name: option.name }), onSelect: () => onChoose(option.value) } : undefined}
+        info={option.info ? { label: formatMessage(choices.detailsOf, { name: option.name }), onOpen: () => onInfo(option.value) } : undefined}
+      />
+    );
+  };
   return (
     <div className="space-y-3">
       {known ? (
@@ -224,7 +272,7 @@ function SwapChoice({ question, onInfo, dictionary }: { question: SwapQuestion; 
         <p className="realm-swap-known">
           <FreePlace />
           <span>
-            <Named text={t.forFree.text} name={t.forFree.place} />
+            <Named text={t.forFree[spells ? 'spell' : 'other'].text} name={t.forFree[spells ? 'spell' : 'other'].place} />
           </span>
         </p>
       )}
@@ -233,19 +281,7 @@ function SwapChoice({ question, onInfo, dictionary }: { question: SwapQuestion; 
         <p className="text-sm text-fg-secondary">{spells ? spellPicker.noResults : t.none}</p>
       ) : (
         <SwapList label={titleOf(question, dictionary)}>
-          {shown.map((option) => {
-            const reason = locked.get(option.value);
-            return (
-              <SwapRow
-                key={option.value}
-                option={option}
-                marked={option.value === chosen}
-                locked={reason}
-                action={reason === undefined ? { label: formatMessage(t.chooseOf, { name: option.name }), onSelect: () => onChoose(option.value) } : undefined}
-                info={option.info ? { label: formatMessage(choices.detailsOf, { name: option.name }), onOpen: () => onInfo(option.value) } : undefined}
-              />
-            );
-          })}
+          {levels ? <LevelRows options={shown} levels={levels} gaps={false} row={row} dictionary={dictionary} /> : shown.map(row)}
         </SwapList>
       )}
       {shown.length < sorted.length && (

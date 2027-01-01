@@ -1,5 +1,5 @@
 {
   "parts": { "character-sheet": "minor", "character-wizard": "minor", "rules-engine": "patch" },
-  "summary": "Swap a spell or another choice by pressing it and picking the new one, the same after a rest, under Prepare and on a level up",
+  "summary": "Swap a spell or another choice by pressing it and picking the new one, the same after a rest, under Prepare and on a level up, with spells by level beside their slots",
   "note": "20270101-swap-spells"
 }
