@@ -8,8 +8,8 @@
   },
   "points": [
     {
-      "en": "To swap a spell, choose it in the list and pick the new one. This works the same after a rest, under “Prepare” in the spells of your sheet, and on a level up.",
-      "de": "Zum Tauschen wählst du einen Zauber in der Liste und dann den neuen dafür. Das geht nach einer Rast, über „Vorbereiten“ bei den Zaubern im Bogen und beim Stufenaufstieg gleich."
+      "en": "After a rest, under “Prepare” in your sheet and on a level up, you swap a spell the same way: choose it in the list and pick the new one.",
+      "de": "Nach einer Rast, über „Vorbereiten“ im Bogen und beim Stufenaufstieg tauschst du gleich: Wähle einen Zauber und dann den neuen dafür."
     },
     {
       "en": "When you pick the new spell, you can search and filter by level and school. The search also finds “Ritual” and “Concentration”.",
@@ -20,8 +20,8 @@
       "de": "Jeden Tausch kannst du einzeln rückgängig machen oder alle zusammen zurücknehmen."
     },
     {
-      "en": "Spells that are always prepared, for example through your subclass, no longer take up a place. If that leaves a place free, you can choose another spell for it.",
-      "de": "Zauber, die zum Beispiel durch deine Unterklasse immer vorbereitet sind, belegen keinen Platz mehr. Wird dadurch ein Platz frei, kannst du dafür einen weiteren Zauber wählen."
+      "en": "Spells your subclass always prepares no longer take up a place. You can choose another spell for each place this leaves free.",
+      "de": "Zauber, die durch deine Unterklasse immer vorbereitet sind, belegen keinen Platz mehr. Für freie Plätze kannst du weitere Zauber wählen."
     }
   ],
   "details": {

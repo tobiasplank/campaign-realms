@@ -5,7 +5,7 @@
  * there is room, otherwise from the bottom (redesign, drawing "stil-tauschen").
  * Nothing is stored before both sides are chosen.
  */
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
@@ -278,22 +278,25 @@ export function SwapFrame({ children, question, onClose, onInfo, dictionary }: S
     };
   }, [beside, id, ref]);
 
+  const closeOnEscape = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    // The dialog around it stays open
+    event.preventDefault();
+    onClose();
+  };
+
   const choice = question && <SwapChoice key={id} question={question} onInfo={(value) => onInfo(question.slot, value)} dictionary={dictionary} />;
   return (
     <div ref={ref} tabIndex={-1} className="realm-swap" data-beside={beside || undefined}>
       <div className="realm-swap__list">{children(wide)}</div>
       {question && wide && (
+        // eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions -- Escape closes the choice from every control in it, its close button does the same
         <section
+          onKeyDown={closeOnEscape}
           ref={side}
           tabIndex={-1}
           aria-labelledby={titleId}
           className="realm-swap__side"
-          onKeyDown={(event) => {
-            if (event.key !== 'Escape' || event.defaultPrevented) return;
-            // The dialog around it stays open
-            event.preventDefault();
-            onClose();
-          }}
         >
           <div className="flex items-start justify-between gap-3">
             <h3 id={titleId} className="font-serif text-2xl leading-tight font-medium text-heading">
