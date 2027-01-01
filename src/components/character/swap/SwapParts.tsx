@@ -81,8 +81,8 @@ export function LevelRows<T extends SwapOption>({ options, levels, gaps, row, di
   return byLevel(options, gaps ? slots.shared : []).flatMap(({ level, options: spells }) => {
     const count = slots.shared[level - 1] ?? 0;
     const picked = chosen.filter((of) => of === level).length;
-    // Slots of this level, but no spell of it may be prepared: no gap to fill
-    const none = level > highest && spells.length === 0 ? t.chosen.lower : t.chosen.none;
+    // Slots of this level, but no spell of it may be prepared: no gap to fill. Next to always prepared ones the slots say enough
+    const none = level <= highest ? t.chosen.none : spells.length === 0 && t.chosen.lower;
     return [
       <li key={`level-${level}`} className="realm-swap-level">
         <h4>{spellLevelLabel(level, dictionary)}</h4>
@@ -99,7 +99,7 @@ export function SlotNotes({ slots: { pact, joint }, dictionary }: { slots: Spell
   return (
     <>
       {pact && <p className="text-xs text-fg-secondary">{formatMessage(pact.count === 1 ? t.pact.one : t.pact.some, { count: pact.count, level: pact.level })}</p>}
-      {joint && <p className="text-xs text-fg-secondary">{t.joint}</p>}
+      {joint && <p className="text-xs text-fg-secondary">{pact ? t.joint.belowPact : t.joint.only}</p>}
     </>
   );
 }
