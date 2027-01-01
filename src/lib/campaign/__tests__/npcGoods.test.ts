@@ -9,7 +9,7 @@ import { deriveDmKeypair, generateCampaignKey } from '../../crypto/campaignKeys'
 import { generateHybridKeypair, serializePrivateKeys, serializePublicKeys } from '../../crypto/hybridKem';
 import { unwrapInventoryKey, wrapInventoryKeyFor } from '../../crypto/inventory';
 import type { Identity } from '../../crypto/identity';
-import { rewrapInventoryForDm } from '../inventoryStore';
+import { rewrapInventoryForDm } from '../inventoryRewrap';
 import type { CampaignKeys } from '../keys';
 
 const CAMPAIGN = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';

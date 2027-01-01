@@ -291,7 +291,7 @@ function rewrapInventoryOnce(keys: CampaignKeys, identity: Identity): void {
   const marker = `${keys.campaignId}:${version}`;
   if (version < 1 || inventoryChecked.has(marker)) return;
   inventoryChecked.add(marker);
-  void import('./inventoryStore')
+  void import('./inventoryRewrap')
     .then(({ rewrapInventoryForDm }) => rewrapInventoryForDm(keys.campaignId, keys, identity))
     .then((count) => {
       if (count > 0) console.info(`[campaign-keys] ${count} inventory entries wrapped for the new DM key.`);

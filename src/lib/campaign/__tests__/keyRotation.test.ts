@@ -6,7 +6,7 @@ import type { Identity } from '../../crypto/identity';
 import { changedKeys, ensureCampaignKeys, forgetCampaignKeys } from '../keys';
 import { replaceLostDmKey, restartCampaignKeys } from '../lostKeys';
 
-vi.mock('../inventoryStore', () => ({ rewrapInventoryForDm: async () => 0 }));
+vi.mock('../inventoryRewrap', () => ({ rewrapInventoryForDm: async () => 0 }));
 
 const CAMPAIGN = '0193a1b2-0000-7000-8000-000000000001';
 const USER = '0193a1b2-0000-7000-8000-0000000000aa';
