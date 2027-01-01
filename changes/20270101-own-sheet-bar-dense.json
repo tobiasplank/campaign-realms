@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch" },
+  "summary": "Keep the page from shimmering through the header of your own character sheet while its tabs stand below it"
+}
