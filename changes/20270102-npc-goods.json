@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "patch", "players": "patch", "encryption": "patch" },
+  "summary": "What an NPC carries stays readable for DMs after the DM or the player who had the NPC left the campaign"
+}

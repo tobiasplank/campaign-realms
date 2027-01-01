@@ -113,6 +113,13 @@ export const GET: APIRoute = async (context) => {
     return json({ success: true, missing: (data ?? []).map((row) => ({ entryId: row.entry_id, userId: row.user_id })) });
   }
 
+  if (context.url.searchParams.get('npcTake') === '1') {
+    if (!UUID.test(campaignId)) return errorResponse('notFound', 404, locale);
+    const { data, error } = await supabase.rpc('npc_inventory_to_take', { p_campaign_id: campaignId });
+    if (error) return rpcError(error, locale, 'Listing NPC entries to take over');
+    return json({ success: true, missing: (data ?? []).map((row) => ({ entryId: row.entry_id, characterId: row.character_id, dmKeyVersion: row.dm_key_version })) });
+  }
+
   if (context.url.searchParams.get('dmStale') === '1') {
     if (!UUID.test(campaignId)) return errorResponse('notFound', 404, locale);
     const { data, error } = await supabase.rpc('inventory_dm_stale', { p_campaign_id: campaignId });
@@ -523,10 +530,14 @@ export const POST: APIRoute = async (context) => {
   if ('shareNpc' in input) {
     const share = input.shareNpc;
     const rows = isObject(share) ? share.rows : null;
+    // Pages opened before 20270102120000 don't say whom they wrapped for
+    const reader = isObject(share) ? share.userId : undefined;
     if (
       Object.keys(input).length !== 1 ||
       !isObject(share) ||
+      !hasOnly(share, ['characterId', 'userId', 'rows']) ||
       !isUuid(share.characterId) ||
+      (reader !== undefined && !isUuid(reader)) ||
       !Array.isArray(rows) ||
       rows.length === 0 ||
       rows.length > MAX_SHARE_ROWS ||
@@ -536,7 +547,7 @@ export const POST: APIRoute = async (context) => {
     }
     const { data, error } = await supabase.rpc('share_npc_inventory', {
       p_character_id: share.characterId,
-      p_rows: rows.map((row) => ({ entryId: row.entryId as string, wrappedKey: row.wrappedKey as string })),
+      p_rows: rows.map((row) => ({ entryId: row.entryId as string, wrappedKey: row.wrappedKey as string, ...(isUuid(reader) && { userId: reader }) })),
     });
     if (error) return rpcError(error, locale, 'Sharing NPC entries');
     return json({ success: true, shared: data ?? 0 });

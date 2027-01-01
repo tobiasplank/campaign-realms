@@ -197,8 +197,9 @@ export async function assignNpc(record: NpcRecord, userId: string | null, canPla
   }
   await post(record.campaignId, record.id, { action: 'controller', userId, canPlay });
   // The ledger entries follow the reader: the member, or the owner again
-  const readerKeys = list.memberKeys[userId ?? record.ownerId];
-  if (readerKeys) await shareNpcEntries(record.campaignId, record.id, keys, readerKeys);
+  const reader = userId ?? record.ownerId;
+  const readerKeys = list.memberKeys[reader];
+  if (readerKeys) await shareNpcEntries(record.campaignId, record.id, keys, { userId: reader, publicKeys: readerKeys });
   if (!userId) return;
   const publicKeys = list.memberKeys[userId];
   if (!publicKeys) throw new CharacterApiError(422, 'member keys missing');
