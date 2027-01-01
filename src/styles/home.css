@@ -662,6 +662,16 @@
   mask: radial-gradient(closest-side, #000 66%, transparent);
 }
 
+/* Steps the script keeps back until they are asked for */
+.realm-road li[hidden] {
+  display: none;
+}
+
+.realm-road [data-more]:not([hidden]) {
+  margin-left: 2.75rem;
+  color: var(--ink-red);
+}
+
 /* A cross where we were, a ring where we are going */
 .realm-road li::after {
   content: "";
@@ -875,7 +885,7 @@
 /* The roadmap as one way over the whole parchment, where all steps of a row fit beside each other */
 @media (min-width: 75rem) {
   .realm-road {
-    height: 58rem;
+    height: calc(var(--h) * 1rem);
     margin: 0;
     padding: 0;
   }
@@ -896,15 +906,21 @@
     font-size: 2rem;
   }
 
-  .realm-road__heading[data-part="done"] { top: 5%; }
-  .realm-road__heading[data-part="now"] { top: 34%; }
-  .realm-road__heading[data-part="planned"] { top: 62%; }
+  .realm-road :is(.realm-road__heading, [data-more]) {
+    top: calc(var(--y, 2.9) * 1rem);
+  }
+
+  .realm-road [data-more] {
+    position: absolute;
+    right: 3.9%;
+    margin: 0;
+  }
 
   .realm-road li,
   .realm-road__here {
     position: absolute;
     left: var(--x);
-    top: var(--y);
+    top: calc(var(--y) * 1rem);
     display: block;
     width: 13%;
     min-height: 0;
@@ -920,11 +936,8 @@
   }
 
   .realm-road ol[data-part="done"] li {
-    width: var(--w);
+    width: 11.5%;
     padding-top: 1.125rem;
-    /* Only words that may not fit at all */
-    hyphens: auto;
-    hyphenate-limit-chars: 13 5 5;
   }
 
   .realm-road ol[data-part="done"] b {
