@@ -15,6 +15,7 @@ import {
   creatureToMonster,
   type StatBlockNames,
   itemFromData,
+  itemInPieces,
   itemToData,
   spellFromData,
   spellToData,
@@ -116,6 +117,9 @@ function hasShapeOf(value: unknown, template: unknown): boolean {
 export function isStashedDraftData(value: unknown, lang: string): value is ContentDraft {
   return hasShapeOf(value, blankDraft('creature', lang));
 }
+
+/** Whether the new entry stands in for its template in the campaign, or is one of its own */
+export const asVariant = (draft: ContentDraft, variant: boolean): ContentDraft => ({ ...draft, variant, ...(draft.template ? { item: itemInPieces(draft.item, draft.template, variant) } : {}) });
 
 /** Puts entry data into the form of its kind; `category` is the feat category of SRD feats */
 export function withData(draft: ContentDraft, kind: WizardKind, data: Record<string, unknown>, lang: string, category?: string, names?: StatBlockNames): ContentDraft {

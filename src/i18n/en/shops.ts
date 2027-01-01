@@ -222,7 +222,7 @@ export const texts = {
       "not-for-sale": "An item has no price.",
       "not-buying": "The merchant doesn't buy an item.",
       haggle: "Haggling is off in this shop.",
-      price: "The prices changed in the meantime.",
+      price: "The prices changed in the meantime, so the order has to be placed again.",
       cash: "The merchant can't pay that much.",
       invalid: "The request didn't match the order.",
       "not-held": "The character doesn't have what the request pays or sells.",

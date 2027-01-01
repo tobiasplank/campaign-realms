@@ -454,8 +454,8 @@ export const texts = {
         character: "Your character traded at the shop {shop}.",
       },
       "shop.declined": {
-        other: "The shop {shop} declined a request of {character}.",
-        character: "The shop {shop} declined a request of your character.",
+        other: "The shop {shop} declined a request of {character}. Nothing was booked.",
+        character: "The shop {shop} declined a request of your character. Nothing was booked.",
       },
       "shop.undone": {
         other: "{actor} undid a trade of {character} at the shop {shop}.",

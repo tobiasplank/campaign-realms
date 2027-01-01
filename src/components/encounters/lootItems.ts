@@ -10,6 +10,7 @@ import type { CampaignKeys } from '../../lib/campaign/keys';
 import { characterContentSources } from '../../lib/campaignContent/characterContent';
 import { loadCampaignContext } from '../../lib/characters/campaignContext';
 import type { Identity } from '../../lib/crypto/identity';
+import { handedOut } from '../../lib/items/bundles';
 import { defaultConditionOf } from '../../lib/items/carried';
 import { cardKind } from '../../lib/items/cards';
 import { activeStages } from '../../lib/items/conditions';
@@ -46,13 +47,15 @@ export async function loadLootItems(
     .all('item')
     .map((entry): LootItemOption => {
       const data = entry.data;
+      const out = handedOut(entry);
       const rarity: ItemRarity | undefined = data.magic?.rarity;
       return {
         ref: entry.ref,
         label: nameOf('item', entry.ref),
         ...(entry.disabled ? { disabled: true } : {}),
         ...(entry.ref.startsWith('srd:item:') ? { slug: entry.ref.slice('srd:item:'.length) } : {}),
-        ...(data.cost ? { cost: data.cost } : {}),
+        ...(out.pieces > 1 ? { pieces: out.pieces } : {}),
+        ...(out.cost ? { cost: out.cost } : {}),
         ...(rarity ? { rarity } : {}),
         consumable: isConsumable({ ref: entry.ref, data }),
         image: entryImage(entry),

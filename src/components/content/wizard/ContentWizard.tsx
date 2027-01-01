@@ -64,7 +64,7 @@ import TemplatePicker, { fetchSrdTemplate, type SrdTemplate } from './TemplatePi
 import { gearChoices, gearProblemText, StartingEquipmentFields, ToolProficiencyFields } from './GearFields';
 import type { GiftChoices } from './GrantEditor';
 import GrantEditor from './LateGrantEditor';
-import { blankDraft, draftData, isStashedDraftData, textOf, withData, type ContentDraft } from './draft';
+import { asVariant, blankDraft, draftData, isStashedDraftData, textOf, withData, type ContentDraft } from './draft';
 import { clearEditTarget, dropStashedDraft, getEditTarget, readStashedDraft, setEditTarget, stashDraft, type StashedDraft } from './handoff';
 import { offeredChoices, statBlockChoices } from './statBlockRefs';
 import type { SrdName } from '../../../lib/srd/load';
@@ -259,7 +259,7 @@ async function openStored(props: ContentWizardProps, identity: Identity): Promis
       try {
         const template = await fetchSrdTemplate(templateKind, props.mode.template);
         // A second variant of the same SRD entry would push the first one out of the manifest
-        initial = { ...withTemplate(initial, kind, template, props.lang, props.srd, namesIn(props.lang)), variant: props.mode.variant && !hasVariant(library, templateKind, props.mode.template) };
+        initial = asVariant(withTemplate(initial, kind, template, props.lang, props.srd, namesIn(props.lang)), props.mode.variant && !hasVariant(library, templateKind, props.mode.template));
         // Made from a text item: the template gives the values, name and description stay the text item's
         if (props.prefill && props.prefillName) initial = { ...initial, name: props.prefillName };
       } catch (err) {
@@ -632,14 +632,14 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
           dictionary={dictionary}
           facts={factsOf}
           onApply={(template) =>
-            setData((current) => ({ ...withTemplate(current, kind, template, lang, props.srd, refs.names), variant: current.variant && !hasVariant(library, templateKind, template.slug) }))
+            setData((current) => asVariant(withTemplate(current, kind, template, lang, props.srd, refs.names), current.variant && !hasVariant(library, templateKind, template.slug)))
           }
         />
         {data.template && (
           <div className="realm-surface space-y-2 p-4">
             <Toggle
               checked={data.variant}
-              onChange={(variant) => update({ variant })}
+              onChange={(variant) => setData((current) => asVariant(current, variant))}
               label={t.template.variant}
               description={creature ? t.template.variantHint : t.template.variantHintEntry}
               disabled={exists}

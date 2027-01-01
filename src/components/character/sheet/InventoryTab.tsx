@@ -60,6 +60,7 @@ import { searchId, useSearchFilter } from './searchContext';
 import { activeStages, conditionLevel, stageName } from '../../../lib/items/conditions';
 import { defaultConditionOf } from '../../../lib/items/carried';
 import type { ItemFilter } from '../../../lib/campaign/offerPicker';
+import { pieceCost } from '../../../lib/items/bundles';
 import { cardKind, cardRarity } from '../../../lib/items/cards';
 import { weaponAttacks } from '../../../lib/play/attacks';
 import { equip, unequip, assumedEquipped, bothHands, canUseUp, consumeOf, curesOf, dosesOf, EQUIPMENT_SLOTS, handednessOf, healingOf, refuel, setFuel, wornFromLines, type DraggedLine, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
@@ -396,7 +397,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         image: entryImage(rules),
         rarity: cardRarity(rules?.data),
         weight: itemWeight(rules),
-        value: rules?.data.cost ?? 0,
+        value: pieceCost(rules) ?? 0,
         worn: slot !== null,
         line: { ref: entry.ref, ...(entry.condition ? { condition: entry.condition } : {}) },
         effect: healing
