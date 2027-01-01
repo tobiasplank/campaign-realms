@@ -621,6 +621,7 @@ export const texts: typeof english = {
       actions: "Aktionen",
       spells: "Zauber",
       noSlots: "Kein Zauberplatz mehr frei",
+      noCharges: "Nicht genug Ladungen übrig",
       castBlocked: {
         short: "Auf dem Gerät der spielenden Person wirken",
         owner: "Zauber mit Zauberplätzen kann nur die Person wirken, der der Charakter gehört, denn ihr Gerät verwaltet die Plätze. Zaubertricks gehen auch von hier.",

@@ -37,6 +37,7 @@ import { applyInventoryChanges, itemKey, type HeldItem, type TransferLine } from
 import { isAlreadyDecided } from '../../../lib/campaign/inventoryStore';
 import { contentKey } from '../../../lib/srd/content';
 import { useItemCareContext } from '../useItemCare';
+import { useSupplies } from '../useSupplies';
 import RepairDrawer from './RepairDrawer';
 import { itemFacts } from './itemFacts';
 import ConditionSetPanel from './ConditionSetPanel';
@@ -59,9 +60,10 @@ import { searchId, useSearchFilter } from './searchContext';
 import { activeStages, conditionLevel, stageName } from '../../../lib/items/conditions';
 import { defaultConditionOf } from '../../../lib/items/carried';
 import type { ItemFilter } from '../../../lib/campaign/offerPicker';
+import { pieceCost } from '../../../lib/items/bundles';
 import { cardKind, cardRarity } from '../../../lib/items/cards';
 import { weaponAttacks } from '../../../lib/play/attacks';
-import { equip, unequip, assumedEquipped, bothHands, consumeOf, curesOf, dosesOf, EQUIPMENT_SLOTS, handednessOf, healingOf, isConsumable, refuel, setFuel, wornFromLines, type DraggedLine, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
+import { equip, unequip, assumedEquipped, bothHands, canUseUp, consumeOf, curesOf, dosesOf, EQUIPMENT_SLOTS, handednessOf, healingOf, refuel, setFuel, wornFromLines, type DraggedLine, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
 import { slotFor } from '../../../lib/play/slotFor';
 import { arrivesLoose, assignPack, containersOf, contentsOf, isContainer, moveToPack, packedCount, packsNow, packWeight, renamePack, unpackItem, type Packs } from '../../../lib/play/packs';
 import { readDragged, useOfferToPortrait } from '../../play/itemDrag';
@@ -306,6 +308,10 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const weight = carriedWeight(weightLines, itemOf, coinCount, equipment?.liquids);
   const capacity = carryingCapacity(sheet.abilities.str.score, sheet.size);
   const needs = dailyNeeds(sheet.size);
+  // Where the campaign keeps no track of provisions, nobody eats or drinks for the day
+  const supplies = useSupplies();
+  const loadOnly = sheet.creature !== undefined || !supplies.food;
+  const usable = (ref: string) => canUseUp(itemOf(ref), supplies);
   const lineWeight = (line: TransferLine) => line.items.reduce((sum, item) => sum + ('ref' in item ? itemWeight(itemOf(item.ref)) * item.quantity : 0), 0) + Object.values(line.coins).reduce((sum, count) => sum + count, 0) / COINS_PER_POUND;
   // Taking more than the carrying capacity allows is refused (SRD: a creature can't carry more)
   const tooHeavy = (gain: number) => gain > 0 && weight + gain > capacity;
@@ -339,7 +345,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     const length = itemLength(rules);
     if (length) parts.push(formatMeasure(length * quantity, 'foot', lang));
     const liquid = liquidOf(rules);
-    if (liquid?.capacity) parts.push(formatMessage(e.liquidFill, { pints: formatUnits(waterIn(ref, quantity, liquid.capacity, equipment?.liquids), 'pint', lang), capacity: formatMeasure(liquid.capacity * quantity, 'pint', lang) }));
+    if (liquid?.capacity && supplies.food) parts.push(formatMessage(e.liquidFill, { pints: formatUnits(waterIn(ref, quantity, liquid.capacity, equipment?.liquids), 'pint', lang), capacity: formatMeasure(liquid.capacity * quantity, 'pint', lang) }));
     else if (liquid?.contains) parts.push(formatMeasure(liquid.contains * quantity, 'pint', lang));
     const water = liquid?.capacity ? waterIn(ref, quantity, liquid.capacity, equipment?.liquids) * POUNDS_PER_PINT : 0;
     parts.push(formatMeasure(itemWeight(rules) * quantity + water, 'pound', lang));
@@ -391,7 +397,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         image: entryImage(rules),
         rarity: cardRarity(rules?.data),
         weight: itemWeight(rules),
-        value: rules?.data.cost ?? 0,
+        value: pieceCost(rules) ?? 0,
         worn: slot !== null,
         line: { ref: entry.ref, ...(entry.condition ? { condition: entry.condition } : {}) },
         effect: healing
@@ -415,7 +421,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const canTrade = ledger !== null && (ledger.partners.length > 0 || ledger.parties.length > 0 || ledger.trades.length > 0 || ledger.negotiations.length > 0);
 
   // Using up a consumable: one fewer in a campaign; a healing potion rolls and heals
-  const consumables = items.filter((entry): entry is HeldItem & { ref: string } => 'ref' in entry && isConsumable(itemOf(entry.ref)));
+  const consumables = items.filter((entry): entry is HeldItem & { ref: string } => 'ref' in entry && usable(entry.ref));
   const takeOne = async (line: WornItem): Promise<string | null> => (ledger ? ledger.use([{ ref: line.ref, quantity: 1, ...(line.condition ? { condition: line.condition } : {}) }]) : null);
   /** Undo for a toast: takes the ledger entry back, and what the action changed on the play state */
   const undoWith = (entryId: string | null, takeBack?: TakeBack) => async () => {
@@ -475,7 +481,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
       const id = took ? await takeOne(line) : null;
       const patch: Parameters<NonNullable<typeof equipment>['onLife']>[0] = {};
       const nourish = itemUse(item).nourish;
-      if (equipment && nourish) {
+      if (equipment && nourish && supplies.food) {
         let next = live.current.equipment?.sustenance;
         if (nourish.food) next = eat(next, nourish.food);
         if (nourish.water) next = drink(next, nourish.water);
@@ -498,13 +504,13 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     }
   };
   // The portrait in the sheet's head takes consumables as well
-  useOfferToPortrait(dragging && equipment ? isConsumable(itemOf(dragging.ref)) : null, (line) => {
+  useOfferToPortrait(dragging && equipment ? usable(dragging.ref) : null, (line) => {
     setDragging(null);
     void consumeItem(line);
   });
   // Water containers: drink a pint (an eighth of a gallon), or fill them up again
   const waterContainers = items.flatMap((entry) => {
-    if (!('ref' in entry)) return [];
+    if (!('ref' in entry) || !supplies.food) return [];
     const capacity = liquidOf(itemOf(entry.ref))?.capacity;
     return capacity && itemUse(itemOf(entry.ref)).category !== 'consumable' ? [{ ref: entry.ref, held: entry.quantity, capacity }] : [];
   });
@@ -598,7 +604,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     const lineId = itemKey(own);
     const ordered = (ledger?.ordered ?? []).reduce((sum, entry) => sum + ('ref' in entry && contentKey(entry.ref) === contentKey(line.ref) ? entry.quantity : 0), 0);
     const leaving = (count: number) => ({ ref: line.ref, items, count: count + ordered });
-    const verb = equipment && ledger && isConsumable(item) ? (consumeOf(item)?.verb ?? 'apply') : null;
+    const verb = equipment && ledger && usable(line.ref) ? (consumeOf(item)?.verb ?? 'apply') : null;
     return (
       <ItemWindow
         key={`${line.ref}|${line.condition ?? ''}`}
@@ -744,6 +750,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
             dictionary={dictionary}
             dragging={dragging}
             onDragEnd={() => setDragging(null)}
+            canUse={usable}
             onPortrait={(dropped) => (dropped ? void consumeItem(dropped) : setUsingOpen(true))}
             onRefuel={(slot, fuel) => void refuelSlot(slot, fuel)}
             onDetails={(slot, line) => setDetailRef(line.ref, line.condition, slot)}
@@ -786,9 +793,9 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
       )}
       {equipment && (
         <section>
-          <h3 className="realm-sheet-title">{sheet.creature ? dictionary.needs.load : dictionary.needs.heading}</h3>
+          <h3 className="realm-sheet-title">{loadOnly ? dictionary.needs.load : dictionary.needs.heading}</h3>
           <NeedsBars
-            loadOnly={sheet.creature !== undefined}
+            loadOnly={loadOnly}
             food={equipment.sustenance?.food ?? 0}
             foodNeed={needs.food}
             water={equipment.sustenance?.water ?? 0}

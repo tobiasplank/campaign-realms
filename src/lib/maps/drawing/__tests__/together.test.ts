@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LiveType } from '../../../realtime/live';
+import { turn } from '../../../crypto/__tests__/packingInStep';
 import { packText } from '../../../crypto/packing';
 import { partsOf, removePart, setPart } from '../merge';
 import { openDrawing, SAVE_AFTER_MS, type DrawingSaver } from '../saving';
@@ -8,6 +9,8 @@ import { ASK_AGAIN_MS, GONE_AFTER_MS, HOLD_FOR_MS, openTogether, packShared, par
 import { inDrawingOrder, type RoomPart } from '../parts';
 import { barrel, idOf, room } from './examples';
 import { server } from './pieceServer';
+
+vi.mock('../../../crypto/packing', () => import('../../../crypto/__tests__/packingInStep'));
 
 const CELLAR: DrawingSettings = { title: 'Old cellar', x: 0, y: 0, width: 40, height: 30, ground: 'meadow@1', cell: null, grid: null };
 
@@ -52,7 +55,7 @@ function relay(store: Parameters<typeof openDrawing>[0]) {
     }
   };
   const join = async (name: string): Promise<Editor> => {
-    const saver = await openDrawing(store);
+    const saver = await openDrawing(store, { writer: `${name}0`.repeat(8) });
     let state: TogetherState = { peers: [], broken: false };
     const together = openTogether({
       saver,
@@ -97,7 +100,6 @@ function relay(store: Parameters<typeof openDrawing>[0]) {
 }
 
 describe('drawing together', () => {
-  // Packing uses real streams
   beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }));
   afterEach(() => {
     vi.useRealTimers();
@@ -107,7 +109,7 @@ describe('drawing together', () => {
   const pass = async (ms: number, step = 50) => {
     for (let gone = 0; gone < ms; gone += step) {
       await vi.advanceTimersByTimeAsync(step);
-      await new Promise((resolve) => setImmediate(resolve));
+      await turn();
     }
   };
 
@@ -124,8 +126,8 @@ describe('drawing together', () => {
     expect([ben.parts(), ben.saver.current().settings?.title]).toEqual([[barrel(1)], 'Old cellar']);
     expect(rows.size).toBe(0);
     await pass(SAVE_AFTER_MS + 1000);
-    // Packing runs beside the clock of the test; the signal to load comes only once it is stored
-    while (rows.size === 0) await new Promise((resolve) => setImmediate(resolve));
+    // The signal to load comes only once it is stored
+    expect(rows.size).toBeGreaterThan(0);
     await ben.saver.refresh();
     // Long after the time a browser would take it over
     for (let minute = 0; minute < 2; minute += 1) await pass(60_000, 1000);
@@ -706,13 +708,13 @@ describe('drawing together', () => {
     const read = async (value: object) => parseChanges(await unpackShared(await packShared(value)));
     expect(await read({ entries: [entry] })).toEqual({ entries: [entry], settings: null, stamps: new Map() });
     expect(await read({ entries: [], settings })).toEqual({ entries: [], settings, stamps: new Map() });
-    const known = { id: idOf(1), loaded: 2, set: [{ field: 'x+y+width+height', step: 3, writer: 'b'.repeat(16) }, { field: `opening ${idOf(5)}`, step: 4, writer: 'b'.repeat(16) }] };
+    const known = { id: idOf(1), step: 2, writer: 'a'.repeat(16), set: [{ field: 'x+y+width+height', step: 3, writer: 'b'.repeat(16) }, { field: `opening ${idOf(5)}`, step: 4, writer: 'b'.repeat(16) }] };
     const later = { ...entry, step: 4 };
-    expect((await read({ entries: [later], stamps: [known] }))?.stamps).toEqual(new Map([[idOf(1), { loaded: 2, set: new Map(known.set.map(({ field, ...stamp }) => [field, stamp])) }]]));
+    expect((await read({ entries: [later], stamps: [known] }))?.stamps).toEqual(new Map([[idOf(1), { made: { step: 2, writer: 'a'.repeat(16) }, set: new Map(known.set.map(({ field, ...stamp }) => [field, stamp])) }]]));
     const [one] = known.set;
     // Later than the part itself, or about a part that isn't in it: no change after it could win
-    for (const wrong of [{ ...known, loaded: 5 }, { ...known, set: [{ ...known.set[0], step: 5 }] }, { ...known, id: idOf(2) }]) expect(await read({ entries: [later], stamps: [wrong] })).toBeNull();
-    for (const wrong of [{}, [{ ...known, id: 'x' }], [{ ...known, loaded: -1 }], [{ id: idOf(1), loaded: 1 }], [{ ...known, more: 1 }], ...[{ ...one, writer: 'b' }, { ...one, step: 0 }, { ...one, field: 'opening x' }, { ...one, field: 'x'.repeat(41) }, { ...one, more: 1 }].map((set) => [{ ...known, set: [set] }]), [{ ...known, set: Array.from({ length: 201 }, () => one) }]]) expect(await read({ entries: [later], stamps: wrong })).toBeNull();
+    for (const wrong of [{ ...known, step: 5 }, { ...known, set: [{ ...known.set[0], step: 5 }] }, { ...known, id: idOf(2) }]) expect(await read({ entries: [later], stamps: [wrong] })).toBeNull();
+    for (const wrong of [{}, [{ ...known, id: 'x' }], [{ ...known, step: 0 }], [{ ...known, writer: 'a' }], [{ id: idOf(1), step: 1 }], [known, known], [{ ...known, more: 1 }], ...[{ ...one, writer: 'b' }, { ...one, step: 0 }, { ...one, field: 'opening x' }, { ...one, field: 'x'.repeat(41) }, { ...one, more: 1 }].map((set) => [{ ...known, set: [set] }]), [{ ...known, set: Array.from({ length: 201 }, () => one) }]]) expect(await read({ entries: [later], stamps: wrong })).toBeNull();
     for (const wrong of [{}, { settings }, { entries: {} }, { entries: [], more: 1 }, { entries: [{ ...entry, more: 1 }] }, { entries: [], settings: { ...settings, width: -1 } }, { entries: Array.from({ length: 201 }, () => entry) }]) expect(await read(wrong)).toBeNull();
     expect(parsePresence({})).toEqual({ hold: null, finishing: false });
     expect(parsePresence({ hold: { id: idOf(1), turn: 2 }, finishing: true })).toEqual({ hold: { id: idOf(1), turn: 2 }, finishing: true });

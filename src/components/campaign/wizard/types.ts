@@ -1,6 +1,7 @@
 /**
  * Data and props shared by creating a campaign and its settings.
  */
+import type { SupplyRules } from '../../../lib/campaign/supplyRules';
 import type { CampaignModules } from '../../../types/database.types';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { CampaignCrops } from '../../../lib/images/campaignCrops';
@@ -32,6 +33,8 @@ export interface CampaignFormData {
   units: UnitChoice;
   /** Players change prepared spells only after a rest (module_settings.spellChanges) */
   spellsAfterRest: boolean;
+  /** Whether ammunition and provisions are used up (module_settings.suppliesOff) */
+  supplies: SupplyRules;
   /** When characters wait for a DM role's approval (module_settings.approval) */
   approval: ApprovalMode;
   /** Reaction time and fight history of the encounters module (module_settings.encounters, P8.3) */

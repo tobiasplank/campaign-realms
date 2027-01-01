@@ -99,7 +99,7 @@ export default function RoutePanel({ lang, roads: tool, own: ownMeans, scale, on
     if (day.travel === 24 * 60) return t.nonstop;
     return formatMessage(nights === MOST_NIGHTS_NAMED ? t.twoDays : t.manyDays, { days: nights + 1, nights });
   };
-  const detailOf = (route: Route): string => formatMessage(t.detail, { length: milesText(route.miles, lang), time: timeText(route.minutes, lang), days: daysOf(route) });
+  const detailOf = (route: Route): string => formatMessage(t.detail, { length: milesText(route.miles, lang), time: timeText(route.minutes, lang) });
 
   const sorted = [...places].sort((a, b) => compareLabels(a.name, b.name, lang));
   const stopField = (at: Exclude<Picking, 'own'>, stop: Stop | null, label: string) => (
@@ -175,10 +175,22 @@ export default function RoutePanel({ lang, roads: tool, own: ownMeans, scale, on
                 value={now.own ? 'own' : String(chosen)}
                 onChange={setWanted}
                 options={routes.map((entry, index) => ({ value: entry.own ? 'own' : String(index), label: titleOf(entry, index), detail: detailOf(entry.route) }))}
-                hint={hoursADay < 24 ? formatMessage(t.dayHint, { hours: new Intl.NumberFormat(lang).format(hoursADay) }) : undefined}
               />
+              <dl className="realm-surface realm-list-rule mt-3 px-4">
+                {[
+                  [t.length, milesText(now.route.miles, lang)],
+                  [t.time, timeText(now.route.minutes, lang)],
+                  [t.withCamps, daysOf(now.route)],
+                ].map(([name, value]) => (
+                  <div key={name} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5">
+                    <dt className="text-fg-secondary">{name}</dt>
+                    <dd className="font-semibold text-fg">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              {hoursADay < 24 && <p className="mt-1.5 text-2xs text-fg-muted">{formatMessage(t.dayHint, { hours: new Intl.NumberFormat(lang).format(hoursADay) })}</p>}
               <p className="sr-only" role="status">
-                {detailOf(now.route)}
+                {`${detailOf(now.route)}, ${daysOf(now.route)}`}
               </p>
               {detour && (
                 <div className="mt-3">

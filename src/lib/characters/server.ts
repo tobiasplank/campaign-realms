@@ -19,6 +19,8 @@ import type { CampaignRole } from '../../types/database.types';
 import type { Database } from '../../types/supabase.generated';
 import { canBringCharacters, isCampaignDm } from '../rbac';
 import { parseCharacterRules } from '../campaign/rules';
+import { supplyRules } from '../campaign/supplyRules';
+import { campaignUnitSystem } from '../campaign/units';
 import { CHARACTER_SECTIONS, type CharacterSectionName } from '../crypto/characterSections';
 import type { CharacterOutline } from './freshRecords';
 import { CHECKPOINT_SECTIONS, sameRevisions, toCheckpointReason, type StoredCheckpoint } from './checkpoints';
@@ -556,7 +558,7 @@ export type { WizardCampaign };
 export async function loadWizardCampaign(supabase: ServerClient, userId: string, publicId: string | null): Promise<WizardCampaign | null> {
   const normalized = publicId?.toLowerCase() ?? null;
   if (!isPublicId(normalized)) return null;
-  const { data: campaign, error } = await supabase.from('campaigns').select('id, public_id, title, character_rules').eq('public_id', normalized).maybeSingle();
+  const { data: campaign, error } = await supabase.from('campaigns').select('id, public_id, title, character_rules, module_settings').eq('public_id', normalized).maybeSingle();
   noteUnread(error);
   if (!campaign) return null;
   const { data: member, error: memberError } = await supabase
@@ -573,6 +575,8 @@ export async function loadWizardCampaign(supabase: ServerClient, userId: string,
     publicId: campaign.public_id,
     title: campaign.title,
     rules: parseCharacterRules(campaign.character_rules),
+    supplies: supplyRules(campaign.module_settings),
+    units: campaignUnitSystem(campaign.module_settings),
     ...(isCampaignDm(role) ? { dm: true as const } : {}),
   };
 }

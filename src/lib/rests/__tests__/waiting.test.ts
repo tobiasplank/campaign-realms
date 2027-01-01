@@ -58,6 +58,20 @@ describe('booking a rest', () => {
   });
 });
 
+describe('a day with too little food', () => {
+  const hungry = { ...emptyPlayState(), sustenance: { food: 0, water: 0, fasting: 6 } };
+  const rest = { id: 'a', at: 10, minutes: 480 };
+  it('brings Exhaustion where the campaign keeps track of provisions', () => {
+    expect(bookRest(hungry, limits, rest, facts, 'mira')?.state.exhaustion).toBeGreaterThan(0);
+  });
+  it('brings nothing where it does not, and is forgotten', () => {
+    const taken = bookRest(hungry, limits, rest, { ...facts, needs: null }, 'mira');
+    expect(taken).toMatchObject({ kind: 'long', day: null });
+    expect(taken?.state.exhaustion).toBeUndefined();
+    expect(taken?.state).not.toHaveProperty('sustenance');
+  });
+});
+
 describe('waiting rests', () => {
   it('are opened in their order, also with an older key', async () => {
     const old = keysOf(1, 1);

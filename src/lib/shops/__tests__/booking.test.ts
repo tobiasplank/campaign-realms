@@ -239,6 +239,63 @@ describe('booking when prices are missing', () => {
   });
 });
 
+describe('variants of SRD items', () => {
+  const ID = '01900000-0000-7000-8000-0000000000d1';
+  const variant = (slug: string, data: object, visibility = 'party') => {
+    world.library = async () => ({
+      entries: [{ id: ID, kind: 'item', visibility, handle: { revision: 1 }, payload: { name: { en: 'Our own' }, data } }],
+      ruleset: { manifest: { overrides: { [`srd:item:${slug}`]: ID }, excluded: [], characterOptions: {} } },
+    });
+  };
+  const gold = (amount: number) => ({ [`${STANDARD_CURRENCY}:gp`]: amount });
+  const longswordAt = async (cost: number) => {
+    const { srd } = await import('../../rules/srd521/__tests__/fixtures');
+    return { ...srd.get('item', 'longsword')!.data, cost };
+  };
+  const shopWith = (changes: object) => world.rows.set(SHOP, { kind: 'shop', version: 1, payload: { ...(world.rows.get(SHOP)!.payload as ShopPayload), ...changes } });
+
+  it('are bought at their own price, and an order at the old one is declined without booking', async () => {
+    variant('longsword', await longswordAt(2000));
+    expect(await run()).toEqual({ booked: 0, declined: 1 });
+    expect([stock(), journal()[0].reason]).toEqual([2, 'price']);
+    world.status = 'pending';
+    world.request = { coins: gold(-20) };
+    expect(await run()).toEqual({ booked: 1, declined: 0 });
+    expect(stock()).toBe(1);
+  });
+
+  it('are sold at their own price', async () => {
+    variant('longsword', await longswordAt(2000));
+    shopWith({ buyback: 50, services: { buys: ['weapon'], repairs: [] } });
+    const sale = (amount: number) => ({ coins: gold(amount), items: [{ ref: world.ref, quantity: -1 }], shop: { id: SHOP, order: { buy: [], sell: [{ ref: world.ref, quantity: 1 }], haggle: {} } } });
+    world.request = sale(10);
+    expect(await run()).toEqual({ booked: 1, declined: 0 });
+  });
+
+  it('leave the price a shop set for its goods alone', async () => {
+    variant('longsword', await longswordAt(2000));
+    shopWith({ stock: [{ id: LINE, ref: world.ref, quantity: 2, price: 1500 }] });
+    expect(await run()).toEqual({ booked: 1, declined: 0 });
+  });
+
+  it('that not everybody reads leave the original in place', async () => {
+    variant('longsword', await longswordAt(2000), 'gm');
+    expect(await run()).toEqual({ booked: 1, declined: 0 });
+  });
+
+  it('keep an order waiting while their key is missing, or nobody knows whether there are any', async () => {
+    const open = { entries: [], ruleset: { manifest: { overrides: { 'srd:item:longsword': ID }, excluded: [], characterOptions: {} } } };
+    world.library = async () => ({ ...open, unreadable: [{ id: ID, kind: 'item', reason: 'no-key' }] });
+    expect(await run()).toEqual({ booked: 0, declined: 0 });
+    world.library = async () => Promise.reject(new Error('offline'));
+    expect(await run()).toEqual({ booked: 0, declined: 0 });
+    expect(world.decisions).toEqual([]);
+    // A damaged one never opens: the original stays in use, as on the sheet
+    world.library = async () => ({ ...open, unreadable: [{ id: ID, kind: 'item', reason: 'damaged' }] });
+    expect(await run()).toEqual({ booked: 1, declined: 0 });
+  });
+});
+
 describe('one booking per order', () => {
   const cash = () => (world.rows.get(SECRET)!.payload as ShopSecretPayload).cash;
   const change = (id: string, payload: object) => {
@@ -607,7 +664,8 @@ describe('a paper in a shop', () => {
       expect(requests).toBe(3);
       expect(secret().plundered).toMatchObject([{ papers: [{ id: PAPER }, { id: OTHER }] }]);
       expect([shop().papers, world.paper.holder, world.paper.given]).toEqual([undefined, PLAYER, [second]]);
-    });
+      // Really waits for the second the server asks for
+    }, 30_000);
 
     it('stays on the shelf when the connection breaks or its receiver has no key', async () => {
       online = false;

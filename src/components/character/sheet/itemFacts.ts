@@ -9,6 +9,7 @@ import '../../../i18n/parts/items';
 import '../../../i18n/parts/wearers';
 import type { CurrencyBook } from '../../../lib/campaign/currency';
 import { copperToCoins } from '../../../lib/campaign/inventory';
+import { pieceCost } from '../../../lib/items/bundles';
 import { itemWeight } from '../../../lib/items/load';
 import { itemUse } from '../../../lib/items/use';
 import { localDice } from '../../../lib/play/dice';
@@ -52,7 +53,8 @@ export function itemFacts(rules: NonNullable<Parameters<typeof itemUse>[0]>, { h
   if (!rules.data.magic && !use.slots?.length && !use.consume && !use.container && !use.fuelFor && use.category === 'gear') facts.push([e.facts.use, e.facts.roleplay]);
   if (itemWeight(rules) > 0) facts.push([e.facts.weight, formatMeasure(itemWeight(rules), 'pound', lang)]);
   if (held) facts.push([e.facts.held, held]);
-  if (rules.data.cost !== undefined) facts.push([e.facts.price, formatPurse(copperToCoins(rules.data.cost, book), book, dictionary.currencies, lang)]);
+  const cost = pieceCost(rules);
+  if (cost !== undefined) facts.push([e.facts.price, formatPurse(copperToCoins(cost, book), book, dictionary.currencies, lang)]);
   if (condition) facts.push([dictionary.itemConditions.conditionHouseRule, condition]);
   if (durability) facts.push([e.facts.durability, formatMessage(e.facts.durabilityPerStage, { total: durability })]);
   return facts;

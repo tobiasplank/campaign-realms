@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch" },
+  "summary": "Close the strip between the header and the tabs of a character sheet where the page showed through while scrolling"
+}

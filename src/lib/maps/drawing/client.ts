@@ -6,6 +6,7 @@
 import { fetchWire } from '../../api/client';
 import { arr, int, looseObject, narrowed, nullable, obj, str } from '../../api/wire';
 import type { DrawingEntry } from './merge';
+import type { FieldStamps } from './pending';
 import { unpackPiece } from './pieces';
 import { openPiece, sealPiece } from './seal';
 import type { StampedSettings } from './settings';
@@ -34,6 +35,7 @@ export interface LoadedPiece {
   /** Packed bytes, for `roomLeft` */
   size: number;
   entries: DrawingEntry[];
+  stamps: ReadonlyMap<string, FieldStamps>;
   settings: StampedSettings | null;
 }
 
@@ -83,7 +85,7 @@ async function fetchPieces(campaignId: string, drawingId: string, key: string, w
       const content = await openPiece(key, { campaignId, drawingId, slot: piece.slot, revision: piece.revision }, piece);
       const payload = content && (await unpackPiece(content));
       if (!payload) throw new DrawingDamagedError();
-      return { slot: piece.slot, revision: piece.revision, size: content.length, entries: payload.entries, settings: payload.settings ?? null };
+      return { slot: piece.slot, revision: piece.revision, size: content.length, ...payload };
     }),
   );
 }

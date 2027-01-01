@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "patch" },
+  "summary": "Putting coins and items into the party chest again after a lost connection stores them once"
+}

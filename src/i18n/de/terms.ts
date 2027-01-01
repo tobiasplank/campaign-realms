@@ -64,6 +64,8 @@ export const texts: typeof english = {
       concentration: "Der Zauber wirkt nur, solange du dich auf ihn konzentrierst. Das geht immer nur mit einem Zauber. Wirst du verletzt, kann er abbrechen.",
       ritual: "Nimmst du dir 10 Minuten mehr Zeit, kostet der Zauber keinen Zauberplatz. Im Kampf dauert das zu lange.",
     },
+    /** Instead of the text about ammunition, where the campaign keeps no track of it */
+    uncounted: "Diese Waffe braucht Pfeile oder Bolzen. In dieser Kampagne gehen sie nie aus.",
     own: {
       label: "Bei dir:",
       weapons: "{weapons}.",

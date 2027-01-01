@@ -63,6 +63,7 @@ import type { RepairMaterial } from '../rules/srd521/repair';
 import type { CounterRecharge, MagicItemKind, MaterialGrade } from '../srd/schema';
 import { averageOfDice, challengeDefaults } from '../rules/srd521/monsters';
 import { recordOf } from '../validate';
+import { BUNDLES, pieceOf } from '../items/bundles';
 
 // ---------------------------------------------------------------------------
 // Rules tables
@@ -681,6 +682,25 @@ export const blankItem = (): ItemForm => ({
   useLength: 0,
   kept: {},
 });
+
+/**
+ * Ammunition of the SRD as the template of a new item: weight and price of a
+ * whole bundle become those of one piece, because a campaign's own items
+ * count by the piece. A variant stands in for the SRD item and keeps the
+ * bundle. Values changed by hand stay.
+ */
+export function itemInPieces(form: ItemForm, template: string, variant: boolean): ItemForm {
+  const bundle = Object.hasOwn(BUNDLES, template) ? BUNDLES[template] : null;
+  if (!bundle || variant === Boolean(form.kept.bundle)) return form;
+  const [from, to] = variant ? [pieceOf(bundle), bundle] : [bundle, pieceOf(bundle)];
+  const { bundle: _bundle, ...kept } = form.kept;
+  return {
+    ...form,
+    weight: form.weight === from.weight ? to.weight : form.weight,
+    costGp: form.costGp === from.cost / 100 ? to.cost / 100 : form.costGp,
+    kept: variant ? { ...kept, bundle: { quantity: bundle.quantity, storage: bundle.storage } } : kept,
+  };
+}
 
 export function itemFromData(data: ItemData, lang: string): ItemForm {
   const form = blankItem();

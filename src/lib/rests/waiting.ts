@@ -4,6 +4,7 @@
  * and booked there. Loads only when one waits.
  */
 import { ensureCampaignKeys } from '../campaign/keys';
+import type { SupplyRules } from '../campaign/supplyRules';
 import type { Identity } from '../crypto/identity';
 import { parseDice, rollD20, rollFormula, type Rng } from '../play/dice';
 import { endDay } from '../play/sustenance';
@@ -29,18 +30,18 @@ export interface RestingCharacter {
 /** What a rest asks of the sheet besides its limits */
 export interface RestFacts {
   trance: boolean;
-  /** Food and water a day needs, and the bonus of the save against going hungry */
-  needs: { food: number; water: number; conSave: number };
+  /** Food and water a day needs, and the bonus of the save against going hungry; null where the campaign keeps no track of them */
+  needs: { food: number; water: number; conSave: number } | null;
   /** Rests after which something may be chosen anew (prepared spells, Weapon Mastery) */
   chooses: Record<RestLength, boolean>;
 }
 
-export function restFacts({ sheet, build, content }: RestingCharacter): RestFacts {
+export function restFacts({ sheet, build, content }: RestingCharacter, supplies: SupplyRules): RestFacts {
   const resolved = resolveBuild(build, content);
   const chooses = (rest: RestLength) => restSwapSlots(resolved, content, rest).length > 0;
   return {
     trance: finishesInTrance(build, content),
-    needs: { ...dailyNeeds(sheet.size), conSave: sheet.abilities.con.save },
+    needs: supplies.food ? { ...dailyNeeds(sheet.size), conSave: sheet.abilities.con.save } : null,
     chooses: { short: chooses('short'), long: chooses('long') },
   };
 }
@@ -79,8 +80,8 @@ export function longRestRolls(state: CharacterPlayState, limits: PlayLimits, { n
     const formula = use.regain && spentUses(state, use.key) > 0 ? parseDice(use.regain) : null;
     if (formula) regained[use.key] = rollFormula(formula, rng).total;
   }
-  const hungry = state.sustenance && endDay(state.sustenance, needs).foodSave;
-  return { needs, regained, ...(hungry ? { foodSave: rollD20(needs.conSave, 'normal', rng).total } : {}) };
+  const hungry = needs && state.sustenance && endDay(state.sustenance, needs).foodSave;
+  return { needs, regained, ...(needs && hungry ? { foodSave: rollD20(needs.conSave, 'normal', rng).total } : {}) };
 }
 
 /** `before`: books what happened ahead of the rest and only counts with it; null when the sheet holds the rest already */

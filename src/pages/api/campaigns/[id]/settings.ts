@@ -13,6 +13,7 @@ import { parseCampaignModules, parseModulesInput } from '../../../../lib/campaig
 import { parseApprovalMode, withApprovalMode } from '../../../../lib/campaign/approvalMode';
 import { parseUnitChoice, withUnitChoice } from '../../../../lib/campaign/units';
 import { withSpellsAfterRest } from '../../../../lib/campaign/spellRule';
+import { parseSupplyRules, withSupplyRules } from '../../../../lib/campaign/supplyRules';
 import { parseEncounterOptionsInput, withEncounterOptions } from '../../../../lib/encounters/settings';
 import { parseJournalSettingsInput, withJournalSettings } from '../../../../lib/journal/entry';
 import { parseCampaignLanguages } from '../../../../lib/campaign/wizard';
@@ -40,6 +41,7 @@ const SETTINGS_KEYS = [
   'character_rules',
   'units',
   'spells_after_rest',
+  'supplies',
   'approval',
   'encounters',
   'journal',
@@ -322,6 +324,12 @@ export const PATCH: APIRoute = async (context) => {
     if (body.spells_after_rest !== undefined) {
       if (typeof body.spells_after_rest !== 'boolean') return apiError(context.locals.locale, 'api.invalidRequest', 400);
       updates.module_settings = withSpellsAfterRest(updates.module_settings ?? existingCampaign.module_settings, body.spells_after_rest);
+    }
+
+    if (body.supplies !== undefined) {
+      const supplies = parseSupplyRules(body.supplies);
+      if (!supplies) return apiError(context.locals.locale, 'api.invalidRequest', 400);
+      updates.module_settings = withSupplyRules(updates.module_settings ?? existingCampaign.module_settings, supplies);
     }
 
     if (body.approval !== undefined) {

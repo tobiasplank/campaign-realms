@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch" },
+  "summary": "The prompt for a Reaction stays in view below the header while the fight or the pursuit is scrolled"
+}

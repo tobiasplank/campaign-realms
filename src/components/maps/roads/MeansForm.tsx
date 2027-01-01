@@ -12,7 +12,7 @@ import '../../../i18n/parts/mapRoads';
 import { ContentRequestError } from '../../../lib/campaignContent/client';
 import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import { isMeansHours, isMeansSpeed, MEANS_LIMITS, MEANS_WAYS, type TravelMeans } from '../../../lib/maps/travel/means';
-import { draftOf, isSame, milesOf, NEW_MEANS, takenIn, type MeansDraft, type SharedMeans } from '../../../lib/maps/travel/meansDraft';
+import { draftOf, isSame, knownBefore, milesOf, NEW_MEANS, takenIn, type MeansDraft, type SharedMeans } from '../../../lib/maps/travel/meansDraft';
 import type { StoredMeans } from '../../../lib/maps/travel/meansStore';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
@@ -43,6 +43,8 @@ export default function MeansForm({ lang, own, opened, onDone, onClose }: MeansF
   const [changed, setChanged] = useState(false);
   /** What was sent last: found again as stored, its answer only got lost */
   const sent = useRef<SharedMeans | null>(null);
+  /** Deleted from here, even when the answer got lost */
+  const removing = useRef(false);
   const set = (part: Partial<MeansDraft>) => setDraft((old) => ({ ...old, ...part }));
   const { name, way, slowed, hours, shared } = draft;
 
@@ -54,13 +56,15 @@ export default function MeansForm({ lang, own, opened, onDone, onClose }: MeansF
     if (busy) return;
     if (!newest) {
       if (!old) return;
-      showToast(formatMessage(form.t.gone, { name: old.means.name }));
+      showToast(formatMessage(removing.current ? form.t.removed : form.t.gone, { name: old.means.name }));
       return form.onDone(null);
     }
     if (old && newest.handle.revision <= old.handle.revision) return;
+    const known = old && knownBefore(old, newest, sent.current);
+    sent.current = null;
     setBefore(newest);
-    if (!old || isSame(newest, old) || (sent.current && isSame(newest, sent.current))) return;
-    setDraft(takenIn(form.draft, old, newest, form.lang));
+    if (!known || isSame(newest, known)) return;
+    setDraft(takenIn(form.draft, known, newest, form.lang));
     setChanged(true);
   }, [newest, busy]);
 
@@ -152,6 +156,7 @@ export default function MeansForm({ lang, own, opened, onDone, onClose }: MeansF
               className="mr-auto"
               onConfirm={() =>
                 run(async () => {
+                  removing.current = true;
                   await own.remove(before);
                   showToast(formatMessage(t.removed, { name: before.means.name }));
                   onDone(null);

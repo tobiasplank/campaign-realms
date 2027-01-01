@@ -1281,22 +1281,85 @@
 }
 
 /* Reaction prompt (G5): an own character is attacked and may react in time. It
-   stays in view while the page scrolls (the scroll area's bottom padding keeps
-   it above the phone's bar) */
+   stays in view while the page scrolls, below the header (campaign-head.css) and
+   above the phone's bar (the scroll area's bottom padding). Where the window is
+   too low for it, its answers scroll by themselves and fade out where more follow */
 .realm-reaction-prompt {
   position: sticky;
   z-index: 31;
-  top: 0.75rem;
-  bottom: 0.75rem;
+  top: var(--realm-clear-over);
+  bottom: calc(0.75rem + var(--realm-live-inset, 0px));
+  max-height: calc(100dvh - var(--realm-head-height) - var(--realm-bottom-inset, 0px) - var(--realm-live-inset, 0px) - 2rem);
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr);
   gap: 0.75rem;
-  padding: 1rem 1.125rem;
+  padding: 1rem 1.125rem 0;
   border: 1px solid transparent;
   border-image: var(--realm-leaf-strong) 24 fill / 24px / 0 round;
   background: linear-gradient(var(--realm-ground), var(--realm-ground)) center / calc(100% - 0.5rem) calc(100% - 0.5rem) no-repeat;
   outline: none;
   animation: realm-drawer-up 200ms ease-out;
+}
+
+.realm-reaction-prompt__ways {
+  min-height: 0;
+  padding: 0 0.75rem 0.75rem;
+  overflow-y: auto;
+  scroll-padding-bottom: 0.75rem;
+  mask: linear-gradient(#000 calc(100% - 0.75rem), transparent);
+}
+
+/* They scroll in their own box, not with the bars at the page's end (campaign-head.css) */
+.realm-reaction-prompt .realm-btn {
+  flex-shrink: 0;
+  scroll-margin-block: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  white-space: normal;
+}
+
+/* Several ask at once: only the newest sticks, or the answers of an older one would show below it and be pressed for the wrong figure */
+.realm-reaction-prompt:has(~ .realm-reaction-prompt) {
+  position: static;
+}
+
+/* Down to the edge, or a strip of the older one's answers stays free below */
+.realm-reaction-prompt ~ .realm-reaction-prompt {
+  bottom: var(--realm-live-inset, 0px);
+}
+
+/* The ground around the strip of what runs right now (campaign-head.css) hides the older one there: it takes its taps, too */
+@media (max-width: 68.74rem) {
+  body:has(.realm-reaction-prompt ~ .realm-reaction-prompt) [data-live]:has(.realm-live)::before {
+    top: -0.25rem;
+    background: var(--realm-ground);
+    pointer-events: auto;
+  }
+}
+
+/* A phone held sideways: the answers stand beside the question */
+@media (max-height: 30rem) and (min-width: 40rem) {
+  .realm-reaction-prompt {
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 1.5rem;
+    padding-top: 0.5rem;
+  }
+
+  .realm-reaction-prompt__ways {
+    grid-row: 1 / -1;
+    grid-column: 2;
+  }
+}
+
+/* Held sideways a phone has no room for both: the strip comes back once the prompt is answered or its time is over */
+@media (max-height: 30rem) and (max-width: 68.74rem) {
+  body:has(.realm-reaction-prompt):has(.realm-live) {
+    --realm-live-inset: 0px;
+  }
+
+  body:has(.realm-reaction-prompt) [data-live]:has(.realm-live) {
+    display: none;
+  }
 }
 
 .realm-reaction-prompt__time {

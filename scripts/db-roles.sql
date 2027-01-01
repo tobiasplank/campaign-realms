@@ -7,7 +7,7 @@
 -- party's chest; and the keys of a full campaign; and the last copy of a
 -- campaign key; and the vaults of an account; and fog and figures on maps; and copies of fight events; and what
 -- became of a play request; and edits of DM roles on characters of players; and what they allow on a sheet; and answers to proposals; and the loot of fights; and rows
--- that follow what a member can open; and the second factor; and rests of the group; and new addresses nobody confirmed; and the deletion of an account. Works on accounts and campaigns of its own and rolls
+-- that follow what a member can open; and the second factor; and rests of the group; and new addresses nobody confirmed; and what an account that goes takes along; and the deletion of an account. Works on accounts and campaigns of its own and rolls
 -- everything back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql

@@ -22,7 +22,7 @@ interface NeedsBarsProps {
   weight: number;
   capacity: number;
   fasting: number;
-  /** Stat blocks keep no food and water: only the load shows */
+  /** Stat blocks and campaigns without provisions keep no food and water: only the load shows */
   loadOnly?: boolean;
   dictionary: TranslationDictionary;
   lang: string;

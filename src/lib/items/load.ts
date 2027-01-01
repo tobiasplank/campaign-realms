@@ -4,6 +4,7 @@
  *
  * - Every item has a weight: the SRD weight, or for items the SRD lists
  *   without one ("—") a small estimate below, so totals add up.
+ * - Ammunition weighs by the piece, not by the bundle it is sold in (bundles.ts).
  * - Coins weigh 1 pound per 50.
  * - Carrying capacity is Strength score x 15 pounds, x0.5 for Tiny, x2
  *   Large, x4 Huge, x8 Gargantuan. A creature can't carry more; it can only
@@ -13,10 +14,9 @@
  *   per gallon). Their fill is kept in the play state (`liquids`).
  */
 import type { ItemData, Size } from '../srd/schema.ts';
+import { pieceWeight, slugOf } from './bundles.ts';
 
 type ItemLike = { ref?: string; data: ItemData } | null | undefined;
-
-const slugOf = (item: ItemLike) => (item?.ref?.startsWith('srd:item:') ? item.ref.slice('srd:item:'.length) : null);
 
 /** Estimates for SRD items listed without a weight (negligible in the SRD table) */
 export const NEGLIGIBLE_WEIGHTS: Record<string, number> = {
@@ -77,12 +77,12 @@ export const POUNDS_PER_PINT = 1;
 export const COINS_PER_POUND = 50;
 export const PINTS_PER_GALLON = 8;
 
-/** Weight of one item in pounds (empty, for liquid containers) */
+/** Weight of one piece in pounds (empty, for liquid containers) */
 export function itemWeight(item: ItemLike): number {
   const slug = slugOf(item);
   const liquid = slug ? ITEM_LIQUIDS[slug] : undefined;
   if (liquid?.empty !== undefined) return liquid.empty;
-  return item?.data.weight ?? (slug ? NEGLIGIBLE_WEIGHTS[slug] : undefined) ?? 0;
+  return pieceWeight(item) ?? (slug ? NEGLIGIBLE_WEIGHTS[slug] : undefined) ?? 0;
 }
 
 /** Length in feet: campaign items carry it in their use data, SRD items come from the table */

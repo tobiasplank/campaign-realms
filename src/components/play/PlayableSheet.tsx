@@ -33,7 +33,7 @@ import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
 import { wornFromState } from '../../lib/play/equipment';
 import { sheetContextOf } from '../../lib/items/carried';
 import { resolveBuild } from '../../lib/rules/srd521/choices';
-import RestQuestion from './RestQuestion';
+import RestQuestion, { type RestAbout } from './RestQuestion';
 import { restSwapSlots, withRestChoices } from '../../lib/rules/srd521/restChoices';
 import type { RestKind } from '../../lib/srd/schema';
 import { dailyNeeds } from '../../lib/items/load';
@@ -55,6 +55,7 @@ import { storeHandoff } from '../../lib/ui/handoff';
 import { useAskedRolls } from './useAskedRolls';
 import { useOwnRoller } from './useOwnRoller';
 import type { Roller, RollConditions } from './useRoller';
+import { useSupplies } from '../character/useSupplies';
 import { useOwnerPlayRequests, type PlayRequestLink } from './usePlayRequests';
 import type { RollAsk } from '../../lib/play/requests';
 
@@ -80,7 +81,7 @@ export interface PlaySessionValue {
   /** The sheet at the table: the approved build with the choices changed after Long Rests */
   sheet: CharacterSheet;
   /** What the rules let the build change after a short or long rest: only prepared spells, or also (or only) other choices; null for nothing */
-  restSwaps: Record<RestKind, 'spells' | 'choices' | null>;
+  restSwaps: Record<RestKind, RestAbout | null>;
   limits: PlayLimits;
   roller: Roller;
   conditions: RollConditions;
@@ -262,6 +263,7 @@ export function PlaySession({
     const resolved = build ? resolveBuild(build, content) : null;
     const of = (rest: RestKind): PlaySessionValue['restSwaps'][RestKind] => {
       const swaps = resolved ? restSwapSlots(resolved, content, rest) : [];
+      if (swaps.length > 0 && swaps.every(({ slot }) => slot.kind === 'cantrip')) return 'cantrips';
       return swaps.length === 0 ? null : swaps.every(({ slot }) => slot.kind === 'spell' || slot.kind === 'cantrip') ? 'spells' : 'choices';
     };
     return { short: of('short'), long: of('long') };
@@ -368,6 +370,7 @@ export function PlayableSheet({
   };
   const build = opened.sheet?.build ?? null;
   // Under the campaign's rule the open choices stand in the play state, so they wait on every device and also after a rest a DM role started
+  const supplies = useSupplies();
   const waits = spellsAfterRest ? play.state.restWindow : undefined;
   const shown = spellsAfterRest ? (waits && restOpen ? waits.rest : null) : restOpen;
   const asked = spellsAfterRest ? (waits && !restOpen ? waits.rest : null) : restAsk;
@@ -432,7 +435,7 @@ export function PlayableSheet({
             : null;
         }}
         correctsDeath={session.correctsDeath}
-        dayNeeds={{ ...dailyNeeds(sheet.size), conSave: sheet.abilities.con.save }}
+        dayNeeds={supplies.food ? { ...dailyNeeds(sheet.size), conSave: sheet.abilities.con.save } : undefined}
       />
     ),
     status: (

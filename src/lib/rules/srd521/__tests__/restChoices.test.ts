@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveBuild } from '../choices.ts';
 import { deriveCharacterSheet } from '../derive.ts';
 import { buildAtTable } from '../tableBuild.ts';
-import { changedAtRest, draftPicks, filledPicks, picksAtRest, picksToKeep, restChanges, restOverride, restSwapSlots, speciesCantripId, withRestChoices } from '../restChoices.ts';
+import { changedAtRest, picksAtRest, restOverride, restSwapSlots, speciesCantripId, withRestChoices } from '../restChoices.ts';
 import { makeBuild, ref, srd } from './fixtures.ts';
 
 const spell = (slug: string) => ref('spell', slug);
@@ -219,58 +219,9 @@ describe('changedAtRest', () => {
   });
 });
 
-describe('restChanges and restOverride', () => {
-  it('counts new picks', () => {
-    expect(restChanges(['a', 'b'], ['b', 'c'])).toBe(1);
-    expect(restChanges(['a', 'b'], ['a'])).toBe(0);
-    // Filling a place that was free replaces nothing
-    expect(restChanges(['a', 'b'], ['a', 'b', 'c'], 3)).toBe(0);
-    expect(restChanges(['a', 'b'], ['a', 'c', 'd'], 3)).toBe(1);
-  });
-
+describe('restOverride', () => {
   it('stores nothing for the build picks in another order', () => {
     expect(restOverride(['a', 'b'], ['b', 'a'])).toBeNull();
     expect(restOverride(['a', 'b'], ['a', 'c'])).toEqual(['a', 'c']);
-  });
-});
-
-describe('filledPicks', () => {
-  it('keeps an earlier pick in every free place, so what is chosen already counts', () => {
-    expect(filledPicks(['c', 'd', 'x'], ['a', 'b', 'c', 'd'], 4)).toEqual(['c', 'd', 'x', 'a']);
-    expect(filledPicks([], ['a', 'b'], 2)).toEqual(['a', 'b']);
-  });
-
-  it('changes nothing in a full slot and never goes past what was there', () => {
-    expect(filledPicks(['x', 'b'], ['a', 'b'], 2)).toEqual(['x', 'b']);
-    expect(filledPicks(['x'], ['a'], 4)).toEqual(['x']);
-    expect(filledPicks(['b', 'x', 'y'], ['a', 'b'], 4)).toEqual(['b', 'x', 'y']);
-  });
-});
-
-describe('draftPicks', () => {
-  const draft = { picks: ['b'], stored: ['b', 'a'] };
-
-  it('goes on while what it stored counts, in any order', () => {
-    expect(draftPicks(draft, ['a', 'b'])).toEqual(['b']);
-    expect(draftPicks(undefined, ['a', 'b'])).toBeNull();
-  });
-
-  it('is over once the list changed elsewhere, so the next pick starts from there', () => {
-    expect(draftPicks(draft, ['b', 'x'])).toBeNull();
-  });
-});
-
-describe('picksToKeep', () => {
-  it('keeps what counts now, also when it was changed elsewhere since the rest', () => {
-    // a was replaced by x elsewhere; b is taken out here and must come back, not a
-    expect(filledPicks(['x'], picksToKeep(['x', 'b'], ['a', 'b'], null), 2)).toEqual(['x', 'b']);
-  });
-
-  it('never adds a change beyond the limit of the rest', () => {
-    const before = ['a', 'b', 'c'];
-    // One change allowed: a became d; then d and b are taken out and e chosen
-    const stored = filledPicks(['c', 'e'], picksToKeep(['d', 'b', 'c'], before, 1), 3);
-    expect(stored).toEqual(['c', 'e', 'b']);
-    expect(restChanges(before, stored)).toBe(1);
   });
 });

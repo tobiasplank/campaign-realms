@@ -9,6 +9,7 @@ import NumberStepper from '../../base/NumberStepper';
 import Toggle from '../../base/Toggle';
 import { countsAtOnce, fitPlayerAdvancement, playerAdvancementsFor } from '../../../lib/campaign/rules';
 import { APPROVAL_MODES } from '../../../lib/campaign/approvalMode';
+import { SUPPLIES, suppliesOff } from '../../../lib/campaign/supplyRules';
 import { UNIT_CHOICES } from '../../../lib/campaign/units';
 import { ABILITY_METHODS, ADVANCEMENTS, type AbilityMethod, type Advancement } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
@@ -32,7 +33,7 @@ export function ruleSummaries(data: CampaignFormData, t: CampaignWizardText) {
     create: [start, rules.homebrew ? r.summaries.homebrewOn : r.summaries.homebrewOff].join(', '),
     approval: r.approval[data.approval],
     advancement: [r.advancement[rules.advancement], ...(playerAdvancementsFor(rules.advancement).length > 0 ? [r.playerAdvancement[rules.playerAdvancement]] : [])].join(', '),
-    table: [...(data.spellsAfterRest ? [r.summaries.rest] : []), r.summaries.units[data.units]].join(', '),
+    table: [...(data.spellsAfterRest ? [r.summaries.rest] : []), ...suppliesOff(data.supplies).map((supply) => r.summaries.uncounted[supply]), r.summaries.units[data.units]].join(', '),
   };
 }
 
@@ -110,6 +111,9 @@ export default function RuleFolds({ data, update, t, playerEntryNote, short = fa
     <div className="space-y-4">
       <div className="realm-surface realm-setup-rows">
         <Toggle checked={data.spellsAfterRest} onChange={(spellsAfterRest) => update({ spellsAfterRest })} label={r.spellsAfterRestLabel} description={r.spellsAfterRestHint} />
+        {SUPPLIES.map((supply) => (
+          <Toggle key={supply} checked={data.supplies[supply]} onChange={(on) => update({ supplies: { ...data.supplies, [supply]: on } })} label={r.supplies[supply].label} description={r.supplies[supply].hint} />
+        ))}
         <Toggle checked={rules.itemRequests} onChange={(itemRequests) => set({ itemRequests })} label={r.itemRequestsLabel} description={r.itemRequestsHint} />
         <Toggle checked={rules.freeTextItems === 'everyone'} onChange={(on) => set({ freeTextItems: on ? 'everyone' : 'dm' })} label={r.freeTextItemsLabel} description={r.freeTextItemsHint} />
       </div>

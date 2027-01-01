@@ -12,6 +12,8 @@
  * ones wait for `rested`.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ALL_SUPPLIES } from '../../lib/campaign/supplyRules';
+import { loadSupplies } from '../../lib/campaign/supplyRulesPage';
 import { bookedChanges, forgetBooked, rememberBooked } from '../../lib/play/bookedChanges';
 import { applyPlayPatch, deletePlayRequests, fetchPlayRequests, openPlayRequest, type PlayRequestBody } from '../../lib/play/requests';
 import type { CharacterPlayState, PlayLimits } from '../../lib/play/state';
@@ -117,14 +119,16 @@ export function useOwnerPlayRequests({
       const taker = restTaker.current;
       const asksRests = taker !== null && restsDue.current;
       restsDue.current = restsDue.current && !asksRests;
-      const [requests, waiting] = await Promise.all([
+      const [requests, { rests: waiting, supplies }] = await Promise.all([
         stateKey ? fetchPlayRequests(link.characterId) : [],
         asksRests
-          ? fetchWaitingRests(link.campaignId, link.characterId).catch((err: unknown) => {
-              restsDue.current = true;
-              throw err;
-            })
-          : [],
+          ? fetchWaitingRests(link.campaignId, link.characterId)
+              .then(async (rests) => ({ rests, supplies: rests.length > 0 ? await loadSupplies(link.campaignId) : ALL_SUPPLIES }))
+              .catch((err: unknown) => {
+                restsDue.current = true;
+                throw err;
+              })
+          : { rests: [], supplies: ALL_SUPPLIES },
       ]);
       const stored = requests.filter((item) => !seen.current.has(item.id));
       const resting = taker && waiting.length > 0 ? await import('../../lib/rests/waiting') : null;
@@ -152,7 +156,7 @@ export function useOwnerPlayRequests({
       const done: string[] = [];
       const changes: string[] = [];
       const ahead = [...started];
-      const facts = started.length > 0 && resting && taker ? resting.restFacts(taker) : null;
+      const facts = started.length > 0 && resting && taker ? resting.restFacts(taker, supplies) : null;
       const held: string[] = [];
       let rest = false;
       /** Rests that started before `until`, the oldest first */

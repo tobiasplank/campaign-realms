@@ -32,6 +32,7 @@ import type { Identity } from '../crypto/identity';
 import { changedKeys, ensureCampaignKeys, type CampaignKeys } from '../campaign/keys';
 import { campaignPath } from '../campaign/invites';
 import { uuidV7 } from '../crypto/campaignContent';
+import { variantsInUse } from '../campaignContent/characterContent';
 import { ContentRequestError, checkDeletable, deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, requestContentOutline, saveCampaignContent, sealCampaignContent, sealedStored, type ContentHandle, type SealedSave } from '../campaignContent/client';
 import { SHOP_CONTENT } from './kinds';
 import { saveWithRetry, type CampaignLibrary } from '../campaignContent/library';
@@ -530,7 +531,8 @@ export function openRequestsOf(entries: readonly OpenedEntry[], characterId: str
 /**
  * Item prices and categories for the booking: SRD items from the rules file
  * the browser keeps (no address names what a shop sells, [SEC-1]), campaign
- * items from the library. Null means the item doesn't exist; `failed` names
+ * items from the library. A variant in use is priced in place of its SRD item,
+ * as customers see it. Null means the item doesn't exist; `failed` names
  * what could not be loaded, and an order with such an item waits.
  */
 async function itemInfoResolver(library: CampaignLibrary | null, refs: readonly string[]): Promise<{ infoOf: (ref: string) => ItemInfo | null; failed: ReadonlySet<string> }> {
@@ -549,6 +551,10 @@ async function itemInfoResolver(library: CampaignLibrary | null, refs: readonly 
     infos.set(ref, data ? itemInfoOf(data, ref) : null);
   }
   const failed = new Set(items ? [] : srd);
+  for (const [key, entry] of library ? variantsInUse(library.ruleset.manifest, library.entries) : []) {
+    const data = infos.get(key) ? parseContentData('item', entry.payload.data) : null;
+    if (data) infos.set(key, itemInfoOf(data, key));
+  }
   for (const entry of library?.entries ?? []) {
     const data = entry.kind === 'item' ? parseContentData('item', entry.payload.data) : null;
     if (data) infos.set(`campaign:${entry.id}`, itemInfoOf(data, `campaign:${entry.id}`));
@@ -648,7 +654,11 @@ function rulesUnread({ rules, memberships, failedItems }: BookingContext, reques
     ...(order?.sell ?? []).map((line) => line.ref),
     ...(shop?.payload.stock ?? []).filter((line) => order?.buy.some((bought) => bought.stockId === line.id)).map((line) => line.ref),
   ];
-  return itemsUnreadable(rules, refs) || refs.some((ref) => failedItems.has(ref));
+  // Without the campaign's content nobody knows whether an SRD item has a variant; a damaged one leaves the original in place
+  if (!rules.context) return true;
+  const { ruleset, unreadable } = rules.context.library;
+  const closed = (ref: string) => unreadable.some((row) => row.reason === 'no-key' && row.id === ruleset.manifest.overrides[ref]);
+  return itemsUnreadable(rules, refs) || refs.some((ref) => failedItems.has(ref) || closed(ref));
 }
 
 /** Whether the server says that the request was decided already */

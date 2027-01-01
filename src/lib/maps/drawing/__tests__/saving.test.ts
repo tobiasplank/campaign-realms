@@ -6,6 +6,8 @@ import { setSettings, type DrawingSettings } from '../settings';
 import { barrel, idOf, room } from './examples';
 import { server } from './pieceServer';
 
+vi.mock('../../../crypto/packing', () => import('../../../crypto/__tests__/packingInStep'));
+
 const [A, B] = ['a'.repeat(16), 'b'.repeat(16)];
 const CELLAR: DrawingSettings = { title: 'Old cellar', x: 0, y: 0, width: 40, height: 30, ground: 'meadow@1', cell: null, grid: null };
 
@@ -14,7 +16,7 @@ const idsIn = (saver: DrawingSaver) => partsOf(saver.current().drawing).map((par
 const ids = (...numbers: number[]) => numbers.map(idOf);
 
 describe('saving a drawing', () => {
-  // The queue only; packing uses real streams
+  // The queue only
   beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }));
   afterEach(() => vi.useRealTimers());
   const settled = (saver: DrawingSaver) => vi.waitFor(() => expect(saver.state().saving).toBe(false));
@@ -74,6 +76,28 @@ describe('saving a drawing', () => {
     await first.refresh();
     expect(first.current()).toEqual(second.current());
     expect(partsOf(first.current().drawing)).toContainEqual(expect.objectContaining({ name: 'Hall', secret: true }));
+  });
+
+  it('takes a value that was set back to what it was before, although only the store tells', async () => {
+    const { store } = server();
+    const [first, second] = [await openDrawing(store), await openDrawing(store)];
+    const decay = (saver: DrawingSaver, writer: string, value: number) => {
+      const entry = setPart(saver.current().drawing, room(1, { decay: value }), writer);
+      saver.change([entry]);
+      return entry;
+    };
+    decay(first, A, 10);
+    await first.flush();
+    await second.refresh();
+    const live = decay(first, A, 50);
+    second.hear([live], null, 'first', new Map([[live.id, first.stampsOf(live)]]));
+    // From here on the second hears nothing live
+    decay(first, A, 10);
+    await first.flush();
+    second.change([setPart(second.current().drawing, { ...room(1, { decay: 50 }), name: 'Hall' }, B)]);
+    await second.flush();
+    await first.refresh();
+    for (const saver of [first, second, await openDrawing(store)]) expect(partsOf(saver.current().drawing)).toMatchObject([{ name: 'Hall', decay: 10 }]);
   });
 
   it('stores what changes while it is saving the next time', async () => {

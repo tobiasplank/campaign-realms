@@ -351,5 +351,6 @@ describe('figures and fog', () => {
     server.before.push(...Array.from({ length: 9 }, () => async () => void server.fogs.set(B, { revision: 1, made: null })));
     await expect(save(to('fire', 200))).rejects.toMatchObject({ status: 409 });
     expect(server.before).toHaveLength(4);
-  });
+    // Waits up to two seconds between its tries
+  }, 30_000);
 });

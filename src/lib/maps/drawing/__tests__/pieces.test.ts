@@ -115,7 +115,7 @@ describe('pieces of a drawing', () => {
     expect(await unpackPiece(content.subarray(0, content.length - 5))).toBeNull();
     expect(await unpackPiece(new Uint8Array(40))).toBeNull();
     const deflated = async (text: string) => new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
-    expect(await unpackPiece(await deflated('{"v":1,"entries":[]}'))).toEqual({ v: 1, entries: [] });
+    expect(await unpackPiece(await deflated('{"v":1,"entries":[]}'))).toEqual({ settings: null, entries: [], stamps: new Map() });
     for (const text of ['', '[]', '{"v":2,"entries":[]}', '{"v":1,"entries":[{}]}', '{"v":1,"entries":[],"title":""}', `{"v":1,"entries":[]}${' '.repeat(5_000_000)}`]) expect(await unpackPiece(await deflated(text)), text.slice(0, 40)).toBeNull();
   });
 });

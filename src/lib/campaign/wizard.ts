@@ -1,6 +1,7 @@
 /**
  * Campaign wizard logic without UI: validation and saving.
  */
+import type { SupplyRules } from './supplyRules';
 import { apiFetch } from '../api/request';
 import type { CampaignCrops } from '../images/campaignCrops';
 import type { CampaignModules } from '../../types/database.types';
@@ -66,6 +67,8 @@ export interface CampaignPayload {
   /** Unit system of the campaign's displays; 'language' stores none */
   units: UnitChoice;
   spells_after_rest: boolean;
+  /** Whether ammunition and provisions are used up */
+  supplies: SupplyRules;
   /** When characters wait for a DM role's approval */
   approval: ApprovalMode;
   /** Reaction time and fight history of the encounters module */

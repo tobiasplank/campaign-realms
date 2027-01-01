@@ -9,9 +9,11 @@ import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/restChoices';
 
+/** What the rest lets change: only a cantrip, only spells, or other choices too */
+export type RestAbout = 'cantrips' | 'spells' | 'choices';
+
 interface RestQuestionProps {
-  /** What the rest lets change: only prepared spells, or other choices too */
-  about: 'spells' | 'choices';
+  about: RestAbout;
   /** Someone else's character, as DM roles see it */
   others?: boolean;
   onChange: () => void;

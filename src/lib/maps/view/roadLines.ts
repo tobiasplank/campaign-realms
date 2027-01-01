@@ -109,12 +109,12 @@ export function draftPainter(points: readonly Point[], kind: RoadLine['kind'], s
 
 const wayOf = ({ sections }: Route) => sections.flatMap(({ points }) => points);
 
-/** The ways a member can choose from over the faint network, the chosen one on top */
+/** The ways a member can choose from, the chosen one on top. The faint network shows only until there is one: any other road beside it reads as part of the way. */
 export function routePainter(lines: readonly RoadLine[], routes: readonly Route[], chosen: number, stops: readonly Point[]): Painter {
   return (context, view, ratio) => {
     context.save();
     const { line, dot } = pen(context, view, ratio);
-    for (const { points } of lines) line(points, [{ width: 3.5, color: INK.paper, dash: [6, 8] }]);
+    for (const { points } of routes.length > 0 ? [] : lines) line(points, [{ width: 3.5, color: INK.paper, dash: [6, 8] }]);
     routes.forEach((route, index) => {
       if (index !== chosen) line(wayOf(route), [{ width: 7, color: INK.paper }, { width: 3, color: INK.dark, dash: [2, 8] }]);
     });

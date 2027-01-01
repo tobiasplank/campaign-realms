@@ -48,11 +48,13 @@ describe('graph', () => {
     expect(graph([road], [], [at(40, 0), at(40, 30)]).edges).toHaveLength(2);
     expect(unreached([road], [at(100, 0), at(100, 9)])).toEqual([at(100, 9)]);
   });
-  it('builds a large map quickly', () => {
-    const lines = Array.from({ length: 200 }, (_, n) => line(n, Array.from({ length: 30 }, (__, k) => (n % 2 ? at(k * 100, n * 15) : at(n * 15, k * 100)))));
-    const started = performance.now();
+  it('builds a large map without comparing every stretch with every other', () => {
+    let looks = 0;
+    const counted = (x: number, y: number): Point => ({ get x() { looks += 1; return x; }, y });
+    const lines = Array.from({ length: 200 }, (_, n) => line(n, Array.from({ length: 30 }, (__, k) => (n % 2 ? counted(k * 100, n * 15) : counted(n * 15, k * 100)))));
     expect(graph(lines).nodes.length).toBeGreaterThan(9000);
-    expect(performance.now() - started).toBeLessThan(5000);
+    // 5800 stretches are about 17 million pairs
+    expect(looks).toBeLessThan(2_000_000);
   });
 });
 

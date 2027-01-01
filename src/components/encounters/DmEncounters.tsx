@@ -128,7 +128,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   const { notes, reload: reloadNotes } = useEncounterNotes(props.campaignId, keys, identity);
   // Items and stages for the loot step and for the loot of a won fight
   const loot = useLootContext(props.campaignId, keys, editing !== null || Boolean(running.loaded?.encounter), identity, props.sources, dictionary, props.lang);
-  useNpcBooking({ campaignId: props.campaignId, identity, keys, loaded: running.loaded, sources: props.sources, enabled: true });
+  useNpcBooking({ campaignId: props.campaignId, identity, keys, loaded: running.loaded, sources: props.sources });
   const [ownPlay, reportPlay, blockedPlay] = useOwnPlay();
   // The list needs only levels; the start form and the wizard come before a start
   const { sheets, load: loadSheets, watch } = useCharacterSheets({ ...props, ownPlay }, identity, keys, props.view === 'fight' || editing !== null || starting !== null);

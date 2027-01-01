@@ -167,7 +167,7 @@ export const texts = {
       fuelLess: "One hour less",
       fuelMore: "One hour more",
       refueled: "{item} refilled with {fuel}.",
-      consumablesHint: "Eating, drinking, applying or throwing an item takes one from your inventory. A Potion of Healing also rolls and heals.",
+      consumablesHint: "What you use is taken from your inventory. A Potion of Healing also rolls and heals.",
       mundane: "Mundane",
       search: "Search items",
       filterKind: "Kind",

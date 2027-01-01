@@ -35,7 +35,7 @@ export interface SpellbookEntry {
   ref: string;
   level: number;
   sources: SpellSource[];
-  /** Prepared by a feature, feat, species or item: can't be swapped in the spellbook */
+  /** Prepared by a feature, feat or species, not by an item, whose spells cost its charges: can't be swapped in the spellbook */
   always: boolean;
   /** Prepared through the class's own list (can be swapped) */
   prepared: boolean;
@@ -166,7 +166,7 @@ export function spellbookEntries(sheet: CharacterSheet, content: RulesContent, i
     // An item may cast one spell at several levels for more charges (Wand of Fireballs): each is its own way
     const same = (other: SpellSource) => other.key === source.key && other.origin === source.origin && other.ref === source.ref && other.item?.level === source.item?.level && other.item?.charges === source.item?.charges;
     if (!entry.sources.some(same)) entry.sources.push(source);
-    if (source.origin === 'always' || source.origin === 'feature' || source.origin === 'item') entry.always = level > 0 || entry.always;
+    if (source.origin === 'always' || source.origin === 'feature') entry.always = level > 0 || entry.always;
     if (source.origin === 'prepared') entry.prepared = true;
     if (source.origin !== 'book') entry.bookOnly = false;
     if (spell?.ritual && level > 0 && RITUAL_ORIGINS.includes(source.origin)) entry.ritual = true;
@@ -194,6 +194,12 @@ export function spellbookEntries(sheet: CharacterSheet, content: RulesContent, i
   }
   return [...byRef.values()];
 }
+
+/** Stands in the spellbook without being prepared, also when an item casts it meanwhile */
+export const isUnprepared = (entry: SpellbookEntry): boolean => !entry.prepared && !entry.always && entry.sources.some(({ origin }) => origin === 'book');
+
+/** Whether it takes spell slots: through an item, a spell that only stands in the spellbook beside it still costs the item's charges */
+export const usesSlots = (entry: SpellbookEntry): boolean => entry.sources.some(({ kind, origin }) => kind !== 'item' && origin !== 'book');
 
 /** Prepared spells against the limit, per class that prepares from its list */
 export function preparedCounts(sheet: CharacterSheet): { key: string; ref: string; count: number; max: number }[] {
@@ -234,9 +240,8 @@ export function castChoices(entry: SpellbookEntry, state: CharacterPlayState, li
   const choices: CastChoice[] = [];
   for (const source of entry.sources) if (source.item?.atWill) choices.push({ option: { kind: 'at-will', item: source.ref, level: source.item.level }, usable: true });
   choices.push(...ritual);
-  const viaSlots = entry.sources.some((source) => source.kind !== 'item');
-  // Item-only spells may still have a free cast from the sheet
-  const slots = slotChoices(state, limits, entry.level, entry.ref).filter((option) => viaSlots || option.kind === 'free');
+  // Without slots a spell may still have a free cast from the sheet
+  const slots = slotChoices(state, limits, entry.level, entry.ref).filter((option) => usesSlots(entry) || option.kind === 'free');
   choices.push(...slots.filter((option) => option.kind === 'free').map((option) => ({ option, usable: option.left > 0 })));
   for (const source of entry.sources) {
     if (!source.item || source.item.atWill || source.item.charges <= 0) continue;

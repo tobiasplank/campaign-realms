@@ -1,0 +1,6 @@
+{
+  "parts": {
+    "content": "patch"
+  },
+  "summary": "An own item made from ammunition takes over price and weight of a single piece"
+}

@@ -12,7 +12,7 @@ import type { Holdings } from '../../src/lib/campaign/inventory';
 import type { CharacterStanding } from '../../src/lib/campaign/advancements';
 import type { ApprovalState } from '../../src/lib/characters/sharing';
 import type { ProposalStatus } from '../../src/lib/characters/proposalWire';
-import { spellbookEntries, castingStats, itemSpellGrants, preparedCounts, type SpellSource } from '../../src/lib/play/spellbook';
+import { spellbookEntries, castingStats, isUnprepared, itemSpellGrants, preparedCounts, type SpellSource } from '../../src/lib/play/spellbook';
 import { currentHp, isDead, isDying, isStable, normalizePlayState, playLimits, spentHitDice, spentUses, type CharacterPlayState } from '../../src/lib/play/state';
 import { attacksPerAction, weaponAttacks } from '../../src/lib/play/attacks';
 import { resolveBuild, type ResolvedBuild } from '../../src/lib/rules/srd521/choices';
@@ -137,7 +137,7 @@ function spellLines(view: SheetView, play: CharacterPlayState | null): string[] 
   for (const count of preparedCounts(sheet)) lines.push(`- Prepared spells of ${labels.entry('class', count.ref)}: ${count.count} of ${count.max}`);
   for (const entry of [...entries].sort((a, b) => a.level - b.level)) {
     const sources = entry.sources.map((source) => `${sourceName(source)}, ${ORIGINS[source.origin]}`).join('; ');
-    lines.push(`- Level ${entry.level}: ${named(labels.entry('spell', entry.ref), entry.ref)} (${sources}${entry.bookOnly ? '; not prepared' : ''})`);
+    lines.push(`- Level ${entry.level}: ${named(labels.entry('spell', entry.ref), entry.ref)} (${sources}${isUnprepared(entry) ? '; not prepared' : ''})`);
   }
   return lines;
 }

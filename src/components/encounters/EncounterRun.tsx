@@ -348,8 +348,6 @@ export default function EncounterRun(props: EncounterRunProps) {
         ))}
       </div>
 
-      {/* Reaction prompts stand right under the head, where a player looks first (G8) */}
-      {stage && reactions}
       {!lobby && grabSaves}
       {!state.ended && !lobby && <OwedSaves fight={fight} />}
       {stage && rerolls}
@@ -534,6 +532,7 @@ export default function EncounterRun(props: EncounterRunProps) {
       <EncounterStage
         isDm={isDm}
         head={head}
+        prompts={reactions}
         notices={notices}
         order={
           <section className="space-y-2" aria-labelledby="fight-order">

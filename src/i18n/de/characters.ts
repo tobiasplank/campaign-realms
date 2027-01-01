@@ -169,7 +169,7 @@ export const texts: typeof english = {
       fuelLess: "Eine Stunde weniger",
       fuelMore: "Eine Stunde mehr",
       refueled: "{item} mit {fuel} aufgefüllt.",
-      consumablesHint: "Essen, Trinken, Anwenden oder Werfen nimmt ein Stück aus dem Inventar. Ein Heiltrank würfelt zusätzlich und heilt.",
+      consumablesHint: "Was du benutzt, wird aus dem Inventar genommen. Ein Heiltrank würfelt zusätzlich und heilt.",
       mundane: "Gewöhnlich",
       search: "Gegenstände suchen",
       filterKind: "Art",

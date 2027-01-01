@@ -602,11 +602,17 @@ export interface RestDay {
  * without it (the roll was asked of the player) the save counts as passed.
  * Exhaustion the day brings can't be removed by this rest (SRD: not until
  * the creature eats or drinks enough), so the rest's level is kept then.
+ * `needs` null: the campaign keeps no track of provisions (supplyRules.ts).
+ * The meters are cleared then, so no old day counts once it does again.
  * The campaign calendar is never touched.
  */
 export function longRestEndingDay(state: CharacterPlayState, limits: PlayLimits, needs: { food: number; water: number } | null, regained: Readonly<Record<string, number>> = {}, foodSave?: number): RestDay {
   const rested = longRest(state, limits, regained);
-  if (isDead(state) || !needs || !state.sustenance) return { state: rested, day: null };
+  if (isDead(state) || !state.sustenance) return { state: rested, day: null };
+  if (!needs) {
+    const { sustenance: _uncounted, ...kept } = rested;
+    return { state: kept, day: null };
+  }
   const day = endDay(state.sustenance, needs);
   const hungry = day.foodSave && foodSave !== undefined && foodSaveExhaustion(foodSave) > 0;
   const gained = day.exhaustion + (hungry ? 1 : 0);
