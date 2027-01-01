@@ -18,6 +18,12 @@ export type Supply = (typeof SUPPLIES)[number];
 /** Whether each of them counts; `food` means eating and drinking */
 export type SupplyRules = Readonly<Record<Supply, boolean>>;
 
+/** The rules of the campaign a page belongs to */
+export interface PageSupplies {
+  campaignId: string;
+  rules: SupplyRules;
+}
+
 /** Everything counts: the default, and what holds outside campaigns */
 export const ALL_SUPPLIES: SupplyRules = { ammunition: true, food: true };
 
@@ -45,6 +51,13 @@ export function parseSupplyRules(raw: unknown): SupplyRules | null {
   return typeof ammunition === 'boolean' && typeof food === 'boolean' ? { ammunition, food } : null;
 }
 
+/** What a layout takes to say so on the page; nothing outside campaigns */
+export const suppliesOf = (campaign: { id: string; module_settings: Json | null } | null | undefined): PageSupplies | undefined =>
+  campaign ? { campaignId: campaign.id, rules: supplyRules(campaign.module_settings) } : undefined;
+
+/** ... for a campaign a new character is made for */
+export const suppliesFrom = (campaign: { id: string; supplies: SupplyRules } | null | undefined): PageSupplies | undefined => (campaign ? { campaignId: campaign.id, rules: campaign.supplies } : undefined);
+
 /** Attributes of `<html>` on pages of a campaign; read back by `pageSupplies` (supplyRulesPage.ts) */
-export const supplyAttributes = (of: { campaignId: string; rules: SupplyRules } | undefined) =>
+export const supplyAttributes = (of: PageSupplies | undefined) =>
   of ? { 'data-supplies-of': of.campaignId, 'data-supplies-off': suppliesOff(of.rules).join(' ') || undefined } : {};

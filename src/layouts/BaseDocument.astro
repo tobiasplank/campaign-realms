@@ -39,7 +39,7 @@ import { TAB_ICON_PREFIX, tabIconPath } from '../lib/brand/seal';
 import { ownVersion } from '../lib/versions/current';
 import type { Locale } from '../i18n';
 import type { UnitSystem } from '../lib/ui/units';
-import { supplyAttributes, type SupplyRules } from '../lib/campaign/supplyRules';
+import { supplyAttributes, type PageSupplies } from '../lib/campaign/supplyRules';
 import OutdatedBar from '../components/base/OutdatedBar.astro';
 import DiscardQuestion from '../components/base/DiscardQuestion.astro';
 import Toaster from '../components/base/Toaster.astro';
@@ -54,7 +54,7 @@ interface Props {
   /** The campaign's unit system (`data-units`, read by src/lib/ui/units.ts); the language's when unset */
   units?: UnitSystem;
   /** Which supplies the campaign keeps track of (`data-supplies-*`, read by src/lib/campaign/supplyRulesPage.ts) */
-  supplies?: { campaignId: string; rules: SupplyRules };
+  supplies?: PageSupplies;
 }
 
 const { title, lang = Astro.locals.locale || 'en', htmlClass, bodyClass, units, supplies } = Astro.props;

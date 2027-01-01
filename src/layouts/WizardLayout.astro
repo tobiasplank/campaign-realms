@@ -13,7 +13,7 @@ import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
 import HeadPicture from '../components/base/HeadPicture';
 import type { ArtId } from '../lib/art';
 import type { UnitSystem } from '../lib/ui/units';
-import type { SupplyRules } from '../lib/campaign/supplyRules';
+import type { PageSupplies } from '../lib/campaign/supplyRules';
 import '../styles/wizard.css';
 
 interface Props {
@@ -21,7 +21,7 @@ interface Props {
   /** The campaign's unit system on pages of a campaign character */
   units?: UnitSystem;
   /** Which supplies that campaign keeps track of */
-  supplies?: { campaignId: string; rules: SupplyRules };
+  supplies?: PageSupplies;
   /** A painting behind the navbar and the top of the page (character sheets, assistants): the dice stand in the navbar, and the page is as wide as in a campaign */
   picture?: ArtId;
 }

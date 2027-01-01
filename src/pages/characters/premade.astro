@@ -10,6 +10,7 @@ import { characterPage, loadWizardCampaign } from '../../lib/characters/server';
 import { loadPremades } from '../../lib/premade/server';
 import { SOURCE_PARTS } from '../../lib/srd/rulesFiles';
 import { pageRulesFiles } from '../../lib/srd/rulesFilesServer';
+import { suppliesFrom } from '../../lib/campaign/supplyRules';
 import { resolveLocale } from '../../i18n';
 import { pageRead } from '../../lib/characters/pages';
 const { t } = Astro.locals;
@@ -27,7 +28,7 @@ if (!loaded) return Astro.rewrite('/unavailable');
 const campaign = loaded.value;
 ---
 
-<WizardLayout picture="place-hearth" title={`${t('premade.title')} | ${t('nav.brand')}`}>
+<WizardLayout picture="place-hearth" title={`${t('premade.title')} | ${t('nav.brand')}`} supplies={suppliesFrom(campaign)}>
   <div class="space-y-4">
     <BackLink fallback={campaign ? campaignWelcomePath(campaign.publicId) : '/dashboard'} fallbackName={campaign?.title} />
     <PremadeGallery

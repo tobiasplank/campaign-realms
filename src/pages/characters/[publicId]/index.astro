@@ -16,7 +16,7 @@ import { parseCharacterRules } from '../../../lib/campaign/rules';
 import { parseCampaignModules } from '../../../lib/campaign/modules';
 import { campaignUnitSystem } from '../../../lib/campaign/units';
 import { spellsOnlyAfterRest } from '../../../lib/campaign/spellRule';
-import { supplyRules } from '../../../lib/campaign/supplyRules';
+import { suppliesOf } from '../../../lib/campaign/supplyRules';
 import { isCampaignDm } from '../../../lib/rbac';
 import { resolveLocale } from '../../../i18n';
 const { t } = Astro.locals;
@@ -59,7 +59,7 @@ const campaign =
 
 {
   own ? (
-    <WizardLayout picture="banner-forest" title={`${t('dashboard.characters')} | ${t('nav.brand')}`} units={campaignUnitSystem(campaignRow?.module_settings)} supplies={campaignRow ? { campaignId: campaignRow.id, rules: supplyRules(campaignRow.module_settings) } : undefined}>
+    <WizardLayout picture="banner-forest" title={`${t('dashboard.characters')} | ${t('nav.brand')}`} units={campaignUnitSystem(campaignRow?.module_settings)} supplies={suppliesOf(campaignRow)}>
       {campaignId && (
         <SheetClock slot="clock" client:only="react" lang={locale} campaignId={campaignId} initial={runningSession} />
       )}

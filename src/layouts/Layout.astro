@@ -6,7 +6,7 @@
 import BaseDocument from './BaseDocument.astro';
 import SiteFooter from '../components/navigation/SiteFooter.astro';
 import type { UnitSystem } from '../lib/ui/units';
-import type { SupplyRules } from '../lib/campaign/supplyRules';
+import type { PageSupplies } from '../lib/campaign/supplyRules';
 
 interface Props {
   title?: string;
@@ -15,7 +15,7 @@ interface Props {
   /** The campaign's unit system on pages of a campaign character */
   units?: UnitSystem;
   /** Which supplies that campaign keeps track of */
-  supplies?: { campaignId: string; rules: SupplyRules };
+  supplies?: PageSupplies;
 }
 
 const { title = 'Campaign Realms', footer = true, units, supplies } = Astro.props;

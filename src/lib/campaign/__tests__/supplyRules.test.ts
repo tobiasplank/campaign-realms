@@ -1,4 +1,5 @@
 // The rules "use up ammunition" and "use up provisions" in module_settings
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { canUseUp, isProvision } from '../../play/equipment';
 import type { ItemData } from '../../srd/schema';
@@ -30,6 +31,20 @@ describe('supply rules', () => {
     expect(supplyAttributes(undefined)).toEqual({});
     expect(supplyAttributes({ campaignId: 'c', rules: ALL_SUPPLIES })).toEqual({ 'data-supplies-of': 'c', 'data-supplies-off': undefined });
     expect(supplyAttributes({ campaignId: 'c', rules: NOTHING })['data-supplies-off']).toBe('ammunition food');
+  });
+});
+
+describe('pages that show a character', () => {
+  const pages = new URL('../../../pages/', import.meta.url);
+  const files = readdirSync(pages, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.astro') && /(^|\/)characters\//.test(file));
+
+  it('say which supplies count; the workspace layout does it by itself', () => {
+    const silent = files.filter((file) => {
+      const source = readFileSync(new URL(file.split('/').map(encodeURIComponent).join('/'), pages), 'utf8');
+      return source.includes('<WizardLayout') && !source.includes('supplies={');
+    });
+    expect(files.length).toBeGreaterThan(5);
+    expect(silent).toEqual([]);
   });
 });
 
