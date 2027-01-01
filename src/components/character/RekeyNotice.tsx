@@ -13,12 +13,12 @@ import type { Identity } from '../../lib/crypto/identity';
 import type { CharacterRecord } from '../../lib/characters/wire';
 import { rekeyCharacter } from '../../lib/characters/client';
 import { queueToast } from '../../lib/ui/toast';
+import { RekeyRuns } from '../../lib/characters/rekeyRuns';
 import { finishHandover, UnconfirmedHandoverError } from '../../lib/characters/handover';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { formatMessage } from '../../lib/ui/format';
 
-/** One run per character and page, also under React's double effects */
-const running = new Set<string>();
+const running = new RekeyRuns(() => window.location.reload());
 export const isRekeying = (characterId: string): boolean => running.has(characterId);
 
 export default function RekeyNotice({
@@ -37,24 +37,16 @@ export default function RekeyNotice({
 
   useEffect(() => {
     if (!record.rekeyRequired || running.has(record.id)) return;
-    running.add(record.id);
     const campaignId = record.campaignId;
     const takeOver = async () => {
       const keys = campaignId ? await ensureCampaignKeys(campaignId, identity) : null;
       if (!(await finishHandover(record, identity, keys))) queueToast(handoverLabels.notKept, 'warning', 15_000);
     };
-    const run = record.handoverFrom ? takeOver() : rekeyCharacter(record, identity);
-    run
-      .then(() => window.location.reload())
-      .catch((err) => {
-        if (err instanceof UnconfirmedHandoverError) {
-          running.delete(record.id);
-          return setWaits(true);
-        }
-        console.error('[characters] Re-encryption failed:', err);
-        running.delete(record.id);
-        setFailed(true);
-      });
+    running.run(record.id, () => (record.handoverFrom ? takeOver() : rekeyCharacter(record, identity))).catch((err) => {
+      if (err instanceof UnconfirmedHandoverError) return setWaits(true);
+      console.error('[characters] Re-encryption failed:', err);
+      setFailed(true);
+    });
   }, [record, identity, handoverLabels]);
 
   if (!record.rekeyRequired) return null;
