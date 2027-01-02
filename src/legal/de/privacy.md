@@ -142,7 +142,7 @@ Beim Aufruf von Campaign Realms werden technische Daten wie IP-Adresse, Zeitpunk
 
 Wir sichern täglich die Datenbank, hochgeladene Dateien und den übrigen Server. Verschlüsselte Inhalte bleiben auch in den Sicherungen verschlüsselt.
 
-Eine Kopie der Sicherungen speichern wir getrennt vom Server auf einem eigenen Netzwerkspeicher (NAS). So können wir die Daten wiederherstellen, wenn der Server ausfällt. Bevor eine Sicherung den Server verlässt, verschlüsseln wir sie vollständig.
+Eine Kopie der Sicherungen speichern wir getrennt vom Server auf einem eigenen Netzwerkspeicher (NAS) in Deutschland. So können wir die Daten wiederherstellen, wenn der Server ausfällt. Bevor eine Sicherung den Server verlässt, verschlüsseln wir sie vollständig.
 
 Jede Sicherung und jede Kopie davon löschen wir spätestens 28 Tage nach dem Datum der Daten, die sie enthält, auch wenn keine neue Sicherung gelingt. Gelöschte Daten können daher bis zu 28 Tage in Sicherungen erhalten bleiben.
 

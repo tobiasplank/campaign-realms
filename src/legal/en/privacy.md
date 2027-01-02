@@ -142,7 +142,7 @@ When Campaign Realms is accessed, technical data such as IP address, time, reque
 
 We back up the database, uploaded files and the rest of the server daily. Encrypted content remains encrypted in the backups.
 
-We store a copy of the backups separately from the server on a network storage device (NAS) of our own. This lets us restore the data if the server fails. Before a backup leaves the server, we encrypt it completely.
+We store a copy of the backups separately from the server on a network storage device (NAS) of our own in Germany. This lets us restore the data if the server fails. Before a backup leaves the server, we encrypt it completely.
 
 We delete every backup and every copy of it no later than 28 days after the date of the data it contains, even if no new backup succeeds. Deleted data may therefore remain in backups for up to 28 days.
 

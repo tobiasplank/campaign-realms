@@ -8,7 +8,7 @@ import type { Locale } from '../../i18n';
 export type LegalDocument = 'imprint' | 'privacy';
 
 /** Date of the last change of the texts, shown on the pages */
-export const LEGAL_UPDATED = '2027-01-01';
+export const LEGAL_UPDATED = '2027-01-02';
 
 export interface LegalHeading {
   slug: string;
